@@ -193,6 +193,13 @@ module.exports = ({ config, platform }) => {
       }),
     },
 
+    // Self-hosted web build: `EXPO_WEB_OUTPUT=single` produces one index.html
+    // plus the JS bundle (a single-page app), which is what the backend's web
+    // catch-all in server.py serves. Unset, app.json's own setting applies.
+    ...(process.env.EXPO_WEB_OUTPUT && {
+      web: { ...config.web, output: process.env.EXPO_WEB_OUTPUT },
+    }),
+
     extra: {
       ...config.extra,
       backendUrl: process.env.EXPO_PUBLIC_BACKEND_URL,
