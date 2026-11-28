@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone
 from dependencies import current_user
 
 logger = logging.getLogger(__name__)

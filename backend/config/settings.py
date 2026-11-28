@@ -18,7 +18,13 @@ DB_NAME           = os.environ["DB_NAME"]
 CORPUS_DB_NAME    = os.environ.get("CORPUS_DB_NAME", "bns-know-your-rights-gandhikar_db")
 
 # ── LLM ───────────────────────────────────────────────────────────────────────
-EMERGENT_LLM_KEY  = os.environ["EMERGENT_LLM_KEY"]
+# AI keys are the company's own, read per provider in services/llm_client.py.
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+OPENAI_API_KEY    = os.environ.get("OPENAI_API_KEY", "")
+AI_CONFIGURED     = bool(ANTHROPIC_API_KEY or OPENAI_API_KEY)
+# Legacy name, kept only so older imports and "is AI on?" checks keep working.
+# It is a marker, never a real key — nothing may send it to a provider.
+EMERGENT_LLM_KEY  = "configured" if AI_CONFIGURED else ""
 
 # Server-side model config — clients never choose these
 SERVER_CHAT_PROVIDER      = os.getenv("CHAT_PROVIDER",         "anthropic")

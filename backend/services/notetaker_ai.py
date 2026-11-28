@@ -19,14 +19,13 @@ import re
 import uuid
 
 from openai import AsyncOpenAI
-from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone
 
 from engine.stt_engine import transcribe_with_retry
 
 logger = logging.getLogger("notetaker_ai")
 
-EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY", "")
-_OAI_BASE_URL = "https://integrations.emergentagent.com/llm/openai/v1"
+EMERGENT_LLM_KEY = ""  # legacy argument, ignored by services.llm_client
 
 # ── System prompt for note generation ────────────────────────────────────────
 
@@ -166,7 +165,7 @@ async def transcribe_audio(
     ------
     Any exception from the Whisper API propagates unchanged.
     """
-    client = AsyncOpenAI(api_key=EMERGENT_LLM_KEY, base_url=_OAI_BASE_URL)
+    client = AsyncOpenAI(api_key=os.environ.get("OPENAI_API_KEY", ""))
     result = await transcribe_with_retry(
         audio_bytes=audio_bytes,
         filename=filename,

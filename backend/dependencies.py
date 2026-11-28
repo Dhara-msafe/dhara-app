@@ -14,7 +14,7 @@ from typing import Optional
 
 from fastapi import HTTPException, Header
 from motor.motor_asyncio import AsyncIOMotorClient
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from services.llm_client import LlmChat, UserMessage
 
 from config.settings import (
     MONGO_URL, DB_NAME, CORPUS_DB_NAME,

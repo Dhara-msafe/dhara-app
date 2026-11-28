@@ -31,7 +31,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, EmailStr, Field
 from openai import AsyncOpenAI
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone
 
 from legal import TERMS_AND_CONDITIONS, TERMS_VERSION, DISCLAIMER_SHORT
 from mailer import send_email, password_reset_otp_email, account_deletion_otp_email, email_configured
@@ -89,7 +89,6 @@ validate_outbound_config()
 MONGO_URL = os.environ["MONGO_URL"]
 DB_NAME = os.environ["DB_NAME"]
 CORPUS_DB_NAME = os.environ.get("CORPUS_DB_NAME", "bns-know-your-rights-gandhikar_db")
-EMERGENT_LLM_KEY = os.environ["EMERGENT_LLM_KEY"]
 JWT_SECRET = os.environ["JWT_SECRET"]
 STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
@@ -413,7 +412,7 @@ async def health_ready():
                 "detail": f"key present provider={SERVER_CHAT_PROVIDER} model={SERVER_CHAT_MODEL}",
             }
         else:
-            report["ai_primary"] = {"status": "FAIL", "detail": "EMERGENT_LLM_KEY missing"}
+            report["ai_primary"] = {"status": "FAIL", "detail": "ANTHROPIC_API_KEY / OPENAI_API_KEY missing"}
             overall_ok = False
     else:
         report["ai_primary"] = {"status": "DISABLED", "detail": "FEATURE_CHAT=false"}
@@ -458,7 +457,7 @@ async def health_ready():
     }
 
     # 8. Required env vars
-    required_vars = ["MONGO_URL", "DB_NAME", "JWT_SECRET", "EMERGENT_LLM_KEY"]
+    required_vars = ["MONGO_URL", "DB_NAME", "JWT_SECRET"]
     missing_vars = [v for v in required_vars if not os.environ.get(v)]
     report["env_vars"] = {
         "status": "PASS" if not missing_vars else "FAIL",

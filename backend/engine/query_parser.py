@@ -12,7 +12,7 @@ import uuid
 import logging
 from typing import Optional
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from services.llm_client import LlmChat, UserMessage
 
 from engine.models import LegalQuery, Jurisdiction
 

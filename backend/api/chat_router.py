@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from openai import AsyncOpenAI
 
-from emergentintegrations.llm.chat import UserMessage, TextDelta, StreamDone
+from services.llm_client import UserMessage, TextDelta, StreamDone
 
 from dependencies import (
     db, corpus_db, current_user, current_user_optional,
@@ -393,8 +393,11 @@ class ChatFollowupIn(BaseModel):
 # ── Helper ────────────────────────────────────────────────────────────────────
 
 def openai_client() -> AsyncOpenAI:
-    base_url = "https://integrations.emergentagent.com/llm/openai/v1"
-    return AsyncOpenAI(api_key=EMERGENT_LLM_KEY, base_url=base_url)
+    """Voice (speech-to-text / text-to-speech) — OpenAI directly, company key."""
+    key = os.environ.get("OPENAI_API_KEY", "")
+    if not key:
+        raise HTTPException(status_code=503, detail="Voice is not configured yet")
+    return AsyncOpenAI(api_key=key)
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 @router.post("/client-error-log")

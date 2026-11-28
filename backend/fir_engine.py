@@ -29,7 +29,7 @@ from typing import Optional
 import httpx
 import logging
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from services.llm_client import LlmChat, UserMessage
 
 logger = logging.getLogger("fir_engine")
 

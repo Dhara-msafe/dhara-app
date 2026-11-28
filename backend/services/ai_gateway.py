@@ -29,7 +29,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, AsyncIterator, Callable, Optional
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent, TextDelta, StreamDone
+from services.llm_client import LlmChat, UserMessage, ImageContent, TextDelta, StreamDone
 
 from config.settings import (
     EMERGENT_LLM_KEY,
