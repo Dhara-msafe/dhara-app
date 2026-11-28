@@ -1,0 +1,185 @@
+"""Firebase sign-in bridge.
+
+The app signs the user in with Firebase Authentication (email + password now,
+Google later), then sends the Firebase ID token here. We verify the token with
+Google's public keys, find or create the DHARA user by email, and return the
+SAME DHARA session token every other login route returns.
+
+Why a bridge instead of replacing sessions: everything after login — guest
+mode, "log out everywhere" (token_version), account deletion, Pro status —
+keeps working unchanged, because the rest of the backend still sees an
+ordinary DHARA session.
+
+Off by default. It only works when FIREBASE_PROJECT_ID is set; with it unset
+the route answers 503 and nothing else in the app changes.
+
+No secret is needed: ID tokens are checked against Google's public keys, and
+the project id is not confidential.
+"""
+import os
+import uuid
+import logging
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
+
+from dependencies import db, make_token, public_user
+from corpus_db import STATE_CODE_TO_JURISDICTION
+from legal import TERMS_VERSION
+from services.invite_linker import link_pending_invites
+
+logger = logging.getLogger("dhara.firebase_auth")
+router = APIRouter()
+
+FIREBASE_PROJECT_ID = os.environ.get("FIREBASE_PROJECT_ID", "").strip()
+
+VERIFY_FIRST_MSG = (
+    "Please verify your email address first. Open the verification link we "
+    "sent to your inbox, then sign in again."
+)
+
+
+class FirebaseSignInIn(BaseModel):
+    id_token: str = Field(min_length=20, max_length=8192)
+    # Only used when this call creates the DHARA account (first sign-in).
+    name: Optional[str] = Field(default=None, max_length=120)
+    phone: Optional[str] = Field(default=None, max_length=20)
+    state: Optional[str] = None
+    terms_accepted: bool = False
+    terms_version: str = TERMS_VERSION
+
+
+class AuthOut(BaseModel):
+    token: str
+    user: dict
+    is_new: bool = False
+
+
+def firebase_enabled() -> bool:
+    return bool(FIREBASE_PROJECT_ID)
+
+
+def _verify_sync(token: str) -> dict:
+    """Blocking verification against Google's public keys."""
+    from google.oauth2 import id_token as google_id_token
+    from google.auth.transport import requests as google_requests
+
+    claims = google_id_token.verify_firebase_token(
+        token, google_requests.Request(), audience=FIREBASE_PROJECT_ID
+    )
+    if not claims:
+        raise ValueError("empty claims")
+    if claims.get("iss") != f"https://securetoken.google.com/{FIREBASE_PROJECT_ID}":
+        raise ValueError("wrong issuer")
+    if not claims.get("sub"):
+        raise ValueError("no subject")
+    return claims
+
+
+def link_decision(existing: Optional[dict], claims: dict) -> str:
+    """Decide what a verified Firebase sign-in may do. Pure function.
+
+    Returns one of:
+      "create"       — no DHARA account has this email; make one.
+      "login"        — the DHARA account is already linked to this Firebase user.
+      "link"         — same email, and Firebase has VERIFIED that email; link them.
+      "verify_first" — same email but Firebase has NOT verified it. Refuse:
+                       otherwise anyone could register someone else's email in
+                       Firebase and walk into that person's existing account.
+      "mismatch"     — the DHARA account is linked to a DIFFERENT Firebase user.
+    """
+    if not existing:
+        return "create"
+    linked_uid = existing.get("firebase_uid")
+    if linked_uid:
+        return "login" if linked_uid == claims.get("sub") else "mismatch"
+    return "link" if claims.get("email_verified") is True else "verify_first"
+
+
+@router.post("/auth/firebase", response_model=AuthOut)
+async def firebase_sign_in(body: FirebaseSignInIn):
+    if not firebase_enabled():
+        raise HTTPException(503, "Firebase sign-in is not configured")
+
+    try:
+        claims = await run_in_threadpool(_verify_sync, body.id_token)
+    except Exception as e:  # invalid, expired, wrong project, network
+        logger.info("firebase token rejected: %s", type(e).__name__)
+        raise HTTPException(401, "Sign-in could not be verified. Please sign in again.")
+
+    email = (claims.get("email") or "").lower().strip()
+    if not email:
+        raise HTTPException(401, "Your sign-in did not include an email address")
+
+    fb_uid = claims["sub"]
+    provider = (claims.get("firebase") or {}).get("sign_in_provider") or "firebase"
+    now = datetime.now(timezone.utc).isoformat()
+
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    decision = link_decision(existing, claims)
+
+    if decision == "verify_first":
+        raise HTTPException(403, VERIFY_FIRST_MSG)
+    if decision == "mismatch":
+        logger.warning("firebase uid mismatch for an existing account")
+        raise HTTPException(401, "Sign-in could not be verified. Please sign in again.")
+
+    if decision in ("login", "link"):
+        user = existing
+        if decision == "link":
+            await db.users.update_one(
+                {"id": user["id"]},
+                {"$set": {"firebase_uid": fb_uid, "firebase_linked_at": now}},
+            )
+            user = {**user, "firebase_uid": fb_uid}
+        return {
+            "token": make_token(user["id"], user.get("token_version", 0)),
+            "user": public_user(user),
+            "is_new": False,
+        }
+
+    # decision == "create"
+    if not body.terms_accepted:
+        raise HTTPException(400, "You must accept the Terms & Conditions to register")
+    name = (body.name or claims.get("name") or email.split("@")[0]).strip() or "User"
+    uid = str(uuid.uuid4())
+    doc = {
+        "id": uid,
+        "email": email,
+        "name": name,
+        "phone": (body.phone or "").strip(),
+        "language": "en",
+        "is_pro": False,
+        "pro_since": None,
+        "pro_samples_used": 0,
+        "is_grandfathered": True,
+        "state_jurisdiction": STATE_CODE_TO_JURISDICTION.get((body.state or "").upper(), ""),
+        "terms_accepted": True,
+        "terms_version": body.terms_version,
+        "terms_accepted_at": now,
+        "auth_provider": provider,
+        "firebase_uid": fb_uid,
+        "firebase_linked_at": now,
+        "created_at": now,
+    }
+    from pymongo.errors import DuplicateKeyError
+    try:
+        await db.users.insert_one(doc)
+    except DuplicateKeyError:
+        raise HTTPException(409, "Please sign in again.")
+    await db.terms_acknowledgements.insert_one({
+        "id": str(uuid.uuid4()),
+        "user_id": uid,
+        "email": email,
+        "name": name,
+        "phone": doc["phone"],
+        "terms_version": body.terms_version,
+        "accepted_at": now,
+        "source": "firebase",
+    })
+    await link_pending_invites(db, uid, doc["phone"], email)
+    doc.pop("_id", None)
+    return {"token": make_token(uid), "user": public_user(doc), "is_new": True}

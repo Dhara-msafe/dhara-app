@@ -291,6 +291,7 @@ api = APIRouter(prefix="/api")
 # db/corpus_db/current_user and shared utilities live in dependencies.py (single connection)
 from dependencies import db, corpus_db, current_user, current_user_optional, hash_pw, check_pw, make_token, public_user, meter_llm_use, build_system_prompt, translate_for_retrieval, logger, check_admin_key as _check_admin_key  # noqa: E501
 from api.auth_router     import router as auth_router
+from api.firebase_auth_router import router as firebase_auth_router
 from api.chat_router     import router as chat_router, whisper_transcribe, read_validated_audio
 from api.fir_router      import router as fir_router
 from api.visitor_router  import router as visitor_router
@@ -315,6 +316,7 @@ from api.alerts_router   import router as alerts_router           # P3/P4 — sa
 from api.upi_billing_router import router as upi_billing_router   # UPI payment page (outside the app)
 from api.advocate_notetaker_router import router as notetaker_router  # Consultation Notetaker (Phase 1)
 api.include_router(auth_router)
+api.include_router(firebase_auth_router)
 api.include_router(chat_router)
 api.include_router(fir_router)
 api.include_router(visitor_router)
