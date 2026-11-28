@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { googleSignInHidden } from '@/src/firebaseAuth';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, KeyboardAvoidingView, ScrollView, Platform, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, Link } from 'expo-router';
@@ -225,6 +226,7 @@ export default function Login() {
             </View>
 
             {/* ── Divider ── */}
+            {!googleSignInHidden() && (<>
             <View style={styles.dividerRow}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>or</Text>
@@ -250,6 +252,8 @@ export default function Login() {
                 </>
               )}
             </Pressable>
+
+            </>)}
 
             <View style={styles.row}>
               <Text style={styles.rowLead}>New here? </Text>

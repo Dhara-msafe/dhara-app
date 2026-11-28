@@ -2299,6 +2299,15 @@ if _WEB_DIR.is_dir():
         candidate = (_WEB_DIR / web_path).resolve()
         if web_path and str(candidate).startswith(str(root)) and candidate.is_file():
             return _FileResponse(candidate)
+        # Static web export writes one page per route (login.html,
+        # women/index.html, ...). Serve that page when it exists so a direct
+        # visit or refresh on /login shows the right screen straight away.
+        if web_path:
+            trimmed = web_path.rstrip("/")
+            for extra in (trimmed + ".html", trimmed + "/index.html"):
+                page = (_WEB_DIR / extra).resolve()
+                if str(page).startswith(str(root)) and page.is_file():
+                    return _FileResponse(page)
         return _FileResponse(root / "index.html")
 
 

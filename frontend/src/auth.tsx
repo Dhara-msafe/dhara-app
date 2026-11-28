@@ -4,6 +4,10 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import { API_BASE as API } from './apiBase';
+import {
+  firebaseEnabled, fbSignIn, fbSignUp, fbSendVerifyEmail, fbMessage, isBadCredentials,
+  VERIFY_SENT_MSG,
+} from './firebaseAuth';
 // B-25: the sign-in token is a bearer credential (anyone holding it can act as
 // the user) and used to be written with a plain AsyncStorage.setItem(), which
 // on Android/iOS is an unencrypted file on disk -- readable by anything with
@@ -370,32 +374,105 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const login = async (email: string, password: string) => {
+  // Original sign-in against DHARA's own password check. Still used when
+  // Firebase is off, and as the fallback for accounts created before Firebase.
+  const _legacyLogin = async (email: string, password: string): Promise<{ token: string; user: any }> => {
     const r = await _fetchAuth(`${API}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
     if (!r.ok) throw new Error(await _extractError(r, 'Login failed'));
-    const data = await r.json();
+    return r.json();
+  };
+
+  // Hand Firebase's proof to the backend and get the normal DHARA session.
+  // `sessionToken` (optional) proves the caller already signed in the original
+  // way, which lets the backend link the two without an email-verification step.
+  const _exchangeFirebase = async (
+    idToken: string, extra: Record<string, unknown> = {}, sessionToken?: string,
+  ): Promise<Response> => _fetchAuth(`${API}/api/auth/firebase`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
+    },
+    body: JSON.stringify({ id_token: idToken, ...extra }),
+  });
+
+  const _finishSignIn = async (data: { token: string; user: any }, opts?: { isNew?: boolean }) => {
     const minorMsg = await _minorBlockedMessage(data.token);
     if (minorMsg) {
       const err: any = new Error(minorMsg);
       err.code = 'minor_blocked';
       throw err;
     }
-    await persist(data.token, data.user);
+    await persist(data.token, data.user, opts);
+  };
+
+  const login = async (email: string, password: string) => {
+    if (!firebaseEnabled()) {
+      await _finishSignIn(await _legacyLogin(email, password));
+      return;
+    }
+
+    const fb = await fbSignIn(email, password);
+    if (fb.ok) {
+      const r = await _exchangeFirebase(fb.idToken);
+      if (r.status === 403) {
+        // Existing account, email not yet confirmed with Firebase.
+        await fbSendVerifyEmail(fb.idToken);
+        throw new Error(VERIFY_SENT_MSG);
+      }
+      if (!r.ok) throw new Error(await _extractError(r, 'Login failed'));
+      await _finishSignIn(await r.json());
+      return;
+    }
+    if (!isBadCredentials(fb.code)) throw new Error(fbMessage(fb.code, 'Login failed'));
+
+    // Firebase does not know this email + password. It may be an account made
+    // before Firebase, so try the original sign-in (same lockout rules apply).
+    const data = await _legacyLogin(email, password);
+    await _finishSignIn(data);
+
+    // The password was just proven, so move the account to Firebase quietly.
+    // Best effort: a failure here never blocks the sign-in that just worked.
+    try {
+      const made = await fbSignUp(email, password);
+      if (made.ok) await _exchangeFirebase(made.idToken, {}, data.token);
+    } catch { /* ignore */ }
   };
 
   const register = async (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string) => {
-    const r = await _fetchAuth(`${API}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, name, phone, terms_accepted, terms_version }),
-    });
+    if (!firebaseEnabled()) {
+      const r = await _fetchAuth(`${API}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, name, phone, terms_accepted, terms_version }),
+      });
+      if (!r.ok) throw new Error(await _extractError(r, 'Registration failed'));
+      const data = await r.json();
+      await persist(data.token, data.user, { isNew: true });
+      return;
+    }
+
+    // Same neutral wording the original sign-up uses, so the form never
+    // reveals whether an email already has an account.
+    const NEUTRAL = 'Email or password is incorrect. If you already have an account, sign in instead.';
+    const fb = await fbSignUp(email, password);
+    if (!fb.ok) {
+      if (fb.code === 'EMAIL_EXISTS') throw new Error(NEUTRAL);
+      throw new Error(fbMessage(fb.code, 'Registration failed'));
+    }
+    const r = await _exchangeFirebase(fb.idToken, { name, phone, terms_accepted, terms_version });
+    if (r.status === 403) {
+      await fbSendVerifyEmail(fb.idToken);
+      throw new Error(VERIFY_SENT_MSG);
+    }
     if (!r.ok) throw new Error(await _extractError(r, 'Registration failed'));
     const data = await r.json();
-    await persist(data.token, data.user, { isNew: true });
+    await persist(data.token, data.user, { isNew: data.is_new !== false });
+    fbSendVerifyEmail(fb.idToken).catch(() => {});
   };
 
   const continueAsGuest = async (langCode?: string) => {

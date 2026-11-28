@@ -22,11 +22,13 @@ import logging
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+import jwt
+from fastapi import APIRouter, HTTPException, Header
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from dependencies import db, make_token, public_user
+from config.settings import JWT_SECRET, JWT_ALG
 from corpus_db import STATE_CODE_TO_JURISDICTION
 from legal import TERMS_VERSION
 from services.invite_linker import link_pending_invites
@@ -79,14 +81,16 @@ def _verify_sync(token: str) -> dict:
     return claims
 
 
-def link_decision(existing: Optional[dict], claims: dict) -> str:
+def link_decision(existing: Optional[dict], claims: dict, session_proved: bool = False) -> str:
     """Decide what a verified Firebase sign-in may do. Pure function.
 
     Returns one of:
       "create"       — no DHARA account has this email; make one.
       "login"        — the DHARA account is already linked to this Firebase user.
-      "link"         — same email, and Firebase has VERIFIED that email; link them.
-      "verify_first" — same email but Firebase has NOT verified it. Refuse:
+      "link"         — same email, and ownership is proven: either Firebase has
+                       VERIFIED the email, or the caller is already signed in to
+                       this very DHARA account (session_proved).
+      "verify_first" — same email but nothing proves ownership. Refuse:
                        otherwise anyone could register someone else's email in
                        Firebase and walk into that person's existing account.
       "mismatch"     — the DHARA account is linked to a DIFFERENT Firebase user.
@@ -96,11 +100,31 @@ def link_decision(existing: Optional[dict], claims: dict) -> str:
     linked_uid = existing.get("firebase_uid")
     if linked_uid:
         return "login" if linked_uid == claims.get("sub") else "mismatch"
-    return "link" if claims.get("email_verified") is True else "verify_first"
+    if claims.get("email_verified") is True or session_proved is True:
+        return "link"
+    return "verify_first"
+
+
+def session_proves(authorization: Optional[str], existing: Optional[dict]) -> bool:
+    """True only when the request carries a valid, current DHARA session for
+    exactly this account (used right after an original-style sign-in, when the
+    password has just been checked by DHARA itself)."""
+    if not authorization or not existing:
+        return False
+    parts = authorization.split(" ", 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
+        return False
+    try:
+        payload = jwt.decode(parts[1].strip(), JWT_SECRET, algorithms=[JWT_ALG])
+    except Exception:
+        return False
+    if payload.get("sub") != existing.get("id"):
+        return False
+    return int(payload.get("tv", 0)) == int(existing.get("token_version", 0) or 0)
 
 
 @router.post("/auth/firebase", response_model=AuthOut)
-async def firebase_sign_in(body: FirebaseSignInIn):
+async def firebase_sign_in(body: FirebaseSignInIn, authorization: Optional[str] = Header(default=None)):
     if not firebase_enabled():
         raise HTTPException(503, "Firebase sign-in is not configured")
 
@@ -119,7 +143,7 @@ async def firebase_sign_in(body: FirebaseSignInIn):
     now = datetime.now(timezone.utc).isoformat()
 
     existing = await db.users.find_one({"email": email}, {"_id": 0})
-    decision = link_decision(existing, claims)
+    decision = link_decision(existing, claims, session_proves(authorization, existing))
 
     if decision == "verify_first":
         raise HTTPException(403, VERIFY_FIRST_MSG)

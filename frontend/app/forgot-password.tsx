@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { firebaseEnabled, fbSendPasswordReset, fbMessage, RESET_SENT_MSG } from '@/src/firebaseAuth';
 import {
   View,
   Text,
@@ -79,6 +80,16 @@ export default function ForgotPassword() {
     }
     setLoading(true);
     try {
+      if (firebaseEnabled()) {
+        // Firebase emails a reset LINK (no code to type here).
+        const fb = await fbSendPasswordReset(email.trim().toLowerCase());
+        if (!fb.ok && fb.code !== 'EMAIL_NOT_FOUND') {
+          setError(fbMessage(fb.code || '', 'Could not send the reset email. Please try again.'));
+          return;
+        }
+        setNotice(RESET_SENT_MSG);
+        return;
+      }
       const { res, data } = await postJson('/api/auth/forgot-password', { email: email.trim().toLowerCase() });
       if (!res.ok) {
         setError(errorText(res, data, 'Could not send the code. Please try again.'));
@@ -157,8 +168,9 @@ export default function ForgotPassword() {
             <>
               <Text style={styles.heading}>Forgot password?</Text>
               <Text style={styles.sub}>
-                Enter the email you signed up with. We will send you a 6-digit code to
-                confirm it is really you.
+                {firebaseEnabled()
+                  ? 'Enter the email you signed up with. We will email you a link to choose a new password.'
+                  : 'Enter the email you signed up with. We will send you a 6-digit code to confirm it is really you.'}
               </Text>
 
               <Text style={styles.label}>Email</Text>
@@ -177,6 +189,11 @@ export default function ForgotPassword() {
               {error && (
                 <Text style={styles.error} testID="fp-error">
                   {error}
+                </Text>
+              )}
+              {!error && notice && firebaseEnabled() && (
+                <Text style={styles.sub} testID="fp-reset-link-sent">
+                  {notice}
                 </Text>
               )}
 

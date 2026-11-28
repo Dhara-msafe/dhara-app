@@ -41,7 +41,7 @@ class _DB:
         self.users = _Coll(users); self.terms_acknowledgements = _Coll()
 
 
-def _run(monkeypatch, claims, users=None, **body):
+def _run(monkeypatch, claims, users=None, _auth=None, **body):
     db = _DB(users)
     monkeypatch.setattr(fa, "db", db)
     monkeypatch.setattr(fa, "FIREBASE_PROJECT_ID", "unit-test-project")
@@ -49,7 +49,7 @@ def _run(monkeypatch, claims, users=None, **body):
     async def _noop(*a, **k): return None
     monkeypatch.setattr(fa, "link_pending_invites", _noop)
     req = fa.FirebaseSignInIn(id_token="x" * 40, **body)
-    return asyncio.run(fa.firebase_sign_in(req)), db
+    return asyncio.run(fa.firebase_sign_in(req, authorization=_auth)), db
 
 
 EXISTING = {"id": "old-1", "email": "a@b.co", "name": "A", "phone": "", "token_version": 3}
@@ -61,7 +61,7 @@ def test_bad_token_is_401(monkeypatch):
 def test_off_when_not_configured(monkeypatch):
     monkeypatch.setattr(fa, "FIREBASE_PROJECT_ID", "")
     with pytest.raises(HTTPException) as e:
-        asyncio.run(fa.firebase_sign_in(fa.FirebaseSignInIn(id_token="x" * 40)))
+        asyncio.run(fa.firebase_sign_in(fa.FirebaseSignInIn(id_token="x" * 40), authorization=None))
     assert e.value.status_code == 503
 
 def test_existing_unverified_is_refused(monkeypatch):
@@ -95,3 +95,32 @@ def test_new_user_created(monkeypatch):
 def test_no_email_is_401(monkeypatch):
     with pytest.raises(HTTPException) as e: _run(monkeypatch, {"sub": "fb9"})
     assert e.value.status_code == 401
+
+
+def _session(uid, tv=0):
+    return "Bearer " + fa.make_token(uid, tv)
+
+def test_session_for_same_account_links_unverified(monkeypatch):
+    out, db = _run(monkeypatch, {"sub": "fb1", "email": "a@b.co", "email_verified": False}, [EXISTING],
+                   _auth=_session("old-1", 3))
+    assert out["user"]["id"] == "old-1"
+    assert db.users.updates[0][1]["$set"]["firebase_uid"] == "fb1"
+
+def test_session_for_other_account_does_not_link(monkeypatch):
+    with pytest.raises(HTTPException) as e:
+        _run(monkeypatch, {"sub": "fb1", "email": "a@b.co", "email_verified": False}, [EXISTING],
+             _auth=_session("someone-else", 3))
+    assert e.value.status_code == 403
+
+def test_stale_session_does_not_link(monkeypatch):
+    # token_version 2 is older than the account's 3 (after "log out everywhere").
+    with pytest.raises(HTTPException) as e:
+        _run(monkeypatch, {"sub": "fb1", "email": "a@b.co", "email_verified": False}, [EXISTING],
+             _auth=_session("old-1", 2))
+    assert e.value.status_code == 403
+
+def test_garbage_session_does_not_link(monkeypatch):
+    for bad in ("Bearer not.a.jwt", "Basic abc", "Bearer ", "x"):
+        with pytest.raises(HTTPException) as e:
+            _run(monkeypatch, {"sub": "fb1", "email": "a@b.co", "email_verified": False}, [EXISTING], _auth=bad)
+        assert e.value.status_code == 403
