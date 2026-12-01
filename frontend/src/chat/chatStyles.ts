@@ -45,6 +45,7 @@ export const styles = StyleSheet.create({
     paddingBottom: 12,
     backgroundColor: theme.colors.deepNavy,
   },
+  headerBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
   headerBrand: { flexShrink: 1, minWidth: 0 },
   headerTagline: { color: theme.colors.headerTagline, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 },
   // Stage 9: the slim row of labelled actions under the navy header.
