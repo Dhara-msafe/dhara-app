@@ -47,7 +47,7 @@ export default function TabsLayout() {
   // Ask keep their own headers until they are rebuilt. On wide web the
   // desktop frame's sidebar is the navigation, so no header there.
   const { width } = useWindowDimensions();
-  const showHeader = HEADER_TAB_PATHS.has(pathname ?? '') && !(Platform.OS === 'web' && width >= 768);
+  const showHeader = HEADER_TAB_PATHS.has(pathname ?? '') && !(Platform.OS === 'web' && width >= 1200);
   // UI_V22_ONE_SOS: on phones the tab SOS never floats over a screen (the
   // 390px sweep found it covering headings and cards on Ask (B-122), Rights,
   // My files, Me and Settings). Each tab keeps one red emergency entry that

@@ -30,7 +30,7 @@ export default function Home() {
   const name = user?.name?.split(' ')[0] || tr('me.guest', lang);
   const place = user?.state_name || 'India';
   const { width } = useWindowDimensions();
-  const isWide = Platform.OS === 'web' && width >= 768;
+  const isWide = Platform.OS === 'web' && width >= 1200;
   const [alertCount, setAlertCount] = useState(0);
   const { enabled: familyJourneyEnabled } = useFamilyJourneyEnabled();
 

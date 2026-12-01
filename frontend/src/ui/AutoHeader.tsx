@@ -53,7 +53,7 @@ export function useAutoHeaderShown(): boolean {
   const { width } = useWindowDimensions();
   const { token } = useAuth();
   // Wide web has the desktop frame's sidebar instead.
-  return autoHeaderFor(pathname, !!token) && !(Platform.OS === 'web' && width >= 768);
+  return autoHeaderFor(pathname, !!token) && !(Platform.OS === 'web' && width >= 1200);
 }
 
 /** The DHARA bar. On an inner page it shows that page's back arrow and
