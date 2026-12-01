@@ -40,7 +40,10 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
   const askFocused = activeName === 'index';
 
   // On wide web the DesktopFrame sidebar handles navigation — hide the bar.
-  if (Platform.OS === 'web' && width >= 768) return null;
+  // 1200 matches isWideWeb in app/_layout.tsx: at 768 the bar and headers
+  // vanished while the sidebar only appeared at 1200, leaving 768–1199 with
+  // no navigation and no brand.
+  if (Platform.OS === 'web' && width >= 1200) return null;
 
   const renderTab = (slot: Slot) => {
     const route = state.routes.find((r) => r.name === slot.name);
