@@ -17,6 +17,11 @@ OUTBOUND_PROFILE  (per-channel policy — NEW)
   "internal_qa"    → everything simulated; push/reminders/guardian disabled.
   "closed_testing" → dialler/SMS/reset-email/ops/external-share may go live
                      (user-initiated); push, reminders and guardian disabled.
+  "push_only"      → only in-app push notifications go live (journey and
+                     safety alerts to the Trusted Circle). SMS, email, the
+                     dialler, external share, ops alerts stay simulated;
+                     daily reminder nudges and guardian messages stay off.
+                     For a small, owner-controlled test group (Dec 2026).
   "production"      → all channels live.
   When unset it is DERIVED for backward-compatibility: live→production,
   simulate→internal_qa.
@@ -40,7 +45,7 @@ from datetime import datetime, timezone
 logger = logging.getLogger("dhara.outbound_guard")
 
 VALID_MODES = ("live", "simulate")
-VALID_PROFILES = ("internal_qa", "closed_testing", "sms_only", "production")
+VALID_PROFILES = ("internal_qa", "closed_testing", "sms_only", "push_only", "production")
 VALID_DEPLOYMENT_ENVS = ("preview", "production")
 
 # ── Channels ─────────────────────────────────────────────────────────────────
@@ -81,6 +86,13 @@ _POLICY = {
         DIALLER: SIMULATE, SMS: LIVE, RESET_EMAIL: LIVE, EMAIL: LIVE,
         EXTERNAL_SHARE: LIVE, OPS_ALERT: LIVE,
         PUSH: DISABLED, REMINDER: DISABLED, GUARDIAN: DISABLED,
+    },
+    # push_only: real push alerts for a small, owner-controlled tester group;
+    # every other channel stays simulated, reminders and guardian off.
+    "push_only": {
+        DIALLER: SIMULATE, SMS: SIMULATE, RESET_EMAIL: SIMULATE, EMAIL: SIMULATE,
+        EXTERNAL_SHARE: SIMULATE, OPS_ALERT: SIMULATE,
+        PUSH: LIVE, REMINDER: DISABLED, GUARDIAN: DISABLED,
     },
     "production": {
         DIALLER: LIVE, SMS: LIVE, RESET_EMAIL: LIVE, EMAIL: LIVE,

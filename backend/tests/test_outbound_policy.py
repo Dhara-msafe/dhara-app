@@ -41,6 +41,11 @@ EXPECTED = {
         og.EMAIL: "live", og.EXTERNAL_SHARE: "live", og.OPS_ALERT: "live",
         og.PUSH: "disabled", og.REMINDER: "disabled", og.GUARDIAN: "disabled",
     },
+    "push_only": {
+        og.DIALLER: "simulate", og.SMS: "simulate", og.RESET_EMAIL: "simulate",
+        og.EMAIL: "simulate", og.EXTERNAL_SHARE: "simulate", og.OPS_ALERT: "simulate",
+        og.PUSH: "live", og.REMINDER: "disabled", og.GUARDIAN: "disabled",
+    },
     "production": {c: "live" for c in ALL},
 }
 
@@ -137,3 +142,19 @@ def test_policy_snapshot_shape(monkeypatch):
     assert snap["mode"] == "simulate" and snap["profile"] == "internal_qa"
     assert snap["channels"][og.PUSH] == "disabled"
     assert snap["channels"][og.DIALLER] == "simulate"
+
+
+def test_push_only_live_sends_only_push(monkeypatch):
+    _env(monkeypatch, mode="live", profile="push_only")
+    assert {c for c in ALL if og.should_send(c)} == {og.PUSH}
+
+
+def test_push_only_without_live_master_sends_nothing(monkeypatch):
+    _env(monkeypatch, mode="simulate", profile="push_only")
+    for ch in ALL:
+        assert og.should_send(ch) is False, ch
+
+
+def test_push_only_starts_without_email_key(monkeypatch):
+    _env(monkeypatch, mode="live", profile="push_only")
+    assert og.validate_outbound_config() == "live"
