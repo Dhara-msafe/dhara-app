@@ -111,7 +111,10 @@ export default function InviteDetail() {
           <View style={styles.manageCard}>
             <Text style={styles.sectionTitle}>Notification preferences</Text>
             <View style={styles.muteRow}>
-              <Text style={styles.permTxt}>Mute routine journey updates</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.permTxt}>Mute routine journey updates</Text>
+                <Text style={styles.muteHint}>Missed check-in and help alerts always come through.</Text>
+              </View>
               <Switch value={link.muted} onValueChange={onMuteToggle} testID="invite-mute-switch" accessibilityLabel="Mute routine journey updates" />
             </View>
             <Pressable style={styles.leaveBtn} onPress={onLeave} disabled={busy} testID="invite-leave">
@@ -140,6 +143,7 @@ const styles = StyleSheet.create({
   acceptBtn: { flex: 1, backgroundColor: c.navy, borderRadius: 999, minHeight: 50, alignItems: 'center', justifyContent: 'center' },
   acceptBtnTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
   statusTxt: { fontFamily: theme.fonts.bodyMedium, fontSize: 13, color: c.muted, textAlign: 'center', marginTop: 10 },
+  muteHint: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2, lineHeight: 16 },
   manageCard: { marginTop: 18, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 20 },
   muteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 14, marginBottom: 14 },
   leaveBtn: { backgroundColor: '#FFF0F0', borderRadius: 999, minHeight: 48, alignItems: 'center', justifyContent: 'center' },

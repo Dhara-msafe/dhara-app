@@ -235,6 +235,7 @@ function ShakeGuard() {
  * Trusted Circle Recipient flag is off — no behavior change otherwise. */
 function NotificationTapBridge() {
   const router = useRouter();
+  const { user, loading } = useAuth();
   useEffect(() => {
     if (!TRUSTED_CIRCLE_RECIPIENT) return;
     let sub: { remove: () => void } | undefined;
@@ -245,6 +246,30 @@ function NotificationTapBridge() {
     }).catch(() => {});
     return () => sub?.remove();
   }, [router]);
+  // Cold start: the app was closed when the alert was tapped, so the listener
+  // above was not running yet. Open that alert once the session has loaded
+  // (before that, the sign-in redirects would replace the route).
+  const coldStartHandled = useRef(false);
+  useEffect(() => {
+    if (!TRUSTED_CIRCLE_RECIPIENT || Platform.OS === 'web' || loading || !user?.id || coldStartHandled.current) return;
+    coldStartHandled.current = true;
+    import("@/src/push").then(async ({ takeColdStartActionUrl }) => {
+      const actionUrl = await takeColdStartActionUrl();
+      if (actionUrl) router.push(actionUrl as any);
+    }).catch(() => {});
+  }, [loading, user?.id, router]);
+  return null;
+}
+
+/** Registers this phone for Trusted Circle alerts as soon as a signed-in
+ * session exists, if notifications are already allowed (no prompt). Covers
+ * the person who tapped "Allow" at first run before they had an account. */
+function PushRegistrationSync() {
+  const { token, user } = useAuth();
+  useEffect(() => {
+    if (!TRUSTED_CIRCLE_RECIPIENT || Platform.OS === 'web' || !token || !user?.id || user.is_guest) return;
+    import("@/src/push").then(({ syncPushRegistration }) => syncPushRegistration(token, user.id)).catch(() => {});
+  }, [token, user?.id, user?.is_guest]);
   return null;
 }
 
@@ -463,6 +488,7 @@ export default function RootLayout() {
               <PrivacyCoverGate />
               <ScreenCaptureLock />
               <NotificationTapBridge />
+              <PushRegistrationSync />
               <LanguageOnboardModal />
               <QaModeBanner />
               <GuestRecoveryGate />
