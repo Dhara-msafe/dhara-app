@@ -1,7 +1,8 @@
 /**
  * First-run permission setup — shown once on a phone, right after the consent
- * page on first launch. Asks for microphone, location (while the app is open
- * only) and notifications with one "Allow" tap, explaining each first.
+ * page on first launch. Asks for microphone, camera, location (while the app
+ * is open), location all the time (Android with Head Out locked-phone
+ * tracking) and notifications with one "Allow" tap, explaining each first.
  * "Skip for now" is always available; every feature still asks again in
  * context if it was skipped or denied. See src/permissions/core.ts.
  */
@@ -15,8 +16,10 @@ import { theme } from '@/src/theme';
 import { SosPill112 } from '@/src/ui/kit';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
-import { PERMISSION_ITEMS, SETUP_COPY, parseSetupNext, type PermissionKey, type PermissionOutcome } from '@/src/permissions/core';
-import { checkPermission, requestPermission, markPermissionSetupDone } from '@/src/permissions/setup';
+import { SETUP_COPY, parseSetupNext, type PermissionKey, type PermissionOutcome } from '@/src/permissions/core';
+import { checkPermission, requestPermission, markPermissionSetupDone, setupPermissionItems } from '@/src/permissions/setup';
+
+const PERMISSION_ITEMS = setupPermissionItems();
 
 const colors = theme.colors;
 
@@ -25,7 +28,7 @@ export default function PermissionsSetupScreen() {
   const params = useLocalSearchParams<{ next?: string }>();
   const next = parseSetupNext(params.next);
   const { continueAsGuest } = useAuth();
-  const [state, setState] = useState<Record<PermissionKey, PermissionOutcome | null>>({ microphone: null, location: null, notifications: null });
+  const [state, setState] = useState<Partial<Record<PermissionKey, PermissionOutcome | null>>>({});
   const [asking, setAsking] = useState(false);
   const [asked, setAsked] = useState(false);
   const leaving = useRef(false);
@@ -34,7 +37,7 @@ export default function PermissionsSetupScreen() {
     let alive = true;
     void (async () => {
       const entries = await Promise.all(PERMISSION_ITEMS.map(async (p) => [p.key, await checkPermission(p.key)] as const));
-      if (alive) setState(Object.fromEntries(entries) as Record<PermissionKey, PermissionOutcome>);
+      if (alive) setState(Object.fromEntries(entries) as Partial<Record<PermissionKey, PermissionOutcome>>);
     })();
     return () => { alive = false; };
   }, []);

@@ -1,7 +1,7 @@
 /** First-run permission setup — node:test coverage for src/permissions/core.ts. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSetupNext, toOutcome, PERMISSION_ITEMS } from '../core.ts';
+import { parseSetupNext, toOutcome, PERMISSION_ITEMS, setupItems } from '../core.ts';
 
 test('granted responses map to granted', () => {
   assert.equal(toOutcome({ granted: true }), 'granted');
@@ -27,8 +27,18 @@ test('parseSetupNext keeps known destinations and falls back to login', () => {
   for (const junk of [undefined, '', 'admin', 3, null]) assert.equal(parseSetupNext(junk), 'login');
 });
 
-test('setup asks exactly microphone, location and notifications — not camera', () => {
-  assert.deepEqual(PERMISSION_ITEMS.map((p) => p.key), ['microphone', 'location', 'notifications']);
+test('setup asks every permission up front, "all the time" right after while-open location', () => {
+  assert.deepEqual(PERMISSION_ITEMS.map((p) => p.key), ['microphone', 'camera', 'location', 'background_location', 'notifications']);
+  assert.deepEqual(setupItems(true).map((p) => p.key), ['microphone', 'camera', 'location', 'background_location', 'notifications']);
+});
+
+test('no "all the time" card where locked-phone tracking does not exist', () => {
+  assert.deepEqual(setupItems(false).map((p) => p.key), ['microphone', 'camera', 'location', 'notifications']);
+});
+
+test('"all the time" card is a prominent disclosure: what, when, who, and that it works when closed', () => {
+  const bg = PERMISSION_ITEMS.find((p) => p.key === 'background_location')!;
+  for (const words of ['Head Out', 'Trusted Circle', 'even when the app is closed', 'mark yourself safe']) assert.ok(bg.why.includes(words), words);
 });
 
 import { pickEmergencyFix, LAST_KNOWN_MAX_AGE_MS } from '../core.ts';
