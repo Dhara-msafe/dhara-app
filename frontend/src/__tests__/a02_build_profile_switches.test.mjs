@@ -103,10 +103,16 @@ test('A02b: pilot switches are on in the three builds people test with', () => {
   }
 });
 
-test('A02b: the production profile is left alone until release', () => {
+// Android launch (Dec 2026): the production build ships Head Out, so it now
+// carries the same feature switches as closed_testing, plus locked-phone
+// tracking (D-42).
+test('Android launch: production carries every switch closed_testing tests with', () => {
   for (const k of [...TEST_BUILDS_ON, ...LOCATION_ON]) {
-    assert.equal(profiles.production.env[k], undefined, `production.${k} must stay unset`);
+    if (k === 'EXPO_PUBLIC_ENABLE_ISSUE_REPORTER') continue; // tester-only tool
+    assert.equal(profiles.production.env[k], profiles.closed_testing.env[k], `production.${k}`);
   }
+  assert.equal(profiles.production.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING, 'true');
+  assert.equal(profiles.production.env.EXPO_PUBLIC_ENABLE_ISSUE_REPORTER, 'false');
 });
 
 test('A02b: the banner variant and the voice switch are not set anywhere', () => {
@@ -138,13 +144,19 @@ test('QA builds send nothing real', () => {
   }
 });
 
-test('A02 does not decide real sending for closed_testing or production (owner decision X23)', () => {
-  for (const name of ['closed_testing', 'production']) {
-    const e = profiles[name].env;
-    for (const k of ['EXPO_PUBLIC_OUTBOUND_MODE', 'EXPO_PUBLIC_OUTBOUND_PROFILE', 'EXPO_PUBLIC_ALERT_SIMULATION_MODE']) {
-      assert.equal(e[k], undefined, `${name}.${k} must stay unset here`);
-    }
+test('A02 does not decide real sending for closed_testing (owner decision X23)', () => {
+  const e = profiles.closed_testing.env;
+  for (const k of ['EXPO_PUBLIC_OUTBOUND_MODE', 'EXPO_PUBLIC_OUTBOUND_PROFILE', 'EXPO_PUBLIC_ALERT_SIMULATION_MODE']) {
+    assert.equal(e[k], undefined, `closed_testing.${k} must stay unset here`);
   }
+});
+
+test('production sends for real and says so deliberately', () => {
+  const e = profiles.production.env;
+  assert.equal(e.EXPO_PUBLIC_OUTBOUND_MODE, 'live');
+  assert.equal(e.EXPO_PUBLIC_OUTBOUND_PROFILE, 'production');
+  assert.equal(e.EXPO_PUBLIC_ALERT_SIMULATION_MODE, 'false');
+  assert.equal(e.EXPO_PUBLIC_RELEASE_TARGET, 'production');
 });
 
 function loadConfig(extra) {

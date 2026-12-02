@@ -1,5 +1,6 @@
 /**
- * Emergent-managed push notifications (SuprSend relay) — client side.
+ * Push notifications — client side. The backend sends through our own
+ * Firebase Cloud Messaging project (backend/push.py, FCM HTTP v1).
  *
  * Registration is USER-INITIATED ONLY (Settings -> "Push notifications"
  * toggle). We never request the OS permission on cold start - see
@@ -7,9 +8,11 @@
  * never dead-end the user if they decline.
  *
  * Uses the NATIVE device push token (getDevicePushTokenAsync), not Expo's
- * own push-token abstraction - the SuprSend relay talks to FCM/APNs
- * directly, which is exactly why an Android build needs a real
- * google-services.json before this can work on a device.
+ * own push-token abstraction - on Android that is an FCM registration
+ * token the backend addresses directly, which is why an Android build needs
+ * the google-services.json of the same Firebase project the backend's
+ * service-account key belongs to. (iOS returns an APNs token; the backend
+ * stores it but sends to Android only until the iOS follow-up.)
  */
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -28,11 +31,11 @@ export type PushPermissionState = 'granted' | 'denied' | 'undetermined' | 'unsup
 //    The original data payload is preserved so deep-links still work.
 //
 //  LAYER 2 — Server-side (required for lock-screen in background/killed state):
-//    The SuprSend/FCM/APNs payload sent by the backend MUST use the generic
-//    title "New message" and body "Tap to open."  The actual action_url lives
-//    in the data payload (never in the visible title/body).
-//    → Update the notification template in the SuprSend dashboard.
-//    → Backend /api/notify calls should always pass:
+//    The FCM payload sent by the backend (backend/push.py) shows the
+//    caller's title/message on the lock screen, so every send_push() caller
+//    must keep them generic (audited by test_p1_notification_content_audit).
+//    The actual action_url lives in the data payload.
+//    → Backend send_push calls should pass, for anything sensitive:
 //        title: "New message"
 //        body:  "Tap to open."
 //        data:  { action_url: "<real destination>" }
@@ -105,6 +108,16 @@ export async function enablePushNotifications(
   }
 
   try {
+    if (Platform.OS === 'android') {
+      // backend/push.py targets this channel id. HIGH importance so a
+      // missed-check-in alert makes a sound and shows as a heads-up banner.
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'Safety alerts',
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: 'default',
+        vibrationPattern: [0, 250, 250, 250],
+      });
+    }
     const devicePushToken = await Notifications.getDevicePushTokenAsync();
     await fetch(`${API_BASE}/api/register-push`, {
       method: 'POST',

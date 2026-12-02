@@ -414,41 +414,33 @@ async def client_error_log(body: ClientErrorLogIn, user: dict = Depends(current_
     })
     return {"ok": True}
 
-# ---------- Push notifications (Emergent-managed / SuprSend relay) ----------
-# Registers this device's push token with the relay so it can be targeted by
-# user_id later (daily nudge + dead-law bookmark alert — see push_jobs.py, or
-# any future ad-hoc send). Never stores the raw device token in our own DB —
-# the relay is the source of truth for token -> user_id mapping.
+# ---------- Push notifications (our own Firebase Cloud Messaging) ----------
+# Stores this device's FCM token against the user (push_devices collection) so
+# safety alerts, check-in reminders and the daily jobs in push_jobs.py can
+# reach it. See push.py.
 @router.get("/health/push")
 async def health_push():
-    """9-step deployment-readiness check for push notifications.
+    """Deployment-readiness check for push notifications.
 
     Public because it never returns credentials — only booleans / short strings.
-    Used by the deploy script + admin panel to verify Android push wiring
-    end-to-end without needing to trigger a real send.
     """
-    import os as _os
-    push_key = _os.environ.get("EMERGENT_PUSH_KEY", "")
-    key_present = bool(push_key) and push_key != "placeholder"
+    from push import push_configured, _project_id
+    configured = push_configured()
     return {
         "steps": {
-            "1_android_package": "com.msafesolutions.legalaid",
-            "2_google_services_file": "./google-services.json (see app.json android.googleServicesFile)",
+            "1_android_package": "in.askdhara.app",
+            "2_google_services_file": "./google-services.json (see app.config.js android.googleServicesFile)",
             "3_notifications_plugin": "expo-notifications configured with default channel",
             "4_permission_declared": "android.permission.POST_NOTIFICATIONS",
-            "5_backend_relay_module": "push.py (SuprSend via Emergent)",
-            "6_emergent_push_key_present": key_present,
-            "7_register_endpoint": "POST /api/register-push",
-            "8_frontend_registers_native_token": "src/push.ts uses getDevicePushTokenAsync",
-            "9_background_jobs_scheduled": "push_jobs.run_push_jobs_loop (daily 12:00 UTC)",
+            "5_backend_module": "push.py (FCM HTTP v1, direct)",
+            "6_fcm_service_account_present": configured,
+            "7_fcm_project_id": _project_id() if configured else None,
+            "8_register_endpoint": "POST /api/register-push",
+            "9_frontend_registers_native_token": "src/push.ts uses getDevicePushTokenAsync",
         },
         "gateway": gateway_status(),
-        "note": (
-            "EMERGENT_PUSH_KEY is replaced with the real value at deploy time. "
-            "A `false` for step 6 in the dev pod is expected and does NOT block "
-            "deployment — the deploy pipeline injects the real key."
-        ),
-        "ok": True,
+        "note": "Set FIREBASE_SERVICE_ACCOUNT_JSON on the backend for step 6 to pass.",
+        "ok": configured,
     }
 
 

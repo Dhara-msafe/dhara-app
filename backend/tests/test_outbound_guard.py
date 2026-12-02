@@ -46,7 +46,6 @@ def recorded(monkeypatch):
 
     monkeypatch.setattr(og, "record_simulated", _rec)
     monkeypatch.setattr(push, "record_simulated", _rec)
-    monkeypatch.setattr(push, "_client", _Boom())
     monkeypatch.setattr(mailer.httpx, "AsyncClient", _Boom)
     monkeypatch.setattr(ops_alerts.httpx, "AsyncClient", _Boom)
     _Boom.calls = 0
@@ -105,6 +104,7 @@ def test_email_goes_to_qa_outbox_only(monkeypatch, recorded, value):
     _set(monkeypatch, value)
     monkeypatch.setattr(mailer, "EMAIL_KEY", "k")
     monkeypatch.setattr(mailer, "EMAIL_FROM_NAME", "Dhara")
+    monkeypatch.setattr(mailer, "EMAIL_FROM_ADDRESS", "alerts@dhara.example")
     subject, html = mailer.password_reset_otp_email(name="QA", code="123456", minutes=10)
     out = asyncio.run(mailer.send_email(to="qa@example.com", subject=subject, html=html))
     assert out.startswith("simulated-")
@@ -143,6 +143,37 @@ def test_server_only_starts_push_loop_when_live():
 def test_live_mode_still_calls_provider(monkeypatch, recorded):
     """Production path unchanged: in live mode the real client IS used."""
     _set(monkeypatch, "live")
-    with pytest.raises(AssertionError, match="REAL OUTBOUND CALL ATTEMPTED"):
+
+    class _Cur:
+        async def to_list(self, _n):
+            return [{"token": "tok-u1", "platform": "android"}]
+
+    class _Coll:
+        def find(self, *a, **k):
+            return _Cur()
+
+        async def create_index(self, *a, **k):
+            return None
+
+        async def delete_many(self, *a, **k):
+            return None
+
+        async def delete_one(self, *a, **k):
+            return None
+
+    class _DB:
+        push_devices = _Coll()
+        push_sent = _Coll()
+
+    async def _token():
+        return "at"
+
+    monkeypatch.setattr(push, "_db", lambda: _DB())
+    monkeypatch.setattr(push, "push_configured", lambda: True)
+    monkeypatch.setattr(push, "_project_id", lambda: "test-project")
+    monkeypatch.setattr(push, "_access_token", _token)
+    # FCM sends run concurrently; a failed send is reported as "provider
+    # unavailable" rather than re-raised, so the proof is the call count.
+    with pytest.raises(RuntimeError, match="Push provider unavailable"):
         asyncio.run(push.send_push(["u1"], {"title": "t", "message": "m"}))
     assert _Boom.calls == 1 and recorded == []

@@ -2275,6 +2275,27 @@ async def get_consent_history(
     return {"entries": entries, "total": total}
 
 
+# ─── Android App Links verification ─────────────────────────────────────────
+# Lets an https://<this host>/guardian/... link open straight in the DHARA
+# Android app. ANDROID_CERT_SHA256 = comma-separated SHA-256 signing-cert
+# fingerprints (Play Console > App integrity > App signing). Unset → empty
+# list, so links just open the web page as before.
+@app.get("/.well-known/assetlinks.json", include_in_schema=False)
+async def _android_assetlinks():
+    from fastapi.responses import JSONResponse as _JR
+    prints = [p.strip().upper() for p in os.environ.get("ANDROID_CERT_SHA256", "").split(",") if p.strip()]
+    if not prints:
+        return _JR([])
+    return _JR([{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": os.environ.get("ANDROID_PACKAGE_NAME", "in.askdhara.app"),
+            "sha256_cert_fingerprints": prints,
+        },
+    }])
+
+
 # ─── SPA catch-all (must stay LAST) ──────────────────────────────────────────
 from fastapi.staticfiles import StaticFiles as _StaticFiles
 from fastapi.responses import FileResponse as _FileResponse

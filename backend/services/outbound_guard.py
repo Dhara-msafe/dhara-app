@@ -248,9 +248,9 @@ def validate_outbound_config() -> str:
                 "OUTBOUND_PROFILE=production requires OUTBOUND_MODE=live "
                 f"(got {raw!r}) — contradictory config. Refusing to start."
             )
-        if not (os.environ.get("EMERGENT_EMAIL_KEY") or "").strip():
+        if not (os.environ.get("RESEND_API_KEY") or "").strip():
             raise RuntimeError(
-                "OUTBOUND_PROFILE=production requires EMERGENT_EMAIL_KEY to be "
+                "OUTBOUND_PROFILE=production requires RESEND_API_KEY to be "
                 "configured. Refusing to start."
             )
     if prof_raw == "closed_testing" and raw != "live":

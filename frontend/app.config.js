@@ -165,6 +165,21 @@ module.exports = ({ config, platform }) => {
     }
   }
 
+  // ── Guardian app links ─────────────────────────────────────────────────────
+  // https://<EXPO_PUBLIC_APP_LINK_HOST>/guardian/... opens in the app instead
+  // of the browser. The backend on that host must serve
+  // /.well-known/assetlinks.json (server.py, ANDROID_CERT_SHA256). Unset: no
+  // verified link; guardian links open the web page, which still works.
+  const appLinkHost = (process.env.EXPO_PUBLIC_APP_LINK_HOST || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const androidIntentFilters = appLinkHost
+    ? [{
+        action: "VIEW",
+        autoVerify: true,
+        data: [{ scheme: "https", host: appLinkHost, pathPrefix: "/guardian" }],
+        category: ["BROWSABLE", "DEFAULT"],
+      }]
+    : [];
+
   return {
     ...config,
     version: effectiveVersion,
@@ -172,6 +187,7 @@ module.exports = ({ config, platform }) => {
     // ── iOS: inject GMSApiKey ─────────────────────────────────────────────────
     ios: {
       ...config.ios,
+      ...(appLinkHost && { associatedDomains: [`applinks:${appLinkHost}`] }),
       ...(!isPlaceholder(iosKey) && {
         config: {
           ...(config.ios && config.ios.config),
@@ -185,6 +201,7 @@ module.exports = ({ config, platform }) => {
       ...config.android,
       package: "in.askdhara.app",
       googleServicesFile: "./google-services.json",
+      ...(androidIntentFilters.length && { intentFilters: androidIntentFilters }),
       ...(!isPlaceholder(androidKey) && {
         config: {
           ...(config.android && config.android.config),
