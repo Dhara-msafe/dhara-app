@@ -62,7 +62,8 @@ test('which sign-in paths count as new', () => {
 test('backend tells the app when an account was just created (additive field)', () => {
   assert.match(backend, /class AuthOut\(BaseModel\):\s*\n\s*token: str\s*\n\s*user: dict\s*\n(\s*#[^\n]*\n)*\s*is_new: bool = False/);
   assert.match(backend, /return \{"token": make_token\(uid\), "user": public_user\(doc\), "is_new": True\}/);
-  assert.match(backend, /"is_new": not bool\(existing\)\}/);
+  // The Emergent Google route (which returned is_new: not bool(existing)) was
+  // removed; Firebase sign-in returns is_new from /api/auth/firebase instead.
   // the profile language route the app now calls
   assert.match(backend, /@router\.patch\("\/auth\/language"\)/);
 });

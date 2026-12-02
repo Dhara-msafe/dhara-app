@@ -1,8 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
-import * as WebBrowser from 'expo-web-browser';
-import * as Linking from 'expo-linking';
 import { API_BASE as API } from './apiBase';
 import {
   firebaseEnabled, fbSignIn, fbSignUp, fbSendVerifyEmail, fbMessage, isBadCredentials,
@@ -27,9 +25,6 @@ import { registerGuestScope, touchGuestScope } from './women/guestScopeRegistry'
 import { clearLocationCache } from './safety/locationCache';
 import { languageForCode } from './languages';
 
-// Required for iOS to properly complete the auth session
-WebBrowser.maybeCompleteAuthSession();
-
 // Routing is shared; all credential and session handling below stays unchanged.
 const TOKEN_KEY = 'gk_token';
 const USER_KEY = 'gk_user';
@@ -39,7 +34,7 @@ const AUTO_SPEAK_KEY = 'dhara_auto_speak';
 const TTS_VOLUME_KEY = 'dhara_tts_volume';
 const TTS_VOICE_KEY  = 'dhara_tts_voice';
 
-export type User = { id: string; email: string; name: string; phone?: string; language: string; state?: string | null; state_name?: string; is_grandfathered?: boolean; is_pro?: boolean; pro_since?: string | null; pro_samples_used?: number; pro_samples_limit?: number; pro_samples_remaining?: number; drafts_used?: number; drafts_free_limit?: number; drafts_remaining?: number; daily_queries_cap?: number | null; daily_queries_left?: number | null; daily_questions_cap?: number | null; daily_questions_left?: number | null; daily_voice_cap?: number | null; daily_voice_left?: number | null; terms_accepted?: boolean; terms_version?: string; terms_accepted_at?: string; is_guest?: boolean; guest_question_count?: number; guest_question_limit?: number; guest_expires_at?: string; photo_url?: string | null; has_password?: boolean; consent_purposes?: { core?: boolean; analytics?: boolean; updates?: boolean } };
+export type User = { id: string; email: string; name: string; phone?: string; language: string; state?: string | null; state_name?: string; is_grandfathered?: boolean; is_pro?: boolean; pro_since?: string | null; pro_samples_used?: number; pro_samples_limit?: number; pro_samples_remaining?: number; drafts_used?: number; drafts_free_limit?: number; drafts_remaining?: number; daily_queries_cap?: number | null; daily_queries_left?: number | null; daily_questions_cap?: number | null; daily_questions_left?: number | null; daily_voice_cap?: number | null; daily_voice_left?: number | null; terms_accepted?: boolean; terms_version?: string; terms_accepted_at?: string; is_guest?: boolean; guest_question_count?: number; guest_question_limit?: number; guest_expires_at?: string; photo_url?: string | null; has_password?: boolean; has_firebase?: boolean; consent_purposes?: { core?: boolean; analytics?: boolean; updates?: boolean } };
 export type Language = { code: string; name: string; native: string; tts: string };
 export type ModelChoice = { label: string; recommended?: boolean };
 
@@ -101,8 +96,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // W1-J04: a failed Google sign-in on the web (the page returns from Google)
   // used to fail silently; the login screen now shows why.
   const [googleError, setGoogleError] = useState<{ message: string; minor: boolean } | null>(null);
-  // Guard: prevent the same session_id being exchanged twice on Android
-  const usedSessionIds = useRef<Set<string>>(new Set());
   // Language per account (22 Nov): callbacks below need the CURRENT session
   // and language without being re-created, so mirror them in refs.
   const tokenRef = useRef<string | null>(null);
@@ -114,42 +107,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      // ── Web: detect session_id in URL before checking stored token ──
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const combined = window.location.hash + '&' + window.location.search;
-        const m = combined.match(/[?#&]session_id=([^&#]+)/);
-        if (m) {
-          const sid = decodeURIComponent(m[1]);
-          if (!usedSessionIds.current.has(sid)) {
-            usedSessionIds.current.add(sid);
-            try {
-              const r = await _fetchAuth(`${API}/api/auth/session`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ session_id: sid }),
-              });
-              if (!r.ok) {
-                setGoogleError({ message: await _extractError(r, 'Google sign-in failed. Please try again.'), minor: false });
-              } else {
-                const data = await r.json();
-                const minorMsg = await _minorBlockedMessage(data.token);
-                // W1-J04: same sign-in path as the app (persist links the earlier
-                // consent and resets the previous account's cover state).
-                if (minorMsg) setGoogleError({ message: minorMsg, minor: true });
-                else await persist(data.token, data.user, { isNew: !!data.is_new });
-              }
-            } catch (e: any) {
-              setGoogleError({ message: e?.message || 'Google sign-in failed. Please try again.', minor: false });
-            }
-            // Clean the URL fragment
-            window.history.replaceState(window.history.state, '', window.location.pathname);
-          }
-          setLoading(false);
-          _resolveHydration();
-          return;
-        }
-      }
-
       const [secureT, legacyT, u, l, a, v, vm] = await Promise.all([
         storage.secureGet<string | null>(TOKEN_KEY, null),
         // B-25: before this fix, the token was written as a raw (non-JSON)
@@ -627,56 +584,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(TTS_VOICE_KEY, v);
   }, []);
 
-  const loginWithGoogle = useCallback(async () => {
-    // Platform-specific redirect URL (critical per playbook)
-    const redirectUrl = Platform.OS === 'web'
-      ? (typeof window !== 'undefined' ? window.location.origin + '/' : '')
-      : Linking.createURL('');
-
-    const authUrl = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
-
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined') window.location.href = authUrl;
-      return false; // the page leaves for Google; sign-in finishes on return
-    }
-
-    // Register deep link listener BEFORE opening browser (Android fallback)
-    let deepLinkUrl: string | null = null;
-    const sub = Linking.addEventListener('url', (e) => { deepLinkUrl = e.url; });
-
-    const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUrl);
-    sub.remove();
-
-    // Per playbook: try result.url → listener → getInitialURL
-    // Android often returns 'dismiss' even on success — don't treat as cancel yet
-    const callbackUrl: string | null =
-      (result as any).url || deepLinkUrl || await Linking.getInitialURL();
-
-    if (!callbackUrl) return false; // all three sources empty = genuine cancel
-
-    // Emergent uses hash fragment: msafelegalaid://#session_id=...
-    const m = callbackUrl.match(/[?#&]session_id=([^&#]+)/);
-    if (!m) return false;
-
-    const sid = decodeURIComponent(m[1]);
-    if (usedSessionIds.current.has(sid)) return false; // dedup
-    usedSessionIds.current.add(sid);
-
-    const r = await _fetchAuth(`${API}/api/auth/session`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session_id: sid }),
-    });
-    if (!r.ok) throw new Error(await _extractError(r, 'Google sign-in failed. Please try again.'));
-    const data = await r.json();
-    const minorMsg = await _minorBlockedMessage(data.token);
-    if (minorMsg) {
-      const err: any = new Error(minorMsg);
-      err.code = 'minor_blocked';
-      throw err;
-    }
-    await persist(data.token, data.user, { isNew: !!data.is_new });
-    return true;
+  // Google sign-in used to go through Emergent (auth.emergentagent.com). That
+  // is removed: the app signs in with Firebase only. The button is hidden
+  // (googleSignInHidden) until Google is added back through Firebase.
+  const loginWithGoogle = useCallback(async (): Promise<boolean> => {
+    throw new Error('Google sign-in is not available yet. Please sign in with your email and password.');
   }, []);
 
   // Jurisdiction — state / UT decides rent, liquor, stamp duty and traffic fine

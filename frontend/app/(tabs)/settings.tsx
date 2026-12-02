@@ -10,6 +10,7 @@ import { tabBackTarget } from '@/src/tabBackTarget';
 import { useAndroidBack } from '@/src/useAndroidBack';
 import { useAuth, API_BASE, Language, TtsVoiceMode } from '@/src/auth';
 import { clearAccountLocalData } from '@/src/accountStorage';
+import { firebaseEnabled, fbSignIn, isBadCredentials, fbMessage } from '@/src/firebaseAuth';
 import { theme } from '@/src/theme';
 import { SOSButton } from '@/src/components/SOSButton';
 import { getPushPermissionState, enablePushNotifications, PushPermissionState } from '@/src/push';
@@ -148,7 +149,10 @@ export default function Settings() {
   // pattern as auth.tsx's _fetchAuth / forgot-password.tsx's postJson.
   const DELETE_NETWORK_MSG = 'Could not reach DHARA. Check your internet connection and try again.';
   const submitDeleteAccount = async () => {
-    if (user?.has_password === false && !user?.is_guest) {
+    // A Firebase account confirms with its password below (checked by
+    // Firebase), so only an account with neither goes to the email-code screen.
+    const useFirebase = firebaseEnabled() && user?.has_firebase === true;
+    if (user?.has_password === false && !useFirebase && !user?.is_guest) {
       setShowDeleteModal(false);
       router.push({ pathname: '/delete-account', params: { email: user.email } } as any);
       return;
@@ -162,12 +166,25 @@ export default function Settings() {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 20000);
     try {
+      // Firebase accounts: re-check the password with Firebase and send the
+      // fresh proof (ID token) instead of the password itself.
+      let confirm: { password?: string; id_token?: string } = { password: deletePassword };
+      if (useFirebase && user?.email) {
+        const fb = await fbSignIn(user.email, deletePassword);
+        if (fb.ok) {
+          confirm = { id_token: fb.idToken };
+        } else if (!user?.has_password) {
+          setDeleteError(isBadCredentials(fb.code) ? 'Incorrect password.' : fbMessage(fb.code, DELETE_NETWORK_MSG));
+          setDeleteLoading(false);
+          return;
+        }
+      }
       let res: Response;
       try {
         res = await fetch(`${API_BASE}/api/account/delete`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ password: deletePassword }),
+          body: JSON.stringify(confirm),
           signal: ctrl.signal,
         });
       } catch {

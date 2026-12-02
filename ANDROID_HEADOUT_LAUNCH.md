@@ -32,6 +32,10 @@ Cloud Messaging API (V1) is already enabled there.
 2. Paste the whole JSON into the backend variable
    `FIREBASE_SERVICE_ACCOUNT_JSON`.
 3. Check: `GET /api/health/push` shows `6_fcm_service_account_present: true`.
+4. Sign-in: Authentication > Sign-in method > Email/Password is enabled (done
+   2026-12-02). Backend `FIREBASE_PROJECT_ID=dhara-apk-testing`. The old
+   Emergent Google login is removed; Google sign-in comes back via Firebase
+   later (needs the Play signing SHA-1).
 
 The Android package name is `com.msafesolutions.dhara` (registered in DHARA
 APK Testing). `in.askdhara.app` belongs to the separate live app: never use it.
@@ -63,7 +67,10 @@ to start), plus the keys above and `ANDROID_CERT_SHA256` once Play gives it.
 ### 5. Expo / EAS (building the app)
 EAS environment variables for the `production` profile:
 `EXPO_PUBLIC_BACKEND_URL`, `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`,
-`EXPO_PUBLIC_APP_LINK_HOST` (same host as `PUBLIC_BASE_URL`, no https://).
+`EXPO_PUBLIC_APP_LINK_HOST` (same host as `PUBLIC_BASE_URL`, no https://),
+`EXPO_PUBLIC_FIREBASE_API_KEY` (the web API key of the "DHARA web (test copy)"
+app in DHARA APK Testing > Project settings; turns on Firebase sign-in).
+Keys stay out of `eas.json` on purpose (a test enforces it).
 Build: `cd frontend && eas build -p android --profile production`.
 
 ### 6. Google Play Console

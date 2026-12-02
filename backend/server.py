@@ -339,19 +339,19 @@ api.include_router(notetaker_router)   # Consultation Notetaker (Phase 1)
 
 # ---------------------------------------------------------------------------
 # Build-only fix (live prod bug, 2025-06 — stale-client JSON error):
-# some deployed client builds call /auth/signup, /auth/login, /auth/session
+# some deployed client builds call /auth/signup and /auth/login
 # WITHOUT the /api/ prefix. On this platform's ingress, paths without /api/
 # route to the frontend (port 3000) and return an HTML page, which the
-# client then fails to JSON.parse. These three aliases are registered on
+# client then fails to JSON.parse. These two aliases are registered on
 # `app` directly (not on `api`, so no /api prefix) to match that exact path,
 # and just forward straight into the existing /api/auth/* handlers below —
 # zero duplicated logic, zero behaviour change, always JSON (FastAPI's
 # default error handlers are JSON too, never HTML).
 from fastapi import Request as _AliasRequest
 from api.auth_router import (
-    RegisterIn as _AliasRegisterIn, LoginIn as _AliasLoginIn, GoogleSessionIn as _AliasGoogleSessionIn,
+    RegisterIn as _AliasRegisterIn, LoginIn as _AliasLoginIn,
     AuthOut as _AliasAuthOut,
-    register as _alias_register_fn, login as _alias_login_fn, google_auth_session as _alias_google_session_fn,
+    register as _alias_register_fn, login as _alias_login_fn,
 )
 
 @app.post("/auth/signup", response_model=_AliasAuthOut)
@@ -363,9 +363,6 @@ async def _alias_auth_login(body: _AliasLoginIn, request: _AliasRequest):
     # login() requires the Request for B-16 brute-force IP tracking; forward it.
     return await _alias_login_fn(body, request)
 
-@app.post("/auth/session", response_model=_AliasAuthOut)
-async def _alias_auth_session(body: _AliasGoogleSessionIn):
-    return await _alias_google_session_fn(body)
 
 
 
