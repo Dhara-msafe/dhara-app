@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import * as WebBrowser from 'expo-web-browser';
+import * as Linking from 'expo-linking';
 import { API_BASE as API } from './apiBase';
 import {
   firebaseEnabled, fbSignIn, fbSignUp, fbSendVerifyEmail, fbMessage, isBadCredentials,
@@ -24,6 +26,9 @@ import { useLocationUploadQueue } from './safety/locationUploadQueue';
 import { registerGuestScope, touchGuestScope } from './women/guestScopeRegistry';
 import { clearLocationCache } from './safety/locationCache';
 import { languageForCode } from './languages';
+
+// Required for iOS to properly complete the auth session
+WebBrowser.maybeCompleteAuthSession();
 
 // Routing is shared; all credential and session handling below stays unchanged.
 const TOKEN_KEY = 'gk_token';
@@ -96,6 +101,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // W1-J04: a failed Google sign-in on the web (the page returns from Google)
   // used to fail silently; the login screen now shows why.
   const [googleError, setGoogleError] = useState<{ message: string; minor: boolean } | null>(null);
+  // A Google one-time code is used once, even if the link arrives twice.
+  const usedGoogleCodes = useRef<Set<string>>(new Set());
   // Language per account (22 Nov): callbacks below need the CURRENT session
   // and language without being re-created, so mirror them in refs.
   const tokenRef = useRef<string | null>(null);
@@ -107,6 +114,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     (async () => {
+      // ── Web: back from Google with a one-time code (or an error) ──
+      if (Platform.OS === 'web' && typeof window !== 'undefined'
+          && /[?&](google_code|google_error)=/.test(window.location.search)) {
+        const href = window.location.href;
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+        try {
+          await _finishGoogle(href);
+        } catch (e: any) {
+          setGoogleError({ message: e?.message || 'Google sign-in failed. Please try again.', minor: e?.code === 'minor_blocked' });
+        }
+        setLoading(false);
+        _resolveHydration();
+        return;
+      }
+
       const [secureT, legacyT, u, l, a, v, vm] = await Promise.all([
         storage.secureGet<string | null>(TOKEN_KEY, null),
         // B-25: before this fix, the token was written as a raw (non-JSON)
@@ -584,11 +606,62 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(TTS_VOICE_KEY, v);
   }, []);
 
-  // Google sign-in used to go through Emergent (auth.emergentagent.com). That
-  // is removed: the app signs in with Firebase only. The button is hidden
-  // (googleSignInHidden) until Google is added back through Firebase.
+  // "Continue with Google" through Firebase, done on our server (see
+  // backend/api/google_signin_router.py). The server sends the browser back to
+  // this app with a one-time code, which we swap for the normal session.
+  const _finishGoogle = async (callbackUrl: string): Promise<boolean> => {
+    const err = callbackUrl.match(/[?#&]google_error=([^&#]+)/);
+    if (err) {
+      const msg = decodeURIComponent(err[1].replace(/\+/g, ' '));
+      if (msg === 'cancelled') return false;
+      throw new Error(msg);
+    }
+    const m = callbackUrl.match(/[?#&]google_code=([^&#]+)/);
+    if (!m) return false;
+    const code = decodeURIComponent(m[1]);
+    if (usedGoogleCodes.current.has(code)) return false;
+    usedGoogleCodes.current.add(code);
+    const r = await _fetchAuth(`${API}/api/auth/google/finish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    if (!r.ok) throw new Error(await _extractError(r, 'Google sign-in failed. Please try again.'));
+    const data = await r.json();
+    const minorMsg = await _minorBlockedMessage(data.token);
+    if (minorMsg) {
+      const e: any = new Error(minorMsg);
+      e.code = 'minor_blocked';
+      throw e;
+    }
+    await persist(data.token, data.user, { isNew: !!data.is_new });
+    return true;
+  };
+
   const loginWithGoogle = useCallback(async (): Promise<boolean> => {
-    throw new Error('Google sign-in is not available yet. Please sign in with your email and password.');
+    const returnUrl = Platform.OS === 'web'
+      ? (typeof window !== 'undefined' ? window.location.origin + '/' : '')
+      : Linking.createURL('login');
+    const startUrl = `${API}/api/auth/google/start?return=${encodeURIComponent(returnUrl)}`;
+
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined') window.location.href = startUrl;
+      return false; // the page leaves for Google; sign-in finishes on return
+    }
+
+    // Listen for the app link too: on Android the browser result is sometimes
+    // 'dismiss' even when Google sent the person back successfully.
+    let linked: string | null = null;
+    const sub = Linking.addEventListener('url', (e) => { linked = e.url; });
+    let result: any;
+    try {
+      result = await WebBrowser.openAuthSessionAsync(startUrl, returnUrl);
+    } finally {
+      sub.remove();
+    }
+    const callbackUrl: string | null = result?.url || linked;
+    if (!callbackUrl) return false; // closed without finishing
+    return _finishGoogle(callbackUrl);
   }, []);
 
   // Jurisdiction — state / UT decides rent, liquor, stamp duty and traffic fine

@@ -164,6 +164,14 @@ async def firebase_sign_in(body: FirebaseSignInIn, authorization: Optional[str] 
         logger.info("firebase token rejected: %s", type(e).__name__)
         raise HTTPException(401, "Sign-in could not be verified. Please sign in again.")
 
+    return await session_from_claims(claims, body, authorization, source="firebase")
+
+
+async def session_from_claims(claims: dict, body: FirebaseSignInIn,
+                              authorization: Optional[str] = None,
+                              source: str = "firebase") -> dict:
+    """Find, link or create the DHARA account for verified Firebase claims and
+    return {token, user, is_new}. Shared by email sign-in and Google sign-in."""
     email = (claims.get("email") or "").lower().strip()
     if not email:
         raise HTTPException(401, "Your sign-in did not include an email address")
@@ -232,7 +240,7 @@ async def firebase_sign_in(body: FirebaseSignInIn, authorization: Optional[str] 
         "phone": doc["phone"],
         "terms_version": body.terms_version,
         "accepted_at": now,
-        "source": "firebase",
+        "source": source,
     })
     await link_pending_invites(db, uid, doc["phone"], email)
     doc.pop("_id", None)

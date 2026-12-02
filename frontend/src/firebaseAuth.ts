@@ -20,9 +20,9 @@ const BASE = 'https://identitytoolkit.googleapis.com/v1/accounts';
 
 export const firebaseEnabled = (): boolean => API_KEY.length > 0;
 
-/** "Continue with Google" stays hidden: the Emergent Google login is removed,
- *  and Google will come back through Firebase in a later change. */
-export const googleSignInHidden = (): boolean => true;
+/** "Continue with Google" goes through Firebase on our server (no Emergent),
+ *  so it shows whenever Firebase sign-in is on. */
+export const googleSignInHidden = (): boolean => !firebaseEnabled();
 
 export type FbResult =
   | { ok: true; idToken: string }
