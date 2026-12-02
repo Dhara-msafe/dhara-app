@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:574115828168:android:806bb424d38576228d70fd",
+        "mobilesdk_app_id": "1:574115828168:android:4df84670c40c609d8d70fd",
         "android_client_info": {
-          "package_name": "in.askdhara.app"
+          "package_name": "com.msafesolutions.dhara"
         }
       },
       "oauth_client": [],

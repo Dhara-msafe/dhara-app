@@ -199,7 +199,7 @@ module.exports = ({ config, platform }) => {
     // ── Android: inject com.google.android.geo.API_KEY ───────────────────────
     android: {
       ...config.android,
-      package: "in.askdhara.app",
+      package: "com.msafesolutions.dhara",
       googleServicesFile: "./google-services.json",
       ...(androidIntentFilters.length && { intentFilters: androidIntentFilters }),
       ...(!isPlaceholder(androidKey) && {

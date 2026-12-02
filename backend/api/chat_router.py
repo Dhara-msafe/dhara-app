@@ -428,7 +428,7 @@ async def health_push():
     configured = push_configured()
     return {
         "steps": {
-            "1_android_package": "in.askdhara.app",
+            "1_android_package": "com.msafesolutions.dhara",
             "2_google_services_file": "./google-services.json (see app.config.js android.googleServicesFile)",
             "3_notifications_plugin": "expo-notifications configured with default channel",
             "4_permission_declared": "android.permission.POST_NOTIFICATIONS",
