@@ -89,7 +89,8 @@ def test_dead_token_detection():
 def test_service_account_accepts_raw_and_base64(monkeypatch):
     import base64
     info = {"type": "service_account", "private_key": "k", "project_id": "p1"}
-    monkeypatch.delenv("FIREBASE_PROJECT_ID", raising=False)
+    monkeypatch.delenv("FCM_PROJECT_ID", raising=False)
+    monkeypatch.setenv("FIREBASE_PROJECT_ID", "sign-in-project")  # must be ignored
     monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT_JSON", json.dumps(info))
     assert push._project_id() == "p1"
     monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT_JSON", base64.b64encode(json.dumps(info).encode()).decode())

@@ -17,7 +17,9 @@ Configuration (backend environment)
                                  console > Project settings > Service accounts.
                                  Raw JSON or base64 of it. Never logged, never
                                  sent to the client.
-  FIREBASE_PROJECT_ID            optional; defaults to the key's project_id.
+  FCM_PROJECT_ID                 optional; defaults to the key's project_id.
+                                 (Deliberately NOT FIREBASE_PROJECT_ID: that one
+                                 names the sign-in project, which may differ.)
 
 iOS: getDevicePushTokenAsync returns an APNs token on iOS, which FCM cannot
 address directly. iOS tokens are stored (so nothing breaks) but skipped at
@@ -77,7 +79,7 @@ def _service_account_info() -> dict | None:
 
 
 def _project_id() -> str | None:
-    explicit = (os.environ.get("FIREBASE_PROJECT_ID") or "").strip()
+    explicit = (os.environ.get("FCM_PROJECT_ID") or "").strip()
     if explicit:
         return explicit
     info = _service_account_info()
