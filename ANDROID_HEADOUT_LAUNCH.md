@@ -22,18 +22,19 @@ follow-up adds APNs to Firebase.
 
 ## Accounts and keys to set up
 
-### 1. Firebase (push)
-The app already uses Firebase project `askdhara-9e0d1`
-(`frontend/google-services.json`). Confirm we own it, then:
-1. Firebase console > Project settings > Cloud Messaging: make sure
-   "Firebase Cloud Messaging API (V1)" is enabled.
-2. Project settings > Service accounts > Generate new private key.
-3. Paste the whole JSON into the backend variable
+### 1. Firebase (push and sign-in)
+The app uses Firebase project **DHARA APK Testing** (`dhara-apk-testing`) for
+both push and sign-in (`frontend/google-services.json`). Do not use the
+Askdhara project (`askdhara-9e0d1`): it belongs to the separate live app.
+Cloud Messaging API (V1) is already enabled there.
+1. DHARA APK Testing > Project settings > Service accounts > Generate new
+   private key.
+2. Paste the whole JSON into the backend variable
    `FIREBASE_SERVICE_ACCOUNT_JSON`.
-4. Check: `GET /api/health/push` shows `6_fcm_service_account_present: true`.
+3. Check: `GET /api/health/push` shows `6_fcm_service_account_present: true`.
 
-If we do not own `askdhara-9e0d1`, create a new project, add the Android app
-`in.askdhara.app`, and replace `frontend/google-services.json`.
+Note: the Android package name (`in.askdhara.app`) is still the live app's
+and must change before release; the Firebase app registration changes with it.
 
 ### 2. Resend (email)
 1. Create an account at resend.com.

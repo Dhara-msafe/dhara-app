@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "231407960408",
-    "project_id": "askdhara-9e0d1",
-    "storage_bucket": "askdhara-9e0d1.firebasestorage.app"
+    "project_number": "574115828168",
+    "project_id": "dhara-apk-testing",
+    "storage_bucket": "dhara-apk-testing.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:231407960408:android:b851b0b4b65a41f919a52d",
+        "mobilesdk_app_id": "1:574115828168:android:806bb424d38576228d70fd",
         "android_client_info": {
           "package_name": "in.askdhara.app"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAEy2-zu_b_W6hS57glJUIIQgG8bYJaq24"
+          "current_key": "AIzaSyABENH_Q9t9N9vsm2J90q30x0fvxQM1A6I"
         }
       ],
       "services": {
