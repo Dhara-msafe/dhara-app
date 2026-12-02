@@ -17,6 +17,7 @@ No secret is needed: ID tokens are checked against Google's public keys, and
 the project id is not confidential.
 """
 import os
+import time
 import uuid
 import logging
 from datetime import datetime, timezone
@@ -123,6 +124,35 @@ def session_proves(authorization: Optional[str], existing: Optional[dict]) -> bo
     return int(payload.get("tv", 0)) == int(existing.get("token_version", 0) or 0)
 
 
+REAUTH_MAX_AGE_SECONDS = 300
+
+
+def reauth_ok(claims: dict, user: dict, now_ts: Optional[float] = None) -> bool:
+    """Pure check: the token belongs to this account's Firebase user and the
+    password was entered within the last few minutes."""
+    linked = user.get("firebase_uid")
+    if not linked or claims.get("sub") != linked:
+        return False
+    try:
+        auth_time = float(claims.get("auth_time"))
+    except (TypeError, ValueError):
+        return False
+    now_ts = time.time() if now_ts is None else now_ts
+    return 0 <= now_ts - auth_time <= REAUTH_MAX_AGE_SECONDS
+
+
+async def verify_recent_reauth(id_token: str, user: dict) -> bool:
+    """Used before an irreversible action (account deletion)."""
+    if not firebase_enabled():
+        return False
+    try:
+        claims = await run_in_threadpool(_verify_sync, id_token)
+    except Exception as e:
+        logger.info("firebase reauth token rejected: %s", type(e).__name__)
+        return False
+    return reauth_ok(claims, user)
+
+
 @router.post("/auth/firebase", response_model=AuthOut)
 async def firebase_sign_in(body: FirebaseSignInIn, authorization: Optional[str] = Header(default=None)):
     if not firebase_enabled():
@@ -134,6 +164,14 @@ async def firebase_sign_in(body: FirebaseSignInIn, authorization: Optional[str] 
         logger.info("firebase token rejected: %s", type(e).__name__)
         raise HTTPException(401, "Sign-in could not be verified. Please sign in again.")
 
+    return await session_from_claims(claims, body, authorization, source="firebase")
+
+
+async def session_from_claims(claims: dict, body: FirebaseSignInIn,
+                              authorization: Optional[str] = None,
+                              source: str = "firebase") -> dict:
+    """Find, link or create the DHARA account for verified Firebase claims and
+    return {token, user, is_new}. Shared by email sign-in and Google sign-in."""
     email = (claims.get("email") or "").lower().strip()
     if not email:
         raise HTTPException(401, "Your sign-in did not include an email address")
@@ -202,7 +240,7 @@ async def firebase_sign_in(body: FirebaseSignInIn, authorization: Optional[str] 
         "phone": doc["phone"],
         "terms_version": body.terms_version,
         "accepted_at": now,
-        "source": "firebase",
+        "source": source,
     })
     await link_pending_invites(db, uid, doc["phone"], email)
     doc.pop("_id", None)

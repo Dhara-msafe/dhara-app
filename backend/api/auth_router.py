@@ -6,7 +6,6 @@ Depends on: dependencies.py, config/settings.py
 import re
 import uuid
 import secrets
-import httpx
 from pymongo.errors import DuplicateKeyError
 from datetime import datetime, timezone, timedelta
 from typing import Optional
@@ -72,7 +71,10 @@ def _password_problem(p: str) -> Optional[str]:
     return None
 
 class DeleteAccountIn(BaseModel):
-    password: str
+    # One of the two: the DHARA password (accounts made before Firebase), or a
+    # fresh Firebase ID token from re-entering the password in the app.
+    password: Optional[str] = None
+    id_token: Optional[str] = Field(default=None, max_length=8192)
 
 class RequestDeletionOTPIn(BaseModel):
     email: EmailStr
@@ -93,9 +95,6 @@ class AuthOut(BaseModel):
 class AcceptTermsIn(BaseModel):
     terms_version: str = TERMS_VERSION
 
-class GoogleSessionIn(BaseModel):
-    session_id: str
-
 # ── OTP / rate-limit state ────────────────────────────────────────────────────
 OTP_TTL_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5
@@ -108,7 +107,6 @@ OTP_MAX_ATTEMPTS = 5
 _RESET_MAX_SENDS = 3
 _RESET_SEND_WINDOW = timedelta(hours=1)
 _RESET_MIN_GAP = timedelta(seconds=60)
-_USED_GOOGLE_SESSIONS: set[str] = set()
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 @router.post("/auth/register", response_model=AuthOut)
@@ -269,75 +267,6 @@ async def start_guest(body: GuestStartIn, request: Request):
 # ---- Google Sign-In via Emergent OAuth ----
 # Guard: prevent replaying the same session_id twice (deep links can fire twice on Android)
 
-@router.post("/auth/session", response_model=AuthOut)
-async def google_auth_session(body: GoogleSessionIn):
-    """Exchange an Emergent OAuth session_id for a Dhara JWT.
-
-    The frontend never calls Emergent directly — it only sends the session_id
-    here. We call demobackend.emergentagent.com once, upsert the user by email
-    (so existing email/password accounts are linked), and return our own JWT.
-    """
-    sid = body.session_id.strip()
-    if sid in _USED_GOOGLE_SESSIONS:
-        raise HTTPException(401, "Session already used")
-    _USED_GOOGLE_SESSIONS.add(sid)
-    # Keep the in-memory guard from growing unboundedly
-    if len(_USED_GOOGLE_SESSIONS) > 5000:
-        _USED_GOOGLE_SESSIONS.clear()
-
-    try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            r = await client.get(
-                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-                headers={"X-Session-ID": sid},
-            )
-    except Exception:
-        raise HTTPException(502, "Could not reach auth service")
-
-    if r.status_code != 200:
-        raise HTTPException(401, "Invalid or expired Google session")
-
-    data = r.json()
-    email = (data.get("email") or "").lower().strip()
-    name  = (data.get("name")  or "").strip() or (email.split("@")[0] if email else "User")
-
-    if not email:
-        raise HTTPException(401, "Google did not return an email address")
-
-    now = datetime.now(timezone.utc).isoformat()
-
-    # Upsert: reuse existing account if the email is already registered
-    existing = await db.users.find_one({"email": email}, {"_id": 0})
-    if existing:
-        uid  = existing["id"]
-        user = existing
-    else:
-        uid  = f"user_{uuid.uuid4().hex[:12]}"
-        user = {
-            "id":               uid,
-            "email":            email,
-            "name":             name,
-            "phone":            "",
-            "language":         "en",
-            "is_pro":           False,
-            "pro_since":        None,
-            "pro_samples_used": 0,
-            "is_grandfathered":  True,
-            "state":            None,
-            "state_jurisdiction": "",
-            "terms_accepted":   True,
-            "terms_version":    TERMS_VERSION,
-            "terms_accepted_at": now,
-            "auth_provider":    "google",
-            "created_at":       now,
-        }
-        await db.users.insert_one(user)
-        # Link any pending Trusted Circle invites for the new Google account.
-        await link_pending_invites(db, uid, user.get("phone", ""), email)
-
-    return {"token": make_token(uid, user.get("token_version", 0)), "user": public_user(user), "is_new": not bool(existing)}
-
-
 # ---- Password reset via emailed one-time code (OTP) ----
 # The old flow accepted an email + registered phone number and immediately issued
 # a JWT. Anyone who knew a user's email and mobile number could take the account
@@ -477,15 +406,24 @@ async def _finish_deletion(user_id: str) -> None:
 @router.post("/account/delete")
 async def delete_account_in_app(body: DeleteAccountIn, user: dict = Depends(current_user)):
     """In-app path. Requires re-entering the account password as proof of
-    intent — a bare button tap is not enough for an irreversible action."""
-    if not user.get("password_hash"):
+    intent — a bare button tap is not enough for an irreversible action.
+
+    Firebase accounts have no DHARA password: the app re-checks the password
+    with Firebase and sends the fresh ID token instead, so deletion needs no
+    email at all."""
+    if body.id_token:
+        from api.firebase_auth_router import verify_recent_reauth
+        if not await verify_recent_reauth(body.id_token, user):
+            raise HTTPException(401, "Incorrect password.")
+    elif user.get("password_hash"):
+        if not body.password or not check_pw(body.password, user["password_hash"]):
+            raise HTTPException(401, "Incorrect password.")
+    else:
         raise HTTPException(400, {
             "code": "use_email_code",
-            "message": "Your account signs in with Google, so it has no password. "
+            "message": "Your account has no password. "
                        "Please confirm deletion with a code sent to your email.",
         })
-    if not check_pw(body.password, user["password_hash"]):
-        raise HTTPException(401, "Incorrect password.")
     await _finish_deletion(user["id"])
     return {"deleted": True}
 

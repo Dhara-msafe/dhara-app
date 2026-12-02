@@ -124,3 +124,81 @@ def test_garbage_session_does_not_link(monkeypatch):
         with pytest.raises(HTTPException) as e:
             _run(monkeypatch, {"sub": "fb1", "email": "a@b.co", "email_verified": False}, [EXISTING], _auth=bad)
         assert e.value.status_code == 403
+
+
+# ── Account deletion for Firebase accounts (no DHARA password, no email) ──
+
+def test_reauth_rules():
+    user = {"id": "a", "firebase_uid": "u1"}
+    now = 1_000_000.0
+    ok = fa.reauth_ok
+    assert ok({"sub": "u1", "auth_time": now - 10}, user, now) is True
+    assert ok({"sub": "u1", "auth_time": now - 301}, user, now) is False   # too old
+    assert ok({"sub": "OTHER", "auth_time": now}, user, now) is False      # someone else
+    assert ok({"sub": "u1"}, user, now) is False                           # no auth_time
+    assert ok({"sub": "u1", "auth_time": now}, {"id": "a"}, now) is False  # account not linked
+    assert ok({"sub": "u1", "auth_time": now + 60}, user, now) is False    # from the future
+
+
+def _delete(monkeypatch, user, body, claims=None):
+    ar = importlib.import_module("api.auth_router")
+    deleted = []
+
+    async def fake_finish(uid):
+        deleted.append(uid)
+    monkeypatch.setattr(ar, "_finish_deletion", fake_finish)
+    if claims is not None:
+        def fake_verify(_tok):
+            if isinstance(claims, Exception):
+                raise claims
+            return claims
+        monkeypatch.setattr(fa, "_verify_sync", fake_verify)
+    try:
+        res = asyncio.run(ar.delete_account_in_app(ar.DeleteAccountIn(**body), user))
+        return res, deleted, None
+    except HTTPException as e:
+        return None, deleted, e
+
+
+def test_firebase_account_deletes_with_fresh_token(monkeypatch):
+    import time
+    user = {"id": "a", "email": "x@y.in", "firebase_uid": "u1"}
+    res, deleted, err = _delete(monkeypatch, user, {"id_token": "t" * 30},
+                                {"sub": "u1", "auth_time": time.time() - 5})
+    assert err is None and res == {"deleted": True} and deleted == ["a"]
+
+
+def test_firebase_account_refused_with_old_or_foreign_token(monkeypatch):
+    import time
+    user = {"id": "a", "email": "x@y.in", "firebase_uid": "u1"}
+    _, deleted, err = _delete(monkeypatch, user, {"id_token": "t" * 30},
+                              {"sub": "u1", "auth_time": time.time() - 3600})
+    assert err.status_code == 401 and deleted == []
+    _, deleted, err = _delete(monkeypatch, user, {"id_token": "t" * 30},
+                              {"sub": "u2", "auth_time": time.time()})
+    assert err.status_code == 401 and deleted == []
+    _, deleted, err = _delete(monkeypatch, user, {"id_token": "t" * 30}, ValueError("bad"))
+    assert err.status_code == 401 and deleted == []
+
+
+def test_password_account_still_uses_password(monkeypatch):
+    ar = importlib.import_module("api.auth_router")
+    user = {"id": "a", "email": "x@y.in", "password_hash": ar.hash_pw("secret-pass")}
+    _, deleted, err = _delete(monkeypatch, user, {"password": "wrong"})
+    assert err.status_code == 401 and deleted == []
+    _, deleted, err = _delete(monkeypatch, user, {})
+    assert err.status_code == 401 and deleted == []
+    res, deleted, err = _delete(monkeypatch, user, {"password": "secret-pass"})
+    assert err is None and deleted == ["a"]
+
+
+def test_no_password_no_token_goes_to_email_code(monkeypatch):
+    _, deleted, err = _delete(monkeypatch, {"id": "a", "email": "x@y.in"}, {})
+    assert err.status_code == 400 and err.detail["code"] == "use_email_code" and deleted == []
+
+
+def test_emergent_google_session_route_is_gone():
+    from server import app
+    paths = {getattr(r, "path", "") for r in app.routes}
+    assert "/api/auth/session" not in paths and "/auth/session" not in paths
+    assert "/api/auth/firebase" in paths

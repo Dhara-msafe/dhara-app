@@ -207,7 +207,7 @@ def test_concurrent_requests_do_not_double_lock_or_reset(multiworker, db):
 # ─────────────── 3. guest / Google untouched ───────────────
 def test_guest_and_google_endpoints_have_no_login_guard():
     from server import app
-    for path in ["/api/auth/guest", "/api/auth/session"]:
+    for path in ["/api/auth/guest"]:  # Emergent /auth/session removed (Firebase sign-in)
         ep = next((r.endpoint for r in app.routes if r.path == path), None)
         assert ep is not None, f"{path} missing"
         names = set(ep.__code__.co_names)
