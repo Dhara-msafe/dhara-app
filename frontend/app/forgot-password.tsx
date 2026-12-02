@@ -206,7 +206,7 @@ export default function ForgotPassword() {
                 {loading ? (
                   <ActivityIndicator color={theme.colors.onBrandPrimary} />
                 ) : (
-                  <Text style={styles.btnText}>Send me a code</Text>
+                  <Text style={styles.btnText}>{firebaseEnabled() ? 'Email me a reset link' : 'Send me a code'}</Text>
                 )}
               </Pressable>
             </>
