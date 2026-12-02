@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "DHARA",
-    "slug": "msafe-legal-aid",
+    "slug": "dhara-new-build",
+    "owner": "mosescallistus",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/dhara_icon.png",
@@ -122,6 +123,11 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5a745693-6d6b-4ef9-a83d-15c0384bbe14"
+      }
     }
   }
 }
