@@ -22,7 +22,7 @@ def _env(monkeypatch, mode=None, profile=None, email_key=None):
     # (covered separately in test_deployment_env_guard.py), so pin this to
     # "production" — the one value that never adds its own restriction.
     monkeypatch.setenv("DEPLOYMENT_ENV", "production")
-    for k, v in (("OUTBOUND_MODE", mode), ("OUTBOUND_PROFILE", profile), ("EMERGENT_EMAIL_KEY", email_key)):
+    for k, v in (("OUTBOUND_MODE", mode), ("OUTBOUND_PROFILE", profile), ("RESEND_API_KEY", email_key)):
         if v is None:
             monkeypatch.delenv(k, raising=False)
         else:
@@ -111,7 +111,7 @@ def test_production_requires_live_mode(monkeypatch):
 
 def test_production_requires_email_key(monkeypatch):
     _env(monkeypatch, mode="live", profile="production", email_key=None)
-    with pytest.raises(RuntimeError, match="EMERGENT_EMAIL_KEY"):
+    with pytest.raises(RuntimeError, match="RESEND_API_KEY"):
         og.validate_outbound_config()
 
 

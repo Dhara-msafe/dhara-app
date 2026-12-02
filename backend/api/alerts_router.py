@@ -11,7 +11,7 @@ Collection: safety_alerts
   idempotency_key (unique-ish, used to dedupe retried creations),
   created_at, read_at, acknowledged_at
 
-Note on delivery state: send_push() here is fire-and-forget (SuprSend relay
+Note on delivery state: send_push() here is fire-and-forget (FCM
 gives no delivery receipt back to this app), so we deliberately do NOT claim
 a "DELIVERED" state we can't prove — alerts move CREATED -> QUEUED (push
 attempted) and then rely on the client reporting OPENED/ACKNOWLEDGED itself.

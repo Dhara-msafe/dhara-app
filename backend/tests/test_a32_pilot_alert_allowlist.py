@@ -14,7 +14,7 @@ guard stays narrow on purpose:
   * only on DEPLOYMENT_ENV=production, so a preview can never reach a phone;
   * unset or empty = today's behaviour, everywhere.
 
-Isolated: no network, no database, no accounts. The relay client and the
+Isolated: no network, no database, no accounts. FCM, the token store and the
 simulated-dispatch recorder are mocked.
 """
 import os
@@ -44,21 +44,73 @@ def env(monkeypatch):
     return monkeypatch
 
 
+class _FakeCursor:
+    def __init__(self, docs):
+        self._docs = docs
+
+    def sort(self, *a, **kw):
+        return self
+
+    def skip(self, n):
+        self._docs = self._docs[n:]
+        return self
+
+    async def to_list(self, _n):
+        return list(self._docs)
+
+
+class _FakeDevices:
+    """In-memory stand-in for the push_devices collection."""
+    def __init__(self):
+        self.docs = [
+            {"token": f"tok-{u}", "user_id": u, "platform": "android"}
+            for u in (PILOT, OTHER, "third-003")
+        ]
+        self.deleted_for = []
+
+    def find(self, q, _proj=None):
+        if "user_id" in q and isinstance(q["user_id"], dict):
+            ids = q["user_id"]["$in"]
+            return _FakeCursor([d for d in self.docs if d["user_id"] in ids])
+        return _FakeCursor([d for d in self.docs if d["user_id"] == q.get("user_id")])
+
+    async def update_one(self, *a, **kw):
+        return None
+
+    async def delete_many(self, q):
+        if "user_id" in q:
+            self.deleted_for.append(q["user_id"])
+
+    async def create_index(self, *a, **kw):
+        return None
+
+
+class _FakeDB:
+    def __init__(self):
+        self.push_devices = _FakeDevices()
+        self.push_sent = _FakeDevices()
+
+
 @pytest.fixture
 def relay():
-    """Mocked relay + recorder. Yields (post, simulated)."""
+    """Mocked FCM + token store + recorder. Yields (post, simulated, db)."""
     resp = AsyncMock()
     resp.status_code = 200
-    resp.raise_for_status = lambda: None
-    with patch.object(push_module._client, "post", new=AsyncMock(return_value=resp)) as post, \
+    db = _FakeDB()
+    post = AsyncMock(return_value=resp)
+    with patch.object(push_module, "_db", new=lambda: db), \
+         patch.object(push_module, "push_configured", new=lambda: True), \
+         patch.object(push_module, "_project_id", new=lambda: "test-project"), \
+         patch.object(push_module, "_access_token", new=AsyncMock(return_value="at")), \
+         patch.object(push_module.httpx.AsyncClient, "post", new=post), \
          patch.object(push_module, "record_simulated", new=AsyncMock()) as sim:
-        yield post, sim
+        yield post, sim, db
 
 
 def _sent_ids(post):
     ids = []
     for call in post.call_args_list:
-        ids += call.kwargs["json"].get("recipients", [])
+        ids.append(call.kwargs["json"]["message"]["token"].removeprefix("tok-"))
     return ids
 
 
@@ -138,7 +190,7 @@ def test_snapshot_reports_the_count_and_never_the_ids(env):
 
 @pytest.mark.asyncio
 async def test_nothing_real_is_sent_without_a_list(env, relay):
-    post, sim = relay
+    post, sim, db = relay
     await push_module.send_push(recipients=[PILOT, OTHER], data=DATA)
     post.assert_not_awaited()
     assert sim.await_count == 1
@@ -146,7 +198,7 @@ async def test_nothing_real_is_sent_without_a_list(env, relay):
 
 @pytest.mark.asyncio
 async def test_only_the_listed_account_gets_a_real_push(env, relay):
-    post, sim = relay
+    post, sim, db = relay
     env.setenv(og.PILOT_LIST_ENV, PILOT)
     await push_module.send_push(recipients=[OTHER, PILOT, "third-003"], data=DATA)
     assert _sent_ids(post) == [PILOT]
@@ -156,7 +208,7 @@ async def test_only_the_listed_account_gets_a_real_push(env, relay):
 
 @pytest.mark.asyncio
 async def test_a_blocked_recipient_does_not_stop_the_allowed_one(env, relay):
-    post, sim = relay
+    post, sim, db = relay
     env.setenv(og.PILOT_LIST_ENV, PILOT)
     with patch.object(push_module, "record_simulated", new=AsyncMock(side_effect=RuntimeError("db down"))):
         with pytest.raises(RuntimeError):
@@ -169,7 +221,7 @@ async def test_a_blocked_recipient_does_not_stop_the_allowed_one(env, relay):
 
 @pytest.mark.asyncio
 async def test_listed_account_can_register_its_device(env, relay):
-    post, sim = relay
+    post, sim, db = relay
     env.setenv(og.PILOT_LIST_ENV, PILOT)
     assert (await push_module.register_device(PILOT, "android", "tok-1"))["status"] == "registered"
     assert (await push_module.register_device(OTHER, "android", "tok-2"))["status"] == "simulated"
@@ -177,18 +229,18 @@ async def test_listed_account_can_register_its_device(env, relay):
 
 @pytest.mark.asyncio
 async def test_unregister_follows_the_same_rule(env, relay):
-    post, sim = relay
+    post, sim, db = relay
     env.setenv(og.PILOT_LIST_ENV, PILOT)
     await push_module.unregister_device(PILOT)
-    assert post.await_count == 1
+    assert db.push_devices.deleted_for == [PILOT]
     await push_module.unregister_device(OTHER)
-    assert post.await_count == 1
+    assert db.push_devices.deleted_for == [PILOT]
     assert sim.await_count == 1
 
 
 @pytest.mark.asyncio
 async def test_no_recipients_is_still_a_no_op(env, relay):
-    post, sim = relay
+    post, sim, db = relay
     env.setenv(og.PILOT_LIST_ENV, PILOT)
     await push_module.send_push(recipients=[], data=DATA)
     post.assert_not_awaited()

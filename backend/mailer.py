@@ -1,5 +1,13 @@
 """
-Transactional email via the Emergent-managed Resend integration.
+Transactional email sent directly through our own Resend account
+(https://resend.com, REST API). No Emergent dependency.
+
+Configuration (backend environment):
+  RESEND_API_KEY      API key from the Resend dashboard (never logged).
+  EMAIL_FROM_ADDRESS  sender address on a domain verified in Resend,
+                      e.g. alerts@askdhara.in.
+  EMAIL_FROM_NAME     display name, e.g. "DHARA".
+  EMAIL_REPLY_TO      optional reply-to address.
 
 Used for the password-reset OTP and the account-deletion OTP. Recipients
 always come from a server-side DB lookup and bodies always come from the
@@ -20,10 +28,9 @@ from fastapi import HTTPException
 load_dotenv()
 logger = logging.getLogger("dhara.mailer")
 
-# Emergent managed email proxy. CONSTANT — never read from os.environ so it
-# survives deployment.
-EMAIL_BASE_URL = "https://integrations.emergentagent.com"
-EMAIL_KEY = os.environ.get("EMERGENT_EMAIL_KEY", "")
+RESEND_API_URL = "https://api.resend.com/emails"
+EMAIL_KEY = (os.environ.get("RESEND_API_KEY") or "").strip()
+EMAIL_FROM_ADDRESS = (os.environ.get("EMAIL_FROM_ADDRESS") or "").strip()
 EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "")
 EMAIL_REPLY_TO = os.environ.get("EMAIL_REPLY_TO")
 
@@ -101,7 +108,7 @@ def _assert_safe_email(subject: str, html: str) -> None:
 
 
 def email_configured() -> bool:
-    return bool(EMAIL_KEY and EMAIL_FROM_NAME)
+    return bool(EMAIL_KEY and EMAIL_FROM_ADDRESS and EMAIL_FROM_NAME)
 
 
 async def send_email(*, to: str, subject: str, html: str, channel: str | None = None) -> str | None:
@@ -119,14 +126,20 @@ async def send_email(*, to: str, subject: str, html: str, channel: str | None = 
         # QA / closed-testing-not-live: the message is kept only in this DB's
         # qa_outbox (isolated QA inbox) — nothing is sent.
         return await record_simulated("email", to, {"subject": subject, "html": html})
-    payload = {"to": [to], "subject": subject, "html": html, "from_name": EMAIL_FROM_NAME}
+    safe_name = EMAIL_FROM_NAME.replace('"', "").replace("<", "").replace(">", "").strip()
+    payload = {
+        "from": f"{safe_name} <{EMAIL_FROM_ADDRESS}>",
+        "to": [to],
+        "subject": subject,
+        "html": html,
+    }
     if EMAIL_REPLY_TO:
-        payload["contact_email"] = EMAIL_REPLY_TO
+        payload["reply_to"] = EMAIL_REPLY_TO
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             resp = await client.post(
-                f"{EMAIL_BASE_URL}/api/v1/email/send",
-                headers={"X-Email-Key": EMAIL_KEY},
+                RESEND_API_URL,
+                headers={"Authorization": f"Bearer {EMAIL_KEY}"},
                 json=payload,
             )
         resp.raise_for_status()

@@ -22,10 +22,7 @@
         "NSPhotoLibraryUsageDescription": "Choose a profile photo or complaint evidence",
         "NSLocationWhenInUseUsageDescription": "Share your area with your guardian during Head Out"
       },
-      "associatedDomains": [
-        "applinks:bns-know-your-rights.emergent.host",
-        "applinks:dhara-shield-2.preview.emergentagent.com"
-      ]
+      "associatedDomains": []
     },
     "android": {
       "versionCode": 1,
@@ -60,23 +57,6 @@
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
-      ],
-      "intentFilters": [
-        {
-          "action": "VIEW",
-          "autoVerify": true,
-          "data": [
-            {
-              "scheme": "https",
-              "host": "bns-know-your-rights.emergent.host",
-              "pathPrefix": "/guardian"
-            }
-          ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
-        }
       ]
     },
     "web": {

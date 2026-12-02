@@ -27,7 +27,7 @@ def test_preview_with_production_profile_refuses_to_start(monkeypatch):
     monkeypatch.setenv("DEPLOYMENT_ENV", "preview")
     monkeypatch.setenv("OUTBOUND_MODE", "live")
     monkeypatch.setenv("OUTBOUND_PROFILE", "production")
-    monkeypatch.setenv("EMERGENT_EMAIL_KEY", "k")  # would satisfy the production-completeness
+    monkeypatch.setenv("RESEND_API_KEY", "k")  # would satisfy the production-completeness
     # check below it, so this failure is unambiguously the DEPLOYMENT_ENV guard.
     with pytest.raises(RuntimeError, match="DEPLOYMENT_ENV=preview requires"):
         og.validate_outbound_config()
