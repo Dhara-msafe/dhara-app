@@ -2,11 +2,14 @@
  * First-run permission setup — pure logic (no react-native import, so it
  * runs under node:test). RN glue lives in src/permissions/setup.ts.
  *
- * Asked once, right after the consent page on first launch: microphone,
- * location (while the app is open only) and notifications. Camera and photos
- * stay asked in context — most users rarely need them.
+ * Asked once, right after the consent page on first launch, in this order:
+ * microphone, camera, location (while the app is open), location all the
+ * time (Android builds with Head Out locked-phone tracking only; it must come
+ * after the while-open ask) and notifications. Each card's text is the
+ * explanation shown before the phone's own prompt. Every feature still asks
+ * again in context if one was skipped or denied.
  */
-export type PermissionKey = 'microphone' | 'location' | 'notifications';
+export type PermissionKey = 'microphone' | 'camera' | 'location' | 'background_location' | 'notifications';
 export type PermissionOutcome = 'granted' | 'denied' | 'blocked' | 'unavailable';
 
 /** Where onboarding continues after the setup screen (same values consent.tsx used). */
@@ -24,11 +27,24 @@ export function toOutcome(res: { granted?: boolean; status?: string; canAskAgain
   return res.canAskAgain === false ? 'blocked' : 'denied';
 }
 
-export const PERMISSION_ITEMS: ReadonlyArray<{ key: PermissionKey; icon: string; title: string; why: string }> = [
+export type PermissionItem = { key: PermissionKey; icon: string; title: string; why: string; backgroundTracking?: true };
+
+export const PERMISSION_ITEMS: ReadonlyArray<PermissionItem> = [
   { key: 'microphone', icon: 'mic-outline', title: 'Microphone', why: 'Ask questions by voice and record evidence when you choose to.' },
+  { key: 'camera', icon: 'camera-outline', title: 'Camera', why: 'Scan documents, add photos to a report and save evidence when you choose to.' },
   { key: 'location', icon: 'location-outline', title: 'Location', why: 'Share where you are in an emergency and find help nearby. Only while DHARA is open.' },
+  {
+    key: 'background_location', icon: 'navigate-outline', title: 'Location all the time',
+    why: 'Only during a Head Out journey you start: DHARA shares your live location with your Trusted Circle even when the app is closed or the phone is locked. It stops when you mark yourself safe. On the next screen choose "Allow all the time".',
+    backgroundTracking: true,
+  },
   { key: 'notifications', icon: 'notifications-outline', title: 'Notifications', why: 'Get alerts from your trusted circle and updates on your requests.' },
 ];
+
+/** The cards to show: the "all the time" card only where locked-phone tracking exists. */
+export function setupItems(backgroundTrackingAvailable: boolean): ReadonlyArray<PermissionItem> {
+  return PERMISSION_ITEMS.filter((p) => !p.backgroundTracking || backgroundTrackingAvailable);
+}
 
 export const SETUP_COPY = {
   eyebrow: 'Before you start',

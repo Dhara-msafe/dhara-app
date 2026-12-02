@@ -6,7 +6,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AudioModule } from 'expo-audio';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
-import { toOutcome, type PermissionKey, type PermissionOutcome } from './core';
+import * as ImagePicker from 'expo-image-picker';
+import { HEADOUT_BG_TRACKING } from '../women/headOutBgTracking';
+import { setupItems, toOutcome, type PermissionItem, type PermissionKey, type PermissionOutcome } from './core';
+
+/** Permission cards for this phone ("all the time" location only on Android with locked-phone tracking). */
+export function setupPermissionItems(): ReadonlyArray<PermissionItem> {
+  return setupItems(HEADOUT_BG_TRACKING && Platform.OS === 'android');
+}
 
 /** Device-level (not per-account): permissions belong to the phone. */
 const K_SETUP_DONE = 'dhara_permission_setup_done_v1';
@@ -27,7 +34,9 @@ async function safe<T>(fn: () => Promise<T>): Promise<T | null> {
 /** Current state, without prompting. */
 export async function checkPermission(key: PermissionKey): Promise<PermissionOutcome> {
   if (key === 'microphone') return toOutcome(await safe(() => AudioModule.getRecordingPermissionsAsync()));
+  if (key === 'camera') return toOutcome(await safe(() => ImagePicker.getCameraPermissionsAsync()));
   if (key === 'location') return toOutcome(await safe(() => Location.getForegroundPermissionsAsync()));
+  if (key === 'background_location') return toOutcome(await safe(() => Location.getBackgroundPermissionsAsync()));
   return toOutcome(await safe(() => Notifications.getPermissionsAsync()));
 }
 
@@ -36,7 +45,13 @@ export async function requestPermission(key: PermissionKey): Promise<PermissionO
   const now = await checkPermission(key);
   if (now === 'granted' || now === 'blocked') return now;
   if (key === 'microphone') return toOutcome(await safe(() => AudioModule.requestRecordingPermissionsAsync()));
+  if (key === 'camera') return toOutcome(await safe(() => ImagePicker.requestCameraPermissionsAsync()));
   if (key === 'location') return toOutcome(await safe(() => Location.requestForegroundPermissionsAsync()));
+  if (key === 'background_location') {
+    // Android only offers "Allow all the time" after the while-open location is granted.
+    if ((await checkPermission('location')) !== 'granted') return now;
+    return toOutcome(await safe(() => Location.requestBackgroundPermissionsAsync()));
+  }
   return toOutcome(await safe(() => Notifications.requestPermissionsAsync()));
 }
 
