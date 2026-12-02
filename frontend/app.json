@@ -32,7 +32,7 @@
       },
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
-      "package": "in.askdhara.app",
+      "package": "com.msafesolutions.dhara",
       "googleServicesFile": "./google-services.json",
       "config": {
         "googleMaps": {

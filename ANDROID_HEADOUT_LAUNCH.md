@@ -33,8 +33,8 @@ Cloud Messaging API (V1) is already enabled there.
    `FIREBASE_SERVICE_ACCOUNT_JSON`.
 3. Check: `GET /api/health/push` shows `6_fcm_service_account_present: true`.
 
-Note: the Android package name (`in.askdhara.app`) is still the live app's
-and must change before release; the Firebase app registration changes with it.
+The Android package name is `com.msafesolutions.dhara` (registered in DHARA
+APK Testing). `in.askdhara.app` belongs to the separate live app: never use it.
 
 ### 2. Resend (email)
 1. Create an account at resend.com.
@@ -50,7 +50,7 @@ In one Google Cloud project:
 2. Server key restricted to Places API (New) + Routes API:
    backend `GOOGLE_PLACES_SERVER_KEY`, `GOOGLE_DIRECTIONS_SERVER_KEY`,
    `FEATURE_GOOGLE_PLACES_V1=true`, `FEATURE_GOOGLE_DIRECTIONS_V1=true`.
-3. Android key restricted to package `in.askdhara.app` + the Play signing
+3. Android key restricted to package `com.msafesolutions.dhara` + the Play signing
    SHA-1: build variable `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY`.
 4. Set a billing budget alert.
 
@@ -67,7 +67,7 @@ EAS environment variables for the `production` profile:
 Build: `cd frontend && eas build -p android --profile production`.
 
 ### 6. Google Play Console
-1. Developer account and the app `in.askdhara.app`.
+1. Developer account and the app `com.msafesolutions.dhara`.
 2. Upload the AAB to the Internal testing track.
 3. App content > Sensitive permissions > Location permissions: declare
    background location for Head Out, with a short video showing the

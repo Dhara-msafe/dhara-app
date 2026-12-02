@@ -2290,7 +2290,7 @@ async def _android_assetlinks():
         "relation": ["delegate_permission/common.handle_all_urls"],
         "target": {
             "namespace": "android_app",
-            "package_name": os.environ.get("ANDROID_PACKAGE_NAME", "in.askdhara.app"),
+            "package_name": os.environ.get("ANDROID_PACKAGE_NAME", "com.msafesolutions.dhara"),
             "sha256_cert_fingerprints": prints,
         },
     }])
