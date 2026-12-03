@@ -13,3 +13,12 @@ Run from `frontend/` after `yarn install --frozen-lockfile --ignore-scripts`:
 4. Commit with `git add -f backend/webdist`. The `-f` matters: the bundle keeps
    icon fonts under `assets/node_modules/`, which `.gitignore` would otherwise
    drop, leaving every icon as an empty square.
+
+## Preview build ("Coming soon" screens)
+
+For the web preview that shows only what runs without Emergent, also set
+`EXPO_PUBLIC_PREVIEW_COMING_SOON=true`. Screens listed in
+`frontend/src/preview/comingSoon.ts` (AI chat, drafting, scan, file storage,
+advocate tools, court lookup, payments, password reset email) then show an
+animated "Coming soon" screen. Remove an entry from that list once the feature
+works on our own servers. Phone builds leave the switch unset.
