@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { AlertLocationMap } from '@/src/components/dhara/AlertLocationMap';
 import { theme } from '@/src/theme';
@@ -27,7 +27,20 @@ const PRIMARY_MSG: Record<string, (owner: string) => string> = {
   journey_status:        (n) => `Update on ${n}'s journey.`,
 };
 
+// Journey status as the receiver should read it (the server stores codes).
+const STATUS_LABEL: Record<string, string> = {
+  in_progress: 'Journey in progress',
+  safe: 'Marked safe',
+  completed: 'Journey completed',
+  revoked: 'Sharing ended',
+};
+function journeyStatusLabel(status?: string | null): string {
+  if (!status) return '—';
+  return STATUS_LABEL[status] || status.replace(/_/g, ' ').replace(/^./, (ch) => ch.toUpperCase());
+}
+
 export default function AlertDetail() {
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useAuth();
   const [alert, setAlert] = useState<SafetyAlert | null>(null);
@@ -104,7 +117,7 @@ export default function AlertDetail() {
 
         <View style={styles.card}>
           <Text style={styles.cardLabel}>Journey status</Text>
-          <Text style={styles.cardVal}>{revoked ? 'No longer shared with you' : (alert.payload?.journey_status || '—')}</Text>
+          <Text style={styles.cardVal}>{revoked ? 'No longer shared with you' : journeyStatusLabel(alert.payload?.journey_status)}</Text>
           {!!alert.payload?.destination && !revoked && (
             <>
               <Text style={styles.cardLabel}>Destination</Text>
@@ -130,6 +143,20 @@ export default function AlertDetail() {
                 <Pressable onPress={onOpenMaps} style={(s) => [styles.linkRow, focusRingStyle(s)]} testID="alert-open-maps" hitSlop={10} accessibilityRole="button" accessibilityLabel="Open in Maps">
                   <Ionicons name="map-outline" size={16} color={c.navy} />
                   <Text style={styles.linkTxt}>Open in Maps</Text>
+                </Pressable>
+              )}
+              {/* The server only sends journey_token while this person may see
+                  live location on an open journey, so its presence is the gate. */}
+              {!!alert.journey_token && (
+                <Pressable
+                  onPress={() => router.push(`/guardian/${alert.journey_token}` as any)}
+                  style={(s) => [styles.liveBtn, focusRingStyle(s)]}
+                  testID="alert-see-live"
+                  accessibilityRole="button"
+                  accessibilityLabel={`See ${alert.owner_name}'s live location`}
+                >
+                  <Ionicons name="navigate" size={16} color="#fff" />
+                  <Text style={styles.liveBtnTxt}>See live location</Text>
                 </Pressable>
               )}
             </>
@@ -175,6 +202,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.border, padding: 16, marginBottom: 14 },
   cardLabel: v22SectionLabel({ fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.muted, marginTop: 8, textTransform: 'uppercase', letterSpacing: 0.4 }),
   cardVal: { fontFamily: theme.fonts.bodyMedium, fontSize: 13, color: c.ink, marginTop: 2 },
+  liveBtn: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.navy, borderRadius: 999, minHeight: 44, marginTop: 12 },
+  liveBtnTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   linkTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.navy },
   actionsCol: { gap: 10, marginTop: 4 },

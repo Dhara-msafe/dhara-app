@@ -173,6 +173,19 @@ def _public_alert(a: dict, link: Optional[dict] = None, journey: Optional[dict] 
     }
 
 
+# Alert types that reach the phone even when the recipient muted this
+# person's routine journey updates. Mute is labelled "Mute routine journey
+# updates" on the invite screen; it must never silence the alerts that mean
+# the traveller may need help.
+_ALWAYS_PUSH_TYPES = frozenset({"missed_checkin", "help_requested"})
+
+
+def _should_push(type_: str, link: dict) -> bool:
+    """True when this alert should also be pushed to the recipient's phone.
+    A muted link only silences routine updates, never _ALWAYS_PUSH_TYPES."""
+    return type_ in _ALWAYS_PUSH_TYPES or not link.get("muted")
+
+
 async def create_alert_and_notify(
     *, type_: str, owner_id: str, owner_name: str, link: dict,
     payload: dict, journey_token: Optional[str] = None,
@@ -211,7 +224,7 @@ async def create_alert_and_notify(
     }
     await db.safety_alerts.insert_one(doc)
 
-    if not link.get("muted"):
+    if _should_push(type_, link):
         try:
             await send_push(
                 recipients=[link["invitee_user_id"]],

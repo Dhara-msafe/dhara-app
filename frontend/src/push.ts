@@ -2,10 +2,15 @@
  * Push notifications — client side. The backend sends through our own
  * Firebase Cloud Messaging project (backend/push.py, FCM HTTP v1).
  *
- * Registration is USER-INITIATED ONLY (Settings -> "Push notifications"
- * toggle). We never request the OS permission on cold start - see
- * <handle_permissions_contract>: ask contextually, after clear intent, and
- * never dead-end the user if they decline.
+ * The OS permission is only ever REQUESTED from a user action (first-run
+ * setup's "Allow", or Settings -> "Push notifications"). We never prompt on
+ * cold start - see <handle_permissions_contract>.
+ *
+ * Registering this phone with the backend is separate: once the permission is
+ * already granted, syncPushRegistration() registers silently whenever a
+ * signed-in session starts (called from app/_layout.tsx). Without it, a
+ * Trusted Circle member who allowed notifications at first run - before they
+ * had an account - was never registered and got no alerts.
  *
  * Uses the NATIVE device push token (getDevicePushTokenAsync), not Expo's
  * own push-token abstraction - on Android that is an FCM registration
@@ -107,6 +112,25 @@ export async function enablePushNotifications(
     return { granted: false, canAskAgain: !!perm.canAskAgain };
   }
 
+  await registerThisDevice(token, userId);
+  return { granted: true, canAskAgain: true };
+}
+
+/** Registers this phone's push token for the signed-in user, WITHOUT asking
+ * for permission. Does nothing unless notifications are already allowed.
+ * Safe to call on every sign-in/app start: the backend upserts the token. */
+export async function syncPushRegistration(token: string, userId: string): Promise<boolean> {
+  if (Platform.OS === 'web' || !token || !userId) return false;
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    if (perm.status !== 'granted') return false;
+  } catch {
+    return false;
+  }
+  return registerThisDevice(token, userId);
+}
+
+async function registerThisDevice(token: string, userId: string): Promise<boolean> {
   try {
     if (Platform.OS === 'android') {
       // backend/push.py targets this channel id. HIGH importance so a
@@ -128,18 +152,36 @@ export async function enablePushNotifications(
         device_token: devicePushToken.data,
       }),
     });
+    return true;
   } catch {
     // Registration hiccup shouldn't block the rest of the app - the OS
-    // permission is still granted; the user can just try the toggle again.
+    // permission is still granted; the next app start or the Settings toggle
+    // tries again.
+    return false;
   }
-  return { granted: true, canAskAgain: true };
 }
 
-/** Fires when the user taps a notification (foreground, background, or cold
- * start via getLastNotificationResponseAsync - call sites handle that). */
+/** Fires when the user taps a notification while the app is running
+ * (foreground or background). A tap that launched the app from closed is
+ * read once with takeColdStartActionUrl(). */
 export function addNotificationTapListener(onTap: (actionUrl: string | null) => void) {
   return Notifications.addNotificationResponseReceivedListener((response) => {
     const url = (response.notification.request.content.data as any)?.action_url ?? null;
     onTap(url);
   });
+}
+
+/** The action_url of the notification tap that launched the app from closed,
+ * or null. Returns each launch tap only once, so re-renders and later
+ * sign-ins in the same run do not reopen it. */
+let coldStartTaken = false;
+export async function takeColdStartActionUrl(): Promise<string | null> {
+  if (coldStartTaken || Platform.OS === 'web') return null;
+  coldStartTaken = true;
+  try {
+    const response = await Notifications.getLastNotificationResponseAsync();
+    return ((response?.notification.request.content.data as any)?.action_url as string) ?? null;
+  } catch {
+    return null;
+  }
 }
