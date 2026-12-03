@@ -20,6 +20,7 @@ import { QaInsetFrame } from "@/src/components/dhara/QaModeBanner";
 import { AutoHeaderFrame } from "@/src/ui/AutoHeader";
 import { IssueReporterButton } from "@/src/components/IssueReporterButton";
 import { DockedStack } from "@/src/components/dhara/FloatingDock";
+import { ComingSoonGate } from "@/src/preview/ComingSoonGate";
 import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
 import { AuthProvider, useAuth } from "@/src/auth";
@@ -521,6 +522,8 @@ export default function RootLayout() {
                   stays (test builds only). */}
               {isWideWeb && !UI_V22_DOCK && <GlobalHelpButton />}
               {isWideWeb && <IssueReporterButton />}
+              {/* Web preview only: screens not yet off Emergent show "Coming soon". */}
+              <ComingSoonGate />
               </EvidenceRecorderProvider>
             </AuthProvider>
           </View>
