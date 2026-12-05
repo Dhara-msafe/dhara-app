@@ -27,6 +27,8 @@ import {
 import { theme } from '@/src/theme';
 import { GOOGLE_MAPS_WEB_API_KEY } from '@/src/webRuntimeConfig';
 import { isValidCoord, isValidRadius } from '@/src/utils/mapValidation';
+import { UI_V22_JOURNEY } from '@/src/uiV22Flags';
+import { splitRouteAtClosest, isInsideArrivalZone } from '@/src/women/journeyMapV3';
 
 const c = theme.colors;
 // Build-time EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY, else the key the backend
@@ -56,6 +58,34 @@ const ROUTE_OPTIONS: google.maps.PolylineOptions = {
   strokeColor: '#082B4F',
   strokeOpacity: 0.9,
   strokeWeight: 4,
+  clickable: false,
+};
+
+// HO-15 (UI_V22_JOURNEY): same v3 colour roles as native — gold you-dot and
+// gold arrival ring (green while inside the zone), travelled route grey.
+// No animation on web (per the HO-15 spec: colours only).
+const ROUTE_TRAVELLED_OPTIONS: google.maps.PolylineOptions = {
+  strokeColor: '#B6BDC9',
+  strokeOpacity: 0.9,
+  strokeWeight: 4,
+  clickable: false,
+};
+
+const V3_CIRCLE_OPTIONS: google.maps.CircleOptions = {
+  fillColor: '#E8B956',
+  fillOpacity: 0.14,
+  strokeColor: '#E8B956',
+  strokeOpacity: 0.9,
+  strokeWeight: 2,
+  clickable: false,
+};
+
+const V3_CIRCLE_INSIDE_OPTIONS: google.maps.CircleOptions = {
+  fillColor: '#087951',
+  fillOpacity: 0.14,
+  strokeColor: '#087951',
+  strokeOpacity: 0.8,
+  strokeWeight: 2,
   clickable: false,
 };
 
@@ -114,17 +144,53 @@ export function ActiveJourneyMap({
         options={MAP_OPTIONS}
         onLoad={(map) => { mapRef.current = map; }}
       >
-        {!!routePolyline && routePolyline.length >= 2 && (
-          <Polyline
-            path={routePolyline.map(([lat, lng]) => ({ lat, lng }))}
-            options={ROUTE_OPTIONS}
-          />
+        {UI_V22_JOURNEY ? (
+          <>
+            {(() => {
+              const { travelled, remaining } = splitRouteAtClosest(
+                routePolyline, hasCurrent ? currentLat : null, hasCurrent ? currentLng : null,
+              );
+              return (
+                <>
+                  {travelled.length >= 2 && (
+                    <Polyline
+                      path={travelled.map(([lat, lng]) => ({ lat, lng }))}
+                      options={ROUTE_TRAVELLED_OPTIONS}
+                    />
+                  )}
+                  {remaining.length >= 2 && (
+                    <Polyline
+                      path={remaining.map(([lat, lng]) => ({ lat, lng }))}
+                      options={ROUTE_OPTIONS}
+                    />
+                  )}
+                </>
+              );
+            })()}
+          </>
+        ) : (
+          !!routePolyline && routePolyline.length >= 2 && (
+            <Polyline
+              path={routePolyline.map(([lat, lng]) => ({ lat, lng }))}
+              options={ROUTE_OPTIONS}
+            />
+          )
         )}
 
         <Marker position={{ lat: destLat, lng: destLng }} title="Destination" />
 
         {isValidRadius(radiusMeters) && (
-          <Circle center={{ lat: destLat, lng: destLng }} radius={radiusMeters} options={CIRCLE_OPTIONS} />
+          <Circle
+            center={{ lat: destLat, lng: destLng }}
+            radius={radiusMeters}
+            options={
+              UI_V22_JOURNEY
+                ? (hasCurrent && isInsideArrivalZone(currentLat, currentLng, destLat, destLng, radiusMeters)
+                  ? V3_CIRCLE_INSIDE_OPTIONS
+                  : V3_CIRCLE_OPTIONS)
+                : CIRCLE_OPTIONS
+            }
+          />
         )}
 
         {hasCurrent && (
@@ -134,10 +200,10 @@ export function ActiveJourneyMap({
             icon={{
               path: 0, // google.maps.SymbolPath.CIRCLE — numeric literal avoids a load-order dependency on the `google` global at module-eval time
               scale: 7,
-              fillColor: '#1E5BD0',
+              fillColor: UI_V22_JOURNEY ? '#E8B956' : '#1E5BD0',
               fillOpacity: 1,
               strokeColor: '#fff',
-              strokeWeight: 2,
+              strokeWeight: UI_V22_JOURNEY ? 3 : 2,
             }}
           />
         )}

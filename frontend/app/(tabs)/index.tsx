@@ -7,7 +7,7 @@ import type { ScrollViewInstance } from 'react-native';
 import { crossAlert } from '@/src/utils/crossAlert';
 import { alertPermissionBlocked } from '@/src/permissions/setup';
 import { useHeaderSosPresent } from '@/src/ui/headerSos';
-import { useLightStatusBar, BrandMark } from '@/src/ui/kit';
+import { useLightStatusBar, DharaMark } from '@/src/ui/kit';
 import { useSizeClass } from '@/src/ui/useSizeClass';
 import { VoiceSheet, driveVoiceLevel } from '@/src/chat/VoiceSheet';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -2012,8 +2012,8 @@ export default function ChatScreen() {
           under it: three unlabelled round buttons were filling the header
           and nobody could tell what they did. */}
       <View style={styles.header}>
-        <View style={styles.headerBrandRow}>
-        <BrandMark short={headerSize.short} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 }}>
+        <DharaMark size={34} />
         <View style={styles.headerBrand}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.title}>Dhara</Text>
