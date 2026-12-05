@@ -49,3 +49,12 @@ A build-time `EXPO_PUBLIC_*` value still wins if one is set.
 Set `EXPO_PUBLIC_ENABLE_ISSUE_REPORTER=false` when building the web preview. The
 `internal_qa` env block turns it on for testers; phone `production` builds
 already have it off.
+
+## Home-screen app (add to home screen)
+
+The backend adds the home-screen tags to every page it serves (manifest, Apple
+touch icon, full-screen mode, `viewport-fit=cover`), and serves the manifest
+and icons from `backend/webapp/`. Nothing in the web build is needed for this,
+and a rebuild of `webdist` does not touch it. There is no service worker, so
+the page is always loaded fresh. To change the icon, replace the three PNGs in
+`backend/webapp/` (180, 192 and 512 pixels, no transparency).

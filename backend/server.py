@@ -2327,12 +2327,69 @@ async def _web_config_js():
     )
 
 
+# Home-screen app (6 Dec 2026): lets the web preview be added to a phone's
+# home screen and open full screen with its own icon, like an installed app.
+# The files live in backend/webapp (outside webdist, so a web rebuild never
+# wipes them) and the tags are added to every page here, next to the
+# runtime-config script. No service worker: pages are always fetched fresh.
+_WEBAPP_DIR = _WebPath(__file__).parent / "webapp"
+_WEBAPP_FILES = {
+    "manifest.webmanifest": "application/manifest+json",
+    "apple-touch-icon.png": "image/png",
+    "icon-192.png": "image/png",
+    "icon-512.png": "image/png",
+}
+_WEBAPP_HEAD = (
+    '<link rel="manifest" href="/manifest.webmanifest">'
+    '<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
+    '<meta name="apple-mobile-web-app-capable" content="yes">'
+    '<meta name="mobile-web-app-capable" content="yes">'
+    '<meta name="apple-mobile-web-app-title" content="DHARA">'
+    '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
+    '<meta name="theme-color" content="#082B4F">'
+)
+# viewport-fit=cover lets the app draw under the phone's status bar and use
+# its own safe-area padding, as the phone app does. maximum-scale=1 stops the
+# iPhone from zooming the page in when a text box is tapped.
+_WEBAPP_VIEWPORT_OLD = 'content="width=device-width, initial-scale=1, shrink-to-fit=no"'
+_WEBAPP_VIEWPORT_NEW = 'content="width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no, viewport-fit=cover"'
+
+
+def _webapp_file(name: str):
+    media = _WEBAPP_FILES.get(name)
+    path = _WEBAPP_DIR / name
+    if not media or not path.is_file():
+        from fastapi import HTTPException as _HE
+        raise _HE(404, detail="Not Found")
+    return _FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+async def _webapp_manifest():
+    return _webapp_file("manifest.webmanifest")
+
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+@app.get("/apple-touch-icon-precomposed.png", include_in_schema=False)
+async def _webapp_touch_icon():
+    return _webapp_file("apple-touch-icon.png")
+
+
+@app.get("/webapp/{name}", include_in_schema=False)
+async def _webapp_asset(name: str):
+    return _webapp_file(name)
+
+
 def _web_page(path):
     """Serve an exported HTML page with the runtime-config script added
-    first thing in <head>, so it runs before the (deferred) app bundle."""
+    first thing in <head>, so it runs before the (deferred) app bundle,
+    plus the home-screen app tags."""
     html = path.read_text(encoding="utf-8")
     if _WEB_CONFIG_TAG not in html:
         html = html.replace("<head>", "<head>" + _WEB_CONFIG_TAG, 1)
+    if _WEBAPP_DIR.is_dir() and 'rel="manifest"' not in html:
+        html = html.replace("</head>", _WEBAPP_HEAD + "</head>", 1)
+        html = html.replace(_WEBAPP_VIEWPORT_OLD, _WEBAPP_VIEWPORT_NEW, 1)
     return _HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
