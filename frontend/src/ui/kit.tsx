@@ -19,7 +19,8 @@
  */
 import React from 'react';
 import {
-  View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator, Image,
+  Image,
+  View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator,
   type StyleProp, type ViewStyle, type TextStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -80,22 +81,19 @@ export function SosPill112({ onPress, testID = 'header-sos' }: { onPress?: () =>
   );
 }
 
-// ── Brand mark ──────────────────────────────────────────────────────────
-// The Dhara symbol (mic in an open hand) drawn in cream for the navy bar.
-// Sits just before the DHARA name; slightly smaller on short screens.
-
-const DHARA_MARK = require('../../assets/images/dhara_mark.png');
-
-export function BrandMark({ short = false, testID = 'header-logo' }: { short?: boolean; testID?: string }) {
-  const size = short ? 32 : 40;
+/** The Dhara logo (mic in a speech bubble, held by a hand), drawn in cream
+ *  for the navy header. Sits before the DHARA wordmark on every screen that
+ *  has the header (2 Dec, Callistus). Decorative: the wordmark beside it
+ *  already says "DHARA" to screen readers. */
+export function DharaMark({ size = 34, testID = 'header-logo' }: { size?: number; testID?: string }) {
   return (
     <Image
       testID={testID}
-      source={DHARA_MARK}
+      source={require('../../assets/images/dhara_mark.png')}
       style={{ width: size, height: size }}
       resizeMode="contain"
-      accessibilityIgnoresInvertColors
       accessible={false}
+      importantForAccessibility="no"
     />
   );
 }
@@ -134,6 +132,7 @@ export function AppHeader({
             <Ionicons name="chevron-back" size={22} color="#fff" />
           </Pressable>
         )}
+        <DharaMark size={title ? 28 : 34} />
         {title ? (
           <View style={s.brandWrap}>
             <Text style={s.brandEyebrow} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} numberOfLines={1}>DHARA</Text>
@@ -148,14 +147,11 @@ export function AppHeader({
             </Text>
           </View>
         ) : (
-          <View style={s.brandRow}>
-          <BrandMark short={size.short} />
           <View style={s.brandWrap}>
             <Text style={s.brand} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} numberOfLines={1}>DHARA</Text>
             {!size.short && !!tagline && (
               <Text style={s.tagline} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} numberOfLines={1}>{tagline}</Text>
             )}
-          </View>
           </View>
         )}
       </View>
@@ -411,7 +407,6 @@ const s = StyleSheet.create({
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.33)' },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
   brandWrap: { flexShrink: 1, minWidth: 0 },
   brand: { color: '#fff', fontFamily: f.brand, fontSize: 22, letterSpacing: 1.3 },
   tagline: { color: c.headerTagline, fontFamily: f.body, fontSize: 12, marginTop: 1 },

@@ -1,9 +1,13 @@
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { loadVisibleRecordings } from '@/src/women/evidenceStore';
+import { setEvidenceAutoRecord, type EvidenceAutoAction } from '@/src/women/evidenceAutoRecord';
 import { Ionicons } from '@expo/vector-icons';
-import { AppHeader, Panel, Body, Tile, TileGrid, Button } from '@/src/ui/kit';
+import { AppHeader, Panel, Body, Tile, TileGrid, Button, ButtonRow } from '@/src/ui/kit';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isCoverActive } from '@/src/women/coverState';
 import { useSizeClass } from '@/src/ui/useSizeClass';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { theme } from '@/src/theme';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { focusRingStyle } from '@/src/a11yFocus';
@@ -15,12 +19,19 @@ import { unreadCount } from '@/src/trustedCircle/api';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 import { FJ_SEND_ENABLED } from '@/src/familyJourney/flags';
 import { UI_V22_P5_HOME, UI_V22_P8, UI_V22_HOME_SIMPLE } from '@/src/uiV22Flags';
+import { COMING_SOON_ENABLED, LIVE_SWITCHES, comingSoonFeatures, isComingSoon } from '@/src/comingSoon/catalog';
 
 /** Same gate as women-shield.tsx — when Head Out is off, fall back to the shield. */
 const HEAD_OUT_ENABLED = process.env.EXPO_PUBLIC_SAFETY_SESSION_V1 === 'true';
 
 const c = theme.colors;
 const TRUSTED_CIRCLE_RECIPIENT = process.env.EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT === 'true';
+
+/** COMING_SOON_V1: features that aren't live yet leave Help journeys and sit
+ * under "Coming soon", where a tap opens the "We're building this" screen. */
+const COMING_SOON = COMING_SOON_ENABLED ? comingSoonFeatures(LIVE_SWITCHES) : [];
+const CONSUMER_SOON = COMING_SOON_ENABLED && isComingSoon('consumer', LIVE_SWITCHES);
+const FAMILY_SOON = COMING_SOON_ENABLED && isComingSoon('family', LIVE_SWITCHES);
 
 export default function Home() {
   const size = useSizeClass();
@@ -38,6 +49,31 @@ export default function Home() {
     if (TRUSTED_CIRCLE_RECIPIENT && token) unreadCount(token).then(setAlertCount);
   }, [token]);
   useEffect(() => { refreshAlertCount(); }, [refreshAlertCount]);
+
+  // Same scope the Evidence Locker uses, re-read whenever Home is shown again.
+  const lockerScope = user?.id || 'device';
+  const [lockerCount, setLockerCount] = useState<number | null>(null);
+  const [discreetOn, setDiscreetOn] = useState(true); // hidden until we know
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    const read = () => loadVisibleRecordings(lockerScope).then((rows) => { if (alive) setLockerCount(rows.length); }).catch(() => {});
+    read();
+    // Discreet mode on: never show how many items are saved.
+    if (user?.id) AsyncStorage.getItem(`ws_discreet_${user.id}`).then((v) => { if (alive) setDiscreetOn(v === '1'); }).catch(() => {});
+    else setDiscreetOn(false);
+    // Leaving the locker mid-recording saves in the background; read again once that has finished.
+    const later = setTimeout(read, 4000);
+    return () => { alive = false; clearTimeout(later); };
+  }, [lockerScope, user?.id]));
+  const lockerHint = lockerCount && !discreetOn && !isCoverActive() ? `${lockerCount} saved` : 'Keep records private';
+  const recordNowAt = useRef(0);
+  const openLocker = (autoRecord?: EvidenceAutoAction) => {
+    const now = Date.now();
+    if (now - recordNowAt.current < 1500) return; // ignore a double tap
+    recordNowAt.current = now;
+    if (autoRecord) setEvidenceAutoRecord(autoRecord);
+    router.push('/women/evidence-locker');
+  };
 
   // Real case data — same source as the old Complaints screen
   // (GET /api/fir/sessions/:user_id) — replaces the hardcoded "File #2" sample.
@@ -76,7 +112,7 @@ export default function Home() {
     { key: 'j.police',   sub: 'पुलिस',        icon: 'ribbon-outline', route: '/fir-draft' },
     { key: 'j.visitor',  sub: 'पर्यटक',       icon: 'globe-outline', route: '/visitor' },
     { key: 'j.cyber',    sub: 'साइबर',        icon: 'desktop-outline', route: '/fraud-checklist' },
-    { key: 'j.consumer', sub: 'उपभोक्ता',     icon: 'cart-outline', route: '/all-help' },
+    ...(CONSUMER_SOON ? [] : [{ key: 'j.consumer', sub: 'उपभोक्ता',     icon: 'cart-outline', route: '/all-help' }]),
     { key: 'j.voter',    sub: 'मतदाता',       icon: 'checkbox-outline', route: '/(tabs)/voter-roll' },
     // v2.2 phase 5b: with the flag on, this tile is dropped — the "All help"
     // link above the grid is the one way in, not two side by side.
@@ -88,7 +124,7 @@ export default function Home() {
     ...(UI_V22_HOME_SIMPLE && HEAD_OUT_ENABLED
       ? [{ key: 'j.headout', sub: 'सुरक्षित यात्रा', icon: 'navigate-outline', route: '/women/head-out' }]
       : []),
-    ...(UI_V22_HOME_SIMPLE && familyJourneyEnabled
+    ...(UI_V22_HOME_SIMPLE && familyJourneyEnabled && !FAMILY_SOON
       ? [{ key: 'j.family', sub: 'परिवार', icon: 'people-circle-outline', route: '/family-journey' }]
       : []),
   ];
@@ -210,8 +246,14 @@ export default function Home() {
               <Tile icon="navigate-outline" label="Head Out" hint="Plan a safe check-in" testID="home-tile-headout" onPress={() => router.push(HEAD_OUT_ENABLED ? '/women/head-out' : '/women-shield')} />
               <Tile icon="people-outline" label="Trusted Circle" hint="Choose your people" testID="home-tile-circle" onPress={() => router.push('/women/trusted-circle')} />
               <Tile icon="warning-outline" label="Emergency" hint="112 and other options" alert testID="home-tile-emergency" onPress={() => router.push('/emergency')} />
-              <Tile icon="lock-closed-outline" label="Evidence Locker" hint="Keep records private" testID="home-tile-locker" onPress={() => router.push('/women/evidence-locker')} />
+              <Tile icon="lock-closed-outline" label="Evidence Locker" hint={lockerHint} testID="home-tile-locker" onPress={() => openLocker()} />
             </TileGrid>
+            <View style={{ height: 10 }} />
+            {/* Opens the locker; recording starts only after the PIN is entered. */}
+            <ButtonRow>
+              <Button label="Record now" icon="mic-outline" full testID="home-record-evidence" accessibilityLabel="Record evidence now. Your locker PIN is asked first." onPress={() => openLocker('record')} />
+              <Button label="Photo proof" icon="camera-outline" variant="outline" full testID="home-photo-evidence" accessibilityLabel="Take a photo as evidence. Your locker PIN is asked first." onPress={() => openLocker('photo')} />
+            </ButtonRow>
             <View style={{ height: 10 }} />
             <Button label="Open Women’s Shield" variant="outline" full testID="home-open-shield" onPress={() => router.push('/women-shield')} />
           </Panel>
@@ -293,7 +335,7 @@ export default function Home() {
           </View>
 
           {/* ── Family Journey (Phase 1 preview) — hidden when switched off ── */}
-          {familyJourneyEnabled && (
+          {familyJourneyEnabled && !FAMILY_SOON && (
             <Pressable
               style={[styles.forYouCard, styles.forYouCardLight]}
               onPress={() => router.push('/family-journey')}
@@ -380,6 +422,35 @@ export default function Home() {
             })}
           </View>
         </View>
+
+        {/* ── Coming soon (COMING_SOON_V1) ─────────────────── */}
+        {COMING_SOON.length > 0 && (
+          <View style={styles.section} testID="home-coming-soon">
+            <View style={styles.rowBetween}>
+              <View>
+                <Text style={styles.h2}>Coming soon</Text>
+                <Text style={styles.h2sub}>We're still building these. Tap one to take a peek.</Text>
+              </View>
+            </View>
+            <View style={styles.grid}>
+              {COMING_SOON.map((f) => (
+                <Pressable
+                  key={f.key}
+                  style={(state) => [styles.tile, focusRingStyle(state)]}
+                  onPress={() => router.push({ pathname: '/coming-soon', params: { feature: f.key } } as any)}
+                  testID={`coming-soon-${f.key}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${f.name}, coming soon`}
+                >
+                  <View style={styles.soonBadge}><Text style={styles.soonTxt}>SOON</Text></View>
+                  <Ionicons name={f.icon as any} size={26} color={c.navy} />
+                  <Text style={styles.tileTitle} numberOfLines={2}>{f.name}</Text>
+                  <Text style={styles.tileSub} numberOfLines={1}>{f.hi}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )}
 
         {/* ── Rights-reminder banner ───────────────────────────── */}
         {/* DHARA-B024: removed placeholder legal text; replaced with a
@@ -518,6 +589,8 @@ const styles = StyleSheet.create({
   tileSub: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
   newBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: c.goldSoft, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
   newTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 11, color: c.darkGold, letterSpacing: 0.5 },
+  soonBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: c.gold, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
+  soonTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 11, color: c.navy, letterSpacing: 0.5 },
   forYouBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: c.navy, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   forYouBadgeTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 8, color: '#fff', letterSpacing: 0.5 },
 

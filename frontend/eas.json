@@ -40,6 +40,7 @@
         "EXPO_PUBLIC_UI_V22_TYPE": "true",
         "EXPO_PUBLIC_UI_INPUT_INSET": "true",
         "EXPO_PUBLIC_UI_V22_HOME_SIMPLE": "true",
+        "EXPO_PUBLIC_COMING_SOON_V1": "true",
         "EXPO_PUBLIC_ENABLE_ISSUE_REPORTER": "true",
         "EXPO_PUBLIC_HEADOUT_DEMO": "false",
         "EXPO_PUBLIC_HEADOUT_BG_TRACKING": "true"
@@ -83,6 +84,7 @@
         "EXPO_PUBLIC_UI_V22_TYPE": "true",
         "EXPO_PUBLIC_UI_INPUT_INSET": "true",
         "EXPO_PUBLIC_UI_V22_HOME_SIMPLE": "true",
+        "EXPO_PUBLIC_COMING_SOON_V1": "true",
         "EXPO_PUBLIC_ENABLE_ISSUE_REPORTER": "true",
         "EXPO_PUBLIC_HEADOUT_DEMO": "false",
         "EXPO_PUBLIC_HEADOUT_BG_TRACKING": "true"
@@ -122,6 +124,7 @@
         "EXPO_PUBLIC_UI_V22_TYPE": "true",
         "EXPO_PUBLIC_UI_INPUT_INSET": "true",
         "EXPO_PUBLIC_UI_V22_HOME_SIMPLE": "true",
+        "EXPO_PUBLIC_COMING_SOON_V1": "true",
         "EXPO_PUBLIC_ENABLE_ISSUE_REPORTER": "true",
         "EXPO_PUBLIC_HEADOUT_DEMO": "false",
         "EXPO_PUBLIC_HEADOUT_BG_TRACKING": "true"
@@ -167,7 +170,8 @@
         "EXPO_PUBLIC_OUTBOUND_MODE": "live",
         "EXPO_PUBLIC_OUTBOUND_PROFILE": "production",
         "EXPO_PUBLIC_ALERT_SIMULATION_MODE": "false",
-        "EXPO_PUBLIC_RELEASE_TARGET": "production"
+        "EXPO_PUBLIC_RELEASE_TARGET": "production",
+        "EXPO_PUBLIC_COMING_SOON_V1": "true"
       },
       "android": {
         "buildType": "app-bundle"
