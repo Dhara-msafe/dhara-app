@@ -594,7 +594,9 @@ export const styles = StyleSheet.create({
   input: {
     flex: 1,
     minHeight: 44,
-    maxHeight: 120,
+    // Owner, 5 Dec: at most 3 lines (3 x 20 + padding + border); longer
+    // text scrolls inside the box instead of pushing the chat up.
+    maxHeight: 84,
     borderRadius: 22,
     // Polish: a white field with the form border, like every other input.
     backgroundColor: theme.colors.paper,
