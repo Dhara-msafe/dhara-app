@@ -329,12 +329,6 @@ export default function ConsentScreen() {
                 {' '}cannot retrieve the log without signing in first.
               </Text>
             </View>
-            <View style={styles.pendingNote}>
-              <Text style={styles.pendingNoteText}>
-                <Text style={styles.pendingNoteBold}>Pending legal and implementation review. </Text>
-                This flow is intended to support rights under India's DPDP Act 2023. It is not a certification and has not been confirmed as sufficient.
-              </Text>
-            </View>
           </>
         )}
       </ScrollView>

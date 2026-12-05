@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { openExternal, composeSms, OUTBOUND_LIVE, SIMULATED_TEXT } from '@/src/outbound';
+import { openExternal, composeSms, OUTBOUND_LIVE } from '@/src/outbound';
 
 /** Opening a dialler/composer is not confirmation of a call or delivery.
  *
@@ -20,7 +20,7 @@ export async function openPhone(number: string): Promise<string> {
   try {
     const result = await openExternal(`tel:${clean}`);
     if (result === 'blocked') {
-      return `${SIMULATED_TEXT}. QA mode — the dialler was not opened and no call was placed to ${number}.`;
+      return `This is a test version, so the dialler did not open and no call was placed to ${number}.`;
     }
     return `Continue in your phone's dialler. If it did not open, dial ${number} manually. DHARA has not placed a call.`;
   } catch {
@@ -38,7 +38,7 @@ export async function composeAlert(phone: string, message: string): Promise<stri
   const clean = phone.replace(/[^+\d]/g, '');
   if (!OUTBOUND_LIVE) {
     await composeSms([clean], message);
-    return `${SIMULATED_TEXT}. QA mode — no SMS app was opened and no alert left this device.`;
+    return `This is a test version, so your SMS app did not open and nothing was sent.`;
   }
   try {
     const result = await composeSms([clean], message);

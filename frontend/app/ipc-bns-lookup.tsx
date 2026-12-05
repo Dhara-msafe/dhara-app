@@ -441,8 +441,7 @@ function GuardStatusBar({ guard, total }: { guard: CitationGuard; total: number 
     <View style={gb.bar}>
       <View style={gb.left}>
         <Ionicons name="shield-checkmark-outline" size={14} color="#087951" />
-        <Text style={gb.label}>Citation Guard</Text>
-        <View style={gb.dbPill}><Text style={gb.dbTxt}>DB only</Text></View>
+        <Text style={gb.label}>Checked sections only</Text>
       </View>
       <Text style={gb.right}>
         {total} result{total !== 1 ? 's' : ''}{' · '}
@@ -533,10 +532,6 @@ export default function IpcBnsLookup() {
         <View style={{ flex: 1 }}>
           <Text style={s.title}>IPC → BNS Lookup</Text>
           <Text style={s.sub}>Cross-reference old and new criminal codes</Text>
-        </View>
-        <View style={s.guardPill}>
-          <Ionicons name="shield-checkmark" size={12} color={NAVY} />
-          <Text style={s.guardPillTxt}>DB only</Text>
         </View>
       </View>
 
@@ -674,9 +669,8 @@ export default function IpcBnsLookup() {
           <View style={s.disclaimer}>
             <Ionicons name="information-circle-outline" size={14} color={MUTED_TEXT} />
             <Text style={s.disclaimerTxt}>
-              {totalInDb} entries — all pending dual advocate sign-off.
-              Always cross-check against the bare Act before filing.
-              IPC 303 and other struck-down provisions render with a Dead-Law guard.
+              Lawyers are still checking these section matches. Always confirm the
+              section with a lawyer or in the official Act before you rely on it.
             </Text>
           </View>
         </ScrollView>

@@ -780,12 +780,6 @@ export default function DataPrivacyScreen() {
             ══════════════════════════════════════════════════════════ */}
         <Text style={[styles.sectionHeader, { marginTop: theme.spacing.xl }]}>Our commitments</Text>
 
-        <Text style={styles.reviewNote}>
-          Pending legal and implementation review. This flow is intended to support rights under
-          India&apos;s DPDP Act 2023 and Canada&apos;s PIPEDA. It is not a certification and has
-          not been confirmed as sufficient.
-        </Text>
-
         <Text style={styles.operatorNote}>
           DHARA is operated by MSafe Solutions Inc. (Canada) and Calviltech Digital Solutions Pvt Ltd (India).
         </Text>

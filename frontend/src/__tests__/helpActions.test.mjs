@@ -69,7 +69,7 @@ test('openPhone branches on openExternal\'s actual OpenResult ("blocked" vs anyt
 
 test('openPhone still returns the correct wording for each outcome', () => {
   const body = fn('openPhone');
-  assert.match(body, /dialler was not opened and no call was placed/);
+  assert.match(body, /dialler did not open and no call was placed/);
   assert.match(body, /Continue in your phone's dialler/);
   assert.match(body, /This device could not open a dialler/);
 });

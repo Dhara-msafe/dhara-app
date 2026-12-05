@@ -12,7 +12,7 @@ import { getCircle, type Contact, getSilentAlertEvidencePref, setSilentAlertEvid
 import { composeAlert } from '@/src/women/helpActions';
 import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import { triggerFromSilentAlert, describeEvidenceFailure } from '@/src/women/safetyTriggerCoordinator';
-import { OUTBOUND_LIVE, SIMULATED_TEXT } from '@/src/outbound';
+import { OUTBOUND_LIVE } from '@/src/outbound';
 import { useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
 // NF-UI-REV-09 (Group H, DHARA UI Revision v2.2.1): presentation-only
@@ -117,7 +117,7 @@ export default function SilentAlert() {
     <View style={styles.root} testID="silent-alert-screen">
       <ScreenHeader title="Silent alert" subtitle="Prepare a message · you choose when to send" />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <Text testID="silent-alert-disclosure" style={styles.note}>{OUTBOUND_LIVE ? 'This opens your SMS app with the message ready — you read it and press Send yourself, one person at a time. DHARA never sends anything by itself, and delivery is not confirmed. SMS service may be required, and either phone may make a sound; DHARA cannot guarantee silence.' : `QA mode — ${SIMULATED_TEXT}. Your SMS app will not open and no alert will leave this device.`}</Text>
+        <Text testID="silent-alert-disclosure" style={styles.note}>{OUTBOUND_LIVE ? 'This opens your SMS app with the message ready — you read it and press Send yourself, one person at a time. DHARA never sends anything by itself, and delivery is not confirmed. SMS service may be required, and either phone may make a sound; DHARA cannot guarantee silence.' : 'This is a test version, so your SMS app will not open and nothing will be sent.'}</Text>
         <Text testID="silent-alert-message" selectable style={styles.message}>{body}</Text>
         <Pressable testID="alert-add-location" style={(s) => [styles.button, focusRingStyle(s)]} disabled={busy} onPress={addLocation} accessibilityRole="button" accessibilityLabel={location ? 'Update location, optional' : 'Add my location, optional'} accessibilityState={{ disabled: busy, busy }}>{busy ? <ActivityIndicator color={c.onBrandPrimary} /> : <Text style={styles.buttonText}>{location ? 'Update location (optional)' : 'Add my location (optional)'}</Text>}</Pressable>
         {(!!location || busy) && <Pressable testID="alert-remove-location" style={(s) => [styles.secondary, focusRingStyle(s)]} onPress={() => { request.current++; setBusy(false); setLocation(''); }} accessibilityRole="button" accessibilityLabel={busy ? 'Continue without location' : 'Remove location'}><Text style={styles.label}>{busy ? 'Continue without location' : 'Remove location'}</Text></Pressable>}
