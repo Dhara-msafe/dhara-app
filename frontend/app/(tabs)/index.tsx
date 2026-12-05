@@ -1790,6 +1790,30 @@ function ChatScreen() {
    * onMicPressOut deliberately ignores a locked recording (a lifted finger
    * must not end it), so Done did nothing there. Finish a locked recording
    * like the locked bar's checkmark; a held one ends as before. */
+  // Web has no loudness reading from the recorder, so listen to the same
+  // microphone stream and feed the orb (owner, 6 Dec). Ends with the recording.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !VOICE_SHEET || !recording || !webStreamRef.current) return undefined;
+    let ctx: any; let timer: any;
+    try {
+      const AC = (globalThis as any).AudioContext || (globalThis as any).webkitAudioContext;
+      if (!AC) return undefined;
+      ctx = new AC();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(webStreamRef.current).connect(analyser);
+      const buf = new Float32Array(analyser.fftSize);
+      timer = setInterval(() => {
+        analyser.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let k = 0; k < buf.length; k += 1) sum += buf[k] * buf[k];
+        const rms = Math.sqrt(sum / buf.length);
+        driveVoiceLevel(voiceLevel, rms > 0 ? 20 * Math.log10(rms) : -100);
+      }, 120);
+    } catch { /* the orb still floats and breathes without a level */ }
+    return () => { if (timer) clearInterval(timer); try { ctx?.close(); } catch {} voiceLevel.setValue(0); };
+  }, [recording, voiceLevel]);
+
   const onVoiceSheetDone = useCallback(() => {
     if (lockedRef.current) onLockedFinish();
     else onMicPressOut();
