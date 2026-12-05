@@ -115,6 +115,7 @@ export default function ChatScreen() {
   // Per-message toggle for the "View Legal Details" summary-first disclosure.
   const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
   const [input, setInput] = useState('');
+  const [webInputHeight, setWebInputHeight] = useState(0);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -2709,12 +2710,16 @@ export default function ChatScreen() {
               <>
                 <TextInput
                   testID="chat-input"
-                  style={styles.input}
+                  style={[styles.input, Platform.OS === 'web' && input.length > 0 && webInputHeight > 44 && { height: Math.min(webInputHeight, 120) }]}
                   value={input}
                   onChangeText={setInput}
                   placeholder={`Ask in ${language.native}…`}
                   placeholderTextColor={UI_REVISION_V1 ? theme.colors.onSurfaceSecondary : theme.colors.onSurfaceTertiary}
                   multiline
+                  // One line tall until the person types more (web starts at two
+                  // and does not grow by itself, so the height follows the text).
+                  rows={1}
+                  onContentSizeChange={Platform.OS === 'web' ? (e) => setWebInputHeight(e.nativeEvent.contentSize.height + 2) : undefined}
                   accessibilityLabel={`Ask a question in ${language.native}`}
                   editable={!streaming && !transcribing}
                   returnKeyType={Platform.OS !== 'web' ? 'send' : 'default'}
@@ -2749,7 +2754,7 @@ export default function ChatScreen() {
                 accessibilityLabel="Send message"
                 accessibilityState={{ disabled: streaming }}
               >
-                <Ionicons name="arrow-up" size={24} color={theme.colors.onBrandPrimary} />
+                <Ionicons name="arrow-up" size={22} color={theme.colors.onBrandPrimary} />
               </Pressable>
             ) : (Platform.OS === 'web' || VOICE_SHEET) ? (
               // With the voice pop-up on, phones use the same tap-to-start mic as
@@ -2764,7 +2769,7 @@ export default function ChatScreen() {
                 {transcribing ? (
                   <ActivityIndicator color={theme.colors.navy} />
                 ) : (
-                  <Ionicons name={recording ? 'stop' : 'mic'} size={26} color={theme.colors.navy} />
+                  <Ionicons name={recording ? 'stop' : 'mic'} size={22} color={theme.colors.navy} />
                 )}
               </Pressable>
             ) : (

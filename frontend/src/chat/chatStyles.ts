@@ -558,7 +558,10 @@ export const styles = StyleSheet.create({
   inputBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    padding: theme.spacing.md,
+    // Owner, 5 Dec: a slimmer bar. The field and the round button are 44
+    // tall (the smallest comfortable tap size), was 58 and 52.
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
     gap: theme.spacing.sm,
     borderTopWidth: 1,
     borderTopColor: theme.colors.divider,
@@ -590,31 +593,31 @@ export const styles = StyleSheet.create({
   guestLimitSecondaryBtnText: { color: theme.colors.onSurface, fontFamily: 'InterBold', fontSize: 13 },
   input: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 44,
     maxHeight: 120,
-    borderRadius: theme.radius.lg,
+    borderRadius: 22,
     // Polish: a white field with the form border, like every other input.
     backgroundColor: theme.colors.paper,
     paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.md,
-    paddingBottom: theme.spacing.md,
+    paddingTop: 11,
+    paddingBottom: 11,
     color: theme.colors.onSurface,
-    fontFamily: 'Inter', fontSize: 13,
+    fontFamily: 'Inter', fontSize: 14, lineHeight: 20,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
   mic: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: theme.colors.gold, // the same gold mic as Home
     alignItems: 'center',
     justifyContent: 'center',
   },
   micRecording: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: theme.colors.gold, // the same gold mic as Home
     alignItems: 'center',
     justifyContent: 'center',
@@ -628,9 +631,9 @@ export const styles = StyleSheet.create({
     } : {}),
   },
   send: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: theme.colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
