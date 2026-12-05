@@ -2338,6 +2338,7 @@ _WEBAPP_FILES = {
     "apple-touch-icon.png": "image/png",
     "icon-192.png": "image/png",
     "icon-512.png": "image/png",
+    "app-shell.js": "application/javascript",
 }
 _WEBAPP_HEAD = (
     '<link rel="manifest" href="/manifest.webmanifest">'
@@ -2347,6 +2348,12 @@ _WEBAPP_HEAD = (
     '<meta name="apple-mobile-web-app-title" content="DHARA">'
     '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
     '<meta name="theme-color" content="#082B4F">'
+    # Keyboard handling for phone browsers (see backend/webapp/app-shell.js):
+    # while the keyboard is open the bottom tab bar and its safe-area padding
+    # are hidden, so the typing bar sits right on the keyboard.
+    '<style>html.dhara-kb [data-testid="app-bottom-navigation"]{display:none!important}'
+    'html.dhara-kb [data-testid="tabs-layout"]{padding-bottom:0!important}</style>'
+    '<script src="/webapp/app-shell.js" defer></script>'
 )
 # viewport-fit=cover lets the app draw under the phone's status bar and use
 # its own safe-area padding, as the phone app does. maximum-scale=1 stops the
@@ -2361,7 +2368,7 @@ def _webapp_file(name: str):
     if not media or not path.is_file():
         from fastapi import HTTPException as _HE
         raise _HE(404, detail="Not Found")
-    return _FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=3600"})
+    return _FileResponse(path, media_type=media, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/manifest.webmanifest", include_in_schema=False)
