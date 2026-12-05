@@ -43,3 +43,9 @@ environment (Railway settings), so the web build itself needs no key:
   email sign-in on the web preview.
 
 A build-time `EXPO_PUBLIC_*` value still wins if one is set.
+
+## No bug (issue reporter) button on the web preview
+
+Set `EXPO_PUBLIC_ENABLE_ISSUE_REPORTER=false` when building the web preview. The
+`internal_qa` env block turns it on for testers; phone `production` builds
+already have it off.
