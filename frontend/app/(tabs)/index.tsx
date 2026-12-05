@@ -2728,7 +2728,7 @@ function ChatScreen() {
               <>
                 <TextInput
                   testID="chat-input"
-                  style={[styles.input, Platform.OS === 'web' && input.length > 0 && webInputHeight > 44 && { height: Math.min(webInputHeight, 120) }]}
+                  style={[styles.input, Platform.OS === 'web' && input.length > 0 && webInputHeight > 44 && { height: Math.min(webInputHeight, 84) }]}
                   value={input}
                   onChangeText={setInput}
                   placeholder={`Ask in ${language.native}…`}
