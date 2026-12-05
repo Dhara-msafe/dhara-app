@@ -13,10 +13,13 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { GoogleMap, useJsApiLoader, Marker, Circle } from '@react-google-maps/api';
 import { theme } from '@/src/theme';
+import { GOOGLE_MAPS_WEB_API_KEY } from '@/src/webRuntimeConfig';
 
 const c = theme.colors;
 
-const WEB_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY ?? '';
+// Build-time EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY, else the key the backend
+// serves at runtime (see src/webRuntimeConfig.ts).
+const WEB_API_KEY = GOOGLE_MAPS_WEB_API_KEY;
 
 const MAP_CONTAINER_STYLE = { width: '100%', height: '180px', borderRadius: '14px' };
 

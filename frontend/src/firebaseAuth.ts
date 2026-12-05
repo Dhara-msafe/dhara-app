@@ -15,7 +15,11 @@
  * Firebase web app. Access is controlled by Firebase's own sign-in rules.
  */
 
-const API_KEY = (process.env.EXPO_PUBLIC_FIREBASE_API_KEY || '').trim();
+import { webRuntimeConfig } from '@/src/webRuntimeConfig';
+
+// Build-time value first; on the web preview the backend can also serve it at
+// runtime from its FIREBASE_WEB_API_KEY setting (see src/webRuntimeConfig.ts).
+const API_KEY = (process.env.EXPO_PUBLIC_FIREBASE_API_KEY || '').trim() || webRuntimeConfig('firebaseApiKey');
 const BASE = 'https://identitytoolkit.googleapis.com/v1/accounts';
 
 export const firebaseEnabled = (): boolean => API_KEY.length > 0;

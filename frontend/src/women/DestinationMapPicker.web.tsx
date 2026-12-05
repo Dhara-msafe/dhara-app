@@ -35,6 +35,7 @@ import {
   Circle,
 } from '@react-google-maps/api';
 import { theme } from '@/src/theme';
+import { GOOGLE_MAPS_WEB_API_KEY } from '@/src/webRuntimeConfig';
 import { isValidCoord, isValidRadius } from '@/src/utils/mapValidation';
 
 // Lazy + Suspense, NOT a static import — see LeafletActiveJourneyMap.web.tsx's
@@ -48,7 +49,9 @@ const c = theme.colors;
 const DEMO_LAT = 28.6139;
 const DEMO_LNG = 77.209;
 
-const WEB_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY ?? '';
+// Build-time EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY, else the key the backend
+// serves at runtime (see src/webRuntimeConfig.ts).
+const WEB_API_KEY = GOOGLE_MAPS_WEB_API_KEY;
 
 function mapContainerStyle(heightPx: number) {
   return { width: '100%', height: `${heightPx}px`, borderRadius: '14px' };
