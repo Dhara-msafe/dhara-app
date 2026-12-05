@@ -10,9 +10,8 @@
  * and scale, so it looks the same on web, Android and iOS. After Done it shows "Understanding what you
  * said…" until the speech has been turned into text, then closes.
  *
- * Ways out while listening (all discard the recording):
- *   - the back arrow at the top left of the sheet,
- *   - the Cancel button,
+ * Ways out while listening (both discard the recording):
+ *   - the Cancel button (owner, 6 Dec: no arrow buttons on this screen),
  *   - the phone's own Back button or gesture.
  * Tapping the dimmed area does nothing on purpose: a stray touch must not
  * throw away what someone has just said.
@@ -26,7 +25,6 @@ import {
   AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -123,7 +121,7 @@ export function VoiceSheet({
     Animated.add(new Animated.Value(1), Animated.multiply(level, 0.14)),
     Animated.multiply(idle, 0.04),
   ), [level, idle]);
-  const floatY = float.interpolate({ inputRange: [0, 1], outputRange: [8, -8] });
+  const floatY = float.interpolate({ inputRange: [0, 1], outputRange: [3, -9] });
   const turnA = swirl.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const turnB = swirl.interpolate({ inputRange: [0, 1], outputRange: ['360deg', '0deg'] });
 
@@ -155,18 +153,6 @@ export function VoiceSheet({
           style={[s.sheet, { paddingTop: insets.top + 10, paddingBottom: Math.max(insets.bottom, 12) + 22, opacity: rise }]}
         >
           <Animated.View style={[s.middle, { transform: [{ scale: rise.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>
-            {listening ? (
-              <Pressable
-                testID="voice-sheet-back"
-                accessibilityRole="button"
-                accessibilityLabel="Back. Stop without sending"
-                hitSlop={10}
-                onPress={onCancel}
-                style={({ pressed }) => [s.backBtn, pressed && s.pressed]}
-              >
-                <Ionicons name="chevron-down" size={22} color={c.muted} />
-              </Pressable>
-            ) : <View style={s.backBtn} />}
             <View style={s.stage}>
               {/* Glow: opens with the voice. */}
               <Animated.Image source={ORB_HALO} style={[s.halo, { transform: [{ scale: rings[0] }] }]} />
@@ -205,7 +191,6 @@ export function VoiceSheet({
                   style={({ pressed }) => [s.btn, s.btnDone, pressed && s.pressed]}
                 >
                   <Text style={[s.btnText, { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.15}>Done</Text>
-                  <Ionicons name="arrow-up" size={18} color="#FFFFFF" />
                 </Pressable>
               </>
             )}
@@ -222,13 +207,12 @@ const s = StyleSheet.create({
   scrim: { flex: 1 },
   sheet: { flex: 1, paddingHorizontal: 24, alignItems: 'center' },
   pressed: { opacity: 0.7 },
-  backBtn: { width: 56, height: 32, alignItems: 'center', justifyContent: 'center' },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 28 },
   stage: { width: ORB, height: ORB, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', width: HALO, height: HALO, left: (ORB - HALO) / 2, top: (ORB - HALO) / 2 },
   orbBox: { width: ORB, height: ORB },
   orbLayer: { position: 'absolute', width: ORB, height: ORB },
-  title: { fontFamily: f.bodySemiBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.3, color: c.navy, textAlign: 'center', marginTop: 2 },
+  title: { fontFamily: f.bodySemiBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.3, color: c.navy, textAlign: 'center', marginTop: 22 },
   sub: { fontFamily: f.body, fontSize: 14, lineHeight: 20, color: c.muted, textAlign: 'center', marginTop: 4, fontVariant: ['tabular-nums'] },
   actions: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   btn: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
