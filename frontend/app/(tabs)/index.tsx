@@ -1,4 +1,8 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { comingSoonFor } from '@/src/preview/comingSoon';
+import { InlineComingSoon } from '@/src/preview/ComingSoonGate';
+import { AppHeader } from '@/src/ui/kit';
+import { useWindowDimensions } from 'react-native';
 import { View, Text, TextInput, Pressable, ScrollView, Platform, ActivityIndicator, Modal, Animated, PanResponder, AppState, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 
@@ -88,7 +92,21 @@ const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'tru
  */
 const VOICE_SHEET = process.env.EXPO_PUBLIC_VOICE_SHEET !== 'false';
 
-export default function ChatScreen() {
+// Web preview: show Coming soon inside the tab (tabs and sidebar stay).
+export default function ChatScreenTab() {
+  const { width } = useWindowDimensions();
+  if (comingSoonFor('/ask')) {
+    return (
+      <View style={{ flex: 1 }}>
+        {!(Platform.OS === 'web' && width >= 1200) && <AppHeader showBack={false} />}
+        <InlineComingSoon route="/ask" />
+      </View>
+    );
+  }
+  return <ChatScreen />;
+}
+
+function ChatScreen() {
   const { token, user, language, autoSpeak, setAutoSpeak, ttsVolume, ttsVoiceMode, refreshUser, forceLogout } = useAuth();
   // Mute button: the live auto-read state. A ref, so a reply that is still
   // loading when the user taps mute is not read aloud (send() captured the

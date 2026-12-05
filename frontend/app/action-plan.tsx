@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { isComingSoon } from '@/src/preview/comingSoon';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -63,7 +64,7 @@ export default function ActionPlan() {
     { n: 2, title: 'If they still refuse', body: card?.if_refused || 'Open the released rights card for the applicable procedure.', btn: 'Prepare my complaint', icon: 'document-text-outline', route: '/fir-draft' },
     { n: 3, title: 'Keep proof safely', body: 'Record only when safe. Save local audio before leaving the recording screen.', btn: 'Open evidence locker', icon: 'mic-outline', route: '/women/evidence-locker' },
     { n: 4, title: 'Talk to someone free', body: 'Legal aid 15100 · Women’s helpline 181', btn: 'Call now', icon: 'call-outline', route: 'tel:15100' },
-  ];
+  ].filter((step) => !isComingSoon(step.route)).map((step, i) => ({ ...step, n: i + 1 }));
 
   return (
     <View style={styles.root}>
@@ -144,7 +145,7 @@ export default function ActionPlan() {
         {/* Your right card */}
         <View style={styles.rightCard}>
           <Text style={styles.rightLabel}>{tr('ap.yourright', lang)}</Text>
-          <Text testID="action-plan-verdict" style={card ? styles.rightTitle : styles.rightTitleQuiet}>{card?.verdict || (loading ? 'Loading your rights…' : "Couldn't load your rights card")}</Text>
+          <Text testID="action-plan-verdict" style={card ? styles.rightTitle : styles.rightTitleQuiet}>{card?.verdict || (loading ? 'Loading your rights…' : cardError ? "Couldn't load your rights card" : 'Being checked by a lawyer')}</Text>
           {/* 27 Nov: the long error sentence is body text, not the headline. */}
           {!!cardError && !card && <Text testID="action-plan-error" style={styles.rightBody}>Check your internet connection and try again.</Text>}
           {!!card?.why && <Text testID="action-plan-explanation" style={styles.rightBody}>{card.why}</Text>}
@@ -155,7 +156,7 @@ export default function ActionPlan() {
               failed case now say what happened and offer the same retry. */}
           {!card && !loading && !cardError && (
             <Text testID="action-plan-empty-help" style={styles.rightBody}>
-              Your rights for this situation aren't ready on this device yet. Try again, or use All help to reach a helpline now.
+              A lawyer is checking this rights card before we show it. For help now, call Legal aid 15100 or the Women's helpline 181 (both free), or open All help.
             </Text>
           )}
           {(!!cardError || (!card && !loading)) && <Pressable testID="action-plan-retry" style={styles.listenBtn} onPress={retry}><Text style={styles.listenBtnTxt}>Try again</Text></Pressable>}

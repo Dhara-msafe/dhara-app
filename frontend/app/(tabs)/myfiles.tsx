@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+import { comingSoonFor } from '@/src/preview/comingSoon';
+import { InlineComingSoon } from '@/src/preview/ComingSoonGate';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
   ActivityIndicator, Modal, Alert, TouchableOpacity,
@@ -51,7 +53,13 @@ const TRASH_ACTIONS = [
   { id: 'delete',   icon: 'close-circle-outline',   label: 'Delete permanently',   color: '#C73236' },
 ] as const;
 
-export default function MyFiles() {
+// Web preview: show Coming soon inside the tab (tabs and sidebar stay).
+export default function MyFilesTab() {
+  if (comingSoonFor('/myfiles')) return <InlineComingSoon route="/myfiles" />;
+  return <MyFiles />;
+}
+
+function MyFiles() {
   const insets = useSafeAreaInsets();
   const router  = useRouter();
   const { language, user } = useAuth();

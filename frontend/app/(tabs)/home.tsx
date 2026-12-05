@@ -14,12 +14,15 @@ import { useUserProfile } from '@/src/userProfile';
 import { unreadCount } from '@/src/trustedCircle/api';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 import { FJ_SEND_ENABLED } from '@/src/familyJourney/flags';
+import { comingSoonFor, isComingSoon } from '@/src/preview/comingSoon';
 import { UI_V22_P5_HOME, UI_V22_P8, UI_V22_HOME_SIMPLE } from '@/src/uiV22Flags';
 
 /** Same gate as women-shield.tsx — when Head Out is off, fall back to the shield. */
 const HEAD_OUT_ENABLED = process.env.EXPO_PUBLIC_SAFETY_SESSION_V1 === 'true';
 
 const c = theme.colors;
+/** Web preview: the AI chat is not live yet, so Home doesn't send people into it. */
+const ASK_SOON = !!comingSoonFor('/ask');
 const TRUSTED_CIRCLE_RECIPIENT = process.env.EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT === 'true';
 
 export default function Home() {
@@ -140,7 +143,7 @@ export default function Home() {
         <Text style={styles.goldBtnTxt}>{isDraftReady(primaryCase) ? 'View draft' : 'Continue'}</Text>
       </Pressable>
     </View>
-  ) : !casesLoading ? (
+  ) : !casesLoading && !isComingSoon('/engine') ? (
     <View style={[styles.forYouCard, UI_V22_HOME_SIMPLE && styles.forYouCardFull, { backgroundColor: c.navy }]}>
       <View style={styles.forYouTag}>
         <Ionicons name="add-circle-outline" size={13} color={c.gold} />
@@ -188,15 +191,17 @@ export default function Home() {
               <Ionicons name="mic" size={size.short ? 30 : 36} color={c.navy} />
             </View>
           </Pressable>
-          <Text style={styles.holdTxt}>{tr('home.holdToSpeak', lang)}</Text>
+          <Text style={styles.holdTxt}>{ASK_SOON ? 'Asking DHARA by voice is coming soon' : tr('home.holdToSpeak', lang)}</Text>
           <View style={styles.askActions}>
             <Pressable style={(state) => [styles.askAction, focusRingStyle(state)]} onPress={() => router.push('/(tabs)')} testID="home-type-button" accessibilityRole="button" accessibilityLabel="Type your question instead">
               <Ionicons name="create-outline" size={18} color={c.navy} />
               <Text style={styles.askActionTxt}>{tr('home.type', lang)}</Text>
+              {ASK_SOON && <View style={styles.soonPill}><Text style={styles.soonTxt}>SOON</Text></View>}
             </Pressable>
             <Pressable style={(state) => [styles.askAction, focusRingStyle(state)]} onPress={() => router.push('/scan')} testID="home-scan-button" accessibilityRole="button" accessibilityLabel="Scan a document">
               <Ionicons name="camera-outline" size={18} color={c.navy} />
               <Text style={styles.askActionTxt}>{tr('home.scan', lang)}</Text>
+              {isComingSoon('/scan') && <View style={styles.soonPill}><Text style={styles.soonTxt}>SOON</Text></View>}
             </Pressable>
           </View>
         </View>
@@ -210,7 +215,7 @@ export default function Home() {
               <Tile icon="navigate-outline" label="Head Out" hint="Plan a safe check-in" testID="home-tile-headout" onPress={() => router.push(HEAD_OUT_ENABLED ? '/women/head-out' : '/women-shield')} />
               <Tile icon="people-outline" label="Trusted Circle" hint="Choose your people" testID="home-tile-circle" onPress={() => router.push('/women/trusted-circle')} />
               <Tile icon="warning-outline" label="Emergency" hint="112 and other options" alert testID="home-tile-emergency" onPress={() => router.push('/emergency')} />
-              <Tile icon="lock-closed-outline" label="Evidence Locker" hint="Keep records private" testID="home-tile-locker" onPress={() => router.push('/women/evidence-locker')} />
+              <Tile icon="lock-closed-outline" label="Evidence Locker" hint={isComingSoon('/women/evidence-locker') ? 'Coming soon' : 'Keep records private'} testID="home-tile-locker" onPress={() => router.push('/women/evidence-locker')} />
             </TileGrid>
             <View style={{ height: 10 }} />
             <Button label="Open Women’s Shield" variant="outline" full testID="home-open-shield" onPress={() => router.push('/women-shield')} />
@@ -219,8 +224,8 @@ export default function Home() {
 
         {/* ── Try saying ───────────────────────────────── */}
         <View style={[styles.trySection, { paddingHorizontal: size.margin }]}>
-          <Text style={styles.tryLabel}>{tr('home.trySaying', lang).toUpperCase()}</Text>
-          {(primaryInterest
+          {!ASK_SOON && <Text style={styles.tryLabel}>{tr('home.trySaying', lang).toUpperCase()}</Text>}
+          {!ASK_SOON && (primaryInterest
             ? primaryInterest.homeTryQuestions
             : ['home.try1', 'home.try2', 'home.try3'].map(k => tr(k, lang))
           ).map((q, idx) => (
@@ -262,6 +267,7 @@ export default function Home() {
         </View>
 
         {/* ── For you right now ────────────────────────── */}
+        {(!UI_V22_HOME_SIMPLE || !!forYouPrimaryCard) && (<>
         <View style={styles.section}>
           <View style={styles.sectionTitleRow}>
             <Ionicons name="sparkles" size={18} color={c.darkGold} />
@@ -344,6 +350,7 @@ export default function Home() {
           )}
         </ScrollView>
         )}
+        </>)}
 
         {/* ── Help journeys ────────────────────────────── */}
         <View style={styles.section}>
@@ -368,8 +375,10 @@ export default function Home() {
                   accessibilityRole="button"
                   accessibilityLabel={`Open ${jLabel(j.key)}`}
                 >
-                  {j.isNew && <View style={styles.newBadge}><Text style={styles.newTxt}>{tr('common.new', lang)}</Text></View>}
-                  {isForYou && !j.isNew && (
+                  {isComingSoon(j.route) ? (
+                    <View style={[styles.newBadge, styles.soonBadge]}><Text style={styles.newTxt}>SOON</Text></View>
+                  ) : j.isNew && <View style={styles.newBadge}><Text style={styles.newTxt}>{tr('common.new', lang)}</Text></View>}
+                  {isForYou && !j.isNew && !isComingSoon(j.route) && (
                     <View style={styles.forYouBadge}><Text style={styles.forYouBadgeTxt}>FOR YOU</Text></View>
                   )}
                   <Ionicons name={j.icon as any} size={26} color={j.navy ? c.gold : isForYou ? primaryInterest?.color ?? c.navy : c.navy} />
@@ -517,6 +526,9 @@ const styles = StyleSheet.create({
   tileTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink, marginTop: 4 },
   tileSub: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
   newBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: c.goldSoft, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
+  soonBadge: { backgroundColor: c.cream, borderWidth: 1, borderColor: c.lines },
+  soonPill: { backgroundColor: c.goldSoft, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1, marginLeft: 2 },
+  soonTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 10, color: c.darkGold, letterSpacing: 0.5 },
   newTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 11, color: c.darkGold, letterSpacing: 0.5 },
   forYouBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: c.navy, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   forYouBadgeTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 8, color: '#fff', letterSpacing: 0.5 },

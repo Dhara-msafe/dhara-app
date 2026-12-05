@@ -15,11 +15,18 @@ const NATIVE_DRIVER = Platform.OS !== 'web';
 export function ComingSoonGate() {
   const pathname = usePathname();
   const entry = comingSoonFor(pathname);
-  if (!entry) return null;
+  if (!entry || entry.inline) return null;
   return <ComingSoonScreen key={pathname} entry={entry} />;
 }
 
-export function ComingSoonScreen({ entry }: { entry: ComingSoonEntry }) {
+/** The card inside a tab screen, so the tabs and sidebar stay visible. */
+export function InlineComingSoon({ route }: { route: string }) {
+  const entry = comingSoonFor(route);
+  if (!entry) return null;
+  return <ComingSoonScreen entry={entry} inline />;
+}
+
+export function ComingSoonScreen({ entry, inline = false }: { entry: ComingSoonEntry; inline?: boolean }) {
   const router = useRouter();
   const enter = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
@@ -56,7 +63,7 @@ export function ComingSoonScreen({ entry }: { entry: ComingSoonEntry }) {
   const goBack = () => (router.canGoBack() ? router.back() : goHome());
 
   return (
-    <View style={styles.overlay} testID="coming-soon">
+    <View style={inline ? styles.inlineWrap : styles.overlay} testID="coming-soon">
       <Animated.View style={[styles.card, { opacity: enter, transform: [{ translateY: rise }] }]}>
         <View style={styles.badgeWrap}>
           <Animated.View style={[styles.orbit, { transform: [{ rotate }] }]}>
@@ -88,6 +95,12 @@ export function ComingSoonScreen({ entry }: { entry: ComingSoonEntry }) {
         <Text style={styles.note}>This preview shows what already runs on DHARA's own servers.</Text>
 
         <View style={styles.actions}>
+          {inline ? (
+            <Pressable onPress={() => router.push('/all-help' as any)} style={[styles.btn, styles.btnPrimary]} accessibilityRole="button" testID="coming-soon-all-help">
+              <Ionicons name="grid-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.btnPrimaryText}>See all help</Text>
+            </Pressable>
+          ) : (<>
           <Pressable onPress={goBack} style={[styles.btn, styles.btnGhost]} accessibilityRole="button" testID="coming-soon-back">
             <Ionicons name="arrow-back" size={16} color={theme.colors.navy} />
             <Text style={styles.btnGhostText}>Back</Text>
@@ -96,6 +109,7 @@ export function ComingSoonScreen({ entry }: { entry: ComingSoonEntry }) {
             <Ionicons name="home-outline" size={16} color="#FFFFFF" />
             <Text style={styles.btnPrimaryText}>Home</Text>
           </Pressable>
+          </>)}
         </View>
       </Animated.View>
     </View>
@@ -107,6 +121,13 @@ const styles = StyleSheet.create({
     position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
     zIndex: 9999,
     elevation: 50,
+    backgroundColor: theme.colors.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  inlineWrap: {
+    flex: 1,
     backgroundColor: theme.colors.cream,
     alignItems: 'center',
     justifyContent: 'center',

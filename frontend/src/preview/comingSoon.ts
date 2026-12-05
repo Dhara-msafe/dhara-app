@@ -21,6 +21,12 @@ export type ComingSoonEntry = {
   reason: string;
   /** Ionicons name. */
   icon: string;
+  /**
+   * Tab screens (Ask, My files) render the card inside the screen itself, so
+   * the bottom tabs and the desktop sidebar stay visible. The full-screen
+   * gate skips these.
+   */
+  inline?: boolean;
 };
 
 export const COMING_SOON: ComingSoonEntry[] = [
@@ -31,7 +37,14 @@ export const COMING_SOON: ComingSoonEntry[] = [
     icon: 'chatbubbles-outline',
   },
   {
-    routes: ['/fir-draft', '/drafts', '/action-plan'],
+    routes: ['/ask'],
+    title: 'Ask DHARA (AI legal help)',
+    reason: 'The AI assistant is being moved to our own servers. Meanwhile, Rights and All help have answers you can use now.',
+    icon: 'chatbubbles-outline',
+    inline: true,
+  },
+  {
+    routes: ['/fir-draft', '/drafts'],
     title: 'FIR and legal drafts',
     reason: 'Drafting uses the AI assistant, which is being moved to our own servers.',
     icon: 'document-text-outline',
@@ -49,10 +62,17 @@ export const COMING_SOON: ComingSoonEntry[] = [
     icon: 'person-outline',
   },
   {
-    routes: ['/women/evidence-locker', '/myfiles'],
-    title: 'Evidence locker and My files',
+    routes: ['/women/evidence-locker'],
+    title: 'Evidence locker',
     reason: 'Secure file storage is being moved to our own servers.',
     icon: 'lock-closed-outline',
+  },
+  {
+    routes: ['/myfiles'],
+    title: 'My files',
+    reason: 'Secure file storage is being moved to our own servers.',
+    icon: 'folder-outline',
+    inline: true,
   },
   {
     routes: ['/notetaker', '/intake', '/intake-view', '/intakes', '/lawyer-home', '/advocate-register'],
@@ -88,6 +108,11 @@ export const COMING_SOON: ComingSoonEntry[] = [
 
 function matches(pathname: string, route: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`);
+}
+
+/** True when this route leads to a Coming soon screen in this build. */
+export function isComingSoon(route: string): boolean {
+  return comingSoonFor(route) !== null;
 }
 
 /** The entry for this path, or null when the screen works in this build. */
