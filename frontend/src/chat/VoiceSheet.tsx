@@ -28,6 +28,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const ORB_BASE = require('../../assets/images/voice/orb_base.png');
@@ -139,29 +140,33 @@ export function VoiceSheet({
       onRequestClose={() => { if (listening) onCancel(); }}
     >
       <View style={s.scrim} testID="voice-sheet-scrim">
-        <BlurView intensity={40} tint="light" style={StyleSheet.absoluteFill} />
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, s.veil]} />
+        {/* Owner, 6 Dec: the top of the chat stays visible; the cover fades in
+            from clear at the top to solid cream in the lower half. */}
+        <BlurView intensity={6} tint="light" style={StyleSheet.absoluteFill} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,250,242,0.08)', 'rgba(255,250,242,0.50)', 'rgba(255,250,242,0.96)', c.background]}
+          locations={[0, 0.34, 0.56, 1]}
+          style={StyleSheet.absoluteFill}
+        />
         <Animated.View
           testID="voice-sheet"
           accessibilityViewIsModal
           style={[s.sheet, { paddingTop: insets.top + 10, paddingBottom: Math.max(insets.bottom, 12) + 22, opacity: rise }]}
         >
-          <View style={s.topRow}>
+          <Animated.View style={[s.middle, { transform: [{ scale: rise.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>
             {listening ? (
               <Pressable
                 testID="voice-sheet-back"
                 accessibilityRole="button"
                 accessibilityLabel="Back. Stop without sending"
-                hitSlop={8}
+                hitSlop={10}
                 onPress={onCancel}
                 style={({ pressed }) => [s.backBtn, pressed && s.pressed]}
               >
-                <Ionicons name="close" size={22} color={c.navy} />
+                <Ionicons name="chevron-down" size={22} color={c.muted} />
               </Pressable>
-            ) : <View style={s.backBtnGap} />}
-          </View>
-
-          <Animated.View style={[s.middle, { transform: [{ scale: rise.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>
+            ) : <View style={s.backBtn} />}
             <View style={s.stage}>
               {/* Glow: opens with the voice. */}
               <Animated.Image source={ORB_HALO} style={[s.halo, { transform: [{ scale: rings[0] }] }]} />
@@ -211,26 +216,23 @@ export function VoiceSheet({
   );
 }
 
-const ORB = 260;   // picture box; the visible orb is about 70% of it
-const HALO = 470;
+const ORB = 176;   // picture box; the visible orb is about 70% of it
+const HALO = 310;
 const s = StyleSheet.create({
   scrim: { flex: 1 },
-  veil: { backgroundColor: 'rgba(255,250,242,0.90)' },
   sheet: { flex: 1, paddingHorizontal: 24, alignItems: 'center' },
   pressed: { opacity: 0.7 },
-  topRow: { alignSelf: 'stretch', flexDirection: 'row', height: 44 },
-  backBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,43,79,0.06)' },
-  backBtnGap: { width: 44, height: 44 },
-  middle: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 24 },
+  backBtn: { width: 56, height: 32, alignItems: 'center', justifyContent: 'center' },
+  middle: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 28 },
   stage: { width: ORB, height: ORB, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', width: HALO, height: HALO, left: (ORB - HALO) / 2, top: (ORB - HALO) / 2 },
   orbBox: { width: ORB, height: ORB },
   orbLayer: { position: 'absolute', width: ORB, height: ORB },
-  title: { fontFamily: f.bodySemiBold, fontSize: 26, lineHeight: 32, letterSpacing: -0.3, color: c.navy, textAlign: 'center', marginTop: 14 },
-  sub: { fontFamily: f.body, fontSize: 14, lineHeight: 20, color: c.muted, textAlign: 'center', marginTop: 6, fontVariant: ['tabular-nums'] },
+  title: { fontFamily: f.bodySemiBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.3, color: c.navy, textAlign: 'center', marginTop: 2 },
+  sub: { fontFamily: f.body, fontSize: 14, lineHeight: 20, color: c.muted, textAlign: 'center', marginTop: 4, fontVariant: ['tabular-nums'] },
   actions: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
-  btn: { height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
-  btnCancel: { width: 112, backgroundColor: 'rgba(8,43,79,0.06)' },
+  btn: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  btnCancel: { width: 112, backgroundColor: 'rgba(8,43,79,0.07)' },
   btnDone: { flex: 1, backgroundColor: c.navy },
   btnText: { fontFamily: f.bodySemiBold, fontSize: 16 },
 });
