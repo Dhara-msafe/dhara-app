@@ -2100,7 +2100,9 @@ function ChatScreen() {
       </View>
 
       {/* ── Verified-sources scrolling ticker ────────────────────────────── */}
-      <MarqueeBanner variant="light" />
+      {/* Owner, 5 Dec: the legal disclaimer scrolls here in light red. It used
+          to sit above the tab bar and took four lines of the chat. */}
+      <MarqueeBanner variant="notice" lead={t('disclaimer', language.code)} testID="global-disclaimer" />
 
       {/* Web-only fallback for Alert.alert (a no-op on react-native-web) —
           surfaces mic/permission errors that would otherwise vanish silently. */}

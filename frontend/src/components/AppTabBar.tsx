@@ -5,7 +5,6 @@ import type { EdgeInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme';
 import { useAuth } from '../auth';
 import { tr } from '../ui18n';
-import { DisclaimerBanner } from './DisclaimerBanner';
 import { FONT_SCALE_CAP } from '../ui/sizeClass';
 
 const c = theme.colors;
@@ -67,9 +66,8 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
 
   return (
     <View testID="app-bottom-navigation" style={styles.wrap}>
-      {/* Redesign v3: the disclaimer bar shows on Ask only (it used to sit
-          above the tab bar on every tab except Home). */}
-      {askFocused && <DisclaimerBanner />}
+      {/* Owner, 5 Dec: the Ask disclaimer moved to the light red strip at the
+          top of the Ask screen, so nothing sits above the tab bar. */}
       <View style={styles.tabs}>
         {LEFT.map(renderTab)}
         {/* Redesign v3: Ask is a flat tab like the others (was a raised gold
