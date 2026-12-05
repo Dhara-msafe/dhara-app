@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, Platform, ActivityIndicator, Modal, Animated, PanResponder, AppState, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, Platform, Keyboard, ActivityIndicator, Modal, Animated, PanResponder, AppState, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 
 /** Ref type for ScrollView instances in RN 0.88 — React.ComponentRef resolves to the
@@ -56,7 +56,7 @@ import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import { activateCover } from '@/src/women/coverState';
 
 import { SosEmergencyBanner, EmergencyCallShortcut } from '@/src/chat/EmergencyBanners';
-import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS } from '@/src/chat/suggestions';
+import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS, ASK_TOPICS } from '@/src/chat/suggestions';
 import {
   stripStreamMarkdown, nextStepFor, detectFirIntent, civilComplaintAction, splitVerdict, generateId,
   isIpcCitation, looksLikeDanger,
@@ -116,6 +116,12 @@ export default function ChatScreen() {
   const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
   const [input, setInput] = useState('');
   const [webInputHeight, setWebInputHeight] = useState(0);
+  // Owner, 5 Dec: a visible way to put the keyboard down, and topic chips
+  // on the empty Ask screen ("Option B").
+  const inputRef = useRef<any>(null);
+  const [inputFocused, setInputFocused] = useState(false);
+  const [askTopic, setAskTopic] = useState<string | null>(null);
+  const hideKeyboard = useCallback(() => { inputRef.current?.blur(); Keyboard.dismiss(); }, []);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -1952,6 +1958,10 @@ export default function ChatScreen() {
     }
     return proMode ? getProSuggestions(language.code) : getBasicSuggestions(language.code);
   })();
+  // Topic chips show on the plain Ask screen only. The topic questions exist
+  // in English only so far, so other languages keep the translated list.
+  const showAskTopics = !entryParams.topicId && !primaryInterest && !proMode && language.code === 'en';
+  const shownSuggestions = showAskTopics && askTopic && TOPIC_SUGGESTIONS[askTopic] ? TOPIC_SUGGESTIONS[askTopic] : activeSuggestions;
 
   /** True whenever the user has sent at least one message — collapses the reports strip */
   const chatIsActive = messages.length > 0;
@@ -2059,18 +2069,17 @@ export default function ChatScreen() {
         </Pressable>
         <Pressable
           testID="history-header-btn"
-          style={(s) => [styles.toolChip, focusRingStyle(s)]}
+          style={(s) => [styles.toolChip, styles.toolChipIcon, focusRingStyle(s)]}
           onPress={() => router.push('/(tabs)/history?from=ask' as any)}
           hitSlop={{ top: 6, bottom: 6 }}
           accessibilityRole="button"
           accessibilityLabel="Chat history"
         >
           <Ionicons name="time-outline" size={16} color={theme.colors.navy} />
-          {headerSize.windowWidth >= 360 && <Text style={styles.toolChipText}>History</Text>}
         </Pressable>
         <Pressable
           testID="ask-mute-btn"
-          style={(s) => [styles.toolChip, !autoSpeak && styles.toolChipOff, focusRingStyle(s)]}
+          style={(s) => [styles.toolChip, styles.toolChipIcon, !autoSpeak && styles.toolChipOff, focusRingStyle(s)]}
           onPress={toggleMute}
           hitSlop={{ top: 6, bottom: 6 }}
           accessibilityRole="button"
@@ -2078,7 +2087,6 @@ export default function ChatScreen() {
           accessibilityLabel={autoSpeak ? 'Mute: stop reading answers aloud' : 'Unmute: read answers aloud'}
         >
           <Ionicons name={autoSpeak ? 'volume-high-outline' : 'volume-mute-outline'} size={17} color={autoSpeak ? theme.colors.navy : theme.colors.muted} />
-          {headerSize.windowWidth >= 400 && <Text style={[styles.toolChipText, !autoSpeak && { color: theme.colors.muted }]}>{autoSpeak ? 'Sound on' : 'Sound off'}</Text>}
         </Pressable>
       </View>
 
@@ -2156,37 +2164,70 @@ export default function ChatScreen() {
           style={styles.chatScroll}
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
+          // Pulling the chat down puts the keyboard away, as in other chat apps.
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
         >
           {messages.length === 0 ? (
-            <View style={styles.empty}>
-              <View style={styles.emblem}>
-                <Ionicons name="library" size={40} color={theme.colors.brandSecondary} />
-              </View>
-              <Text style={styles.emptyTitle}>
+            <View style={styles.emptyB}>
+              <Text style={styles.emptyTitleB}>
                 {primaryInterest
                   ? `Hi${user?.name ? ` ${user.name.split(' ')[0]}` : ''}, ${primaryInterest.chatHeadline}`
-                  : t('home.headline', language.code)}
+                  : showAskTopics ? 'What do you need help with today?' : t('home.headline', language.code)}
               </Text>
-              <Text style={styles.emptySub}>
+              <Text style={styles.emptySubB}>
                 {primaryInterest
                   ? primaryInterest.chatSubline
-                  : t('home.sub', language.code)}
+                  : showAskTopics ? 'Pick a topic, type, or tap the mic and speak.' : t('home.sub', language.code)}
               </Text>
-              <View style={{ marginTop: theme.spacing.xl, gap: theme.spacing.sm, alignSelf: 'stretch', width: '100%' }}>
-                {activeSuggestions.map((s, i) => (
+              {showAskTopics && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.topicRow}
+                  contentContainerStyle={styles.topicRowContent}
+                  keyboardShouldPersistTaps="handled"
+                  testID="ask-topics"
+                >
+                  {ASK_TOPICS.map((tp) => {
+                    const on = askTopic === tp.id;
+                    return (
+                      <Pressable
+                        key={tp.label}
+                        testID={`ask-topic-${tp.id ?? 'popular'}`}
+                        style={(st) => [styles.topicChip, on && styles.topicChipOn, focusRingStyle(st)]}
+                        onPress={() => setAskTopic(tp.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                        accessibilityLabel={`${tp.label} questions`}
+                      >
+                        <Ionicons name={tp.icon} size={15} color={on ? theme.colors.paper : theme.colors.navy} />
+                        <Text style={[styles.topicChipText, on && { color: theme.colors.paper }]}>{tp.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              )}
+              <View style={[styles.qCard, !showAskTopics && { marginTop: theme.spacing.lg }]}>
+                {shownSuggestions.map((sg, i) => (
                   <Pressable
-                    key={i}
+                    key={`${askTopic ?? 'p'}-${i}`}
                     testID={`suggestion-${i}`}
-                    style={(s) => [styles.suggestion, focusRingStyle(s)]}
-                    onPress={() => send(s.text)}
+                    style={(st) => [styles.qRow, i > 0 && styles.qRowDivider, focusRingStyle(st)]}
+                    onPress={() => send(sg.text)}
                     accessibilityRole="button"
-                    accessibilityLabel={s.text}
+                    accessibilityLabel={sg.text}
                   >
-                    <Ionicons name={s.icon} size={20} color={theme.colors.brand} />
-                    <Text style={styles.suggestionText} numberOfLines={3}>{s.text}</Text>
+                    <Text style={styles.qRowText} numberOfLines={3}>{sg.text}</Text>
+                    <Ionicons name="arrow-up-circle-outline" size={21} color={theme.colors.blue} />
                   </Pressable>
                 ))}
               </View>
+              {showAskTopics && (
+                <View style={styles.sourcesLine}>
+                  <Ionicons name="library-outline" size={15} color={theme.colors.goldText} />
+                  <Text style={styles.sourcesLineText}>Bharatiya Nyaya Sanhita · Constitution · Supreme Court</Text>
+                </View>
+              )}
 
               {/* ── Pro upgrade card — bottom of empty state, non-Pro users only ── */}
               {/* Batch FREE-V1-001: gated off for v1 (store IAP policy); flag stays false until a later release. */}
@@ -2708,7 +2749,22 @@ export default function ChatScreen() {
               </>
             ) : (
               <>
+                {inputFocused && (
+                  <Pressable
+                    testID="keyboard-down-button"
+                    onPress={hideKeyboard}
+                    style={(st) => [styles.kbDown, focusRingStyle(st)]}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close the keyboard"
+                  >
+                    <Ionicons name="chevron-down" size={20} color={theme.colors.navy} />
+                  </Pressable>
+                )}
                 <TextInput
+                  ref={inputRef}
+                  onFocus={() => setInputFocused(true)}
+                  onBlur={() => setInputFocused(false)}
                   testID="chat-input"
                   style={[styles.input, Platform.OS === 'web' && input.length > 0 && webInputHeight > 44 && { height: Math.min(webInputHeight, 84) }]}
                   value={input}
