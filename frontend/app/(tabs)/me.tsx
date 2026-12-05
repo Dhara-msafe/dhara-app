@@ -24,6 +24,7 @@ export default function Me() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, token, language, logout } = useAuth();
+  const isGuest = !!user?.is_guest || !!user?.email?.endsWith('@guest.dhara.local');
   const lang = language.code;
   const name = user?.name || tr('me.guest', lang);
   const { interests, saveInterests, loaded } = useUserProfile();
@@ -67,10 +68,17 @@ export default function Me() {
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{name}</Text>
-            <Text style={styles.email}>{user?.email || tr('me.guest', lang)}</Text>
+            <Text style={styles.email}>{isGuest ? 'Using DHARA as a guest. Your work stays on this device.' : (user?.email || tr('me.guest', lang))}</Text>
           </View>
           {user?.is_pro && <View style={styles.proPill}><Ionicons name="star" size={13} color={c.navy} /><Text style={styles.proTxt}>PRO</Text></View>}
         </View>
+        {isGuest && (
+          <Pressable onPress={() => router.push('/signup' as any)} style={(s) => [styles.guestCta, focusRingStyle(s)]} accessibilityRole="button" testID="me-guest-create-account">
+            <Ionicons name="person-add-outline" size={18} color={c.navy} />
+            <Text style={styles.guestCtaTxt}>Create a free account to save your work</Text>
+            <Ionicons name="chevron-forward" size={18} color={c.navy} />
+          </Pressable>
+        )}
 
         {/* Emergency / SOS — moved here from Home so Home stays calm.
             NOTE: SOSButton renders its own Pressable (opens the helpline
@@ -196,6 +204,8 @@ const styles = StyleSheet.create({
   avatarTxt: { fontFamily: theme.fonts.displayBold, fontSize: 22, color: c.navy },
   name: { fontFamily: theme.fonts.displayBold, fontSize: 17, color: '#fff' },
   email: { fontFamily: theme.fonts.body, fontSize: 12, color: c.onNavyMuted, marginTop: 2 },
+  guestCta: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.gold, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 16, marginTop: 10 },
+  guestCtaTxt: { flex: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 15, color: c.navy },
   proPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.gold, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   proTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.navy },
   emergencyCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFF0F0', borderRadius: 16, borderWidth: 1, borderColor: c.error, padding: 14, marginTop: 14 },

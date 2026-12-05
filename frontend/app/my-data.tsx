@@ -188,7 +188,7 @@ export default function MyDataScreen() {
         {/* ── Profile ── */}
         <SectionCard title="Your Profile" icon="person-outline">
           <DataRow label="Name"       value={profile.name    || '—'} />
-          <DataRow label="Email"      value={profile.email   || '—'} />
+          <DataRow label="Email"      value={(profile.email && !String(profile.email).endsWith('@guest.dhara.local')) ? profile.email : '—'} />
           <DataRow label="Phone"      value={profile.phone ? profile.phone.replace(/\d(?=\d{4})/g, '•') : '—'} />
           <DataRow label="Language"   value={profile.language?.toUpperCase() || 'EN'} />
           <DataRow label="Joined"     value={profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-IN') : '—'} />
@@ -228,7 +228,7 @@ export default function MyDataScreen() {
 
         {/* ── Data Region ── */}
         <SectionCard title="Data Region" icon="globe-outline">
-          <DataRow label="Stored in"   value={summary?.data_region || 'India'} last />
+          <DataRow label="Stored in"   value="India" last />
         </SectionCard>
 
         {/* ── Retention ── */}

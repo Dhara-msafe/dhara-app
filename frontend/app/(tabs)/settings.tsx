@@ -299,7 +299,7 @@ export default function Settings() {
                 </View>
               )}
             </View>
-            <Text style={styles.email}>{user?.email}</Text>
+            <Text style={styles.email}>{(user?.is_guest || user?.email?.endsWith('@guest.dhara.local')) ? 'Not signed in' : user?.email}</Text>
             {!!user?.phone && <Text style={styles.email} testID="profile-phone">{user.phone}</Text>}
           </View>
         </View>
