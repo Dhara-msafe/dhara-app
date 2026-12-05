@@ -1,27 +1,39 @@
 /**
  * Voice pop-up for Ask DHARA (redesign v3, stage 8).
  *
- * Replaces the red recording bar. Tap the mic once and this sheet rises over
- * a dimmed screen: a gold mic with rings that follow the voice, "Listening…",
- * a timer, and Cancel / Done. After Done it shows "Understanding what you
+ * Replaces the red recording bar. Tap the mic once and a clean, near-empty
+ * screen covers the chat with one soft colour orb (owner, 6 Dec): gold with
+ * warm and blue light flowing slowly inside it, no gloss and no hard rings.
+ * It drifts, breathes, and swells and glows with the voice. Under it:
+ * "Listening", the language and a timer; at the bottom Cancel / Done.
+ * The orb is four soft-edged pictures (assets/images/voice) that only turn
+ * and scale, so it looks the same on web, Android and iOS. After Done it shows "Understanding what you
  * said…" until the speech has been turned into text, then closes.
  *
- * Ways out while listening (all discard the recording):
- *   - the back arrow at the top left of the sheet,
- *   - the Cancel button,
+ * Ways out while listening (both discard the recording):
+ *   - the Cancel button (owner, 6 Dec: no arrow buttons on this screen),
  *   - the phone's own Back button or gesture.
  * Tapping the dimmed area does nothing on purpose: a stray touch must not
  * throw away what someone has just said.
  *
- * Motion: the rings only scale and fade, on the native driver, so they keep
- * moving while the app is busy. With "reduce motion" on, they hold still.
+ * Motion: everything moves by transform (scale, translate, rotate) and
+ * opacity only, on the native driver, so it keeps moving while the app is
+ * busy. With "reduce motion" on, the orb holds still.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View,
+  AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
+
+/* eslint-disable @typescript-eslint/no-require-imports */
+const ORB_BASE = require('../../assets/images/voice/orb_base.png');
+const ORB_FLOW_A = require('../../assets/images/voice/orb_flowA.png');
+const ORB_FLOW_B = require('../../assets/images/voice/orb_flowB.png');
+const ORB_HALO = require('../../assets/images/voice/orb_halo.png');
+/* eslint-enable @typescript-eslint/no-require-imports */
 import { theme } from '@/src/theme';
 
 const c = theme.colors;
@@ -60,6 +72,8 @@ export function VoiceSheet({
   const [reduceMotion, setReduceMotion] = useState(false);
   const idle = useRef(new Animated.Value(0)).current;
   const rise = useRef(new Animated.Value(0)).current;
+  const float = useRef(new Animated.Value(0)).current;
+  const swirl = useRef(new Animated.Value(0)).current;
   const listening = phase === 'listening';
 
   useEffect(() => {
@@ -80,16 +94,36 @@ export function VoiceSheet({
     return () => loop.stop();
   }, [visible, listening, reduceMotion, idle]);
 
+  // The orb drifts up and down, and the colours inside it turn slowly.
+  useEffect(() => {
+    if (!visible || reduceMotion) { float.stopAnimation(); float.setValue(0); swirl.stopAnimation(); swirl.setValue(0); return undefined; }
+    const drift = Animated.loop(Animated.sequence([
+      Animated.timing(float, { toValue: 1, duration: 1700, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+      Animated.timing(float, { toValue: 0, duration: 1700, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
+    ]));
+    const turn = Animated.loop(Animated.timing(swirl, { toValue: 1, duration: listening ? 11000 : 3200, easing: Easing.linear, useNativeDriver: NATIVE }));
+    drift.start(); turn.start();
+    return () => { drift.stop(); turn.stop(); };
+  }, [visible, listening, reduceMotion, float, swirl]);
+
   useEffect(() => {
     if (!visible) { rise.setValue(0); return; }
     Animated.timing(rise, { toValue: 1, duration: reduceMotion ? 0 : 220, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
   }, [visible, reduceMotion, rise]);
 
-  // Each ring: its own share of the voice level plus the idle pulse.
-  const rings = useMemo(() => [0.30, 0.22, 0.14].map((gain) => Animated.add(
-    Animated.add(new Animated.Value(0.86), Animated.multiply(level, gain)),
-    Animated.multiply(idle, 0.05),
+  // Each glow ring: its own share of the voice level plus the idle pulse.
+  const rings = useMemo(() => [0.42, 0.26].map((gain) => Animated.add(
+    Animated.add(new Animated.Value(0.9), Animated.multiply(level, gain)),
+    Animated.multiply(idle, 0.06),
   )), [level, idle]);
+  // The orb itself: breathes when quiet, swells with the voice.
+  const orbScale = useMemo(() => Animated.add(
+    Animated.add(new Animated.Value(1), Animated.multiply(level, 0.14)),
+    Animated.multiply(idle, 0.04),
+  ), [level, idle]);
+  const floatY = float.interpolate({ inputRange: [0, 1], outputRange: [3, -9] });
+  const turnA = swirl.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const turnB = swirl.interpolate({ inputRange: [0, 1], outputRange: ['360deg', '0deg'] });
 
   const mm = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
   const ss = String(elapsedSeconds % 60).padStart(2, '0');
@@ -104,121 +138,85 @@ export function VoiceSheet({
       onRequestClose={() => { if (listening) onCancel(); }}
     >
       <View style={s.scrim} testID="voice-sheet-scrim">
+        {/* Owner, 6 Dec: the top of the chat stays visible; the cover fades in
+            from clear at the top to solid cream in the lower half. */}
+        <BlurView intensity={6} tint="light" style={StyleSheet.absoluteFill} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255,250,242,0.08)', 'rgba(255,250,242,0.50)', 'rgba(255,250,242,0.96)', c.background]}
+          locations={[0, 0.34, 0.56, 1]}
+          style={StyleSheet.absoluteFill}
+        />
         <Animated.View
           testID="voice-sheet"
           accessibilityViewIsModal
-          style={[s.sheet, { paddingBottom: Math.max(insets.bottom, 12) + 16 }, {
-            opacity: rise,
-            transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) }],
-          }]}
+          style={[s.sheet, { paddingTop: insets.top + 10, paddingBottom: Math.max(insets.bottom, 12) + 22, opacity: rise }]}
         >
-          <View style={s.topRow}>
-            {listening ? (
-              <Pressable
-                testID="voice-sheet-back"
-                accessibilityRole="button"
-                accessibilityLabel="Back. Stop without sending"
-                hitSlop={8}
-                onPress={onCancel}
-                style={({ pressed }) => [s.backBtn, pressed && s.pressed]}
-              >
-                <Ionicons name="chevron-back" size={22} color={c.navy} />
-              </Pressable>
-            ) : <View style={s.backBtn} />}
-            <View style={s.handle} />
-            <View style={s.backBtn} />
-          </View>
+          <Animated.View style={[s.middle, { transform: [{ scale: rise.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>
+            <View style={s.stage}>
+              {/* Glow: opens with the voice. */}
+              <Animated.Image source={ORB_HALO} style={[s.halo, { transform: [{ scale: rings[0] }] }]} />
+              <Animated.View style={[s.orbBox, { transform: [{ translateY: floatY }, { scale: orbScale }] }]} testID="voice-orb">
+                <Animated.Image source={ORB_BASE} style={s.orbLayer} />
+                <Animated.Image source={ORB_FLOW_A} style={[s.orbLayer, { transform: [{ rotate: turnA }] }]} />
+                <Animated.Image source={ORB_FLOW_B} style={[s.orbLayer, { transform: [{ rotate: turnB }, { scaleX: 1.06 }, { scaleY: 0.96 }] }]} />
+              </Animated.View>
+            </View>
 
-          <View style={s.eyebrowRow}>
-            {listening && <View style={s.recDot} />}
-            <Text style={s.eyebrow} maxFontSizeMultiplier={1.15}>
-              {listening ? `Recording in ${languageName}` : 'Got it'}
+            <Text style={s.title} accessibilityLiveRegion="polite" accessibilityRole="header" maxFontSizeMultiplier={1.3}>
+              {listening ? 'Listening' : 'Understanding…'}
             </Text>
-          </View>
+            <Text style={s.sub} maxFontSizeMultiplier={1.3} testID="voice-sheet-timer" accessibilityLabel={listening ? `Recording in ${languageName}. ${elapsedSeconds} seconds recorded` : undefined}>
+              {listening ? `${languageName} · ${mm}:${ss}` : 'Turning your voice into text'}
+            </Text>
+          </Animated.View>
 
-          <View style={s.stage}>
-            {listening ? (
+          <View style={s.actions}>
+            {listening && (
               <>
-                <Animated.View style={[s.ring, s.ring3, { transform: [{ scale: rings[0] }] }]} />
-                <Animated.View style={[s.ring, s.ring2, { transform: [{ scale: rings[1] }] }]} />
-                <Animated.View style={[s.ring, s.ring1, { transform: [{ scale: rings[2] }] }]} />
+                <Pressable
+                  testID="voice-sheet-cancel"
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel. Stop without sending"
+                  onPress={onCancel}
+                  style={({ pressed }) => [s.btn, s.btnCancel, pressed && s.pressed]}
+                >
+                  <Text style={[s.btnText, { color: c.navy }]} maxFontSizeMultiplier={1.15}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  testID="voice-sheet-done"
+                  accessibilityRole="button"
+                  accessibilityLabel="Done. Send what I said"
+                  onPress={onDone}
+                  style={({ pressed }) => [s.btn, s.btnDone, pressed && s.pressed]}
+                >
+                  <Text style={[s.btnText, { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.15}>Done</Text>
+                </Pressable>
               </>
-            ) : (
-              <View style={[s.ring, s.ring1, { backgroundColor: c.goldLight }]} />
             )}
-            <View style={s.core}>
-              {listening
-                ? <Ionicons name="mic" size={38} color={c.navy} />
-                : <ActivityIndicator color={c.navy} />}
-            </View>
           </View>
-
-          <Text style={s.title} accessibilityLiveRegion="polite" accessibilityRole="header" maxFontSizeMultiplier={1.3}>
-            {listening ? 'Listening…' : 'Understanding what you said…'}
-          </Text>
-          <Text style={s.sub} maxFontSizeMultiplier={1.3}>
-            {listening ? 'Speak naturally. Tap Done when you finish.' : 'Turning your voice into text. This takes a moment.'}
-          </Text>
-
-          {listening && (
-            <Text style={s.timer} testID="voice-sheet-timer" accessibilityLabel={`${elapsedSeconds} seconds recorded`} maxFontSizeMultiplier={1.15}>
-              {mm}:{ss}
-            </Text>
-          )}
-
-          {listening && (
-            <View style={s.actions}>
-              <Pressable
-                testID="voice-sheet-cancel"
-                accessibilityRole="button"
-                accessibilityLabel="Cancel. Stop without sending"
-                onPress={onCancel}
-                style={({ pressed }) => [s.btn, s.btnCancel, pressed && s.pressed]}
-              >
-                <Text style={[s.btnText, { color: c.navy }]} maxFontSizeMultiplier={1.15}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                testID="voice-sheet-done"
-                accessibilityRole="button"
-                accessibilityLabel="Done. Send what I said"
-                onPress={onDone}
-                style={({ pressed }) => [s.btn, s.btnDone, pressed && s.pressed]}
-              >
-                <Text style={[s.btnText, { color: '#FFFFFF' }]} maxFontSizeMultiplier={1.15}>Done</Text>
-              </Pressable>
-            </View>
-          )}
         </Animated.View>
       </View>
     </Modal>
   );
 }
 
+const ORB = 176;   // picture box; the visible orb is about 70% of it
+const HALO = 310;
 const s = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: 'rgba(6,26,48,0.58)', justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: c.background, borderTopLeftRadius: 22, borderTopRightRadius: 22,
-    paddingHorizontal: 20, paddingTop: 8, alignItems: 'center',
-  },
-  topRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  handle: { width: 40, height: 4, borderRadius: 4, backgroundColor: c.lines },
+  scrim: { flex: 1 },
+  sheet: { flex: 1, paddingHorizontal: 24, alignItems: 'center' },
   pressed: { opacity: 0.7 },
-  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  recDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.emergencyRed },
-  eyebrow: { fontFamily: f.bodyBold, fontSize: 12, letterSpacing: 1, color: c.goldText, textTransform: 'uppercase' },
-  stage: { width: 220, height: 220, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  ring: { position: 'absolute', borderRadius: 999 },
-  ring3: { width: 220, height: 220, backgroundColor: c.goldLight },
-  ring2: { width: 168, height: 168, backgroundColor: '#FBDF9F' },
-  ring1: { width: 124, height: 124, backgroundColor: '#F1C868' },
-  core: { width: 88, height: 88, borderRadius: 44, backgroundColor: c.gold, alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: f.displayBold, fontSize: 22, lineHeight: 27, color: c.ink, textAlign: 'center', marginTop: 8 },
-  sub: { fontFamily: f.body, fontSize: 13, lineHeight: 19, color: c.muted, textAlign: 'center', marginTop: 4 },
-  timer: { fontFamily: f.bodyBold, fontSize: 28, color: c.navy, fontVariant: ['tabular-nums'], marginTop: 12 },
-  actions: { alignSelf: 'stretch', flexDirection: 'row', gap: 10, marginTop: 16 },
-  btn: { minHeight: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  btnCancel: { flex: 1, backgroundColor: c.paper, borderWidth: 1, borderColor: c.outlineBorder },
-  btnDone: { flex: 2, backgroundColor: c.navy },
-  btnText: { fontFamily: f.bodyBold, fontSize: 14 },
+  middle: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 28 },
+  stage: { width: ORB, height: ORB, alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', width: HALO, height: HALO, left: (ORB - HALO) / 2, top: (ORB - HALO) / 2 },
+  orbBox: { width: ORB, height: ORB },
+  orbLayer: { position: 'absolute', width: ORB, height: ORB },
+  title: { fontFamily: f.bodySemiBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.3, color: c.navy, textAlign: 'center', marginTop: 22 },
+  sub: { fontFamily: f.body, fontSize: 14, lineHeight: 20, color: c.muted, textAlign: 'center', marginTop: 4, fontVariant: ['tabular-nums'] },
+  actions: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+  btn: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  btnCancel: { width: 112, backgroundColor: 'rgba(8,43,79,0.07)' },
+  btnDone: { flex: 1, backgroundColor: c.navy },
+  btnText: { fontFamily: f.bodySemiBold, fontSize: 16 },
 });

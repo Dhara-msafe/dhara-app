@@ -59,6 +59,8 @@ export const styles = StyleSheet.create({
     borderRadius: 11, borderWidth: 1, borderColor: theme.colors.outlineBorder, backgroundColor: theme.colors.paper,
   },
   toolChipOff: { backgroundColor: theme.colors.soft },
+  // Icon-only tool (History, Sound): a round button.
+  toolChipIcon: { width: 36, paddingHorizontal: 0, justifyContent: 'center', borderRadius: 18 },
   toolChipText: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: theme.colors.navy, maxWidth: 96 },
   headerButtons: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 0 },
   title: { fontFamily: theme.fonts.brand, fontSize: 20, letterSpacing: 1.5, color: '#FFFFFF', textTransform: 'uppercase' },
@@ -355,6 +357,30 @@ export const styles = StyleSheet.create({
     color: theme.colors.brand,
     letterSpacing: 0.3,
   },
+  // ── Empty Ask screen, "Option B" (owner, 5 Dec) ──────────────────────────
+  emptyB: { flex: 1, alignItems: 'stretch', paddingTop: theme.spacing.sm },
+  emptyTitleB: { fontFamily: theme.fonts.display, fontWeight: '700', fontSize: 22, lineHeight: 28, color: theme.colors.onSurface, maxWidth: 300 },
+  emptySubB: { color: theme.colors.onSurfaceSecondary, marginTop: 6, fontSize: 13, lineHeight: 19, fontFamily: 'Inter' },
+  topicRow: { flexGrow: 0, marginTop: theme.spacing.lg, marginHorizontal: -theme.spacing.lg },
+  topicRowContent: { gap: 8, paddingHorizontal: theme.spacing.lg },
+  topicChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 13,
+    borderRadius: 18, borderWidth: 1, borderColor: theme.colors.outlineBorder, backgroundColor: theme.colors.paper,
+  },
+  topicChipOn: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
+  topicChipText: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: theme.colors.navy },
+  qCard: {
+    marginTop: theme.spacing.md, backgroundColor: theme.colors.paper, borderRadius: 16,
+    borderWidth: 1, borderColor: theme.colors.lines, paddingHorizontal: 14,
+  },
+  qRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 8 },
+  qRowDivider: { borderTopWidth: 1, borderTopColor: theme.colors.divider },
+  qRowText: { flex: 1, color: theme.colors.onSurface, fontFamily: theme.fonts.bodyMedium, fontSize: 13.5, lineHeight: 18 },
+  sourcesLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: theme.spacing.md },
+  sourcesLineText: { flex: 1, color: theme.colors.onSurfaceSecondary, fontSize: 12, fontFamily: 'Inter' },
+  kbDown: {
+    width: 36, height: 44, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
+  },
   empty: { flex: 1, alignItems: 'center', paddingTop: theme.spacing.xxl, paddingHorizontal: theme.spacing.md },
   emblem: {
     width: 88,
@@ -558,7 +584,10 @@ export const styles = StyleSheet.create({
   inputBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    padding: theme.spacing.md,
+    // Owner, 5 Dec: a slimmer bar. The field and the round button are 44
+    // tall (the smallest comfortable tap size), was 58 and 52.
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
     gap: theme.spacing.sm,
     borderTopWidth: 1,
     borderTopColor: theme.colors.divider,
@@ -590,31 +619,33 @@ export const styles = StyleSheet.create({
   guestLimitSecondaryBtnText: { color: theme.colors.onSurface, fontFamily: 'InterBold', fontSize: 13 },
   input: {
     flex: 1,
-    minHeight: 48,
-    maxHeight: 120,
-    borderRadius: theme.radius.lg,
+    minHeight: 44,
+    // Owner, 5 Dec: at most 3 lines (3 x 20 + padding + border); longer
+    // text scrolls inside the box instead of pushing the chat up.
+    maxHeight: 84,
+    borderRadius: 22,
     // Polish: a white field with the form border, like every other input.
     backgroundColor: theme.colors.paper,
     paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.md,
-    paddingBottom: theme.spacing.md,
+    paddingTop: 11,
+    paddingBottom: 11,
     color: theme.colors.onSurface,
-    fontFamily: 'Inter', fontSize: 13,
+    fontFamily: 'Inter', fontSize: 14, lineHeight: 20,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
   mic: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: theme.colors.gold, // the same gold mic as Home
     alignItems: 'center',
     justifyContent: 'center',
   },
   micRecording: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: theme.colors.gold, // the same gold mic as Home
     alignItems: 'center',
     justifyContent: 'center',
@@ -628,9 +659,9 @@ export const styles = StyleSheet.create({
     } : {}),
   },
   send: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: theme.colors.brand,
     alignItems: 'center',
     justifyContent: 'center',

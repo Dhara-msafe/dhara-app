@@ -24,22 +24,37 @@ const ITEMS = [
 
 const SEP = '   ·   ';
 // Single pass text
-const SINGLE = ITEMS.join(SEP) + SEP;
+const BASE_SINGLE = ITEMS.join(SEP) + SEP;
+// With a lead notice the strip carries the notice and the privacy line only;
+// the sources are named on the screen itself (owner, 5 Dec).
+const BASE_AFTER_LEAD = ITEMS.filter((i) => i.startsWith('Your data')).join(SEP) + SEP;
+
+// Light red "notice" look (owner, 5 Dec): the legal disclaimer scrolls at the
+// top of Ask instead of taking four lines above the tab bar.
+const NOTICE = { bg: '#FDECEC', text: '#7F1D1D', border: '#EFC7C7' };
 
 interface Props {
   speed?: number;     // pixels per second (default 52)
-  variant?: 'dark' | 'light';
+  variant?: 'dark' | 'light' | 'notice';
+  /** Text that scrolls first, before the verified-sources items. */
+  lead?: string;
+  testID?: string;
 }
 
-export function MarqueeBanner({ speed = 52, variant = 'dark' }: Props) {
+export function MarqueeBanner({ speed = 52, variant = 'dark', lead, testID }: Props) {
+  const SINGLE = lead ? lead + SEP + BASE_AFTER_LEAD : BASE_SINGLE;
   const translateX = useRef(new Animated.Value(0)).current;
   const [singleWidth, setSingleWidth] = useState(0);
   const animRef = useRef<Animated.CompositeAnimation | null>(null);
 
   const isDark = variant === 'dark';
-  const bg  = isDark ? theme.colors.primary         : theme.colors.surfaceSecondary;
-  const tc  = isDark ? 'rgba(255,255,255,0.82)'     : theme.colors.onSurfaceTertiary;
-  const dot = isDark ? 'rgba(255,255,255,0.30)'     : theme.colors.border;
+  const isNotice = variant === 'notice';
+  const bg  = isNotice ? NOTICE.bg     : isDark ? theme.colors.primary     : theme.colors.surfaceSecondary;
+  const tc  = isNotice ? NOTICE.text   : isDark ? 'rgba(255,255,255,0.82)' : theme.colors.onSurfaceTertiary;
+  const dot = isNotice ? NOTICE.border : isDark ? 'rgba(255,255,255,0.30)' : theme.colors.border;
+
+  // The text changes with the language, so measure it again.
+  useEffect(() => { setSingleWidth(0); }, [SINGLE]);
 
   useEffect(() => {
     if (singleWidth <= 0) return;
@@ -66,7 +81,8 @@ export function MarqueeBanner({ speed = 52, variant = 'dark' }: Props) {
 
   return (
     <View
-      style={[styles.wrap, { backgroundColor: bg, borderBottomColor: dot }]}
+      testID={testID}
+      style={[styles.wrap, isNotice && styles.wrapNotice, { backgroundColor: bg, borderBottomColor: dot }]}
       pointerEvents="none"
     >
       {/* B-75 (21 Nov retest): the ticker text appeared THREE times on web
@@ -126,6 +142,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     justifyContent: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  wrapNotice: {
+    height: 30,
+    borderBottomWidth: 1,
   },
   measurer: {
     position: 'absolute',
