@@ -2302,6 +2302,40 @@ from pathlib import Path as _WebPath
 
 _WEB_DIR = _WebPath(__file__).parent / "webdist"
 
+# Web runtime config: browser keys the web preview reads at load time, taken
+# from this server's environment so they never have to be baked into the
+# bundle or committed (see frontend/src/webRuntimeConfig.ts). Both are public
+# browser keys by design; lock them down with referrer/API restrictions in
+# Google Cloud. Read per request, so a Railway change applies on restart.
+import json as _json
+from fastapi.responses import Response as _Response, HTMLResponse as _HTMLResponse
+
+_WEB_CONFIG_TAG = '<script src="/api/web-config.js"></script>'
+
+
+@app.get("/api/web-config.js", include_in_schema=False)
+async def _web_config_js():
+    cfg = {
+        "mapsWebKey": (os.environ.get("GOOGLE_MAPS_WEB_API_KEY") or "").strip(),
+        "firebaseApiKey": (os.environ.get("FIREBASE_WEB_API_KEY") or "").strip(),
+    }
+    body = "window.__DHARA_WEB_CONFIG__ = " + _json.dumps(cfg) + ";\n"
+    return _Response(
+        content=body,
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def _web_page(path):
+    """Serve an exported HTML page with the runtime-config script added
+    first thing in <head>, so it runs before the (deferred) app bundle."""
+    html = path.read_text(encoding="utf-8")
+    if _WEB_CONFIG_TAG not in html:
+        html = html.replace("<head>", "<head>" + _WEB_CONFIG_TAG, 1)
+    return _HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
 if _WEB_DIR.is_dir():
     _expo_assets = _WEB_DIR / "_expo"
     if _expo_assets.is_dir():
@@ -2318,6 +2352,8 @@ if _WEB_DIR.is_dir():
         root = _WEB_DIR.resolve()
         candidate = (_WEB_DIR / web_path).resolve()
         if web_path and str(candidate).startswith(str(root)) and candidate.is_file():
+            if candidate.suffix == ".html":
+                return _web_page(candidate)
             return _FileResponse(candidate)
         # Static web export writes one page per route (login.html,
         # women/index.html, ...). Serve that page when it exists so a direct
@@ -2327,8 +2363,8 @@ if _WEB_DIR.is_dir():
             for extra in (trimmed + ".html", trimmed + "/index.html"):
                 page = (_WEB_DIR / extra).resolve()
                 if str(page).startswith(str(root)) and page.is_file():
-                    return _FileResponse(page)
-        return _FileResponse(root / "index.html")
+                    return _web_page(page)
+        return _web_page(root / "index.html")
 
 
 

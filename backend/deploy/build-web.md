@@ -22,3 +22,24 @@ For the web preview that shows only what runs without Emergent, also set
 advocate tools, court lookup, payments, password reset email) then show an
 animated "Coming soon" screen. Remove an entry from that list once the feature
 works on our own servers. Phone builds leave the switch unset.
+
+## No QA strip on the web preview
+
+Set `EXPO_PUBLIC_OUTBOUND_PROFILE=production` and keep
+`EXPO_PUBLIC_OUTBOUND_MODE=simulate`. The "QA MODE" strip is then hidden, but
+calls, SMS and sharing stay simulated, because a real dispatch needs
+`OUTBOUND_MODE=live` as well (`frontend/src/outbound.ts` `shouldDispatch`).
+
+## Keys served at runtime (nothing baked in)
+
+The backend adds `<script src="/api/web-config.js">` to every page it serves.
+That script gives the web app two browser keys from the backend's own
+environment (Railway settings), so the web build itself needs no key:
+
+- `GOOGLE_MAPS_WEB_API_KEY`: Maps JavaScript API key for the web maps. Restrict
+  it in Google Cloud to the preview's web address (HTTP referrer) and to the
+  Maps JavaScript API.
+- `FIREBASE_WEB_API_KEY`: already set for Continue with Google; also used for
+  email sign-in on the web preview.
+
+A build-time `EXPO_PUBLIC_*` value still wins if one is set.
