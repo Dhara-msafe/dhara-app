@@ -5,8 +5,9 @@ import { readFileSync } from 'node:fs';
 const sheet = readFileSync(new URL('../../chat/VoiceSheet.tsx', import.meta.url), 'utf8');
 const ask = readFileSync(new URL('../../../app/(tabs)/index.tsx', import.meta.url), 'utf8');
 
-test('voice pop-up: three ways out while listening, and none by a stray tap', () => {
-  assert.match(sheet, /testID="voice-sheet-back"/);
+test('voice pop-up: two ways out while listening (Cancel, phone Back), and none by a stray tap', () => {
+  // Owner, 6 Dec: the arrow button was removed from the listening screen.
+  assert.doesNotMatch(sheet, /testID="voice-sheet-back"/);
   assert.match(sheet, /testID="voice-sheet-cancel"/);
   assert.match(sheet, /onRequestClose=\{\(\) => \{ if \(listening\) onCancel\(\); \}\}/);
   // The dimmed area is a plain View: no press handler that could discard speech.
