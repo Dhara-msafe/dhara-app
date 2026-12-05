@@ -87,3 +87,19 @@ export const TOPIC_SUGGESTIONS: Record<string, Suggestion[]> = {
     { text: 'What is the helpline number for domestic violence?', icon: 'alert-circle-outline' },
   ],
 };
+
+/**
+ * Topic chips on the empty Ask screen (owner, 5 Dec). `id` is a key of
+ * TOPIC_SUGGESTIONS; null is the default translated list.
+ */
+export const ASK_TOPICS: { id: string | null; label: string; icon: IconName }[] = [
+  { id: null, label: 'Popular', icon: 'star-outline' },
+  { id: 'police-stop', label: 'Police', icon: 'shield-outline' },
+  { id: 'fir', label: 'FIR', icon: 'document-text-outline' },
+  { id: 'arrest', label: 'Arrest', icon: 'lock-closed-outline' },
+  { id: 'women-safety', label: 'Women', icon: 'woman-outline' },
+  { id: 'domestic-violence', label: 'Domestic violence', icon: 'home-outline' },
+  { id: 'traffic', label: 'Traffic', icon: 'car-outline' },
+  { id: 'consumer', label: 'Consumer', icon: 'bag-handle-outline' },
+  { id: 'rti', label: 'RTI', icon: 'eye-outline' },
+];
