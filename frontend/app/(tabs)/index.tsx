@@ -25,7 +25,8 @@ import {
   createAudioPlayer,
   type AudioPlayer,
 } from 'expo-audio';
-import { speakNative, stopNativeTTS } from '@/src/voice/native-tts';
+import { ChatBackdrop } from '@/src/chat/ChatBackdrop';
+import { speakNative, stopNativeTTS, primeWebSpeech } from '@/src/voice/native-tts';
 import { ChunkedSpeaker } from '@/src/voice/tts';
 import { createBrowserTtsPlayer } from '@/src/voice/browserPlayer';
 import { VoiceNotice } from '@/src/components/VoiceNotice';
@@ -122,6 +123,58 @@ export default function ChatScreen() {
   const [inputFocused, setInputFocused] = useState(false);
   const [askTopic, setAskTopic] = useState<string | null>(null);
   const hideKeyboard = useCallback(() => { inputRef.current?.blur(); Keyboard.dismiss(); }, []);
+  // Opening the keyboard must not hide the newest message behind it.
+  useEffect(() => {
+    if (!inputFocused) return;
+    const toEnd = () => scrollRef.current?.scrollToEnd({ animated: false });
+    const timers = [setTimeout(toEnd, 60), setTimeout(toEnd, 350), setTimeout(toEnd, 700)];
+    const vv: any = Platform.OS === 'web' ? (globalThis as any).visualViewport : null;
+    vv?.addEventListener?.('resize', toEnd);
+    return () => { timers.forEach(clearTimeout); vv?.removeEventListener?.('resize', toEnd); };
+  }, [inputFocused]);
+  // Web (the home-screen app): a browser closes the keyboard on any tap outside
+  // the field. Keep it open for taps and scrolling in the chat, and close it
+  // only when the finger pulls down into the typing bar, or keeps pulling down
+  // when the chat is already at its top.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !inputFocused) return;
+    const doc: any = (globalThis as any).document;
+    const area: any = doc?.querySelector?.('[data-testid="chat-reading-area"]');
+    const field: any = doc?.querySelector?.('[data-testid="chat-input"]');
+    if (!area || !field) return;
+    let st: { y: number; top: number; moved: boolean } | null = null;
+    const onStart = (e: any) => {
+      const t = e.touches?.[0];
+      st = t ? { y: t.clientY, top: area.scrollTop, moved: false } : null;
+    };
+    const onMove = (e: any) => {
+      const t = e.touches?.[0];
+      if (!st || !t) return;
+      const dy = t.clientY - st.y;
+      if (Math.abs(dy) > 8) st.moved = true;
+      const barTop = field.getBoundingClientRect().top;
+      if (dy > 24 && (t.clientY >= barTop - 6 || (st.top <= 0 && area.scrollTop <= 0 && dy > 70))) {
+        st = null;
+        hideKeyboard();
+      }
+    };
+    const onEnd = (e: any) => {
+      const s = st; st = null;
+      if (!s || s.moved) return;
+      // A plain tap on the conversation: stop the browser from taking focus
+      // away from the field. Buttons inside answers still work as usual.
+      if (e.target?.closest?.('[role="button"],button,a,input,textarea')) return;
+      if (e.cancelable) e.preventDefault();
+    };
+    area.addEventListener('touchstart', onStart, { passive: true });
+    area.addEventListener('touchmove', onMove, { passive: true });
+    area.addEventListener('touchend', onEnd, { passive: false });
+    return () => {
+      area.removeEventListener('touchstart', onStart);
+      area.removeEventListener('touchmove', onMove);
+      area.removeEventListener('touchend', onEnd);
+    };
+  }, [inputFocused, hideKeyboard]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -486,6 +539,9 @@ export default function ChatScreen() {
       // Auto-read is on by default: asking a question while not muted lets
       // the reply be read aloud (see noteAutoReadQuestion in speechGate).
       if (autoSpeakRef.current) noteAutoReadQuestion();
+      // Sending is a tap, so this is where a phone browser lets us earn the
+      // right to read the coming answer aloud.
+      if (autoSpeakRef.current) primeWebSpeech();
       // T1: a guest at the quota limit is normally blocked, BUT a present-danger
       // / distress message must still reach the backend (it replies with 112 and
       // consumes no quota). Ordinary messages at the limit stay blocked.
@@ -973,7 +1029,7 @@ export default function ChatScreen() {
       if (!text || !text.trim() || !token) return;
 
       // Talk to DHARA speech gate (inert when voice-companion flag is OFF).
-      if (userInitiated) noteSpeakIntent();
+      if (userInitiated) { noteSpeakIntent(); primeWebSpeech(); }
       if (!canSpeakNow()) {
         if (userInitiated) notify('Voice is off', VOICE_OFF_HINT);
         return;
@@ -1168,6 +1224,23 @@ export default function ChatScreen() {
           setTtsLoadingId(null);
           setSpeakingId(null);
           speakerRef.current = null;
+          // Web: when the cloud voice cannot answer (for example the speech
+          // key is not set on the server yet), read the answer with the
+          // phone's own voice instead of failing silently or with a popup.
+          if (Platform.OS === 'web' && !message.includes('429')) {
+            setSpeakingId(msgId);
+            speakingIdRef.current = msgId;
+            const clear = () => {
+              if (speakingIdRef.current === msgId) { setSpeakingId(null); speakingIdRef.current = null; }
+            };
+            speakNative(text.slice(0, 3800), language?.code ?? 'en', 'female', clear).then((used) => {
+              if (used) return;
+              clear();
+              // Only interrupt with a popup when the person tapped the speaker.
+              if (userInitiated) crossAlert('Speaker unavailable', 'Could not play audio right now. Please try again in a moment.');
+            }).catch(clear);
+            return;
+          }
           if (message.includes('429')) {
             crossAlert(
               'Daily limit reached',
@@ -2178,6 +2251,7 @@ export default function ChatScreen() {
         behavior="translate-with-padding"
         keyboardVerticalOffset={0}
       >
+        <ChatBackdrop />
         {/* SOS Emergency Banner — shown after a distress reply, dismissible */}
         {hasSosBanner && (
           <SosEmergencyBanner onDismiss={() => setHasSosBanner(false)} language={language.code} />
@@ -2187,9 +2261,11 @@ export default function ChatScreen() {
           ref={scrollRef}
           style={styles.chatScroll}
           contentContainerStyle={styles.scroll}
-          keyboardShouldPersistTaps="handled"
-          // Pulling the chat down puts the keyboard away, as in other chat apps.
-          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          // The keyboard stays up while the person taps or scrolls the chat to
+          // read it (owner, 6 Dec). It goes away on a pull down into the typing
+          // bar (iOS natively; web in the effect above) or the arrow button.
+          keyboardShouldPersistTaps="always"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
         >
           {messages.length === 0 ? (
             <View style={styles.emptyB}>

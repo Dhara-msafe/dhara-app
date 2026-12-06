@@ -8,7 +8,7 @@
  *   <MarqueeBanner speed={70} />               ← custom speed px/sec
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Animated, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, Animated, StyleSheet, ScrollView, Platform } from 'react-native';
 import { theme } from '../theme';
 
 const ITEMS = [
@@ -41,6 +41,20 @@ interface Props {
   testID?: string;
 }
 
+// Web: the browser moves the strip itself (a CSS animation), so it keeps
+// scrolling while the page is busy with an answer, a popup or the keyboard.
+// The row is exactly two copies wide, so -50% is one full pass.
+const WEB = Platform.OS === 'web';
+const WEB_ANIM = 'dhara-marquee';
+function ensureWebKeyframes() {
+  const doc: any = (globalThis as any).document;
+  if (!doc || doc.getElementById(WEB_ANIM)) return;
+  const el = doc.createElement('style');
+  el.id = WEB_ANIM;
+  el.textContent = `@keyframes ${WEB_ANIM}{from{transform:translateX(0)}to{transform:translateX(-50%)}}`;
+  doc.head.appendChild(el);
+}
+
 export function MarqueeBanner({ speed = 52, variant = 'dark', lead, testID }: Props) {
   const SINGLE = lead ? lead + SEP + BASE_AFTER_LEAD : BASE_SINGLE;
   const translateX = useRef(new Animated.Value(0)).current;
@@ -58,6 +72,7 @@ export function MarqueeBanner({ speed = 52, variant = 'dark', lead, testID }: Pr
 
   useEffect(() => {
     if (singleWidth <= 0) return;
+    if (WEB) { ensureWebKeyframes(); return; }
     // Stop any previous animation cleanly
     animRef.current?.stop();
     translateX.setValue(0);
@@ -116,7 +131,15 @@ export function MarqueeBanner({ speed = 52, variant = 'dark', lead, testID }: Pr
       {/* ── Animated doubled ticker (seamless loop via translate) ─────────── */}
       {singleWidth > 0 && (
         <Animated.View
-          style={[styles.row, { transform: [{ translateX }] }]}
+          style={[styles.row, WEB
+            ? ({
+                width: singleWidth * 2,
+                animationName: WEB_ANIM,
+                animationDuration: `${Math.round((singleWidth / speed) * 1000)}ms`,
+                animationTimingFunction: 'linear',
+                animationIterationCount: 'infinite',
+              } as any)
+            : { transform: [{ translateX }] }]}
         >
           <Text style={[styles.text, { color: tc, width: singleWidth }]}>
             {SINGLE}

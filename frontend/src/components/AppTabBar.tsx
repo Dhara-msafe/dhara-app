@@ -2,12 +2,19 @@ import { View, Text, Pressable, StyleSheet, useWindowDimensions, Platform } from
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import type { EdgeInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useGlassLevel, LITE_SURFACE } from '../ui/glassGate';
+import { FLOAT_BAR_HEIGHT, floatingBarSide, floatingBarBottom, useKeyboardOpen } from '../ui/floatingTabBar';
 import { theme } from '../theme';
 import { useAuth } from '../auth';
 import { tr } from '../ui18n';
 import { FONT_SCALE_CAP } from '../ui/sizeClass';
 
 const c = theme.colors;
+// A touch darker than the old flat bar's grey, so labels read on glass.
+const INACTIVE = '#43566B';
 
 // expo-router 58 passes `navigateToTab` instead of `navigation` on its tabBar callback.
 // Use a loose structural type so the assignment is compatible with any tabBar prop signature.
@@ -34,6 +41,9 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
   const router = useRouter();
   const { language } = useAuth();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
+  const lite = useGlassLevel() === 'lite';
   const lang = language.code;
   const activeName = state.routes[state.index].name;
   const askFocused = activeName === 'index';
@@ -43,6 +53,8 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
   // vanished while the sidebar only appeared at 1200, leaving 768–1199 with
   // no navigation and no brand.
   if (Platform.OS === 'web' && width >= 1200) return null;
+  // The floating bar steps aside while the keyboard is open.
+  if (keyboardOpen) return null;
 
   const renderTab = (slot: Slot) => {
     const route = state.routes.find((r) => r.name === slot.name);
@@ -55,19 +67,40 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
         accessibilityLabel={tr(slot.key, lang)}
-        style={({ pressed }) => [styles.tab, pressed && { opacity: 0.65 }]}
+        style={({ pressed }) => [styles.tab, focused && styles.tabActive, pressed && { opacity: 0.65 }]}
         onPress={() => { if (!focused) navigateToTab(route.key); }}
       >
-        <Ionicons name={focused ? slot.activeIcon : slot.icon} size={23} color={focused ? c.blue : c.tabInactive} />
+        <Ionicons name={focused ? slot.activeIcon : slot.icon} size={23} color={focused ? c.blue : INACTIVE} />
         <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{tr(slot.key, lang)}</Text>
       </Pressable>
     );
   };
 
   return (
-    <View testID="app-bottom-navigation" style={styles.wrap}>
-      {/* Owner, 5 Dec: the Ask disclaimer moved to the light red strip at the
-          top of the Ask screen, so nothing sits above the tab bar. */}
+    <View
+      testID="app-bottom-navigation"
+      pointerEvents="box-none"
+      style={[styles.wrap, { bottom: floatingBarBottom(insets.bottom), left: floatingBarSide(width) + insets.left, right: floatingBarSide(width) + insets.right }]}
+    >
+      {/* Owner, 6 Dec: a floating glass pill. The screen behind shows through
+          softly blurred; a light veil keeps the labels readable on any page. */}
+      <View style={styles.pill}>
+      {lite ? (
+        // Light look for weak phones: solid frosted colour, no live blur.
+        <View style={[styles.veil, { backgroundColor: LITE_SURFACE }]} pointerEvents="none" />
+      ) : (
+        <>
+      <BlurView intensity={70} tint="light" style={[StyleSheet.absoluteFill, styles.glass]} />
+      {/* Frosted glass: a strong blur plus an even light tint, so the bar looks the
+          same over a pale page and a dark card and the labels always read. */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(255,255,255,0.72)', 'rgba(255,255,255,0.54)', 'rgba(255,255,255,0.62)']}
+        locations={[0, 0.55, 1]}
+        style={styles.veil}
+      />
+        </>
+      )}
       <View style={styles.tabs}>
         {LEFT.map(renderTab)}
         {/* Redesign v3: Ask is a flat tab like the others (was a raised gold
@@ -77,23 +110,35 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
           accessibilityRole="tab"
           accessibilityState={{ selected: askFocused }}
           accessibilityLabel={tr('nav.ask', lang)}
-          style={({ pressed }) => [styles.tab, pressed && { opacity: 0.65 }]}
+          style={({ pressed }) => [styles.tab, askFocused && styles.tabActive, pressed && { opacity: 0.65 }]}
           onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })}
         >
-          <Ionicons name={askFocused ? 'mic' : 'mic-outline'} size={23} color={askFocused ? c.blue : c.tabInactive} />
+          <Ionicons name={askFocused ? 'mic' : 'mic-outline'} size={23} color={askFocused ? c.blue : INACTIVE} />
           <Text style={[styles.label, askFocused && styles.labelActive]} numberOfLines={1} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{tr('nav.ask', lang)}</Text>
         </Pressable>
         {RIGHT.map(renderTab)}
+      </View>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: c.surface, flexShrink: 0 },
-  // Redesign v3: five flat tabs, 58 tall (prototype .footer-nav).
-  tabs: { flexDirection: 'row', alignItems: 'stretch', minHeight: 50, paddingHorizontal: 6, paddingVertical: 3, borderTopWidth: 1, borderColor: '#E6DFD1' },
-  tab: { flex: 1, minHeight: 52, justifyContent: 'center', alignItems: 'center', gap: 2, paddingHorizontal: 2 },
-  label: { color: c.tabInactive, fontSize: theme.type.tab, lineHeight: 16, fontFamily: theme.fonts.bodyMedium, textAlign: 'center' },
+  wrap: { position: 'absolute', alignItems: 'center' },
+  pill: {
+    width: '100%', maxWidth: 520, height: FLOAT_BAR_HEIGHT, borderRadius: FLOAT_BAR_HEIGHT / 2, overflow: 'hidden',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)',
+    ...Platform.select({
+      web: { boxShadow: '0 12px 32px rgba(11,29,58,0.18), 0 2px 6px rgba(11,29,58,0.08), inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -1px 0 rgba(255,255,255,0.35)' } as any,
+      default: { shadowColor: '#0B1D3A', shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
+    }),
+  },
+  // Web: richer colour behind the glass, as real glass bends what is under it.
+  glass: Platform.select({ web: { backdropFilter: 'blur(30px) saturate(180%)', WebkitBackdropFilter: 'blur(30px) saturate(180%)', backgroundColor: 'rgba(255,255,255,0.12)' } as any, default: {} }) as any,
+  veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,  },
+  tabs: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
+  tab: { flex: 1, minHeight: 52, justifyContent: 'center', alignItems: 'center', gap: 0, paddingHorizontal: 2, borderRadius: 26 },
+  tabActive: { backgroundColor: 'rgba(255,255,255,0.7)' },
+  label: { color: INACTIVE, fontSize: theme.type.tab, lineHeight: 16, fontFamily: theme.fonts.bodyMedium, textAlign: 'center' },
   labelActive: { color: c.blue, fontFamily: theme.fonts.bodyBold },
 });

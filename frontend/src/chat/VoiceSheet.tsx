@@ -35,6 +35,8 @@ const ORB_FLOW_B = require('../../assets/images/voice/orb_flowB.png');
 const ORB_HALO = require('../../assets/images/voice/orb_halo.png');
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { theme } from '@/src/theme';
+import { glassSurface } from '@/src/ui/glass';
+import { useGlassLevel, LITE_SURFACE } from '@/src/ui/glassGate';
 
 const c = theme.colors;
 const f = theme.fonts;
@@ -75,6 +77,7 @@ export function VoiceSheet({
   const float = useRef(new Animated.Value(0)).current;
   const swirl = useRef(new Animated.Value(0)).current;
   const listening = phase === 'listening';
+  const lite = useGlassLevel() === 'lite';
 
   useEffect(() => {
     let alive = true;
@@ -140,20 +143,31 @@ export function VoiceSheet({
       <View style={s.scrim} testID="voice-sheet-scrim">
         {/* Owner, 6 Dec: the top of the chat stays visible; the cover fades in
             from clear at the top to solid cream in the lower half. */}
-        <BlurView intensity={6} tint="light" style={StyleSheet.absoluteFill} />
+        {!lite && <BlurView intensity={10} tint="light" style={StyleSheet.absoluteFill} />}
         <LinearGradient
           pointerEvents="none"
-          colors={['rgba(255,250,242,0.08)', 'rgba(255,250,242,0.50)', 'rgba(255,250,242,0.96)', c.background]}
-          locations={[0, 0.34, 0.56, 1]}
+          // Light look: no blur behind, so the cover is a little stronger instead.
+          colors={lite
+            ? ['rgba(255,250,242,0.30)', 'rgba(255,250,242,0.62)', 'rgba(255,250,242,0.86)', 'rgba(255,250,242,0.92)']
+            : ['rgba(255,250,242,0.04)', 'rgba(255,250,242,0.22)', 'rgba(255,250,242,0.5)', 'rgba(255,250,242,0.62)']}
+          locations={[0, 0.34, 0.6, 1]}
           style={StyleSheet.absoluteFill}
         />
         <Animated.View
           testID="voice-sheet"
           accessibilityViewIsModal
-          style={[s.sheet, { paddingTop: insets.top + 10, paddingBottom: Math.max(insets.bottom, 12) + 22, opacity: rise }]}
+          style={[s.sheet, { paddingTop: insets.top + 10, paddingBottom: Math.max(insets.bottom - 24, 10), opacity: rise }]}
         >
+          {/* Owner, 6 Dec: one floating glass panel holds the orb, the words
+              and the buttons, like the menu bar and the chat cards. */}
+          <Animated.View style={[s.panel, { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) }] }]} testID="voice-glass-panel">
+          {lite
+            ? <View style={[s.panelBlur, { backgroundColor: LITE_SURFACE }]} />
+            : <BlurView intensity={34} tint="light" style={s.panelBlur} />}
           <Animated.View style={[s.middle, { transform: [{ scale: rise.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>
             <View style={s.stage}>
+              {/* A clear glass bubble the orb floats in; it opens with the voice. */}
+              <Animated.View style={[s.bubble, { transform: [{ scale: rings[1] }] }]} />
               {/* Glow: opens with the voice. */}
               <Animated.Image source={ORB_HALO} style={[s.halo, { transform: [{ scale: rings[0] }] }]} />
               <Animated.View style={[s.orbBox, { transform: [{ translateY: floatY }, { scale: orbScale }] }]} testID="voice-orb">
@@ -195,6 +209,7 @@ export function VoiceSheet({
               </>
             )}
           </View>
+          </Animated.View>
         </Animated.View>
       </View>
     </Modal>
@@ -203,11 +218,16 @@ export function VoiceSheet({
 
 const ORB = 176;   // picture box; the visible orb is about 70% of it
 const HALO = 310;
+const BUBBLE = 168;
 const s = StyleSheet.create({
   scrim: { flex: 1 },
-  sheet: { flex: 1, paddingHorizontal: 24, alignItems: 'center' },
+  sheet: { flex: 1, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'flex-end' },
   pressed: { opacity: 0.7 },
-  middle: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 28 },
+  // Owner, 6 Dec: low on the screen, with corners that follow the phone's own.
+  panel: { alignSelf: 'stretch', borderRadius: 44, paddingHorizontal: 20, paddingTop: 34, paddingBottom: 24, ...glassSurface(0.34, 26) },
+  panelBlur: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 44, overflow: 'hidden' },
+  bubble: { position: 'absolute', width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, backgroundColor: 'rgba(255,255,255,0.20)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.75)' },
+  middle: { alignItems: 'center', paddingBottom: 24 },
   stage: { width: ORB, height: ORB, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', width: HALO, height: HALO, left: (ORB - HALO) / 2, top: (ORB - HALO) / 2 },
   orbBox: { width: ORB, height: ORB },
@@ -216,7 +236,7 @@ const s = StyleSheet.create({
   sub: { fontFamily: f.body, fontSize: 14, lineHeight: 20, color: c.muted, textAlign: 'center', marginTop: 4, fontVariant: ['tabular-nums'] },
   actions: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   btn: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
-  btnCancel: { width: 112, backgroundColor: 'rgba(8,43,79,0.07)' },
+  btnCancel: { width: 112, ...glassSurface(0.5, 12) },
   btnDone: { flex: 1, backgroundColor: c.navy },
   btnText: { fontFamily: f.bodySemiBold, fontSize: 16 },
 });

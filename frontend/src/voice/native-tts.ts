@@ -66,9 +66,12 @@ async function speakWeb(
     const v = window.speechSynthesis.getVoices();
     if (v.length > 0) return Promise.resolve(v);
     return new Promise((resolve) => {
+      // iPhone Safari does not always fire `voiceschanged`, so never wait
+      // for it for ever.
+      const timer = setTimeout(() => resolve(window.speechSynthesis.getVoices()), 800);
       window.speechSynthesis.addEventListener(
         'voiceschanged',
-        () => resolve(window.speechSynthesis.getVoices()),
+        () => { clearTimeout(timer); resolve(window.speechSynthesis.getVoices()); },
         { once: true },
       );
     });
@@ -134,6 +137,22 @@ export async function speakNative(
   // caller's cloud TTS fallback (every call site already handles `false`).
   onDone?.();
   return false;
+}
+
+/**
+ * Web only: phone browsers let a page speak only after the person has touched
+ * it. Call this inside a tap (Send, mic, speaker) so the answer that arrives a
+ * few seconds later is allowed to be read aloud. Speaks nothing audible.
+ */
+export function primeWebSpeech(): void {
+  if (Platform.OS !== 'web') return;
+  try {
+    const ss = (globalThis as any).speechSynthesis;
+    if (!ss || ss.speaking || ss.pending) return;
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    ss.speak(u);
+  } catch {}
 }
 
 /** Stop any in-progress native TTS immediately. */

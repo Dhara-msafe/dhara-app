@@ -1,3 +1,4 @@
+import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { loadVisibleRecordings } from '@/src/women/evidenceStore';
@@ -34,6 +35,7 @@ const CONSUMER_SOON = COMING_SOON_ENABLED && isComingSoon('consumer', LIVE_SWITC
 const FAMILY_SOON = COMING_SOON_ENABLED && isComingSoon('family', LIVE_SWITCHES);
 
 export default function Home() {
+  const barSpace = useFloatingBarSpace();
   const size = useSizeClass();
   const router = useRouter();
   const { user, language, token } = useAuth();
@@ -195,7 +197,7 @@ export default function Home() {
       {/* Redesign v3, stage 3: the shared navy header (wordmark + SOS 112),
           fixed above the scroll. Wide web has the desktop frame instead. */}
       {!isWide && <AppHeader showBack={false} testID="home-header" />}
-      <ScrollView contentContainerStyle={{ paddingBottom: 28 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 28 + barSpace }} showsVerticalScrollIndicator={false}>
         {/* ── Greeting + voice ─────────────────────────── */}
         <View style={[styles.hero, { paddingHorizontal: size.margin }]}>
           <View style={styles.heroTop}>

@@ -12,6 +12,7 @@ import { useAuth } from '@/src/auth';
 import { PageAwareHeader } from '@/src/ui/AutoHeader';
 import { HeaderBarContext } from '@/src/ui/headerTitle';
 import { addNotificationTapListener } from '@/src/push';
+import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 
 /**
  * Redesigned 5-tab shell: Home · Rights · Ask (raised gold mic) · My files · Me.
@@ -47,6 +48,10 @@ export default function TabsLayout() {
   // Ask keep their own headers until they are rebuilt. On wide web the
   // desktop frame's sidebar is the navigation, so no header there.
   const { width } = useWindowDimensions();
+  // Floating glass menu bar: most screens stop above it; the four main tabs
+  // scroll underneath and pad their own content (useFloatingBarSpace there).
+  const barSpace = useFloatingBarSpace();
+  const underGlass = { sceneStyle: { paddingBottom: 0, backgroundColor: theme.colors.background } };
   const showHeader = HEADER_TAB_PATHS.has(pathname ?? '') && !(Platform.OS === 'web' && width >= 1200);
   // UI_V22_ONE_SOS: on phones the tab SOS never floats over a screen (the
   // 390px sweep found it covering headings and cards on Ask (B-122), Rights,
@@ -80,7 +85,7 @@ export default function TabsLayout() {
   const noTabButton = {};
 
   return (
-    <SafeAreaView style={styles.root} edges={['bottom']} testID="tabs-layout">
+    <SafeAreaView style={styles.root} edges={[]} testID="tabs-layout">
       {showHeader && <PageAwareHeader testID="tabs-header" />}
       <View style={styles.content}>
         <HeaderBarContext.Provider value={showHeader}>
@@ -88,12 +93,12 @@ export default function TabsLayout() {
         <Tabs
           tabBar={props => <AppTabBar {...props} />}
           safeAreaInsets={{ bottom: 0 }}
-          screenOptions={{ headerShown: false }}
+          screenOptions={{ headerShown: false, sceneStyle: { paddingBottom: barSpace, backgroundColor: theme.colors.background } }}
         >
-          <Tabs.Screen name="home" options={{ title: 'Home' }} />
-          <Tabs.Screen name="rights" options={{ title: 'Rights' }} />
-          <Tabs.Screen name="myfiles" options={{ title: 'My files' }} />
-          <Tabs.Screen name="me" options={{ title: 'Me' }} />
+          <Tabs.Screen name="home" options={{ title: 'Home', ...underGlass }} />
+          <Tabs.Screen name="rights" options={{ title: 'Rights', ...underGlass }} />
+          <Tabs.Screen name="myfiles" options={{ title: 'My files', ...underGlass }} />
+          <Tabs.Screen name="me" options={{ title: 'Me', ...underGlass }} />
           {/* Legacy screens — reachable, not shown as tabs */}
           <Tabs.Screen name="index" options={noTabButton} />
           <Tabs.Screen name="complaints" options={noTabButton} />

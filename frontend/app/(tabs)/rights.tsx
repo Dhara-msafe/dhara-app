@@ -1,3 +1,4 @@
+import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { useEffect, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +31,7 @@ const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
 };
 
 export default function Rights() {
+  const barSpace = useFloatingBarSpace();
   const [topics, setTopics] = useState<Topic[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export default function Rights() {
           {primaryInterest ? primaryInterest.chatSubline : 'Rights that no one can take from you.'}
         </Text>
       </View>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 32 + barSpace }]}>
         {/* Flagship feature — always shown first, above the topic cards */}
         {primaryInterest?.key === 'women' || primaryInterest?.key === 'domestic' ? (
           <Pressable
