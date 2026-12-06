@@ -2,6 +2,9 @@ import { View, Text, Pressable, StyleSheet, useWindowDimensions, Platform } from
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import type { EdgeInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BlurView } from 'expo-blur';
+import { FLOAT_BAR_HEIGHT, FLOAT_BAR_SIDE, floatingBarBottom, useKeyboardOpen } from '../ui/floatingTabBar';
 import { theme } from '../theme';
 import { useAuth } from '../auth';
 import { tr } from '../ui18n';
@@ -34,6 +37,8 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
   const router = useRouter();
   const { language } = useAuth();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
   const lang = language.code;
   const activeName = state.routes[state.index].name;
   const askFocused = activeName === 'index';
@@ -43,6 +48,8 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
   // vanished while the sidebar only appeared at 1200, leaving 768–1199 with
   // no navigation and no brand.
   if (Platform.OS === 'web' && width >= 1200) return null;
+  // The floating bar steps aside while the keyboard is open.
+  if (keyboardOpen) return null;
 
   const renderTab = (slot: Slot) => {
     const route = state.routes.find((r) => r.name === slot.name);
@@ -55,7 +62,7 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
         accessibilityLabel={tr(slot.key, lang)}
-        style={({ pressed }) => [styles.tab, pressed && { opacity: 0.65 }]}
+        style={({ pressed }) => [styles.tab, focused && styles.tabActive, pressed && { opacity: 0.65 }]}
         onPress={() => { if (!focused) navigateToTab(route.key); }}
       >
         <Ionicons name={focused ? slot.activeIcon : slot.icon} size={23} color={focused ? c.blue : c.tabInactive} />
@@ -65,9 +72,16 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
   };
 
   return (
-    <View testID="app-bottom-navigation" style={styles.wrap}>
-      {/* Owner, 5 Dec: the Ask disclaimer moved to the light red strip at the
-          top of the Ask screen, so nothing sits above the tab bar. */}
+    <View
+      testID="app-bottom-navigation"
+      pointerEvents="box-none"
+      style={[styles.wrap, { bottom: floatingBarBottom(insets.bottom) }]}
+    >
+      {/* Owner, 6 Dec: a floating glass pill. The screen behind shows through
+          softly blurred; a light veil keeps the labels readable on any page. */}
+      <View style={styles.pill}>
+      <BlurView intensity={36} tint="light" style={StyleSheet.absoluteFill} />
+      <View style={styles.veil} pointerEvents="none" />
       <View style={styles.tabs}>
         {LEFT.map(renderTab)}
         {/* Redesign v3: Ask is a flat tab like the others (was a raised gold
@@ -77,7 +91,7 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
           accessibilityRole="tab"
           accessibilityState={{ selected: askFocused }}
           accessibilityLabel={tr('nav.ask', lang)}
-          style={({ pressed }) => [styles.tab, pressed && { opacity: 0.65 }]}
+          style={({ pressed }) => [styles.tab, askFocused && styles.tabActive, pressed && { opacity: 0.65 }]}
           onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })}
         >
           <Ionicons name={askFocused ? 'mic' : 'mic-outline'} size={23} color={askFocused ? c.blue : c.tabInactive} />
@@ -85,15 +99,25 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
         </Pressable>
         {RIGHT.map(renderTab)}
       </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: c.surface, flexShrink: 0 },
-  // Redesign v3: five flat tabs, 58 tall (prototype .footer-nav).
-  tabs: { flexDirection: 'row', alignItems: 'stretch', minHeight: 50, paddingHorizontal: 6, paddingVertical: 3, borderTopWidth: 1, borderColor: '#E6DFD1' },
-  tab: { flex: 1, minHeight: 52, justifyContent: 'center', alignItems: 'center', gap: 2, paddingHorizontal: 2 },
+  wrap: { position: 'absolute', left: FLOAT_BAR_SIDE, right: FLOAT_BAR_SIDE, alignItems: 'center' },
+  pill: {
+    width: '100%', maxWidth: 520, height: FLOAT_BAR_HEIGHT, borderRadius: FLOAT_BAR_HEIGHT / 2, overflow: 'hidden',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.75)',
+    ...Platform.select({
+      web: { boxShadow: '0 10px 30px rgba(11,29,58,0.16), 0 1px 3px rgba(11,29,58,0.08)' } as any,
+      default: { shadowColor: '#0B1D3A', shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
+    }),
+  },
+  veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,253,248,0.62)' },
+  tabs: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 5 },
+  tab: { flex: 1, minHeight: 52, justifyContent: 'center', alignItems: 'center', gap: 1, paddingHorizontal: 2, borderRadius: 26 },
+  tabActive: { backgroundColor: 'rgba(11,29,58,0.07)' },
   label: { color: c.tabInactive, fontSize: theme.type.tab, lineHeight: 16, fontFamily: theme.fonts.bodyMedium, textAlign: 'center' },
   labelActive: { color: c.blue, fontFamily: theme.fonts.bodyBold },
 });

@@ -1,3 +1,4 @@
+import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { useState, useEffect } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +22,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 const c = theme.colors;
 
 export default function Me() {
+  const barSpace = useFloatingBarSpace();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, token, language, logout } = useAuth();
@@ -54,7 +56,7 @@ export default function Me() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 32 + barSpace }} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>{tr('me.title', lang)}</Text>
 
         <View style={styles.profile}>

@@ -1,3 +1,4 @@
+import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
@@ -52,6 +53,7 @@ const TRASH_ACTIONS = [
 ] as const;
 
 export default function MyFiles() {
+  const barSpace = useFloatingBarSpace();
   const insets = useSafeAreaInsets();
   const router  = useRouter();
   const { language, user } = useAuth();
@@ -443,7 +445,7 @@ export default function MyFiles() {
   return (
     <View style={styles.root}>
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 16, paddingBottom: 32 + barSpace }}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
