@@ -25,6 +25,7 @@ import {
   createAudioPlayer,
   type AudioPlayer,
 } from 'expo-audio';
+import { ChatBackdrop } from '@/src/chat/ChatBackdrop';
 import { speakNative, stopNativeTTS, primeWebSpeech } from '@/src/voice/native-tts';
 import { ChunkedSpeaker } from '@/src/voice/tts';
 import { createBrowserTtsPlayer } from '@/src/voice/browserPlayer';
@@ -2250,6 +2251,7 @@ export default function ChatScreen() {
         behavior="translate-with-padding"
         keyboardVerticalOffset={0}
       >
+        <ChatBackdrop />
         {/* SOS Emergency Banner — shown after a distress reply, dismissible */}
         {hasSosBanner && (
           <SosEmergencyBanner onDismiss={() => setHasSosBanner(false)} language={language.code} />

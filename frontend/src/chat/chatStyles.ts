@@ -2,6 +2,7 @@
  * Chat screen stylesheet. Extracted from app/(tabs)/index.tsx so the screen
  * file holds behaviour only; every value still comes from src/theme.ts.
  */
+import { glassSurface } from '../ui/glass';
 import { StyleSheet, Platform } from 'react-native';
 import { theme } from '../theme';
 // NF-UI-REV-03 (Group D, DHARA UI Revision v2.2.1): presentation-only
@@ -56,7 +57,7 @@ export const styles = StyleSheet.create({
   },
   toolChip: {
     flexDirection: 'row', alignItems: 'center', gap: 5, height: 36, paddingHorizontal: 10,
-    borderRadius: 11, borderWidth: 1, borderColor: theme.colors.outlineBorder, backgroundColor: theme.colors.paper,
+    borderRadius: 18, ...glassSurface(0.6, 12),
   },
   toolChipOff: { backgroundColor: theme.colors.soft },
   // Icon-only tool (History, Sound): a round button.
@@ -365,13 +366,13 @@ export const styles = StyleSheet.create({
   topicRowContent: { gap: 8, paddingHorizontal: theme.spacing.lg },
   topicChip: {
     flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 13,
-    borderRadius: 18, borderWidth: 1, borderColor: theme.colors.outlineBorder, backgroundColor: theme.colors.paper,
+    borderRadius: 18, ...glassSurface(0.55, 12),
   },
   topicChipOn: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
   topicChipText: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: theme.colors.navy },
   qCard: {
-    marginTop: theme.spacing.md, backgroundColor: theme.colors.paper, borderRadius: 16,
-    borderWidth: 1, borderColor: theme.colors.lines, paddingHorizontal: 14,
+    marginTop: theme.spacing.md, borderRadius: 20, ...glassSurface(0.5),
+    paddingHorizontal: 14,
   },
   qRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 8 },
   qRowDivider: { borderTopWidth: 1, borderTopColor: theme.colors.divider },
@@ -413,7 +414,7 @@ export const styles = StyleSheet.create({
     minHeight: 50,
   },
   suggestionText: { color: theme.colors.onSurface, flex: 1, fontFamily: 'Inter', fontSize: 13, flexShrink: 1 },
-  msg: { marginBottom: 12, borderRadius: theme.radius.lg, padding: theme.spacing.lg },
+  msg: { marginBottom: 12, borderRadius: 20, padding: theme.spacing.lg },
   userMsg: {
     backgroundColor: theme.colors.brand,
     alignSelf: 'flex-end',
@@ -421,20 +422,11 @@ export const styles = StyleSheet.create({
     borderBottomRightRadius: 4,
   },
   aiMsg: {
-    backgroundColor: theme.colors.surface,
     alignSelf: 'flex-start',
     maxWidth: '100%',
-    borderBottomLeftRadius: 4,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    // subtle card elevation so it reads distinct from the chat background
-    ...(Platform.OS !== 'web' ? {
-      shadowColor: theme.colors.shadow,
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.08,
-      shadowRadius: 3,
-      elevation: 1,
-    } : {}),
+    borderBottomLeftRadius: 6,
+    // Owner, 6 Dec: answers sit on glass cards.
+    ...glassSurface(0.52),
   },
   msgHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: theme.spacing.xs },
   stateCard: {
@@ -589,9 +581,8 @@ export const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
     gap: theme.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.divider,
-    backgroundColor: theme.colors.surface,
+    // Owner, 6 Dec: no solid strip; the glass field floats on the page.
+    backgroundColor: 'transparent',
   },
   guestWarningBanner: {
     flexDirection: 'row',
@@ -625,14 +616,12 @@ export const styles = StyleSheet.create({
     maxHeight: 84,
     borderRadius: 22,
     // Polish: a white field with the form border, like every other input.
-    backgroundColor: theme.colors.paper,
+    ...glassSurface(0.62),
     paddingHorizontal: theme.spacing.lg,
     paddingTop: 11,
     paddingBottom: 11,
     color: theme.colors.onSurface,
     fontFamily: 'Inter', fontSize: 14, lineHeight: 20,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
   },
   mic: {
     width: 44,
