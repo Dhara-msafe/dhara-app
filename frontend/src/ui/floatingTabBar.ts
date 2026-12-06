@@ -12,14 +12,15 @@ import { useEffect, useState } from 'react';
 import { Keyboard, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export const FLOAT_BAR_HEIGHT = 62;
-export const FLOAT_BAR_SIDE = 14;
+export const FLOAT_BAR_HEIGHT = 60;
+export const FLOAT_BAR_SIDE = 16;
 
 /** Distance from the bottom of the screen to the bottom of the bar. */
 export function floatingBarBottom(insetBottom: number): number {
   // On phones with a home indicator the bar sits partly inside that inset,
   // as system bars do; otherwise it keeps a small gap from the edge.
-  return Math.max(insetBottom - 14, 10);
+  // Owner, 6 Dec: sit low, just clear of the home indicator.
+  return Math.max(insetBottom - 21, 8);
 }
 
 /** True while the on-screen keyboard is open (the bar hides then). */
@@ -52,5 +53,5 @@ export function useFloatingBarSpace(): number {
   // Wide web has the sidebar instead of the bar.
   if (Platform.OS === 'web' && width >= 1200) return 0;
   if (kb) return 0;
-  return FLOAT_BAR_HEIGHT + floatingBarBottom(insets.bottom) + 8;
+  return FLOAT_BAR_HEIGHT + floatingBarBottom(insets.bottom) + 10;
 }

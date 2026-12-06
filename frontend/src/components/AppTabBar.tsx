@@ -80,7 +80,7 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
       {/* Owner, 6 Dec: a floating glass pill. The screen behind shows through
           softly blurred; a light veil keeps the labels readable on any page. */}
       <View style={styles.pill}>
-      <BlurView intensity={36} tint="light" style={StyleSheet.absoluteFill} />
+      <BlurView intensity={48} tint="light" style={StyleSheet.absoluteFill} />
       <View style={styles.veil} pointerEvents="none" />
       <View style={styles.tabs}>
         {LEFT.map(renderTab)}
@@ -108,16 +108,16 @@ const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: FLOAT_BAR_SIDE, right: FLOAT_BAR_SIDE, alignItems: 'center' },
   pill: {
     width: '100%', maxWidth: 520, height: FLOAT_BAR_HEIGHT, borderRadius: FLOAT_BAR_HEIGHT / 2, overflow: 'hidden',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.75)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
     ...Platform.select({
-      web: { boxShadow: '0 10px 30px rgba(11,29,58,0.16), 0 1px 3px rgba(11,29,58,0.08)' } as any,
+      web: { boxShadow: '0 12px 32px rgba(11,29,58,0.18), 0 2px 6px rgba(11,29,58,0.08), inset 0 1px 0 rgba(255,255,255,0.7)' } as any,
       default: { shadowColor: '#0B1D3A', shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
     }),
   },
-  veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,253,248,0.62)' },
-  tabs: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 5 },
-  tab: { flex: 1, minHeight: 52, justifyContent: 'center', alignItems: 'center', gap: 1, paddingHorizontal: 2, borderRadius: 26 },
-  tabActive: { backgroundColor: 'rgba(11,29,58,0.07)' },
+  veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,253,248,0.52)' },
+  tabs: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
+  tab: { flex: 1, minHeight: 52, justifyContent: 'center', alignItems: 'center', gap: 0, paddingHorizontal: 2, borderRadius: 26 },
+  tabActive: { backgroundColor: 'rgba(30,91,208,0.10)' },
   label: { color: c.tabInactive, fontSize: theme.type.tab, lineHeight: 16, fontFamily: theme.fonts.bodyMedium, textAlign: 'center' },
   labelActive: { color: c.blue, fontFamily: theme.fonts.bodyBold },
 });
