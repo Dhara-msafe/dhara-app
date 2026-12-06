@@ -128,3 +128,22 @@ export function useGlassLevel(): GlassLevel {
   if (GLASS_LITE) return 'lite';
   return glassLevelFor({ ...START_SIGNALS, ...extra });
 }
+
+/**
+ * Light mode button (owner, 6 Dec): lets a person choose the light look
+ * themselves, whatever the phone check decided. Web only for now: fixed
+ * styles are set when the app starts, so the page reloads to apply it. The
+ * choice is remembered on this phone and nothing is sent to the server.
+ */
+export const canSwitchGlass = Platform.OS === 'web';
+export function switchGlassLevel(to: GlassLevel): void {
+  if (Platform.OS !== 'web') return;
+  try {
+    const g: any = globalThis;
+    g.localStorage?.setItem('dhara.glass', to);
+    // Drop a stale ?glass= from the address so it cannot undo the choice.
+    const url = new g.URL(g.location.href);
+    url.searchParams.delete('glass');
+    g.location.replace(url.toString());
+  } catch {}
+}
