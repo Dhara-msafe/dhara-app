@@ -5,6 +5,7 @@ import type { EdgeInsets } from 'react-native-safe-area-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useGlassLevel, LITE_SURFACE } from '../ui/glassGate';
 import { FLOAT_BAR_HEIGHT, floatingBarSide, floatingBarBottom, useKeyboardOpen } from '../ui/floatingTabBar';
 import { theme } from '../theme';
 import { useAuth } from '../auth';
@@ -42,6 +43,7 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const keyboardOpen = useKeyboardOpen();
+  const lite = useGlassLevel() === 'lite';
   const lang = language.code;
   const activeName = state.routes[state.index].name;
   const askFocused = activeName === 'index';
@@ -83,6 +85,11 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
       {/* Owner, 6 Dec: a floating glass pill. The screen behind shows through
           softly blurred; a light veil keeps the labels readable on any page. */}
       <View style={styles.pill}>
+      {lite ? (
+        // Light look for weak phones: solid frosted colour, no live blur.
+        <View style={[styles.veil, { backgroundColor: LITE_SURFACE }]} pointerEvents="none" />
+      ) : (
+        <>
       <BlurView intensity={70} tint="light" style={[StyleSheet.absoluteFill, styles.glass]} />
       {/* Frosted glass: a strong blur plus an even light tint, so the bar looks the
           same over a pale page and a dark card and the labels always read. */}
@@ -92,6 +99,8 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
         locations={[0, 0.55, 1]}
         style={styles.veil}
       />
+        </>
+      )}
       <View style={styles.tabs}>
         {LEFT.map(renderTab)}
         {/* Redesign v3: Ask is a flat tab like the others (was a raised gold

@@ -7,8 +7,21 @@
  * expo-blur BlurView themselves; this helper is the tint, edge and shadow.
  */
 import { Platform } from 'react-native';
+import { GLASS_LITE, LITE_SURFACE } from './glassGate';
 
 export function glassSurface(tint = 0.5, blur = 16): any {
+  // Light look (see glassGate.ts): same shape, solid colour, no live blur.
+  if (GLASS_LITE) {
+    return {
+      backgroundColor: LITE_SURFACE,
+      borderWidth: 1,
+      borderColor: 'rgba(11,29,58,0.08)',
+      ...Platform.select({
+        web: { boxShadow: '0 2px 8px rgba(11,29,58,0.06)' },
+        default: { shadowColor: '#0B1D3A', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+      }),
+    };
+  }
   return {
     backgroundColor: `rgba(255,255,255,${tint})`,
     borderWidth: 1,

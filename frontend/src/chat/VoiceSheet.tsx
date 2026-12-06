@@ -36,6 +36,7 @@ const ORB_HALO = require('../../assets/images/voice/orb_halo.png');
 /* eslint-enable @typescript-eslint/no-require-imports */
 import { theme } from '@/src/theme';
 import { glassSurface } from '@/src/ui/glass';
+import { useGlassLevel, LITE_SURFACE } from '@/src/ui/glassGate';
 
 const c = theme.colors;
 const f = theme.fonts;
@@ -76,6 +77,7 @@ export function VoiceSheet({
   const float = useRef(new Animated.Value(0)).current;
   const swirl = useRef(new Animated.Value(0)).current;
   const listening = phase === 'listening';
+  const lite = useGlassLevel() === 'lite';
 
   useEffect(() => {
     let alive = true;
@@ -141,10 +143,13 @@ export function VoiceSheet({
       <View style={s.scrim} testID="voice-sheet-scrim">
         {/* Owner, 6 Dec: the top of the chat stays visible; the cover fades in
             from clear at the top to solid cream in the lower half. */}
-        <BlurView intensity={10} tint="light" style={StyleSheet.absoluteFill} />
+        {!lite && <BlurView intensity={10} tint="light" style={StyleSheet.absoluteFill} />}
         <LinearGradient
           pointerEvents="none"
-          colors={['rgba(255,250,242,0.04)', 'rgba(255,250,242,0.22)', 'rgba(255,250,242,0.5)', 'rgba(255,250,242,0.62)']}
+          // Light look: no blur behind, so the cover is a little stronger instead.
+          colors={lite
+            ? ['rgba(255,250,242,0.30)', 'rgba(255,250,242,0.62)', 'rgba(255,250,242,0.86)', 'rgba(255,250,242,0.92)']
+            : ['rgba(255,250,242,0.04)', 'rgba(255,250,242,0.22)', 'rgba(255,250,242,0.5)', 'rgba(255,250,242,0.62)']}
           locations={[0, 0.34, 0.6, 1]}
           style={StyleSheet.absoluteFill}
         />
@@ -156,7 +161,9 @@ export function VoiceSheet({
           {/* Owner, 6 Dec: one floating glass panel holds the orb, the words
               and the buttons, like the menu bar and the chat cards. */}
           <Animated.View style={[s.panel, { transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) }] }]} testID="voice-glass-panel">
-          <BlurView intensity={34} tint="light" style={s.panelBlur} />
+          {lite
+            ? <View style={[s.panelBlur, { backgroundColor: LITE_SURFACE }]} />
+            : <BlurView intensity={34} tint="light" style={s.panelBlur} />}
           <Animated.View style={[s.middle, { transform: [{ scale: rise.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>
             <View style={s.stage}>
               {/* A clear glass bubble the orb floats in; it opens with the voice. */}
