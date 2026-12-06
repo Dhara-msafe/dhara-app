@@ -13,14 +13,22 @@ import { Keyboard, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export const FLOAT_BAR_HEIGHT = 60;
-export const FLOAT_BAR_SIDE = 16;
+
+/**
+ * Gap between the bar and the left/right screen edges. It follows the width
+ * of the phone it opens on (owner, 6 Dec), so the pill keeps the same
+ * proportions on a small phone and a large one and stays clear of the
+ * rounded screen corners.
+ */
+export function floatingBarSide(screenWidth: number): number {
+  return Math.round(Math.min(24, Math.max(12, screenWidth * 0.041)));
+}
 
 /** Distance from the bottom of the screen to the bottom of the bar. */
 export function floatingBarBottom(insetBottom: number): number {
-  // On phones with a home indicator the bar sits partly inside that inset,
-  // as system bars do; otherwise it keeps a small gap from the edge.
-  // Owner, 6 Dec: sit low, just clear of the home indicator.
-  return Math.max(insetBottom - 21, 8);
+  // Phones with a home indicator report a bottom inset: sit just above the
+  // indicator. Phones without one get a plain, even gap.
+  return insetBottom > 0 ? Math.max(insetBottom - 18, 12) : 14;
 }
 
 /** True while the on-screen keyboard is open (the bar hides then). */

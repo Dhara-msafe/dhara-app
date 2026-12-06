@@ -578,7 +578,8 @@ export const styles = StyleSheet.create({
     alignItems: 'flex-end',
     // Owner, 5 Dec: a slimmer bar. The field and the round button are 44
     // tall (the smallest comfortable tap size), was 58 and 52.
-    paddingHorizontal: theme.spacing.md,
+    // 16 lines the field and mic up with the floating menu bar's edges.
+    paddingHorizontal: 16,
     paddingVertical: theme.spacing.sm,
     gap: theme.spacing.sm,
     // Owner, 6 Dec: no solid strip; the glass field floats on the page.
