@@ -30,6 +30,13 @@ Set `EXPO_PUBLIC_OUTBOUND_PROFILE=production` and keep
 calls, SMS and sharing stay simulated, because a real dispatch needs
 `OUTBOUND_MODE=live` as well (`frontend/src/outbound.ts` `shouldDispatch`).
 
+Since 7 Dec 2026 the owner's rule is that alerts reach the trusted circle only
+as app push notifications. Build the preview with
+`EXPO_PUBLIC_OUTBOUND_PROFILE=push_only` instead: the strip stays hidden and
+Head Out no longer offers its SMS buttons ("Notify your guardian", "Text my
+emergency contacts", Women's Shield "Guardian Journey"). The Android test
+build uses the `push_only_apk` profile in `frontend/eas.json`.
+
 ## Keys served at runtime (nothing baked in)
 
 The backend adds `<script src="/api/web-config.js">` to every page it serves.

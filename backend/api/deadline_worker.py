@@ -123,7 +123,11 @@ async def _run_once(db) -> int:
         try:
             from api.journey_router import _notify_linked_recipients  # noqa: PLC0415
             pseudo_user = {"id": owner_id, "name": owner.get("name") or "A DHARA user"}
-            await _notify_linked_recipients(pseudo_user, rec, "missed_checkin")
+            from api.journey_router import missed_checkin_episode  # noqa: PLC0415
+            await _notify_linked_recipients(
+                pseudo_user, rec, "missed_checkin",
+                idempotency_suffix=missed_checkin_episode(rec),
+            )
             logger.info(
                 "[deadline] missed-checkin alerts sent for journey %s", journey_token
             )
@@ -187,7 +191,9 @@ async def _run_reminders(db) -> int:
                     ),
                     "action_url": "/women/head-out",
                 },
-                idempotency_key=f"{journey_token}:reminder",
+                # One reminder per deadline: "Extend time" sets a new deadline,
+                # which gets its own reminder (7 Dec 2026).
+                idempotency_key=f"{journey_token}:reminder:{rec.get('expected_checkin_at')}",
             )
             logger.info("[deadline] reminder sent for journey %s", journey_token)
         except Exception as exc:

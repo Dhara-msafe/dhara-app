@@ -183,6 +183,18 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "push_only_apk": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_OUTBOUND_MODE": "simulate",
+        "EXPO_PUBLIC_OUTBOUND_PROFILE": "push_only",
+        "EXPO_PUBLIC_ALERT_SIMULATION_MODE": "true"
+      }
     }
   },
   "submit": {
