@@ -11,7 +11,7 @@
  * Gate B — HISTORICAL_WITH_APPROVED_CORRESPONDENCE (temp_location=true):
  *            Adds destination, last-known area, and live coordinates for map.
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -25,7 +25,8 @@ import { API_BASE } from '@/src/apiBase';
 import { openExternal } from '@/src/outbound';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
 import { ActiveJourneyMap } from '@/src/women/ActiveJourneyMap';
-import { etaSecondsNow, useSmoothPosition } from '@/src/women/liveTracking';
+import { useLiveEta, useSmoothPosition } from '@/src/women/liveTracking';
+import { formatTravelTime } from '@/src/women/formatTravelTime';
 const c = theme.colors;
 
 // Auto-refresh interval for active journeys. 5 s so the dot on the map moves
@@ -107,12 +108,10 @@ function _ageMinutes(loc?: LiveLocation): number | null {
   });
 }
 
+/** Same wording as her own screen, e.g. "18 min" or "2 hr 30 min". */
 function _etaText(seconds: number | null): string | null {
   if (seconds == null) return null;
-  if (seconds < 60) return 'under 1 min';
-  const mins = Math.round(seconds / 60);
-  if (mins < 60) return `${mins} min`;
-  return `${Math.floor(mins / 60)} h ${mins % 60} min`;
+  return formatTravelTime(seconds);
 }
 
 function _mapsUrl(lat: number, lng: number): string {
@@ -137,12 +136,17 @@ export default function GuardianScreen() {
   const smooth = useSmoothPosition(live?.lat ?? null, live?.lng ?? null);
   const destPt = activeData?.destination_point ?? null;
   const routeInfo = activeData?.route ?? null;
-  const etaSeconds = live && destPt && routeInfo?.duration_s != null
-    ? etaSecondsNow(
-        { durationSeconds: routeInfo.duration_s, fromLat: routeInfo.from_lat ?? NaN, fromLng: routeInfo.from_lng ?? NaN },
-        live.lat, live.lng, destPt.lat, destPt.lng,
-      )
-    : null;
+  const etaRoute = useMemo(
+    () => (routeInfo?.duration_s != null
+      ? { durationSeconds: routeInfo.duration_s, fromLat: routeInfo.from_lat ?? NaN, fromLng: routeInfo.from_lng ?? NaN }
+      : null),
+    [routeInfo?.duration_s, routeInfo?.from_lat, routeInfo?.from_lng],
+  );
+  // Same arrival time as her own screen: route estimate + her real pace.
+  const etaSeconds = useLiveEta(
+    destPt ? etaRoute : null, live?.lat ?? null, live?.lng ?? null,
+    destPt?.lat ?? null, destPt?.lng ?? null,
+  );
 
   const fetchJourney = useCallback(async (silent = false) => {
     if (!authToken) {
