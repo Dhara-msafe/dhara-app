@@ -178,8 +178,8 @@ class TestOlderFixNeverReplacesNewer:
 
 class TestThrottleStillOnArrival:
     @pytest.mark.asyncio
-    async def test_second_upload_within_25_seconds_is_throttled(self):
-        last = {"lat": 1, "lng": 1, "updated_at": _iso(-900), "captured_at": _iso(-900), "received_at": _iso(-10)}
+    async def test_second_upload_within_the_throttle_window_is_throttled(self):
+        last = {"lat": 1, "lng": 1, "updated_at": _iso(-900), "captured_at": _iso(-900), "received_at": _iso(-5)}
         out, _, db = await _call(_rec(last=last), age_seconds=0)
         assert out == {"ok": True, "skipped": "throttled"}
         db.safety_journeys.update_one.assert_not_awaited()

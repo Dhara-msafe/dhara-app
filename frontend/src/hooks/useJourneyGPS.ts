@@ -15,7 +15,7 @@
  * hidden, so web tracking only runs while the page is open.
  *
  * What the phone sends, and when:
- *   - a reading at most every 25 s (lastSent below), and only after ~50 m of
+ *   - a reading at most every 9 s (lastSent below), and only after ~10 m of
  *     movement, since that is what watchPositionAsync is asked for;
  *   - with its true capture time and source, so the server can store when it
  *     was taken rather than when it arrived (A06, A07);
@@ -27,7 +27,7 @@
  * Privacy:
  *   - the device does the reverse geocoding, so no third party is asked
  *     where she is; the server gets an area name and coordinates;
- *   - the server ignores a second reading arriving within 25 s, and never
+ *   - the server ignores a second reading arriving within 8 s, and never
  *     lets an older reading replace a newer one;
  *   - the journey's location log is cleared when she marks herself safe or
  *     stops sharing.
@@ -51,10 +51,17 @@ import {
   type UploadOutcome,
 } from '@/src/safety/locationUploadRetry';
 
-const POLL_INTERVAL_MS  = 30_000;   // foreground: update every 30 s
+// Live tracking (7 Dec 2026): a reading every 10 s while moving, so the
+// trusted person's map moves like a ride-hailing app's. The server accepts
+// one every 8 s (journey_router LOCATION_MIN_INTERVAL_S).
+const POLL_INTERVAL_MS  = 10_000;   // foreground: update every 10 s
+/** Web: restart the browser watch if no reading came in this long. */
+const WEB_STALE_MS      = 30_000;
+/** Client-side throttle, a little above the server's 8 s. */
+const SEND_MIN_GAP_MS   = 9_000;
 /** A40: how often a real fix is written to the on-phone store. */
 const CACHE_INTERVAL_MS = 20_000;
-const DISTANCE_METERS   = 50;        // only update after >50 m movement
+const DISTANCE_METERS   = 10;        // only update after >10 m movement
 const IS_WEB = Platform.OS === 'web';
 
 export type GPSState = {
@@ -133,7 +140,7 @@ export function useJourneyGPS(
   }, []);
 
   // A14: the 25-second throttle below is per journey. Without this reset, a
-  // journey started within 25 seconds of the last one would have its first
+  // journey started within 9 seconds of the last one would have its first
   // position skipped, which is the one her circle waits for.
   useEffect(() => { lastSent.current = 0; }, [journeyToken]);
 
@@ -192,7 +199,7 @@ export function useJourneyGPS(
   ) => {
     if (!authToken || !journeyToken) return;
     const now = Date.now();
-    if (now - lastSent.current < 25_000) return;   // client-side throttle
+    if (now - lastSent.current < SEND_MIN_GAP_MS) return;   // client-side throttle
     lastSent.current = now;
     try {
       const outcome = await sendReading(lat, lng, accuracy, area, capturedAtMs);
@@ -333,7 +340,7 @@ export function useJourneyGPS(
       if (IS_WEB) {
         // Web: read the browser directly (see src/location/webGeolocation.ts
         // for why expo-location is not used on the web). High
-        // accuracy, fresh readings only. The 25 s upload throttle in
+        // accuracy, fresh readings only. The 9 s upload throttle in
         // pushUpdate keeps the server traffic the same as on a phone.
         if (cancelled) return;
         setState(s => ({ ...s, granted: true, denied: false }));
@@ -360,16 +367,16 @@ export function useJourneyGPS(
         // A browser often reports a new reading only when the position
         // changes, so while she stands still the last fix ages and the screen
         // would say "Looks offline". If no reading came in the last
-        // POLL_INTERVAL_MS, restart the watch: a new watch is given a current
+        // WEB_STALE_MS, restart the watch: a new watch is given a current
         // reading straight away. (A one-off getCurrentPosition can wait on the
         // running watch and time out instead.)
         webRefreshTimer = setInterval(() => {
           if (cancelled || !subRef.current) return;
-          if (Date.now() - lastWebFixAt < POLL_INTERVAL_MS - 5_000) return;
+          if (Date.now() - lastWebFixAt < WEB_STALE_MS - 5_000) return;
           try { subRef.current.remove(); } catch {}
           subRef.current = null;
           startWebWatch();
-        }, POLL_INTERVAL_MS);
+        }, WEB_STALE_MS);
         return;
       }
 
@@ -411,7 +418,7 @@ export function useJourneyGPS(
   }, [enabled, journeyToken]);
 
   // ── A10: retry held readings on a timer ───────────────────────────────────
-  // Needed because a new GPS reading only arrives after she moves 50 m, so
+  // Needed because a new GPS reading only arrives after she moves 10 m, so
   // "retry on the next reading" could leave her last position unsent for a
   // long time while she stands still.
   //
