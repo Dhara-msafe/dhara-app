@@ -107,6 +107,11 @@ export function useLivePosition() {
       }
       if (!granted) { setStatus(canAskAgain ? 'denied' : 'blocked'); return; }
 
+      // A tap while a watch is already running is a retry: restart it so a
+      // fresh reading arrives and the status leaves 'asking'. (Without this
+      // the old watch was kept, no new reading came, and after 10 s the
+      // screen said "Could not get your location".)
+      stop();
       await startWatching();
     } catch {
       setStatus('unavailable');
