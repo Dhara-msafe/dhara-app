@@ -168,8 +168,8 @@
         "EXPO_PUBLIC_HEADOUT_DEMO": "false",
         "EXPO_PUBLIC_HEADOUT_BG_TRACKING": "true",
         "EXPO_PUBLIC_OUTBOUND_MODE": "live",
-        "EXPO_PUBLIC_OUTBOUND_PROFILE": "production",
-        "EXPO_PUBLIC_ALERT_SIMULATION_MODE": "false",
+        "EXPO_PUBLIC_OUTBOUND_PROFILE": "push_only",
+        "EXPO_PUBLIC_ALERT_SIMULATION_MODE": "true",
         "EXPO_PUBLIC_RELEASE_TARGET": "production",
         "EXPO_PUBLIC_COMING_SOON_V1": "true"
       },
@@ -180,20 +180,9 @@
     "production_apk": {
       "extends": "production",
       "distribution": "internal",
+      "environment": "production",
       "android": {
         "buildType": "apk"
-      }
-    },
-    "push_only_apk": {
-      "extends": "production",
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk"
-      },
-      "env": {
-        "EXPO_PUBLIC_OUTBOUND_MODE": "simulate",
-        "EXPO_PUBLIC_OUTBOUND_PROFILE": "push_only",
-        "EXPO_PUBLIC_ALERT_SIMULATION_MODE": "true"
       }
     }
   },

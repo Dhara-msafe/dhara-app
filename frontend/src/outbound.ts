@@ -48,9 +48,10 @@ const POLICY: Record<Profile, Record<Channel, Decision>> = {
   // sms_only: real SMS/share; calls stay simulated (NF-SAFETY-02).
   sms_only:       { dialler: 'simulate', sms: 'live',     external_share: 'live' },
   // push_only (7 Dec 2026): alerts reach the trusted circle ONLY as app push
-  // notifications sent by the server. No SMS, no share sheet, no calls from
-  // the app. Matches backend OUTBOUND_PROFILE=push_only.
-  push_only:      { dialler: 'simulate', sms: 'simulate', external_share: 'simulate' },
+  // notifications sent by the server. No SMS and no share sheet from the app.
+  // The dialler stays live so SOS can still call 112 in a live build (a call
+  // she places herself, not a message to her circle). Backend: push_only.
+  push_only:      { dialler: 'live',     sms: 'simulate', external_share: 'simulate' },
   production:     { dialler: 'live',     sms: 'live',     external_share: 'live' },
 };
 
