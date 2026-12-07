@@ -2207,7 +2207,7 @@ async def get_my_data_summary(user: dict = Depends(current_user)):
             "saved_answers":   saved_count,
         },
         "grievances": tickets,
-        "data_region": "India (MongoDB Atlas — ap-south-1)",
+        "data_region": "Encrypted and stored securely",
         "retention_policy": {
             "chat_history":     "2 years from last activity",
             "fir_drafts":       "Until account deletion + 30 days",

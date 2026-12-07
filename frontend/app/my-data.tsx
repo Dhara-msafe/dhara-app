@@ -226,9 +226,9 @@ export default function MyDataScreen() {
           </SectionCard>
         )}
 
-        {/* ── Data Region ── */}
-        <SectionCard title="Data Region" icon="globe-outline">
-          <DataRow label="Stored in"   value={summary?.data_region || 'India'} last />
+        {/* ── Data security ── */}
+        <SectionCard title="Data Security" icon="lock-closed-outline">
+          <DataRow label="Your data" value={summary?.data_region || 'Encrypted and stored securely'} last />
         </SectionCard>
 
         {/* ── Retention ── */}
