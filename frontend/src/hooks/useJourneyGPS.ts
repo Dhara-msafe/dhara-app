@@ -8,9 +8,11 @@
  * background path that has never existed. If background tracking is built,
  * the consent wording on the radius step has to change with it.)
  *
- * In the web preview expo-location is not used at all: the hook reports
- * "GPS not available in web preview" and sends nothing. Only a real build
- * produces readings.
+ * In the web build expo-location is unreliable (low accuracy, cached
+ * readings of any age, watch-id bookkeeping that can drift), so the hook reads navigator.geolocation directly through
+ * src/location/webGeolocation.ts: high accuracy, readings at most 10 s old.
+ * A browser stops giving readings when the screen locks or the tab is
+ * hidden, so web tracking only runs while the page is open.
  *
  * What the phone sends, and when:
  *   - a reading at most every 25 s (lastSent below), and only after ~50 m of
@@ -38,6 +40,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Location from 'expo-location';
+import { webWatchPosition, webPermissionState } from '@/src/location/webGeolocation';
 import { useAuth } from '@/src/auth';
 import { API_BASE } from '@/src/apiBase';
 import { cacheLocation } from '@/src/safety/locationCache';
@@ -52,7 +55,7 @@ const POLL_INTERVAL_MS  = 30_000;   // foreground: update every 30 s
 /** A40: how often a real fix is written to the on-phone store. */
 const CACHE_INTERVAL_MS = 20_000;
 const DISTANCE_METERS   = 50;        // only update after >50 m movement
-const WEB_UNAVAILABLE   = 'GPS not available in web preview';
+const IS_WEB = Platform.OS === 'web';
 
 export type GPSState = {
   area:        string | null;   // reverse-geocoded area name
@@ -101,7 +104,7 @@ export function useJourneyGPS(
   const keepRetryingHeld = opts?.keepRetryingHeld ?? false;
   const { token: authToken, user } = useAuth();
   const [state, setState]    = useState<GPSState>(INITIAL);
-  const subRef  = useRef<Location.LocationSubscription | null>(null);
+  const subRef  = useRef<{ remove: () => void } | null>(null);
   const lastSent = useRef<number>(0);
   // A40: the on-phone location store is kept per signed-in user. Read the id
   // through a ref so a changed user object never restarts the GPS watcher.
@@ -111,6 +114,9 @@ export function useJourneyGPS(
 
   // ── Reverse geocode a position → human-readable area string ────────────────
   const geocode = useCallback(async (lat: number, lng: number): Promise<string> => {
+    // Web: expo-location has no web reverse geocoder (it always throws), so
+    // send no area; the server records "Unknown area" and the map shows the point.
+    if (IS_WEB) return '';
     try {
       const res = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
       if (res.length > 0) {
@@ -250,12 +256,22 @@ export function useJourneyGPS(
       });
     }
     const area = await geocode(latitude, longitude);
-    setState(s => ({ ...s, area, accuracy: accuracy ?? null, latitude, longitude, lastFixAt: Date.now(), tracking: true }));
+    setState(s => ({ ...s, area: area || null, accuracy: accuracy ?? null, latitude, longitude, lastFixAt: Date.now(), tracking: true }));
     await pushUpdate(latitude, longitude, accuracy ?? 0, area, fixMs);
   }, [geocode, pushUpdate]);
 
   // ── Request permission contextually ───────────────────────────────────────
   const requestPermission = useCallback(async (): Promise<boolean> => {
+    if (IS_WEB) {
+      // The browser asks when the first reading is requested; only a site
+      // that is already blocked is known to fail up front.
+      if ((await webPermissionState()) === 'denied') {
+        setState(s => ({ ...s, granted: false, denied: true, canAskAgain: false }));
+        onPermDenied?.();
+        return false;
+      }
+      return true;
+    }
     // 1. Check current status first
     const { status, canAskAgain } = await Location.getForegroundPermissionsAsync();
     if (status === 'granted') {
@@ -292,6 +308,8 @@ export function useJourneyGPS(
   const handlePositionRef    = useRef(handlePosition);
   requestPermissionRef.current = requestPermission;
   handlePositionRef.current    = handlePosition;
+  const onPermDeniedRef = useRef(onPermDenied);
+  onPermDeniedRef.current = onPermDenied;
   const flushHeldRef = useRef(flushHeld);
   flushHeldRef.current = flushHeld;
 
@@ -305,23 +323,55 @@ export function useJourneyGPS(
       return;
     }
 
-    // Web: expo-location has limited web support — skip silently.
-    // Return the SAME state object when nothing changes so React skips the
-    // re-render.
-    if (Platform.OS === 'web') {
-      setState(s => (
-        s.tracking === false && s.error === WEB_UNAVAILABLE
-          ? s
-          : { ...s, tracking: false, error: WEB_UNAVAILABLE }
-      ));
-      return;
-    }
-
     let cancelled = false;
+    let webRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
     (async () => {
       const ok = await requestPermissionRef.current();
       if (!ok || cancelled) return;
+
+      if (IS_WEB) {
+        // Web: read the browser directly (see src/location/webGeolocation.ts
+        // for why expo-location is not used on the web). High
+        // accuracy, fresh readings only. The 25 s upload throttle in
+        // pushUpdate keeps the server traffic the same as on a phone.
+        if (cancelled) return;
+        setState(s => ({ ...s, granted: true, denied: false }));
+        let lastWebFixAt = Date.now();
+        const startWebWatch = () => {
+          subRef.current = webWatchPosition(
+            (pos) => { if (cancelled) return; lastWebFixAt = Date.now(); handlePositionRef.current(pos); },
+            (kind) => {
+              if (cancelled) return;
+              if (kind === 'denied') {
+                if (webRefreshTimer) { clearInterval(webRefreshTimer); webRefreshTimer = null; }
+                try { subRef.current?.remove(); } catch {}
+                subRef.current = null;
+                setState(s => ({ ...s, tracking: false, granted: false, denied: true, canAskAgain: false }));
+                onPermDeniedRef.current?.();
+              } else if (kind === 'unsupported') {
+                setState(s => ({ ...s, tracking: false, error: 'Location is not available in this browser.' }));
+              }
+              // timeout / unavailable: the watch keeps running; a later reading still arrives.
+            },
+          );
+        };
+        startWebWatch();
+        // A browser often reports a new reading only when the position
+        // changes, so while she stands still the last fix ages and the screen
+        // would say "Looks offline". If no reading came in the last
+        // POLL_INTERVAL_MS, restart the watch: a new watch is given a current
+        // reading straight away. (A one-off getCurrentPosition can wait on the
+        // running watch and time out instead.)
+        webRefreshTimer = setInterval(() => {
+          if (cancelled || !subRef.current) return;
+          if (Date.now() - lastWebFixAt < POLL_INTERVAL_MS - 5_000) return;
+          try { subRef.current.remove(); } catch {}
+          subRef.current = null;
+          startWebWatch();
+        }, POLL_INTERVAL_MS);
+        return;
+      }
 
       // Take an immediate fix to seed the UI
       try {
@@ -354,6 +404,7 @@ export function useJourneyGPS(
 
     return () => {
       cancelled = true;
+      if (webRefreshTimer) clearInterval(webRefreshTimer);
       try { subRef.current?.remove(); } catch { /* expo-location web can throw */ }
       subRef.current = null;
     };
@@ -372,7 +423,7 @@ export function useJourneyGPS(
   // sharing, or the journey is cleared (the screen then passes
   // keepRetryingHeld = false, and those paths also clear what is held).
   useEffect(() => {
-    if (!journeyToken || Platform.OS === 'web') return;
+    if (!journeyToken) return;
     if (!enabled && !keepRetryingHeld) return;
     void flushHeldRef.current();   // once now (readings held before the app was reopened)
     const retryTimer = setInterval(() => { void flushHeldRef.current(); }, RETRY_INTERVAL_MS);

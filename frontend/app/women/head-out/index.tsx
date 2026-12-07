@@ -99,6 +99,16 @@ const GRACE_MINUTES = 5;
 // the phone's actual network state, only that we haven't heard a new
 // position in a while, which is the honest signal actually available here.
 const OFFLINE_THRESHOLD_MS = 2 * 60 * 1000;
+/** " · ±12 m · updated 8 s ago" — so she can see tracking is really live. */
+function gpsFixDetail(accuracy: number | null, lastFixAt: number | null): string {
+  const parts: string[] = [];
+  if (accuracy != null && Number.isFinite(accuracy)) parts.push(`±${Math.round(accuracy)} m`);
+  if (lastFixAt != null) {
+    const sec = Math.max(0, Math.round((Date.now() - lastFixAt) / 1000));
+    parts.push(sec < 60 ? `updated ${sec} s ago` : `updated ${Math.round(sec / 60)} min ago`);
+  }
+  return parts.length ? ` · ${parts.join(' · ')}` : '';
+}
 
 interface RouteInfo {
   polyline: [number, number][];
@@ -1809,9 +1819,9 @@ export default function HeadOut() {
                         {gps.denied
                           ? 'Location access denied — guardian page will not show your area'
                           : gps.error
-                            ? 'Live location isn’t available in this web preview — use the DHARA app on your phone for live tracking'
+                            ? gps.error
                             : gps.tracking
-                              ? `Tracking active${gps.area ? ` · ${gps.area}` : ''}`
+                              ? `Tracking active${gps.area ? ` · ${gps.area}` : ''}${gpsFixDetail(gps.accuracy, gps.lastFixAt)}`
                               : 'Starting location tracking…'}
                       </Text>
                     </View>

@@ -13,6 +13,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
+import { webWatchPosition, webPermissionState, webGeolocationSupported } from '@/src/location/webGeolocation';
+
+const IS_WEB = Platform.OS === 'web';
 
 export type LivePositionStatus =
   | 'idle'        // not asked yet
@@ -27,7 +30,8 @@ export type LivePoint = { latitude: number; longitude: number; accuracy: number 
 export function useLivePosition() {
   const [status, setStatus] = useState<LivePositionStatus>('idle');
   const [point, setPoint] = useState<LivePoint | null>(null);
-  const subRef = useRef<Location.LocationSubscription | null>(null);
+  const subRef = useRef<{ remove: () => void } | null>(null);
+  const hasFixRef = useRef(false);
   const aliveRef = useRef(true);
 
   const stop = useCallback(() => {
@@ -38,20 +42,35 @@ export function useLivePosition() {
     subRef.current = null;
   }, []);
 
+  const onFix = useCallback((loc: Location.LocationObject) => {
+    if (!aliveRef.current) return;
+    hasFixRef.current = true;
+    setPoint({
+      latitude: loc.coords.latitude,
+      longitude: loc.coords.longitude,
+      accuracy: typeof loc.coords.accuracy === 'number' ? loc.coords.accuracy : null,
+    });
+    setStatus('granted');
+  }, []);
+
   const startWatching = useCallback(async () => {
     if (subRef.current) return;
+    if (IS_WEB) {
+      // Web: talk to the browser directly (see
+      // src/location/webGeolocation.ts for why expo-location is not used on the web).
+      subRef.current = webWatchPosition(onFix, (kind) => {
+        if (!aliveRef.current) return;
+        if (kind === 'denied') { stop(); setStatus('blocked'); }
+        else if (kind === 'unsupported') setStatus('unavailable');
+        else if (kind === 'unavailable' && !hasFixRef.current) setStatus('unavailable');
+        // 'timeout': the browser keeps the watch running; just keep waiting.
+      });
+      return;
+    }
     try {
       const sub = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.Balanced, timeInterval: 3000, distanceInterval: 5 },
-        (loc) => {
-          if (!aliveRef.current) return;
-          setPoint({
-            latitude: loc.coords.latitude,
-            longitude: loc.coords.longitude,
-            accuracy: typeof loc.coords.accuracy === 'number' ? loc.coords.accuracy : null,
-          });
-          setStatus('granted');
-        },
+        onFix,
       );
       // The screen may have closed while the watcher was starting.
       if (!aliveRef.current) { try { sub.remove(); } catch {} return; }
@@ -59,11 +78,21 @@ export function useLivePosition() {
     } catch {
       if (aliveRef.current) setStatus('unavailable');
     }
-  }, []);
+  }, [onFix, stop]);
 
   /** Call only after the user has tapped something that asks for their location. */
   const request = useCallback(async () => {
     setStatus('asking');
+    if (IS_WEB) {
+      if (!webGeolocationSupported()) { setStatus('unavailable'); return; }
+      if ((await webPermissionState()) === 'denied') { setStatus('blocked'); return; }
+      // A tap is a retry: restart the watch so a fresh reading is asked for
+      // (and the browser shows its prompt again if it was dismissed).
+      stop();
+      hasFixRef.current = false;
+      await startWatching();
+      return;
+    }
     try {
       const enabled = await Location.hasServicesEnabledAsync().catch(() => true);
       if (!enabled) { setStatus('unavailable'); return; }
@@ -78,14 +107,23 @@ export function useLivePosition() {
       }
       if (!granted) { setStatus(canAskAgain ? 'denied' : 'blocked'); return; }
 
+      // A tap while a watch is already running is a retry: restart it so a
+      // fresh reading arrives and the status leaves 'asking'. (Without this
+      // the old watch was kept, no new reading came, and after 10 s the
+      // screen said "Could not get your location".)
+      stop();
       await startWatching();
     } catch {
       setStatus('unavailable');
     }
-  }, [startWatching]);
+  }, [startWatching, stop]);
 
   /** Start silently if permission was already granted earlier — no prompt. */
   const resumeIfAlreadyGranted = useCallback(async () => {
+    if (IS_WEB) {
+      if ((await webPermissionState()) === 'granted') await startWatching();
+      return;
+    }
     try {
       const current = await Location.getForegroundPermissionsAsync();
       if (current.granted) await startWatching();
