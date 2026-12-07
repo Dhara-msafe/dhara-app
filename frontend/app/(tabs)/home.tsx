@@ -1,3 +1,4 @@
+import { LightModeButton } from '@/src/ui/LightModeButton';
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -203,6 +204,8 @@ export default function Home() {
           <View style={styles.heroTop}>
             <Text style={styles.eyebrow} numberOfLines={1}>{place}</Text>
             <View style={styles.headerActions}>
+              {/* Owner, 6 Dec: Light mode for low-memory phones. Icon only on narrow screens. */}
+              <LightModeButton compact={width < 380} />
               {/* 22 Nov (Vivek): language pill first, then the bell. */}
               <Pressable style={(state) => [styles.langPill, focusRingStyle(state)]} onPress={() => router.push('/language')} accessibilityRole="button" accessibilityLabel={`Change language, currently ${language.native}`} testID="home-language-pill">
                 <Ionicons name="globe-outline" size={14} color={c.navy} />
