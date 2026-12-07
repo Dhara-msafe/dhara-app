@@ -10,6 +10,7 @@ import { useHeaderSosPresent } from '@/src/ui/headerSos';
 import { useLightStatusBar, DharaMark } from '@/src/ui/kit';
 import { useSizeClass } from '@/src/ui/useSizeClass';
 import { VoiceSheet, driveVoiceLevel } from '@/src/chat/VoiceSheet';
+import { TypingDots } from '@/src/chat/TypingDots';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -2035,15 +2036,48 @@ export default function ChatScreen() {
     if (t) send(t);
   }, [transcriptPreview, send]);
 
+  // Edit (owner, 8 Dec): put the heard words in the typing box and open the
+  // keyboard there. The pop-up must be gone before focusing, or its focus
+  // trap pulls focus back; on the web the close is flushed so focus still
+  // happens inside the tap (iPhone only raises the keyboard for that).
   const editTranscriptInComposer = useCallback(() => {
-    // Push transcript into the text input so the user can edit before sending
-    setInput(transcriptPreview);
-    setShowTranscriptModal(false);
-    setTranscriptPreview('');
-    setTranscriptMismatch(null);
-    setTranscriptNeedsExtraCare(false);
+    const close = () => {
+      setInput(transcriptPreview);
+      setShowTranscriptModal(false);
+      setTranscriptPreview('');
+      setTranscriptMismatch(null);
+      setTranscriptNeedsExtraCare(false);
+    };
+    if (Platform.OS === 'web') {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('react-dom').flushSync(close);
+      } catch { close(); }
+    } else {
+      close();
+    }
     voiceSMRef.current?.tryTo('IDLE');
+    const text = transcriptPreview;
+    const focusInput = () => {
+      const el = inputRef.current;
+      el?.focus?.();
+      // Put the cursor at the end of the words.
+      try { el?.setSelectionRange?.(text.length, text.length); } catch {}
+      try { el?.setNativeProps?.({ selection: { start: text.length, end: text.length } }); } catch {}
+    };
+    focusInput();
+    setTimeout(focusInput, Platform.OS === 'web' ? 60 : 350);
   }, [transcriptPreview]);
+
+  /** Re-record (owner, 8 Dec): close "We heard" and go straight back to the
+   * listening screen, recording again hands-free, like the Home mic entry. */
+  const reRecordTranscript = useCallback(() => {
+    cancelTranscript();
+    if (!token) return;
+    onMicPressIn();
+    lockedRef.current = true;
+    setLocked(true);
+  }, [cancelTranscript, token, onMicPressIn]);
 
   const cycleSpeechRate = useCallback(() => {
     // 1.0 → 1.5 → 2.0 → 1.0
@@ -2454,17 +2488,20 @@ export default function ChatScreen() {
                     </View>
                   )}
                 </View>
+                {streaming && m.role === 'assistant' && !m.content ? (
+                  <TypingDots />
+                ) : (
                 <Text
                   style={[
                     styles.msgText,
                     m.role === 'user' ? styles.userText : styles.aiText,
                   ]}
                 >
-                  {(m.role === 'assistant' && !streaming && m.citations && m.citations.length > 0
+                  {m.role === 'assistant' && !streaming && m.citations && m.citations.length > 0
                     ? splitVerdict(m.content).verdict
-                    : m.content) ||
-                    (streaming && m.role === 'assistant' ? '…' : '')}
+                    : m.content}
                 </Text>
+                )}
                 {(() => {
                   // Summary-first disclosure. Only legal answers (assistant reply
                   // with verified citations, once streaming has finished) get the
@@ -2721,7 +2758,11 @@ export default function ChatScreen() {
               </View>
             ))
           )}
-          {streaming && <ActivityIndicator style={{ marginTop: 12 }} color={theme.colors.brand} />}
+          {/* One loading sign only: the dots inside the answer bubble. The
+              spinner shows only if no answer bubble exists yet. */}
+          {streaming && messages[messages.length - 1]?.role !== 'assistant' && (
+            <ActivityIndicator style={{ marginTop: 12 }} color={theme.colors.brand} />
+          )}
         </ScrollView>
 
         {/* Guest Mode: 1-question-left warning (non-blocking, input stays usable) */}
@@ -2995,7 +3036,9 @@ export default function ChatScreen() {
       <Modal
         visible={showTranscriptModal}
         transparent
-        animationType="fade"
+        // Web: no fade, so the pop-up and its focus trap are gone at once and
+        // Edit can put the cursor (and the phone keyboard) in the typing box.
+        animationType={Platform.OS === 'web' ? 'none' : 'fade'}
         onRequestClose={cancelTranscript}
       >
         <View style={styles.pwOverlay}>
@@ -3054,11 +3097,11 @@ export default function ChatScreen() {
               <Pressable
                 testID="transcript-cancel-btn"
                 style={(s) => [styles.tcSecondaryBtn, focusRingStyle(s)]}
-                onPress={cancelTranscript}
+                onPress={reRecordTranscript}
                 accessibilityRole="button"
                 accessibilityLabel="Re-record your voice message"
               >
-                <Ionicons name="mic-off" size={14} color={theme.colors.brand} />
+                <Ionicons name="mic" size={14} color={theme.colors.brand} />
                 <Text style={styles.tcSecondaryText}>Re-record</Text>
               </Pressable>
             </View>
