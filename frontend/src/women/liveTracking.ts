@@ -11,7 +11,8 @@
  * Used by the traveller's active journey screen and the trusted person's
  * guardian page. No network, no Google calls.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import { haversineMeters } from '@/src/utils/mapValidation';
 
 export type EtaRoute = { durationSeconds: number; fromLat: number; fromLng: number };
@@ -57,11 +58,16 @@ const GLIDE_STEP_MS = 50;
  */
 export function useSmoothPosition(lat: number | null, lng: number | null): { lat: number | null; lng: number | null } {
   const [pos, setPos] = useState<{ lat: number | null; lng: number | null }>({ lat, lng });
+  // Phone apps: the native map already glides its marker (Android
+  // animateMarkerToCoordinate in ActiveJourneyMap). Feeding it 20 steps a
+  // second would start 20 native animations a second, so pass the reading
+  // straight through there. The glide below is for the web map only.
+  const glide = Platform.OS === 'web';
   const shownRef = useRef(pos);
   shownRef.current = pos;
 
   useEffect(() => {
-    if (lat == null || lng == null) { setPos({ lat, lng }); return; }
+    if (!glide || lat == null || lng == null) { setPos({ lat, lng }); return; }
     const from = shownRef.current;
     if (from.lat == null || from.lng == null
       || haversineMeters(from.lat, from.lng, lat, lng) > 2000) {
@@ -77,7 +83,83 @@ export function useSmoothPosition(lat: number | null, lng: number | null): { lat
       if (t >= 1) clearInterval(timer);
     }, GLIDE_STEP_MS);
     return () => clearInterval(timer);
-  }, [lat, lng]);
+  }, [lat, lng, glide]);
 
-  return pos;
+  return glide ? pos : { lat, lng };
+}
+
+
+// ── Arrival time from her real pace (7 Dec 2026, owner's pick "option 1") ──
+// The route service's time is only right if she moves at the pace it
+// expected. So the app also watches how fast she is really closing in on the
+// destination over the last few minutes, and blends the two. Stuck at a
+// signal: the time goes up. Moving faster than planned: it goes down.
+// No extra Google requests: it uses only her own positions.
+
+export type PaceSample = { t: number; d: number };   // time (ms), metres left (straight line)
+
+export const PACE_WINDOW_MS = 4 * 60 * 1000;   // look back this far
+export const PACE_MIN_SPAN_MS = 90 * 1000;     // need this much history first
+
+/**
+ * Seconds to arrival, adjusted for her real pace.
+ *  planEta      the route-based estimate (etaSecondsNow), seconds
+ *  plannedSpeed metres-per-second toward the destination the route assumed
+ *               (straight-line start distance / route duration)
+ *  samples      recent {t, d} readings, oldest first, last one = now
+ * Returns planEta until there is enough history. Kept between 0.5x and 3x
+ * the plan so one odd reading can never show something absurd.
+ */
+export function etaWithPace(planEta: number, plannedSpeed: number, samples: PaceSample[]): number {
+  if (!Number.isFinite(planEta) || planEta <= 0 || samples.length < 2) return planEta;
+  if (!Number.isFinite(plannedSpeed) || plannedSpeed <= 0) return planEta;
+  const last = samples[samples.length - 1];
+  const first = samples.find(s => last.t - s.t <= PACE_WINDOW_MS) ?? samples[0];
+  const span = last.t - first.t;
+  if (span < PACE_MIN_SPAN_MS) return planEta;
+  const observed = Math.max(0, (first.d - last.d) / (span / 1000));   // m/s closing in
+  // Half her real pace, half the plan: steady, but it reacts to a long stop.
+  const blended = Math.max(0.25 * plannedSpeed, 0.5 * plannedSpeed + 0.5 * observed);
+  const paced = last.d / blended;
+  return Math.round(Math.min(3 * planEta, Math.max(0.5 * planEta, paced)));
+}
+
+/**
+ * React hook: arrival seconds for the current position, using the route's
+ * estimate and her real pace. `route` is the last route fetched (time, and
+ * where she stood then). Returns null when there is nothing to estimate.
+ */
+export function useLiveEta(
+  route: EtaRoute | null,
+  lat: number | null, lng: number | null,
+  destLat: number | null, destLng: number | null,
+): number | null {
+  const samples = useRef<PaceSample[]>([]);
+  // A phone standing still sends no new position, so re-check every 15 s:
+  // that is how a long stop makes the time go up.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!route) return;
+    const id = setInterval(() => setTick(n => n + 1), 15_000);
+    return () => clearInterval(id);
+  }, [route]);
+  const routeKey = route ? `${route.durationSeconds}|${route.fromLat}|${route.fromLng}` : '';
+  const lastKey = useRef(routeKey);
+  return useMemo(() => {
+    if (!route || lat == null || lng == null || destLat == null || destLng == null) return null;
+    if (![lat, lng, destLat, destLng].every(Number.isFinite)) return null;
+    if (lastKey.current !== routeKey) { samples.current = []; lastKey.current = routeKey; }
+    const now = Date.now();
+    const d = haversineMeters(lat, lng, destLat, destLng);
+    const list = samples.current;
+    if (!list.length || now - list[list.length - 1].t >= 5000) list.push({ t: now, d });
+    while (list.length && now - list[0].t > PACE_WINDOW_MS + 60_000) list.shift();
+    const plan = etaSecondsNow(route, lat, lng, destLat, destLng);
+    if (plan == null) return null;
+    const startD = Number.isFinite(route.fromLat) && Number.isFinite(route.fromLng)
+      ? haversineMeters(route.fromLat, route.fromLng, destLat, destLng) : d;
+    const plannedSpeed = route.durationSeconds > 0 ? startD / route.durationSeconds : 0;
+    return etaWithPace(plan, plannedSpeed, list);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeKey, lat, lng, destLat, destLng, tick]);
 }

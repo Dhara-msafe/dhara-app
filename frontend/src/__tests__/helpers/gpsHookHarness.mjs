@@ -98,6 +98,11 @@ export function makeHarness({ os, fetchImpl }) {
     '@/src/location/webGeolocation': WebGeo,
     '@/src/auth': { useAuth: () => ({ token: 't', user: { id: 'u1' } }) },   // new user object each render, like a real context can give
     '@/src/apiBase': { API_BASE: 'http://test.invalid' },
+    '@/src/utils/mapValidation': { haversineMeters: (a1, o1, a2, o2) => {
+      const R = 6371000, r = (d) => d * Math.PI / 180;
+      const h = Math.sin(r(a2 - a1) / 2) ** 2 + Math.cos(r(a1)) * Math.cos(r(a2)) * Math.sin(r(o2 - o1) / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    } },
     '@/src/safety/locationCache': { cacheLocation: async () => {} },
     '@/src/safety/locationUploadBody': loadPure(bodyJs, FakeDate),
   };

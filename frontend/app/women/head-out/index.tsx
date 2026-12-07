@@ -44,7 +44,7 @@ import { openExternal } from '@/src/outbound';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { formatTravelTime, formatTravelTimeSpoken } from '@/src/women/formatTravelTime';
-import { etaSecondsNow, thinPolyline, useSmoothPosition } from '@/src/women/liveTracking';
+import { thinPolyline, useLiveEta, useSmoothPosition } from '@/src/women/liveTracking';
 import { ALERTS_PUSH_ONLY } from '@/src/outbound';
 const c = theme.colors;
 const GUARDIAN_SHARE_ENABLED   = process.env.EXPO_PUBLIC_GUARDIAN_SHARE === 'true';
@@ -1029,13 +1029,18 @@ export default function HeadOut() {
 
   // Arrival time between route checks: the route's time, scaled by how much
   // of the straight-line distance is left since the route was fetched.
-  const etaNowSeconds = useMemo(() => {
-    if (!routeInfo || !hasDestCoord || !isValidCoord(gps.latitude, gps.longitude)) return null;
-    return etaSecondsNow(
-      { durationSeconds: routeInfo.durationSeconds, fromLat: routeInfo.fromLat, fromLng: routeInfo.fromLng },
-      gps.latitude!, gps.longitude!, session!.latitude!, session!.longitude!,
-    );
-  }, [routeInfo, gps.latitude, gps.longitude, hasDestCoord, session]);
+  // 7 Dec 2026: also follows her real pace (useLiveEta), so a long stop
+  // pushes the time up and moving faster brings it down. No Google calls.
+  const etaRoute = useMemo(
+    () => (routeInfo ? { durationSeconds: routeInfo.durationSeconds, fromLat: routeInfo.fromLat, fromLng: routeInfo.fromLng } : null),
+    [routeInfo],
+  );
+  const gpsOk = isValidCoord(gps.latitude, gps.longitude);
+  const etaNowSeconds = useLiveEta(
+    hasDestCoord ? etaRoute : null,
+    gpsOk ? gps.latitude : null, gpsOk ? gps.longitude : null,
+    hasDestCoord ? session!.latitude! : null, hasDestCoord ? session!.longitude! : null,
+  );
 
   useEffect(() => {
     if (distanceToDestination == null) return;
@@ -1841,7 +1846,7 @@ export default function HeadOut() {
                       <View style={{ flex: 1 }}>
                         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.gpsRationaleTitle}>Share your location with your guardian?</Text>
                         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.gpsRationaleBody}>
-                          DHARA will share your approximate area with your Trusted Circle while this journey is active. Location stops when you mark yourself safe.
+                          DHARA shares your live location with your Trusted Circle during this journey. Sharing stops when you mark yourself safe.
                         </Text>
                         <Pressable
                           testID="gps-allow-btn"

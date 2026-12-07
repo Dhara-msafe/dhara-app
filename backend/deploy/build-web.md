@@ -34,8 +34,9 @@ Since 7 Dec 2026 the owner's rule is that alerts reach the trusted circle only
 as app push notifications. Build the preview with
 `EXPO_PUBLIC_OUTBOUND_PROFILE=push_only` instead: the strip stays hidden and
 Head Out no longer offers its SMS buttons ("Notify your guardian", "Text my
-emergency contacts", Women's Shield "Guardian Journey"). The Android test
-build uses the `push_only_apk` profile in `frontend/eas.json`.
+emergency contacts", Women's Shield "Guardian Journey"). The Android
+`production` and `production_apk` profiles in `frontend/eas.json` are
+push-only too (SOS still dials 112 in those live builds).
 
 ## Keys served at runtime (nothing baked in)
 

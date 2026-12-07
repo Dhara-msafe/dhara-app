@@ -154,12 +154,22 @@ test('A02 does not decide real sending for closed_testing (owner decision X23)',
   }
 });
 
-test('production sends for real and says so deliberately', () => {
+// Owner decision (7 Dec 2026): alerts reach the trusted circle ONLY as app
+// push notifications for now (WhatsApp later). Production is live, but the
+// push_only profile keeps SMS and sharing off; SOS still dials 112.
+test('production is live, push-only for alerts, and says so deliberately', () => {
   const e = profiles.production.env;
   assert.equal(e.EXPO_PUBLIC_OUTBOUND_MODE, 'live');
-  assert.equal(e.EXPO_PUBLIC_OUTBOUND_PROFILE, 'production');
-  assert.equal(e.EXPO_PUBLIC_ALERT_SIMULATION_MODE, 'false');
+  assert.equal(e.EXPO_PUBLIC_OUTBOUND_PROFILE, 'push_only');
+  assert.equal(e.EXPO_PUBLIC_ALERT_SIMULATION_MODE, 'true');
   assert.equal(e.EXPO_PUBLIC_RELEASE_TARGET, 'production');
+});
+
+test('production_apk is the production build as an installable file', () => {
+  const p = profiles.production_apk;
+  assert.equal(p.extends, 'production');
+  assert.equal(p.environment, 'production');
+  assert.equal(p.android.buildType, 'apk');
 });
 
 function loadConfig(extra) {

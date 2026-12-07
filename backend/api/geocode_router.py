@@ -103,3 +103,69 @@ async def geocode_search(
 
     _cache[key] = (now, suggestions)
     return {"suggestions": suggestions}
+
+
+# ── Reverse geocode (7 Dec 2026): area name for the web tracking line ────────
+# Phones name the area on the device (expo-location). A browser has no such
+# service, so the web app asks here instead. Free OSM Nominatim, same
+# fair-use pacing as search above. Results are cached on a ~110 m grid, and
+# the web app only asks after she has moved a few hundred metres, so a whole
+# journey costs a handful of requests. Signed-in users only.
+
+NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
+_REVERSE_CACHE_TTL_SECONDS = 6 * 3600
+_reverse_cache: dict[str, tuple[float, str]] = {}
+
+_AREA_KEYS = ("neighbourhood", "suburb", "quarter", "city_district", "village", "hamlet", "town")
+_CITY_KEYS = ("city", "town", "municipality", "county", "state_district")
+
+
+def area_label(address: dict) -> str:
+    """'Gachibowli, Hyderabad' style label from a Nominatim address block."""
+    area = next((address[k] for k in _AREA_KEYS if address.get(k)), "")
+    city = next((address[k] for k in _CITY_KEYS if address.get(k)), "")
+    if area and city and area != city:
+        return f"{area}, {city}"
+    return area or city or ""
+
+
+from dependencies import current_user  # noqa: E402
+from fastapi import Depends  # noqa: E402
+
+
+@router.get("/geocode/reverse", response_model=dict)
+async def geocode_reverse(
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+    user: dict = Depends(current_user),
+):
+    """Area name for a position, e.g. {"area": "Gachibowli, Hyderabad"}.
+    An empty string when none is known; never an error for the caller to show."""
+    global _last_request_time
+    key = f"{round(lat, 3)}|{round(lng, 3)}"
+    now = time.monotonic()
+    cached = _reverse_cache.get(key)
+    if cached and (now - cached[0]) < _REVERSE_CACHE_TTL_SECONDS:
+        return {"area": cached[1]}
+
+    async with _pacing_lock:
+        wait = _MIN_INTERVAL_SECONDS - (time.monotonic() - _last_request_time)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        try:
+            async with httpx.AsyncClient(timeout=6.0) as client:
+                resp = await client.get(
+                    NOMINATIM_REVERSE_URL,
+                    params={"lat": round(lat, 3), "lon": round(lng, 3), "format": "jsonv2",
+                            "zoom": 16, "addressdetails": 1},
+                    headers={"User-Agent": USER_AGENT, "Accept-Language": "en"},
+                )
+            _last_request_time = time.monotonic()
+            resp.raise_for_status()
+            label = area_label((resp.json() or {}).get("address") or {})
+        except Exception as e:
+            logger.warning("geocode_reverse upstream error: %s", type(e).__name__)
+            return {"area": ""}
+
+    _reverse_cache[key] = (now, label)
+    return {"area": label}
