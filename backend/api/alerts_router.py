@@ -180,6 +180,26 @@ def _public_alert(a: dict, link: Optional[dict] = None, journey: Optional[dict] 
 _ALWAYS_PUSH_TYPES = frozenset({"missed_checkin", "help_requested"})
 
 
+_alert_key_index_ready = False
+
+
+async def _ensure_alert_key_index() -> None:
+    """One alert per idempotency key, enforced by the database (7 Dec 2026).
+    Alerts without a key are not affected. Never blocks an alert."""
+    global _alert_key_index_ready
+    if _alert_key_index_ready:
+        return
+    try:
+        await db.safety_alerts.create_index(
+            "idempotency_key", unique=True, name="safety_alerts_idem_key",
+            partialFilterExpression={"idempotency_key": {"$type": "string"}},
+        )
+        _alert_key_index_ready = True
+    except Exception as e:
+        logger.warning("[alerts] idempotency index not created: %s", type(e).__name__)
+        _alert_key_index_ready = True   # do not retry on every alert
+
+
 def _should_push(type_: str, link: dict) -> bool:
     """True when this alert should also be pushed to the recipient's phone.
     A muted link only silences routine updates, never _ALWAYS_PUSH_TYPES."""
@@ -204,6 +224,7 @@ async def create_alert_and_notify(
     if idempotency_key:
         existing = await db.safety_alerts.find_one({"idempotency_key": idempotency_key})
         if existing:
+            existing["deduplicated"] = True
             return existing
 
     now = datetime.now(timezone.utc).isoformat()
@@ -222,7 +243,18 @@ async def create_alert_and_notify(
         "read_at": None,
         "acknowledged_at": None,
     }
-    await db.safety_alerts.insert_one(doc)
+    await _ensure_alert_key_index()
+    try:
+        await db.safety_alerts.insert_one(doc)
+    except Exception as e:
+        # Two triggers raced (e.g. the phone's report and the server's own
+        # deadline check at the same second): the unique key let only one in.
+        if idempotency_key and "duplicate key" in str(e).lower():
+            existing = await db.safety_alerts.find_one({"idempotency_key": idempotency_key})
+            if existing:
+                existing["deduplicated"] = True
+                return existing
+        raise
 
     if _should_push(type_, link):
         try:

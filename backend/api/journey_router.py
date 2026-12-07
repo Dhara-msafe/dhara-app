@@ -288,6 +288,24 @@ def _local_clock(iso: Optional[str]) -> str:
         return "the time she set"
 
 
+HELP_DEDUPE_WINDOW_S = 120
+
+
+def missed_checkin_episode(rec: dict) -> Optional[str]:
+    """Identifies one missed check-in: the deadline that was missed."""
+    return rec.get("expected_checkin_at") or None
+
+
+async def _claim_once(key: str) -> bool:
+    """True the first time `key` is seen (7-day memory, shared with push)."""
+    try:
+        from push import _claim_idempotency, _ensure_indexes  # noqa: PLC0415
+        await _ensure_indexes(db)
+        return await _claim_idempotency(db, key)
+    except Exception:
+        return True   # never lose a safety message over a bookkeeping hiccup
+
+
 async def _notify_linked_recipients(
     user: dict, rec: dict, type_: str, extra_payload: Optional[dict] = None,
     idempotency_suffix: Optional[str] = None,
@@ -356,6 +374,12 @@ async def _notify_linked_recipients(
             # A45: the same news by email, for a trusted person with no app.
             # Independent of `doc`: an alert record is for the app's own
             # Alerts screen, which an email guardian will never open.
+            # Push-only (7 Dec 2026): sent at most once per alert key, so a
+            # retry or a second trigger never emails the same news twice.
+            if doc and doc.get("deduplicated"):
+                continue
+            if idempotency_key and not await _claim_once(f"email:{idempotency_key}"):
+                continue
             await _email_linked_recipient(
                 link, rec, user.get("name") or "A DHARA user", type_,
             )
@@ -716,7 +740,14 @@ async def report_missed_checkin(
             "skipped_reason": "auto_notify_off",
             "alerted_link_ids": [], "selected": selected,
         }
-    alerted = await _notify_linked_recipients(user, rec, "missed_checkin")
+    # Push-only (7 Dec 2026): one missed check-in alert per DEADLINE. The
+    # phone's report, "Raise alert now" and the server's own deadline check
+    # all share this key, so they never alert twice for the same deadline,
+    # while a later deadline (after "Extend time") still gets its own alert.
+    alerted = await _notify_linked_recipients(
+        user, rec, "missed_checkin",
+        idempotency_suffix=missed_checkin_episode(rec),
+    )
     # A12: her circle was alerted, so this journey is kept for
     # INCIDENT_RETENTION_DAYS instead of the ordinary window, and counted.
     await mark_journey_incident(token)
@@ -764,7 +795,24 @@ async def report_help_requested(token: str, user: dict = Depends(current_user)):
         raise HTTPException(404, "Journey not found")
     if rec["user_id"] != user["id"]:
         raise HTTPException(403, "Not your journey")
-    await _notify_linked_recipients(user, rec, "help_requested")
+    # Push-only (7 Dec 2026): a double tap, or a retry of the same press,
+    # must not alert her circle twice. The first press claims a short window
+    # atomically; presses inside it reuse the same alert. A press after the
+    # window is a new request for help and alerts again.
+    now = datetime.now(timezone.utc)
+    window_start = (now - timedelta(seconds=HELP_DEDUPE_WINDOW_S)).isoformat()
+    claim = await db.safety_journeys.update_one(
+        {"token": token, "$or": [
+            {"help_alert_at": None},
+            {"help_alert_at": {"$lt": window_start}},
+        ]},
+        {"$set": {"help_alert_at": now.isoformat()}},
+    )
+    if claim.modified_count == 0:
+        return {"ok": True, "deduplicated": True}
+    await _notify_linked_recipients(
+        user, rec, "help_requested", idempotency_suffix=now.isoformat(),
+    )
     return {"ok": True}
 
 

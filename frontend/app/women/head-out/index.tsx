@@ -45,6 +45,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { formatTravelTime, formatTravelTimeSpoken } from '@/src/women/formatTravelTime';
 import { etaSecondsNow, thinPolyline, useSmoothPosition } from '@/src/women/liveTracking';
+import { ALERTS_PUSH_ONLY } from '@/src/outbound';
 const c = theme.colors;
 const GUARDIAN_SHARE_ENABLED   = process.env.EXPO_PUBLIC_GUARDIAN_SHARE === 'true';
 // GO1B: Live GPS tracking — default OFF; guardian status page shows last known area
@@ -1545,6 +1546,8 @@ export default function HeadOut() {
                   "Trusted Circle" shown above. Kept visually secondary
                   (outline, not solid) and clearly separated so it doesn't
                   read as a duplicate of the automated flow above it. */}
+{!ALERTS_PUSH_ONLY && (
+              <>
               <View style={styles.smsDivider}>
                 <View style={styles.smsDividerLine} />
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.smsDividerTxt}>or text someone directly</Text>
@@ -1560,6 +1563,8 @@ export default function HeadOut() {
                 <Ionicons name="chatbubble-outline" size={18} color={c.emergencyRed} />
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={[styles.buttonText, { color: c.emergencyRed }]}>Text my emergency contacts</Text>
               </Pressable>
+              </>
+              )}
             </View>
       ) : journeyPhase === 'arrived' ? (
             <View style={styles.activeCard} testID="headout-arrived-card">
@@ -1792,7 +1797,18 @@ export default function HeadOut() {
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} testID="headout-timer" style={styles.timerDisplay} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{formatCountdown(secsLeft)}</Text>
               </View>
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note}>{'Tap "I\'m safe" when you reach. DHARA will help you alert your circle if this timer runs out.'}</Text>
-              {GUARDIAN_SHARE_ENABLED && hasCircleRecipients && (
+              {ALERTS_PUSH_ONLY && hasCircleRecipients && (
+                // Push-only: her circle already got an app notification when
+                // the journey started, and gets one for a missed check-in or
+                // a help request. No SMS screen, so nothing is sent twice.
+                <View style={styles.pushOnlyNote} testID="headout-push-only-note">
+                  <Ionicons name="notifications-outline" size={16} color={c.navy} />
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.pushOnlyNoteTxt}>
+                    Your trusted circle gets a DHARA app notification if you miss your check-in or ask for help.
+                  </Text>
+                </View>
+              )}
+              {GUARDIAN_SHARE_ENABLED && hasCircleRecipients && !ALERTS_PUSH_ONLY && (
                 <Pressable
                   testID="headout-notify-guardian"
                   style={(s) => [styles.button, styles.guardianBtn, focusRingStyle(s)]}
@@ -2140,6 +2156,8 @@ export default function HeadOut() {
 }
 
 const styles = StyleSheet.create({
+  pushOnlyNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: '#EEF3FB', borderRadius: 12, padding: 12, marginTop: 10 },
+  pushOnlyNoteTxt: { flex: 1, fontSize: 13, lineHeight: 18, color: c.navy },
   root: { flex: 1, backgroundColor: c.background },
   content: { padding: 16, gap: 16 },
   note: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 18 },

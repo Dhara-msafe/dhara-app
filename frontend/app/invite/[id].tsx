@@ -7,6 +7,7 @@ import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { getInvitation, respondInvitation, muteCircle, leaveCircle, InviteLink } from '@/src/trustedCircle/api';
+import { enablePushNotifications } from '@/src/push';
 
 const c = theme.colors;
 
@@ -20,7 +21,7 @@ const PERM_LABEL: Record<string, string> = {
 
 export default function InviteDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { token } = useAuth();
+  const { token, user } = useAuth() as any;
   const router = useRouter();
   const [link, setLink] = useState<InviteLink | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,7 +37,18 @@ export default function InviteDetail() {
   async function respond(action: 'accept' | 'decline') {
     if (!token || !id) return;
     setBusy(true);
-    try { await respondInvitation(token, id, action); await load(); } finally { setBusy(false); }
+    try {
+      await respondInvitation(token, id, action);
+      // Push-only alerts (7 Dec 2026): a trusted person only hears about a
+      // missed check-in or a help request through app notifications, so ask
+      // for notification permission right when they agree to be in a circle.
+      // Registers this phone with the server; harmless if already allowed.
+      if (action === 'accept') {
+        const uid: string = user?.id ?? '';
+        if (uid) void enablePushNotifications(token, uid).catch(() => {});
+      }
+      await load();
+    } finally { setBusy(false); }
   }
   async function onMuteToggle(v: boolean) {
     if (!token || !id) return;
