@@ -128,6 +128,11 @@ export default function GuardianScreen() {
 
   const [state, setState] = useState<ScreenState>({ phase: 'loading' });
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
+  // 7 Dec 2026: with a 5 s refresh, one dropped request on a phone network
+  // used to replace the whole page with an error and stop the refresh. A
+  // background refresh that fails for a passing reason now keeps the last
+  // known journey on screen and just says it is reconnecting.
+  const [reconnecting, setReconnecting] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Live map inputs (hooks must run on every render, so worked out here).
@@ -172,6 +177,7 @@ export default function GuardianScreen() {
         return;
       }
       if (!resp.ok) {
+        if (silent) { setReconnecting(true); return; }
         setState({ phase: 'error', code: 0, message: 'Could not load journey details. Please try again.' });
         return;
       }
@@ -192,7 +198,9 @@ export default function GuardianScreen() {
         });
       }
       setLastRefreshed(new Date());
+      setReconnecting(false);
     } catch {
+      if (silent) { setReconnecting(true); return; }
       setState({ phase: 'error', code: 0, message: 'Could not reach server. Please check your connection.' });
     }
   }, [authToken, token]);
@@ -446,7 +454,7 @@ export default function GuardianScreen() {
             {lastRefreshed && (
               <Text style={styles.refreshedTxt}>
                 Updated {lastRefreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
-                {' · '}live, updates every 5 s
+                {reconnecting ? ' · reconnecting… showing the last known position' : ' · live, updates every 5 s'}
               </Text>
             )}
 

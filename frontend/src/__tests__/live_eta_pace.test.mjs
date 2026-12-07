@@ -12,6 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 let src = readFileSync(join(here, '..', 'women', 'liveTracking.ts'), 'utf8');
 src = src
   .replace(/import \{[^}]*\} from 'react';/, 'const useEffect = () => {}, useMemo = (f) => f(), useRef = (v) => ({ current: v }), useState = (v) => [v, () => {}];')
+  .replace(/import \{ Platform \} from 'react-native';/, "const Platform = { OS: 'web' };")
   .replace(/import \{ haversineMeters \} from '@\/src\/utils\/mapValidation';/,
     'const haversineMeters = (a1, o1, a2, o2) => { const R = 6371000, r = (d) => d * Math.PI / 180; const h = Math.sin(r(a2 - a1) / 2) ** 2 + Math.cos(r(a1)) * Math.cos(r(a2)) * Math.sin(r(o2 - o1) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };');
 const dir = mkdtempSync(join(tmpdir(), 'eta-'));

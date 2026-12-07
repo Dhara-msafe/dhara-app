@@ -12,6 +12,7 @@
  * guardian page. No network, no Google calls.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import { haversineMeters } from '@/src/utils/mapValidation';
 
 export type EtaRoute = { durationSeconds: number; fromLat: number; fromLng: number };
@@ -57,11 +58,16 @@ const GLIDE_STEP_MS = 50;
  */
 export function useSmoothPosition(lat: number | null, lng: number | null): { lat: number | null; lng: number | null } {
   const [pos, setPos] = useState<{ lat: number | null; lng: number | null }>({ lat, lng });
+  // Phone apps: the native map already glides its marker (Android
+  // animateMarkerToCoordinate in ActiveJourneyMap). Feeding it 20 steps a
+  // second would start 20 native animations a second, so pass the reading
+  // straight through there. The glide below is for the web map only.
+  const glide = Platform.OS === 'web';
   const shownRef = useRef(pos);
   shownRef.current = pos;
 
   useEffect(() => {
-    if (lat == null || lng == null) { setPos({ lat, lng }); return; }
+    if (!glide || lat == null || lng == null) { setPos({ lat, lng }); return; }
     const from = shownRef.current;
     if (from.lat == null || from.lng == null
       || haversineMeters(from.lat, from.lng, lat, lng) > 2000) {
@@ -77,9 +83,9 @@ export function useSmoothPosition(lat: number | null, lng: number | null): { lat
       if (t >= 1) clearInterval(timer);
     }, GLIDE_STEP_MS);
     return () => clearInterval(timer);
-  }, [lat, lng]);
+  }, [lat, lng, glide]);
 
-  return pos;
+  return glide ? pos : { lat, lng };
 }
 
 
