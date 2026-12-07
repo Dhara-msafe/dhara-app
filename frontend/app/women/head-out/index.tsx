@@ -44,6 +44,7 @@ import { openExternal } from '@/src/outbound';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { formatTravelTime, formatTravelTimeSpoken } from '@/src/women/formatTravelTime';
+import { etaSecondsNow, thinPolyline, useSmoothPosition } from '@/src/women/liveTracking';
 const c = theme.colors;
 const GUARDIAN_SHARE_ENABLED   = process.env.EXPO_PUBLIC_GUARDIAN_SHARE === 'true';
 // GO1B: Live GPS tracking — default OFF; guardian status page shows last known area
@@ -65,10 +66,15 @@ const GO1C_LIVE_ROUTE_ENABLED = process.env.EXPO_PUBLIC_GO1C_LIVE_ROUTE === 'tru
 // allocated, all handlers are no-ops, and no JSX is rendered.
 const HEADOUT_DEMO_ENABLED = process.env.EXPO_PUBLIC_HEADOUT_DEMO === 'true';
 const DEFAULT_ARRIVAL_RADIUS_M = 200;
-// Re-fetch the route/ETA at most this often — a live safety map should stay
-// reasonably current, but re-querying Directions on every 30s GPS tick would
-// multiply a billed API's call volume for no real accuracy gain at this scale.
-const DIRECTIONS_REFRESH_MS = 2 * 60 * 1000;
+// Cost-saving route design (7 Dec 2026). The route + arrival time come from
+// Google's traffic-aware Routes service ($3 per 1,000 in India after 35,000
+// free a month). It used to be re-asked every 2 minutes (~21 requests per
+// 40-minute journey). Now it is asked once at the start, when the
+// destination changes, when she taps "I'm okay" after a deviation, and when
+// she is more than ROUTE_DEVIATION_METERS off the line on screen, at most
+// once per REROUTE_MIN_GAP_MS. Between route checks the arrival time counts
+// down on the phone (etaSecondsNow). See the Maps cost report, 7 Dec 2026.
+const REROUTE_MIN_GAP_MS = 3 * 60 * 1000;
 // "Outside the expected route" trigger: perpendicular distance from the route
 // line. Wide enough to absorb ordinary GPS drift and minor path choices
 // (crossing a street, the other side of a block) without false-alarming.
@@ -116,6 +122,9 @@ interface RouteInfo {
   durationSeconds: number;
   provider: string;
   fetchedAt: number;
+  /** Where she was when this route was fetched (scales the countdown). */
+  fromLat: number;
+  fromLng: number;
 }
 
 // Must match head-out/destination.tsx, radius.tsx and circle.tsx's own
@@ -826,7 +835,7 @@ export default function HeadOut() {
   }, [session, extending, authToken, journeyToken, handleExtendTime]);
 
   // "I'm okay" acknowledges the deviation AND re-plans from here — forcing a
-  // fresh Directions fetch (rather than waiting up to DIRECTIONS_REFRESH_MS)
+  // fresh Directions fetch (rather than waiting for the next re-route check)
   // so the reference route the next deviation check runs against reflects
   // where the traveller actually is now, not the path they already left.
   const handleOkayDeviated = useCallback(() => {
@@ -959,16 +968,23 @@ export default function HeadOut() {
 
   const hasDestCoord = isValidCoord(session?.latitude ?? null, session?.longitude ?? null);
 
-  // GO1C: fetch/refresh the route line + ETA. Runs once a live fix is
-  // available, then again whenever DIRECTIONS_REFRESH_MS has elapsed or the
-  // destination itself changed (routeInfo reset to null by handleSaveChangeDestination).
+  // GO1C: fetch the route line + ETA. Runs once a live fix is available,
+  // then only when the destination changed or "I'm okay" was tapped
+  // (routeInfo reset to null), or when she is off the line on screen and
+  // REROUTE_MIN_GAP_MS has passed since the last fetch (cost-saving design).
   useEffect(() => {
     if (!GO1C_LIVE_ROUTE_ENABLED || expired || !hasDestCoord || !isValidCoord(gps.latitude, gps.longitude)) return;
-    if (routeInfo && Date.now() - routeInfo.fetchedAt < DIRECTIONS_REFRESH_MS) return;
+    if (routeInfo) {
+      if (Date.now() - routeInfo.fetchedAt < REROUTE_MIN_GAP_MS) return;
+      const offShownRoute = routeInfo.polyline.length >= 2
+        && distanceToPolylineMeters(gps.latitude!, gps.longitude!, routeInfo.polyline) > ROUTE_DEVIATION_METERS;
+      if (!offShownRoute) return;
+    }
     let cancelled = false;
     if (!authToken) return; // N-02: directions now requires an authenticated session
+    const fromLat = gps.latitude!, fromLng = gps.longitude!;
     fetch(
-      `${API_BASE}/api/geo/directions?origin_lat=${gps.latitude}&origin_lng=${gps.longitude}` +
+      `${API_BASE}/api/geo/directions?origin_lat=${fromLat}&origin_lng=${fromLng}` +
       `&dest_lat=${session!.latitude}&dest_lng=${session!.longitude}`,
       { headers: { Authorization: `Bearer ${authToken}` } },
     )
@@ -978,12 +994,26 @@ export default function HeadOut() {
         setRouteInfo({
           polyline: data.polyline, distanceMeters: data.distance_meters,
           durationSeconds: data.duration_seconds, provider: data.provider,
-          fetchedAt: Date.now(),
+          fetchedAt: Date.now(), fromLat, fromLng,
         });
+        // Live tracking: save it on the journey so her trusted person's map
+        // draws the same line and arrival time without a second paid request.
+        if (journeyToken && Array.isArray(data.polyline) && data.polyline.length >= 2) {
+          fetch(`${API_BASE}/api/journey/status/${journeyToken}/route`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+            body: JSON.stringify({
+              points: thinPolyline(data.polyline, 1500),
+              distance_m: data.distance_meters ?? null,
+              duration_s: data.duration_seconds ?? null,
+              from_lat: fromLat, from_lng: fromLng,
+            }),
+          }).catch(() => {});   // non-fatal: her own map already has the route
+        }
       })
       .catch(() => {});   // non-fatal — map/ETA just stays on the previous (or no) route
     return () => { cancelled = true; };
-  }, [gps.latitude, gps.longitude, hasDestCoord, expired, routeInfo, session, authToken]);
+  }, [gps.latitude, gps.longitude, hasDestCoord, expired, routeInfo, session, authToken, journeyToken]);
 
   // GO1C: arrival-zone + route-deviation detection — pure client-side math on
   // data already being collected (no extra network calls beyond the
@@ -992,6 +1022,19 @@ export default function HeadOut() {
     if (!hasDestCoord || !isValidCoord(gps.latitude, gps.longitude)) return null;
     return haversineMeters(gps.latitude!, gps.longitude!, session!.latitude!, session!.longitude!);
   }, [gps.latitude, gps.longitude, hasDestCoord, session]);
+
+  // The map dot glides between readings instead of jumping.
+  const smoothPos = useSmoothPosition(gps.latitude, gps.longitude);
+
+  // Arrival time between route checks: the route's time, scaled by how much
+  // of the straight-line distance is left since the route was fetched.
+  const etaNowSeconds = useMemo(() => {
+    if (!routeInfo || !hasDestCoord || !isValidCoord(gps.latitude, gps.longitude)) return null;
+    return etaSecondsNow(
+      { durationSeconds: routeInfo.durationSeconds, fromLat: routeInfo.fromLat, fromLng: routeInfo.fromLng },
+      gps.latitude!, gps.longitude!, session!.latitude!, session!.longitude!,
+    );
+  }, [routeInfo, gps.latitude, gps.longitude, hasDestCoord, session]);
 
   useEffect(() => {
     if (distanceToDestination == null) return;
@@ -1523,7 +1566,7 @@ export default function HeadOut() {
               {hasDestCoord && (
                 <ActiveJourneyMap
                   testID="headout-arrived-map"
-                  currentLat={gps.latitude} currentLng={gps.longitude}
+                  currentLat={smoothPos.lat} currentLng={smoothPos.lng}
                   destLat={session.latitude!} destLng={session.longitude!}
                   radiusMeters={arrivalRadius} routePolyline={routeInfo?.polyline ?? null}
                 />
@@ -1572,7 +1615,7 @@ export default function HeadOut() {
               {hasDestCoord && (
                 <ActiveJourneyMap
                   testID="headout-deviated-map"
-                  currentLat={gps.latitude} currentLng={gps.longitude}
+                  currentLat={smoothPos.lat} currentLng={smoothPos.lng}
                   destLat={session.latitude!} destLng={session.longitude!}
                   radiusMeters={arrivalRadius} routePolyline={routeInfo?.polyline ?? null}
                 />
@@ -1684,7 +1727,7 @@ export default function HeadOut() {
               {GO1C_LIVE_ROUTE_ENABLED && hasDestCoord && (
                 <ActiveJourneyMap
                   testID="headout-active-map"
-                  currentLat={gps.latitude} currentLng={gps.longitude}
+                  currentLat={smoothPos.lat} currentLng={smoothPos.lng}
                   destLat={session.latitude!} destLng={session.longitude!}
                   radiusMeters={arrivalRadius} routePolyline={routeInfo?.polyline ?? null}
                 />
@@ -1695,14 +1738,14 @@ export default function HeadOut() {
                     <Ionicons name="time-outline" size={20} color={c.navy} />
                     <View>
                       <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.etaLbl}>Arriving in</Text>
-                      <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.etaVal} accessibilityLabel={`${routeInfo.provider === 'approximate' ? 'About ' : ''}${formatTravelTimeSpoken(routeInfo.durationSeconds)}`}>{routeInfo.provider === 'approximate' ? '~' : ''}{formatTravelTime(routeInfo.durationSeconds)}</Text>
+                      <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.etaVal} accessibilityLabel={`${routeInfo.provider === 'approximate' ? 'About ' : ''}${formatTravelTimeSpoken(etaNowSeconds ?? routeInfo.durationSeconds)}`}>{routeInfo.provider === 'approximate' ? '~' : ''}{formatTravelTime(etaNowSeconds ?? routeInfo.durationSeconds)}</Text>
                     </View>
                   </View>
                   <View style={styles.etaDivider} />
                   <View style={styles.etaCell}>
                     <View>
                       <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.etaLbl}>{routeInfo.provider === 'approximate' ? 'ETA (estimated)' : 'ETA'}</Text>
-                      <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.etaVal}>{new Date(Date.now() + routeInfo.durationSeconds * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
+                      <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.etaVal}>{new Date(Date.now() + (etaNowSeconds ?? routeInfo.durationSeconds) * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
                     </View>
                   </View>
                 </View>

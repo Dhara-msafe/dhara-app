@@ -21,12 +21,12 @@ import secrets
 import string
 from datetime import datetime, timezone, timedelta
 from enum import Enum
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import HTMLResponse
 from html import escape as html_escape
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 import logging
 logger = logging.getLogger("journey_router")
@@ -406,6 +406,35 @@ class LocationIn(BaseModel):
     source: Optional[str] = Field(default=None, max_length=20, pattern=r"^[a-z_]+$")
 
 
+# Live tracking (7 Dec 2026): the phone sends a position every 10 s while a
+# journey is active; anything arriving sooner than this after the last one is
+# answered "throttled" and held on the phone (A10).
+LOCATION_MIN_INTERVAL_S = 8
+# A route line is at most this many points; the app thins longer lines.
+ROUTE_MAX_POINTS = 1500
+
+
+class RouteIn(BaseModel):
+    """The route the traveller's phone fetched (GET /api/geo/directions),
+    saved on the journey so the trusted person's live map can draw the same
+    line and arrival time WITHOUT a second paid route request."""
+    points: List[List[float]] = Field(..., min_length=2, max_length=ROUTE_MAX_POINTS)
+    distance_m: Optional[float] = Field(default=None, ge=0, le=2_000_000)
+    duration_s: Optional[float] = Field(default=None, ge=0, le=7 * 86_400)
+    # How far the phone was from the destination when this route was fetched,
+    # in a straight line; the guardian page scales the arrival time by it.
+    from_lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    from_lng: Optional[float] = Field(default=None, ge=-180, le=180)
+
+    @field_validator("points")
+    @classmethod
+    def _valid_points(cls, v: List[List[float]]) -> List[List[float]]:
+        for p in v:
+            if len(p) != 2 or not (-90 <= p[0] <= 90) or not (-180 <= p[1] <= 180):
+                raise ValueError("each point must be [lat, lng]")
+        return v
+
+
 class ExtendIn(BaseModel):
     additional_mins: int = Field(..., ge=1, le=360)
 
@@ -745,7 +774,8 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
 
     Only lat/lng/accuracy are stored server-side; the human-readable area name
     is reverse-geocoded on the device (privacy-friendly — no third-party geocoding API).
-    Throttle: backend silently ignores updates received within 25 s of the last one.
+    Throttle: backend silently ignores updates received within
+    LOCATION_MIN_INTERVAL_S (8 s) of the last one.
     """
     rec = await db.safety_journeys.find_one({"token": token})
     if not rec:
@@ -762,13 +792,15 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
         return {"ok": True, "skipped": "not_a_device_fix"}
 
     now = datetime.now(timezone.utc)
-    # Server-side throttle — ignore if the last update ARRIVED < 25 s ago.
-    # (Measured on arrival time; records written before A07 only have updated_at.)
+    # Server-side throttle — ignore if the last update ARRIVED less than
+    # LOCATION_MIN_INTERVAL_S ago. (Measured on arrival time; records written
+    # before A07 only have updated_at.) 8 s since live tracking (7 Dec 2026):
+    # the phone sends every 10 s so the trusted person sees her move.
     last = rec.get("last_location")
     if last:
         try:
             last_ts = datetime.fromisoformat(last.get("received_at") or last["updated_at"])
-            if (now - last_ts).total_seconds() < 25:
+            if (now - last_ts).total_seconds() < LOCATION_MIN_INTERVAL_S:
                 return {"ok": True, "skipped": "throttled"}
         except Exception:
             pass
@@ -821,6 +853,32 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
         "captured_at": location_doc["captured_at"],
         "received_at": location_doc["received_at"],
     }
+
+
+@router.patch("/journey/status/{token}/route", status_code=200)
+async def save_route(token: str, body: RouteIn, user: dict = Depends(current_user)):
+    """Save the route the traveller's phone fetched, so the trusted person's
+    live map reuses it (no second paid route request per viewer).
+
+    Owner only; ignored once the journey is closed. Replaces any earlier route.
+    """
+    rec = await db.safety_journeys.find_one({"token": token})
+    if not rec:
+        raise HTTPException(404, "Journey not found")
+    if rec["user_id"] != user["id"]:
+        raise HTTPException(403, "Not your journey")
+    if _sharing_closed(rec):
+        return {"ok": True, "skipped": "journey already completed or sharing withdrawn"}
+    route_doc = {
+        "points":      [[round(p[0], 6), round(p[1], 6)] for p in body.points],
+        "distance_m":  body.distance_m,
+        "duration_s":  body.duration_s,
+        "from_lat":    body.from_lat,
+        "from_lng":    body.from_lng,
+        "computed_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.safety_journeys.update_one({"token": token}, {"$set": {"route": route_doc}})
+    return {"ok": True}
 
 
 @router.patch("/journey/status/{token}/extend", status_code=200)
@@ -1129,6 +1187,25 @@ async def get_guardian_view(token: str, user: dict = Depends(current_user)):
                     # when the stored time cannot be read.
                     "age_seconds": _age_seconds(last_loc.get("updated_at"), now),
                 }
+        # Live tracking (7 Dec 2026): the destination point, arrival area and
+        # the traveller's saved route, so the trusted person's live map can
+        # draw them. Same permission as the destination itself.
+        if rec.get("destination_lat") is not None and rec.get("destination_lng") is not None:
+            body["destination_point"] = {
+                "lat": rec["destination_lat"],
+                "lng": rec["destination_lng"],
+                "radius_m": rec.get("radius_meters"),
+            }
+        route = rec.get("route")
+        if route and route.get("points"):
+            body["route"] = {
+                "points":      route["points"],
+                "distance_m":  route.get("distance_m"),
+                "duration_s":  route.get("duration_s"),
+                "from_lat":    route.get("from_lat"),
+                "from_lng":    route.get("from_lng"),
+                "age_seconds": _age_seconds(route.get("computed_at"), now),
+            }
     return body
 
 

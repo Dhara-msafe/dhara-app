@@ -24,10 +24,14 @@ import { API_BASE } from '@/src/apiBase';
 
 import { openExternal } from '@/src/outbound';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
+import { ActiveJourneyMap } from '@/src/women/ActiveJourneyMap';
+import { etaSecondsNow, useSmoothPosition } from '@/src/women/liveTracking';
 const c = theme.colors;
 
-// Auto-refresh interval for active journeys (30 s)
-const REFRESH_MS = 30_000;
+// Auto-refresh interval for active journeys. 5 s so the dot on the map moves
+// like a ride-hailing app (7 Dec 2026, was 30 s). The traveller uploads about
+// every 10 s; the server throttles at 8 s.
+const REFRESH_MS = 5_000;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -50,6 +54,16 @@ type GuardianData =
       destination?: string;       // present only when temp_location permission granted
       area?: string;              // last-known area name; present at HISTORICAL_WITH_APPROVED_CORRESPONDENCE
       last_location?: LiveLocation; // coordinates; present when GPS data available + temp_location=true
+      /** 7 Dec 2026: destination pin + saved route line (temp_location only). */
+      destination_point?: { lat: number; lng: number; radius_m?: number };
+      route?: {
+        points: [number, number][];
+        distance_m?: number;
+        duration_s?: number;
+        from_lat?: number;
+        from_lng?: number;
+        age_seconds?: number;
+      } | null;
       started_at: string;
       expected_checkin_at: string;
       status: 'in_progress';
@@ -93,6 +107,14 @@ function _ageMinutes(loc?: LiveLocation): number | null {
   });
 }
 
+function _etaText(seconds: number | null): string | null {
+  if (seconds == null) return null;
+  if (seconds < 60) return 'under 1 min';
+  const mins = Math.round(seconds / 60);
+  if (mins < 60) return `${mins} min`;
+  return `${Math.floor(mins / 60)} h ${mins % 60} min`;
+}
+
 function _mapsUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps?q=${lat},${lng}`;
 }
@@ -108,6 +130,19 @@ export default function GuardianScreen() {
   const [state, setState] = useState<ScreenState>({ phase: 'loading' });
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Live map inputs (hooks must run on every render, so worked out here).
+  const activeData = state.phase === 'data' && state.data.kind === 'active' ? state.data : null;
+  const live = activeData?.last_location ?? null;
+  const smooth = useSmoothPosition(live?.lat ?? null, live?.lng ?? null);
+  const destPt = activeData?.destination_point ?? null;
+  const routeInfo = activeData?.route ?? null;
+  const etaSeconds = live && destPt && routeInfo?.duration_s != null
+    ? etaSecondsNow(
+        { durationSeconds: routeInfo.duration_s, fromLat: routeInfo.from_lat ?? NaN, fromLng: routeInfo.from_lng ?? NaN },
+        live.lat, live.lng, destPt.lat, destPt.lng,
+      )
+    : null;
 
   const fetchJourney = useCallback(async (silent = false) => {
     if (!authToken) {
@@ -326,6 +361,27 @@ export default function GuardianScreen() {
                     })()}
                   </View>
 
+                  {destPt && (
+                    <View style={styles.liveMapWrap} testID="guardian-live-map">
+                      <ActiveJourneyMap
+                        currentLat={smooth.lat}
+                        currentLng={smooth.lng}
+                        destLat={destPt.lat}
+                        destLng={destPt.lng}
+                        radiusMeters={destPt.radius_m ?? 200}
+                        routePolyline={routeInfo?.points ?? null}
+                        mapHeight={280}
+                        testID="guardian-active-map"
+                      />
+                    </View>
+                  )}
+
+                  {_etaText(etaSeconds) && (
+                    <Text style={styles.etaTxt} testID="guardian-eta">
+                      Arriving in about {_etaText(etaSeconds)}
+                    </Text>
+                  )}
+
                   {data.last_location.area && (
                     <Text style={styles.locationArea}>{data.last_location.area}</Text>
                   )}
@@ -386,7 +442,7 @@ export default function GuardianScreen() {
             {lastRefreshed && (
               <Text style={styles.refreshedTxt}>
                 Updated {lastRefreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
-                {' · '}auto-refreshes every 30 s
+                {' · '}live, updates every 5 s
               </Text>
             )}
 
@@ -419,6 +475,8 @@ export default function GuardianScreen() {
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  liveMapWrap: { marginTop: 10, marginBottom: 6, borderRadius: 14, overflow: 'hidden' },
+  etaTxt: { fontSize: 15, fontWeight: '700', color: c.navy, marginTop: 4, marginBottom: 2 },
   root:           { flex: 1, backgroundColor: c.background },
   content:        { padding: 16, gap: 16 },
 
