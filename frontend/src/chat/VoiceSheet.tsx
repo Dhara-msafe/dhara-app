@@ -59,7 +59,7 @@ export function driveVoiceLevel(level: Animated.Value, db: number | null | undef
 export type VoiceSheetPhase = 'listening' | 'understanding';
 
 export function VoiceSheet({
-  visible, phase, elapsedSeconds, level, languageName, onDone, onCancel,
+  visible, phase, elapsedSeconds, level, languageName, liveText, onDone, onCancel,
 }: {
   visible: boolean;
   phase: VoiceSheetPhase;
@@ -67,6 +67,8 @@ export function VoiceSheet({
   /** 0…1, driven by driveVoiceLevel. */
   level: Animated.Value;
   languageName: string;
+  /** Words heard so far, shown live while listening (web live dictation). */
+  liveText?: string;
   onDone: () => void;
   onCancel: () => void;
 }) {
@@ -183,6 +185,11 @@ export function VoiceSheet({
             <Text style={s.sub} maxFontSizeMultiplier={1.3} testID="voice-sheet-timer" accessibilityLabel={listening ? `Recording in ${languageName}. ${elapsedSeconds} seconds recorded` : undefined}>
               {listening ? `${languageName} · ${mm}:${ss}` : 'Turning your voice into text'}
             </Text>
+            {listening && !!liveText && (
+              <Text style={s.live} numberOfLines={4} maxFontSizeMultiplier={1.3} accessibilityLiveRegion="polite" testID="voice-sheet-live-text">
+                {liveText}
+              </Text>
+            )}
           </Animated.View>
 
           <View style={s.actions}>
@@ -233,6 +240,7 @@ const s = StyleSheet.create({
   orbBox: { width: ORB, height: ORB },
   orbLayer: { position: 'absolute', width: ORB, height: ORB },
   title: { fontFamily: f.bodySemiBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.3, color: c.navy, textAlign: 'center', marginTop: 22 },
+  live: { fontFamily: f.body, fontSize: 17, lineHeight: 24, color: c.navy, textAlign: 'center', marginTop: 14, paddingHorizontal: 8 },
   sub: { fontFamily: f.body, fontSize: 14, lineHeight: 20, color: c.muted, textAlign: 'center', marginTop: 4, fontVariant: ['tabular-nums'] },
   actions: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   btn: { height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
