@@ -165,6 +165,11 @@ async def transcribe_audio(
     ------
     Any exception from the Whisper API propagates unchanged.
     """
+    # Google Speech-to-Text (Chirp 3) when set up; long recordings are cut
+    # into under-a-minute pieces inside google_stt.transcribe().
+    from services import google_stt
+    if google_stt.configured() and os.getenv("STT_PROVIDER", "google").lower() != "whisper":
+        return await google_stt.transcribe(audio_bytes, language)
     client = AsyncOpenAI(api_key=os.environ.get("OPENAI_API_KEY", ""))
     result = await transcribe_with_retry(
         audio_bytes=audio_bytes,

@@ -2154,6 +2154,28 @@ async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[s
     data, filename, ctype = audio
     # Size and container only — never audio content or transcript text.
     logger.info("voice transcribe: %d bytes, %s", len(data), ctype)
+    # Google Speech-to-Text (Chirp 3) when it is set up on the server;
+    # OpenAI Whisper stays only as a fallback until it shuts down (Feb 2027).
+    from services import google_stt
+    if google_stt.configured() and os.getenv("STT_PROVIDER", "google").lower() != "whisper":
+        try:
+            text = await google_stt.transcribe(data, language)
+        except google_stt.NoSpeech:
+            logger.info("voice transcribe: no speech detected (%d bytes)", len(data))
+            raise HTTPException(
+                400,
+                "We couldn't hear any speech in that recording. Please try again, speaking close to the phone.",
+            )
+        except ValueError:
+            raise HTTPException(
+                400,
+                "Recording was too short. Please hold the mic button and speak for at least a second.",
+            )
+        except Exception:
+            logger.exception("google transcribe failed")
+            raise HTTPException(500, "Transcription failed. Please try again.")
+        from engine.stt_engine import normalize_language
+        return {"text": text, **_script_check(text, normalize_language(language))}
     try:
         oc = openai_client()
         return await transcribe_with_retry(
