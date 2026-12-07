@@ -31,12 +31,12 @@ import * as SMS from 'expo-sms';
 
 export type Channel = 'dialler' | 'sms' | 'external_share';
 export type Decision = 'live' | 'simulate' | 'disabled';
-type Profile = 'internal_qa' | 'closed_testing' | 'sms_only' | 'production';
+type Profile = 'internal_qa' | 'closed_testing' | 'sms_only' | 'push_only' | 'production';
 
 export const OUTBOUND_LIVE = process.env.EXPO_PUBLIC_OUTBOUND_MODE === 'live';
 export const SIMULATED_TEXT = 'Simulated — nothing sent';
 
-const VALID_PROFILES: Profile[] = ['internal_qa', 'closed_testing', 'sms_only', 'production'];
+const VALID_PROFILES: Profile[] = ['internal_qa', 'closed_testing', 'sms_only', 'push_only', 'production'];
 const _rawProfile = (process.env.EXPO_PUBLIC_OUTBOUND_PROFILE || '') as Profile;
 export const OUTBOUND_PROFILE: Profile = VALID_PROFILES.includes(_rawProfile)
   ? _rawProfile
@@ -47,8 +47,15 @@ const POLICY: Record<Profile, Record<Channel, Decision>> = {
   closed_testing: { dialler: 'live',     sms: 'live',     external_share: 'live' },
   // sms_only: real SMS/share; calls stay simulated (NF-SAFETY-02).
   sms_only:       { dialler: 'simulate', sms: 'live',     external_share: 'live' },
+  // push_only (7 Dec 2026): alerts reach the trusted circle ONLY as app push
+  // notifications sent by the server. No SMS, no share sheet, no calls from
+  // the app. Matches backend OUTBOUND_PROFILE=push_only.
+  push_only:      { dialler: 'simulate', sms: 'simulate', external_share: 'simulate' },
   production:     { dialler: 'live',     sms: 'live',     external_share: 'live' },
 };
+
+/** True when the trusted circle is reached only by app push notifications. */
+export const ALERTS_PUSH_ONLY = OUTBOUND_PROFILE === 'push_only';
 
 export function channelDecision(channel: Channel): Decision {
   return POLICY[OUTBOUND_PROFILE][channel];
