@@ -32,10 +32,13 @@ assert.ok(nextStart > -1, 'destination.tsx must still define handleNext');
 const handleNext = src.slice(nextStart, src.indexOf('return (', nextStart));
 
 test('B-126: handleNext geocodes a typed destination that has no coordinates', () => {
+  // Updated 7 Dec 2026: handleNext now skips the lookup only for DELIBERATE
+  // coordinates (not the current-location default), and asks her to confirm a
+  // match. The B-126 behaviour is unchanged; only the wording of the check moved.
   assert.match(
     handleNext,
-    /final\.latitude\s*==\s*null\s*\|\|\s*final\.longitude\s*==\s*null/,
-    'handleNext must check for missing coordinates before continuing',
+    /final\.latitude\s*!=\s*null\s*&&\s*final\.longitude\s*!=\s*null/,
+    'handleNext must check for coordinates before skipping the lookup',
   );
   assert.match(
     handleNext,
@@ -48,14 +51,13 @@ test('B-126: the fallback is best-effort — a text-only journey still starts', 
   const afterFallback = handleNext.slice(handleNext.indexOf('fetchOsmSuggestions('));
   assert.match(
     afterFallback,
-    /setDraft\(final\)/,
-    'setDraft must still run after the fallback',
+    /\.catch\(/,
+    'a failed lookup must not throw out of handleNext',
   );
-  const between = afterFallback.slice(0, afterFallback.indexOf('setDraft(final)'));
-  assert.doesNotMatch(
-    between,
-    /return\s*;/,
-    'no early return may stop a text-only journey from starting when geocoding fails',
+  assert.match(
+    afterFallback,
+    /hits\.length\s*===\s*0\)\s*\{[\s\S]*?proceed\(\{\s*\.\.\.final,\s*latitude:\s*null,\s*longitude:\s*null\s*\}\)/,
+    'with no match the journey must still start, text-only',
   );
 });
 

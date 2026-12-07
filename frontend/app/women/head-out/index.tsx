@@ -1841,7 +1841,7 @@ export default function HeadOut() {
                       <View style={{ flex: 1 }}>
                         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.gpsRationaleTitle}>Share your location with your guardian?</Text>
                         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.gpsRationaleBody}>
-                          DHARA will share your approximate area with your Trusted Circle while this journey is active. Location stops when you mark yourself safe.
+                          DHARA shares your live location with your Trusted Circle during this journey. Sharing stops when you mark yourself safe.
                         </Text>
                         <Pressable
                           testID="gps-allow-btn"
