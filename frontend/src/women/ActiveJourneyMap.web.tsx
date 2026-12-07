@@ -116,15 +116,41 @@ export function ActiveJourneyMap({
   // through this shared hook instead of each wrapping their own <LoadScript>.
   const { isLoaded } = useJsApiLoader({ googleMapsApiKey: WEB_API_KEY });
 
+  // Camera: frame "you + destination" ONCE (when the map and the first
+  // position are both ready). After that only pan when the dot is about to
+  // leave the visible area, so the person can pan/zoom freely and the map
+  // doesn't jump on every 5 s update (or every glide frame on web).
+  const didFit = useRef(false);
+  const [mapReady, setMapReady] = React.useState(false);
   useEffect(() => {
-    if (!WEB_API_KEY || !hasCurrent || !mapRef.current || typeof google === 'undefined') return;
-    const bounds = new google.maps.LatLngBounds();
-    bounds.extend({ lat: currentLat!, lng: currentLng! });
-    bounds.extend({ lat: destLat, lng: destLng });
-    mapRef.current.fitBounds(bounds, 60);
-  }, [hasCurrent, currentLat, currentLng, destLat, destLng]);
+    const map = mapRef.current;
+    if (!WEB_API_KEY || !hasCurrent || !map || typeof google === 'undefined') return;
+    if (!didFit.current) {
+      didFit.current = true;
+      const bounds = new google.maps.LatLngBounds();
+      bounds.extend({ lat: currentLat!, lng: currentLng! });
+      bounds.extend({ lat: destLat, lng: destLng });
+      map.fitBounds(bounds, 60);
+      return;
+    }
+    const visible = map.getBounds();
+    if (!visible) return;
+    const ne = visible.getNorthEast();
+    const sw = visible.getSouthWest();
+    // Inner 80% of the view: pan before the dot reaches the edge.
+    const padLat = (ne.lat() - sw.lat()) * 0.1;
+    const padLng = (ne.lng() - sw.lng()) * 0.1;
+    const inside =
+      currentLat! < ne.lat() - padLat && currentLat! > sw.lat() + padLat &&
+      currentLng! < ne.lng() - padLng && currentLng! > sw.lng() + padLng;
+    if (!inside) map.panTo({ lat: currentLat!, lng: currentLng! });
+  }, [mapReady, hasCurrent, currentLat, currentLng, destLat, destLng]);
 
-  const center = hasCurrent ? { lat: currentLat!, lng: currentLng! } : { lat: destLat, lng: destLng };
+  // Uncontrolled start position: a changing `center` prop would re-centre the
+  // map on every render and undo the person's own panning.
+  const initialCenter = useRef(
+    hasCurrent ? { lat: currentLat!, lng: currentLng! } : { lat: destLat, lng: destLng },
+  ).current;
 
   if (!WEB_API_KEY || !isLoaded) {
     return (
@@ -139,10 +165,10 @@ export function ActiveJourneyMap({
     <View style={styles.wrap} testID={testID ?? 'active-journey-map'}>
       <GoogleMap
         mapContainerStyle={mapContainerStyle(mapHeight)}
-        center={center}
+        center={initialCenter}
         zoom={15}
         options={MAP_OPTIONS}
-        onLoad={(map) => { mapRef.current = map; }}
+        onLoad={(map) => { mapRef.current = map; setMapReady(true); }}
       >
         {UI_V22_JOURNEY ? (
           <>

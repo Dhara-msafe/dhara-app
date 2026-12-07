@@ -43,6 +43,7 @@ import * as Location from 'expo-location';
 import { webWatchPosition, webPermissionState } from '@/src/location/webGeolocation';
 import { useAuth } from '@/src/auth';
 import { API_BASE } from '@/src/apiBase';
+import { haversineMeters } from '@/src/utils/mapValidation';
 import { cacheLocation } from '@/src/safety/locationCache';
 import { buildLocationUploadBody } from '@/src/safety/locationUploadBody';
 import { useLocationUploadQueue } from '@/src/safety/locationUploadQueue';
@@ -54,6 +55,8 @@ import {
 // Live tracking (7 Dec 2026): a reading every 10 s while moving, so the
 // trusted person's map moves like a ride-hailing app's. The server accepts
 // one every 8 s (journey_router LOCATION_MIN_INTERVAL_S).
+const WEB_AREA_MOVE_M = 300;
+const WEB_AREA_MIN_GAP_MS = 30_000;
 const POLL_INTERVAL_MS  = 10_000;   // foreground: update every 10 s
 /** Web: restart the browser watch if no reading came in this long. */
 const WEB_STALE_MS      = 30_000;
@@ -120,10 +123,34 @@ export function useJourneyGPS(
   const lastCached = useRef<number>(0);
 
   // ── Reverse geocode a position → human-readable area string ────────────────
+  // Web (7 Dec 2026): expo-location has no web reverse geocoder, so the
+  // browser asks our server (/api/geocode/reverse, free OpenStreetMap). It
+  // asks only after she has moved WEB_AREA_MOVE_M or more, at most once per
+  // WEB_AREA_MIN_GAP_MS, and never makes a position wait for the answer: the
+  // last known name is used and the new one fills in when it arrives.
+  const webArea = useRef<{ lat: number; lng: number; area: string } | null>(null);
+  const webAreaAskedAt = useRef<number>(0);
+  const webAreaFor = useCallback((lat: number, lng: number): string => {
+    const last = webArea.current;
+    if (last && haversineMeters(last.lat, last.lng, lat, lng) < WEB_AREA_MOVE_M) return last.area;
+    const now = Date.now();
+    if (!authToken || now - webAreaAskedAt.current < WEB_AREA_MIN_GAP_MS) return last?.area ?? '';
+    webAreaAskedAt.current = now;
+    void fetch(`${API_BASE}/api/geocode/reverse?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+      .then(r => (r.ok ? r.json() : null))
+      .then((d: { area?: string } | null) => {
+        const area = (d?.area ?? '').trim();
+        webArea.current = { lat, lng, area: area || (last?.area ?? '') };
+        if (area) setState(s => ({ ...s, area }));
+      })
+      .catch(() => { /* keep the last name */ });
+    return last?.area ?? '';
+  }, [authToken]);
+
   const geocode = useCallback(async (lat: number, lng: number): Promise<string> => {
-    // Web: expo-location has no web reverse geocoder (it always throws), so
-    // send no area; the server records "Unknown area" and the map shows the point.
-    if (IS_WEB) return '';
+    if (IS_WEB) return webAreaFor(lat, lng);
     try {
       const res = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
       if (res.length > 0) {
@@ -137,7 +164,7 @@ export function useJourneyGPS(
       }
     } catch { /* non-fatal */ }
     return 'Unknown area';
-  }, []);
+  }, [webAreaFor]);
 
   // A14: the 25-second throttle below is per journey. Without this reset, a
   // journey started within 9 seconds of the last one would have its first

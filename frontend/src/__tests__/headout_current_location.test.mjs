@@ -177,7 +177,8 @@ test('CL-12: timeout is cleared and locationTimedOut reset when status is not "a
   );
   // The same effect must also call setLocationTimedOut(false) for the non-asking branch
   const terminalBlock = (() => {
-    const marker = "if (live.status === 'asking') return;";
+    // 7 Dec 2026: the guard also skips 'idle' (Fix 8, 21 Nov).
+    const marker = "if (live.status === 'asking' || live.status === 'idle') return;";
     const start = src.indexOf(marker);
     if (start === -1) return '';
     return src.slice(start, start + 300);
@@ -226,9 +227,12 @@ test('CL-15: "Getting your location" status text is hidden when locationTimedOut
   );
   // The asking message block must include !locationTimedOut
   const askingBlock = (() => {
-    const marker = 'Getting your location';
-    const start = src.lastIndexOf('!locationTimedOut', src.indexOf(marker));
-    return start !== -1 ? 'found' : '';
+    // 7 Dec 2026: look at the rendered text, not the first comment that
+    // mentions it.
+    const marker = 'Getting your location…</Text>';
+    const at = src.indexOf(marker);
+    const line = src.slice(src.lastIndexOf('{live.status', at), at);
+    return at !== -1 && /!locationTimedOut/.test(line) ? 'found' : '';
   })();
   assert.ok(
     askingBlock === 'found',
@@ -295,8 +299,8 @@ test('CL-19 (B-126 guard): handleNext still geocodes a typed, coordinate-less de
   const handleNext = src.slice(nextStart, src.indexOf('return (', nextStart));
   assert.match(
     handleNext,
-    /final\.latitude\s*==\s*null\s*\|\|\s*final\.longitude\s*==\s*null/,
-    'handleNext must still check for missing coordinates (B-126 fix must not be removed)',
+    /final\.latitude\s*!=\s*null\s*&&\s*final\.longitude\s*!=\s*null/,
+    'handleNext must still check for coordinates (B-126 fix must not be removed)',
   );
 });
 
