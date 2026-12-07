@@ -38,6 +38,7 @@ import { useAuth, API_BASE, logClientError } from '@/src/auth';
 import { useUserProfile } from '@/src/userProfile';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
+import { startLiveDictation, type LiveDictation } from '@/src/voice/liveDictation';
 import { getConfiguredSTT, whisperTranscribeFile, sttErrorToMessage, MAX_AUDIO_BYTES, AUDIO_TOO_LARGE_MESSAGE } from '@/src/voice/stt';
 import { claimMic, MIC_BUSY_MESSAGE, withMicLease, isMicHeldByEvidenceLocker, TTS_BLOCKED_BY_LOCKER_MESSAGE, type MicLease } from '@/src/voice/micArbiterGuard';
 import { classifyCapture, createPeakTracker, CAPTURE_SILENT_MESSAGE, CAPTURE_TOO_SHORT_MESSAGE } from '@/src/voice/core/captureCheck';
@@ -270,6 +271,9 @@ export default function ChatScreen() {
   const waveBars = useRef([0, 1, 2, 3, 4].map(() => new Animated.Value(0.3))).current;
   const scrollRef = useRef<ScrollViewInstance>(null);
   const recorder = useAudioRecorder(ASK_RECORDING_OPTIONS);
+  // Live dictation (web): words shown while the user speaks. See src/voice/liveDictation.ts.
+  const liveDictRef = useRef<LiveDictation | null>(null);
+  const [liveText, setLiveText] = useState('');
   // Silent-capture guard: samples the real mic level while recording (refs
   // only — no re-render) so stopRecording() can refuse to upload a recording
   // that contains no sound. See src/voice/core/captureCheck.ts.
@@ -1283,6 +1287,7 @@ export default function ChatScreen() {
     const onPreempt = () => {
       try {
         if (Platform.OS === 'web') {
+          liveDictRef.current?.abort(); liveDictRef.current = null; setLiveText('');
           webRecorderRef.current?.stop();
           webStreamRef.current?.getTracks()?.forEach((t: any) => t.stop());
           webRecorderRef.current = null; webStreamRef.current = null; webChunksRef.current = [];
@@ -1351,6 +1356,11 @@ export default function ChatScreen() {
         webRecorderRef.current = mr;
         started = true;
         setRecording(true);
+        // Live words while speaking. The recording above keeps running as the
+        // backup, so a recognizer failure never loses what was said.
+        setLiveText('');
+        try { liveDictRef.current?.abort(); } catch {}
+        liveDictRef.current = startLiveDictation(language?.code, setLiveText);
       } else {
         // --- Native: expo-audio recorder ---
         // P0 fix: permissionPhaseRef now stays true for the ENTIRE critical
@@ -1439,7 +1449,7 @@ export default function ChatScreen() {
         webStreamRef.current = null;
       }
     }
-  }, [recorder, token, stopCloudTTS, notify, micPulse, stopCaptureMeter]);
+  }, [recorder, token, language, stopCloudTTS, notify, micPulse, stopCaptureMeter]);
 
   // Talk to DHARA — Step 5: CONFIRMING + needsConfirmation(). Inert (no-op
   // beyond the existing modal) when VOICE_COMPANION_ENABLED is OFF.
@@ -1556,6 +1566,10 @@ export default function ChatScreen() {
       if (Platform.OS === 'web') {
         // --- Web: stop MediaRecorder, collect blob, upload ---
         const mr = webRecorderRef.current;
+        const live = liveDictRef.current;
+        liveDictRef.current = null;
+        const liveHeard = live ? (await live.stop()).trim() : '';
+        setLiveText('');
         if (!mr) { setTranscribing(false); return; }
         const audioBlob = await new Promise<Blob>((resolve) => {
           mr.onstop = () => {
@@ -1572,6 +1586,16 @@ export default function ChatScreen() {
         webStreamRef.current = null;
         webChunksRef.current = [];
         releaseMicLease();
+        // Live dictation already heard the words: use them straight away,
+        // no upload needed. The user still checks the text before sending.
+        if (liveHeard) {
+          setTranscribing(false);
+          setTranscriptMismatch(null);
+          setTranscriptPreview(liveHeard);
+          enterConfirming(liveHeard);
+          setShowTranscriptModal(true);
+          return;
+        }
         if (!audioBlob || audioBlob.size === 0) {
           setTranscribing(false);
           return;
@@ -1814,6 +1838,9 @@ export default function ChatScreen() {
     setHoldElapsed(0);
     setRecording(false);
     if (Platform.OS === 'web') {
+      try { liveDictRef.current?.abort(); } catch {}
+      liveDictRef.current = null;
+      setLiveText('');
       try { webRecorderRef.current?.stop(); } catch {}
       try { webStreamRef.current?.getTracks()?.forEach((t: any) => t.stop()); } catch {}
       webRecorderRef.current = null;
@@ -2098,6 +2125,7 @@ export default function ChatScreen() {
           elapsedSeconds={holdElapsed}
           level={voiceLevel}
           languageName={language.native}
+          liveText={liveText}
           onDone={onVoiceSheetDone}
           onCancel={onLockedCancel}
         />
