@@ -2275,6 +2275,22 @@ async def tts(body: TTSIn, user: dict = Depends(current_user)):
 
     if should_meter:
         await meter_llm_use(user, "voice")
+
+    # Google Chirp 3 HD voices (natural, Indian languages) when set up.
+    # TTS_PROVIDER=openai forces the old OpenAI path while it still exists.
+    from services import google_tts
+    if google_tts.configured() and os.getenv("TTS_PROVIDER", "google").lower() != "openai":
+        try:
+            audio_bytes = await google_tts.synthesize(body.text, body.language)
+            return StreamingResponse(io.BytesIO(audio_bytes), media_type="audio/mpeg")
+        except google_tts.VoiceUnavailable:
+            # 422: no Google voice for this language; the web app falls back
+            # to the phone's own voice.
+            raise HTTPException(422, "No natural voice for this language yet.")
+        except Exception:
+            logger.exception("google tts failed")
+            raise HTTPException(500, "Read-aloud failed. Please try again.")
+
     try:
         oc = openai_client()
         resp = await oc.audio.speech.create(
