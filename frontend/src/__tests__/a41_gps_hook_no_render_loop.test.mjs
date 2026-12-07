@@ -5,14 +5,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHarness, hookSource as src } from './helpers/gpsHookHarness.mjs';
 
-test('web: enabling GPS settles instead of looping, and reports web as unavailable', () => {
+test('web: enabling GPS settles, starts the browser watcher once, and sends a reading', async () => {
   const h = makeHarness({ os: 'web' });
+  h.render('tok', true);
+  await h.settle();
+  for (let n = 0; n < 30; n++) { h.render('tok', true); await Promise.resolve(); }
+  await h.settle();
+  await h.emit(12.9, 77.6);   // the browser's first reading
   const s = h.render('tok', true);
-  assert.equal(s.error, 'GPS not available in web preview');
-  assert.equal(s.tracking, false);
-  assert.equal(h.counts.effectRuns, 1);
-  for (let n = 0; n < 30; n++) h.render('tok', true);
   assert.equal(h.counts.effectRuns, 1, 'effect ran again on a plain re-render');
+  assert.equal(h.counts.watch, 1);
+  assert.equal(s.error, null);
+  assert.equal(s.tracking, true);
+  assert.equal(s.latitude, 12.9);
+  assert.equal(h.sent.length, 1, 'the first browser reading is uploaded');
+  // web has no reverse geocoder: the server is sent no area name
+  assert.equal(h.sent[0].body.area, '');
+  assert.equal(s.area, null);
 });
 
 test('android: 30 re-renders start permission + watcher exactly once', async () => {

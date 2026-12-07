@@ -74,6 +74,12 @@ export function makeHarness({ os, fetchImpl }) {
     async watchPositionAsync(_opts, cb) { onPosition = cb; counts.watch++; return { remove() { counts.removed++; } }; },
     async reverseGeocodeAsync() { return [{ city: 'Test City' }]; },
   };
+  // Browser geolocation used on web instead of expo-location's broken watcher.
+  const WebGeo = {
+    async webPermissionState() { counts.perm++; return 'granted'; },
+    async webGetCurrentPosition() { counts.current++; return { coords: { latitude: 12.9, longitude: 77.6, accuracy: 10 }, timestamp: clock.t }; },
+    webWatchPosition(cb) { onPosition = cb; counts.watch++; return { remove() { counts.removed++; } }; },
+  };
   // Fake of the persisted queue store (same surface the hook uses).
   const store = { queue: [] };
   let seq = 0;
@@ -89,6 +95,7 @@ export function makeHarness({ os, fetchImpl }) {
     'react': React,
     'react-native': { Platform: { OS: os } },
     'expo-location': Location,
+    '@/src/location/webGeolocation': WebGeo,
     '@/src/auth': { useAuth: () => ({ token: 't', user: { id: 'u1' } }) },   // new user object each render, like a real context can give
     '@/src/apiBase': { API_BASE: 'http://test.invalid' },
     '@/src/safety/locationCache': { cacheLocation: async () => {} },
