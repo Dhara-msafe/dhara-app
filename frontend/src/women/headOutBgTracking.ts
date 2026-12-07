@@ -5,7 +5,7 @@
  * While a journey is active — and ONLY then — an Android foreground service
  * with a visible notification keeps sending location updates to the existing
  * PATCH /api/journey/status/{token}/location endpoint, even with the app
- * closed or the screen off. The server throttles (25 s), keeps only
+ * closed or the screen off. The server throttles (8 s), keeps only
  * last_location + a short location_log, and the A12 retention tiers apply
  * unchanged: the live trail dies with the journey; nothing new is stored.
  *
@@ -152,8 +152,8 @@ export async function startJourneyBgTracking(opts: {
     await AsyncStorage.setItem(K_CTX, JSON.stringify(ctx));
     await Location.startLocationUpdatesAsync(BG_TASK, {
       accuracy: Location.Accuracy.High,
-      timeInterval: 20_000,                      // the server throttles to 25 s anyway
-      distanceInterval: 25,
+      timeInterval: 10_000,                      // live tracking: every 10 s (server throttles to 8 s)
+      distanceInterval: 10,
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,
       foregroundService: {

@@ -22,7 +22,7 @@
  * pilot — same backend contract, independent client-side state.
  */
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -709,7 +709,9 @@ export default function ChooseDestination() {
         )}
         {live.status === 'blocked' && (
           <View style={styles.locationBlockedRow}>
-            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.locationStatusWarn}>Location access is blocked.</Text>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.locationStatusWarn}>{Platform.OS === 'web'
+              ? 'Location is blocked for this site. Allow it in your browser’s site settings (the icon next to the address), then tap the button again.'
+              : 'Location access is blocked.'}</Text>
             {live.canOpenSettings && (
               <Pressable
                 testID="headout-dest-open-settings"
