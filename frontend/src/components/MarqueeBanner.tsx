@@ -25,9 +25,10 @@ const ITEMS = [
 const SEP = '   ·   ';
 // Single pass text
 const BASE_SINGLE = ITEMS.join(SEP) + SEP;
-// With a lead notice the strip carries the notice and the privacy line only;
-// the sources are named on the screen itself (owner, 5 Dec).
-const BASE_AFTER_LEAD = ITEMS.filter((i) => i.startsWith('Your data')).join(SEP) + SEP;
+// With a lead notice the strip carries the notice, then the official sources
+// and the privacy line (owner, 8 Dec: sources scroll at the top again). The
+// short "Not legal advice" item is left out because the lead already says it.
+const BASE_AFTER_LEAD = ITEMS.filter((i) => !i.startsWith('Not legal advice')).join(SEP) + SEP;
 
 // Light red "notice" look (owner, 5 Dec): the legal disclaimer scrolls at the
 // top of Ask instead of taking four lines above the tab bar.
