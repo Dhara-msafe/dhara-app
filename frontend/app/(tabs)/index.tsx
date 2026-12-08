@@ -1910,8 +1910,17 @@ export default function ChatScreen() {
     lastMicEntry.current = request;
     router.setParams({ autostartMic: '' });
     if (!token) { notify('Sign in to speak', 'Please sign in before using voice questions.'); return; }
-    if (recording || micStartingRef.current || transcribing || streaming || showTranscriptModal) {
+    if (recording || micStartingRef.current || transcribing || streaming) {
       notify('Finish the current question', 'Stop or review the current recording before starting another.'); return;
+    }
+    // A new mic tap replaces words still waiting for review (8 Dec: the
+    // Home mic looked dead after the first question because of this).
+    if (showTranscriptModal) {
+      setShowTranscriptModal(false);
+      setTranscriptPreview('');
+      setTranscriptMismatch(null);
+      setTranscriptNeedsExtraCare(false);
+      voiceSMRef.current?.tryTo('IDLE');
     }
     onMicPressIn();
     lockedRef.current = true; setLocked(true);

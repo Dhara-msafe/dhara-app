@@ -33,8 +33,35 @@ export type LiveDictation = {
   abort: () => void;
 };
 
+/**
+ * iPhone/iPad (every browser there is Safari underneath, including in-app
+ * browsers) and Safari on the Mac: the built-in recognizer fights the
+ * recording for the microphone. The first question works, then the
+ * recording comes back silent or empty (seen on the preview, 8 Dec). There
+ * we only record, and the server (Google Speech-to-Text) writes the words.
+ */
+export function recognizerConflictsWithRecording(ua?: string, touchPoints?: number): boolean {
+  const nav = (globalThis as any).navigator || {};
+  const agent = ua ?? String(nav.userAgent || '');
+  const touch = touchPoints ?? Number(nav.maxTouchPoints || 0);
+  if (/iPhone|iPad|iPod/i.test(agent)) return true;
+  if (/Macintosh/i.test(agent) && touch > 1) return true; // iPad asking for the desktop site
+  const isSafari = /Safari\//.test(agent) && !/Chrome\/|Chromium\/|CriOS\/|Edg\/|OPR\/|Android/i.test(agent);
+  if (isSafari) return true;
+  // Desktop apps built on Chromium (Electron, e.g. an app's built-in browser)
+  // have the recognizer object but no Google speech service behind it: it
+  // fails with "network" and restarts over and over on the microphone.
+  return /Electron\//i.test(agent);
+}
+
+// Set once the recognizer fails for good on this device (no service, no
+// permission); after that we only record, until the page is reloaded.
+let recognizerBroken = false;
+const FATAL_ERRORS = new Set(['network', 'not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported']);
+
 function recognizerClass(): any {
   if (Platform.OS !== 'web') return null;
+  if (recognizerBroken || recognizerConflictsWithRecording()) return null;
   const w = globalThis as any;
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
@@ -72,6 +99,11 @@ export function startLiveDictation(
   let stopping = false;
   let aborted = false;
   let endWaiters: Array<() => void> = [];
+  let fatal = false;
+  let gaveUp = false;      // recognizer quit on its own: use the recording
+  let lastStart = Date.now();
+  let heardThisRun = false;
+  let quickEmptyEnds = 0;
   const joined = () => `${committed} ${finalText} ${interim}`.replace(/\s+/g, ' ').trim();
 
   rec.onresult = (ev: any) => {
@@ -85,17 +117,31 @@ export function startLiveDictation(
     }
     finalText = fin.trim();
     interim = mid.trim();
+    heardThisRun = true;
+    quickEmptyEnds = 0;
     if (!aborted) onText(joined());
   };
-  rec.onerror = () => { /* the recording fallback covers every error */ };
+  rec.onerror = (ev: any) => {
+    // The recording keeps running as the backup, so no error loses words.
+    // A fatal error must not be retried, or the restart loop keeps the
+    // microphone busy and the backup recording comes back silent.
+    if (FATAL_ERRORS.has(String(ev?.error || ''))) { fatal = true; recognizerBroken = true; }
+  };
   rec.onend = () => {
     // Some browsers stop on their own after a pause; keep listening until
     // the user presses Done or Cancel.
-    if (!stopping && !aborted) {
+    // Never restart after a fatal error, or after it keeps ending at once
+    // without hearing anything (a broken recognizer would otherwise hold the
+    // mic in a loop and the backup recording would come back silent).
+    if (!heardThisRun && Date.now() - lastStart < 1000) quickEmptyEnds += 1;
+    if (!stopping && !aborted && !fatal && quickEmptyEnds < 3) {
       committed = `${committed} ${finalText} ${interim}`.trim();
-      finalText = ''; interim = '';
-      try { rec.start(); return; } catch {}
+      finalText = ''; interim = ''; heardThisRun = false;
+      try { lastStart = Date.now(); rec.start(); return; } catch {}
     }
+    // It stopped by itself before the user pressed Done: the words may be
+    // incomplete, so let the full recording be transcribed instead.
+    if (!stopping && !aborted) gaveUp = true;
     ended = true;
     endWaiters.forEach((fn) => fn());
     endWaiters = [];
@@ -109,6 +155,7 @@ export function startLiveDictation(
 
   return {
     stop: () => new Promise<string>((resolve) => {
+      if (gaveUp || fatal) { try { rec.abort(); } catch {} resolve(''); return; }
       if (ended) { resolve(joined()); return; }
       stopping = true;
       const timer = setTimeout(() => resolve(joined()), 1500);
