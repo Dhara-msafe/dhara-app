@@ -100,6 +100,9 @@ function _fmt(iso: string | null | undefined): string {
 /** A28: the server's own answer when it sends one, so a wrong clock on the
  *  recipient's phone cannot make a stale position look fresh (or the
  *  reverse). Falls back to this device's clock for an older server. */
+/** Minutes without a new position before the page says her location is quiet. */
+const LOCATION_QUIET_MIN = 2;
+
 function _ageMinutes(loc?: LiveLocation): number | null {
   return ageMinutes({
     serverAgeSeconds: loc?.age_seconds,
@@ -388,11 +391,24 @@ export default function GuardianScreen() {
                     </View>
                   )}
 
-                  {_etaText(etaSeconds) && (
-                    <Text style={styles.etaTxt} testID="guardian-eta">
-                      Arriving in about {_etaText(etaSeconds)}
-                    </Text>
-                  )}
+                  {(() => {
+                    // Her phone stopped sending (offline, battery, app closed):
+                    // say so plainly instead of an arrival time that would
+                    // keep counting down from an old position.
+                    const age = _ageMinutes(data.last_location);
+                    if (age !== null && age >= LOCATION_QUIET_MIN) {
+                      return (
+                        <Text style={styles.quietTxt} testID="guardian-location-quiet">
+                          No new location for {age} min. Her phone may be offline or the app may be closed. This is the last place we know.
+                        </Text>
+                      );
+                    }
+                    return _etaText(etaSeconds) ? (
+                      <Text style={styles.etaTxt} testID="guardian-eta">
+                        Arriving in about {_etaText(etaSeconds)}
+                      </Text>
+                    ) : null;
+                  })()}
 
                   {data.last_location.area && (
                     <Text style={styles.locationArea}>{data.last_location.area}</Text>
@@ -575,6 +591,7 @@ const styles = StyleSheet.create({
     color: c.verifiedGreen,
   },
   locationAgeStale: { color: c.muted },
+  quietTxt: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 18, color: '#8A5A00', backgroundColor: '#FFF4DC', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, marginTop: 8 },
   locationArea: {
     fontFamily: theme.fonts.bodyMedium, fontSize: 13, color: c.ink,
   },
