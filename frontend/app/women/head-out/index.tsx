@@ -76,6 +76,8 @@ const DEFAULT_ARRIVAL_RADIUS_M = 200;
 // once per REROUTE_MIN_GAP_MS. Between route checks the arrival time counts
 // down on the phone (etaSecondsNow). See the Maps cost report, 7 Dec 2026.
 const REROUTE_MIN_GAP_MS = 3 * 60 * 1000;
+// After a failed Directions request, wait this long before asking again.
+const ROUTE_RETRY_AFTER_FAIL_MS = 30 * 1000;
 // "Outside the expected route" trigger: perpendicular distance from the route
 // line. Wide enough to absorb ordinary GPS drift and minor path choices
 // (crossing a street, the other side of a block) without false-alarming.
@@ -164,6 +166,10 @@ interface HeadOutSession {
   pendingRevoke?: boolean;
   /** Server journey token, persisted so a remount never creates a second journey. */
   journeyToken?: string | null;
+  /** She tapped "Allow for this journey". Persisted with the journey so
+   * reopening the app mid-journey keeps sharing instead of silently stopping
+   * until she taps Allow again. Cleared with the session when it ends. */
+  locationConsent?: boolean;
   /** A28: the check-in deadline as the SERVER holds it. The countdown follows
    * this, so a wrong phone clock or a time-zone change mid-journey cannot make
    * the screen disagree with the moment her circle is actually alerted.
@@ -217,6 +223,19 @@ export default function HeadOut() {
   // GPS permission-contract states (handle_permissions_contract)
   // locationConsentGiven: user tapped "Allow location" on the pre-OS rationale card
   const [locationConsentGiven, setLocationConsentGiven] = useState(false);
+  // Consent is for THIS journey: remember it on the saved journey so a
+  // reopened app resumes sharing on its own (it used to need a second tap,
+  // and until then her circle saw an old position).
+  const giveLocationConsent = useCallback(() => {
+    setLocationConsentGiven(true);
+    setSession(prev => (prev && !prev.locationConsent ? { ...prev, locationConsent: true } : prev));
+    AsyncStorage.getItem(SESSION_KEY).then(raw => {
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved.locationConsent) return;
+      return AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ ...saved, locationConsent: true }));
+    }).catch(() => {});
+  }, []);
   // D-42 live tracking: per-journey disclosure + what the service is doing.
   const bgTrackingOffered = HEADOUT_BG_TRACKING && Platform.OS === 'android';
   const [showBgDisclosure, setShowBgDisclosure] = useState(false);
@@ -318,6 +337,7 @@ export default function HeadOut() {
           const saved = raw ? JSON.parse(raw) : null;
           setSession(saved);
           if (saved?.journeyToken) setJourneyToken(saved.journeyToken);
+          if (saved?.locationConsent) setLocationConsentGiven(true);
         } catch {}
         if (active) setLoading(false);
       })();
@@ -918,14 +938,14 @@ export default function HeadOut() {
       : result === 'bg_denied' ? 'bg_denied'
       : result === 'fg_denied' ? 'fg_denied'
       : result === 'failed' ? 'failed' : 'off');
-    setLocationConsentGiven(true);
-  }, [journeyToken, session?.serverDeadlineAt]);
+    giveLocationConsent();
+  }, [journeyToken, session?.serverDeadlineAt, giveLocationConsent]);
 
   const handleBgDisclosureDecline = useCallback(() => {
     setShowBgDisclosure(false);
     setBgTracking('off');
-    setLocationConsentGiven(true);   // today's in-app-only sharing
-  }, []);
+    giveLocationConsent();   // today's in-app-only sharing
+  }, [giveLocationConsent]);
   // D-42 safety net: on every (re)open, stop a service left over from a
   // journey that no longer exists, is not this one, or has timed out. The
   // task also self-stops past its deadline, so a killed app can't track on.
@@ -973,48 +993,73 @@ export default function HeadOut() {
   // then only when the destination changed or "I'm okay" was tapped
   // (routeInfo reset to null), or when she is off the line on screen and
   // REROUTE_MIN_GAP_MS has passed since the last fetch (cost-saving design).
+  // One request at a time, and a 30 s pause after a failed one: a GPS
+  // update must never start a second paid Directions call while the first is
+  // still on its way (slow network) or straight after one failed.
+  const routeInFlightRef = useRef(false);
+  const routeFailedAtRef = useRef(0);
+  const routeSavedRef = useRef<string | null>(null);   // "token:fetchedAt" last saved
+  const mountedRef = useRef(true);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
+  // The destination right now: an answer for an old destination (she changed
+  // it while the request was on its way) is dropped.
+  const destKeyRef = useRef('');
+  destKeyRef.current = `${session?.latitude ?? ''},${session?.longitude ?? ''}`;
   useEffect(() => {
     if (!GO1C_LIVE_ROUTE_ENABLED || expired || !hasDestCoord || !isValidCoord(gps.latitude, gps.longitude)) return;
+    if (routeInFlightRef.current) return;
+    if (Date.now() - routeFailedAtRef.current < ROUTE_RETRY_AFTER_FAIL_MS) return;
     if (routeInfo) {
       if (Date.now() - routeInfo.fetchedAt < REROUTE_MIN_GAP_MS) return;
       const offShownRoute = routeInfo.polyline.length >= 2
         && distanceToPolylineMeters(gps.latitude!, gps.longitude!, routeInfo.polyline) > ROUTE_DEVIATION_METERS;
       if (!offShownRoute) return;
     }
-    let cancelled = false;
     if (!authToken) return; // N-02: directions now requires an authenticated session
     const fromLat = gps.latitude!, fromLng = gps.longitude!;
+    const destLat = session!.latitude!, destLng = session!.longitude!;
+    routeInFlightRef.current = true;
     fetch(
       `${API_BASE}/api/geo/directions?origin_lat=${fromLat}&origin_lng=${fromLng}` +
-      `&dest_lat=${session!.latitude}&dest_lng=${session!.longitude}`,
+      `&dest_lat=${destLat}&dest_lng=${destLng}`,
       { headers: { Authorization: `Bearer ${authToken}` } },
     )
       .then(r => r.ok ? r.json() : null)
       .then(data => {
-        if (cancelled || !data) return;
+        if (!mountedRef.current) return;
+        if (destKeyRef.current !== `${destLat},${destLng}`) return;
+        if (!data || !Array.isArray(data.polyline)) { routeFailedAtRef.current = Date.now(); return; }
         setRouteInfo({
           polyline: data.polyline, distanceMeters: data.distance_meters,
           durationSeconds: data.duration_seconds, provider: data.provider,
           fetchedAt: Date.now(), fromLat, fromLng,
         });
-        // Live tracking: save it on the journey so her trusted person's map
-        // draws the same line and arrival time without a second paid request.
-        if (journeyToken && Array.isArray(data.polyline) && data.polyline.length >= 2) {
-          fetch(`${API_BASE}/api/journey/status/${journeyToken}/route`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
-            body: JSON.stringify({
-              points: thinPolyline(data.polyline, 1500),
-              distance_m: data.distance_meters ?? null,
-              duration_s: data.duration_seconds ?? null,
-              from_lat: fromLat, from_lng: fromLng,
-            }),
-          }).catch(() => {});   // non-fatal: her own map already has the route
-        }
       })
-      .catch(() => {});   // non-fatal — map/ETA just stays on the previous (or no) route
-    return () => { cancelled = true; };
-  }, [gps.latitude, gps.longitude, hasDestCoord, expired, routeInfo, session, authToken, journeyToken]);
+      .catch(() => { routeFailedAtRef.current = Date.now(); })   // non-fatal — map/ETA keeps the previous (or no) route
+      .finally(() => { routeInFlightRef.current = false; });
+  }, [gps.latitude, gps.longitude, hasDestCoord, expired, routeInfo, session, authToken]);
+
+  // Live tracking: save the route on the journey so her trusted person's map
+  // draws the same line and arrival time without a second paid request. Runs
+  // separately so a route fetched before the server confirmed the journey is
+  // still saved once the journey token arrives.
+  useEffect(() => {
+    if (!routeInfo || !journeyToken || !authToken || routeInfo.polyline.length < 2) return;
+    const key = `${journeyToken}:${routeInfo.fetchedAt}`;
+    if (routeSavedRef.current === key) return;
+    routeSavedRef.current = key;
+    fetch(`${API_BASE}/api/journey/status/${journeyToken}/route`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify({
+        points: thinPolyline(routeInfo.polyline, 1500),
+        distance_m: routeInfo.distanceMeters ?? null,
+        duration_s: routeInfo.durationSeconds ?? null,
+        from_lat: routeInfo.fromLat, from_lng: routeInfo.fromLng,
+      }),
+    }).then(r => { if (!r.ok) routeSavedRef.current = null; })
+      .catch(() => { routeSavedRef.current = null; });   // retried on the next change; her own map already has it
+  }, [routeInfo, journeyToken, authToken]);
 
   // GO1C: arrival-zone + route-deviation detection — pure client-side math on
   // data already being collected (no extra network calls beyond the
@@ -1856,7 +1901,7 @@ export default function HeadOut() {
                             // any OS permission dialog. Decline falls back to
                             // today's in-app-only sharing.
                             if (bgTrackingOffered) setShowBgDisclosure(true);
-                            else setLocationConsentGiven(true);
+                            else giveLocationConsent();
                           }}
                           accessibilityRole="button"
                           accessibilityLabel="Allow location sharing for this journey"
