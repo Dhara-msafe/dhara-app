@@ -2317,9 +2317,20 @@ export default function ChatScreen() {
         Keeping it 0 also means the variable-height disclaimer banner (it wraps to
         3-4 lines on narrow phones) needs no hardcoded constant to track.
       */}
+      {/*
+        Android (APK test, 9 Dec 2026): "translate-with-padding" slid the whole
+        chat zone up over the header and padded its top by the keyboard height,
+        so an empty chat showed a big blank gap at the top, and the measured
+        lift came out short, leaving the typing bar behind the keyboard.
+        On Android we use "padding" instead: the header stays put, the chat
+        area gets shorter and the typing bar sits right on the keyboard.
+        automaticOffset measures the zone's real position on screen (edge to
+        edge), so no hand-tuned offset is needed. iOS and web are unchanged.
+      */}
       <KeyboardAvoidingView
         style={styles.chatZone}
-        behavior="translate-with-padding"
+        behavior={Platform.OS === 'android' ? 'padding' : 'translate-with-padding'}
+        automaticOffset={Platform.OS === 'android'}
         keyboardVerticalOffset={0}
       >
         <ChatBackdrop />
