@@ -19,7 +19,7 @@
  */
 import React from 'react';
 import {
-  Image,
+  Image, Platform,
   View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator,
   type StyleProp, type ViewStyle, type TextStyle,
 } from 'react-native';
@@ -46,7 +46,12 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
  * mounted, so a mounted <StatusBar> on a hidden tab would win.
  */
 export function useLightStatusBar(): void {
+  // Owner's call (APK test, 9 Dec 2026): on phones the header now starts
+  // BELOW the status bar (src/ui/phoneStatusBarSpace.tsx), which sits on the
+  // light app background, so its icons stay dark. Only web keeps the old
+  // behaviour (navy behind an iPhone home-screen app's status bar).
   useFocusEffect(React.useCallback(() => {
+    if (Platform.OS !== 'web') return undefined;
     setStatusBarStyle('light');
     return () => setStatusBarStyle('dark');
   }, []));
@@ -75,8 +80,11 @@ export function SosPill112({ onPress, testID = 'header-sos' }: { onPress?: () =>
       onPress={onPress ?? (() => router.push('/emergency'))}
       style={({ pressed }) => [s.sos, pressed && s.pressed]}
     >
-      <Ionicons name="warning" size={14} color="#fff" />
-      <Text style={s.sosText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>SOS 112</Text>
+      {/* 44 tall to tap (s.sos), drawn as a smaller pill (9 Dec 2026). */}
+      <View style={s.sosPill}>
+        <Ionicons name="warning" size={12} color="#fff" />
+        <Text style={s.sosText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>SOS 112</Text>
+      </View>
     </Pressable>
   );
 }
@@ -117,7 +125,7 @@ export function AppHeader({
       colors={[c.deepNavy, c.brandTertiary]}
       start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
       // The header colour runs behind the status bar; its content starts below it.
-      style={[s.header, { paddingTop: insets.top + (size.short ? 8 : 12), paddingHorizontal: size.margin }]}
+      style={[s.header, { paddingTop: insets.top + (size.short ? 6 : 8), paddingHorizontal: size.margin }]}
     >
       <View style={s.headerLeft}>
         {showBack && (
@@ -129,10 +137,10 @@ export function AppHeader({
             onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home')))}
             style={({ pressed }) => [s.back, pressed && s.pressed]}
           >
-            <Ionicons name="chevron-back" size={22} color="#fff" />
+            <Ionicons name="chevron-back" size={20} color="#fff" />
           </Pressable>
         )}
-        <DharaMark size={title ? 28 : 34} />
+        <DharaMark size={title ? 24 : 28} />
         {title ? (
           <View style={s.brandWrap}>
             <Text style={s.brandEyebrow} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} numberOfLines={1}>DHARA</Text>
@@ -403,18 +411,19 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.cream },
   footer: { paddingTop: 10, backgroundColor: c.cream, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
 
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingBottom: 13 },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingBottom: 8 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, minWidth: 0 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.33)' },
+  back: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.13)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.33)' },
   brandWrap: { flexShrink: 1, minWidth: 0 },
-  brand: { color: '#fff', fontFamily: f.brand, fontSize: 22, letterSpacing: 1.3 },
-  tagline: { color: c.headerTagline, fontFamily: f.body, fontSize: 12, marginTop: 1 },
-  barRight: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  brandEyebrow: { color: c.headerTagline, fontFamily: f.brand, fontSize: 12, letterSpacing: 2.2 },
-  barTitle: { color: '#fff', fontFamily: f.displayBold, fontSize: 17, lineHeight: 22, marginTop: 1 },
-  sos: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 13, borderRadius: 999, backgroundColor: c.sosRed, borderWidth: 1, borderColor: c.sosBorder },
-  sosText: { color: '#fff', fontFamily: f.displayBold, fontSize: 13 },
+  brand: { color: '#fff', fontFamily: f.brand, fontSize: 17, letterSpacing: 1.1 },
+  tagline: { color: c.headerTagline, fontFamily: f.body, fontSize: 10.5, marginTop: 0 },
+  barRight: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  brandEyebrow: { color: c.headerTagline, fontFamily: f.brand, fontSize: 10, letterSpacing: 2 },
+  barTitle: { color: '#fff', fontFamily: f.displayBold, fontSize: 15, lineHeight: 19, marginTop: 0 },
+  sos: { minHeight: 44, justifyContent: 'center' },
+  sosPill: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingHorizontal: 10, borderRadius: 999, backgroundColor: c.sosRed, borderWidth: 1, borderColor: c.sosBorder },
+  sosText: { color: '#fff', fontFamily: f.displayBold, fontSize: 12 },
 
   titleBlock: { marginBottom: 14 },
   eyebrow: { color: c.goldText, fontFamily: f.displayBold, fontSize: t.eyebrow, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 },

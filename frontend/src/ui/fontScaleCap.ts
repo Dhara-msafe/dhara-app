@@ -1,0 +1,75 @@
+/**
+ * App-wide cap on the phone's font-size setting (Android / iOS only).
+ *
+ * Why: on phones where the system text size is set above normal (common on
+ * Android, e.g. a Pixel at ~1.4x), every <Text> / <TextInput> that does not
+ * set maxFontSizeMultiplier grew without limit, so sign-in, sign-up and other
+ * screens looked "zoomed in" and ran off the screen (APK test, 9 Dec 2026).
+ *
+ * Owner's call (9 Dec 2026): no screen may look zoomed in, so text stays at
+ * its designed size however large the phone's text setting is (cap 1.0, on
+ * every Text and TextInput, overriding the per-screen FONT_SCALE_CAP values).
+ * A smaller phone setting still makes text smaller.
+ *
+ * React 19 no longer applies `defaultProps` to function components, so we
+ * swap the `Text` and `TextInput` getters on the react-native module for thin
+ * wrappers that set maxFontSizeMultiplier.
+ *
+ * Must be imported before anything renders (first import in app/_layout.tsx).
+ * Web is untouched: browsers ignore maxFontSizeMultiplier, and
+ * react-native-web's exports cannot be redefined.
+ */
+import React from 'react';
+import { Platform, StyleSheet } from 'react-native';
+/** Largest text growth allowed from the phone's text-size setting. */
+export const APP_FONT_SCALE_CAP = 1;
+
+/**
+ * Owner's call (9 Dec 2026, "zoom it out"): every text on the phone app is
+ * drawn at 90% of its designed size (font size and line height), so screens
+ * feel lighter. Web is unchanged.
+ */
+export const APP_TEXT_SIZE = 0.9;
+
+function scaled(style: any): any {
+  if (!style) return style;
+  const flat = StyleSheet.flatten(style);
+  if (!flat || (flat.fontSize == null && flat.lineHeight == null)) return style;
+  const out: any = { ...flat };
+  if (typeof flat.fontSize === 'number') out.fontSize = Math.round(flat.fontSize * APP_TEXT_SIZE * 2) / 2;
+  if (typeof flat.lineHeight === 'number') out.lineHeight = Math.round(flat.lineHeight * APP_TEXT_SIZE);
+  return out;
+}
+
+function withCap<P extends { maxFontSizeMultiplier?: number | null }>(Inner: React.ComponentType<P>, name: string) {
+  const Capped = (props: P) => {
+    // 0 / null / undefined mean "no limit" to React Native: replace with the cap.
+    const own = props.maxFontSizeMultiplier;
+    const cap = own && own > 0 ? Math.min(own, APP_FONT_SCALE_CAP) : APP_FONT_SCALE_CAP;
+    return React.createElement(Inner, { ...props, style: scaled((props as any).style), maxFontSizeMultiplier: cap });
+  };
+  Capped.displayName = name;
+  // Keep statics such as TextInput.State.
+  Object.keys(Inner).forEach((k) => {
+    if (!(k in Capped)) (Capped as any)[k] = (Inner as any)[k];
+  });
+  return Capped;
+}
+
+let installed = false;
+export function installFontScaleCap(): void {
+  if (installed || Platform.OS === 'web') return;
+  installed = true;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const RN = require('react-native');
+    const CappedText = withCap(RN.Text, 'Text');
+    const CappedTextInput = withCap(RN.TextInput, 'TextInput');
+    Object.defineProperty(RN, 'Text', { configurable: true, enumerable: true, get: () => CappedText });
+    Object.defineProperty(RN, 'TextInput', { configurable: true, enumerable: true, get: () => CappedTextInput });
+  } catch {
+    // If the module shape ever changes, fall back to per-screen caps.
+  }
+}
+
+installFontScaleCap();
