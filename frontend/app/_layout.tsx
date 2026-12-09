@@ -1,3 +1,5 @@
+// Must stay the first import: caps the phone font-size setting app-wide (see file).
+import "@/src/ui/fontScaleCap";
 import { Stack, useRouter, useSegments, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { Component, ErrorInfo, ReactNode, useCallback, useEffect, useRef } from "react";

@@ -1,0 +1,54 @@
+/**
+ * App-wide cap on the phone's font-size setting (Android / iOS only).
+ *
+ * Why: on phones where the system text size is set above normal (common on
+ * Android, e.g. a Pixel at ~1.4x), every <Text> / <TextInput> that does not
+ * set maxFontSizeMultiplier grew without limit, so sign-in, sign-up and other
+ * screens looked "zoomed in" and ran off the screen (APK test, 9 Dec 2026).
+ *
+ * React 19 no longer applies `defaultProps` to function components, so we
+ * swap the `Text` and `TextInput` getters on the react-native module for thin
+ * wrappers that default maxFontSizeMultiplier to FONT_SCALE_CAP.chrome.
+ * A component that passes its own maxFontSizeMultiplier keeps it.
+ *
+ * Must be imported before anything renders (first import in app/_layout.tsx).
+ * Web is untouched: browsers ignore maxFontSizeMultiplier, and
+ * react-native-web's exports cannot be redefined.
+ */
+import React from 'react';
+import { Platform } from 'react-native';
+import { FONT_SCALE_CAP } from './sizeClass';
+
+export const DEFAULT_FONT_SCALE_CAP = FONT_SCALE_CAP.chrome;
+
+function withCap<P extends { maxFontSizeMultiplier?: number | null }>(Inner: React.ComponentType<P>, name: string) {
+  const Capped = (props: P) =>
+    React.createElement(Inner, {
+      ...props,
+      maxFontSizeMultiplier: props.maxFontSizeMultiplier ?? DEFAULT_FONT_SCALE_CAP,
+    });
+  Capped.displayName = name;
+  // Keep statics such as TextInput.State.
+  Object.keys(Inner).forEach((k) => {
+    if (!(k in Capped)) (Capped as any)[k] = (Inner as any)[k];
+  });
+  return Capped;
+}
+
+let installed = false;
+export function installFontScaleCap(): void {
+  if (installed || Platform.OS === 'web') return;
+  installed = true;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const RN = require('react-native');
+    const CappedText = withCap(RN.Text, 'Text');
+    const CappedTextInput = withCap(RN.TextInput, 'TextInput');
+    Object.defineProperty(RN, 'Text', { configurable: true, enumerable: true, get: () => CappedText });
+    Object.defineProperty(RN, 'TextInput', { configurable: true, enumerable: true, get: () => CappedTextInput });
+  } catch {
+    // If the module shape ever changes, fall back to per-screen caps.
+  }
+}
+
+installFontScaleCap();
