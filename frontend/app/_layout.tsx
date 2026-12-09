@@ -1,5 +1,6 @@
 // Must stay the first import: caps the phone font-size setting app-wide (see file).
 import "@/src/ui/fontScaleCap";
+import { PhoneStatusBarSpace } from "@/src/ui/phoneStatusBarSpace";
 import { Stack, useRouter, useSegments, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { Component, ErrorInfo, ReactNode, useCallback, useEffect, useRef } from "react";
@@ -499,7 +500,7 @@ export default function RootLayout() {
           {/* W1-J01 / B-61 (12 Nov 2026): no PostHogProvider here. Creating the
               PostHog client contacts PostHog (remote config + flags) even when
               opted out, so src/analytics creates it only after analytics consent. */}
-          <View style={{ flex: 1 }}>
+          <PhoneStatusBarSpace>
             <AuthProvider>
               <EvidenceRecorderProvider>
 
@@ -547,7 +548,7 @@ export default function RootLayout() {
               <ComingSoonGate />
               </EvidenceRecorderProvider>
             </AuthProvider>
-          </View>
+          </PhoneStatusBarSpace>
         </KeyboardProvider>
       </SafeAreaProvider>
     </RootErrorBoundary>

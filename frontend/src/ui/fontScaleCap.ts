@@ -20,16 +20,33 @@
  * react-native-web's exports cannot be redefined.
  */
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 /** Largest text growth allowed from the phone's text-size setting. */
 export const APP_FONT_SCALE_CAP = 1;
+
+/**
+ * Owner's call (9 Dec 2026, "zoom it out"): every text on the phone app is
+ * drawn at 90% of its designed size (font size and line height), so screens
+ * feel lighter. Web is unchanged.
+ */
+export const APP_TEXT_SIZE = 0.9;
+
+function scaled(style: any): any {
+  if (!style) return style;
+  const flat = StyleSheet.flatten(style);
+  if (!flat || (flat.fontSize == null && flat.lineHeight == null)) return style;
+  const out: any = { ...flat };
+  if (typeof flat.fontSize === 'number') out.fontSize = Math.round(flat.fontSize * APP_TEXT_SIZE * 2) / 2;
+  if (typeof flat.lineHeight === 'number') out.lineHeight = Math.round(flat.lineHeight * APP_TEXT_SIZE);
+  return out;
+}
 
 function withCap<P extends { maxFontSizeMultiplier?: number | null }>(Inner: React.ComponentType<P>, name: string) {
   const Capped = (props: P) => {
     // 0 / null / undefined mean "no limit" to React Native: replace with the cap.
     const own = props.maxFontSizeMultiplier;
     const cap = own && own > 0 ? Math.min(own, APP_FONT_SCALE_CAP) : APP_FONT_SCALE_CAP;
-    return React.createElement(Inner, { ...props, maxFontSizeMultiplier: cap });
+    return React.createElement(Inner, { ...props, style: scaled((props as any).style), maxFontSizeMultiplier: cap });
   };
   Capped.displayName = name;
   // Keep statics such as TextInput.State.
