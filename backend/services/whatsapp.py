@@ -1,0 +1,253 @@
+"""
+whatsapp.py — Head Out alerts to a trusted person on WhatsApp (Dec 2026).
+
+A trusted person who has no DHARA app is reached by email today, and in the
+push_only release profile that email is simulated, so in practice they hear
+nothing. WhatsApp closes that gap: almost every guardian in India has it, it
+needs no app install, and unlike SMS it needs no DLT registration.
+
+How it is sent: Meta's WhatsApp Cloud API, directly (no provider in between).
+A business may only start a WhatsApp conversation with a message TEMPLATE that
+Meta has approved, so every message here is one of the templates in TEMPLATES
+below. Their exact wording is in backend/deploy/whatsapp.md; it must match what
+is approved in WhatsApp Manager, variable for variable.
+
+Who gets one (decided by the callers, re-checked here where cheap):
+  * only a trusted person who has NO DHARA account (app people get a push,
+    so nobody gets the same news twice),
+  * only after they agreed to be her safety contact on the invitation page
+    (that page says they will get WhatsApp messages),
+  * only for the alert types their link permissions allow,
+  * at most once per alert key (shared 7-day memory with push and email).
+
+Settings (all on the server; the owner types the secret ones in Railway):
+  WHATSAPP_ACCESS_TOKEN      permanent System User token (secret)
+  WHATSAPP_PHONE_NUMBER_ID   the sending number's id in WhatsApp Manager
+  WHATSAPP_TEMPLATE_LANG     template language code, default "en"
+  WHATSAPP_GRAPH_VERSION     Graph API version, default "v24.0"
+  PILOT_WHATSAPP_NUMBERS     optional allow-list: only these numbers get real
+                             messages while testing (comma separated)
+Without the token and phone number id nothing is sent and every attempt is
+kept in qa_outbox, like any other simulated message.
+
+The outbound guard still decides first: channel "whatsapp" must be live for
+the active OUTBOUND_PROFILE and OUTBOUND_MODE must be "live".
+"""
+from __future__ import annotations
+
+import logging
+import os
+import re
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+
+logger = logging.getLogger("dhara.whatsapp")
+
+DEFAULT_GRAPH_VERSION = "v24.0"
+DEFAULT_LANG = "en"
+
+# Template name -> number of body variables it takes. Must match WhatsApp
+# Manager exactly, or Meta refuses the message (error 132000 / 132001).
+TEMPLATES: dict[str, int] = {
+    "dhara_safety_invite": 2,      # {{1}} owner name, {{2}} accept link
+    "dhara_journey_started": 4,    # owner, destination, expected time, details
+    "dhara_missed_checkin": 3,     # owner, expected time, details
+    "dhara_help_requested": 3,     # owner, time, details
+    "dhara_arrived_safe": 1,       # owner
+}
+
+# Alert type (alerts_router._TITLES) -> template.
+ALERT_TEMPLATES: dict[str, str] = {
+    "journey_started": "dhara_journey_started",
+    "missed_checkin": "dhara_missed_checkin",
+    "help_requested": "dhara_help_requested",
+    "journey_completed": "dhara_arrived_safe",
+}
+
+_PARAM_MAX = 300   # well under Meta's limit; a guardian reads this on a phone
+
+
+# ── Phone numbers ────────────────────────────────────────────────────────────
+
+def to_e164(raw: Optional[str], default_cc: str = "91") -> Optional[str]:
+    """'+91 98765 43210', '098765 43210', '9876543210' -> '+919876543210'.
+
+    Numbers are typed by hand in the app, so be forgiving about spaces,
+    dashes and a leading 0, but strict about the result: a 10-digit Indian
+    mobile starts with 6-9. Anything else with a '+' is kept as given if it
+    has 8-15 digits. Returns None when it cannot be a WhatsApp number.
+    """
+    if not raw:
+        return None
+    s = str(raw).strip()
+    has_plus = s.startswith("+") or s.startswith("00")
+    digits = re.sub(r"\D", "", s)
+    if s.startswith("00"):
+        digits = digits[2:]
+    if has_plus:
+        if digits.startswith(default_cc) and len(digits) == len(default_cc) + 10:
+            return "+" + digits if re.match(r"^[6-9]", digits[len(default_cc):]) else None
+        return "+" + digits if 8 <= len(digits) <= 15 else None
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if len(digits) == 12 and digits.startswith(default_cc):
+        digits = digits[2:]
+    if len(digits) == 10 and re.match(r"^[6-9]", digits):
+        return f"+{default_cc}{digits}"
+    return None
+
+
+def mask(e164: Optional[str]) -> str:
+    """For logs and qa_outbox: never the whole number."""
+    if not e164:
+        return "-"
+    return f"{e164[:3]}******{e164[-4:]}" if len(e164) > 7 else "***"
+
+
+# ── Settings ─────────────────────────────────────────────────────────────────
+
+def _token() -> str:
+    return (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+
+
+def _phone_number_id() -> str:
+    return (os.environ.get("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
+
+
+def configured() -> bool:
+    return bool(_token() and _phone_number_id())
+
+
+def _lang() -> str:
+    return (os.environ.get("WHATSAPP_TEMPLATE_LANG") or DEFAULT_LANG).strip()
+
+
+def _graph_version() -> str:
+    v = (os.environ.get("WHATSAPP_GRAPH_VERSION") or DEFAULT_GRAPH_VERSION).strip()
+    return v if re.match(r"^v\d+\.\d+$", v) else DEFAULT_GRAPH_VERSION
+
+
+def pilot_numbers() -> frozenset[str]:
+    raw = os.environ.get("PILOT_WHATSAPP_NUMBERS", "")
+    # Commas or new lines between numbers; spaces inside a number are fine.
+    found = {to_e164(p) for p in re.split(r"[,;\n]+", raw) if p.strip()}
+    return frozenset(n for n in found if n)
+
+
+def may_message(e164: Optional[str]) -> bool:
+    """False when the pilot allow-list is set and this number is not on it."""
+    allowed = pilot_numbers()
+    return True if not allowed else (e164 in allowed)
+
+
+def status_snapshot() -> dict:
+    """For the health endpoint. Names no number and no secret."""
+    from services.outbound_guard import channel_effective, WHATSAPP
+    return {
+        "channel": channel_effective(WHATSAPP),
+        "configured": configured(),
+        "pilot_numbers": len(pilot_numbers()),
+        "lang": _lang(),
+        "graph_version": _graph_version(),
+    }
+
+
+# ── Sending ──────────────────────────────────────────────────────────────────
+
+def _clean_param(value) -> str:
+    """Meta refuses parameters with new lines, tabs or more than four spaces
+    in a row, and an empty parameter. Keep it one tidy line."""
+    s = re.sub(r"[\r\n\t]+", " ", str(value if value is not None else ""))
+    s = re.sub(r" {2,}", " ", s).strip()
+    if not s:
+        s = "-"
+    return s[:_PARAM_MAX]
+
+
+def build_payload(to: str, template: str, params: list) -> dict:
+    return {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": to.lstrip("+"),
+        "type": "template",
+        "template": {
+            "name": template,
+            "language": {"code": _lang()},
+            "components": [{
+                "type": "body",
+                "parameters": [{"type": "text", "text": _clean_param(p)} for p in params],
+            }],
+        },
+    }
+
+
+async def _log(doc: dict) -> None:
+    try:
+        from dependencies import db
+        await db.whatsapp_messages.insert_one(doc)
+    except Exception as e:   # bookkeeping must never stop a safety message
+        logger.warning("[whatsapp] could not log message: %s", type(e).__name__)
+
+
+async def send_template(
+    *, to_phone: Optional[str], template: str, params: list,
+    link_id: Optional[str] = None, alert_type: Optional[str] = None,
+) -> dict:
+    """Send one approved template. Never raises.
+
+    Returns {"status": "sent"|"simulated"|"skipped"|"failed", ...}. "sent"
+    means Meta accepted it (it gives back a message id); delivery and read
+    receipts come later by webhook and are not tracked yet.
+    """
+    from services.outbound_guard import should_send, record_simulated, WHATSAPP
+
+    e164 = to_e164(to_phone)
+    base = {
+        "id": str(uuid.uuid4()), "link_id": link_id, "alert_type": alert_type,
+        "template": template, "to": mask(e164),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    if template not in TEMPLATES or len(params) != TEMPLATES[template]:
+        logger.error("[whatsapp] template %s called with %d params", template, len(params))
+        return {"status": "failed", "reason": "template_mismatch"}
+    if not e164:
+        return {"status": "skipped", "reason": "no_valid_number"}
+    if not may_message(e164):
+        return {"status": "skipped", "reason": "not_on_pilot_list"}
+
+    payload = build_payload(e164, template, params)
+    if not should_send(WHATSAPP) or not configured():
+        reason = "not_configured" if should_send(WHATSAPP) else "channel_not_live"
+        sim_id = await record_simulated(WHATSAPP, mask(e164), {
+            "template": template, "params": payload["template"]["components"][0]["parameters"],
+            "reason": reason,
+        })
+        await _log({**base, "status": "simulated", "reason": reason, "sim_id": sim_id})
+        return {"status": "simulated", "reason": reason}
+
+    url = f"https://graph.facebook.com/{_graph_version()}/{_phone_number_id()}/messages"
+    try:
+        import httpx
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.post(url, headers={"Authorization": f"Bearer {_token()}"}, json=payload)
+        body = {}
+        try:
+            body = resp.json()
+        except Exception:
+            pass
+        if resp.status_code >= 400:
+            err = (body.get("error") or {}) if isinstance(body, dict) else {}
+            logger.warning("[whatsapp] Meta refused %s: %s %s", template,
+                           err.get("code"), (err.get("message") or "")[:200])
+            await _log({**base, "status": "failed", "http": resp.status_code,
+                        "error_code": err.get("code"), "error": (err.get("message") or "")[:300]})
+            return {"status": "failed", "http": resp.status_code, "error_code": err.get("code")}
+        wamid = ((body.get("messages") or [{}])[0] or {}).get("id")
+        await _log({**base, "status": "sent", "wamid": wamid})
+        logger.info("[whatsapp] %s sent to %s", template, mask(e164))
+        return {"status": "sent", "wamid": wamid}
+    except Exception as e:
+        logger.warning("[whatsapp] send failed (%s): %s", template, type(e).__name__)
+        await _log({**base, "status": "failed", "error": type(e).__name__})
+        return {"status": "failed", "error": type(e).__name__}

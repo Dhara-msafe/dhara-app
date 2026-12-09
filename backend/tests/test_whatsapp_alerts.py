@@ -1,0 +1,340 @@
+"""
+test_whatsapp_alerts.py — Head Out alerts on WhatsApp (Dec 2026).
+
+Nothing leaves the machine: Meta's API is replaced by a fake HTTP client that
+records what would have been sent. The fan-out tests need a real local
+MongoDB (atomic once-only claims) and are skipped without one.
+
+  - +91 numbers are read from what people type by hand;
+  - a template call with the wrong number of variables is refused;
+  - without the Meta settings, or with the channel not live, nothing is sent
+    and the attempt is kept in qa_outbox;
+  - with them, one correct request goes to the Graph API;
+  - a trusted person with no app who agreed gets each alert ONCE, even when
+    the same alert is triggered again;
+  - a person with the app gets a push and no WhatsApp;
+  - no WhatsApp without consent, or without the alert type's permission;
+  - a muted link still gets missed check-in and help, not routine updates;
+  - the invitation goes on WhatsApp to someone without the app, and
+    accepting records WhatsApp consent.
+"""
+import os
+import sys
+import uuid
+from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock, patch
+
+import pytest
+import pytest_asyncio
+
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BACKEND_DIR)
+
+from motor.motor_asyncio import AsyncIOMotorClient
+
+import services.whatsapp as wa
+import services.outbound_guard as og
+
+MONGO = os.environ.get("TEST_MONGO_URL", "mongodb://localhost:27017")
+LIVE_ENV = {
+    "OUTBOUND_MODE": "live", "OUTBOUND_PROFILE": "push_only",
+    "WHATSAPP_ACCESS_TOKEN": "test-token", "WHATSAPP_PHONE_NUMBER_ID": "1234567890",
+    "PILOT_WHATSAPP_NUMBERS": "",
+    "PUBLIC_BASE_URL": "https://dhara.example", "GUARDIAN_LINK_SECRET": "s3cret",
+}
+
+
+class FakeMeta:
+    """Stands in for httpx.AsyncClient; records every request."""
+    calls: list = []
+    status = 200
+
+    def __init__(self, *a, **kw):
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *a):
+        return False
+
+    async def post(self, url, headers=None, json=None):
+        FakeMeta.calls.append({"url": url, "headers": headers, "json": json})
+
+        class R:
+            status_code = FakeMeta.status
+
+            def json(self_inner):
+                if FakeMeta.status >= 400:
+                    return {"error": {"code": 132001, "message": "Template name does not exist"}}
+                return {"messages": [{"id": f"wamid.{len(FakeMeta.calls)}"}]}
+        return R()
+
+
+@pytest.fixture(autouse=True)
+def fake_meta(monkeypatch):
+    import httpx
+    FakeMeta.calls = []
+    FakeMeta.status = 200
+    monkeypatch.setattr(httpx, "AsyncClient", FakeMeta)
+    yield FakeMeta
+
+
+# ── Numbers ──────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("raw,want", [
+    ("9876543210", "+919876543210"),
+    ("+91 98765 43210", "+919876543210"),
+    ("098765-43210", "+919876543210"),
+    ("919876543210", "+919876543210"),
+    ("0091 9876543210", "+919876543210"),
+    ("+44 7700 900123", "+447700900123"),
+    ("12345", None),
+    ("5876543210", None),          # not an Indian mobile
+    ("+91 5876543210", None),
+    ("", None),
+    (None, None),
+])
+def test_to_e164(raw, want):
+    assert wa.to_e164(raw) == want
+
+
+def test_mask_never_shows_whole_number():
+    assert wa.mask("+919876543210") == "+91******3210"
+
+
+def test_params_are_one_clean_line():
+    p = wa.build_payload("+919876543210", "dhara_arrived_safe", ["Priya\n\tSharma   x", ""])
+    texts = [x["text"] for x in p["template"]["components"][0]["parameters"]]
+    assert texts == ["Priya Sharma x", "-"]
+    assert p["to"] == "919876543210"
+    assert p["template"]["language"] == {"code": "en"}
+
+
+# ── Sending ──────────────────────────────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_wrong_variable_count_is_refused(monkeypatch):
+    for k, v in LIVE_ENV.items():
+        monkeypatch.setenv(k, v)
+    res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["a", "b"])
+    assert res["status"] == "failed" and not FakeMeta.calls
+
+
+@pytest.mark.asyncio
+async def test_simulated_without_meta_settings(monkeypatch):
+    for k, v in LIVE_ENV.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("WHATSAPP_ACCESS_TOKEN")
+    sim = AsyncMock(return_value="simulated-1")
+    with patch.object(og, "record_simulated", sim), patch.object(wa, "_log", AsyncMock()):
+        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Priya"])
+    assert res == {"status": "simulated", "reason": "not_configured"}
+    assert not FakeMeta.calls and sim.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_simulated_when_channel_not_live(monkeypatch):
+    for k, v in LIVE_ENV.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("OUTBOUND_PROFILE", "internal_qa")
+    with patch.object(og, "record_simulated", AsyncMock(return_value="s")), \
+         patch.object(wa, "_log", AsyncMock()):
+        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Priya"])
+    assert res["status"] == "simulated" and res["reason"] == "channel_not_live"
+    assert not FakeMeta.calls
+
+
+@pytest.mark.asyncio
+async def test_pilot_list_holds_other_numbers(monkeypatch):
+    for k, v in LIVE_ENV.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setenv("PILOT_WHATSAPP_NUMBERS", "+91 99999 00000")
+    with patch.object(wa, "_log", AsyncMock()):
+        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Priya"])
+        ok = await wa.send_template(to_phone="9999900000", template="dhara_arrived_safe", params=["Priya"])
+    assert res["status"] == "skipped" and ok["status"] == "sent"
+    assert len(FakeMeta.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_live_send_hits_graph_api(monkeypatch):
+    for k, v in LIVE_ENV.items():
+        monkeypatch.setenv(k, v)
+    log = AsyncMock()
+    with patch.object(wa, "_log", log):
+        res = await wa.send_template(to_phone="+91 98765 43210", template="dhara_arrived_safe", params=["Priya"])
+    assert res == {"status": "sent", "wamid": "wamid.1"}
+    call = FakeMeta.calls[0]
+    assert call["url"] == "https://graph.facebook.com/v24.0/1234567890/messages"
+    assert call["headers"] == {"Authorization": "Bearer test-token"}
+    assert call["json"]["template"]["name"] == "dhara_arrived_safe"
+    logged = log.await_args.args[0]
+    assert logged["to"] == "+91******3210" and "test-token" not in str(logged)
+
+
+@pytest.mark.asyncio
+async def test_meta_refusal_is_reported_not_raised(monkeypatch):
+    for k, v in LIVE_ENV.items():
+        monkeypatch.setenv(k, v)
+    FakeMeta.status = 400
+    with patch.object(wa, "_log", AsyncMock()):
+        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Priya"])
+    assert res["status"] == "failed" and res["error_code"] == 132001
+
+
+def test_push_only_profile_has_whatsapp_live(monkeypatch):
+    monkeypatch.setenv("OUTBOUND_MODE", "live")
+    monkeypatch.setenv("OUTBOUND_PROFILE", "push_only")
+    assert og.should_send(og.WHATSAPP)
+    assert not og.should_send(og.SMS) and not og.should_send(og.EMAIL)
+    monkeypatch.setenv("OUTBOUND_MODE", "simulate")
+    assert not og.should_send(og.WHATSAPP)
+
+
+# ── Journey fan-out (real MongoDB) ──────────────────────────────────────────
+
+def _iso(s: float) -> str:
+    return (datetime.now(timezone.utc) + timedelta(seconds=s)).isoformat()
+
+
+OWNER = {"id": "owner-wa", "name": "Priya"}
+PERMS = {"journey_status": True, "expected_arrival": True, "temp_location": True,
+         "missed_checkin": True, "emergency_requests": True}
+
+
+@pytest_asyncio.fixture
+async def env(monkeypatch):
+    client = AsyncIOMotorClient(MONGO, serverSelectionTimeoutMS=1500)
+    try:
+        await client.admin.command("ping")
+    except Exception:
+        pytest.skip("no local MongoDB")
+    for k, v in LIVE_ENV.items():
+        monkeypatch.setenv(k, v)
+    import api.alerts_router as ar
+    import api.journey_router as jr
+    import api.trusted_circle_router as tc
+    import dependencies
+    db = client[f"dhara_test_wa_{uuid.uuid4().hex[:8]}"]
+    tok = "TOK-" + uuid.uuid4().hex[:6]
+    now = _iso(0)
+    links = {
+        # no app, agreed: gets WhatsApp
+        "wa": {"id": f"LWA-{tok}", "contact_phone": "98765 43210", "whatsapp_consent_at": now},
+        # has the app: push only
+        "app": {"id": f"LAPP-{tok}", "invitee_user_id": "guard-app", "contact_phone": "9123456780",
+                "whatsapp_consent_at": now},
+        # no app, never agreed to WhatsApp (accepted before Dec 2026)
+        "old": {"id": f"LOLD-{tok}", "contact_phone": "9000000001"},
+        # no app, agreed, but muted routine updates
+        "mute": {"id": f"LMUTE-{tok}", "contact_phone": "9000000002", "whatsapp_consent_at": now,
+                 "muted": True},
+        # no app, agreed, but did not allow emergency requests
+        "noemg": {"id": f"LNOEMG-{tok}", "contact_phone": "9000000003", "whatsapp_consent_at": now,
+                  "permissions": {**PERMS, "emergency_requests": False}},
+    }
+    for l in links.values():
+        await db.trusted_circle_links.insert_one({
+            "owner_id": OWNER["id"], "status": "accepted", "permissions": PERMS,
+            "invitee_user_id": None, **l,
+        })
+    rec = {
+        "token": tok, "user_id": OWNER["id"], "status": "in_progress",
+        "sharing_revoked_at": None, "destination": "Office",
+        "expected_checkin_at": _iso(-600),
+        "recipient_link_ids": [l["id"] for l in links.values()],
+        "last_location": {"area": "Indiranagar", "lat": 12.97, "lng": 77.64,
+                          "accuracy": 20, "updated_at": _iso(-60)},
+    }
+    pushes = AsyncMock()
+    ar._alert_key_index_ready = False
+    import push as push_mod
+    push_mod._indexes_ready = False
+    with patch.object(jr, "db", db), patch.object(ar, "db", db), patch.object(tc, "db", db), \
+         patch.object(dependencies, "db", db), \
+         patch.object(ar, "send_push", pushes), patch.object(tc, "send_push", pushes), \
+         patch.object(jr, "_email_linked_recipient", AsyncMock(return_value=False)):
+        yield db, rec, links, pushes, jr, tc
+    await client.drop_database(db.name)
+    client.close()
+
+
+def _sent_to():
+    return [c["json"]["to"] for c in FakeMeta.calls]
+
+
+@pytest.mark.asyncio
+async def test_started_goes_once_to_agreed_no_app_people(env):
+    db, rec, links, pushes, jr, _ = env
+    await jr._notify_linked_recipients(OWNER, rec, "journey_started")
+    await jr._notify_linked_recipients(OWNER, rec, "journey_started")   # retried
+    assert sorted(_sent_to()) == ["919000000003", "919876543210"]       # wa + noemg; muted skips routine
+    first = FakeMeta.calls[0]["json"]["template"]
+    assert first["name"] == "dhara_journey_started"
+    texts = [p["text"] for p in first["components"][0]["parameters"]]
+    assert texts[0] == "Priya" and texts[1] == "Office"
+    assert texts[3].startswith("See where they are: https://dhara.example/api/guardian/email/")
+    assert pushes.await_count == 1                                       # the app person, once
+
+
+@pytest.mark.asyncio
+async def test_missed_checkin_reaches_muted_but_not_without_consent(env):
+    db, rec, links, pushes, jr, _ = env
+    sfx = rec["expected_checkin_at"]
+    await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix=sfx)
+    await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix=sfx)
+    assert sorted(_sent_to()) == ["919000000002", "919000000003", "919876543210"]
+    body = [p["text"] for p in FakeMeta.calls[0]["json"]["template"]["components"][0]["parameters"]]
+    assert "Indiranagar" in body[2] and "112" in body[2]
+
+
+@pytest.mark.asyncio
+async def test_help_respects_emergency_permission(env):
+    db, rec, links, pushes, jr, _ = env
+    await jr._notify_linked_recipients(OWNER, rec, "help_requested", idempotency_suffix="t1")
+    assert sorted(_sent_to()) == ["919000000002", "919876543210"]        # not noemg, not old
+    assert FakeMeta.calls[0]["json"]["template"]["name"] == "dhara_help_requested"
+
+
+@pytest.mark.asyncio
+async def test_no_location_permission_means_no_area_or_link(env):
+    db, rec, links, pushes, jr, _ = env
+    await db.trusted_circle_links.update_one({"id": links["wa"]["id"]},
+                                             {"$set": {"permissions.temp_location": False}})
+    await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix="x")
+    call = next(c for c in FakeMeta.calls if c["json"]["to"] == "919876543210")
+    details = call["json"]["template"]["components"][0]["parameters"][2]["text"]
+    assert "Indiranagar" not in details and "http" not in details
+
+
+@pytest.mark.asyncio
+async def test_invite_on_whatsapp_and_accept_records_consent(env):
+    db, rec, links, pushes, jr, tc = env
+    body = tc.InviteIn(name="Amma", phone="+91 98111 22233", email="amma@example.com")
+    with patch.object(tc, "_send_invite_email", AsyncMock(return_value=False)):
+        res = await tc.invite(body, user={"id": "owner-new", "name": "Priya"})
+    assert res["invited_by_whatsapp"] is True
+    call = FakeMeta.calls[-1]["json"]
+    assert call["to"] == "919811122233" and call["template"]["name"] == "dhara_safety_invite"
+    accept_url = call["template"]["components"][0]["parameters"][1]["text"]
+    token = accept_url.rsplit("/", 1)[1]
+    link = await db.trusted_circle_links.find_one({"id": res["id"]})
+    assert link["contact_phone_e164"] == "+919811122233" and link.get("whatsapp_invited_at")
+
+    page = await tc.email_invitation_page(token)
+    assert "WhatsApp message on +91******2233" in page.body.decode()
+    await tc.email_invitation_respond(token=token, action="accept")
+    link = await db.trusted_circle_links.find_one({"id": res["id"]})
+    assert link["status"] == "accepted" and link["whatsapp_consent_at"]
+
+
+@pytest.mark.asyncio
+async def test_app_user_invite_gets_push_not_whatsapp(env):
+    db, rec, links, pushes, jr, tc = env
+    await db.users.insert_one({"id": "guard-x", "phone": "9811122299", "email": "x@example.com"})
+    body = tc.InviteIn(name="Ravi", phone="9811122299", email="x@example.com")
+    with patch.object(tc, "_send_invite_email", AsyncMock(return_value=False)):
+        res = await tc.invite(body, user={"id": "owner-new", "name": "Priya"})
+    assert res["matched_existing_user"] and not res["invited_by_whatsapp"]
+    assert not FakeMeta.calls and pushes.await_count == 1

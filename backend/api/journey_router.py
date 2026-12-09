@@ -274,6 +274,74 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
         return False
 
 
+def _whatsapp_recipient(link: dict, type_: str) -> Optional[str]:
+    """The +91 number to message, or None when this link must not get
+    WhatsApp for this alert type. Fails closed on every check."""
+    from api.alerts_router import _type_permission_granted, _ALWAYS_PUSH_TYPES
+    from services import whatsapp as wa
+    if type_ not in wa.ALERT_TEMPLATES:
+        return None
+    if link.get("invitee_user_id"):
+        return None                      # has the app: gets a push instead
+    if link.get("status") != "accepted" or not link.get("whatsapp_consent_at"):
+        return None                      # never message someone who has not agreed
+    if link.get("muted") and type_ not in _ALWAYS_PUSH_TYPES:
+        return None
+    if not _type_permission_granted(type_, link):
+        return None
+    return wa.to_e164(link.get("contact_phone_e164") or link.get("contact_phone"))
+
+
+async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, type_: str) -> bool:
+    """Send one WhatsApp alert. Never raises."""
+    try:
+        number = _whatsapp_recipient(link, type_)
+        if not number:
+            return False
+        from services import whatsapp as wa
+        from services import guardian_email as ge
+        perms = link.get("permissions") or {}
+        view_url = None
+        if perms.get("temp_location"):
+            token = ge.view_token_for(link["id"])
+            view_url = ge.guardian_view_url(token) if token else None
+        last = (rec.get("last_location") or {}) if perms.get("temp_location") else {}
+        area = last.get("area")
+
+        def details(urgent: bool) -> str:
+            parts = []
+            if area:
+                parts.append(f"Last known area: {area}.")
+            if view_url:
+                parts.append(f"See it here: {view_url}")
+            if not parts:
+                parts.append("No location is shared with you for this journey.")
+            if urgent:
+                parts.append("If you cannot reach them and are worried, call 112.")
+            return " ".join(parts)
+
+        template = wa.ALERT_TEMPLATES[type_]
+        if type_ == "journey_started":
+            params = [owner_name, rec.get("destination") or "their destination",
+                      _local_clock(rec.get("expected_checkin_at")),
+                      (f"See where they are: {view_url}" if view_url
+                       else "You will get a message if they do not check in on time.")]
+        elif type_ == "missed_checkin":
+            params = [owner_name, _local_clock(rec.get("expected_checkin_at")), details(True)]
+        elif type_ == "help_requested":
+            params = [owner_name, _local_clock(datetime.now(timezone.utc).isoformat()), details(True)]
+        else:  # journey_completed
+            params = [owner_name]
+        res = await wa.send_template(
+            to_phone=number, template=template, params=params,
+            link_id=link.get("id"), alert_type=type_,
+        )
+        return res.get("status") in ("sent", "simulated")
+    except Exception as e:
+        logger.warning("[journey] guardian WhatsApp failed (%s): %s", type_, type(e).__name__)
+        return False
+
+
 def _local_clock(iso: Optional[str]) -> str:
     """A time a person can read. IST, because that is where the pilot is."""
     if not iso:
@@ -378,6 +446,15 @@ async def _notify_linked_recipients(
             # retry or a second trigger never emails the same news twice.
             if doc and doc.get("deduplicated"):
                 continue
+            # WhatsApp (Dec 2026): the same news on WhatsApp for a trusted
+            # person with no app who agreed to it. Claimed separately from
+            # email so one channel's retry never silences the other, and each
+            # still goes at most once per alert key.
+            if (idempotency_key and _whatsapp_recipient(link, type_)
+                    and await _claim_once(f"wa:{idempotency_key}")):
+                await _whatsapp_linked_recipient(
+                    link, rec, user.get("name") or "A DHARA user", type_,
+                )
             if idempotency_key and not await _claim_once(f"email:{idempotency_key}"):
                 continue
             await _email_linked_recipient(

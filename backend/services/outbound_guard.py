@@ -18,7 +18,8 @@ OUTBOUND_PROFILE  (per-channel policy — NEW)
   "closed_testing" → dialler/SMS/reset-email/ops/external-share may go live
                      (user-initiated); push, reminders and guardian disabled.
   "push_only"      → only in-app push notifications go live (journey and
-                     safety alerts to the Trusted Circle). SMS, email, the
+                     safety alerts to the Trusted Circle), plus WhatsApp
+                     safety alerts to trusted people without the app. SMS, email, the
                      dialler, external share, ops alerts stay simulated;
                      daily reminder nudges and guardian messages stay off.
                      For a small, owner-controlled test group (Dec 2026).
@@ -58,10 +59,13 @@ REMINDER = "reminder"
 EXTERNAL_SHARE = "external_share"
 GUARDIAN = "guardian"
 OPS_ALERT = "ops_alert"
+# Dec 2026: Head Out alerts to a trusted person with no app, by WhatsApp
+# template (services/whatsapp.py). Also needs the Meta settings to be present.
+WHATSAPP = "whatsapp"
 
 CHANNELS = (
     DIALLER, SMS, RESET_EMAIL, EMAIL, PUSH, REMINDER,
-    EXTERNAL_SHARE, GUARDIAN, OPS_ALERT,
+    EXTERNAL_SHARE, GUARDIAN, OPS_ALERT, WHATSAPP,
 )
 
 # Decision values
@@ -75,29 +79,37 @@ _POLICY = {
         DIALLER: SIMULATE, SMS: SIMULATE, RESET_EMAIL: SIMULATE, EMAIL: SIMULATE,
         EXTERNAL_SHARE: SIMULATE, OPS_ALERT: SIMULATE,
         PUSH: DISABLED, REMINDER: DISABLED, GUARDIAN: DISABLED,
+        WHATSAPP: SIMULATE,
     },
     "closed_testing": {
         DIALLER: LIVE, SMS: LIVE, RESET_EMAIL: LIVE, EMAIL: LIVE,
         EXTERNAL_SHARE: LIVE, OPS_ALERT: LIVE,
         PUSH: DISABLED, REMINDER: DISABLED, GUARDIAN: DISABLED,
+        WHATSAPP: SIMULATE,
     },
     # sms_only: real SMS/email/share; calls stay simulated (NF-SAFETY-02).
     "sms_only": {
         DIALLER: SIMULATE, SMS: LIVE, RESET_EMAIL: LIVE, EMAIL: LIVE,
         EXTERNAL_SHARE: LIVE, OPS_ALERT: LIVE,
         PUSH: DISABLED, REMINDER: DISABLED, GUARDIAN: DISABLED,
+        WHATSAPP: SIMULATE,
     },
     # push_only: real push alerts for a small, owner-controlled tester group;
     # every other channel stays simulated, reminders and guardian off.
+    # Dec 2026: WhatsApp safety alerts to trusted people without the app are
+    # live too (Callistus, 10 Dec) — they only leave the server once the Meta
+    # token and phone number id are set, and only to people who agreed.
     "push_only": {
         DIALLER: SIMULATE, SMS: SIMULATE, RESET_EMAIL: SIMULATE, EMAIL: SIMULATE,
         EXTERNAL_SHARE: SIMULATE, OPS_ALERT: SIMULATE,
         PUSH: LIVE, REMINDER: DISABLED, GUARDIAN: DISABLED,
+        WHATSAPP: LIVE,
     },
     "production": {
         DIALLER: LIVE, SMS: LIVE, RESET_EMAIL: LIVE, EMAIL: LIVE,
         EXTERNAL_SHARE: LIVE, OPS_ALERT: LIVE,
         PUSH: LIVE, REMINDER: LIVE, GUARDIAN: LIVE,
+        WHATSAPP: LIVE,
     },
 }
 
@@ -212,6 +224,11 @@ def policy_snapshot() -> dict:
         "channels": {c: channel_effective(c) for c in CHANNELS},
         # A32: counts only — the snapshot is a health endpoint, so it names
         # no account.
+        # Dec 2026: whether the Meta WhatsApp settings are present (no values).
+        "whatsapp_configured": bool(
+            (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
+            and (os.environ.get("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
+        ),
         "pilot_allowlist": {
             "active": pilot_override_active(),
             "channels": list(PILOT_CHANNELS),
