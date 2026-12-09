@@ -8,6 +8,7 @@ import { activateCover, isCoverActive, subscribeCover, syncCoverFromStorage, dea
 import { PrivacyCover } from "@/src/women/PrivacyCover";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -513,11 +514,7 @@ export default function RootLayout() {
               <LanguageOnboardModal />
               <QaModeBanner />
               <GuestRecoveryGate />
-              {/* No declarative <StatusBar> here (APK test, 9 Dec 2026): a mounted
-                  one re-applies "dark" on every root re-render and overrode the
-                  light icons that navy headers set (useLightStatusBar), so the
-                  clock and battery were dark-on-navy. Dark is the system default
-                  for this light app; headers switch to light while focused. */}
+              <StatusBar style="dark" />
               {isWideWeb ? (
                 <DesktopFrame>
                   <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
