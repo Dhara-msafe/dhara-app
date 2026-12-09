@@ -6,10 +6,14 @@
  * set maxFontSizeMultiplier grew without limit, so sign-in, sign-up and other
  * screens looked "zoomed in" and ran off the screen (APK test, 9 Dec 2026).
  *
+ * Owner's call (9 Dec 2026): no screen may look zoomed in, so text stays at
+ * its designed size however large the phone's text setting is (cap 1.0, on
+ * every Text and TextInput, overriding the per-screen FONT_SCALE_CAP values).
+ * A smaller phone setting still makes text smaller.
+ *
  * React 19 no longer applies `defaultProps` to function components, so we
  * swap the `Text` and `TextInput` getters on the react-native module for thin
- * wrappers that default maxFontSizeMultiplier to FONT_SCALE_CAP.chrome.
- * A component that passes its own maxFontSizeMultiplier keeps it.
+ * wrappers that set maxFontSizeMultiplier.
  *
  * Must be imported before anything renders (first import in app/_layout.tsx).
  * Web is untouched: browsers ignore maxFontSizeMultiplier, and
@@ -17,16 +21,16 @@
  */
 import React from 'react';
 import { Platform } from 'react-native';
-import { FONT_SCALE_CAP } from './sizeClass';
-
-export const DEFAULT_FONT_SCALE_CAP = FONT_SCALE_CAP.chrome;
+/** Largest text growth allowed from the phone's text-size setting. */
+export const APP_FONT_SCALE_CAP = 1;
 
 function withCap<P extends { maxFontSizeMultiplier?: number | null }>(Inner: React.ComponentType<P>, name: string) {
-  const Capped = (props: P) =>
-    React.createElement(Inner, {
-      ...props,
-      maxFontSizeMultiplier: props.maxFontSizeMultiplier ?? DEFAULT_FONT_SCALE_CAP,
-    });
+  const Capped = (props: P) => {
+    // 0 / null / undefined mean "no limit" to React Native: replace with the cap.
+    const own = props.maxFontSizeMultiplier;
+    const cap = own && own > 0 ? Math.min(own, APP_FONT_SCALE_CAP) : APP_FONT_SCALE_CAP;
+    return React.createElement(Inner, { ...props, maxFontSizeMultiplier: cap });
+  };
   Capped.displayName = name;
   // Keep statics such as TextInput.State.
   Object.keys(Inner).forEach((k) => {
