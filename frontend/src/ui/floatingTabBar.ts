@@ -25,9 +25,14 @@ export function floatingBarSide(screenWidth: number): number {
 }
 
 /** Distance from the bottom of the screen to the bottom of the bar. */
-export function floatingBarBottom(insetBottom: number): number {
-  // Phones with a home indicator report a bottom inset: sit just above the
-  // indicator. Phones without one get a plain, even gap.
+export function floatingBarBottom(insetBottom: number, os: string = Platform.OS): number {
+  // Android (APK test, 9 Dec 2026): the bottom inset is the system navigation
+  // bar (3 buttons ~48, gesture line ~24). It is solid, so the menu bar must
+  // sit fully above it; tucking 18 into it hid the tab labels behind the
+  // Back/Home buttons.
+  if (os === 'android') return insetBottom + 10;
+  // iPhone: the inset is the thin home indicator, so sit just above it.
+  // Phones without one get a plain, even gap.
   return insetBottom > 0 ? Math.max(insetBottom - 18, 12) : 14;
 }
 
