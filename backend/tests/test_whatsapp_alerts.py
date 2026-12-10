@@ -105,6 +105,8 @@ def test_mask_never_shows_whole_number():
 
 def test_params_are_one_clean_line():
     p = wa.build_payload("+919876543210", "dhara_arrived_safe", ["Priya\n\tSharma   x", ""])
+    assert wa.greeting_name({"contact_name": "  Anita Rao "}) == "Anita"
+    assert wa.greeting_name({}) == "there"
     texts = [x["text"] for x in p["template"]["components"][0]["parameters"]]
     assert texts == ["Priya Sharma x", "-"]
     assert p["to"] == "919876543210"
@@ -117,7 +119,7 @@ def test_params_are_one_clean_line():
 async def test_wrong_variable_count_is_refused(monkeypatch):
     for k, v in LIVE_ENV.items():
         monkeypatch.setenv(k, v)
-    res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["a", "b"])
+    res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["a"])
     assert res["status"] == "failed" and not FakeMeta.calls
 
 
@@ -128,7 +130,7 @@ async def test_simulated_without_meta_settings(monkeypatch):
     monkeypatch.delenv("WHATSAPP_ACCESS_TOKEN")
     sim = AsyncMock(return_value="simulated-1")
     with patch.object(og, "record_simulated", sim), patch.object(wa, "_log", AsyncMock()):
-        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Priya"])
+        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Anita", "Priya"])
     assert res == {"status": "simulated", "reason": "not_configured"}
     assert not FakeMeta.calls and sim.await_count == 1
 
@@ -140,7 +142,7 @@ async def test_simulated_when_channel_not_live(monkeypatch):
     monkeypatch.setenv("OUTBOUND_PROFILE", "internal_qa")
     with patch.object(og, "record_simulated", AsyncMock(return_value="s")), \
          patch.object(wa, "_log", AsyncMock()):
-        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Priya"])
+        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Anita", "Priya"])
     assert res["status"] == "simulated" and res["reason"] == "channel_not_live"
     assert not FakeMeta.calls
 
@@ -151,8 +153,8 @@ async def test_pilot_list_holds_other_numbers(monkeypatch):
         monkeypatch.setenv(k, v)
     monkeypatch.setenv("PILOT_WHATSAPP_NUMBERS", "+91 99999 00000")
     with patch.object(wa, "_log", AsyncMock()):
-        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Priya"])
-        ok = await wa.send_template(to_phone="9999900000", template="dhara_arrived_safe", params=["Priya"])
+        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Anita", "Priya"])
+        ok = await wa.send_template(to_phone="9999900000", template="dhara_arrived_safe", params=["Anita", "Priya"])
     assert res["status"] == "skipped" and ok["status"] == "sent"
     assert len(FakeMeta.calls) == 1
 
@@ -163,7 +165,7 @@ async def test_live_send_hits_graph_api(monkeypatch):
         monkeypatch.setenv(k, v)
     log = AsyncMock()
     with patch.object(wa, "_log", log):
-        res = await wa.send_template(to_phone="+91 98765 43210", template="dhara_arrived_safe", params=["Priya"])
+        res = await wa.send_template(to_phone="+91 98765 43210", template="dhara_arrived_safe", params=["Anita", "Priya"])
     assert res == {"status": "sent", "wamid": "wamid.1"}
     call = FakeMeta.calls[0]
     assert call["url"] == "https://graph.facebook.com/v24.0/1234567890/messages"
@@ -179,7 +181,7 @@ async def test_meta_refusal_is_reported_not_raised(monkeypatch):
         monkeypatch.setenv(k, v)
     FakeMeta.status = 400
     with patch.object(wa, "_log", AsyncMock()):
-        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Priya"])
+        res = await wa.send_template(to_phone="9876543210", template="dhara_arrived_safe", params=["Anita", "Priya"])
     assert res["status"] == "failed" and res["error_code"] == 132001
 
 
@@ -273,8 +275,8 @@ async def test_started_goes_once_to_agreed_no_app_people(env):
     first = FakeMeta.calls[0]["json"]["template"]
     assert first["name"] == "dhara_journey_started"
     texts = [p["text"] for p in first["components"][0]["parameters"]]
-    assert texts[0] == "Priya" and texts[1] == "Office"
-    assert texts[3].startswith("See where they are: https://dhara.example/api/guardian/email/")
+    assert texts[0] == "there" and texts[1] == "Priya" and texts[2] == "Office"
+    assert texts[4].startswith("See where they are: https://dhara.example/api/guardian/email/")
     assert pushes.await_count == 1                                       # the app person, once
 
 
@@ -286,7 +288,7 @@ async def test_missed_checkin_reaches_muted_but_not_without_consent(env):
     await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix=sfx)
     assert sorted(_sent_to()) == ["919000000002", "919000000003", "919876543210"]
     body = [p["text"] for p in FakeMeta.calls[0]["json"]["template"]["components"][0]["parameters"]]
-    assert "Indiranagar" in body[2] and "112" in body[2]
+    assert "Indiranagar" in body[3] and "112" in body[3]
 
 
 @pytest.mark.asyncio
@@ -304,7 +306,7 @@ async def test_no_location_permission_means_no_area_or_link(env):
                                              {"$set": {"permissions.temp_location": False}})
     await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix="x")
     call = next(c for c in FakeMeta.calls if c["json"]["to"] == "919876543210")
-    details = call["json"]["template"]["components"][0]["parameters"][2]["text"]
+    details = call["json"]["template"]["components"][0]["parameters"][3]["text"]
     assert "Indiranagar" not in details and "http" not in details
 
 
@@ -317,7 +319,9 @@ async def test_invite_on_whatsapp_and_accept_records_consent(env):
     assert res["invited_by_whatsapp"] is True
     call = FakeMeta.calls[-1]["json"]
     assert call["to"] == "919811122233" and call["template"]["name"] == "dhara_safety_invite"
-    accept_url = call["template"]["components"][0]["parameters"][1]["text"]
+    params = call["template"]["components"][0]["parameters"]
+    assert params[0]["text"] == "Amma" and params[1]["text"] == "Priya"
+    accept_url = params[2]["text"]
     token = accept_url.rsplit("/", 1)[1]
     link = await db.trusted_circle_links.find_one({"id": res["id"]})
     assert link["contact_phone_e164"] == "+919811122233" and link.get("whatsapp_invited_at")

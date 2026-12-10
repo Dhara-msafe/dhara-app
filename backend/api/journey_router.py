@@ -321,17 +321,18 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
             return " ".join(parts)
 
         template = wa.ALERT_TEMPLATES[type_]
+        hi = wa.greeting_name(link)
         if type_ == "journey_started":
-            params = [owner_name, rec.get("destination") or "their destination",
+            params = [hi, owner_name, rec.get("destination") or "their destination",
                       _local_clock(rec.get("expected_checkin_at")),
                       (f"See where they are: {view_url}" if view_url
                        else "You will get a message if they do not check in on time.")]
         elif type_ == "missed_checkin":
-            params = [owner_name, _local_clock(rec.get("expected_checkin_at")), details(True)]
+            params = [hi, owner_name, _local_clock(rec.get("expected_checkin_at")), details(True)]
         elif type_ == "help_requested":
-            params = [owner_name, _local_clock(datetime.now(timezone.utc).isoformat()), details(True)]
+            params = [hi, owner_name, _local_clock(datetime.now(timezone.utc).isoformat()), details(True)]
         else:  # journey_completed
-            params = [owner_name]
+            params = [hi, owner_name]
         res = await wa.send_template(
             to_phone=number, template=template, params=params,
             link_id=link.get("id"), alert_type=type_,

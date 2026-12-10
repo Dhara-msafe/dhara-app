@@ -24,38 +24,42 @@ from `api/journey_router.py` (`_whatsapp_linked_recipient`) and
 
 WhatsApp Manager > Account tools > Message templates > Create template.
 For each one: Category **Utility**, Language **English** (code `en`), the
-**exact** name below, and the body below (the `{{n}}` are variables; type the
+**exact** name below, and the body below. Use the WhatsApp account **calvitech**, not the Test Messaging Account (the `{{n}}` are variables; type the
 sample values Meta asks for). No header, footer or buttons.
+
+Every body starts with "Hi {{1}}," (the trusted person's first name, or
+"there") and ends with fixed text: Meta rejects a template that starts or ends
+with a variable.
 
 ### 1. `dhara_safety_invite`
 ```
-{{1}} has asked you to be their safety contact on DHARA. If you agree, you will get a WhatsApp message when they start a journey, if they do not check in on time, if they ask for help, and when they arrive. You do not need the app. Please answer here: {{2}}
+Hi {{1}}, {{2}} has added you as a trusted contact on DHARA, a personal safety app. If you agree, you will get a WhatsApp update when they start a Head Out journey, if they miss a check-in, if they ask for help, and when they arrive. You do not need to install the app. Please accept or decline here: {{3}} Thank you.
 ```
-Samples: `Priya`, `https://example.com/invite/abc`
+Samples: `Anita`, `Priya`, `https://dhara.example.com/invite/abc123`
 
 ### 2. `dhara_journey_started`
 ```
-{{1}} has started a journey to {{2}} and expects to arrive by {{3}}. You are their safety contact on DHARA. {{4}}
+Hi {{1}}, {{2}} has started a Head Out journey to {{3}} and expects to arrive by {{4}}. {{5}} You are receiving this because you are their trusted contact on DHARA.
 ```
-Samples: `Priya`, `Office`, `6:30 PM on 10 December`, `You will get a message if they do not check in on time.`
+Samples: `Anita`, `Priya`, `Office`, `6:30 PM on 10 December`, `You will get a message if they do not check in on time.`
 
 ### 3. `dhara_missed_checkin`
 ```
-Safety alert: {{1}} has not checked in on DHARA. They expected to arrive by {{2}}. Please try to contact them now. {{3}}
+Hi {{1}}, {{2}} has not checked in on their DHARA Head Out journey. They expected to arrive by {{3}}. Please try to contact them now. {{4}} You are receiving this because you are their trusted contact on DHARA.
 ```
-Samples: `Priya`, `6:30 PM on 10 December`, `Last known area: Indiranagar. If you cannot reach them and are worried, call 112.`
+Samples: `Anita`, `Priya`, `6:30 PM on 10 December`, `Last known area: Indiranagar. If you cannot reach them and are worried, call 112.`
 
 ### 4. `dhara_help_requested`
 ```
-Safety alert: {{1}} asked for help on DHARA at {{2}}. Please contact them now. {{3}}
+Hi {{1}}, {{2}} pressed the Help button on their DHARA Head Out journey at {{3}}. Please contact them now. {{4}} You are receiving this because you are their trusted contact on DHARA.
 ```
-Samples: `Priya`, `6:42 PM on 10 December`, `Last known area: Indiranagar. If you cannot reach them and are worried, call 112.`
+Samples: `Anita`, `Priya`, `6:42 PM on 10 December`, `Last known area: Indiranagar. If you cannot reach them and are worried, call 112.`
 
 ### 5. `dhara_arrived_safe`
 ```
-{{1}} has arrived safely. Their DHARA journey has ended. Thank you for being their safety contact.
+Hi {{1}}, {{2}} has arrived safely and their DHARA Head Out journey has ended. Thank you for being their trusted contact.
 ```
-Sample: `Priya`
+Samples: `Anita`, `Priya`
 
 If Meta approves a template under a different language code (for example
 `en_US`), set `WHATSAPP_TEMPLATE_LANG` to that code. If you change any wording

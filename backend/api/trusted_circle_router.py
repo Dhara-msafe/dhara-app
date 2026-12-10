@@ -188,10 +188,10 @@ async def _send_invite_whatsapp(link: dict, invite_token: str) -> bool:
         logger.warning("[trusted_circle] PUBLIC_BASE_URL is not set — WhatsApp invitation not sent")
         return False
     try:
-        from services.whatsapp import send_template
+        from services.whatsapp import send_template, greeting_name
         res = await send_template(
             to_phone=link.get("contact_phone_e164"), template="dhara_safety_invite",
-            params=[link.get("owner_name") or "A DHARA user", accept_url],
+            params=[greeting_name(link), link.get("owner_name") or "A DHARA user", accept_url],
             link_id=link["id"], alert_type="invitation",
         )
         if res.get("status") == "sent":

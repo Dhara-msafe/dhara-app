@@ -49,13 +49,21 @@ DEFAULT_LANG = "en"
 
 # Template name -> number of body variables it takes. Must match WhatsApp
 # Manager exactly, or Meta refuses the message (error 132000 / 132001).
+# Every body starts "Hi {{1}}," (the trusted person's name) and ends with
+# fixed text: Meta rejects a template that starts or ends with a variable.
 TEMPLATES: dict[str, int] = {
-    "dhara_safety_invite": 2,      # {{1}} owner name, {{2}} accept link
-    "dhara_journey_started": 4,    # owner, destination, expected time, details
-    "dhara_missed_checkin": 3,     # owner, expected time, details
-    "dhara_help_requested": 3,     # owner, time, details
-    "dhara_arrived_safe": 1,       # owner
+    "dhara_safety_invite": 3,      # contact, owner, accept link
+    "dhara_journey_started": 5,    # contact, owner, destination, expected time, details
+    "dhara_missed_checkin": 4,     # contact, owner, expected time, details
+    "dhara_help_requested": 4,     # contact, owner, time, details
+    "dhara_arrived_safe": 2,       # contact, owner
 }
+
+
+def greeting_name(link: dict | None) -> str:
+    """The trusted person's first name for "Hi {{1}},", or "there"."""
+    name = ((link or {}).get("contact_name") or "").strip()
+    return name.split()[0][:40] if name else "there"
 
 # Alert type (alerts_router._TITLES) -> template.
 ALERT_TEMPLATES: dict[str, str] = {
