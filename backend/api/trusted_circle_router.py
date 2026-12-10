@@ -44,6 +44,7 @@ from html import escape
 
 from dependencies import db, current_user, logger
 from services import guardian_email as ge
+from services.whatsapp import to_e164
 
 INVITE_TOKEN_DAYS = 30   # links in email inboxes expire after this many days
 
@@ -179,6 +180,30 @@ async def _send_invite_email(link: dict, invite_token: str) -> bool:
         return False
 
 
+async def _send_invite_whatsapp(link: dict, invite_token: str) -> bool:
+    """WhatsApp invitation with the same accept/decline page as the email.
+    Returns whether Meta accepted it (a simulated send counts as not sent)."""
+    accept_url = ge.invite_url(invite_token)
+    if not accept_url:
+        logger.warning("[trusted_circle] PUBLIC_BASE_URL is not set — WhatsApp invitation not sent")
+        return False
+    try:
+        from services.whatsapp import send_template, greeting_name
+        res = await send_template(
+            to_phone=link.get("contact_phone_e164"), template="dhara_safety_invite",
+            params=[greeting_name(link), link.get("owner_name") or "A DHARA user", accept_url],
+            link_id=link["id"], alert_type="invitation",
+        )
+        if res.get("status") == "sent":
+            await db.trusted_circle_links.update_one(
+                {"id": link["id"]}, {"$set": {"whatsapp_invited_at": ge.utc_now_iso()}})
+            return True
+        return False
+    except Exception as e:
+        logger.warning("[trusted_circle] WhatsApp invitation failed: %s", type(e).__name__)
+        return False
+
+
 async def _link_by_invite_token(token: str) -> Optional[dict]:
     return await db.trusted_circle_links.find_one({"invite_token_hash": ge.hash_token(token)})
 
@@ -216,8 +241,8 @@ async def email_invitation_page(token: str, r: Optional[str] = None):
     if link.get("status") == "accepted":
         return _page(
             "You are already her safety contact",
-            f"<p>You agreed to be {owner}&rsquo;s safety contact. She will email you when "
-            "she starts a journey and if she misses her check-in.</p>"
+            f"<p>You agreed to be {owner}&rsquo;s safety contact. You will get a WhatsApp "
+            "message or an email when she starts a journey and if she misses her check-in.</p>"
             f"<form method=\"post\" action=\"respond\"><input type=\"hidden\" name=\"token\" "
             f"value=\"{escape(token)}\"><button class=\"btn ghost\" name=\"action\" "
             "value=\"decline\">Stop contacting me</button></form>",
@@ -234,6 +259,11 @@ async def email_invitation_page(token: str, r: Optional[str] = None):
         if shares else
         "when she starts a journey and whether she arrives safely"
     )
+    wa_number = ""
+    wa_e164 = link.get("contact_phone_e164") or to_e164(link.get("contact_phone"))
+    if wa_e164:
+        from services.whatsapp import mask
+        wa_number = f" on {escape(mask(wa_e164))}"
     pre = ""
     if r in ("accept", "decline"):
         pre = ("<p class=\"muted\">Confirm your answer below — one tap, so a link opened "
@@ -241,7 +271,8 @@ async def email_invitation_page(token: str, r: Optional[str] = None):
     return _page(
         f"{owner} has asked you to be her safety contact",
         f"<p>Dhara is an app that watches over her when she travels. If you agree, you "
-        f"will be emailed when she starts a journey and if she does not check in on time. "
+        f"will get a WhatsApp message{wa_number} or an email when she starts a journey, "
+        f"if she does not check in on time, and if she asks for help. "
         f"You would see {escape(seeing)}.</p>"
         "<p>You do not need the app, an account or a password.</p>"
         f"{pre}"
@@ -250,8 +281,8 @@ async def email_invitation_page(token: str, r: Optional[str] = None):
         "<button class=\"btn\" name=\"action\" value=\"accept\">Yes, I will be her contact</button>"
         "<button class=\"btn ghost\" name=\"action\" value=\"decline\">No, do not contact me</button>"
         "</form>"
-        "<p class=\"muted\">You can stop at any time by using the link in any email we send "
-        "you.</p>",
+        "<p class=\"muted\">You can stop at any time by opening this same link again, or "
+        "the link in any email we send you.</p>",
     )
 
 
@@ -268,23 +299,30 @@ async def email_invitation_respond(token: str = Form(...), action: str = Form(..
 
     now = ge.utc_now_iso()
     if action == "accept":
+        wa_e164 = link.get("contact_phone_e164") or to_e164(link.get("contact_phone"))
         await db.trusted_circle_links.update_one(
             {"id": link["id"]},
             {"$set": {"status": "accepted", "responded_at": now,
-                      "email_consent_at": now, "channel": "email"}},
+                      "email_consent_at": now, "channel": "email",
+                      # The page they agreed on says WhatsApp messages will
+                      # come (Dec 2026); only a number we could read counts.
+                      "contact_phone_e164": wa_e164,
+                      "whatsapp_consent_at": now if wa_e164 else None}},
         )
         logger.info("[trusted_circle] an email invitation was accepted")
         return _page(
             "Thank you — you are now her safety contact",
             f"<p>{escape(link.get('owner_name') or 'She')} will be told that you agreed.</p>"
-            "<p>You will get an email when she starts a journey, and a second one if she "
-            "does not check in on time. Nothing else.</p>"
-            "<p class=\"muted\">Every email we send you has a link to stop.</p>",
+            "<p>You will get a WhatsApp message or an email when she starts a journey, "
+            "if she does not check in on time, if she asks for help, and when she arrives. "
+            "Nothing else.</p>"
+            "<p class=\"muted\">To stop, open the invitation link again and choose "
+            "&ldquo;Stop contacting me&rdquo;.</p>",
         )
 
     await db.trusted_circle_links.update_one(
         {"id": link["id"]},
-        {"$set": {"status": "declined", "responded_at": now},
+        {"$set": {"status": "declined", "responded_at": now, "whatsapp_consent_at": None},
          "$unset": {"view_token_hash": "", "invite_token_hash": ""}},
     )
     logger.info("[trusted_circle] an email invitation was declined")
@@ -333,6 +371,9 @@ async def invite(body: InviteIn, user: dict = Depends(current_user)):
         "owner_name":      user.get("name") or "A DHARA user",
         "contact_name":    body.name.strip(),
         "contact_phone":   body.phone.strip(),
+        # Dec 2026: the same number in +91XXXXXXXXXX form, for WhatsApp.
+        # None when it cannot be read as a mobile number.
+        "contact_phone_e164": to_e164(body.phone),
         "contact_email":   email,
         "invitee_user_id": invitee["id"] if invitee else None,
         "permissions":     body.permissions.dict(),
@@ -353,6 +394,11 @@ async def invite(body: InviteIn, user: dict = Depends(current_user)):
 
     # ── 4. Send the email invite (always when email is given) ─────────────────
     emailed = await _send_invite_email(doc, invite_token)
+
+    # ── 4b. WhatsApp invite for someone with no DHARA account (Dec 2026) ──────
+    whatsapped = False
+    if not invitee and doc["contact_phone_e164"]:
+        whatsapped = await _send_invite_whatsapp(doc, invite_token)
 
     # ── 5. If we found an existing DHARA user, also push them in-app ─────────
     if invitee:
@@ -375,6 +421,7 @@ async def invite(body: InviteIn, user: dict = Depends(current_user)):
         "matched_existing_user": invitee is not None,
         "invited_by_email": emailed,
         "email_pending": not emailed,
+        "invited_by_whatsapp": whatsapped,
     }
 
 

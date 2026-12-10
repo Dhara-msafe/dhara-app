@@ -79,7 +79,9 @@ export default function TrustedCircle() {
       setExpandedId(null);
       // Say what actually happened, so she is never left believing someone
       // was contacted when nothing went out.
-      if (res.invited_by_email) {
+      if (res.invited_by_whatsapp) {
+        setStatus(`Invitation sent to ${ct.name} on WhatsApp${res.invited_by_email ? ' and by email' : ''}. Once they accept, they get your Head Out alerts on WhatsApp, without installing DHARA.`);
+      } else if (res.invited_by_email) {
         setStatus(`Invitation emailed to ${ct.name} at ${ct.email}. They can accept without installing DHARA.`);
       } else if (res.email_pending) {
         setStatus(`Saved, but the email to ${ct.name} could not be sent. Tell them to install DHARA, or try again later.`);
@@ -355,7 +357,7 @@ export default function TrustedCircle() {
               accessibilityLabel="Email address, required"
             />
             <Text style={styles.helperText}>
-              Your guardian must register on Dhara with this exact phone number and email address for the invitation to link automatically.
+              Use their WhatsApp number. If they do not use DHARA, they get the invitation and your Head Out alerts on WhatsApp. If they do, it links to their account by this phone number or email.
             </Text>
             <Pressable
               testID="circle-add"

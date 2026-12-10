@@ -35,16 +35,20 @@ EXPECTED = {
         og.DIALLER: "simulate", og.SMS: "simulate", og.RESET_EMAIL: "simulate",
         og.EMAIL: "simulate", og.EXTERNAL_SHARE: "simulate", og.OPS_ALERT: "simulate",
         og.PUSH: "disabled", og.REMINDER: "disabled", og.GUARDIAN: "disabled",
+        og.WHATSAPP: "simulate",
     },
     "closed_testing": {
         og.DIALLER: "live", og.SMS: "live", og.RESET_EMAIL: "live",
         og.EMAIL: "live", og.EXTERNAL_SHARE: "live", og.OPS_ALERT: "live",
         og.PUSH: "disabled", og.REMINDER: "disabled", og.GUARDIAN: "disabled",
+        og.WHATSAPP: "simulate",
     },
     "push_only": {
         og.DIALLER: "simulate", og.SMS: "simulate", og.RESET_EMAIL: "simulate",
         og.EMAIL: "simulate", og.EXTERNAL_SHARE: "simulate", og.OPS_ALERT: "simulate",
         og.PUSH: "live", og.REMINDER: "disabled", og.GUARDIAN: "disabled",
+        # Dec 2026: WhatsApp safety alerts to trusted people without the app.
+        og.WHATSAPP: "live",
     },
     "production": {c: "live" for c in ALL},
 }
@@ -144,9 +148,9 @@ def test_policy_snapshot_shape(monkeypatch):
     assert snap["channels"][og.DIALLER] == "simulate"
 
 
-def test_push_only_live_sends_only_push(monkeypatch):
+def test_push_only_live_sends_only_push_and_whatsapp(monkeypatch):
     _env(monkeypatch, mode="live", profile="push_only")
-    assert {c for c in ALL if og.should_send(c)} == {og.PUSH}
+    assert {c for c in ALL if og.should_send(c)} == {og.PUSH, og.WHATSAPP}   # Dec 2026: + WhatsApp alerts
 
 
 def test_push_only_without_live_master_sends_nothing(monkeypatch):
