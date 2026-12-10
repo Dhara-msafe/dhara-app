@@ -53,7 +53,7 @@ DEFAULT_LANG = "en"
 # fixed text: Meta rejects a template that starts or ends with a variable.
 TEMPLATES: dict[str, int] = {
     "dhara_safety_invite": 3,      # contact, owner, accept link
-    "dhara_journey_started": 5,    # contact, owner, destination, expected time, details
+    "dhara_journey_started": 4,    # contact, owner, destination, expected time
     "dhara_missed_checkin": 4,     # contact, owner, expected time, details
     "dhara_help_requested": 4,     # contact, owner, time, details
     "dhara_arrived_safe": 2,       # contact, owner

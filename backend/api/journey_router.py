@@ -323,10 +323,10 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
         template = wa.ALERT_TEMPLATES[type_]
         hi = wa.greeting_name(link)
         if type_ == "journey_started":
+            # No free-text variable here: Meta classed the open version as
+            # marketing. The link comes with missed check-in / help instead.
             params = [hi, owner_name, rec.get("destination") or "their destination",
-                      _local_clock(rec.get("expected_checkin_at")),
-                      (f"See where they are: {view_url}" if view_url
-                       else "You will get a message if they do not check in on time.")]
+                      _local_clock(rec.get("expected_checkin_at"))]
         elif type_ == "missed_checkin":
             params = [hi, owner_name, _local_clock(rec.get("expected_checkin_at")), details(True)]
         elif type_ == "help_requested":

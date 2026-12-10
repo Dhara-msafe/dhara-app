@@ -276,7 +276,7 @@ async def test_started_goes_once_to_agreed_no_app_people(env):
     assert first["name"] == "dhara_journey_started"
     texts = [p["text"] for p in first["components"][0]["parameters"]]
     assert texts[0] == "there" and texts[1] == "Priya" and texts[2] == "Office"
-    assert texts[4].startswith("See where they are: https://dhara.example/api/guardian/email/")
+    assert len(texts) == 4
     assert pushes.await_count == 1                                       # the app person, once
 
 

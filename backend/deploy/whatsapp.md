@@ -39,9 +39,10 @@ Samples: `Anita`, `Priya`, `https://dhara.example.com/invite/abc123`
 
 ### 2. `dhara_journey_started`
 ```
-Hi {{1}}, {{2}} has started a Head Out journey to {{3}} and expects to arrive by {{4}}. {{5}} You are receiving this because you are their trusted contact on DHARA.
+Hi {{1}}, {{2}} has started a Head Out journey to {{3}} and expects to arrive by {{4}}. You will get another message if they do not check in on time. You are receiving this because you are their trusted contact on DHARA.
 ```
-Samples: `Anita`, `Priya`, `Office`, `6:30 PM on 10 December`, `You will get a message if they do not check in on time.`
+Samples: `Anita`, `Priya`, `Office`, `6:30 PM on 10 December`
+(An earlier version with a free-text `{{5}}` was flagged by Meta as marketing.)
 
 ### 3. `dhara_missed_checkin`
 ```
