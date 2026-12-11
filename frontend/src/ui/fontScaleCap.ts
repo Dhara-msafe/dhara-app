@@ -41,12 +41,76 @@ function scaled(style: any): any {
   return out;
 }
 
+/**
+ * 11 Dec 2026 (Callistus: "have the local languages published perfectly"):
+ * Inter / Fraunces have no Indian-script or Arabic-script letters. On the
+ * phone, text in those scripts was drawn with a Latin font's line height and
+ * fell back glyph by glyph, so tall vowel signs (matras) could be clipped and
+ * letters looked uneven. Text that contains such letters now uses the phone's
+ * own font (Android: Noto via sans-serif; iOS: System), which carries every
+ * Indian script, with the same weight and a line height tall enough for
+ * those scripts. Latin-only text keeps Inter.
+ */
+// Devanagari ... Malayalam/Sinhala (0900-0DFF), Arabic + supplement (0600-08FF),
+// Ol Chiki (1C50-1C7F), Meetei Mayek (ABC0-ABFF), Vedic extensions (1CD0-1CFF).
+const NON_LATIN_SCRIPT = /[\u0600-\u08FF\u0900-\u0DFF\u1C50-\u1C7F\u1CD0-\u1CFF\uABC0-\uABFF]/;
+
+function textOf(children: any): string {
+  if (children == null || typeof children === 'boolean') return '';
+  if (typeof children === 'string' || typeof children === 'number') return String(children);
+  if (Array.isArray(children)) return children.map(textOf).join('');
+  // Nested <Text> children: look one level in (their own wrapper handles them too).
+  if (children.props && children.props.children !== undefined) return textOf(children.props.children);
+  return '';
+}
+
+export function hasLocalScript(children: any): boolean {
+  return NON_LATIN_SCRIPT.test(textOf(children));
+}
+
+function weightOf(family: string, fontWeight: any): number {
+  const w = Number(fontWeight);
+  if (w) return w;
+  if (fontWeight === 'bold') return 700;
+  if (/Black|ExtraBold/i.test(family)) return 800;
+  if (/SemiBold/i.test(family)) return 600;
+  if (/Bold/i.test(family)) return 700;
+  if (/Medium/i.test(family)) return 500;
+  return 400;
+}
+
+/** Style for text that holds Indian-script / Arabic-script letters. */
+export function localScriptStyle(flat: any, os: string = Platform.OS): any {
+  const family = typeof flat?.fontFamily === 'string' ? flat.fontFamily : '';
+  const out: any = { ...(flat || {}) };
+  if (family && /^(Inter|Fraunces)/i.test(family)) {
+    const w = weightOf(family, flat.fontWeight);
+    if (os === 'android') {
+      // sans-serif-medium is the only medium face Android names; bold via weight.
+      out.fontFamily = w >= 700 ? 'sans-serif' : w >= 500 ? 'sans-serif-medium' : 'sans-serif';
+      out.fontWeight = w >= 700 ? 'bold' : 'normal';
+    } else {
+      out.fontFamily = 'System';
+      out.fontWeight = String(w);
+    }
+  }
+  if (typeof out.fontSize === 'number' && typeof out.lineHeight === 'number') {
+    const min = Math.ceil(out.fontSize * 1.45);
+    if (out.lineHeight < min) out.lineHeight = min;
+  }
+  return out;
+}
+
 function withCap<P extends { maxFontSizeMultiplier?: number | null }>(Inner: React.ComponentType<P>, name: string) {
   const Capped = (props: P) => {
     // 0 / null / undefined mean "no limit" to React Native: replace with the cap.
     const own = props.maxFontSizeMultiplier;
     const cap = own && own > 0 ? Math.min(own, APP_FONT_SCALE_CAP) : APP_FONT_SCALE_CAP;
-    return React.createElement(Inner, { ...props, style: scaled((props as any).style), maxFontSizeMultiplier: cap });
+    let style = scaled((props as any).style);
+    if (name === 'Text' && hasLocalScript((props as any).children)) {
+      style = localScriptStyle(StyleSheet.flatten(style));
+    }
+    return React.createElement(Inner, { ...props, style, maxFontSizeMultiplier: cap });
   };
   Capped.displayName = name;
   // Keep statics such as TextInput.State.

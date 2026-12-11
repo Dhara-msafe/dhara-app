@@ -52,9 +52,11 @@ test('native path appends an expo-file-system File part (not a {uri} descriptor,
       assert.ok(audioAppend, 'audio field was appended');
       const value = audioAppend![1];
       assert.equal(value instanceof Blob, false, 'native must not append a Blob instance');
-      assert.equal(value.kind, 'expo-file');
-      assert.equal(value.uri, 'file:///data/recording-123.m4a');
       assert.equal(typeof value.bytes, 'function', 'expo/fetch needs bytes()');
+      assert.deepEqual(Array.from(await value.bytes()), [1], 'bytes come from the expo-file-system File');
+      // 11 Dec: our own type, never the phone's MIME table (it said audio/mpeg for m4a).
+      assert.equal(value.type, 'audio/m4a');
+      assert.equal(value.name, 'recording-123.m4a');
       assert.equal(audioAppend![2], 'recording-123.m4a');
       assert.equal(result.text, 'hello');
     },
@@ -67,7 +69,8 @@ test('native path works on ios too (platform-agnostic, not android-specific)', a
     async (mock) => {
       await whisperTranscribeFile('https://api.example.com', 'tok', 'file:///var/rec.m4a', undefined, fakeBlob, 'ios', fakeFilePart);
       const audioAppend = mock.appended.find(a => a[0] === 'audio');
-      assert.equal(audioAppend![1].uri, 'file:///var/rec.m4a');
+      assert.equal(audioAppend![1].name, 'rec.m4a');
+      assert.equal(audioAppend![1].type, 'audio/m4a');
     },
   );
 });

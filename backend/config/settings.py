@@ -94,7 +94,7 @@ LANGUAGES = [
     {"code": "as",  "name": "Assamese",   "native": "অসমীয়া",           "tts": "as-IN"},
     {"code": "ur",  "name": "Urdu",       "native": "اردو",             "tts": "ur-IN"},
     {"code": "sd",  "name": "Sindhi",     "native": "سنڌي",             "tts": "sd-IN"},
-    {"code": "ks",  "name": "Kashmiri",   "native": "कॉशुर",            "tts": "ks-IN"},
+    {"code": "ks",  "name": "Kashmiri",   "native": "کٲشُر",            "tts": "ks-IN"},
     {"code": "ne",  "name": "Nepali",     "native": "नेपाली",           "tts": "ne-NP"},
     {"code": "sa",  "name": "Sanskrit",   "native": "संस्कृतम्",         "tts": "sa-IN"},
     {"code": "kok", "name": "Konkani",    "native": "कोंकणी",           "tts": "kok-IN"},

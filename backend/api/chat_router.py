@@ -2138,10 +2138,23 @@ async def read_validated_audio(audio: UploadFile) -> tuple[bytes, str, str]:
     if len(data) < MIN_AUDIO_BYTES:
         raise HTTPException(400, "Recording was empty or too short. Please hold the mic button and speak for at least a second.")
     declared = (audio.content_type or "").split(";")[0].strip().lower()
-    if declared not in _GENERIC_AUDIO_TYPES and declared not in _DECLARED_FAMILY:
+    # 11 Dec 2026 (APK: "Transcription failed - This audio format isn't
+    # supported"): Android labels its own m4a recordings with whatever its
+    # MIME table says (e.g. audio/mpeg or audio/mp4a-latm), which never matched
+    # the real container. The magic bytes are the truth: any audio/* (or the
+    # few video/* audio containers) label is accepted and the file is
+    # normalised to the format it really is. Non-audio labels (image/png...)
+    # and files whose bytes are not a known audio container are still refused.
+    declared_ok = (
+        declared in _GENERIC_AUDIO_TYPES
+        or declared in _DECLARED_FAMILY
+        or declared.startswith("audio/")
+        or declared in ("video/3gpp", "video/ogg")
+    )
+    if not declared_ok:
         raise HTTPException(415, "This audio format isn't supported.")
     family = sniff_audio_family(data)
-    if family is None or (declared in _DECLARED_FAMILY and _DECLARED_FAMILY[declared] != family):
+    if family is None:
         raise HTTPException(415, "This audio format isn't supported.")
     filename, ctype = _FAMILY_FILE[family]
     return data, filename, ctype
