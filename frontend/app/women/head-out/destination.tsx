@@ -40,6 +40,7 @@ import { useHeadOutWizard } from '@/src/women/headOutWizardStore';
 import { getRecentDestinations, recordRecentDestination, type RecentDestination } from '@/src/women/headOutRecents';
 import type { DestinationValue } from '@/src/women/DestinationPicker';
 import { useLivePosition } from '@/src/women/useLivePosition';
+import { LocationReadinessCard } from '@/src/women/LocationReadinessCard';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 
 const c = theme.colors;
@@ -534,6 +535,9 @@ export default function ChooseDestination() {
       {/* Redesign v3, stage 6: gold step bar, as in the prototype. */}
       <StepStrip step={1} total={3} />
       <ScrollView scrollEnabled={!mapActive} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]} keyboardShouldPersistTaps="handled">
+
+        {/* 12 Dec 2026: location / "all the time" / notifications check, with fixes. */}
+        <LocationReadinessCard />
 
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>Where are you going?</Text>
         <View style={styles.searchRow}>
