@@ -23,6 +23,8 @@
  */
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator, Platform } from 'react-native';
+import * as Location from 'expo-location';
+import { haversineMeters } from '@/src/utils/mapValidation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -204,6 +206,51 @@ async function searchAddressesLayered(
 /** Best-effort icon from the label text. No "place type" field exists on the
  * backend yet, so this is a heuristic, not stored data — safe to replace with
  * a real type field later without touching callers of this function. */
+/** 12 Dec 2026: name shown for a map pin until its area name arrives. */
+const PIN_LABEL = 'Pinned location';
+
+/** Area name for a dropped pin, e.g. "Hasanparthy, Warangal". The phone's
+ * own lookup first (free, on-device), then DHARA's server (OpenStreetMap).
+ * Empty string when neither knows. */
+async function areaNameFor(base: string, token: string | null, lat: number, lng: number): Promise<string> {
+  if (Platform.OS !== 'web') {
+    try {
+      const res = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+      const r = res?.[0];
+      if (r) {
+        const parts = [r.name && !/^\d/.test(r.name) ? r.name : null, r.district || r.subregion, r.city]
+          .map(x => (x ?? '').trim()).filter(Boolean);
+        const uniq = parts.filter((x, i) => parts.indexOf(x) === i).slice(0, 2);
+        if (uniq.length) return uniq.join(', ');
+      }
+    } catch { /* fall through to the server */ }
+  }
+  if (!token) return '';
+  try {
+    const r = await fetch(`${base}/api/geocode/reverse?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) return '';
+    const d = await r.json();
+    return String(d?.area ?? '').trim().slice(0, 80);
+  } catch { return ''; }
+}
+
+async function createSavedPlace(
+  base: string, token: string,
+  payload: { label: string; radius_meters: number; latitude: number; longitude: number },
+): Promise<SavedPlace | null> {
+  try {
+    const r = await fetch(`${base}/api/safety/places`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, coords_source: 'manual' }),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+
 function iconForLabel(label: string): IconName {
   const l = label.toLowerCase();
   if (/\b(hostel|home|house|flat|pg)\b/.test(l)) return 'home-outline';
@@ -434,6 +481,10 @@ export default function ChooseDestination() {
     setMapRecenterKey(k => k + 1);
   }, [base, authToken]);
 
+  // 12 Dec 2026: a name WE filled in for a map pin (not typed by her). Next
+  // used to stay off after a map pick because it needs a name.
+  const autoLabelRef = useRef<string | null>(null);
+  const pinSeqRef = useRef(0);
   const movePin = useCallback((lat: number, lng: number) => {
     // A manual pin drop/drag is deliberately NOT a "selection pair" — see
     // coordsFromSelectionRef and onChangeText's comment for why typing a
@@ -441,8 +492,24 @@ export default function ChooseDestination() {
     coordsFromSelectionRef.current = false;
     autoDefaultCoordsRef.current = false;
     setCoordsAreDefaultUi(false);
-    setValue(v => ({ ...v, latitude: lat, longitude: lng }));
-  }, []);
+    setValue(v => {
+      const autoNamed = v.label.trim() === '' || (autoLabelRef.current != null && v.label === autoLabelRef.current);
+      if (!autoNamed) return { ...v, latitude: lat, longitude: lng };
+      autoLabelRef.current = PIN_LABEL;
+      return { ...v, label: PIN_LABEL, savedPlaceId: undefined, latitude: lat, longitude: lng };
+    });
+    // Fill in the area name; keep "Pinned location" if none comes back, and
+    // never overwrite a name she typed meanwhile or a newer pin's name.
+    const seq = ++pinSeqRef.current;
+    void areaNameFor(base, authToken ?? null, lat, lng).then((area) => {
+      if (!area || seq !== pinSeqRef.current) return;
+      setValue(v => {
+        if (autoLabelRef.current == null || v.label !== autoLabelRef.current) return v;
+        autoLabelRef.current = area;
+        return { ...v, label: area };
+      });
+    });
+  }, [base, authToken]);
 
   const useAsCustom = useCallback(() => {
     // Explicitly commit to "my own typed text", clearing any saved-place link
@@ -453,6 +520,42 @@ export default function ChooseDestination() {
     setCoordsAreDefaultUi(false);
     setValue(v => ({ label: v.label, radiusMeters: v.radiusMeters, savedPlaceId: undefined, latitude: null, longitude: null }));
   }, []);
+
+  // ── Save this place (12 Dec 2026, Callistus) ──────────────────────────────
+  // A chosen spot that isn't saved yet can be kept with one tap as Home or
+  // Work, or under her own nickname; it then shows under Saved places.
+  const [nicknameOpen, setNicknameOpen] = useState(false);
+  const [nickname, setNickname] = useState('');
+  const [savingPlace, setSavingPlace] = useState(false);
+  const [savedAs, setSavedAs] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState(false);
+  const nearbySaved = useMemo(() => {
+    if (value.latitude == null || value.longitude == null) return null;
+    return savedPlaces.find(p => p.latitude != null && p.longitude != null
+      && haversineMeters(p.latitude, p.longitude, value.latitude!, value.longitude!) <= 75) ?? null;
+  }, [savedPlaces, value.latitude, value.longitude]);
+  useEffect(() => { setSavedAs(null); setSaveError(false); }, [value.latitude, value.longitude]);
+  const canOfferSave = !!authToken && value.latitude != null && value.longitude != null
+    && value.label.trim().length > 0 && !value.savedPlaceId && !nearbySaved && !coordsAreDefaultUi;
+  const savePlaceAs = useCallback(async (name: string) => {
+    const label = name.trim().slice(0, 80);
+    if (!label || !authToken || value.latitude == null || value.longitude == null || savingPlace) return;
+    setSavingPlace(true);
+    setSaveError(false);
+    const created = await createSavedPlace(base, authToken, {
+      label, radius_meters: value.radiusMeters, latitude: value.latitude, longitude: value.longitude,
+    });
+    setSavingPlace(false);
+    if (!created) { setSaveError(true); return; }
+    setSavedPlaces(prev => [created, ...prev]);
+    coordsFromSelectionRef.current = true;
+    autoDefaultCoordsRef.current = false;
+    autoLabelRef.current = null;
+    setValue(v => ({ ...v, label, savedPlaceId: created.place_id }));
+    setNicknameOpen(false);
+    setNickname('');
+    setSavedAs(label);
+  }, [authToken, base, value.latitude, value.longitude, value.radiusMeters, savingPlace]);
 
   const canContinue = value.label.trim().length > 0;
 
@@ -584,6 +687,81 @@ export default function ChooseDestination() {
           </View>
         )}
 
+        {savedAs && (
+          <View style={styles.savedAsRow} testID="headout-saved-as">
+            <Ionicons name="checkmark-circle" size={16} color={c.verifiedGreen} />
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.savedAsTxt}>Saved as “{savedAs}”. It’s in Saved places now.</Text>
+          </View>
+        )}
+        {canOfferSave && !savedAs && (
+          <View style={styles.saveBox} testID="headout-save-place">
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.saveTitle}>Save this place for next time?</Text>
+            {!nicknameOpen ? (
+              <View style={styles.saveChips}>
+                {[
+                  { key: 'home', label: 'Home', icon: 'home-outline' as IconName },
+                  { key: 'work', label: 'Work', icon: 'briefcase-outline' as IconName },
+                ].map(o => (
+                  <Pressable
+                    key={o.key}
+                    testID={`headout-save-as-${o.key}`}
+                    disabled={savingPlace}
+                    onPress={() => { void savePlaceAs(o.label); }}
+                    style={(st) => [styles.saveChip, focusRingStyle(st)]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Save this place as ${o.label}`}
+                  >
+                    <Ionicons name={o.icon} size={15} color={c.navy} />
+                    <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.saveChipTxt}>{o.label}</Text>
+                  </Pressable>
+                ))}
+                <Pressable
+                  testID="headout-save-as-nickname"
+                  disabled={savingPlace}
+                  onPress={() => { setNickname(value.label.trim() === PIN_LABEL ? '' : value.label.trim()); setNicknameOpen(true); }}
+                  style={(st) => [styles.saveChip, focusRingStyle(st)]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save this place with a nickname"
+                >
+                  <Ionicons name="pricetag-outline" size={15} color={c.navy} />
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.saveChipTxt}>Add a nickname</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.nicknameRow}>
+                <TextInput
+                  testID="headout-save-nickname-input"
+                  value={nickname}
+                  onChangeText={setNickname}
+                  placeholder="e.g. Mom's place, Gym, College gate"
+                  placeholderTextColor={c.muted}
+                  maxLength={80}
+                  autoFocus
+                  returnKeyType="done"
+                  onSubmitEditing={() => { void savePlaceAs(nickname); }}
+                  style={styles.nicknameInput}
+                  accessibilityLabel="Nickname for this place"
+                />
+                <Pressable
+                  testID="headout-save-nickname-save"
+                  disabled={savingPlace || !nickname.trim()}
+                  onPress={() => { void savePlaceAs(nickname); }}
+                  style={(st) => [styles.nicknameSave, (!nickname.trim() || savingPlace) && styles.nextBtnDisabled, focusRingStyle(st)]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save place"
+                >
+                  {savingPlace
+                    ? <ActivityIndicator size="small" color="#FFFFFF" />
+                    : <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.nicknameSaveTxt}>Save</Text>}
+                </Pressable>
+              </View>
+            )}
+            {saveError && (
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.locationStatusWarn}>Couldn’t save it just now. Please try again.</Text>
+            )}
+          </View>
+        )}
+
         <View style={styles.tabRow}>
           {([
             { key: 'saved', label: 'Saved places' },
@@ -611,7 +789,7 @@ export default function ChooseDestination() {
             )}
             {!loadingSaved && authToken && filteredSaved.length === 0 && (
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.emptyTxt}>
-                {savedPlaces.length === 0 ? 'No saved places yet — manage these from Trusted Circle settings.' : 'No saved places match your search.'}
+                {savedPlaces.length === 0 ? 'No saved places yet. Pick a spot and tap Home, Work or Add a nickname to save it.' : 'No saved places match your search.'}
               </Text>
             )}
             {filteredSaved.map(p => (
@@ -742,6 +920,7 @@ export default function ChooseDestination() {
           onPositionChange={movePin}
           recenterKey={mapRecenterKey}
           userLocation={live.point}
+          waitingForLocation={!live.point && !locationTimedOut && (live.status === 'idle' || live.status === 'asking')}
         />
       </ScrollView>
 
@@ -793,6 +972,17 @@ export default function ChooseDestination() {
 }
 
 const styles = StyleSheet.create({
+  saveBox: { backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: '#EADFC9', padding: 12, gap: 8, marginTop: 10 },
+  saveTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy },
+  saveChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  saveChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: c.navy, borderRadius: 18, paddingVertical: 7, paddingHorizontal: 12, minHeight: 36 },
+  saveChipTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12.5, color: c.navy },
+  nicknameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nicknameInput: { flex: 1, borderWidth: 1, borderColor: '#D9CFBC', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9, fontFamily: theme.fonts.body, fontSize: 14, color: c.ink, backgroundColor: '#fff' },
+  nicknameSave: { backgroundColor: c.navy, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' },
+  nicknameSaveTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: '#fff' },
+  savedAsRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
+  savedAsTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12.5, color: c.verifiedGreen, flexShrink: 1 },
   root: { flex: 1, backgroundColor: c.background },
   content: { padding: 16, gap: 4 },
   fieldLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink, marginBottom: 8, marginTop: 14 },

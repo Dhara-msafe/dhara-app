@@ -33,7 +33,7 @@
  *  User tap/drag → update markerCoord + fire onPositionChange once.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import type { Region } from 'react-native-maps';
 import { theme } from '@/src/theme';
@@ -84,6 +84,11 @@ export interface Props {
    * so every existing call site is unaffected; pass a larger value for a
    * full-screen map step (e.g. the arrival-radius wizard screen). */
   mapHeight?: number;
+  /** 12 Dec 2026: true while her first location fix is still on its way.
+   * With no destination pin yet, a "Finding your location…" panel shows
+   * instead of the map, so it never opens on a far-away default spot (Delhi)
+   * and then jumps to her. */
+  waitingForLocation?: boolean;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -99,6 +104,7 @@ export function DestinationMapPicker({
   onInteractionChange,
   testID,
   mapHeight = 220,
+  waitingForLocation = false,
 }: Props) {
   // react-native-maps MapView is a class component; cast to any keeps
   // TypeScript happy across library versions while preserving runtime behaviour.
@@ -146,6 +152,15 @@ export function DestinationMapPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [followUserKey]);
 
+  // The map mounts only once her position (or a pin) is known: start the
+  // marker there rather than at the default it was first seeded with.
+  const showLoader = waitingForLocation && !hasPin && !userLocation;
+  useEffect(() => {
+    if (showLoader) return;
+    setMarkerCoord({ latitude: pinLat, longitude: pinLng });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showLoader]);
+
   // ── Tap-to-move ────────────────────────────────────────────────────────────
   const handleMapPress = useCallback(
     (e: any) => {
@@ -190,6 +205,12 @@ export function DestinationMapPicker({
       onTouchEnd={touch(false)}
       onTouchCancel={touch(false)}
     >
+      {showLoader ? (
+        <View style={[styles.loader, { height: mapHeight }]} testID="destination-map-picker-locating">
+          <ActivityIndicator size="small" color={c.navy} />
+          <Text style={styles.loaderTxt}>Finding your location…</Text>
+        </View>
+      ) : (
       <MapView
         ref={mapRef}
         testID="destination-map-picker-mapview"
@@ -236,6 +257,7 @@ export function DestinationMapPicker({
           />
         )}
       </MapView>
+      )}
 
       <Text style={styles.hint} testID="destination-map-picker-hint">
         {hasPin
@@ -249,6 +271,8 @@ export function DestinationMapPicker({
 const styles = StyleSheet.create({
   wrap: { marginBottom: 14, alignSelf: 'stretch', width: '100%' },
   map: { height: 220, width: '100%', borderRadius: 14 },
+  loader: { width: '100%', borderRadius: 14, backgroundColor: c.surfaceSecondary, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  loaderTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted },
   hint: {
     fontFamily: theme.fonts.body,
     fontSize: 12,

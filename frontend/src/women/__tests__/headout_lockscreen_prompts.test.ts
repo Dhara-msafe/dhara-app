@@ -134,3 +134,23 @@ test('wiring: lock-screen text names no place; help opens the app; arrived sends
   const push = readFileSync('src/push.ts', 'utf8');
   assert.match(push, /dharaJourney \|\| \(originalData as any\)\.__redacted\) return;/);
 });
+
+test('destination: map pin turns Next on, map waits for location, save-a-place offer', () => {
+  const src = readFileSync('app/women/head-out/destination.tsx', 'utf8');
+  // A pin with no typed name gets "Pinned location", then the area name.
+  assert.match(src, /const PIN_LABEL = 'Pinned location';/);
+  assert.match(src, /return \{ \.\.\.v, label: PIN_LABEL, savedPlaceId: undefined, latitude: lat, longitude: lng \};/);
+  assert.match(src, /areaNameFor\(base, authToken \?\? null, lat, lng\)/);
+  assert.match(src, /const canContinue = value\.label\.trim\(\)\.length > 0;/);
+  // No Delhi first: the map waits for her first fix.
+  assert.match(src, /waitingForLocation=\{!live\.point && !locationTimedOut/);
+  const nat = readFileSync('src/women/DestinationMapPicker.tsx', 'utf8');
+  assert.match(nat, /const showLoader = waitingForLocation && !hasPin && !userLocation;/);
+  assert.match(nat, /Finding your location…/);
+  const live = readFileSync('src/women/useLivePosition.ts', 'utf8');
+  assert.match(live, /getLastKnownPositionAsync\(/);
+  // Save this place: Home / Work / nickname, saved through the existing API.
+  assert.match(src, /testID=\{`headout-save-as-\$\{o\.key\}`\}/);
+  assert.match(src, /testID="headout-save-as-nickname"/);
+  assert.match(src, /\$\{base\}\/api\/safety\/places`, \{\s*method: 'POST'/);
+});
