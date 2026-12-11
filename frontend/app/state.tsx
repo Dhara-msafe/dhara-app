@@ -18,13 +18,16 @@ const UI_V22_P3 = process.env.EXPO_PUBLIC_UI_V22_P3 === 'true';
 type StateItem = { code: string; name: string; native: string; type: 'state' | 'ut' };
 
 // Mirrors backend states.py so the screen still works if the network call fails.
+// Each name is in the place's own main language/script (11 Dec: Goa in Konkani,
+// J&K in Urdu, Lakshadweep in Malayalam, Dadra/Daman in Gujarati). States whose
+// official language is written in Latin script (e.g. Mizoram) show Hindi.
 const FALLBACK: StateItem[] = [
   { code: 'AP', name: 'Andhra Pradesh', native: 'ఆంధ్రప్రదేశ్', type: 'state' },
   { code: 'AR', name: 'Arunachal Pradesh', native: 'अरुणाचल प्रदेश', type: 'state' },
   { code: 'AS', name: 'Assam', native: 'অসম', type: 'state' },
   { code: 'BR', name: 'Bihar', native: 'बिहार', type: 'state' },
   { code: 'CG', name: 'Chhattisgarh', native: 'छत्तीसगढ़', type: 'state' },
-  { code: 'GA', name: 'Goa', native: 'गोवा', type: 'state' },
+  { code: 'GA', name: 'Goa', native: 'गोंय', type: 'state' },
   { code: 'GJ', name: 'Gujarat', native: 'ગુજરાત', type: 'state' },
   { code: 'HR', name: 'Haryana', native: 'हरियाणा', type: 'state' },
   { code: 'HP', name: 'Himachal Pradesh', native: 'हिमाचल प्रदेश', type: 'state' },
@@ -49,11 +52,11 @@ const FALLBACK: StateItem[] = [
   { code: 'WB', name: 'West Bengal', native: 'পশ্চিমবঙ্গ', type: 'state' },
   { code: 'AN', name: 'Andaman & Nicobar Islands', native: 'अंडमान और निकोबार', type: 'ut' },
   { code: 'CH', name: 'Chandigarh', native: 'चंडीगढ़', type: 'ut' },
-  { code: 'DH', name: 'Dadra & Nagar Haveli and Daman & Diu', native: 'दादरा नगर हवेली और दमन दीव', type: 'ut' },
+  { code: 'DH', name: 'Dadra & Nagar Haveli and Daman & Diu', native: 'દાદરા નગર હવેલી અને દમણ દીવ', type: 'ut' },
   { code: 'DL', name: 'Delhi (NCT)', native: 'दिल्ली', type: 'ut' },
-  { code: 'JK', name: 'Jammu & Kashmir', native: 'जम्मू और कश्मीर', type: 'ut' },
+  { code: 'JK', name: 'Jammu & Kashmir', native: 'جموں و کشمیر', type: 'ut' },
   { code: 'LA', name: 'Ladakh', native: 'लद्दाख', type: 'ut' },
-  { code: 'LD', name: 'Lakshadweep', native: 'लक्षद्वीप', type: 'ut' },
+  { code: 'LD', name: 'Lakshadweep', native: 'ലക്ഷദ്വീപ്', type: 'ut' },
   { code: 'PY', name: 'Puducherry', native: 'புதுச்சேரி', type: 'ut' },
 ];
 
@@ -154,7 +157,9 @@ export default function StateSelect() {
             >
               <View style={{ flex: 1 }}>
                 <Text style={[styles.name, active && styles.nameActive]}>{item.name}</Text>
-                <Text style={styles.native}>{item.native}{item.type === 'ut' ? ' · Union Territory' : ''}</Text>
+                {/* \u2068...\u2069 keeps an Urdu (right-to-left) name from swapping places
+                    with " · Union Territory"; textAlign left keeps every row aligned. */}
+                <Text style={styles.native}>{'\u2068' + item.native + '\u2069'}{item.type === 'ut' ? ' · Union Territory' : ''}</Text>
               </View>
               {active && <Ionicons name="checkmark-circle" size={20} color={theme.colors.brand} />}
             </Pressable>
@@ -225,7 +230,7 @@ const styles = StyleSheet.create({
   rowActive: { borderWidth: 2, borderColor: '#8A6A1E', backgroundColor: '#FFF4E6' },
   name: { color: theme.colors.onSurface, fontSize: 14, fontFamily: 'InterSemiBold'},
   nameActive: { color: theme.colors.navy },
-  native: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 11.5, marginTop: 1 },
+  native: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 11.5, marginTop: 1, textAlign: 'left', writingDirection: 'ltr' },
   footer: { paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm + 2, paddingBottom: theme.spacing.xs, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.15)', backgroundColor: theme.colors.background },
   btn: { backgroundColor: theme.colors.navy, padding: theme.spacing.md, borderRadius: theme.radius.md, alignItems: 'center', minHeight: 46, justifyContent: 'center' },
   btnDisabled: { backgroundColor: theme.colors.disabledBg },
