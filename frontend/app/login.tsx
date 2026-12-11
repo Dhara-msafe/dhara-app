@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   // Tagline: gold-on-navy — 6.29:1 ✅ WCAG AA
   tag: { color: theme.dhara.gold, textAlign: 'center', marginTop: 6, fontSize: 12, fontFamily: 'InterSemiBold'},
   // A bit rounder (11 Dec). No coloured top edge: Callistus said it looks AI-made.
-  card: { backgroundColor: theme.colors.surface, borderRadius: 22, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.lg, marginTop: theme.spacing.lg },
+  card: { backgroundColor: theme.colors.surface, borderRadius: 22, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.lg, marginTop: 28 },
   heading: { fontFamily: theme.fonts.display, fontSize: 18, color: theme.colors.onSurface, fontWeight: '700' },
   sub: { color: theme.colors.onSurfaceSecondary, marginTop: 2, fontSize: 12 },
   centred: { textAlign: 'center' },
