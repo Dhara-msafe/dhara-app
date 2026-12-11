@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingVertical: 2,
     backgroundColor: theme.colors.surface,
     borderBottomWidth: 1.5,
     borderBottomColor: theme.colors.lines,
@@ -186,26 +186,27 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     fontFamily: theme.fonts.display,
-    fontSize: 16,
+    fontSize: 15,
     color: theme.colors.navy,
   },
   iconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: theme.colors.surface,
     borderWidth: 1.5,
     borderColor: theme.colors.lines,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconBtnPlaceholder: { width: 48, height: 48 },
+  iconBtnPlaceholder: { width: 40, height: 40 },
 
   // ── Header (step + heading + subtitle) ───────────────────────────────────
+  // 11 Dec (Callistus): a step smaller everywhere (looked zoomed in on the phone).
   header: {
-    paddingHorizontal: theme.spacing.xl,
-    paddingTop: theme.spacing.lg,
-    paddingBottom: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.md,
+    paddingBottom: theme.spacing.sm,
     backgroundColor: theme.colors.cream,
   },
   eyebrow: v22SectionLabel({
@@ -214,16 +215,16 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: theme.colors.muted,
-    marginBottom: 8,
+    marginBottom: 4,
   }),
   title: {
     fontFamily: theme.fonts.display,
-    fontSize: 24,
+    fontSize: 20,
     color: theme.colors.navy,
-    marginBottom: 10,
+    marginBottom: 4,
   },
   // Descriptive subtitle replacing the multilingual hint
-  sub: { color: theme.colors.muted, fontFamily: 'Inter', fontSize: 13, lineHeight: 19 },
+  sub: { color: theme.colors.muted, fontFamily: 'Inter', fontSize: 12, lineHeight: 17 },
 
   // ── Search field ─────────────────────────────────────────────────────────
   searchWrap: {
@@ -236,7 +237,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.lines,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.md,
-    minHeight: 44,
+    minHeight: 40,
     gap: 8,
   },
   searchIcon: { opacity: 0.7 },
@@ -260,23 +261,23 @@ const styles = StyleSheet.create({
   },
 
   // ── Language list items ───────────────────────────────────────────────────
-  list: { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.lg, gap: theme.spacing.sm },  row: {
+  list: { paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.lg, gap: 6 },  row: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.md,
-    minHeight: 52,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: 8,
+    minHeight: 44,
     borderWidth: 1.5,
     borderColor: theme.colors.lines,
   },
   // Selected: gold border (#8A6A1E) + warm tinted background — matches design token
   rowActive: { borderWidth: 2.5, borderColor: '#8A6A1E', backgroundColor: '#FFF4E6' },
-  native: { color: theme.dhara.textPrimary, fontSize: 16, fontFamily: 'InterSemiBold'},
+  native: { color: theme.dhara.textPrimary, fontSize: 14.5, fontFamily: 'InterSemiBold'},
   nativeActive: { color: theme.colors.navy },
   // English translation: textSecondary on surface — 6.81:1 ✅; weight 500 for Indic script legibility
-  name: { color: theme.dhara.textSecondary, fontSize: 12, marginTop: 2, fontFamily: 'InterMedium'},
+  name: { color: theme.dhara.textSecondary, fontSize: 11.5, marginTop: 1, fontFamily: 'InterMedium'},
   selectedWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   selectedLabel: {
     fontFamily: theme.fonts.bodyBold,
@@ -285,13 +286,13 @@ const styles = StyleSheet.create({
   },
 
   // ── Sticky footer ─────────────────────────────────────────────────────────
-  footer: { padding: theme.spacing.lg, borderTopWidth: 1.5, borderTopColor: theme.colors.lines, backgroundColor: theme.colors.cream },
+  footer: { paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm + 2, borderTopWidth: 1.5, borderTopColor: theme.colors.lines, backgroundColor: theme.colors.cream },
   btn: {
     backgroundColor: theme.colors.navy,
-    padding: theme.spacing.lg,
+    padding: theme.spacing.md,
     borderRadius: theme.radius.md,
     alignItems: 'center',
-    minHeight: 52,
+    minHeight: 46,
     justifyContent: 'center',
   },
   btnText: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 14 },
