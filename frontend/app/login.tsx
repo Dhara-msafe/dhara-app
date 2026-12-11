@@ -303,8 +303,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.dhara.navy },
   scroll: { flexGrow: 1, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.lg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
-  // Centred block, nudged above the middle by the extra bottom padding.
-  middle: { flexGrow: 1, justifyContent: 'center', paddingBottom: theme.spacing.xxxl },
+  // Centred block. 11 Dec (Callistus): a bit lower than before: space under the SOS row,
+  // and only a small lift above centre.
+  middle: { flexGrow: 1, justifyContent: 'center', paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.md },
   // DHARA icon mark — 1024×1024 transparent RGBA PNG; renders directly on navy background
   logo: { width: 84, height: 84, alignSelf: 'center' },
   brand: { fontFamily: theme.fonts.brand, fontSize: 18, color: theme.colors.onBrandPrimary, letterSpacing: 1.1 },
