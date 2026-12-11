@@ -274,7 +274,9 @@ const styles = StyleSheet.create({
   },
   // Selected: gold border (#8A6A1E) + warm tinted background — matches design token
   rowActive: { borderWidth: 2.5, borderColor: '#8A6A1E', backgroundColor: '#FFF4E6' },
-  native: { color: theme.dhara.textPrimary, fontSize: 14.5, fontFamily: 'InterSemiBold'},
+  // textAlign left: Urdu, Sindhi and Kashmiri names (right-to-left) were
+  // pushed to the right edge of their row (11 Dec).
+  native: { color: theme.dhara.textPrimary, fontSize: 14.5, fontFamily: 'InterSemiBold', textAlign: 'left'},
   nativeActive: { color: theme.colors.navy },
   // English translation: textSecondary on surface — 6.81:1 ✅; weight 500 for Indic script legibility
   name: { color: theme.dhara.textSecondary, fontSize: 11.5, marginTop: 1, fontFamily: 'InterMedium'},

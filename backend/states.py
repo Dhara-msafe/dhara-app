@@ -15,7 +15,7 @@ STATES = [
     {"code": "AS", "name": "Assam", "native": "অসম", "type": "state"},
     {"code": "BR", "name": "Bihar", "native": "बिहार", "type": "state"},
     {"code": "CG", "name": "Chhattisgarh", "native": "छत्तीसगढ़", "type": "state"},
-    {"code": "GA", "name": "Goa", "native": "गोवा", "type": "state"},
+    {"code": "GA", "name": "Goa", "native": "गोंय", "type": "state"},
     {"code": "GJ", "name": "Gujarat", "native": "ગુજરાત", "type": "state"},
     {"code": "HR", "name": "Haryana", "native": "हरियाणा", "type": "state"},
     {"code": "HP", "name": "Himachal Pradesh", "native": "हिमाचल प्रदेश", "type": "state"},
@@ -41,11 +41,11 @@ STATES = [
     # ---- 8 Union Territories ----
     {"code": "AN", "name": "Andaman & Nicobar Islands", "native": "अंडमान और निकोबार", "type": "ut"},
     {"code": "CH", "name": "Chandigarh", "native": "चंडीगढ़", "type": "ut"},
-    {"code": "DH", "name": "Dadra & Nagar Haveli and Daman & Diu", "native": "दादरा नगर हवेली और दमन दीव", "type": "ut"},
+    {"code": "DH", "name": "Dadra & Nagar Haveli and Daman & Diu", "native": "દાદરા નગર હવેલી અને દમણ દીવ", "type": "ut"},
     {"code": "DL", "name": "Delhi (NCT)", "native": "दिल्ली", "type": "ut"},
-    {"code": "JK", "name": "Jammu & Kashmir", "native": "जम्मू और कश्मीर", "type": "ut"},
+    {"code": "JK", "name": "Jammu & Kashmir", "native": "جموں و کشمیر", "type": "ut"},
     {"code": "LA", "name": "Ladakh", "native": "लद्दाख", "type": "ut"},
-    {"code": "LD", "name": "Lakshadweep", "native": "लक्षद्वीप", "type": "ut"},
+    {"code": "LD", "name": "Lakshadweep", "native": "ലക്ഷദ്വീപ്", "type": "ut"},
     {"code": "PY", "name": "Puducherry", "native": "புதுச்சேரி", "type": "ut"},
 ]
 
