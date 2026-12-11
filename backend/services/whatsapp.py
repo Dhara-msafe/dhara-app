@@ -251,9 +251,12 @@ async def send_template(
             await _log({**base, "status": "failed", "http": resp.status_code,
                         "error_code": err.get("code"), "error": (err.get("message") or "")[:300]})
             return {"status": "failed", "http": resp.status_code, "error_code": err.get("code")}
-        wamid = ((body.get("messages") or [{}])[0] or {}).get("id")
-        await _log({**base, "status": "sent", "wamid": wamid})
-        logger.info("[whatsapp] %s sent to %s", template, mask(e164))
+        first = (body.get("messages") or [{}])[0] or {}
+        wamid = first.get("id")
+        # accepted | held_for_quality_assessment | paused (Meta, 2026)
+        meta_status = first.get("message_status") or "accepted"
+        await _log({**base, "status": "sent", "wamid": wamid, "meta_status": meta_status})
+        logger.info("[whatsapp] %s sent to %s (meta: %s)", template, mask(e164), meta_status)
         return {"status": "sent", "wamid": wamid}
     except Exception as e:
         logger.warning("[whatsapp] send failed (%s): %s", template, type(e).__name__)
