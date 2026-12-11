@@ -342,3 +342,66 @@ async def test_app_user_invite_gets_push_not_whatsapp(env):
         res = await tc.invite(body, user={"id": "owner-new", "name": "Priya"})
     assert res["matched_existing_user"] and not res["invited_by_whatsapp"]
     assert not FakeMeta.calls and pushes.await_count == 1
+
+
+# ── Delivery reports (webhook) ───────────────────────────────────────────────
+
+def _client(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    import api.whatsapp_webhook_router as wh
+    app = FastAPI()
+    app.include_router(wh.router, prefix="/api")
+    return TestClient(app), wh
+
+
+def test_webhook_verify(monkeypatch):
+    monkeypatch.setenv("WHATSAPP_VERIFY_TOKEN", "my-verify")
+    c, _ = _client(monkeypatch)
+    ok = c.get("/api/whatsapp/webhook", params={"hub.mode": "subscribe", "hub.verify_token": "my-verify", "hub.challenge": "123"})
+    assert ok.status_code == 200 and ok.text == "123"
+    bad = c.get("/api/whatsapp/webhook", params={"hub.mode": "subscribe", "hub.verify_token": "x", "hub.challenge": "1"})
+    assert bad.status_code == 403
+
+
+def _status_payload(status, code=None):
+    st = {"id": "wamid.ABC", "status": status, "recipient_id": "919010128796"}
+    if code:
+        st["errors"] = [{"code": code, "title": "Message undeliverable",
+                         "error_data": {"details": "not a WhatsApp user"}}]
+    return {"entry": [{"changes": [{"value": {"statuses": [st]}}]}]}
+
+
+def test_webhook_failed_status_is_stored_and_signed(monkeypatch):
+    import hashlib, hmac, json
+    monkeypatch.setenv("WHATSAPP_APP_SECRET", "s")
+    c, wh = _client(monkeypatch)
+    fake_db = type("D", (), {})()
+    fake_db.whatsapp_messages = type("C", (), {"update_one": AsyncMock()})()
+    with patch.object(wh, "db", fake_db):
+        body = json.dumps(_status_payload("failed", 131026)).encode()
+        unsigned = c.post("/api/whatsapp/webhook", content=body, headers={"content-type": "application/json"})
+        assert unsigned.status_code == 401
+        sig = "sha256=" + hmac.new(b"s", body, hashlib.sha256).hexdigest()
+        r = c.post("/api/whatsapp/webhook", content=body,
+                   headers={"content-type": "application/json", "x-hub-signature-256": sig})
+    assert r.status_code == 200
+    filt, upd = fake_db.whatsapp_messages.update_one.await_args.args
+    assert filt == {"wamid": "wamid.ABC"}
+    assert upd["$set"]["delivery_status"] == "failed" and upd["$set"]["error_code"] == 131026
+
+
+def test_webhook_stop_turns_whatsapp_off(monkeypatch):
+    monkeypatch.delenv("WHATSAPP_APP_SECRET", raising=False)
+    c, wh = _client(monkeypatch)
+    fake_db = type("D", (), {})()
+    upd = AsyncMock(return_value=type("R", (), {"modified_count": 1})())
+    fake_db.trusted_circle_links = type("C", (), {"update_many": upd})()
+    payload = {"entry": [{"changes": [{"value": {"messages": [
+        {"from": "919010128796", "type": "text", "text": {"body": "STOP"}}]}}]}]}
+    with patch.object(wh, "db", fake_db):
+        r = c.post("/api/whatsapp/webhook", json=payload)
+    assert r.status_code == 200
+    filt, change = upd.await_args.args
+    assert filt == {"contact_phone_e164": "+919010128796"}
+    assert change["$set"]["whatsapp_consent_at"] is None
