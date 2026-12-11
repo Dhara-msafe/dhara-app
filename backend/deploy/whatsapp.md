@@ -86,6 +86,23 @@ Check: `GET /api/health` (outbound policy) shows `"whatsapp": "live"` and
 `"whatsapp_configured": true`. Each send is logged in the `whatsapp_messages`
 collection (number masked, Meta message id or error code).
 
+## Step 3: delivery reports (webhook)
+
+Meta accepts a message at once and only later says, by webhook, whether it
+was delivered, read or failed (and why). Endpoint: `/api/whatsapp/webhook`.
+
+1. Railway: add `WHATSAPP_VERIFY_TOKEN` (any long random word you make up) and
+   `WHATSAPP_APP_SECRET` (developers.facebook.com > AskDhara > App settings >
+   Basic > App secret). Both are secrets; type them yourself.
+2. developers.facebook.com > AskDhara > WhatsApp > Configuration > Webhook >
+   Edit: Callback URL `https://<server>/api/whatsapp/webhook`, Verify token =
+   the same word > Verify and save. Then under Webhook fields subscribe
+   **messages**.
+3. Results land on each `whatsapp_messages` record (`delivery_status`,
+   `error_code`, `error_title`) and failures are logged as
+   `[whatsapp] delivery FAILED ... code=...`. A reply of STOP turns WhatsApp
+   off for that number.
+
 ## Cost (India, Meta list price from 1 Oct 2026, before 18% GST)
 
 Utility template ₹0.115 per delivered message. Example: 3 alerts to 3 people
@@ -93,7 +110,6 @@ on one journey = 9 messages ≈ ₹1.22 with GST.
 
 ## Not done yet
 
-- Delivery/read receipts and STOP replies (needs a Meta webhook).
 - Guardians who accepted before this change must be invited again to get
   WhatsApp.
 - Messages are English only.
