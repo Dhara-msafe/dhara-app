@@ -61,12 +61,23 @@ def test_exactly_max_size_accepted():
     (b"MZ\x90\x00" + PAD, "audio/m4a"),                 # Windows EXE labelled audio
     (b"%PDF-1.7" + PAD, "application/octet-stream"),    # generic type, bad signature
     (SAMPLES["mp4"][0], "image/png"),                    # non-audio declared type
-    (SAMPLES["webm"][0], "audio/m4a"),                   # declared vs actual mismatch
 ])
 def test_bad_type_or_signature_rejected_415(data, ctype):
     with pytest.raises(HTTPException) as e:
         _run(data, ctype)
     assert e.value.status_code == 415
+
+
+@pytest.mark.parametrize("ctype", ["audio/mpeg", "audio/mp4a-latm", "audio/3gpp", "audio/x-m4a"])
+def test_phone_mislabelled_m4a_accepted_as_what_it_really_is(ctype):
+    # 11 Dec 2026: Android's MIME table labels m4a recordings as e.g.
+    # audio/mpeg; the bytes decide the format.
+    out, filename, norm_type = _run(SAMPLES["mp4"][0], ctype)
+    assert filename == "audio.m4a" and norm_type == "audio/m4a"
+
+
+def test_declared_audio_mismatch_follows_the_bytes():
+    assert _run(SAMPLES["webm"][0], "audio/m4a")[1] == "audio.webm"
 
 
 def test_generic_declared_type_allowed_when_signature_valid():
