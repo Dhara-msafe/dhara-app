@@ -92,10 +92,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/dhara_logo_full.png",
-          "imageWidth": 320,
+          "image": "./assets/images/dhara_mark.png",
+          "imageWidth": 132,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFCF8"
+          "backgroundColor": "#082B4F"
         }
       ],
       "expo-web-browser",
