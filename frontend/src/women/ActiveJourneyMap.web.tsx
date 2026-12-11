@@ -28,7 +28,7 @@ import { theme } from '@/src/theme';
 import { GOOGLE_MAPS_WEB_API_KEY } from '@/src/webRuntimeConfig';
 import { isValidCoord, isValidRadius } from '@/src/utils/mapValidation';
 import { UI_V22_JOURNEY } from '@/src/uiV22Flags';
-import { splitRouteAtClosest, isInsideArrivalZone } from '@/src/women/journeyMapV3';
+import { splitRouteAtClosest, isInsideArrivalZone, routeAhead } from '@/src/women/journeyMapV3';
 
 const c = theme.colors;
 // Build-time EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY, else the key the backend
@@ -105,6 +105,9 @@ export function ActiveJourneyMap({
   mapHeight = 260, testID,
 }: Props) {
   const hasCurrent = isValidCoord(currentLat, currentLng);
+  // 12 Dec 2026: only the road still ahead is drawn, starting at her dot;
+  // the part she has already walked disappears as she moves.
+  const ahead = routeAhead(routePolyline, hasCurrent ? currentLat : null, hasCurrent ? currentLng : null);
   const mapRef = useRef<google.maps.Map | null>(null);
 
   // No `id` passed — this intentionally shares the SAME default loader
@@ -195,9 +198,9 @@ export function ActiveJourneyMap({
             })()}
           </>
         ) : (
-          !!routePolyline && routePolyline.length >= 2 && (
+          ahead.length >= 2 && (
             <Polyline
-              path={routePolyline.map(([lat, lng]) => ({ lat, lng }))}
+              path={ahead.map(([lat, lng]) => ({ lat, lng }))}
               options={ROUTE_OPTIONS}
             />
           )
