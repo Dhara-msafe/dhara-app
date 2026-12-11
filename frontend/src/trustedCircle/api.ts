@@ -84,7 +84,7 @@ export async function inviteContact(
     permissions?: Partial<Permissions>;
     relationship?: string;
   },
-): Promise<{ ok: boolean; id: string; matched_existing_user: boolean; invited_by_email?: boolean; email_pending?: boolean }> {
+): Promise<{ ok: boolean; id: string; matched_existing_user: boolean; invited_by_email?: boolean; email_pending?: boolean; invited_by_whatsapp?: boolean }> {
   const r = await fetch(`${base}/trusted-circle/invite`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders(token) }, body: JSON.stringify(body),
   });

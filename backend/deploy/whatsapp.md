@@ -1,0 +1,115 @@
+# WhatsApp alerts for Head Out (Meta WhatsApp Cloud API)
+
+Trusted people who do **not** have the DHARA app get Head Out alerts on
+WhatsApp. People who have the app keep getting the push notification only, so
+nobody gets the same news twice. Code: `backend/services/whatsapp.py`, called
+from `api/journey_router.py` (`_whatsapp_linked_recipient`) and
+`api/trusted_circle_router.py` (invitation).
+
+## Who gets a message
+
+- A trusted person with no DHARA account, who was invited with a phone number
+  the server can read as a mobile number (stored as `+91XXXXXXXXXX` in
+  `contact_phone_e164`).
+- Only after they press **"Yes, I will be her contact"** on the invitation page.
+  That page now says they will get WhatsApp messages; accepting stores
+  `whatsapp_consent_at`. People who accepted before this change have no consent
+  saved and get **no** WhatsApp until they are invited again.
+- Only for the alert types their permissions allow (missed check-in needs
+  "missed check-in", help needs "emergency requests", and so on).
+- A muted person still gets missed check-in and help, not routine updates.
+- Each alert at most **once** per person (same once-only memory as push/email).
+
+## Step 1: create these 5 templates in WhatsApp Manager
+
+WhatsApp Manager > Account tools > Message templates > Create template.
+For each one: Category **Utility**, Language **English** (code `en`), the
+**exact** name below, and the body below. Use the WhatsApp account **calvitech**, not the Test Messaging Account (the `{{n}}` are variables; type the
+sample values Meta asks for). No header, footer or buttons.
+
+Every body starts with "Hi {{1}}," (the trusted person's first name, or
+"there") and ends with fixed text: Meta rejects a template that starts or ends
+with a variable.
+
+### 1. `dhara_safety_invite`
+```
+Hi {{1}}, {{2}} has added you as a trusted contact on DHARA, a personal safety app. If you agree, you will get a WhatsApp update when they start a Head Out journey, if they miss a check-in, if they ask for help, and when they arrive. You do not need to install the app. Please accept or decline here: {{3}} Thank you.
+```
+Samples: `Anita`, `Priya`, `https://dhara.example.com/invite/abc123`
+
+### 2. `dhara_journey_started`
+```
+Hi {{1}}, {{2}} has started a Head Out journey to {{3}} and expects to arrive by {{4}}. You will get another message if they do not check in on time. You are receiving this because you are their trusted contact on DHARA.
+```
+Samples: `Anita`, `Priya`, `Office`, `6:30 PM on 10 December`
+(An earlier version with a free-text `{{5}}` was flagged by Meta as marketing.)
+
+### 3. `dhara_missed_checkin`
+```
+Hi {{1}}, {{2}} has not checked in on their DHARA Head Out journey. They expected to arrive by {{3}}. Please try to contact them now. {{4}} You are receiving this because you are their trusted contact on DHARA.
+```
+Samples: `Anita`, `Priya`, `6:30 PM on 10 December`, `Last known area: Indiranagar. If you cannot reach them and are worried, call 112.`
+
+### 4. `dhara_help_requested`
+```
+Hi {{1}}, {{2}} pressed the Help button on their DHARA Head Out journey at {{3}}. Please contact them now. {{4}} You are receiving this because you are their trusted contact on DHARA.
+```
+Samples: `Anita`, `Priya`, `6:42 PM on 10 December`, `Last known area: Indiranagar. If you cannot reach them and are worried, call 112.`
+
+### 5. `dhara_arrived_safe`
+```
+Hi {{1}}, {{2}} has arrived safely and their DHARA Head Out journey has ended. Thank you for being their trusted contact.
+```
+Samples: `Anita`, `Priya`
+
+If Meta approves a template under a different language code (for example
+`en_US`), set `WHATSAPP_TEMPLATE_LANG` to that code. If you change any wording
+or the number of variables, the code in `services/whatsapp.py` (`TEMPLATES`)
+must change too.
+
+## Step 2: settings on Railway (the owner types these)
+
+| Setting | What it is |
+|---|---|
+| `WHATSAPP_ACCESS_TOKEN` | Permanent token of a **System User** (Business Settings > Users > System users > Generate token, permissions `whatsapp_business_messaging` and `whatsapp_business_management`). Not the 24-hour test token. Secret. |
+| `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Manager > Phone numbers > the sending number > **Phone number ID** (a long number, not the phone number itself). |
+| `PILOT_WHATSAPP_NUMBERS` | Optional while testing: only these numbers get real messages, separated by commas, e.g. `+91 98765 43210, +91 91234 56780`. Remove it to message everyone. |
+| `WHATSAPP_TEMPLATE_LANG` | Optional, default `en`. |
+| `WHATSAPP_GRAPH_VERSION` | Optional, default `v24.0`. |
+| `PUBLIC_BASE_URL` | Must already be set (https address of the server) — the invitation and "see where they are" links are built on it. Without it no WhatsApp invitation is sent. |
+
+The channel is live in the `push_only` and `production` profiles when
+`OUTBOUND_MODE=live`. Without the token and phone number id nothing is sent;
+every attempt is kept in `qa_outbox` (kind `whatsapp`) instead.
+
+Check: `GET /api/health` (outbound policy) shows `"whatsapp": "live"` and
+`"whatsapp_configured": true`. Each send is logged in the `whatsapp_messages`
+collection (number masked, Meta message id or error code).
+
+## Step 3: delivery reports (webhook)
+
+Meta accepts a message at once and only later says, by webhook, whether it
+was delivered, read or failed (and why). Endpoint: `/api/whatsapp/webhook`.
+
+1. Railway: add `WHATSAPP_VERIFY_TOKEN` (any long random word you make up) and
+   `WHATSAPP_APP_SECRET` (developers.facebook.com > AskDhara > App settings >
+   Basic > App secret). Both are secrets; type them yourself.
+2. developers.facebook.com > AskDhara > WhatsApp > Configuration > Webhook >
+   Edit: Callback URL `https://<server>/api/whatsapp/webhook`, Verify token =
+   the same word > Verify and save. Then under Webhook fields subscribe
+   **messages**.
+3. Results land on each `whatsapp_messages` record (`delivery_status`,
+   `error_code`, `error_title`) and failures are logged as
+   `[whatsapp] delivery FAILED ... code=...`. A reply of STOP turns WhatsApp
+   off for that number.
+
+## Cost (India, Meta list price from 1 Oct 2026, before 18% GST)
+
+Utility template ₹0.115 per delivered message. Example: 3 alerts to 3 people
+on one journey = 9 messages ≈ ₹1.22 with GST.
+
+## Not done yet
+
+- Guardians who accepted before this change must be invited again to get
+  WhatsApp.
+- Messages are English only.
