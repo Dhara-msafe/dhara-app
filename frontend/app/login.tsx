@@ -123,18 +123,15 @@ export default function Login() {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-        {/* 11 Dec (Callistus): one compact top row, logo + DHARA on the left and
-            SOS 112 on the right, right at the top: no empty band above SOS. */}
+        {/* 11 Dec (Callistus): SOS 112 in a slim top row (no empty band), then
+            the logo and the sign-in card centred like before, sitting a little
+            above the middle (styles.middle). */}
         <View style={styles.topRow}>
-          <View style={styles.brandRow}>
-            <Image source={require('../assets/images/dhara_mark.png')} style={styles.logo} resizeMode="contain" />
-            <View>
-              <Text style={styles.brand}>DHARA</Text>
-              <Text style={styles.tag}>Know your rights. Speak them.</Text>
-            </View>
-          </View>
           <SosPill112 testID="login-sos" />
         </View>
+        <View style={styles.middle}>
+        <Image source={require('../assets/images/dhara_mark.png')} style={styles.logo} resizeMode="contain" />
+        <Text style={styles.tag}>Know your rights. Speak them.</Text>
 
           <View style={styles.card}>
             {/* 21 Nov (Vivek): neutral greeting for new and returning users, centred. */}
@@ -293,6 +290,7 @@ export default function Login() {
             </Pressable>
           </View>
 
+          </View>
           <Text style={styles.footer}>सत्य • अहिंसा • अधिकार</Text>
           <Text testID="login-copyright" style={styles.copyright}>© {new Date().getFullYear()} Callistus Moses · An Msafe product</Text>
         </ScrollView>
@@ -304,13 +302,14 @@ export default function Login() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.dhara.navy },
   scroll: { flexGrow: 1, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.lg },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  // Centred block, nudged above the middle by the extra bottom padding.
+  middle: { flexGrow: 1, justifyContent: 'center', paddingBottom: theme.spacing.xxxl },
   // DHARA icon mark — 1024×1024 transparent RGBA PNG; renders directly on navy background
-  logo: { width: 40, height: 40 },
+  logo: { width: 84, height: 84, alignSelf: 'center' },
   brand: { fontFamily: theme.fonts.brand, fontSize: 18, color: theme.colors.onBrandPrimary, letterSpacing: 1.1 },
   // Tagline: gold-on-navy — 6.29:1 ✅ WCAG AA
-  tag: { color: theme.dhara.gold, fontSize: 11, fontFamily: 'InterSemiBold'},
+  tag: { color: theme.dhara.gold, textAlign: 'center', marginTop: 6, fontSize: 12, fontFamily: 'InterSemiBold'},
   card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.lg, marginTop: theme.spacing.lg },
   heading: { fontFamily: theme.fonts.display, fontSize: 18, color: theme.colors.onSurface, fontWeight: '700' },
   sub: { color: theme.colors.onSurfaceSecondary, marginTop: 2, fontSize: 12 },
