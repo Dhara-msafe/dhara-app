@@ -16,6 +16,8 @@ import { trackEvent } from '@/src/analytics';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { focusRingStyle } from '@/src/a11yFocus';
 
+const CREAM = '#FFFCF8';
+
 export default function Login() {
   const { login, loginWithGoogle, continueAsGuest, sessionExpired, clearSessionExpired, accountDeletedNotice, googleError, clearGoogleError } = useAuth();
   const router = useRouter();
@@ -135,7 +137,7 @@ export default function Login() {
 
           <View style={styles.card}>
             {/* 21 Nov (Vivek): neutral greeting for new and returning users, centred. */}
-            <Text style={[styles.heading, styles.centred]}>Welcome to Dhara</Text>
+            <Text style={[styles.heading, styles.centred]}>Welcome to DHARA</Text>
             <Text style={[styles.sub, styles.centred]}>Sign in or Create an account</Text>
 
             {showAccountDeleted ? (
@@ -264,12 +266,9 @@ export default function Login() {
             </View>
           </View>
 
-          {/* ── Guest Mode ── */}
-          <View style={styles.guestCard} testID="guest-mode-card">
-            <Text style={styles.guestHeading}>Try DHARA without signing up</Text>
-            <Text style={styles.guestBody}>
-              Ask up to 5 legal questions as a guest. Create a free account anytime to save your conversations and documents.
-            </Text>
+          {/* ── Guest Mode ── 11 Dec (Callistus): no second card; a light outlined
+              button on navy + one small line, so the screen has one card only. */}
+          <View style={styles.guestWrap} testID="guest-mode-card">
             <Pressable
               testID="continue-as-guest-button"
               style={(s) => [styles.guestBtn, guestLoading && { opacity: 0.6 }, focusRingStyle(s)]}
@@ -280,14 +279,15 @@ export default function Login() {
               accessibilityState={{ disabled: guestLoading, busy: guestLoading }}
             >
               {guestLoading ? (
-                <ActivityIndicator color={theme.colors.onSurface} size="small" />
+                <ActivityIndicator color={CREAM} size="small" />
               ) : (
                 <>
-                  <Ionicons name="person-outline" size={18} color={theme.colors.onSurface} />
-                  <Text style={styles.guestBtnText}>Continue as Guest</Text>
+                  <Ionicons name="person-outline" size={17} color={CREAM} />
+                  <Text style={styles.guestBtnText}>Continue as guest</Text>
                 </>
               )}
             </Pressable>
+            <Text style={styles.guestBody}>Ask up to 5 legal questions free, no account needed.</Text>
           </View>
 
           </View>
@@ -311,7 +311,8 @@ const styles = StyleSheet.create({
   brand: { fontFamily: theme.fonts.brand, fontSize: 18, color: theme.colors.onBrandPrimary, letterSpacing: 1.1 },
   // Tagline: gold-on-navy — 6.29:1 ✅ WCAG AA
   tag: { color: theme.dhara.gold, textAlign: 'center', marginTop: 6, fontSize: 12, fontFamily: 'InterSemiBold'},
-  card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.lg, marginTop: theme.spacing.lg },
+  // Faint gold top edge + a bit rounder (11 Dec): calmer, more premium.
+  card: { backgroundColor: theme.colors.surface, borderRadius: 22, borderTopWidth: 3, borderTopColor: theme.dhara.gold, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.lg, marginTop: theme.spacing.lg },
   heading: { fontFamily: theme.fonts.display, fontSize: 18, color: theme.colors.onSurface, fontWeight: '700' },
   sub: { color: theme.colors.onSurfaceSecondary, marginTop: 2, fontSize: 12 },
   centred: { textAlign: 'center' },
@@ -341,18 +342,10 @@ const styles = StyleSheet.create({
   // NF-UI-REV-05: this link had zero padding/touch-target before — under 44px.
   signupLink: { minHeight: UI_REVISION_V1 ? 44 : undefined, justifyContent: 'center', paddingVertical: 6 },
   error: { color: theme.colors.error, marginTop: theme.spacing.md },
-  guestCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.md,
-    marginTop: theme.spacing.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  guestHeading: { fontFamily: theme.fonts.display, fontSize: 14, color: theme.colors.onSurface, fontWeight: '700', textAlign: 'center' },
-  guestBody: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 11.5, textAlign: 'center', marginTop: theme.spacing.xs, lineHeight: 15 },
-  guestBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderColor: theme.colors.border, borderRadius: theme.radius.md, paddingVertical: 10, minHeight: 44, marginTop: theme.spacing.sm, backgroundColor: theme.colors.surfaceSecondary },
-  guestBtnText: { color: theme.colors.onSurface, fontFamily: 'InterBold', fontSize: 13 },
+  guestWrap: { marginTop: theme.spacing.lg, alignItems: 'stretch' },
+  guestBody: { color: 'rgba(255,252,248,0.72)', fontFamily: 'Inter', fontSize: 11.5, textAlign: 'center', marginTop: theme.spacing.sm, lineHeight: 15 },
+  guestBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderColor: 'rgba(232,185,86,0.65)', borderRadius: theme.radius.md, paddingVertical: 10, minHeight: 46, backgroundColor: 'transparent' },
+  guestBtnText: { color: CREAM, fontFamily: 'InterBold', fontSize: 13.5 },
   sessionExpiredBanner: {
     flexDirection: 'row',
     alignItems: 'center',
