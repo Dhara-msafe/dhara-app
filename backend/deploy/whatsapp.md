@@ -82,6 +82,88 @@ Hi {{1}}, {{2}} has arrived safely and their DHARA Head Out journey has ended. T
 ```
 Samples: `Anita`, `Priya`
 
+### 6. Spaced-out versions of 1, 3, 4, 5 (12 Dec 2026, sent first)
+Same style as 2c: separate lines, bold labels, emojis. The code sends the
+`_v2` template first and falls back to the older one above while a `_v2` is
+in review or refused. All Utility, English (`en`). Do not reuse a variable
+and keep fixed text after the last one (Meta rules).
+
+#### 6a. `dhara_safety_invite_v2` (2 variables + button)
+```
+Hi {{1}},
+
+🤝 *{{2}} would like you to be their trusted contact* on DHARA, a personal safety app.
+
+If you accept, you will get a WhatsApp message when they:
+🚶 start a journey (with a live map link)
+⏰ miss a check-in
+🆘 ask for help
+✅ arrive safely
+
+You do not need to install anything. Tap *View invitation* below to accept or decline.
+
+— DHARA safety alerts
+```
+Samples: `Anita`, `Priya`.
+Button: Visit website, dynamic, text "View invitation", URL
+`https://jubilant-analysis-production-114d6034.up.railway.app/api/trusted-circle/invitation/email/{{1}}`, sample `AbCdEf123`.
+
+#### 6b. `dhara_missed_checkin_v2` (4 variables + button)
+```
+Hi {{1}},
+
+⏰ *{{2}} has not checked in yet*
+
+🕒 *Was expected by:* {{3}}
+📍 *Last known area:* {{4}}
+
+📞 Please try to call them now.
+🆘 If you cannot reach them and you are worried, call *112*.
+
+👉 Tap *View live journey* below to see where they are on a map right now.
+
+— DHARA safety alerts
+```
+Samples: `Anita`, `Priya`, `6:30 PM on 10 December`, `Indiranagar`.
+Button: same as 2b ("View live journey", `https://jubilant-analysis-production-114d6034.up.railway.app/api/guardian/live/{{1}}`).
+
+#### 6c. `dhara_help_requested_v2` (4 variables + button)
+```
+Hi {{1}},
+
+🆘 *{{2}} has asked for help*
+
+🕒 *Asked at:* {{3}}
+📍 *Last known area:* {{4}}
+
+📞 Call them right away.
+🚓 If you cannot reach them, call *112* (police / emergency).
+
+👉 Tap *View live journey* below to see where they are on a map right now.
+
+— DHARA safety alerts
+```
+Samples: `Anita`, `Priya`, `6:42 PM on 10 December`, `Indiranagar`.
+Button: same as 2b.
+
+#### 6d. `dhara_arrived_safe_v2` (4 variables, no button)
+```
+Hi {{1}},
+
+✅ *{{2}} has arrived safely*
+
+📍 *Arrived at:* {{3}}
+🕒 *Time:* {{4}}
+
+The journey is over and their live location is no longer shared with you. Thank you for looking out for them 💙
+
+— DHARA safety alerts
+```
+Samples: `Anita`, `Priya`, `Office`, `7:05 PM on 10 December`.
+
+When a person did not allow location, missed check-in and help go out in the
+older wording (no live button, no area).
+
 If Meta approves a template under a different language code (for example
 `en_US`), set `WHATSAPP_TEMPLATE_LANG` to that code. If you change any wording
 or the number of variables, the code in `services/whatsapp.py` (`TEMPLATES`)

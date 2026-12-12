@@ -292,8 +292,13 @@ async def test_missed_checkin_reaches_muted_but_not_without_consent(env):
     await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix=sfx)
     await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix=sfx)
     assert sorted(_sent_to()) == ["919000000002", "919000000003", "919876543210"]
-    body = [p["text"] for p in FakeMeta.calls[0]["json"]["template"]["components"][0]["parameters"]]
-    assert "Indiranagar" in body[3] and "112" in body[3]
+    tpl = FakeMeta.calls[0]["json"]["template"]
+    body = [p["text"] for p in tpl["components"][0]["parameters"]]
+    # 12 Dec 2026: spaced-out wording; the area is its own line and the live
+    # map is a button (112 is fixed text in the template).
+    assert tpl["name"] == "dhara_missed_checkin_v2"
+    assert body[0] == "there" and body[1] == "Priya" and body[3] == "Indiranagar"
+    assert tpl["components"][1]["sub_type"] == "url"
 
 
 @pytest.mark.asyncio
@@ -301,7 +306,7 @@ async def test_help_respects_emergency_permission(env):
     db, rec, links, pushes, jr, _ = env
     await jr._notify_linked_recipients(OWNER, rec, "help_requested", idempotency_suffix="t1")
     assert sorted(_sent_to()) == ["919000000002", "919876543210"]        # not noemg, not old
-    assert FakeMeta.calls[0]["json"]["template"]["name"] == "dhara_help_requested"
+    assert FakeMeta.calls[0]["json"]["template"]["name"] == "dhara_help_requested_v2"
 
 
 @pytest.mark.asyncio
@@ -323,11 +328,12 @@ async def test_invite_on_whatsapp_and_accept_records_consent(env):
         res = await tc.invite(body, user={"id": "owner-new", "name": "Priya"})
     assert res["invited_by_whatsapp"] is True
     call = FakeMeta.calls[-1]["json"]
-    assert call["to"] == "919811122233" and call["template"]["name"] == "dhara_safety_invite"
+    assert call["to"] == "919811122233" and call["template"]["name"] == "dhara_safety_invite_v2"
     params = call["template"]["components"][0]["parameters"]
-    assert params[0]["text"] == "Amma" and params[1]["text"] == "Priya"
-    accept_url = params[2]["text"]
-    token = accept_url.rsplit("/", 1)[1]
+    assert [p["text"] for p in params] == ["Amma", "Priya"]
+    # The "View invitation" button carries only the token; the base URL is
+    # fixed in WhatsApp Manager.
+    token = call["template"]["components"][1]["parameters"][0]["text"]
     link = await db.trusted_circle_links.find_one({"id": res["id"]})
     assert link["contact_phone_e164"] == "+919811122233" and link.get("whatsapp_invited_at")
 
@@ -506,8 +512,9 @@ async def test_missed_checkin_link_is_the_live_page(env):
     await db.safety_journeys.insert_one(dict(rec, expires_at=_iso(3600)))
     await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix="m1")
     call = next(c for c in FakeMeta.calls if c["json"]["to"] == "919876543210")
-    details = call["json"]["template"]["components"][0]["parameters"][3]["text"]
-    assert "https://dhara.example/api/guardian/live/" in details
+    token = _live_token(call)
+    import services.guardian_email as ge
+    assert token == ge.live_token_for(links["wa"]["id"], rec["token"])
 
 
 @pytest.mark.asyncio
@@ -523,3 +530,58 @@ async def test_v2_not_approved_falls_back_to_first_live_template(env, monkeypatc
     ok = [c["json"]["template"]["name"] for c in FakeMeta.calls
           if c["json"]["to"] == "919876543210"]
     assert ok == ["dhara_journey_live_v2", "dhara_journey_live"]
+
+
+@pytest.mark.asyncio
+async def test_missed_v2_not_approved_falls_back_to_old_wording_with_link(env, monkeypatch):
+    db, rec, links, pushes, jr, _ = env
+    orig = FakeMeta.post
+
+    async def post(self, url, headers=None, json=None):
+        FakeMeta.status = 400 if json["template"]["name"].endswith("_v2") else 200
+        return await orig(self, url, headers=headers, json=json)
+    monkeypatch.setattr(FakeMeta, "post", post)
+    await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix="f1")
+    mine = [c["json"]["template"] for c in FakeMeta.calls if c["json"]["to"] == "919876543210"]
+    assert [t["name"] for t in mine] == ["dhara_missed_checkin_v2", "dhara_missed_checkin"]
+    details = mine[1]["components"][0]["parameters"][3]["text"]
+    assert "Indiranagar" in details and "/api/guardian/live/" in details and "112" in details
+
+
+@pytest.mark.asyncio
+async def test_arrived_v2_names_the_place_and_time(env):
+    db, rec, links, pushes, jr, _ = env
+    await jr._notify_linked_recipients(OWNER, rec, "journey_completed")
+    call = next(c for c in FakeMeta.calls if c["json"]["to"] == "919876543210")
+    tpl = call["json"]["template"]
+    assert tpl["name"] == "dhara_arrived_safe_v2" and len(tpl["components"]) == 1
+    texts = [p["text"] for p in tpl["components"][0]["parameters"]]
+    assert texts[:3] == ["there", "Priya", "Office"] and " on " in texts[3]
+
+
+@pytest.mark.asyncio
+async def test_help_without_location_uses_old_wording(env):
+    db, rec, links, pushes, jr, _ = env
+    await db.trusted_circle_links.update_one({"id": links["wa"]["id"]},
+                                             {"$set": {"permissions.temp_location": False}})
+    await jr._notify_linked_recipients(OWNER, rec, "help_requested", idempotency_suffix="h2")
+    call = next(c for c in FakeMeta.calls if c["json"]["to"] == "919876543210")
+    assert call["json"]["template"]["name"] == "dhara_help_requested"
+
+
+@pytest.mark.asyncio
+async def test_invite_v2_not_approved_falls_back_to_link_in_text(env, monkeypatch):
+    db, rec, links, pushes, jr, tc = env
+    orig = FakeMeta.post
+
+    async def post(self, url, headers=None, json=None):
+        FakeMeta.status = 400 if json["template"]["name"].endswith("_v2") else 200
+        return await orig(self, url, headers=headers, json=json)
+    monkeypatch.setattr(FakeMeta, "post", post)
+    body = tc.InviteIn(name="Amma", phone="+91 98111 22244", email="amma2@example.com")
+    with patch.object(tc, "_send_invite_email", AsyncMock(return_value=False)):
+        res = await tc.invite(body, user={"id": "owner-new2", "name": "Priya"})
+    assert res["invited_by_whatsapp"] is True
+    call = FakeMeta.calls[-1]["json"]["template"]
+    assert call["name"] == "dhara_safety_invite"
+    assert "/api/trusted-circle/invitation/email/" in call["components"][0]["parameters"][2]["text"]
