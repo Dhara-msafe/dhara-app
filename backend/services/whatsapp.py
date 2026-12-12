@@ -65,6 +65,20 @@ TEMPLATES: dict[str, int] = {
     # labels (Callistus: "spread out and in detail"). Sent first; falls back
     # to dhara_journey_live while it is not approved.
     "dhara_journey_live_v2": 4,
+    # 12 Dec 2026 (Callistus: "all the templates like the v2"): every other
+    # message in the same spaced-out style with emojis and bold labels. Each
+    # is sent first and falls back to its old wording while it is in review.
+    # v2 (submitted from the Mac, 12 Dec): same variables as v1, spaced out.
+    "dhara_safety_invite_v2": 3,
+    "dhara_journey_started_v2": 4,
+    "dhara_missed_checkin_v2": 4,
+    "dhara_help_requested_v2": 4,
+    "dhara_arrived_safe_v2": 2,
+    # v3: spaced out WITH buttons (link out of the text), area-only {{4}}.
+    "dhara_safety_invite_v3": 2,   # contact, owner (+ "View invitation" button)
+    "dhara_missed_checkin_v3": 4,  # contact, owner, expected time, last area (+ live button)
+    "dhara_help_requested_v3": 4,  # contact, owner, time asked, last area (+ live button)
+    "dhara_arrived_safe_v3": 4,    # contact, owner, destination, arrival time
 }
 
 # Templates that end with one URL button whose address takes a variable
@@ -72,11 +86,38 @@ TEMPLATES: dict[str, int] = {
 URL_BUTTON_TEMPLATES: dict[str, int] = {
     "dhara_journey_live": 1,
     "dhara_journey_live_v2": 1,
+    # Button base: <PUBLIC_BASE_URL>/api/trusted-circle/invitation/email/{{1}}
+    "dhara_safety_invite_v3": 1,
+    # Button base: <PUBLIC_BASE_URL>/api/guardian/live/{{1}}
+    "dhara_missed_checkin_v3": 1,
+    "dhara_help_requested_v3": 1,
 }
 
 # Journey started with the live link: newest wording first. A template Meta
 # has not approved (yet) fails fast, and the next one is tried.
 JOURNEY_LIVE_TEMPLATES: tuple[str, ...] = ("dhara_journey_live_v2", "dhara_journey_live")
+
+
+async def send_first(
+    *, to_phone: str, choices: list[tuple[str, list[str], list[str] | None]],
+    link_id: str | None = None, alert_type: str | None = None,
+) -> dict:
+    """Try each (template, params, button_params) in order until one is sent.
+
+    A template Meta has not approved (yet) is refused fast, so the next,
+    older wording goes out instead. Stops at "skipped" (channel off, number
+    not allowed...): the older wording would be skipped too."""
+    res: dict = {"status": "failed", "reason": "no_template"}
+    for template, params, button_params in choices:
+        res = await send_template(
+            to_phone=to_phone, template=template, params=params,
+            link_id=link_id, alert_type=alert_type, button_params=button_params,
+        )
+        if res.get("status") in ("sent", "simulated", "skipped"):
+            return res
+        logger.info("[whatsapp] %s not sent (%s); trying the next wording",
+                    template, res.get("error_code") or res.get("reason"))
+    return res
 
 
 def greeting_name(link: dict | None) -> str:

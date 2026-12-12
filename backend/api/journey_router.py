@@ -345,36 +345,45 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
             return " ".join(parts)
 
         hi = wa.greeting_name(link)
+        # Area line for the spaced-out (v2) wording: never empty, never a
+        # variable at the very end (the template ends with fixed text).
+        if not perms.get("temp_location"):
+            area_line = "Not shared with you"
+        else:
+            area_line = area or "Not known yet"
+        choices: list = []
         if type_ == "journey_started":
             params = [hi, owner_name, rec.get("destination") or "their destination",
                       _local_clock(rec.get("expected_checkin_at"))]
             if live_token:
-                for live_template in wa.JOURNEY_LIVE_TEMPLATES:
-                    res = await wa.send_template(
-                        to_phone=number, template=live_template, params=params,
-                        link_id=link.get("id"), alert_type=type_, button_params=[live_token],
-                    )
-                    if res.get("status") in ("sent", "simulated"):
-                        return True
-                    if res.get("status") == "skipped":
-                        return False
-                    # Not approved yet (or refused): try the next wording,
-                    # and in the end the plain one still says she is on her way.
-                    logger.info("[journey] %s not sent (%s); trying the next one", live_template,
-                                res.get("error_code") or res.get("reason"))
-            template = "dhara_journey_started"
+                choices += [(t, params, [live_token]) for t in wa.JOURNEY_LIVE_TEMPLATES]
+            choices.append(("dhara_journey_started_v2", params, None))
+            choices.append(("dhara_journey_started", params, None))
         elif type_ == "missed_checkin":
-            template = wa.ALERT_TEMPLATES[type_]
-            params = [hi, owner_name, _local_clock(rec.get("expected_checkin_at")), details(True)]
+            expected = _local_clock(rec.get("expected_checkin_at"))
+            if live_token:
+                choices.append(("dhara_missed_checkin_v3",
+                                [hi, owner_name, expected, area_line], [live_token]))
+            v1 = [hi, owner_name, expected, details(True)]
+            choices.append(("dhara_missed_checkin_v2", v1, None))
+            choices.append((wa.ALERT_TEMPLATES[type_], v1, None))
         elif type_ == "help_requested":
-            template = wa.ALERT_TEMPLATES[type_]
-            params = [hi, owner_name, _local_clock(datetime.now(timezone.utc).isoformat()), details(True)]
+            asked = _local_clock(datetime.now(timezone.utc).isoformat())
+            if live_token:
+                choices.append(("dhara_help_requested_v3",
+                                [hi, owner_name, asked, area_line], [live_token]))
+            v1 = [hi, owner_name, asked, details(True)]
+            choices.append(("dhara_help_requested_v2", v1, None))
+            choices.append((wa.ALERT_TEMPLATES[type_], v1, None))
         else:  # journey_completed / arrival_confirmed
-            template = wa.ALERT_TEMPLATES[type_]
-            params = [hi, owner_name]
-        res = await wa.send_template(
-            to_phone=number, template=template, params=params,
-            link_id=link.get("id"), alert_type=type_,
+            arrived = _local_clock(datetime.now(timezone.utc).isoformat())
+            choices.append(("dhara_arrived_safe_v3",
+                            [hi, owner_name, rec.get("destination") or "their destination", arrived],
+                            None))
+            choices.append(("dhara_arrived_safe_v2", [hi, owner_name], None))
+            choices.append((wa.ALERT_TEMPLATES[type_], [hi, owner_name], None))
+        res = await wa.send_first(
+            to_phone=number, choices=choices, link_id=link.get("id"), alert_type=type_,
         )
         return res.get("status") in ("sent", "simulated")
     except Exception as e:
