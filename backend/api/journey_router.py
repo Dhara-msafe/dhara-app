@@ -1614,35 +1614,61 @@ async def guardian_live_page(token: str):
 
 _LIVE_PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow"><title>Live journey · Dhara</title>
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0E1A33">
+<title>Live journey · Dhara</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#FDFBF7;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#12203A}
-header{padding:16px 18px 8px}h1{font-size:20px;margin:0 0 4px}.sub{color:#4A5568;font-size:14px;margin:0}
-.banner{margin:10px 16px;padding:12px 14px;border-radius:12px;font-weight:600;font-size:15px;line-height:21px}
-.ok{background:#E8F4EC;color:#1E5631}.warn{background:#FFF4E5;color:#8A4B00}.bad{background:#FDECEC;color:#9B1C1C}
-#map{height:52vh;min-height:280px;margin:0 16px;border-radius:14px;background:#E9EEF5;display:flex;align-items:center;justify-content:center;color:#4A5568;font-size:14px;text-align:center;padding:12px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 16px}
-.cell{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.k{font-size:12px;color:#4A5568;text-transform:uppercase;letter-spacing:.04em}.v{font-size:17px;font-weight:700;margin-top:4px}
-.btns{display:flex;gap:10px;margin:4px 16px 12px;flex-wrap:wrap}
-a.btn{flex:1;text-align:center;padding:12px;border-radius:999px;text-decoration:none;font-weight:700;font-size:15px}
-.call{background:#C62828;color:#fff}.gm{background:#12203A;color:#fff}
-.foot{color:#4A5568;font-size:12px;line-height:18px;padding:6px 18px 24px}
-.hide{display:none}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,Arial,sans-serif;color:#0E1A33;
+ background:radial-gradient(120% 80% at 10% 0%,#CFE3FF 0%,transparent 55%),radial-gradient(90% 70% at 100% 30%,#FFD9E4 0%,transparent 55%),radial-gradient(100% 80% at 30% 100%,#D6F5E8 0%,transparent 60%),#EEF2F8;overflow-x:hidden}
+#map{position:fixed;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;color:#4A5568;font-size:14px;text-align:center;padding:0 40px}
+.wrap{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px);pointer-events:none}
+.glass{pointer-events:auto;background:linear-gradient(135deg,rgba(255,255,255,.62),rgba(255,255,255,.38));
+ -webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);
+ border:1px solid rgba(255,255,255,.7);box-shadow:0 10px 30px rgba(14,26,51,.14),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25);border-radius:26px}
+.top{padding:14px 16px}
+.brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.logo{font-weight:800;letter-spacing:.08em;font-size:12px;color:#0E1A33;opacity:.7}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:rgba(30,86,49,.12);color:#1E5631}
+.chip i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 currentColor;animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(30,86,49,.45)}70%{box-shadow:0 0 0 8px rgba(30,86,49,0)}100%{box-shadow:0 0 0 0 rgba(30,86,49,0)}}
+.chip.warn{background:rgba(180,95,0,.14);color:#8A4B00}.chip.bad{background:rgba(198,40,40,.14);color:#B71C1C}
+h1{font-size:20px;line-height:25px;margin:0 0 2px;font-weight:800;letter-spacing:-.01em}.sub{color:#3F4C63;font-size:14px;margin:0}
+.banner{margin-top:10px;padding:9px 12px;border-radius:14px;font-weight:600;font-size:13.5px;line-height:19px}
+.ok{background:rgba(30,86,49,.10);color:#1E5631}.warn{background:rgba(255,166,0,.18);color:#7A4200}.bad{background:rgba(198,40,40,.14);color:#9B1C1C}
+.sheet{padding:12px;max-height:58vh;overflow:auto}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cell{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);border-radius:16px;padding:8px 11px}
+.k{font-size:10.5px;color:#56627A;text-transform:uppercase;letter-spacing:.06em;font-weight:600}.v{font-size:15.5px;font-weight:800;margin-top:2px;line-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+a.btn{flex:1;min-width:130px;text-align:center;padding:13px 10px;border-radius:16px;text-decoration:none;font-weight:800;font-size:15px;line-height:19px}
+.call{background:linear-gradient(180deg,#E53935,#C62828);color:#fff;box-shadow:0 8px 20px rgba(198,40,40,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.gm{background:linear-gradient(180deg,#1F3260,#0E1A33);color:#fff;box-shadow:0 8px 20px rgba(14,26,51,.3),inset 0 1px 0 rgba(255,255,255,.2)}
+.foot{color:#3F4C63;font-size:11.5px;line-height:16px;margin:8px 2px 0}
+.hide{display:none!important}
+.nomap .wrap{position:relative;min-height:100%;justify-content:flex-start;gap:10px}
+.nomap .sheet{max-height:none}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(255,255,255,.92)}}
 </style></head><body>
-<header><h1 id="title">Loading…</h1><p class="sub" id="sub"></p></header>
-<div id="banner" class="banner hide"></div>
 <div id="map">Loading the map…</div>
-<div class="grid" id="grid">
- <div class="cell"><div class="k">Going to</div><div class="v" id="dest">–</div></div>
- <div class="cell"><div class="k">Expected by</div><div class="v" id="exp">–</div></div>
- <div class="cell"><div class="k">Estimated arrival</div><div class="v" id="eta">–</div></div>
- <div class="cell"><div class="k">Last update</div><div class="v" id="age">–</div></div>
+<div class="wrap">
+ <section class="glass top">
+  <div class="brand"><span class="logo">DHARA · LIVE JOURNEY</span><span class="chip" id="chip"><i></i><span id="chiptxt">Live</span></span></div>
+  <h1 id="title">Loading…</h1><p class="sub" id="sub"></p>
+  <div id="banner" class="banner hide"></div>
+ </section>
+ <section class="glass sheet" id="sheet">
+  <div class="grid" id="grid">
+   <div class="cell"><div class="k">Going to</div><div class="v" id="dest">–</div></div>
+   <div class="cell"><div class="k">Expected by</div><div class="v" id="exp">–</div></div>
+   <div class="cell"><div class="k">Arriving in</div><div class="v" id="eta">–</div></div>
+   <div class="cell"><div class="k">Last update</div><div class="v" id="age">–</div></div>
+  </div>
+  <div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Directions to her</a>
+  <a class="btn call hide" id="call" href="tel:112">Call 112</a></div>
+  <p class="foot hide" id="gmnote"><b>Directions to her</b> shows only when she may need help (Help pressed, check-in missed, or off her route). It opens Google Maps to where she is <b>right now</b> so you can go to her. Google Maps will not follow her: keep this page open for her live position.</p>
+  <p class="foot">Shared with you as her trusted contact, only while her journey is open. Please do not forward this link. Dhara · MSafe Solutions</p>
+ </section>
 </div>
-<div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Go to her: directions in Google Maps</a>
-<a class="btn call hide" id="call" href="tel:112">Call 112</a></div>
-<p class="foot hide" id="gmnote">This button appears only when she may need help: she pressed Help, missed her check-in, or moved off her planned route. It opens Google Maps with directions to where she is right now, so you can go to her. Google Maps does not follow her as she moves, so keep this page open for her live position.</p>
-<p class="foot">Dhara · MSafe Solutions. You see this because she chose you as a trusted contact and allowed you to see her location. It works only while her journey is open and updates by itself. Please do not forward this link.</p>
 <script>
 var KEY=__MAPS_KEY__;var TOKEN=location.pathname.split('/').filter(Boolean).pop();
 var map,me,acc,dest,ring,line,fitted=false,mapsReady=false,last=null;
@@ -1654,10 +1680,10 @@ function segDist(p,a,b){var r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;va
 function offRoute(d){if(!d.position||!d.route||!d.route.points||d.route.points.length<2)return false;var p=d.position,best=1e12,pts=d.route.points;for(var i=1;i<pts.length;i++){best=Math.min(best,segDist(p,{lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]}))}
  if(d.destination_point&&dist(p,d.destination_point)<=Math.max(300,d.destination_point.radius_m||0))return false;return best>Math.max(500,2*(p.accuracy||0))}
 function dur(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return m+' min';return Math.floor(m/60)+' hr '+(m%60)+' min'}
-function banner(cls,txt){var b=$('banner');b.className='banner '+cls;b.textContent=txt}
-function loadMaps(){if(!KEY){$('map').textContent='Map is not available here. The details below still update.';return}
+function banner(cls,txt){var b=$('banner');b.className='banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=cls==='bad'?'Needs help':cls==='warn'?'Check on her':'Live'}
+function loadMaps(){if(!KEY){document.body.classList.add('nomap');$('map').textContent='';return}
  window.__dharaMap=function(){mapsReady=true;map=new google.maps.Map($('map'),{zoom:13,center:{lat:20.59,lng:78.96},disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});if(last)draw(last)};
- var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){$('map').textContent='Map could not load. The details below still update.'};document.head.appendChild(s)}
+ var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){document.body.classList.add('nomap');$('map').textContent=''};document.head.appendChild(s)}
 function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=false;
  if(d.route&&d.route.points){var path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});if(!line)line=new google.maps.Polyline({map:map,strokeColor:'#3A6FD8',strokeOpacity:.85,strokeWeight:5});line.setPath(path);path.forEach(function(p){b.extend(p)});any=true}
  if(d.destination_point){var p={lat:d.destination_point.lat,lng:d.destination_point.lng};if(!dest)dest=new google.maps.Marker({map:map,title:'Destination'});dest.setPosition(p);
@@ -1665,10 +1691,10 @@ function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=f
  if(d.position){var q={lat:d.position.lat,lng:d.position.lng};if(!me)me=new google.maps.Marker({map:map,zIndex:9,icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:'#C62828',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});me.setPosition(q);
   if(d.position.accuracy){if(!acc)acc=new google.maps.Circle({map:map,strokeOpacity:0,fillColor:'#C62828',fillOpacity:.12});acc.setCenter(q);acc.setRadius(Math.min(d.position.accuracy,2000))}b.extend(q);any=true;
   if(fitted&&!map.getBounds().contains(q))map.panTo(q)}
- if(any&&!fitted){map.fitBounds(b,40);fitted=true}}
+ if(any&&!fitted){map.fitBounds(b,{top:220,bottom:360,left:30,right:30});fitted=true}}
 function render(d){last=d;var name=d.name||'She';var off=offRoute(d);
- if(d.phase==='none'){$('title').textContent='Nothing to show';$('sub').textContent='This link is not active. The journey may have ended, or she may have changed who she shares with.';['map','grid','btns'].forEach(function(i){$(i).classList.add('hide')});return false}
- if(d.phase==='arrived'||d.phase==='ended'){$('title').textContent=d.phase==='arrived'?name+' has arrived safely':name+'’s journey has ended';$('sub').textContent=d.closed_at?('At '+clock(d.closed_at)):'';banner('ok',d.phase==='arrived'?'She marked herself safe. Live location is no longer shared.':'Live location is no longer shared.');['map','grid','btns'].forEach(function(i){$(i).classList.add('hide')});return false}
+ if(d.phase==='none'){$('title').textContent='Nothing to show';$('sub').textContent='This link is not active. The journey may have ended, or she may have changed who she shares with.';['map','sheet'].forEach(function(i){$(i).classList.add('hide')});$('chip').classList.add('hide');return false}
+ if(d.phase==='arrived'||d.phase==='ended'){$('title').textContent=d.phase==='arrived'?name+' has arrived safely':name+'’s journey has ended';$('sub').textContent=d.closed_at?('At '+clock(d.closed_at)):'';banner('ok',d.phase==='arrived'?'She marked herself safe. Live location is no longer shared.':'Live location is no longer shared.');$('chiptxt').textContent=d.phase==='arrived'?'Arrived':'Ended';['map','sheet'].forEach(function(i){$(i).classList.add('hide')});return false}
  $('title').textContent=name+' is on a journey';$('sub').textContent='Started '+clock(d.started_at)+(d.destination?' · to '+d.destination:'');
  $('dest').textContent=d.destination||'–';$('exp').textContent=clock(d.expected_at);
  if(d.phase==='help'){banner('bad',name+' asked for help at '+clock(d.help_at)+'. Try to call her now. If you cannot reach her, call 112.');$('call').classList.remove('hide')}
@@ -1681,7 +1707,6 @@ function render(d){last=d;var name=d.name||'She';var off=offRoute(d);
   if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
    if(d.destination_point.radius_m&&m<=d.destination_point.radius_m)$('eta').textContent='Near destination';else $('eta').textContent=dur(m*1.3/sp)+' · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')}}
  else{$('age').textContent='No location yet';$('eta').textContent=d.route&&d.route.duration_s?dur(d.route.duration_s)+' (planned)':'–'}
- if(!mapsReady&&!KEY&&!d.position)$('map').textContent='No live location yet. It appears here as soon as her phone shares it.';
  draw(d);return true}
 function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(render(d))setTimeout(tick,10000)}).catch(function(){$('age').textContent+=' · reconnecting…';setTimeout(tick,15000)})}
 loadMaps();tick();
