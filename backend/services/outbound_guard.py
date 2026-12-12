@@ -220,6 +220,14 @@ def channel_effective(channel: str) -> str:
     return DISABLED if channel_decision(channel) == DISABLED else SIMULATE
 
 
+def _email_provider():
+    try:
+        from mailer import email_provider
+        return email_provider()
+    except Exception:
+        return None
+
+
 def policy_snapshot() -> dict:
     """Health/debug snapshot — per-channel effective behaviour. No secrets."""
     return {
@@ -233,6 +241,8 @@ def policy_snapshot() -> dict:
             (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
             and (os.environ.get("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
         ),
+        # Dec 2026: which email service is set up ("gmail", "resend" or null).
+        "email_provider": _email_provider(),
         "pilot_allowlist": {
             "active": pilot_override_active(),
             "channels": list(PILOT_CHANNELS),

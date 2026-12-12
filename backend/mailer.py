@@ -107,8 +107,107 @@ def _assert_safe_email(subject: str, html: str) -> None:
                 raise ValueError(f"Anchor text {m.group(1)!r} != real link host {real!r} (G3)")
 
 
-def email_configured() -> bool:
+# ── Gmail API (Google Workspace), Dec 2026 ──────────────────────────────────
+# Callistus (12 Dec): send account mail from our own Google Workspace mailbox
+# through the Gmail API, using a Google Cloud service account with
+# domain-wide delegation (scope gmail.send only). No mailbox password.
+#   GMAIL_SERVICE_ACCOUNT_JSON  service-account key (JSON or base64 JSON)
+#   GMAIL_SENDER                mailbox it sends as, e.g. no-reply@msafesolutions.com
+#   EMAIL_FROM_NAME             display name, e.g. "DHARA"
+# When both Gmail and Resend are set, Gmail is used.
+GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+GMAIL_SENDER = (os.environ.get("GMAIL_SENDER") or "").strip()
+_gmail_creds = None
+
+
+def _gmail_key_info() -> dict | None:
+    raw = (os.environ.get("GMAIL_SERVICE_ACCOUNT_JSON") or "").strip()
+    if not raw:
+        return None
+    try:
+        import base64
+        import json
+        if not raw.startswith("{"):
+            raw = base64.b64decode(raw).decode("utf-8")
+        info = json.loads(raw)
+    except Exception:
+        logger.error("GMAIL_SERVICE_ACCOUNT_JSON is not valid JSON or base64 JSON")
+        return None
+    if info.get("type") != "service_account" or not info.get("private_key"):
+        logger.error("GMAIL_SERVICE_ACCOUNT_JSON is not a service-account key")
+        return None
+    return info
+
+
+def gmail_configured() -> bool:
+    return bool(GMAIL_SENDER and _gmail_key_info())
+
+
+def resend_configured() -> bool:
     return bool(EMAIL_KEY and EMAIL_FROM_ADDRESS and EMAIL_FROM_NAME)
+
+
+def email_provider() -> str | None:
+    if gmail_configured():
+        return "gmail"
+    if resend_configured():
+        return "resend"
+    return None
+
+
+def email_configured() -> bool:
+    return email_provider() is not None
+
+
+def _gmail_raw(*, to: str, subject: str, html: str) -> str:
+    """RFC 822 message, base64url, as the Gmail API wants it."""
+    import base64
+    from email.message import EmailMessage
+    from email.utils import formataddr
+    msg = EmailMessage()
+    name = (EMAIL_FROM_NAME or "DHARA").replace('"', "").replace("<", "").replace(">", "").strip()
+    msg["From"] = formataddr((name, GMAIL_SENDER))
+    msg["To"] = to
+    msg["Subject"] = subject
+    if EMAIL_REPLY_TO:
+        msg["Reply-To"] = EMAIL_REPLY_TO
+    msg.set_content("Please open this email in an app that shows HTML.")
+    msg.add_alternative(html, subtype="html")
+    return base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+
+
+async def _gmail_token() -> str:
+    global _gmail_creds
+    import asyncio
+    from google.oauth2 import service_account
+    from google.auth.transport.requests import Request
+    if _gmail_creds is None:
+        _gmail_creds = service_account.Credentials.from_service_account_info(
+            _gmail_key_info(), scopes=[GMAIL_SCOPE], subject=GMAIL_SENDER)
+    if not _gmail_creds.valid:
+        await asyncio.to_thread(_gmail_creds.refresh, Request())
+    return _gmail_creds.token
+
+
+async def _send_via_gmail(*, to: str, subject: str, html: str) -> str | None:
+    try:
+        token = await _gmail_token()
+        async with httpx.AsyncClient(timeout=30) as client:
+            resp = await client.post(
+                GMAIL_SEND_URL,
+                headers={"Authorization": f"Bearer {token}"},
+                json={"raw": _gmail_raw(to=to, subject=subject, html=html)},
+            )
+        resp.raise_for_status()
+        return resp.json().get("id")
+    except httpx.HTTPStatusError as e:
+        logger.error(f"Gmail send failed: {e.response.status_code} {e.response.text[:300]}")
+        raise HTTPException(502, "Could not send the email. Please try again.")
+    except Exception as e:
+        # e.g. "unauthorized_client": domain-wide delegation not set for gmail.send
+        logger.error(f"Gmail send error: {type(e).__name__}: {str(e)[:200]}")
+        raise HTTPException(502, "Could not send the email. Please try again.")
 
 
 async def send_email(*, to: str, subject: str, html: str, channel: str | None = None) -> str | None:
@@ -126,6 +225,8 @@ async def send_email(*, to: str, subject: str, html: str, channel: str | None = 
         # QA / closed-testing-not-live: the message is kept only in this DB's
         # qa_outbox (isolated QA inbox) — nothing is sent.
         return await record_simulated("email", to, {"subject": subject, "html": html})
+    if email_provider() == "gmail":
+        return await _send_via_gmail(to=to, subject=subject, html=html)
     safe_name = EMAIL_FROM_NAME.replace('"', "").replace("<", "").replace(">", "").strip()
     payload = {
         "from": f"{safe_name} <{EMAIL_FROM_ADDRESS}>",
