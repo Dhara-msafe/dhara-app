@@ -106,6 +106,8 @@ export default function VerifyEmail() {
             <SosPill112 testID="verify-sos" />
           </View>
 
+          {/* 12 Dec (Callistus): the card sits in the middle of the screen. */}
+          <View style={styles.middle}>
           <View style={styles.card}>
             <View style={styles.iconWrap}>
               <Ionicons name="mail-open-outline" size={26} color={theme.colors.brand} />
@@ -182,6 +184,7 @@ export default function VerifyEmail() {
               </>
             )}
           </View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -194,7 +197,8 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
   backText: { color: theme.colors.onBrandPrimary, fontSize: 12, fontFamily: 'InterSemiBold' },
-  card: { backgroundColor: theme.colors.surface, borderRadius: 22, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.xl, marginTop: 48, alignItems: 'center' },
+  card: { backgroundColor: theme.colors.surface, borderRadius: 22, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.xl, alignItems: 'center' },
+  middle: { flex: 1, justifyContent: 'center', paddingBottom: 44 },
   iconWrap: { width: 56, height: 56, borderRadius: 28, backgroundColor: theme.colors.surfaceSecondary, alignItems: 'center', justifyContent: 'center', marginBottom: theme.spacing.md },
   heading: { fontFamily: theme.fonts.display, fontSize: 20, color: theme.colors.onSurface, fontWeight: '700', textAlign: 'center' },
   sub: { color: theme.colors.onSurfaceSecondary, marginTop: 6, fontSize: 13, lineHeight: 19, textAlign: 'center', fontFamily: 'Inter' },
