@@ -41,8 +41,10 @@ export default function VerifyEmail() {
   }, [wait]);
 
   const goNext = () => {
-    if (next === 'onboarding') router.replace('/state?onboarding=1');
-    else router.replace(((typeof next === 'string' && next.startsWith('/')) ? next : '/(tabs)/home') as any);
+    // 12 Dec: then "A few more details" (phone, date of birth, gender).
+    const after = next === 'onboarding' ? '/state?onboarding=1'
+      : (typeof next === 'string' && next.startsWith('/')) ? next : '/(tabs)/home';
+    router.replace({ pathname: '/complete-profile', params: { next: after } } as any);
   };
 
   const submit = async (value: string) => {

@@ -43,7 +43,7 @@ const AUTO_SPEAK_KEY = 'dhara_auto_speak';
 const TTS_VOLUME_KEY = 'dhara_tts_volume';
 const TTS_VOICE_KEY  = 'dhara_tts_voice';
 
-export type User = { id: string; email: string; name: string; phone?: string; language: string; state?: string | null; state_name?: string; is_grandfathered?: boolean; is_pro?: boolean; pro_since?: string | null; pro_samples_used?: number; pro_samples_limit?: number; pro_samples_remaining?: number; drafts_used?: number; drafts_free_limit?: number; drafts_remaining?: number; daily_queries_cap?: number | null; daily_queries_left?: number | null; daily_questions_cap?: number | null; daily_questions_left?: number | null; daily_voice_cap?: number | null; daily_voice_left?: number | null; terms_accepted?: boolean; terms_version?: string; terms_accepted_at?: string; is_guest?: boolean; guest_question_count?: number; guest_question_limit?: number; guest_expires_at?: string; photo_url?: string | null; has_password?: boolean; has_firebase?: boolean; consent_purposes?: { core?: boolean; analytics?: boolean; updates?: boolean } };
+export type User = { id: string; email: string; name: string; phone?: string; gender?: string | null; dob?: string | null; language: string; state?: string | null; state_name?: string; is_grandfathered?: boolean; is_pro?: boolean; pro_since?: string | null; pro_samples_used?: number; pro_samples_limit?: number; pro_samples_remaining?: number; drafts_used?: number; drafts_free_limit?: number; drafts_remaining?: number; daily_queries_cap?: number | null; daily_queries_left?: number | null; daily_questions_cap?: number | null; daily_questions_left?: number | null; daily_voice_cap?: number | null; daily_voice_left?: number | null; terms_accepted?: boolean; terms_version?: string; terms_accepted_at?: string; is_guest?: boolean; guest_question_count?: number; guest_question_limit?: number; guest_expires_at?: string; photo_url?: string | null; has_password?: boolean; has_firebase?: boolean; consent_purposes?: { core?: boolean; analytics?: boolean; updates?: boolean } };
 export type Language = { code: string; name: string; native: string; tts: string };
 export type ModelChoice = { label: string; recommended?: boolean };
 
@@ -63,7 +63,7 @@ type AuthCtx = {
   setTtsVoiceMode: (v: TtsVoiceMode) => Promise<void>;
   setUserState: (code: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string) => Promise<void>;
+  register: (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string, extra?: { dob?: string; gender?: string }) => Promise<void>;
   /** 12 Dec: check the 6-digit email code of a new account and sign it in. */
   verifyEmailCode: (code: string) => Promise<void>;
   /** 12 Dec: email a new code. Resolves to a message for the screen. */
@@ -470,12 +470,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch { /* ignore */ }
   };
 
-  const register = async (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string) => {
+  const register = async (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string, extra: { dob?: string; gender?: string } = {}) => {
     if (!firebaseEnabled()) {
       const r = await _fetchAuth(`${API}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, name, phone, terms_accepted, terms_version }),
+        body: JSON.stringify({ email, password, name, phone, terms_accepted, terms_version, ...extra }),
       });
       if (!r.ok) throw new Error(await _extractError(r, 'Registration failed'));
       const data = await r.json();
@@ -491,7 +491,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (fb.code === 'EMAIL_EXISTS') throw new Error(NEUTRAL);
       throw new Error(fbMessage(fb.code, 'Registration failed'));
     }
-    const r = await _exchangeFirebase(fb.idToken, { name, phone, terms_accepted, terms_version });
+    const r = await _exchangeFirebase(fb.idToken, { name, phone, terms_accepted, terms_version, ...extra });
     if (r.status === 403) {
       await _throwIfCodeRequired(r, fb.idToken);
       await fbSendVerifyEmail(fb.idToken);

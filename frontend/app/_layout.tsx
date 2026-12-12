@@ -27,6 +27,7 @@ import { ComingSoonGate } from "@/src/preview/ComingSoonGate";
 import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
 import { AuthProvider, useAuth } from "@/src/auth";
+import { needsProfileCompletion, PROFILE_GUARD_SKIP } from "@/src/profileCompletion";
 import { consentVersionKey, isCurrentConsent } from "@/src/consentStorage";
 // GC DISABLED (user instruction, Jun 2026): import removed — runDeferredGuestGC
 // must NOT be called automatically. Guest evidence persists until an explicit
@@ -109,6 +110,32 @@ class RootErrorBoundary extends Component<BoundaryProps, BoundaryState> {
 }
 
 /** Redirects to /consent if the user hasn't accepted the current notice version. */
+/**
+ * 12 Dec 2026 (Callistus): a signed-in account that is missing profile
+ * details (phone, date of birth, gender; e.g. after Google sign-in) is sent
+ * to "A few more details" once it has given consent. Guests never are.
+ */
+function ProfileGuard() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const segments = useSegments();
+
+  useEffect(() => {
+    if (loading || !user?.id || !segments.length) return;
+    if (PROFILE_GUARD_SKIP.has(String(segments[0]))) return;
+    if (!needsProfileCompletion(user)) return;
+    let active = true;
+    void (async () => {
+      const stored = await AsyncStorage.getItem(consentVersionKey(user.id)).catch(() => null);
+      if (!active || !isCurrentConsent(stored, user.terms_version)) return; // consent comes first
+      router.replace('/complete-profile');
+    })();
+    return () => { active = false; };
+  }, [loading, user, segments, router]);
+
+  return null;
+}
+
 function ConsentGuard() {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -433,7 +460,7 @@ export default function RootLayout() {
   // away before finishing a compliance step, but the same is true of
   // sign-in/sign-up and the account-deletion flows. These screens get the
   // plain, full-bleed layout even on a wide browser.
-  const STANDALONE_ROUTES = ['/consent', '/permissions-setup', '/login', '/signup', '/verify-email', '/forgot-password', '/delete-account'];
+  const STANDALONE_ROUTES = ['/consent', '/permissions-setup', '/login', '/signup', '/verify-email', '/complete-profile', '/forgot-password', '/delete-account'];
   const isStandaloneScreen = STANDALONE_ROUTES.some(
     (r) => pathname === r || pathname?.startsWith(`${r}/`),
   );
@@ -507,6 +534,7 @@ export default function RootLayout() {
               <AnalyticsIdentitySync />
               <AnalyticsScreenTracker />
               <ConsentGuard />
+              <ProfileGuard />
               <ShakeGuard />
               <PrivacyCoverGate />
               <ScreenCaptureLock />
