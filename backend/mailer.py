@@ -292,11 +292,14 @@ def password_reset_otp_email(*, name: str, code: str, minutes: int) -> tuple[str
 
 def signup_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
     """Returns (subject, html) for the new-account email code. Fixed template."""
-    subject = f"{code} is your DHARA code"
+    # 12 Dec (Callistus): mail comes from a calviltech.com mailbox, so the
+    # subject must say plainly what it is and which app it is for.
+    subject = f"DHARA account verification code: {code}"
     inner = (
         '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
-        "welcome to DHARA. Enter this code in the app to confirm your email address.</td></tr>"
+        "welcome to DHARA. Enter this code in the DHARA app to confirm your email address "
+        "and finish creating your account.</td></tr>"
         '<tr><td align="center" style="padding:24px 0">'
         '<div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#12203A;'
         'background:#F3EFE7;border-radius:10px;padding:16px 8px">'
@@ -304,6 +307,9 @@ def signup_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
         f'<tr><td style="font-size:14px;line-height:21px;color:#4A5568">This code expires in '
         f"{minutes} minutes and can be used once. If you did not create a DHARA account, "
         "ignore this email.</td></tr>"
+        '<tr><td style="font-size:12px;line-height:18px;color:#8A93A6;padding-top:12px">'
+        "DHARA is an MSafe product by Calviltech Digital Solutions, so this email comes "
+        "from a calviltech.com address.</td></tr>"
     )
     return subject, _shell(inner)
 
