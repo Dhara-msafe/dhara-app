@@ -1639,8 +1639,9 @@ a.btn{flex:1;text-align:center;padding:12px;border-radius:999px;text-decoration:
  <div class="cell"><div class="k">Estimated arrival</div><div class="v" id="eta">–</div></div>
  <div class="cell"><div class="k">Last update</div><div class="v" id="age">–</div></div>
 </div>
-<div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Open in Google Maps</a>
+<div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Directions to her now</a>
 <a class="btn call hide" id="call" href="tel:112">Call 112</a></div>
+<p class="foot hide" id="gmnote">“Directions to her now” opens Google Maps with directions to where she is at this moment. Google Maps does not follow her as she moves: come back to this page for her live position.</p>
 <p class="foot">Dhara · MSafe Solutions. You see this because she chose you as a trusted contact and allowed you to see her location. It works only while her journey is open and updates by itself. Please do not forward this link.</p>
 <script>
 var KEY=__MAPS_KEY__;var TOKEN=location.pathname.split('/').filter(Boolean).pop();
@@ -1651,9 +1652,9 @@ function ago(s){if(s==null)return'–';if(s<60)return'just now';if(s<3600)return
 function dist(a,b){var R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r;var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)*Math.sin(dn/2);return 2*R*Math.asin(Math.sqrt(x))}
 function dur(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return m+' min';return Math.floor(m/60)+' hr '+(m%60)+' min'}
 function banner(cls,txt){var b=$('banner');b.className='banner '+cls;b.textContent=txt}
-function loadMaps(){if(!KEY){$('map').textContent='Map is not available here. Use “Open in Google Maps” below.';return}
+function loadMaps(){if(!KEY){$('map').textContent='Map is not available here. Use “Directions to her now” below.';return}
  window.__dharaMap=function(){mapsReady=true;map=new google.maps.Map($('map'),{zoom:13,center:{lat:20.59,lng:78.96},disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});if(last)draw(last)};
- var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){$('map').textContent='Map could not load. Use “Open in Google Maps” below.'};document.head.appendChild(s)}
+ var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){$('map').textContent='Map could not load. Use “Directions to her now” below.'};document.head.appendChild(s)}
 function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=false;
  if(d.route&&d.route.points){var path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});if(!line)line=new google.maps.Polyline({map:map,strokeColor:'#3A6FD8',strokeOpacity:.85,strokeWeight:5});line.setPath(path);path.forEach(function(p){b.extend(p)});any=true}
  if(d.destination_point){var p={lat:d.destination_point.lat,lng:d.destination_point.lng};if(!dest)dest=new google.maps.Marker({map:map,title:'Destination'});dest.setPosition(p);
@@ -1670,7 +1671,7 @@ function render(d){last=d;var name=d.name||'She';
  if(d.phase==='help'){banner('bad',name+' asked for help at '+clock(d.help_at)+'. Try to call her now. If you cannot reach her, call 112.');$('call').classList.remove('hide')}
  else if(d.phase==='missed'){banner('warn',name+' has not checked in by '+clock(d.expected_at)+'. Please try to contact her. If you cannot reach her and are worried, call 112.');$('call').classList.remove('hide')}
  else{banner('ok','On the way. This page updates by itself.');$('call').classList.add('hide')}
- if(d.position){$('age').textContent=ago(d.position.age_seconds);var g=$('gmaps');g.href='https://www.google.com/maps/search/?api=1&query='+d.position.lat+','+d.position.lng;g.classList.remove('hide');
+ if(d.position){$('age').textContent=ago(d.position.age_seconds);var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;g.classList.remove('hide');$('gmnote').classList.remove('hide');
   if(d.position.age_seconds>300)$('age').textContent+=' (no new signal)';
   if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
    if(d.destination_point.radius_m&&m<=d.destination_point.radius_m)$('eta').textContent='Near destination';else $('eta').textContent=dur(m*1.3/sp)+' · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')}}
