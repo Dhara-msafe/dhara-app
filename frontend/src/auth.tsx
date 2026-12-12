@@ -63,7 +63,7 @@ type AuthCtx = {
   setTtsVoiceMode: (v: TtsVoiceMode) => Promise<void>;
   setUserState: (code: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string) => Promise<void>;
+  register: (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string, extra?: { dob?: string; gender?: string }) => Promise<void>;
   /** 12 Dec: check the 6-digit email code of a new account and sign it in. */
   verifyEmailCode: (code: string) => Promise<void>;
   /** 12 Dec: email a new code. Resolves to a message for the screen. */
@@ -470,12 +470,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch { /* ignore */ }
   };
 
-  const register = async (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string) => {
+  const register = async (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string, extra: { dob?: string; gender?: string } = {}) => {
     if (!firebaseEnabled()) {
       const r = await _fetchAuth(`${API}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, name, phone, terms_accepted, terms_version }),
+        body: JSON.stringify({ email, password, name, phone, terms_accepted, terms_version, ...extra }),
       });
       if (!r.ok) throw new Error(await _extractError(r, 'Registration failed'));
       const data = await r.json();
@@ -491,7 +491,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (fb.code === 'EMAIL_EXISTS') throw new Error(NEUTRAL);
       throw new Error(fbMessage(fb.code, 'Registration failed'));
     }
-    const r = await _exchangeFirebase(fb.idToken, { name, phone, terms_accepted, terms_version });
+    const r = await _exchangeFirebase(fb.idToken, { name, phone, terms_accepted, terms_version, ...extra });
     if (r.status === 403) {
       await _throwIfCodeRequired(r, fb.idToken);
       await fbSendVerifyEmail(fb.idToken);
