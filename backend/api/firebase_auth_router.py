@@ -34,6 +34,7 @@ from corpus_db import STATE_CODE_TO_JURISDICTION
 from legal import TERMS_VERSION
 from services.invite_linker import link_pending_invites
 from services import email_code
+from services.profile_fields import clean_dob, clean_gender
 
 logger = logging.getLogger("dhara.firebase_auth")
 router = APIRouter()
@@ -51,6 +52,8 @@ class FirebaseSignInIn(BaseModel):
     # Only used when this call creates the DHARA account (first sign-in).
     name: Optional[str] = Field(default=None, max_length=120)
     phone: Optional[str] = Field(default=None, max_length=20)
+    gender: Optional[str] = None   # 12 Dec 2026: asked on the Create account form
+    dob: Optional[str] = None      # YYYY-MM-DD, must be 18+
     state: Optional[str] = None
     terms_accepted: bool = False
     terms_version: str = TERMS_VERSION
@@ -218,6 +221,8 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
     # decision == "create"
     if not body.terms_accepted:
         raise HTTPException(400, "You must accept the Terms & Conditions to register")
+    gender = clean_gender(body.gender)
+    dob = clean_dob(body.dob)
     name = (body.name or claims.get("name") or email.split("@")[0]).strip() or "User"
     uid = str(uuid.uuid4())
     doc = {
@@ -239,6 +244,10 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
         "firebase_linked_at": now,
         "created_at": now,
     }
+    if gender:
+        doc["gender"] = gender
+    if dob:
+        doc["dob"] = dob
     # Dec 2026: a new email + password account must confirm its email with a
     # 6-digit code before it gets a session (see services/email_code.py).
     code_step = claims.get("email_verified") is not True and email_code.code_check_enabled()

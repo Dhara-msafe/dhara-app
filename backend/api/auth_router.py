@@ -34,12 +34,19 @@ router = APIRouter()
 
 # ── Pydantic models ───────────────────────────────────────────────────────────
 
+from services.profile_fields import clean_dob, clean_gender
+
+
 class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(max_length=128)
     name: str = Field(min_length=1)
     phone: str = Field(min_length=6, max_length=20)
     state: Optional[str] = None
+    # 12 Dec 2026: the Create account form also asks these (optional for
+    # older app builds; the "complete your profile" step asks if missing).
+    gender: Optional[str] = None
+    dob: Optional[str] = None      # YYYY-MM-DD, must be 18+
     terms_accepted: bool
     terms_version: str = TERMS_VERSION
 
@@ -115,6 +122,8 @@ async def register(body: RegisterIn):
         raise HTTPException(400, "You must accept the Terms & Conditions to register")
     if _password_problem(body.password):
         raise HTTPException(422, PASSWORD_RULE_MSG)
+    gender = clean_gender(body.gender)
+    dob = clean_dob(body.dob)
     existing = await db.users.find_one({"email": body.email.lower()})
     if existing:
         # B-28 — do not reveal, from the sign-up form alone, whether a given
@@ -143,6 +152,10 @@ async def register(body: RegisterIn):
         "terms_accepted_at": now,
         "created_at": now,
     }
+    if gender:
+        doc["gender"] = gender
+    if dob:
+        doc["dob"] = dob
     try:
         await db.users.insert_one(doc)
     except DuplicateKeyError:
