@@ -44,6 +44,26 @@ Hi {{1}}, {{2}} has started a Head Out journey to {{3}} and expects to arrive by
 Samples: `Anita`, `Priya`, `Office`, `6:30 PM on 10 December`
 (An earlier version with a free-text `{{5}}` was flagged by Meta as marketing.)
 
+### 2c. `dhara_journey_live_v2` (12 Dec 2026, sent first; same variables and button as 2b)
+Utility, English (`en`). Body, on separate lines:
+```
+Hi {{1}},
+
+*{{2}} has started a journey* and added you as a trusted contact.
+
+📍 *Going to:* {{3}}
+🕒 *Expected to arrive by:* {{4}}
+
+👉 Tap *View live journey* below to follow the trip on a map: the planned route, where they are now, and how long until they arrive. The page updates by itself.
+
+If they do not check in on time, or ask for help, you will get another message.
+
+The link works only while the journey is open. Please do not forward it.
+
+— DHARA safety alerts
+```
+Button: same as 2b (Visit website, dynamic, "View live journey", same URL).
+
 ### 3. `dhara_missed_checkin`
 ```
 Hi {{1}}, {{2}} has not checked in on their DHARA Head Out journey. They expected to arrive by {{3}}. Please try to contact them now. {{4}} You are receiving this because you are their trusted contact on DHARA.

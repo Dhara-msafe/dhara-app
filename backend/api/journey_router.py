@@ -349,16 +349,19 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
             params = [hi, owner_name, rec.get("destination") or "their destination",
                       _local_clock(rec.get("expected_checkin_at"))]
             if live_token:
-                res = await wa.send_template(
-                    to_phone=number, template="dhara_journey_live", params=params,
-                    link_id=link.get("id"), alert_type=type_, button_params=[live_token],
-                )
-                if res.get("status") in ("sent", "simulated"):
-                    return True
-                # The button template may not be approved yet: the plain one
-                # still tells them she is on her way.
-                logger.info("[journey] live template not sent (%s); using plain one",
-                            res.get("error_code") or res.get("reason"))
+                for live_template in wa.JOURNEY_LIVE_TEMPLATES:
+                    res = await wa.send_template(
+                        to_phone=number, template=live_template, params=params,
+                        link_id=link.get("id"), alert_type=type_, button_params=[live_token],
+                    )
+                    if res.get("status") in ("sent", "simulated"):
+                        return True
+                    if res.get("status") == "skipped":
+                        return False
+                    # Not approved yet (or refused): try the next wording,
+                    # and in the end the plain one still says she is on her way.
+                    logger.info("[journey] %s not sent (%s); trying the next one", live_template,
+                                res.get("error_code") or res.get("reason"))
             template = "dhara_journey_started"
         elif type_ == "missed_checkin":
             template = wa.ALERT_TEMPLATES[type_]

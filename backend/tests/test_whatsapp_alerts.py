@@ -275,7 +275,7 @@ async def test_started_goes_once_to_agreed_no_app_people(env):
     first = FakeMeta.calls[0]["json"]["template"]
     # Dec 2026: with location allowed, the journey-started message carries a
     # "View live journey" button whose URL ends in a per-person token.
-    assert first["name"] == "dhara_journey_live"
+    assert first["name"] == "dhara_journey_live_v2"
     texts = [p["text"] for p in first["components"][0]["parameters"]]
     assert texts[0] == "there" and texts[1] == "Priya" and texts[2] == "Office"
     assert len(texts) == 4
@@ -492,7 +492,7 @@ async def test_falls_back_to_plain_template_if_live_one_is_refused(env, monkeypa
     orig = FakeMeta.post
 
     async def post(self, url, headers=None, json=None):
-        FakeMeta.status = 400 if json["template"]["name"] == "dhara_journey_live" else 200
+        FakeMeta.status = 400 if json["template"]["name"].startswith("dhara_journey_live") else 200
         return await orig(self, url, headers=headers, json=json)
     monkeypatch.setattr(FakeMeta, "post", post)
     await _started_with_journey(db, rec, jr)
@@ -508,3 +508,18 @@ async def test_missed_checkin_link_is_the_live_page(env):
     call = next(c for c in FakeMeta.calls if c["json"]["to"] == "919876543210")
     details = call["json"]["template"]["components"][0]["parameters"][3]["text"]
     assert "https://dhara.example/api/guardian/live/" in details
+
+
+@pytest.mark.asyncio
+async def test_v2_not_approved_falls_back_to_first_live_template(env, monkeypatch):
+    db, rec, links, pushes, jr, _ = env
+    orig = FakeMeta.post
+
+    async def post(self, url, headers=None, json=None):
+        FakeMeta.status = 400 if json["template"]["name"] == "dhara_journey_live_v2" else 200
+        return await orig(self, url, headers=headers, json=json)
+    monkeypatch.setattr(FakeMeta, "post", post)
+    await _started_with_journey(db, rec, jr)
+    ok = [c["json"]["template"]["name"] for c in FakeMeta.calls
+          if c["json"]["to"] == "919876543210"]
+    assert ok == ["dhara_journey_live_v2", "dhara_journey_live"]

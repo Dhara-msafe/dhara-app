@@ -61,13 +61,22 @@ TEMPLATES: dict[str, int] = {
     # URL is fixed in WhatsApp Manager as <PUBLIC_BASE_URL>/api/guardian/live/{{1}}
     # and we fill in only the per-person, per-journey token at the end.
     "dhara_journey_live": 4,       # contact, owner, destination, expected time
+    # 12 Dec 2026: same 4 variables, laid out on separate lines with bold
+    # labels (Callistus: "spread out and in detail"). Sent first; falls back
+    # to dhara_journey_live while it is not approved.
+    "dhara_journey_live_v2": 4,
 }
 
 # Templates that end with one URL button whose address takes a variable
 # suffix. Value = number of button variables (always 1 here).
 URL_BUTTON_TEMPLATES: dict[str, int] = {
     "dhara_journey_live": 1,
+    "dhara_journey_live_v2": 1,
 }
+
+# Journey started with the live link: newest wording first. A template Meta
+# has not approved (yet) fails fast, and the next one is tried.
+JOURNEY_LIVE_TEMPLATES: tuple[str, ...] = ("dhara_journey_live_v2", "dhara_journey_live")
 
 
 def greeting_name(link: dict | None) -> str:
