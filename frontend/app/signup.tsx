@@ -10,6 +10,7 @@ import { SosPill112 } from '@/src/ui/kit';
 import { passwordMeetsRule, PASSWORD_RULE_MSG } from '@/src/passwordRule';
 import { PasswordLabelWithRules } from '@/src/components/PasswordLabelWithRules';
 import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
+import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, ageOn } from '@/src/profileCompletion';
 
 export default function Signup() {
   useLightStatusBar(); // redesign v3: white status-bar icons over the dark header
@@ -18,6 +19,8 @@ export default function Signup() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [dob, setDob] = useState('');
+  const [gender, setGender] = useState<Gender | null>(null);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -43,12 +46,17 @@ export default function Signup() {
     if (!name.trim()) { setError('Please enter your name'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter a valid email address'); return; }
     if (!phone.trim() || phone.replace(/\D/g, '').length < 6) { setError('Please enter a valid phone number'); return; }
+    // 12 Dec (Callistus): date of birth + gender asked here too.
+    const dobIso = dobToIso(dob);
+    if (!dobIso) { setError('Please enter your date of birth as DD/MM/YYYY'); return; }
+    if (ageOn(dobIso) < 18) { setError('You must be 18 or older to use DHARA.'); return; }
+    if (!gender) { setError('Please choose your gender'); return; }
     if (!passwordMeetsRule(password)) { setError(PASSWORD_RULE_MSG); return; }
     if (!terms) { setError('You must accept the Terms & Conditions to continue'); return; }
     submitting.current = true;
     setLoading(true);
     try {
-      await register(email.trim(), password, name.trim(), phone.trim(), true, termsVersion);
+      await register(email.trim(), password, name.trim(), phone.trim(), true, termsVersion, { dob: dobIso, gender });
       router.replace('/state?onboarding=1');
     } catch (e: any) {
       // 12 Dec: new accounts confirm their email with a 6-digit code first.
@@ -97,6 +105,37 @@ export default function Signup() {
 
             <Text style={styles.label}>Phone number</Text>
             <TextInput testID="signup-phone-input" style={styles.input} value={phone} onChangeText={setPhone} placeholder="+91 98xxxxxxxx" placeholderTextColor={theme.colors.onSurfaceTertiary} keyboardType="phone-pad" />
+
+            <Text style={styles.label}>Date of birth</Text>
+            <TextInput
+              testID="signup-dob-input"
+              style={styles.input}
+              value={dob}
+              onChangeText={(t) => setDob(formatDobInput(t))}
+              placeholder="DD/MM/YYYY"
+              placeholderTextColor={theme.colors.onSurfaceTertiary}
+              keyboardType="number-pad"
+              maxLength={10}
+            />
+
+            <Text style={styles.label}>Gender</Text>
+            <View style={styles.chips}>
+              {GENDER_OPTIONS.map((o) => {
+                const on = gender === o.value;
+                return (
+                  <Pressable
+                    key={o.value}
+                    testID={`signup-gender-${o.value}`}
+                    style={[styles.chip, on && styles.chipOn]}
+                    onPress={() => setGender(o.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                  >
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{o.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
             <PasswordLabelWithRules label="Password" password={password} labelStyle={styles.label} />
             <View style={styles.pwWrap}>
@@ -183,6 +222,11 @@ const styles = StyleSheet.create({
   sub: { color: theme.colors.onSurfaceSecondary, marginTop: 2, fontSize: 12 },
   label: { color: theme.colors.onSurfaceSecondary, marginTop: theme.spacing.md, marginBottom: 6, fontSize: 12, fontFamily: 'InterSemiBold'},
   input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface, backgroundColor: theme.colors.paper },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.paper },
+  chipOn: { backgroundColor: theme.colors.brand, borderColor: theme.colors.brand },
+  chipText: { fontSize: 12.5, color: theme.colors.onSurface, fontFamily: 'Inter' },
+  chipTextOn: { color: theme.colors.onBrandPrimary, fontFamily: 'InterSemiBold' },
   // overflow + minWidth 0 (below) keep the eye button inside the box on small phones.
   pwWrap: { flexDirection: 'row', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, backgroundColor: theme.colors.paper },
   pwInput: { flex: 1, minWidth: 0, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface },
