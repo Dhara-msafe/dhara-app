@@ -1638,7 +1638,7 @@ h1{font-size:20px;line-height:25px;margin:0 0 2px;font-weight:800;letter-spacing
 .sheet{padding:12px;max-height:58vh;overflow:auto}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .cell{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);border-radius:16px;padding:8px 11px}
-.k{font-size:10.5px;color:#56627A;text-transform:uppercase;letter-spacing:.06em;font-weight:600}.v{font-size:15.5px;font-weight:800;margin-top:2px;line-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k{font-size:10.5px;color:#56627A;text-transform:uppercase;letter-spacing:.06em;font-weight:600}.v{font-size:15.5px;font-weight:800;margin-top:2px;line-height:19px}
 .btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 a.btn{flex:1;min-width:130px;text-align:center;padding:13px 10px;border-radius:16px;text-decoration:none;font-weight:800;font-size:15px;line-height:19px}
 .call{background:linear-gradient(180deg,#E53935,#C62828);color:#fff;box-shadow:0 8px 20px rgba(198,40,40,.35),inset 0 1px 0 rgba(255,255,255,.35)}
@@ -1703,7 +1703,7 @@ function render(d){last=d;var name=d.name||'She';var off=offRoute(d);
  else{banner('ok','On the way. This page updates by itself.');$('call').classList.add('hide')}
  var danger=(d.phase==='help'||d.phase==='missed'||off);
  if(d.position){$('age').textContent=ago(d.position.age_seconds);var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;g.classList.toggle('hide',!danger);$('gmnote').classList.toggle('hide',!danger);
-  if(d.position.age_seconds>300)$('age').textContent+=' (no new signal)';
+  if(d.position.age_seconds>300)$('age').textContent+=' · no new signal';
   if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
    if(d.destination_point.radius_m&&m<=d.destination_point.radius_m)$('eta').textContent='Near destination';else $('eta').textContent=dur(m*1.3/sp)+' · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')}}
  else{$('age').textContent='No location yet';$('eta').textContent=d.route&&d.route.duration_s?dur(d.route.duration_s)+' (planned)':'–'}
