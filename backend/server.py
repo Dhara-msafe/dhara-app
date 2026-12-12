@@ -314,6 +314,7 @@ from api.profile_router  import router as profile_router         # P1 — profil
 from api.trusted_circle_router import router as trusted_circle_router  # P3 — recipient invitations
 from api.age_verification_router import router as age_verification_router  # age-verification stub
 from api.debug_log_router import router as debug_log_router      # Debug log dashboard
+from api.admin_dashboard_router import router as admin_dashboard_router  # Admin dashboard (12 Dec 2026)
 from api.alerts_router   import router as alerts_router           # P3/P4 — safety alerts inbox
 from api.upi_billing_router import router as upi_billing_router   # UPI payment page (outside the app)
 from api.advocate_notetaker_router import router as notetaker_router  # Consultation Notetaker (Phase 1)
@@ -336,6 +337,7 @@ api.include_router(profile_router)
 api.include_router(trusted_circle_router)
 api.include_router(age_verification_router)
 api.include_router(debug_log_router)
+api.include_router(admin_dashboard_router)
 api.include_router(alerts_router)
 api.include_router(whatsapp_webhook_router)   # Dec 2026: WhatsApp delivery reports
 api.include_router(upi_billing_router)
@@ -1954,6 +1956,14 @@ async def _startup():
         logger.info("[startup] debug_logs TTL index ensured (7-day retention)")
     except Exception as e:
         logger.warning(f"[startup] debug_logs TTL index warning: {e}")
+
+    # Admin dashboard (12 Dec 2026): email_log keeps 30 days of masked send
+    # records; admin_audit keeps 180 days of testing-tool actions.
+    try:
+        await db.email_log.create_index([("at", 1)], name="email_log_ttl", expireAfterSeconds=30 * 24 * 3600)
+        await db.admin_audit.create_index([("at", 1)], name="admin_audit_ttl", expireAfterSeconds=180 * 24 * 3600)
+    except Exception as e:
+        logger.warning(f"[startup] admin dashboard TTL index warning: {e}")
 
     # Advocate Consultation Notetaker — idempotency + dedup indexes (QA batch N1).
     # All created with background-safe options; failures are logged, not fatal.

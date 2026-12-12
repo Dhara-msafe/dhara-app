@@ -46,7 +46,7 @@ _LOG_ENABLED = os.environ.get("DEBUG_LOG_ENABLED", "").lower() in ("1", "true", 
 _LOG_BODIES  = os.environ.get("DEBUG_LOG_BODIES",  "").lower() in ("1", "true", "yes")
 
 # Skip logging for the debug-dashboard routes (avoid circular log spam)
-_SKIP_PREFIXES = ("/api/admin/logs",)
+_SKIP_PREFIXES = ("/api/admin/logs", "/api/admin/dash")
 
 # Skip capturing body for binary content types
 _BINARY_TYPES = (

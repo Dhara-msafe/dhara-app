@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>DHARA admin</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#191919;--ink2:#5f6368;--line:#e5e7eb;--s1:#257de0;--good:#0a7d22;--warn:#9a5c00;--bad:#c62828;--top:#0f2a4a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;-webkit-text-size-adjust:100%}
+button{font:inherit;cursor:pointer}
+input,select{font:inherit}
+.hidden{display:none!important}
+/* sign in */
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--top)}
+.login form{background:#fff;border-radius:16px;padding:28px;width:100%;max-width:380px;display:grid;gap:12px}
+.login h1{font-size:20px}.login p{color:var(--ink2);font-size:13px;line-height:1.5}
+.login input{border:1px solid #cfd4da;border-radius:10px;padding:12px;font-size:16px;width:100%}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;font-weight:600}
+.btn.primary{background:var(--s1);border-color:var(--s1);color:#fff}
+.btn.danger{background:#fff;border-color:#f3b4b4;color:var(--bad)}
+.btn.danger.solid{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+.err{color:var(--bad);font-size:13px;min-height:18px}
+/* header */
+.top{background:var(--top);color:#fff;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top b{font-size:16px}.top .sub{opacity:.75;font-size:12px}.sp{flex:1}
+.pill{background:rgba(255,255,255,.14);padding:5px 10px;border-radius:99px;font-size:12px;border:0;color:#fff}
+.banner{font-size:12.5px;padding:7px 16px;text-align:center}
+.banner.tools{background:#fde4e4;color:#8a1c1c}
+.banner.info{background:#fff4d6;color:#6b4a00}
+.tabs{display:flex;gap:2px;padding:0 10px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;z-index:5}
+.tab{padding:12px 12px;color:var(--ink2);border:0;background:none;border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
+.tab.on{color:var(--s1);border-color:var(--s1)}
+.wrap{padding:14px;max-width:1240px;margin:auto;display:grid;gap:14px;padding-bottom:max(30px,env(safe-area-inset-bottom))}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tile .l{color:var(--ink2);font-size:12px}.tile .n{font-size:26px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}.tile .d{font-size:12px;color:var(--ink2);margin-top:2px;line-height:1.4}
+.tile .n.bad{color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.card h3{font-size:14px;margin-bottom:10px}.hint{color:var(--ink2);font-size:12px;font-weight:400}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.two{grid-template-columns:1fr}}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--ink2);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.03em;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid #f0f1f3;white-space:nowrap;vertical-align:top}
+td.wrapcell{white-space:normal;min-width:200px}
+tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fd}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.muted{color:var(--ink2)}
+.b{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap}
+.ok{background:#e3f4e6;color:var(--good)}.w{background:#fff1d6;color:var(--warn)}.er{background:#fde4e4;color:var(--bad)}.gr{background:#eef0f3;color:#444}.bl{background:#e3eefb;color:#174f93}
+/* bar chart */
+.chart{position:relative}
+.bars{display:flex;align-items:flex-end;gap:2px;height:130px;border-bottom:1px solid #c9cdd2}
+.bars .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
+.bars .col:hover{background:#f1f4f9}
+.bars .v{background:var(--s1);border-radius:4px 4px 0 0;min-height:0}
+.bars .e{background:var(--bad);border-radius:0;margin-top:2px}
+.axis{display:flex;justify-content:space-between;color:var(--ink2);font-size:11px;margin-top:5px}
+.tip{position:absolute;pointer-events:none;background:#191919;color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;white-space:nowrap;z-index:3;transform:translate(-50%,-110%)}
+.legend{font-size:12px;color:var(--ink2);margin-top:8px;display:flex;gap:14px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.toolbar input,.toolbar select{border:1px solid #cfd4da;border-radius:9px;padding:8px 10px;font-size:14px;background:#fff}
+.toolbar input{min-width:240px;flex:1;max-width:380px}
+.empty{color:var(--ink2);font-size:13px;padding:14px 4px}
+pre.detail{white-space:pre-wrap;word-break:break-word;font-size:11.5px;background:#f6f7f9;border-radius:8px;padding:10px;margin-top:6px;max-height:260px;overflow:auto}
+/* account sheet */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+@media(min-width:700px){.sheet-bg{align-items:center}}
+.sheet{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:18px;padding-bottom:max(18px,env(safe-area-inset-bottom));max-height:90vh;overflow:auto}
+@media(min-width:700px){.sheet{border-radius:16px}}
+.sheet h2{font-size:17px;margin-bottom:4px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;margin:12px 0}
+.kv span:nth-child(odd){color:var(--ink2)}
+.acts{display:grid;gap:8px;margin-top:8px}
+.acts .btn{text-align:left}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#191919;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:30;max-width:90vw}
+</style>
+</head>
+<body>
+
+<div id="login" class="login">
+  <form id="loginForm" autocomplete="off">
+    <h1>DHARA admin</h1>
+    <p>Enter the admin key for this server. It is the ADMIN_KEY value set on Railway. It stays in this browser tab only and is cleared when you close the tab or sign out.</p>
+    <input id="keyInput" type="password" placeholder="Admin key" autocomplete="current-password" required>
+    <div class="err" id="loginErr"></div>
+    <button class="btn primary" type="submit">Open dashboard</button>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <div class="top">
+    <b>DHARA admin</b><span class="sub" id="envLabel"></span>
+    <span class="sp"></span>
+    <span class="pill" id="updated">Loading…</span>
+    <button class="pill" id="refreshBtn" type="button">Refresh</button>
+    <button class="pill" id="signOut" type="button">Sign out</button>
+  </div>
+  <div class="banner tools hidden" id="toolsBanner">Testing tools are ON: accounts can be deleted from this page. Switch them off before the app goes live (set ADMIN_TEST_TOOLS=false on Railway).</div>
+  <div class="banner info hidden" id="logBanner">API call recording is OFF on this server, so API calls and failed calls stay empty. Set DEBUG_LOG_ENABLED=true on Railway to turn it on (records delete themselves after 7 days).</div>
+  <nav class="tabs" id="tabs">
+    <button class="tab on" data-tab="overview" type="button">Overview</button>
+    <button class="tab" data-tab="accounts" type="button">Accounts</button>
+    <button class="tab" data-tab="api" type="button">API calls</button>
+    <button class="tab" data-tab="errors" type="button">Errors</button>
+    <button class="tab" data-tab="headout" type="button">Head Out</button>
+    <button class="tab" data-tab="messages" type="button">Messages sent</button>
+    <button class="tab" data-tab="audit" type="button">Admin actions</button>
+  </nav>
+  <main class="wrap" id="view"></main>
+</div>
+
+<script>
+(function(){
+"use strict";
+const KEY_STORE = "dhara.adminKey";
+let key = sessionStorage.getItem(KEY_STORE) || "";
+let info = null;
+let tab = "overview";
+let timer = null;
+let accountsQuery = {q: "", show: "all"};
+const IST = "Asia/Kolkata";
+
+// ── helpers ──
+function el(tag, attrs, ...kids){
+  const n = document.createElement(tag);
+  if (attrs) for (const [k,v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) n.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return n;
+}
+const fmtN = n => (n == null ? "–" : Number(n).toLocaleString("en-IN"));
+function fmtT(iso, withDay){
+  if (!iso) return "–";
+  const d = new Date(iso); if (isNaN(d)) return "–";
+  const now = new Date();
+  const sameDay = d.toLocaleDateString("en-IN",{timeZone:IST}) === now.toLocaleDateString("en-IN",{timeZone:IST});
+  const t = d.toLocaleTimeString("en-IN",{timeZone:IST,hour:"numeric",minute:"2-digit"});
+  if (sameDay && !withDay) return t;
+  return d.toLocaleDateString("en-IN",{timeZone:IST,day:"numeric",month:"short"}) + ", " + t;
+}
+function badge(text, kind){ return el("span",{class:"b "+(kind||"gr"),text}); }
+function statusBadge(code){
+  const c = Number(code)||0;
+  return badge(String(c||"?"), c>=500?"er":c>=400?"w":c>=200?"ok":"gr");
+}
+function toast(msg){
+  const t = el("div",{class:"toast",text:msg}); document.body.append(t);
+  setTimeout(()=>t.remove(), 3500);
+}
+function table(headers, rows, opts){
+  opts = opts||{};
+  if (!rows.length) return el("div",{class:"empty",text:opts.empty||"Nothing yet."});
+  return el("div",{class:"tw"}, el("table",null,
+    el("thead",null, el("tr",null, headers.map(h=>el("th",{text:h})))),
+    el("tbody",null, rows)));
+}
+function tile(label, value, detail, bad){
+  return el("div",{class:"tile"}, el("div",{class:"l",text:label}),
+    el("div",{class:"n"+(bad?" bad":""),text:value}), el("div",{class:"d",text:detail||""}));
+}
+function card(title, hint, ...body){
+  return el("section",{class:"card"}, el("h3",null,title, hint?el("span",{class:"hint",text:" · "+hint}):null), ...body);
+}
+
+async function api(path, opts){
+  opts = opts||{};
+  const r = await fetch("/api/admin/dash/"+path, {
+    method: opts.method||"GET",
+    headers: Object.assign({"X-Admin-Key": key}, opts.body?{"Content-Type":"application/json"}:{}),
+    body: opts.body?JSON.stringify(opts.body):undefined,
+    cache: "no-store",
+  });
+  let data = null; try { data = await r.json(); } catch(e) {}
+  if (r.status === 401) { signOut("That key didn't work. Enter it again."); throw new Error("401"); }
+  if (!r.ok) throw new Error((data && (typeof data.detail==="string"?data.detail:JSON.stringify(data.detail))) || ("HTTP "+r.status));
+  return data;
+}
+
+// ── sign in / out ──
+function signOut(msg){
+  key = ""; sessionStorage.removeItem(KEY_STORE);
+  clearInterval(timer);
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("login").classList.remove("hidden");
+  document.getElementById("loginErr").textContent = msg||"";
+  document.getElementById("keyInput").value = "";
+}
+document.getElementById("signOut").onclick = ()=>signOut("");
+document.getElementById("refreshBtn").onclick = ()=>render();
+document.getElementById("loginForm").onsubmit = async (e)=>{
+  e.preventDefault();
+  key = document.getElementById("keyInput").value.trim();
+  document.getElementById("loginErr").textContent = "";
+  try { await start(); } catch(err){ if (String(err.message)!=="401") document.getElementById("loginErr").textContent = err.message; }
+};
+
+async function start(){
+  info = await api("check");
+  sessionStorage.setItem(KEY_STORE, key);
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("envLabel").textContent = (info.deployment_env||"server") + " · " + location.host;
+  document.getElementById("toolsBanner").classList.toggle("hidden", !info.test_tools);
+  document.getElementById("logBanner").classList.toggle("hidden", !!info.api_logging);
+  render();
+  clearInterval(timer);
+  timer = setInterval(()=>{ if (!document.hidden && !document.querySelector(".sheet-bg")) render(true); }, 30000);
+}
+
+document.getElementById("tabs").onclick = (e)=>{
+  const b = e.target.closest(".tab"); if (!b) return;
+  tab = b.dataset.tab;
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on", t===b));
+  render();
+};
+
+async function render(quiet){
+  const view = document.getElementById("view");
+  if (!quiet) view.replaceChildren(el("div",{class:"empty",text:"Loading…"}));
+  try {
+    const node = await VIEWS[tab]();
+    view.replaceChildren(...[].concat(node));
+    document.getElementById("updated").textContent = "Updated " + fmtT(new Date().toISOString()) + " IST · auto refresh 30 s";
+  } catch(err){
+    if (String(err.message)!=="401") view.replaceChildren(el("div",{class:"card"}, el("b",{text:"Could not load: "}), err.message));
+  }
+}
+
+// ── bar chart (one series + error overlay) with hover tooltip ──
+function barChart(points, labelFn, axisLabels, opts){
+  opts = opts||{};
+  const max = Math.max(1, ...points.map(p=>p.count));
+  const wrap = el("div",{class:"chart"});
+  const tip = el("div",{class:"tip hidden"});
+  const bars = el("div",{class:"bars"});
+  points.forEach(p=>{
+    const col = el("div",{class:"col"});
+    const okH = Math.max(0, p.count - (p.errors||0));
+    if (p.errors) col.append(el("div",{class:"e",style:"height:"+(p.errors/max*100)+"%"}));
+    const v = el("div",{class:"v",style:"height:"+(okH/max*100)+"%"});
+    col.append(v);
+    col.addEventListener("mouseenter", ()=>{ tip.textContent = labelFn(p); tip.classList.remove("hidden");
+      const r = col.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+      tip.style.left = (r.left - w.left + r.width/2)+"px"; tip.style.top = "0px"; });
+    col.addEventListener("mouseleave", ()=>tip.classList.add("hidden"));
+    col.addEventListener("click", ()=>toast(labelFn(p)));
+    bars.append(col);
+  });
+  wrap.append(tip, bars, el("div",{class:"axis"}, axisLabels.map(a=>el("span",{text:a}))));
+  if (opts.legend) wrap.append(el("div",{class:"legend"},
+    el("span",null, el("i",{style:"background:var(--s1)"}), opts.legend[0]),
+    el("span",null, el("i",{style:"background:var(--bad)"}), opts.legend[1])));
+  return wrap;
+}
+
+// ── views ──
+const VIEWS = {};
+
+VIEWS.overview = async ()=>{
+  const [s, acc] = await Promise.all([api("summary"), api("accounts?limit=8")]);
+  const a = s.accounts, wa = s.whatsapp_24h||{}, em = s.emails_24h||{};
+  const waTotal = Object.values(wa).reduce((x,y)=>x+y,0);
+  const waBad = (wa.failed||0);
+  const emTotal = Object.values(em).reduce((x,y)=>x+y,0);
+  const tiles = el("div",{class:"tiles"},
+    tile("Accounts", fmtN(a.total), `+${a.last_24h} in 24 h · +${a.last_7d} in 7 days · ${a.guests} guests`),
+    tile("Active users today", fmtN(s.active_today), `${s.active_30d} in the last 30 days`),
+    tile("Ask questions today", fmtN(s.ask_questions_today), `${s.refusals_24h} refused in 24 h (no source)`),
+    tile("API calls (24 h)", s.api.enabled||s.api.calls_24h ? fmtN(s.api.calls_24h) : "Off", s.api.avg_ms!=null?`avg ${s.api.avg_ms} ms`:"recording is off"),
+    tile("Server errors (24 h)", fmtN(s.api.errors_24h + s.crashes_24h), `${s.crashes_24h} crashes · ${s.api.client_errors_24h} rejected calls (4xx)`, (s.api.errors_24h + s.crashes_24h)>0),
+    tile("Head Out trips live", fmtN(s.head_out.live), `${s.head_out.started_24h} started in 24 h · ${s.head_out.alerts_24h} alerts`),
+    tile("WhatsApp (24 h)", fmtN(waTotal), Object.entries(wa).map(([k,v])=>`${v} ${k}`).join(" · ")||"none sent", waBad>0),
+    tile("Emails (24 h)", fmtN(emTotal), (Object.entries(em).map(([k,v])=>`${v} ${k}`).join(" · ")||"none sent") + ` · ${s.codes_waiting} codes not used yet`),
+  );
+  const su = s.signups_14d;
+  const chart = card("Sign-ups per day, last 14 days", "hover or tap a bar",
+    barChart(su, p=>`${new Date(p.day).toLocaleDateString("en-IN",{day:"numeric",month:"short"})}: ${p.count} sign-ups`,
+      [new Date(su[0].day).toLocaleDateString("en-IN",{day:"numeric",month:"short"}), "today"]));
+  const accRows = acc.accounts.map(r=>accountRow(r));
+  const recent = card("Newest accounts", "emails and phones are masked · tap a row for testing tools",
+    table(["Created","Email","Phone","How","State"], accRows.map(x=>x.short)));
+  const extra = [];
+  if (s.api.enabled || s.api.calls_24h) {
+    const ac = await api("api-calls?hours=24");
+    extra.push(card("API calls per hour, last 24 h", "red = server errors",
+      barChart(ac.per_hour, p=>`${fmtT(p.hour)}: ${fmtN(p.count)} calls, ${p.errors} errors`, ["24 h ago","12 h ago","now"], {legend:["Calls","Server errors"]})));
+  }
+  return [tiles, ...extra, el("div",{class:"two"}, recent, chart)];
+};
+
+function accountRow(r){
+  const how = ()=>badge(r.how, r.is_guest?"w":r.how.startsWith("Google")?"bl":r.email_confirmed?"gr":"w");
+  const flags = ()=>[r.is_pro?badge("Pro","ok"):null, r.locked?badge("Locked","er"):null, r.test_account?badge("Test","gr"):null];
+  const open = ()=>openAccount(r);
+  return {
+    short: el("tr",{class:"click",onclick:open},
+      el("td",{text:fmtT(r.created_at)}), el("td",{class:"mono",text:r.is_guest?"Guest":(r.email||"–")}),
+      el("td",{class:"mono",text:r.phone||"none"}), el("td",null,how()), el("td",{text:r.state||"–"})),
+    full: el("tr",{class:"click",onclick:open},
+      el("td",{text:fmtT(r.created_at,true)}), el("td",{class:"mono",text:r.is_guest?"Guest":(r.email||"–")}),
+      el("td",{text:r.name||"–"}), el("td",{class:"mono",text:r.phone||"none"}), el("td",null,how()),
+      el("td",{text:r.state||"–"}), el("td",{text:r.last_active||"never"}), el("td",null,flags())),
+  };
+}
+
+VIEWS.accounts = async ()=>{
+  const p = new URLSearchParams({q:accountsQuery.q, show:accountsQuery.show, limit:"500"});
+  const d = await api("accounts?"+p);
+  const q = el("input",{type:"search",placeholder:"Find: full email, account id, or last 4 phone digits",value:accountsQuery.q});
+  const show = el("select",null, ["all","real","guests"].map(v=>el("option",{value:v,selected:v===accountsQuery.show,text:{all:"All accounts",real:"Real accounts",guests:"Guests only"}[v]})));
+  const go = ()=>{ accountsQuery = {q:q.value.trim(), show:show.value}; render(); };
+  q.addEventListener("keydown", e=>{ if (e.key==="Enter") go(); });
+  show.onchange = go;
+  const bar = el("div",{class:"toolbar"}, q, show, el("button",{class:"btn",type:"button",onclick:go,text:"Search"}),
+    accountsQuery.q?el("button",{class:"btn",type:"button",text:"Clear",onclick:()=>{accountsQuery={q:"",show:"all"};render();}}):null,
+    el("span",{class:"sp"}),
+    info.test_tools?el("button",{class:"btn danger",type:"button",text:"Delete all guest accounts",onclick:deleteGuests}):null);
+  return card(`Accounts (${d.total})`, "newest first · masked · tap a row for details and testing tools",
+    bar, table(["Created","Email","Name","Phone","How","State","Last active","Flags"], d.accounts.map(r=>accountRow(r).full), {empty:"No accounts match."}));
+};
+
+function openAccount(r){
+  const close = ()=>bg.remove();
+  const bg = el("div",{class:"sheet-bg",onclick:(e)=>{ if (e.target===bg) close(); }});
+  const pairs = [
+    ["Account id", r.id], ["Created", fmtT(r.created_at,true)], ["Email", r.is_guest?"Guest (no email)":(r.email||"–")],
+    ["Name", r.name||"–"], ["Phone", r.phone||"none"], ["Signed up with", r.how],
+    ["State", r.state||"–"], ["Pro", r.is_pro?"Yes":"No"], ["Email confirmed", r.email_confirmed?"Yes":"No"],
+    ["Last active", r.last_active||"never"], ["Sign-in locked", r.locked?"Yes (too many wrong passwords)":"No"]];
+  const kv = el("div",{class:"kv"}, pairs.map(([k,v])=>[el("span",{text:k}), el("span",{text:v,class:k==="Account id"?"mono":null,style:"word-break:break-all"})]));
+  const acts = el("div",{class:"acts"});
+  if (!info.test_tools) acts.append(el("div",{class:"empty",text:"Testing tools are switched off on this server."}));
+  else {
+    const order = ["signout","unlock","verify_email",r.is_pro?"pro_off":"pro_on","reset_limits"];
+    order.forEach(a=>acts.append(el("button",{class:"btn",type:"button",text:info.actions[a],onclick:()=>runAction(r,a,"",close)})));
+    acts.append(el("button",{class:"btn danger solid",type:"button",text:"Delete account and all its data",onclick:()=>{
+      const typed = prompt("This permanently deletes this account and everything linked to it (chats, Head Out trips, trusted contacts, files). It cannot be undone.\n\nType DELETE to confirm.");
+      if (typed === "DELETE") runAction(r,"delete","DELETE",close); else if (typed!==null) toast("Not deleted: you must type DELETE.");
+    }}));
+  }
+  bg.append(el("div",{class:"sheet"}, el("h2",{text:r.is_guest?"Guest account":(r.email||"Account")}), kv,
+    el("h3",{text:"Testing tools",style:"font-size:14px;margin-top:6px"}), acts,
+    el("div",{style:"margin-top:12px"}, el("button",{class:"btn",type:"button",text:"Close",onclick:close}))));
+  document.body.append(bg);
+}
+
+async function runAction(r, action, confirm, close){
+  try {
+    const d = await api(`accounts/${encodeURIComponent(r.id)}/action`, {method:"POST", body:{action, confirm}});
+    toast("Done: " + d.label);
+    close(); render(true);
+  } catch(err){ if (String(err.message)!=="401") toast("Failed: "+err.message); }
+}
+
+async function deleteGuests(){
+  const typed = prompt("Delete EVERY guest account and its data? Real accounts are not touched.\n\nType DELETE GUESTS to confirm.");
+  if (typed !== "DELETE GUESTS") { if (typed!==null) toast("Nothing deleted."); return; }
+  try { const d = await api("guests/delete-all",{method:"POST",body:{confirm:typed}}); toast(`Deleted ${d.result.guests_deleted} guest accounts`); render(); }
+  catch(err){ if (String(err.message)!=="401") toast("Failed: "+err.message); }
+}
+
+let apiHours = 24;
+VIEWS.api = async ()=>{
+  const d = await api("api-calls?hours="+apiHours);
+  const sel = el("select",null,[1,6,24,72,168].map(h=>el("option",{value:h,selected:h===apiHours,text:h<24?`Last ${h} h`:`Last ${h/24} day${h>24?"s":""}`})));
+  sel.onchange = ()=>{ apiHours = Number(sel.value); render(); };
+  if (!d.enabled && !d.calls.length) return card("API calls","",el("div",{class:"empty",text:"Recording of API calls is off on this server. Set DEBUG_LOG_ENABLED=true on Railway to start recording. Nothing is shown until then."}));
+  const total = d.per_hour.reduce((x,p)=>x+p.count,0);
+  const mix = Object.entries(d.status_mix).sort().map(([k,v])=>`${k}: ${fmtN(v)}`).join(" · ");
+  return [
+    card(`API calls per hour (${fmtN(total)} total)`, mix, el("div",{class:"toolbar"},sel),
+      barChart(d.per_hour, p=>`${fmtT(p.hour,true)}: ${fmtN(p.count)} calls, ${p.errors} server errors`, [`${apiHours} h ago`, "now"], {legend:["Calls","Server errors"]})),
+    card("Every API call, busiest first", "ids in addresses shown as :id",
+      table(["Call","Count","Avg time","Slowest","Rejected (4xx)","Server errors (5xx)"], d.calls.map(c=>el("tr",null,
+        el("td",{class:"mono",text:c.call}), el("td",{text:fmtN(c.count)}), el("td",{text:c.avg_ms+" ms"}), el("td",{text:c.max_ms+" ms"}),
+        el("td",null,c.client_errors?badge(String(c.client_errors),"w"):"0"), el("td",null,c.errors?badge(String(c.errors),"er"):"0"))))),
+    card("Latest 100 calls", "",
+      table(["When","Call","Result","Time"], d.recent.map(c=>el("tr",null,
+        el("td",{text:fmtT(c.ts)}), el("td",{class:"mono",text:c.call}), el("td",null,statusBadge(c.status)), el("td",{text:c.ms+" ms"}))))),
+  ];
+};
+
+VIEWS.errors = async ()=>{
+  const d = await api("errors");
+  const crashRows = d.crashes.map(c=>{
+    const det = el("pre",{class:"detail hidden",text:c.detail});
+    return el("tr",{class:"click",onclick:()=>det.classList.toggle("hidden")},
+      el("td",{text:fmtT(c.ts,true)}), el("td",{class:"mono",text:c.call}), el("td",null,statusBadge(c.status)),
+      el("td",{class:"wrapcell"}, c.what, det));
+  });
+  return [
+    card("Server crashes, last 7 days", "tap a row for the technical detail",
+      table(["When","Call","Code","What went wrong"], crashRows, {empty:"No crashes in the last 7 days."})),
+    card("Failed or rejected calls, last 7 days", "4xx = the app sent something the server refused; 5xx = server problem",
+      table(["When","Call","Code","Message","Time"], d.failed_calls.map(c=>el("tr",null,
+        el("td",{text:fmtT(c.ts,true)}), el("td",{class:"mono",text:c.call}), el("td",null,statusBadge(c.status)),
+        el("td",{class:"wrapcell",text:c.what||"–"}), el("td",{text:c.ms+" ms"}))), {empty: info.api_logging?"None.":"API call recording is off, so this list is empty."})),
+    card("Errors reported by the app", "",
+      table(["When","Where","What"], d.app_errors.map(c=>el("tr",null,
+        el("td",{text:fmtT(c.ts,true)}), el("td",{text:c.where||"–"}), el("td",{class:"wrapcell",text:c.what||"–"}))), {empty:"None."})),
+  ];
+};
+
+VIEWS.headout = async ()=>{
+  const d = await api("head-out");
+  const st = d.by_status;
+  const names = {in_progress:"Live now", safe:"Reached safely", overdue:"Overdue", alerted:"Circle alerted", cancelled:"Cancelled", revoked:"Sharing stopped"};
+  const stBadge = s => badge(names[s]||s||"?", s==="in_progress"?"bl":s==="safe"?"ok":/overdue|alert|incident/.test(s||"")?"er":"gr");
+  return [
+    el("div",{class:"tiles"},
+      Object.keys(st).length?Object.entries(st).map(([k,v])=>tile(names[k]||k, fmtN(v), "trips")):tile("Trips","0","none yet"),
+      tile("Trusted contacts", fmtN(d.circles.links), `${d.circles.accepted} accepted`)),
+    card("Latest trips", "no places or locations are shown",
+      table(["Started","Due back","Status","Reached safe","Contacts","Account id"], d.trips.map(t=>el("tr",null,
+        el("td",{text:fmtT(t.started_at,true)}), el("td",{text:fmtT(t.due_at,true)}), el("td",null,stBadge(t.status), t.incident?[" ",badge("Incident","er")]:null),
+        el("td",{text:t.safe_at?fmtT(t.safe_at,true):"–"}), el("td",{text:t.contacts}), el("td",{class:"mono muted",text:(t.account_id||"").slice(0,8)+"…"}))), {empty:"No trips yet."})),
+    card("Latest alerts to trusted contacts", "",
+      table(["When","Type","State","Opened","Acknowledged"], d.alerts.map(a=>el("tr",null,
+        el("td",{text:fmtT(a.ts,true)}), el("td",{text:a.type||"–"}), el("td",{text:a.state||"–"}),
+        el("td",{text:a.read?"Yes":"No"}), el("td",{text:a.acknowledged?"Yes":"No"}))), {empty:"No alerts yet."})),
+  ];
+};
+
+VIEWS.messages = async ()=>{
+  const d = await api("messages");
+  const waKind = s => /fail/.test(s)?"er":/read|deliver|sent/.test(s)?"ok":/simulat|skip/.test(s)?"gr":"w";
+  return [
+    card("WhatsApp messages", "numbers masked",
+      table(["When","Message","Alert","To","Status","Why"], d.whatsapp.map(m=>el("tr",null,
+        el("td",{text:fmtT(m.ts,true)}), el("td",{class:"mono",text:m.template||"–"}), el("td",{text:m.alert_type||"–"}),
+        el("td",{class:"mono",text:m.to||"–"}), el("td",null,badge(m.status||"?",waKind(m.status||""))), el("td",{class:"wrapcell",text:m.why||""}))), {empty:"No WhatsApp messages yet."})),
+    el("div",{class:"two"},
+      card("Emails sent", "kept 30 days · addresses masked",
+        table(["When","Type","To","Status"], d.emails.map(m=>el("tr",null,
+          el("td",{text:fmtT(m.ts,true)}), el("td",{text:m.type}), el("td",{class:"mono",text:m.to}),
+          el("td",null,badge(m.status, /fail/.test(m.status)?"er":m.status==="sent"?"ok":"gr")))), {empty:"No emails recorded yet (recording starts with this version)."})),
+      card("Sign-up codes not used yet", "",
+        table(["Sent","To","Expired","Wrong tries"], d.codes_not_used.map(c=>el("tr",null,
+          el("td",{text:fmtT(c.sent_at,true)}), el("td",{class:"mono",text:c.to}),
+          el("td",null,c.expired?badge("Expired","w"):badge("Waiting","bl")), el("td",{text:c.wrong_tries}))), {empty:"None waiting."}))),
+  ];
+};
+
+VIEWS.audit = async ()=>{
+  const d = await api("audit");
+  const label = a => (info.actions[a] || (a==="delete_all_guests"?"Delete all guest accounts":a));
+  return card("Testing-tool actions taken from this dashboard", "kept 180 days",
+    table(["When","Action","Account id","Result"], d.actions.map(x=>el("tr",null,
+      el("td",{text:fmtT(x.at,true)}), el("td",{text:label(x.action)}), el("td",{class:"mono",text:x.account_id||"–"}),
+      el("td",{class:"wrapcell mono",text:Object.entries(x.result||{}).map(([k,v])=>`${k}: ${v}`).join(", ")||"–"}))), {empty:"No actions yet."}));
+};
+
+if (key) start().catch(()=>signOut(""));
+})();
+</script>
+</body>
+</html>
