@@ -30,7 +30,18 @@ from corpus import REFUSAL_NO_CORPUS, REFUSAL_NOT_LEGAL
 logger = logging.getLogger("gandhikar")
 
 # ── Single shared MongoDB connection ──────────────────────────────────────────
-_mongo_client = AsyncIOMotorClient(MONGO_URL)
+def _mongo_listeners() -> list:
+    # Activity trace (12 Dec 2026): only when request logging is on.
+    if os.environ.get("DEBUG_LOG_ENABLED", "").lower() not in ("1", "true", "yes"):
+        return []
+    try:
+        from services.trace import DB_LISTENER
+        return [DB_LISTENER] if DB_LISTENER else []
+    except Exception:
+        return []
+
+
+_mongo_client = AsyncIOMotorClient(MONGO_URL, event_listeners=_mongo_listeners())
 db             = _mongo_client[DB_NAME]
 corpus_db      = _mongo_client[CORPUS_DB_NAME]
 
