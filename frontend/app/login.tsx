@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/src/auth';
+import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { consentVersionKey, isCurrentConsent } from '@/src/consentStorage';
 import { theme } from '@/src/theme';
@@ -69,6 +70,11 @@ export default function Login() {
       await login(email.trim(), password);
       _postLoginNav();
     } catch (e: any) {
+      // 12 Dec: an account that never entered its email code gets a new one.
+      if (e?.code === EMAIL_CODE_REQUIRED) {
+        router.push({ pathname: '/verify-email', params: { next: (returnTo as any) || '' } } as any);
+        return;
+      }
       setMinorBlocked(e?.code === 'minor_blocked');
       setError(e?.message || 'Login failed');
     } finally {

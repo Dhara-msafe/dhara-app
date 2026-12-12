@@ -82,6 +82,8 @@ export interface Props {
   userLocation?: { latitude: number; longitude: number; accuracy: number | null } | null;
   /** Bump to recentre the map on the live position. */
   followUserKey?: number;
+  /** See the native picker: shows "Finding your location…" instead of a default spot. */
+  waitingForLocation?: boolean;
   testID?: string;
   /** Map height in px. Defaults to 220 (the original embedded-preview size). */
   mapHeight?: number;
@@ -117,6 +119,7 @@ export function DestinationMapPicker({
   followUserKey,
   testID,
   mapHeight = 220,
+  waitingForLocation = false,
 }: Props) {
   const hasPin = isValidCoord(latitude, longitude);
   // With no destination chosen yet, start where the user is (if they have
@@ -190,6 +193,15 @@ export function DestinationMapPicker({
   // to mount their own instance back to back.
   const { isLoaded } = useJsApiLoader({ googleMapsApiKey: WEB_API_KEY });
 
+  // 12 Dec 2026: once her position (or a pin) is known, start there rather
+  // than at the default the marker was first seeded with.
+  const locatingNow = waitingForLocation && !hasPin && !userLocation;
+  useEffect(() => {
+    if (locatingNow) return;
+    setMarkerPos({ lat: initLat, lng: initLng });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locatingNow]);
+
   if (!WEB_API_KEY) {
     return (
       <View style={styles.wrap} testID={testID ?? 'destination-map-picker'}>
@@ -204,11 +216,12 @@ export function DestinationMapPicker({
     );
   }
 
-  if (!isLoaded) {
+  if (!isLoaded || (waitingForLocation && !hasPin && !userLocation)) {
+    const locating = waitingForLocation && !hasPin && !userLocation;
     return (
       <View style={styles.wrap} testID={testID ?? 'destination-map-picker'}>
         <View style={[styles.fallback, { height: mapHeight }]}>
-          <Text style={styles.hint}>Loading map…</Text>
+          <Text style={styles.hint} testID={locating ? 'destination-map-picker-locating' : undefined}>{locating ? 'Finding your location…' : 'Loading map…'}</Text>
         </View>
       </View>
     );

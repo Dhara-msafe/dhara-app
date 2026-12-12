@@ -188,7 +188,7 @@ test('the retry effect uses the shared timing and cleans up its timer', () => {
   assert.match(src, /if \(!serverJourneyNeeded \|\| expired \|\| !authToken \|\| journeyToken\) return;/);
 });
 test('ending the journey resets the failure count', () => {
-  const s = src.indexOf('const endSession = useCallback(async () => {');
+  const s = src.indexOf('const endSession = useCallback(async (reason?: unknown) => {');
   const e = src.indexOf('}, [authToken, journeyToken, user]);', s);
   assert.match(src.slice(s, e), /setCreateFailures\(0\);/);
 });

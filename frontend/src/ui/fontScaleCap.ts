@@ -29,15 +29,30 @@ export const APP_FONT_SCALE_CAP = 1;
  * drawn at 90% of its designed size (font size and line height), so screens
  * feel lighter. Web is unchanged.
  */
-export const APP_TEXT_SIZE = 0.9;
+// 12 Dec 2026 ("still very zoomed in"): 86%, with spacing and boxes scaled
+// to 82% by src/ui/appDensity.ts.
+export const APP_TEXT_SIZE = 0.86;
+
+/**
+ * 12 Dec 2026: big type shrinks a little more than body text, so titles stop
+ * shouting while small text stays easy to read. Body (under 17) uses
+ * APP_TEXT_SIZE; 17-21 uses 0.82; 22 and up uses 0.78.
+ */
+export function textScaleFor(fontSize: number | null | undefined): number {
+  if (typeof fontSize !== 'number') return APP_TEXT_SIZE;
+  if (fontSize >= 22) return 0.78;
+  if (fontSize >= 17) return 0.82;
+  return APP_TEXT_SIZE;
+}
 
 function scaled(style: any): any {
   if (!style) return style;
   const flat = StyleSheet.flatten(style);
   if (!flat || (flat.fontSize == null && flat.lineHeight == null)) return style;
   const out: any = { ...flat };
-  if (typeof flat.fontSize === 'number') out.fontSize = Math.round(flat.fontSize * APP_TEXT_SIZE * 2) / 2;
-  if (typeof flat.lineHeight === 'number') out.lineHeight = Math.round(flat.lineHeight * APP_TEXT_SIZE);
+  const k = textScaleFor(flat.fontSize);
+  if (typeof flat.fontSize === 'number') out.fontSize = Math.round(flat.fontSize * k * 2) / 2;
+  if (typeof flat.lineHeight === 'number') out.lineHeight = Math.round(flat.lineHeight * k);
   return out;
 }
 
