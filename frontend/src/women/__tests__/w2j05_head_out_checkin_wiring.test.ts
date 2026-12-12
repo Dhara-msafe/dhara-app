@@ -100,13 +100,14 @@ test('W2-J05: every head-out/index.tsx network call except the public OSM geocod
 test('W2-J05: every destination.tsx network call except the public OSM geocode fallback sends Authorization', () => {
   const src = read('app/women/head-out/destination.tsx');
   const allCalls = extractFetchCalls(src);
-  assert.equal(allCalls.length, 4, `expected exactly 4 fetch() calls in destination.tsx, found ${allCalls.length}`);
+  // 12 Dec 2026: +2 (area name for a map pin, "Save this place").
+  assert.equal(allCalls.length, 6, `expected exactly 6 fetch() calls in destination.tsx, found ${allCalls.length}`);
 
   const publicCalls = allCalls.filter(c => c.includes('/api/geocode/search'));
   assert.equal(publicCalls.length, 1, 'expected exactly 1 public geocode/search call');
 
   const authRequired = fetchCallsRequiringAuth(src);
-  assert.equal(authRequired.length, 3);
+  assert.equal(authRequired.length, 5);
   for (const call of authRequired) {
     // destination.tsx uses two different local variable names for the same
     // auth token depending on the function (`authToken` in the module-level

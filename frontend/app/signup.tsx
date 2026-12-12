@@ -9,6 +9,8 @@ import { theme } from '@/src/theme';
 import { SosPill112 } from '@/src/ui/kit';
 import { passwordMeetsRule, PASSWORD_RULE_MSG } from '@/src/passwordRule';
 import { PasswordLabelWithRules } from '@/src/components/PasswordLabelWithRules';
+import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
+import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, ageOn } from '@/src/profileCompletion';
 
 export default function Signup() {
   useLightStatusBar(); // redesign v3: white status-bar icons over the dark header
@@ -17,6 +19,8 @@ export default function Signup() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [dob, setDob] = useState('');
+  const [gender, setGender] = useState<Gender | null>(null);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -42,14 +46,24 @@ export default function Signup() {
     if (!name.trim()) { setError('Please enter your name'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter a valid email address'); return; }
     if (!phone.trim() || phone.replace(/\D/g, '').length < 6) { setError('Please enter a valid phone number'); return; }
+    // 12 Dec (Callistus): date of birth + gender asked here too.
+    const dobIso = dobToIso(dob);
+    if (!dobIso) { setError('Please enter your date of birth as DD/MM/YYYY'); return; }
+    if (ageOn(dobIso) < 18) { setError('You must be 18 or older to use DHARA.'); return; }
+    if (!gender) { setError('Please choose your gender'); return; }
     if (!passwordMeetsRule(password)) { setError(PASSWORD_RULE_MSG); return; }
     if (!terms) { setError('You must accept the Terms & Conditions to continue'); return; }
     submitting.current = true;
     setLoading(true);
     try {
-      await register(email.trim(), password, name.trim(), phone.trim(), true, termsVersion);
+      await register(email.trim(), password, name.trim(), phone.trim(), true, termsVersion, { dob: dobIso, gender });
       router.replace('/state?onboarding=1');
     } catch (e: any) {
+      // 12 Dec: new accounts confirm their email with a 6-digit code first.
+      if (e?.code === EMAIL_CODE_REQUIRED) {
+        router.push({ pathname: '/verify-email', params: { next: 'onboarding' } } as any);
+        return;
+      }
       setError(e?.message || 'Registration failed');
     } finally {
       submitting.current = false;
@@ -68,11 +82,11 @@ export default function Signup() {
           keyboardShouldPersistTaps="handled"
         >
         {/* 27 Nov: SOS 112 at the top, like every other screen (was the floating SOS). */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           {/* 27 Nov: a way back at the top (there was only a link at the bottom). */}
           <Pressable testID="signup-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 }} accessibilityRole="button" accessibilityLabel="Go back">
-            <Ionicons name="chevron-back" size={22} color={theme.colors.onBrandPrimary} />
-            <Text style={{ color: theme.colors.onBrandPrimary, fontSize: 13, fontFamily: 'InterSemiBold' }}>Back to sign in</Text>
+            <Ionicons name="chevron-back" size={20} color={theme.colors.onBrandPrimary} />
+            <Text style={{ color: theme.colors.onBrandPrimary, fontSize: 12, fontFamily: 'InterSemiBold' }}>Back to sign in</Text>
           </Pressable>
           <SosPill112 testID="signup-sos" />
         </View>
@@ -91,6 +105,37 @@ export default function Signup() {
 
             <Text style={styles.label}>Phone number</Text>
             <TextInput testID="signup-phone-input" style={styles.input} value={phone} onChangeText={setPhone} placeholder="+91 98xxxxxxxx" placeholderTextColor={theme.colors.onSurfaceTertiary} keyboardType="phone-pad" />
+
+            <Text style={styles.label}>Date of birth</Text>
+            <TextInput
+              testID="signup-dob-input"
+              style={styles.input}
+              value={dob}
+              onChangeText={(t) => setDob(formatDobInput(t))}
+              placeholder="DD/MM/YYYY"
+              placeholderTextColor={theme.colors.onSurfaceTertiary}
+              keyboardType="number-pad"
+              maxLength={10}
+            />
+
+            <Text style={styles.label}>Gender</Text>
+            <View style={styles.chips}>
+              {GENDER_OPTIONS.map((o) => {
+                const on = gender === o.value;
+                return (
+                  <Pressable
+                    key={o.value}
+                    testID={`signup-gender-${o.value}`}
+                    style={[styles.chip, on && styles.chipOn]}
+                    onPress={() => setGender(o.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                  >
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{o.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
             <PasswordLabelWithRules label="Password" password={password} labelStyle={styles.label} />
             <View style={styles.pwWrap}>
@@ -168,32 +213,38 @@ export default function Signup() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.brand },
-  scroll: { flexGrow: 1, padding: theme.spacing.xl, justifyContent: 'center' },
-  brand: { fontFamily: theme.fonts.brand, letterSpacing: 1.5, fontSize: 36, color: theme.colors.onBrandPrimary, textAlign: 'center', },
-  tag: { color: theme.colors.headerTagline, textAlign: 'center', marginTop: 8, fontFamily: 'Inter', fontSize: 13 },
-  card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, padding: theme.spacing.xl, marginTop: theme.spacing.xxl },
-  heading: { fontFamily: theme.fonts.display, fontSize: 21, color: theme.colors.onSurface, fontWeight: '700' },
-  sub: { color: theme.colors.onSurfaceSecondary, marginTop: 4 },
-  label: { color: theme.colors.onSurfaceSecondary, marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm, fontFamily: 'InterSemiBold'},
-  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, padding: theme.spacing.md, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface, backgroundColor: theme.colors.paper },
+  // 11 Dec (Callistus): compact, starts at the top, less empty space.
+  scroll: { flexGrow: 1, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.lg },
+  brand: { fontFamily: theme.fonts.brand, letterSpacing: 1.2, fontSize: 22, color: theme.colors.onBrandPrimary, textAlign: 'center', marginTop: 2 },
+  tag: { color: theme.colors.headerTagline, textAlign: 'center', marginTop: 2, fontFamily: 'Inter', fontSize: 11 },
+  card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.lg, marginTop: theme.spacing.md },
+  heading: { fontFamily: theme.fonts.display, fontSize: 18, color: theme.colors.onSurface, fontWeight: '700' },
+  sub: { color: theme.colors.onSurfaceSecondary, marginTop: 2, fontSize: 12 },
+  label: { color: theme.colors.onSurfaceSecondary, marginTop: theme.spacing.md, marginBottom: 6, fontSize: 12, fontFamily: 'InterSemiBold'},
+  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface, backgroundColor: theme.colors.paper },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.paper },
+  chipOn: { backgroundColor: theme.colors.brand, borderColor: theme.colors.brand },
+  chipText: { fontSize: 12.5, color: theme.colors.onSurface, fontFamily: 'Inter' },
+  chipTextOn: { color: theme.colors.onBrandPrimary, fontFamily: 'InterSemiBold' },
   // overflow + minWidth 0 (below) keep the eye button inside the box on small phones.
   pwWrap: { flexDirection: 'row', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, backgroundColor: theme.colors.paper },
-  pwInput: { flex: 1, minWidth: 0, padding: theme.spacing.md, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface },
-  eyeBtn: { paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.md, justifyContent: 'center', alignItems: 'center' },
-  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm, marginTop: theme.spacing.lg, padding: theme.spacing.md, backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.border },
-  checkbox: { width: 22, height: 22, borderRadius: 4, borderWidth: 2, borderColor: theme.colors.brand, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  pwInput: { flex: 1, minWidth: 0, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface },
+  eyeBtn: { paddingHorizontal: theme.spacing.md, paddingVertical: 10, justifyContent: 'center', alignItems: 'center' },
+  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm, marginTop: theme.spacing.md, padding: 10, backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.border },
+  checkbox: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, borderColor: theme.colors.brand, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   checkboxOn: { backgroundColor: theme.colors.brand },
-  termsText: { flex: 1, color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 12, lineHeight: 16 },
+  termsText: { flex: 1, color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 11.5, lineHeight: 15 },
   termsLink: { color: theme.colors.brandSecondary, fontFamily: 'InterBold', textDecorationLine: 'underline' },
-  btn: { backgroundColor: theme.colors.brand, padding: theme.spacing.lg, borderRadius: theme.radius.md, alignItems: 'center', marginTop: theme.spacing.xl, minHeight: 52 },
+  btn: { backgroundColor: theme.colors.brand, paddingVertical: theme.spacing.md, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing.lg, minHeight: 46 },
   btnText: { color: theme.colors.onBrandPrimary, fontFamily: 'InterBold', fontSize: 14 },
   // 22 Nov: same as sign-in and reset: text and link on one line, link underlined.
-  row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: theme.spacing.lg },
-  rowLead: { color: theme.colors.onSurfaceSecondary },
+  row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: theme.spacing.xs },
+  rowLead: { color: theme.colors.onSurfaceSecondary, fontSize: 13 },
   linkUnderline: { textDecorationLine: 'underline' },
   link: { color: theme.colors.brandSecondary, fontFamily: 'InterBold'},
   error: { color: theme.colors.error, marginTop: theme.spacing.md },
-  copyright: { textAlign: 'center', color: '#64788A', marginTop: theme.spacing.xl, fontFamily: 'Inter', fontSize: 12, letterSpacing: 0.5 },
+  copyright: { textAlign: 'center', color: '#64788A', marginTop: theme.spacing.md, fontFamily: 'Inter', fontSize: 12, letterSpacing: 0.5 },
   termsSafe: { flex: 1, backgroundColor: theme.colors.surface },
   termsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: theme.spacing.lg, backgroundColor: theme.colors.brand },
   termsHeaderTitle: { color: theme.colors.onBrandPrimary, fontFamily: theme.fonts.display, fontSize: 17, fontWeight: '700' },

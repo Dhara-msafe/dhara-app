@@ -89,7 +89,7 @@ test('index.tsx imports the clear function', () => {
 });
 
 test('endSession clears the store before the session is dropped', () => {
-  const start = headOutSrc.indexOf('const endSession = useCallback(async () => {');
+  const start = headOutSrc.indexOf('const endSession = useCallback(async (reason?: unknown) => {');
   const end   = headOutSrc.indexOf('}, [authToken, journeyToken, user]);', start);
   assert.ok(start > -1 && end > -1, 'endSession not found with the expected dependencies');
   const body = headOutSrc.slice(start, end);
