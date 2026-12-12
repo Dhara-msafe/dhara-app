@@ -8,6 +8,10 @@ import {
   firebaseEnabled, fbSignIn, fbSignUp, fbSendVerifyEmail, fbMessage, isBadCredentials,
   VERIFY_SENT_MSG,
 } from './firebaseAuth';
+import {
+  setPendingEmailCode, getPendingEmailCode, clearPendingEmailCode,
+  codeRequiredDetail, codeRequiredError,
+} from './emailCodePending';
 // B-25: the sign-in token is a bearer credential (anyone holding it can act as
 // the user) and used to be written with a plain AsyncStorage.setItem(), which
 // on Android/iOS is an unencrypted file on disk -- readable by anything with
@@ -60,6 +64,10 @@ type AuthCtx = {
   setUserState: (code: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string) => Promise<void>;
+  /** 12 Dec: check the 6-digit email code of a new account and sign it in. */
+  verifyEmailCode: (code: string) => Promise<void>;
+  /** 12 Dec: email a new code. Resolves to a message for the screen. */
+  resendEmailCode: () => Promise<string>;
   /** Anonymous trial — no email/phone/password. Server enforces a 5-question quota + 24h expiry. */
   continueAsGuest: (language?: string) => Promise<void>;
   loginWithGoogle: () => Promise<boolean>;
@@ -389,6 +397,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await persist(data.token, data.user, opts);
   };
 
+  // 12 Dec: a new email + password account must enter the 6-digit code the
+  // server emailed. Keeps Firebase's proof in memory for the code screen.
+  // Reads the body, so call it only on a 403 that is not used afterwards.
+  const _throwIfCodeRequired = async (r: Response, idToken: string): Promise<void> => {
+    const body = await r.json().catch(() => null);
+    const d = codeRequiredDetail(body);
+    if (!d) return;
+    setPendingEmailCode({ idToken, emailHint: d.email_hint, sent: d.sent, resendAfterSeconds: d.resend_after_seconds });
+    throw codeRequiredError(d.message);
+  };
+
+  const verifyEmailCode = async (code: string) => {
+    const p = getPendingEmailCode();
+    if (!p) throw new Error('Your sign-up timed out. Please sign in again with your email and password.');
+    const r = await _fetchAuth(`${API}/api/auth/email-code/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_token: p.idToken, code }),
+    });
+    if (!r.ok) throw new Error(await _extractError(r, 'That code did not work. Please try again.'));
+    const data = await r.json();
+    await _finishSignIn(data, { isNew: true });
+    clearPendingEmailCode();
+  };
+
+  const resendEmailCode = async (): Promise<string> => {
+    const p = getPendingEmailCode();
+    if (!p) throw new Error('Your sign-up timed out. Please sign in again with your email and password.');
+    const r = await _fetchAuth(`${API}/api/auth/email-code/resend`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_token: p.idToken }),
+    });
+    if (!r.ok) throw new Error(await _extractError(r, 'Could not send a new code. Please try again.'));
+    const d = await r.json().catch(() => ({}));
+    if (d?.already_verified) return 'Your email is already confirmed. Please sign in.';
+    return `We sent a new code to ${d?.email_hint || p.emailHint}.`;
+  };
+
   const login = async (email: string, password: string) => {
     if (!firebaseEnabled()) {
       await _finishSignIn(await _legacyLogin(email, password));
@@ -399,6 +446,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (fb.ok) {
       const r = await _exchangeFirebase(fb.idToken);
       if (r.status === 403) {
+        await _throwIfCodeRequired(r, fb.idToken);
         // Existing account, email not yet confirmed with Firebase.
         await fbSendVerifyEmail(fb.idToken);
         throw new Error(VERIFY_SENT_MSG);
@@ -445,6 +493,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const r = await _exchangeFirebase(fb.idToken, { name, phone, terms_accepted, terms_version });
     if (r.status === 403) {
+      await _throwIfCodeRequired(r, fb.idToken);
       await fbSendVerifyEmail(fb.idToken);
       throw new Error(VERIFY_SENT_MSG);
     }
@@ -687,7 +736,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [token, forceLogout]);
 
   return (
-    <Ctx.Provider value={{ token, user, loading, language, setLanguage, autoSpeak, setAutoSpeak, ttsVolume, setTtsVolume, ttsVoiceMode, setTtsVoiceMode, setUserState, login, register, continueAsGuest, loginWithGoogle, logout, refreshUser, hydrateSession: persist, sessionExpired, clearSessionExpired, forceLogout, accountDeletedNotice, logoutAfterAccountDeletion, googleError, clearGoogleError: () => setGoogleError(null) }}>
+    <Ctx.Provider value={{ token, user, loading, language, setLanguage, autoSpeak, setAutoSpeak, ttsVolume, setTtsVolume, ttsVoiceMode, setTtsVoiceMode, setUserState, login, register, verifyEmailCode, resendEmailCode, continueAsGuest, loginWithGoogle, logout, refreshUser, hydrateSession: persist, sessionExpired, clearSessionExpired, forceLogout, accountDeletedNotice, logoutAfterAccountDeletion, googleError, clearGoogleError: () => setGoogleError(null) }}>
       {children}
     </Ctx.Provider>
   );

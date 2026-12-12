@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   splitRouteAtClosest, closestPolylineIndex, shouldRecenter,
-  isInsideArrivalZone, pulseScale,
+  isInsideArrivalZone, pulseScale, routeAhead,
   PAN_PAUSE_MS, PERIODIC_RECENTER_MS, PULSE_AMPLITUDE,
 } from '../journeyMapV3';
 
@@ -188,4 +188,32 @@ test('index.tsx call sites unchanged (same props, no new wiring needed)', () => 
   const idx = readFileSync('app/women/head-out/index.tsx', 'utf8');
   assert.equal((idx.match(/<ActiveJourneyMap/g) ?? []).length, 3);
   assert.doesNotMatch(idx, /UI_V22_JOURNEY/, 'flag lives inside the component, not the screen');
+});
+
+// ─── 12 Dec 2026: the line follows her (legacy map, the one in the APK) ──
+
+test('routeAhead: line starts at her position and drops the part behind', () => {
+  const route: [number, number][] = [[12.0, 77.0], [12.01, 77.0], [12.02, 77.0], [12.02, 77.01]];
+  // Halfway along the first long segment: starts at her projected point.
+  const a = routeAhead(route, 12.005, 77.0001);
+  assert.equal(a.length, 4);
+  assert.ok(Math.abs(a[0][0] - 12.005) < 1e-9 && Math.abs(a[0][1] - 77.0) < 1e-9);
+  assert.deepEqual(a.slice(1), [[12.01, 77.0], [12.02, 77.0], [12.02, 77.01]]);
+  // Past the corner: the whole first leg is gone.
+  const b = routeAhead(route, 12.02, 77.005);
+  assert.deepEqual(b.slice(1), [[12.02, 77.01]]);
+  // On a shared vertex the line carries on forward.
+  assert.deepEqual(routeAhead(route, 12.01, 77.0).slice(1), [[12.02, 77.0], [12.02, 77.01]]);
+  // At the end: nothing left.
+  assert.deepEqual(routeAhead(route, 12.02, 77.01), []);
+  // No fix or no route: unchanged.
+  assert.deepEqual(routeAhead(route, null, null), route);
+  assert.deepEqual(routeAhead(null, 12, 77), []);
+});
+
+test('legacy maps draw only the route ahead (native and web)', () => {
+  assert.match(nativeSrc, /const ahead = routeAhead\(routePolyline,/);
+  assert.match(nativeSrc, /coordinates=\{ahead\.map/);
+  assert.match(webSrc, /const ahead = routeAhead\(routePolyline,/);
+  assert.match(webSrc, /path=\{ahead\.map/);
 });

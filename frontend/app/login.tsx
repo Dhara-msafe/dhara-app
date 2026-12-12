@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/src/auth';
+import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { consentVersionKey, isCurrentConsent } from '@/src/consentStorage';
 import { theme } from '@/src/theme';
@@ -15,6 +16,8 @@ import { trackEvent } from '@/src/analytics';
 // loginWithGoogle(), continueAsGuest(), validation, or session handling.
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { focusRingStyle } from '@/src/a11yFocus';
+
+const CREAM = '#FFFCF8';
 
 export default function Login() {
   const { login, loginWithGoogle, continueAsGuest, sessionExpired, clearSessionExpired, accountDeletedNotice, googleError, clearGoogleError } = useAuth();
@@ -67,6 +70,11 @@ export default function Login() {
       await login(email.trim(), password);
       _postLoginNav();
     } catch (e: any) {
+      // 12 Dec: an account that never entered its email code gets a new one.
+      if (e?.code === EMAIL_CODE_REQUIRED) {
+        router.push({ pathname: '/verify-email', params: { next: (returnTo as any) || '' } } as any);
+        return;
+      }
       setMinorBlocked(e?.code === 'minor_blocked');
       setError(e?.message || 'Login failed');
     } finally {
@@ -123,16 +131,19 @@ export default function Login() {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-        {/* 27 Nov: SOS 112 reachable before sign-in too, like every other screen. */}
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', minHeight: 48, alignItems: 'center' }}>
+        {/* 11 Dec (Callistus): SOS 112 in a slim top row (no empty band), then
+            the logo and the sign-in card centred like before, sitting a little
+            above the middle (styles.middle). */}
+        <View style={styles.topRow}>
           <SosPill112 testID="login-sos" />
         </View>
+        <View style={styles.middle}>
         <Image source={require('../assets/images/dhara_mark.png')} style={styles.logo} resizeMode="contain" />
         <Text style={styles.tag}>Know your rights. Speak them.</Text>
 
           <View style={styles.card}>
             {/* 21 Nov (Vivek): neutral greeting for new and returning users, centred. */}
-            <Text style={[styles.heading, styles.centred]}>Welcome to Dhara</Text>
+            <Text style={[styles.heading, styles.centred]}>Welcome to DHARA</Text>
             <Text style={[styles.sub, styles.centred]}>Sign in or Create an account</Text>
 
             {showAccountDeleted ? (
@@ -225,11 +236,12 @@ export default function Login() {
               </Link>
             </View>
 
-            {/* ── Divider ── */}
+            {/* ── Divider ── 11 Dec: a light "or continue with" line, then
+                a round Google button instead of a full-width one. */}
             {!googleSignInHidden() && (<>
             <View style={styles.dividerRow}>
               <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>or</Text>
+              <Text style={styles.dividerText}>or continue with</Text>
               <View style={styles.dividerLine} />
             </View>
 
@@ -246,10 +258,7 @@ export default function Login() {
               {googleLoading ? (
                 <ActivityIndicator color={theme.colors.onSurface} size="small" />
               ) : (
-                <>
-                  <Ionicons name="logo-google" size={20} color="#DB4437" />
-                  <Text style={styles.googleBtnText}>Continue with Google</Text>
-                </>
+                <Ionicons name="logo-google" size={22} color="#DB4437" />
               )}
             </Pressable>
 
@@ -263,12 +272,9 @@ export default function Login() {
             </View>
           </View>
 
-          {/* ── Guest Mode ── */}
-          <View style={styles.guestCard} testID="guest-mode-card">
-            <Text style={styles.guestHeading}>Try DHARA without signing up</Text>
-            <Text style={styles.guestBody}>
-              Ask up to 5 legal questions as a guest. Create a free account anytime to save your conversations and documents.
-            </Text>
+          {/* ── Guest Mode ── 11 Dec (Callistus): no second card; a light outlined
+              button on navy + one small line, so the screen has one card only. */}
+          <View style={styles.guestWrap} testID="guest-mode-card">
             <Pressable
               testID="continue-as-guest-button"
               style={(s) => [styles.guestBtn, guestLoading && { opacity: 0.6 }, focusRingStyle(s)]}
@@ -279,16 +285,18 @@ export default function Login() {
               accessibilityState={{ disabled: guestLoading, busy: guestLoading }}
             >
               {guestLoading ? (
-                <ActivityIndicator color={theme.colors.onSurface} size="small" />
+                <ActivityIndicator color={CREAM} size="small" />
               ) : (
                 <>
-                  <Ionicons name="person-outline" size={18} color={theme.colors.onSurface} />
-                  <Text style={styles.guestBtnText}>Continue as Guest</Text>
+                  <Ionicons name="person-outline" size={17} color={CREAM} />
+                  <Text style={styles.guestBtnText}>Continue as guest</Text>
                 </>
               )}
             </Pressable>
+            <Text style={styles.guestBody}>Ask up to 5 legal questions free, no account needed.</Text>
           </View>
 
+          </View>
           <Text style={styles.footer}>सत्य • अहिंसा • अधिकार</Text>
           <Text testID="login-copyright" style={styles.copyright}>© {new Date().getFullYear()} Callistus Moses · An Msafe product</Text>
         </ScrollView>
@@ -299,55 +307,51 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.dhara.navy },
-  scroll: { flexGrow: 1, padding: theme.spacing.xl, justifyContent: 'center' },
+  scroll: { flexGrow: 1, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.lg },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  // Centred block. 11 Dec (Callistus): a bit lower than before: space under the SOS row,
+  // and only a small lift above centre.
+  middle: { flexGrow: 1, justifyContent: 'center', paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.md },
   // DHARA icon mark — 1024×1024 transparent RGBA PNG; renders directly on navy background
-  logo: { width: 128, height: 128, alignSelf: 'center', marginBottom: 8 },
-  brand: { fontFamily: theme.fonts.display, fontSize: 36, color: theme.colors.onBrandPrimary, textAlign: 'center', fontWeight: '700' },
+  logo: { width: 84, height: 84, alignSelf: 'center' },
+  brand: { fontFamily: theme.fonts.brand, fontSize: 18, color: theme.colors.onBrandPrimary, letterSpacing: 1.1 },
   // Tagline: gold-on-navy — 6.29:1 ✅ WCAG AA
-  tag: { color: theme.dhara.gold, textAlign: 'center', marginTop: 8, fontSize: 13, fontFamily: 'InterSemiBold'},
-  card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, padding: theme.spacing.xl, marginTop: theme.spacing.xxl },
-  heading: { fontFamily: theme.fonts.display, fontSize: 21, color: theme.colors.onSurface, fontWeight: '700' },
-  sub: { color: theme.colors.onSurfaceSecondary, marginTop: 4 },
+  tag: { color: theme.dhara.gold, textAlign: 'center', marginTop: 6, fontSize: 12, fontFamily: 'InterSemiBold'},
+  // A bit rounder (11 Dec). No coloured top edge: Callistus said it looks AI-made.
+  card: { backgroundColor: theme.colors.surface, borderRadius: 22, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.lg, marginTop: 28 },
+  heading: { fontFamily: theme.fonts.display, fontSize: 18, color: theme.colors.onSurface, fontWeight: '700' },
+  sub: { color: theme.colors.onSurfaceSecondary, marginTop: 2, fontSize: 12 },
   centred: { textAlign: 'center' },
-  label: { color: theme.colors.onSurfaceSecondary, marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm, fontFamily: 'InterSemiBold'},
-  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, padding: theme.spacing.md, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface, backgroundColor: theme.colors.paper },
+  label: { color: theme.colors.onSurfaceSecondary, marginTop: theme.spacing.md, marginBottom: 6, fontSize: 12, fontFamily: 'InterSemiBold'},
+  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface, backgroundColor: theme.colors.paper },
   pwWrap: { flexDirection: 'row', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, backgroundColor: theme.colors.paper },
   // minWidth 0 lets the field shrink, so the eye button stays inside the box.
-  pwInput: { flex: 1, minWidth: 0, padding: theme.spacing.md, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface },
-  eyeBtn: { paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.md, justifyContent: 'center', alignItems: 'center' },
-  btn: { backgroundColor: theme.colors.brand, padding: theme.spacing.lg, borderRadius: theme.radius.md, alignItems: 'center', marginTop: theme.spacing.xl, minHeight: 52 },
+  pwInput: { flex: 1, minWidth: 0, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface },
+  eyeBtn: { paddingHorizontal: theme.spacing.md, paddingVertical: 10, justifyContent: 'center', alignItems: 'center' },
+  btn: { backgroundColor: theme.colors.brand, paddingVertical: theme.spacing.md, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing.lg, minHeight: 46 },
   btnText: { color: theme.colors.onBrandPrimary, fontFamily: 'InterBold', fontSize: 14 },
   // 21 Nov: 16px (spacing.lg) between each element below Sign In.
-  dividerRow: { flexDirection: 'row', alignItems: 'center', marginTop: theme.spacing.lg, marginBottom: theme.spacing.lg, gap: 8 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: theme.colors.border },
-  dividerText: { color: theme.colors.onSurfaceTertiary, fontSize: 12, fontFamily: 'InterMedium'},
-  googleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1.5, borderColor: theme.colors.border, borderRadius: theme.radius.md, padding: theme.spacing.lg, minHeight: 52, backgroundColor: theme.colors.surface },
-  googleBtnText: { color: theme.colors.onSurface, fontFamily: 'InterSemiBold', fontSize: 13 },
+  dividerRow: { flexDirection: 'row', alignItems: 'center', marginTop: theme.spacing.sm, marginBottom: theme.spacing.md, gap: 10 },
+  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
+  dividerText: { color: theme.colors.onSurfaceTertiary, fontSize: 11, fontFamily: 'InterMedium', letterSpacing: 0.3 },
+  googleBtn: { alignSelf: 'center', width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.paper },
   // 21 Nov: centre the row so the plain text and the link sit on one line.
-  row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: theme.spacing.lg },
-  rowLead: { color: theme.colors.onSurfaceSecondary },
+  row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: theme.spacing.sm },
+  rowLead: { color: theme.colors.onSurfaceSecondary, fontSize: 13 },
   // "Create an account" link: navy-on-cream — 11.92:1 ✅ + underline for link affordance
-  link: { color: theme.dhara.textPrimary, fontFamily: 'InterBold', textDecorationLine: 'underline' },
+  link: { color: theme.dhara.textPrimary, fontFamily: 'InterBold', fontSize: 13, textDecorationLine: 'underline' },
   // 21 Nov: centred under Sign In, with a little more space above it.
-  forgotWrap: { alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing.lg },
+  forgotWrap: { alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing.xs },
   forgotTap: { padding: 6, minHeight: UI_REVISION_V1 ? 44 : undefined, justifyContent: 'center' },
   // "Forgot password?": navy-on-cream — 11.92:1 ✅ (already had underline)
-  forgotLink: { color: theme.dhara.textPrimary, fontFamily: 'InterSemiBold', fontSize: 13, textDecorationLine: 'underline' },
+  forgotLink: { color: theme.dhara.textPrimary, fontFamily: 'InterSemiBold', fontSize: 12, textDecorationLine: 'underline' },
   // NF-UI-REV-05: this link had zero padding/touch-target before — under 44px.
   signupLink: { minHeight: UI_REVISION_V1 ? 44 : undefined, justifyContent: 'center', paddingVertical: 6 },
   error: { color: theme.colors.error, marginTop: theme.spacing.md },
-  guestCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.lg,
-    marginTop: theme.spacing.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  guestHeading: { fontFamily: theme.fonts.display, fontSize: 15, color: theme.colors.onSurface, fontWeight: '700', textAlign: 'center' },
-  guestBody: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, textAlign: 'center', marginTop: theme.spacing.sm, lineHeight: 16 },
-  guestBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderColor: theme.colors.border, borderRadius: theme.radius.md, padding: theme.spacing.md, minHeight: 48, marginTop: theme.spacing.md, backgroundColor: theme.colors.surfaceSecondary },
-  guestBtnText: { color: theme.colors.onSurface, fontFamily: 'InterBold', fontSize: 13 },
+  guestWrap: { marginTop: theme.spacing.lg, alignItems: 'stretch' },
+  guestBody: { color: 'rgba(255,252,248,0.72)', fontFamily: 'Inter', fontSize: 11.5, textAlign: 'center', marginTop: theme.spacing.sm, lineHeight: 15 },
+  guestBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderColor: 'rgba(232,185,86,0.65)', borderRadius: theme.radius.md, paddingVertical: 10, minHeight: 46, backgroundColor: 'transparent' },
+  guestBtnText: { color: CREAM, fontFamily: 'InterBold', fontSize: 13.5 },
   sessionExpiredBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -369,7 +373,7 @@ const styles = StyleSheet.create({
   },
   accountDeletedText: { color: theme.colors.brand, flex: 1, fontSize: 12, fontFamily: 'InterSemiBold'},
   // Footer Sanskrit: gold-on-navy — 6.29:1 ✅
-  footer: { textAlign: 'center', color: theme.dhara.gold, marginTop: theme.spacing.xxl, letterSpacing: 2 },
+  footer: { textAlign: 'center', color: theme.dhara.gold, marginTop: theme.spacing.lg, fontSize: 12, letterSpacing: 2 },
   // Copyright: textOnNavyMuted (gold) on navy — 6.29:1 ✅  — NOT a raw gray (#64788A fails)
-  copyright: { textAlign: 'center', color: theme.dhara.textOnNavyMuted, marginTop: theme.spacing.md, fontFamily: 'Inter', fontSize: 12, letterSpacing: 0.5 },
+  copyright: { textAlign: 'center', color: theme.dhara.textOnNavyMuted, marginTop: theme.spacing.xs, fontFamily: 'Inter', fontSize: 12, letterSpacing: 0.5 },
 });
