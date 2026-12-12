@@ -1,5 +1,6 @@
 // Must stay the first import: caps the phone font-size setting app-wide (see file).
 import "@/src/ui/fontScaleCap";
+import { installActivityTrace, setTraceScreen } from "@/src/activityTrace";
 import { PhoneStatusBarSpace } from "@/src/ui/phoneStatusBarSpace";
 import { Stack, useRouter, useSegments, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -414,6 +415,8 @@ function GuestRecoveryGate() {
   );
 }
 
+installActivityTrace();
+
 export default function RootLayout() {
   const [iconsLoaded, iconError] = useIconFonts();
   const [brandLoaded, brandError] = useAppFonts();
@@ -421,6 +424,7 @@ export default function RootLayout() {
   const error = iconError || brandError;
   const { width } = useWindowDimensions();
   const pathname = usePathname();
+  setTraceScreen(pathname);
   // C9 adaptive web: on a wide browser, center the app in a phone-width column
   // instead of stretching the mobile layout edge-to-edge (which looked broken).
   // 1200px threshold ensures tablets and phones (even in landscape or desktop

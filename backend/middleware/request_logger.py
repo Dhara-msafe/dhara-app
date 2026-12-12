@@ -38,12 +38,28 @@ from datetime import datetime, timezone
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from services.log_scrubber import scrub, truncate_bytes
+from services import trace as _trace
 
 logger = logging.getLogger("dhara.request_logger")
 
 # ── Feature flags ─────────────────────────────────────────────────────────────
 _LOG_ENABLED = os.environ.get("DEBUG_LOG_ENABLED", "").lower() in ("1", "true", "yes")
 _LOG_BODIES  = os.environ.get("DEBUG_LOG_BODIES",  "").lower() in ("1", "true", "yes")
+
+if _LOG_ENABLED:
+    # Activity trace (12 Dec 2026): record DB commands, outside calls and the
+    # line that raised, per request. See services/trace.py.
+    _trace.install()
+
+_ACTION_SCRUB = __import__("re").compile(r"[\w.+-]+@[\w-]+\.[\w.]+|\+?\d[\d \-]{5,}\d")
+
+
+def _client_tag(headers: dict[str, str], name: str, limit: int = 80) -> str | None:
+    v = (headers.get(name) or "").strip()
+    if not v:
+        return None
+    return _ACTION_SCRUB.sub("•••", v)[:limit]
+
 
 # Skip logging for the debug-dashboard routes (avoid circular log spam)
 _SKIP_PREFIXES = ("/api/admin/logs", "/api/admin/dash")
@@ -97,11 +113,13 @@ class RequestLoggerMiddleware:
             return
 
         path: str = scope.get("path", "")
-        if any(path.startswith(p) for p in _SKIP_PREFIXES):
+        # CORS preflights (web sends one before tagged calls) are noise.
+        if scope.get("method") == "OPTIONS" or any(path.startswith(p) for p in _SKIP_PREFIXES):
             await self.app(scope, receive, send)
             return
 
         start_ms = time.monotonic() * 1000
+        trace_ctx = _trace.start()
 
         # ── Collect request headers ───────────────────────────────────────────
         headers: dict[str, str] = {
@@ -146,8 +164,10 @@ class RequestLoggerMiddleware:
         exc_text: str | None = None
         try:
             await self.app(scope, buffered_receive, capturing_send)
-        except Exception:
+        except Exception as exc:
             exc_text = traceback.format_exc()
+            _trace.note_fail("Crash", _trace.where_from_traceback(exc.__traceback__),
+                             f"{type(exc).__name__}: {exc}", 500)
             raise
         finally:
             asyncio.create_task(
@@ -161,6 +181,7 @@ class RequestLoggerMiddleware:
                     exc_text=exc_text,
                     binary_body=_is_binary(content_type),
                     store_bodies=_LOG_BODIES,
+                    trace_out=_trace.finish(trace_ctx),
                 )
             )
 
@@ -176,7 +197,9 @@ async def _write_log(
     exc_text: str | None,
     binary_body: bool,
     store_bodies: bool,
+    trace_out: dict | None = None,
 ) -> None:
+    _trace._TRACE.set(None)   # this write must not trace itself
     try:
         from dependencies import db as _db
 
@@ -227,6 +250,15 @@ async def _write_log(
             "res_body":    res_body_obj,
             "error_msg":   error_msg,
             "stack_trace": exc_text,
+            # Activity trace (12 Dec 2026): who tapped what, and what the
+            # server did. Labels are scrubbed of emails/phone numbers.
+            "request_id":  _client_tag(headers, "x-request-id", 64),
+            "session":     _client_tag(headers, "x-dhara-session", 64),
+            "screen":      _client_tag(headers, "x-dhara-screen", 120),
+            "action":      _client_tag(headers, "x-dhara-action", 80),
+            "platform":    _client_tag(headers, "x-dhara-platform", 20),
+            "app_version": _client_tag(headers, "x-dhara-app-version", 20),
+            **(trace_out or {}),
         }
         await _db.debug_logs.insert_one(doc)
     except Exception as e:

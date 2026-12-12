@@ -430,6 +430,65 @@ async def dash_api_calls(request: Request, hours: int = 24, x_admin_key: Optiona
     }
 
 
+@router.get("/admin/dash/trace")
+async def dash_trace(
+    request: Request,
+    q: str = "",
+    failed: bool = False,
+    hours: int = 24,
+    limit: int = 300,
+    x_admin_key: Optional[str] = Header(None),
+):
+    """Activity trace: each API call with the screen/button that caused it,
+    the database reads/writes and outside services it used, and where it
+    failed. `q` = full email or account id. Needs DEBUG_LOG_ENABLED=true."""
+    _require(request, x_admin_key)
+    hours = max(1, min(hours, 24 * 7))
+    limit = max(1, min(limit, 1000))
+    flt: dict = {"ts": {"$gte": _now() - timedelta(hours=hours)}}
+    q = (q or "").strip()
+    if q:
+        uid = q
+        if "@" in q:
+            u = await db.users.find_one({"email": {"$regex": f"^{re.escape(q)}$", "$options": "i"}}, {"id": 1})
+            uid = (u or {}).get("id") or "__none__"
+        flt["user_id"] = uid
+    if failed:
+        flt["$or"] = [{"status": {"$gte": 400}}, {"fail": {"$ne": None}}]
+    rows = []
+    async for d in db.debug_logs.find(
+        flt,
+        {"_id": 0, "ts": 1, "method": 1, "path": 1, "status": 1, "duration_ms": 1, "user_id": 1,
+         "error_msg": 1, "stack_trace": 1, "request_id": 1, "session": 1, "screen": 1, "action": 1,
+         "platform": 1, "app_version": 1, "db_ops": 1, "db_dropped": 1, "ext_calls": 1, "fail": 1},
+    ).sort("ts", -1).limit(limit):
+        fail = d.get("fail") or None
+        if fail:
+            fail = {**fail, "message": scrub_text(fail.get("message"))}
+        st = d.get("stack_trace") or ""
+        st_lines = [x for x in st.strip().splitlines() if x.strip()]
+        rows.append({
+            "ts": iso(d.get("ts")),
+            "call": f"{d.get('method', '')} {norm_path(d.get('path', ''))}",
+            "status": d.get("status"),
+            "ms": round(float(d.get("duration_ms") or 0)),
+            "account_id": d.get("user_id"),
+            "session": d.get("session"),
+            "screen": d.get("screen"),
+            "action": d.get("action"),
+            "platform": d.get("platform"),
+            "app_version": d.get("app_version"),
+            "db_ops": d.get("db_ops") or [],
+            "db_dropped": d.get("db_dropped") or 0,
+            "ext_calls": d.get("ext_calls") or [],
+            "fail": fail,
+            "error": scrub_text(d.get("error_msg") or ""),
+            "stack": scrub_text("\n".join(st_lines[-14:]), 2500) if st_lines else "",
+        })
+    return {"enabled": os.environ.get("DEBUG_LOG_ENABLED", "").lower() in ("1", "true", "yes"),
+            "rows": rows}
+
+
 @router.get("/admin/dash/errors")
 async def dash_errors(request: Request, x_admin_key: Optional[str] = Header(None)):
     _require(request, x_admin_key)

@@ -65,6 +65,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fd}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
 .toolbar input,.toolbar select{border:1px solid #cfd4da;border-radius:9px;padding:8px 10px;font-size:14px;background:#fff}
 .toolbar input{min-width:240px;flex:1;max-width:380px}
+.toolbar input[type=checkbox]{min-width:0;flex:none;width:18px;height:18px}
 .empty{color:var(--ink2);font-size:13px;padding:14px 4px}
 pre.detail{white-space:pre-wrap;word-break:break-word;font-size:11.5px;background:#f6f7f9;border-radius:8px;padding:10px;margin-top:6px;max-height:260px;overflow:auto}
 /* account sheet */
@@ -77,6 +78,19 @@ pre.detail{white-space:pre-wrap;word-break:break-word;font-size:11.5px;backgroun
 .kv span:nth-child(odd){color:var(--ink2)}
 .acts{display:grid;gap:8px;margin-top:8px}
 .acts .btn{text-align:left}
+.tl{list-style:none;margin:8px 0 4px;padding:0;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:5px 0 5px 16px;font-size:13px;line-height:1.45;white-space:normal}
+.tl li::before{content:"";position:absolute;left:-6px;top:10px;width:10px;height:10px;border-radius:50%;background:#c9cdd2}
+.tl li.tap::before{background:var(--s1)}.tl li.db::before{background:#00a888}.tl li.ext::before{background:#6a4ce2}.tl li.bad::before{background:var(--bad)}
+.tl li.bad{color:var(--bad)}
+.sess{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.sess-h{background:#f6f8fb;padding:9px 12px;font-size:12.5px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:6px 14px}
+.sess-h b{color:var(--ink)}
+.req{padding:9px 12px;border-top:1px solid #eef0f3;cursor:pointer}
+.req:hover{background:#f7f9fc}
+.req .l1{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.req .l2{font-size:12px;color:var(--ink2);margin-top:3px}
+.req .det{cursor:default}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#191919;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:30;max-width:90vw}
 </style>
 </head>
@@ -105,6 +119,7 @@ pre.detail{white-space:pre-wrap;word-break:break-word;font-size:11.5px;backgroun
   <nav class="tabs" id="tabs">
     <button class="tab on" data-tab="overview" type="button">Overview</button>
     <button class="tab" data-tab="accounts" type="button">Accounts</button>
+    <button class="tab" data-tab="trace" type="button">Activity trace</button>
     <button class="tab" data-tab="api" type="button">API calls</button>
     <button class="tab" data-tab="errors" type="button">Errors</button>
     <button class="tab" data-tab="headout" type="button">Head Out</button>
@@ -368,6 +383,82 @@ async function deleteGuests(){
   try { const d = await api("guests/delete-all",{method:"POST",body:{confirm:typed}}); toast(`Deleted ${d.result.guests_deleted} guest accounts`); render(); }
   catch(err){ if (String(err.message)!=="401") toast("Failed: "+err.message); }
 }
+
+
+let traceQ = {q:"", failed:false, hours:24};
+VIEWS.trace = async ()=>{
+  const p = new URLSearchParams({q:traceQ.q, failed:String(traceQ.failed), hours:String(traceQ.hours), limit:"400"});
+  const d = await api("trace?"+p);
+  const q = el("input",{type:"search",placeholder:"Account: full email or account id (blank = everyone)",value:traceQ.q});
+  const f = el("input",{type:"checkbox",checked:traceQ.failed});
+  const h = el("select",null,[1,6,24,72,168].map(x=>el("option",{value:x,selected:x===traceQ.hours,text:x<24?`Last ${x} h`:`Last ${x/24} day${x>24?"s":""}`})));
+  const go = ()=>{ traceQ={q:q.value.trim(), failed:f.checked, hours:Number(h.value)}; render(); };
+  q.addEventListener("keydown",e=>{ if(e.key==="Enter") go(); }); f.onchange=go; h.onchange=go;
+  const bar = el("div",{class:"toolbar"}, q, h, el("label",{style:"display:flex;gap:6px;align-items:center;font-size:13px"}, f, "Only failures"),
+    el("button",{class:"btn",type:"button",text:"Show",onclick:go}));
+  if (!d.enabled && !d.rows.length) return card("Activity trace","",bar, el("div",{class:"empty",text:"API call recording is off on this server. Set DEBUG_LOG_ENABLED=true on Railway to start recording taps, backend calls and failures."}));
+  // group by app session (one app opening), newest first
+  const groups = []; const idx = {};
+  d.rows.forEach(r=>{ const k = r.session || ("no-session-"+(r.account_id||"anon")); if(!(k in idx)){ idx[k]=groups.length; groups.push({k, rows:[]}); } groups[idx[k]].rows.push(r); });
+  const nodes = groups.map(g=>{
+    const r0 = g.rows[0], last = g.rows[g.rows.length-1];
+    const bad = g.rows.filter(r=>r.status>=400 || r.fail).length;
+    const head = el("div",{class:"sess-h"},
+      el("span",null, el("b",{text:r0.session?"App session "+r0.session.slice(0,8):"Calls without app tag"})),
+      el("span",{text:(r0.platform||"?")+(r0.app_version?" · v"+r0.app_version:"")}),
+      el("span",{class:"mono",text:"Account "+(r0.account_id?r0.account_id.slice(0,8)+"…":"not signed in")}),
+      el("span",{text:fmtT(last.ts,true)+" → "+fmtT(r0.ts)}),
+      el("span",{text:g.rows.length+" calls"}), bad?badge(bad+" failed","er"):badge("no failures","ok"));
+    const reqs = g.rows.map(r=>traceRow(r));
+    return el("div",{class:"sess"}, head, reqs);
+  });
+  return card(`Activity trace (${d.rows.length} calls)`, "what was tapped → what the server did → where it failed · newest first · tap a call for the steps",
+    bar, nodes.length?nodes:el("div",{class:"empty",text:"No calls match."}));
+};
+
+function traceRow(r){
+  const failed = r.status>=400 || !!r.fail;
+  const det = el("div",{class:"det hidden"});
+  let built = false;
+  const row = el("div",{class:"req"},
+    el("div",{class:"l1"}, el("span",{class:"muted",text:fmtT(r.ts)}), statusBadge(r.status),
+      el("span",{class:"mono",text:r.call}), el("span",{class:"muted",text:r.ms+" ms"})),
+    el("div",{class:"l2",text:[
+      r.action?`Tapped “${r.action}”`:null, r.screen?`on ${r.screen}`:null,
+      `${r.db_ops.length} database step${r.db_ops.length===1?"":"s"}`,
+      r.ext_calls.length?`${r.ext_calls.length} outside service call${r.ext_calls.length===1?"":"s"}`:null,
+      failed&&r.fail&&r.fail.where?`failed at ${r.fail.where}`:null].filter(Boolean).join(" · ")}),
+    det);
+  row.addEventListener("click",(e)=>{
+    if (det.contains(e.target)) return;
+    if (!built){ det.append(...traceDetail(r)); built = true; }
+    det.classList.toggle("hidden");
+  });
+  return row;
+}
+
+function traceDetail(r){
+  const items = [];
+  const li = (cls, ...k)=>el("li",{class:cls}, ...k);
+  items.push(li("tap", r.action?`Tapped “${r.action}”`:"No tap recorded (automatic call, or phone app without tap labels)",
+    r.screen?` on screen ${r.screen}`:"", r.platform?` (${r.platform})`:""));
+  items.push(li("", `Server received ${r.call}`));
+  const steps = [];
+  r.db_ops.forEach(o=>steps.push({at:o.at_ms||0, n:li(o.ok?"db":"db bad",
+    `Database: ${o.op} ${o.coll||""}`, o.docs!=null?` → ${o.docs} doc${o.docs===1?"":"s"}`:"", o.changed!=null?`, ${o.changed} changed`:"",
+    ` (${o.ms} ms, at ${o.at_ms} ms)`, o.error?` – ${o.error}`:"")}));
+  r.ext_calls.forEach(x=>steps.push({at:x.at_ms||0, n:li((x.error||x.status>=400)?"ext bad":"ext",
+    `Outside service: ${x.service} ${x.method} ${x.path}`, x.status?` → ${x.status}`:"", ` (${x.ms} ms)`, x.error?` – ${x.error}`:"")}));
+  steps.sort((a,b)=>a.at-b.at).forEach(s=>items.push(s.n));
+  if (r.db_dropped) items.push(li("", `…and ${r.db_dropped} more database steps (not listed)`));
+  if (r.fail) items.push(li("bad", `Failed: ${r.fail.kind}`, r.fail.where?` at ${r.fail.where}`:"", r.fail.status?` (code ${r.fail.status})`:"", r.fail.message?` – ${r.fail.message}`:""));
+  else if (r.status>=400) items.push(li("bad", `Answered ${r.status}`, r.error?` – ${r.error}`:""));
+  items.push(li(failed(r)?"bad":"", `Answered ${r.status} in ${r.ms} ms`));
+  const out = [el("ul",{class:"tl"}, items)];
+  if (r.stack) out.push(el("pre",{class:"detail",text:r.stack}));
+  return out;
+}
+function failed(r){ return r.status>=400 || !!r.fail; }
 
 let apiHours = 24;
 VIEWS.api = async ()=>{
