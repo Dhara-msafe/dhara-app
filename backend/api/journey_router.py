@@ -357,24 +357,30 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
                       _local_clock(rec.get("expected_checkin_at"))]
             if live_token:
                 choices += [(t, params, [live_token]) for t in wa.JOURNEY_LIVE_TEMPLATES]
+            choices.append(("dhara_journey_started_v2", params, None))
             choices.append(("dhara_journey_started", params, None))
         elif type_ == "missed_checkin":
             expected = _local_clock(rec.get("expected_checkin_at"))
             if live_token:
-                choices.append(("dhara_missed_checkin_v2",
+                choices.append(("dhara_missed_checkin_v3",
                                 [hi, owner_name, expected, area_line], [live_token]))
-            choices.append((wa.ALERT_TEMPLATES[type_], [hi, owner_name, expected, details(True)], None))
+            v1 = [hi, owner_name, expected, details(True)]
+            choices.append(("dhara_missed_checkin_v2", v1, None))
+            choices.append((wa.ALERT_TEMPLATES[type_], v1, None))
         elif type_ == "help_requested":
             asked = _local_clock(datetime.now(timezone.utc).isoformat())
             if live_token:
-                choices.append(("dhara_help_requested_v2",
+                choices.append(("dhara_help_requested_v3",
                                 [hi, owner_name, asked, area_line], [live_token]))
-            choices.append((wa.ALERT_TEMPLATES[type_], [hi, owner_name, asked, details(True)], None))
+            v1 = [hi, owner_name, asked, details(True)]
+            choices.append(("dhara_help_requested_v2", v1, None))
+            choices.append((wa.ALERT_TEMPLATES[type_], v1, None))
         else:  # journey_completed / arrival_confirmed
             arrived = _local_clock(datetime.now(timezone.utc).isoformat())
-            choices.append(("dhara_arrived_safe_v2",
+            choices.append(("dhara_arrived_safe_v3",
                             [hi, owner_name, rec.get("destination") or "their destination", arrived],
                             None))
+            choices.append(("dhara_arrived_safe_v2", [hi, owner_name], None))
             choices.append((wa.ALERT_TEMPLATES[type_], [hi, owner_name], None))
         res = await wa.send_first(
             to_phone=number, choices=choices, link_id=link.get("id"), alert_type=type_,

@@ -196,7 +196,8 @@ async def _send_invite_whatsapp(link: dict, invite_token: str) -> bool:
         res = await send_first(
             to_phone=link.get("contact_phone_e164"),
             choices=[
-                ("dhara_safety_invite_v2", [hi, owner], [invite_token]),
+                ("dhara_safety_invite_v3", [hi, owner], [invite_token]),
+                ("dhara_safety_invite_v2", [hi, owner, accept_url], None),
                 ("dhara_safety_invite", [hi, owner, accept_url], None),
             ],
             link_id=link["id"], alert_type="invitation",

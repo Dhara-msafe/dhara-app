@@ -82,13 +82,16 @@ Hi {{1}}, {{2}} has arrived safely and their DHARA Head Out journey has ended. T
 ```
 Samples: `Anita`, `Priya`
 
-### 6. Spaced-out versions of 1, 3, 4, 5 (12 Dec 2026, sent first)
-Same style as 2c: separate lines, bold labels, emojis. The code sends the
-`_v2` template first and falls back to the older one above while a `_v2` is
-in review or refused. All Utility, English (`en`). Do not reuse a variable
+### 6. Spaced-out versions with buttons: `_v3` (12 Dec 2026, sent first)
+Same style as 2c: separate lines, bold labels, emojis, link in a button.
+Order tried: `_v3`, then `_v2`, then the original. The `_v2` set
+(`dhara_safety_invite_v2`, `dhara_journey_started_v2`, `dhara_missed_checkin_v2`,
+`dhara_help_requested_v2`, `dhara_arrived_safe_v2`) was submitted on 12 Dec
+in WhatsApp Manager: spaced out with emojis but the SAME variables as the
+originals (links still in the text). See WhatsApp Manager for their exact text. All Utility, English (`en`). Do not reuse a variable
 and keep fixed text after the last one (Meta rules).
 
-#### 6a. `dhara_safety_invite_v2` (2 variables + button)
+#### 6a. `dhara_safety_invite_v3` (2 variables + button)
 ```
 Hi {{1}},
 
@@ -108,7 +111,7 @@ Samples: `Anita`, `Priya`.
 Button: Visit website, dynamic, text "View invitation", URL
 `https://jubilant-analysis-production-114d6034.up.railway.app/api/trusted-circle/invitation/email/{{1}}`, sample `AbCdEf123`.
 
-#### 6b. `dhara_missed_checkin_v2` (4 variables + button)
+#### 6b. `dhara_missed_checkin_v3` (4 variables + button)
 ```
 Hi {{1}},
 
@@ -127,7 +130,7 @@ Hi {{1}},
 Samples: `Anita`, `Priya`, `6:30 PM on 10 December`, `Indiranagar`.
 Button: same as 2b ("View live journey", `https://jubilant-analysis-production-114d6034.up.railway.app/api/guardian/live/{{1}}`).
 
-#### 6c. `dhara_help_requested_v2` (4 variables + button)
+#### 6c. `dhara_help_requested_v3` (4 variables + button)
 ```
 Hi {{1}},
 
@@ -146,7 +149,7 @@ Hi {{1}},
 Samples: `Anita`, `Priya`, `6:42 PM on 10 December`, `Indiranagar`.
 Button: same as 2b.
 
-#### 6d. `dhara_arrived_safe_v2` (4 variables, no button)
+#### 6d. `dhara_arrived_safe_v3` (4 variables, no button)
 ```
 Hi {{1}},
 

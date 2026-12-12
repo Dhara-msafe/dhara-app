@@ -296,7 +296,7 @@ async def test_missed_checkin_reaches_muted_but_not_without_consent(env):
     body = [p["text"] for p in tpl["components"][0]["parameters"]]
     # 12 Dec 2026: spaced-out wording; the area is its own line and the live
     # map is a button (112 is fixed text in the template).
-    assert tpl["name"] == "dhara_missed_checkin_v2"
+    assert tpl["name"] == "dhara_missed_checkin_v3"
     assert body[0] == "there" and body[1] == "Priya" and body[3] == "Indiranagar"
     assert tpl["components"][1]["sub_type"] == "url"
 
@@ -306,7 +306,7 @@ async def test_help_respects_emergency_permission(env):
     db, rec, links, pushes, jr, _ = env
     await jr._notify_linked_recipients(OWNER, rec, "help_requested", idempotency_suffix="t1")
     assert sorted(_sent_to()) == ["919000000002", "919876543210"]        # not noemg, not old
-    assert FakeMeta.calls[0]["json"]["template"]["name"] == "dhara_help_requested_v2"
+    assert FakeMeta.calls[0]["json"]["template"]["name"] == "dhara_help_requested_v3"
 
 
 @pytest.mark.asyncio
@@ -328,7 +328,7 @@ async def test_invite_on_whatsapp_and_accept_records_consent(env):
         res = await tc.invite(body, user={"id": "owner-new", "name": "Priya"})
     assert res["invited_by_whatsapp"] is True
     call = FakeMeta.calls[-1]["json"]
-    assert call["to"] == "919811122233" and call["template"]["name"] == "dhara_safety_invite_v2"
+    assert call["to"] == "919811122233" and call["template"]["name"] == "dhara_safety_invite_v3"
     params = call["template"]["components"][0]["parameters"]
     assert [p["text"] for p in params] == ["Amma", "Priya"]
     # The "View invitation" button carries only the token; the base URL is
@@ -488,7 +488,7 @@ async def test_no_location_permission_gets_plain_started_message(env):
     await db.trusted_circle_links.update_one({"id": links["wa"]["id"]},
                                              {"$set": {"permissions.temp_location": False}})
     call = await _started_with_journey(db, rec, jr)
-    assert call["json"]["template"]["name"] == "dhara_journey_started"
+    assert call["json"]["template"]["name"] == "dhara_journey_started_v2"
     assert len(call["json"]["template"]["components"]) == 1
 
 
@@ -503,7 +503,7 @@ async def test_falls_back_to_plain_template_if_live_one_is_refused(env, monkeypa
     monkeypatch.setattr(FakeMeta, "post", post)
     await _started_with_journey(db, rec, jr)
     names = [(c["json"]["to"], c["json"]["template"]["name"]) for c in FakeMeta.calls]
-    assert ("919876543210", "dhara_journey_started") in names
+    assert ("919876543210", "dhara_journey_started_v2") in names
 
 
 @pytest.mark.asyncio
@@ -538,12 +538,12 @@ async def test_missed_v2_not_approved_falls_back_to_old_wording_with_link(env, m
     orig = FakeMeta.post
 
     async def post(self, url, headers=None, json=None):
-        FakeMeta.status = 400 if json["template"]["name"].endswith("_v2") else 200
+        FakeMeta.status = 400 if json["template"]["name"].endswith("_v3") else 200
         return await orig(self, url, headers=headers, json=json)
     monkeypatch.setattr(FakeMeta, "post", post)
     await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix="f1")
     mine = [c["json"]["template"] for c in FakeMeta.calls if c["json"]["to"] == "919876543210"]
-    assert [t["name"] for t in mine] == ["dhara_missed_checkin_v2", "dhara_missed_checkin"]
+    assert [t["name"] for t in mine] == ["dhara_missed_checkin_v3", "dhara_missed_checkin_v2"]
     details = mine[1]["components"][0]["parameters"][3]["text"]
     assert "Indiranagar" in details and "/api/guardian/live/" in details and "112" in details
 
@@ -554,7 +554,7 @@ async def test_arrived_v2_names_the_place_and_time(env):
     await jr._notify_linked_recipients(OWNER, rec, "journey_completed")
     call = next(c for c in FakeMeta.calls if c["json"]["to"] == "919876543210")
     tpl = call["json"]["template"]
-    assert tpl["name"] == "dhara_arrived_safe_v2" and len(tpl["components"]) == 1
+    assert tpl["name"] == "dhara_arrived_safe_v3" and len(tpl["components"]) == 1
     texts = [p["text"] for p in tpl["components"][0]["parameters"]]
     assert texts[:3] == ["there", "Priya", "Office"] and " on " in texts[3]
 
@@ -566,7 +566,7 @@ async def test_help_without_location_uses_old_wording(env):
                                              {"$set": {"permissions.temp_location": False}})
     await jr._notify_linked_recipients(OWNER, rec, "help_requested", idempotency_suffix="h2")
     call = next(c for c in FakeMeta.calls if c["json"]["to"] == "919876543210")
-    assert call["json"]["template"]["name"] == "dhara_help_requested"
+    assert call["json"]["template"]["name"] == "dhara_help_requested_v2"
 
 
 @pytest.mark.asyncio
@@ -575,7 +575,7 @@ async def test_invite_v2_not_approved_falls_back_to_link_in_text(env, monkeypatc
     orig = FakeMeta.post
 
     async def post(self, url, headers=None, json=None):
-        FakeMeta.status = 400 if json["template"]["name"].endswith("_v2") else 200
+        FakeMeta.status = 400 if json["template"]["name"].endswith(("_v2", "_v3")) else 200
         return await orig(self, url, headers=headers, json=json)
     monkeypatch.setattr(FakeMeta, "post", post)
     body = tc.InviteIn(name="Amma", phone="+91 98111 22244", email="amma2@example.com")

@@ -68,10 +68,17 @@ TEMPLATES: dict[str, int] = {
     # 12 Dec 2026 (Callistus: "all the templates like the v2"): every other
     # message in the same spaced-out style with emojis and bold labels. Each
     # is sent first and falls back to its old wording while it is in review.
-    "dhara_safety_invite_v2": 2,   # contact, owner (+ "View invitation" button)
-    "dhara_missed_checkin_v2": 4,  # contact, owner, expected time, last area (+ live button)
-    "dhara_help_requested_v2": 4,  # contact, owner, time asked, last area (+ live button)
-    "dhara_arrived_safe_v2": 4,    # contact, owner, destination, arrival time
+    # v2 (submitted from the Mac, 12 Dec): same variables as v1, spaced out.
+    "dhara_safety_invite_v2": 3,
+    "dhara_journey_started_v2": 4,
+    "dhara_missed_checkin_v2": 4,
+    "dhara_help_requested_v2": 4,
+    "dhara_arrived_safe_v2": 2,
+    # v3: spaced out WITH buttons (link out of the text), area-only {{4}}.
+    "dhara_safety_invite_v3": 2,   # contact, owner (+ "View invitation" button)
+    "dhara_missed_checkin_v3": 4,  # contact, owner, expected time, last area (+ live button)
+    "dhara_help_requested_v3": 4,  # contact, owner, time asked, last area (+ live button)
+    "dhara_arrived_safe_v3": 4,    # contact, owner, destination, arrival time
 }
 
 # Templates that end with one URL button whose address takes a variable
@@ -80,10 +87,10 @@ URL_BUTTON_TEMPLATES: dict[str, int] = {
     "dhara_journey_live": 1,
     "dhara_journey_live_v2": 1,
     # Button base: <PUBLIC_BASE_URL>/api/trusted-circle/invitation/email/{{1}}
-    "dhara_safety_invite_v2": 1,
+    "dhara_safety_invite_v3": 1,
     # Button base: <PUBLIC_BASE_URL>/api/guardian/live/{{1}}
-    "dhara_missed_checkin_v2": 1,
-    "dhara_help_requested_v2": 1,
+    "dhara_missed_checkin_v3": 1,
+    "dhara_help_requested_v3": 1,
 }
 
 # Journey started with the live link: newest wording first. A template Meta
