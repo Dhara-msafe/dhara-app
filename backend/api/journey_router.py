@@ -1639,9 +1639,9 @@ a.btn{flex:1;text-align:center;padding:12px;border-radius:999px;text-decoration:
  <div class="cell"><div class="k">Estimated arrival</div><div class="v" id="eta">–</div></div>
  <div class="cell"><div class="k">Last update</div><div class="v" id="age">–</div></div>
 </div>
-<div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Directions to her now</a>
+<div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Go to her: directions in Google Maps</a>
 <a class="btn call hide" id="call" href="tel:112">Call 112</a></div>
-<p class="foot hide" id="gmnote">“Directions to her now” opens Google Maps with directions to where she is at this moment. Google Maps does not follow her as she moves: come back to this page for her live position.</p>
+<p class="foot hide" id="gmnote">This button appears only when she may need help: she pressed Help, missed her check-in, or moved off her planned route. It opens Google Maps with directions to where she is right now, so you can go to her. Google Maps does not follow her as she moves, so keep this page open for her live position.</p>
 <p class="foot">Dhara · MSafe Solutions. You see this because she chose you as a trusted contact and allowed you to see her location. It works only while her journey is open and updates by itself. Please do not forward this link.</p>
 <script>
 var KEY=__MAPS_KEY__;var TOKEN=location.pathname.split('/').filter(Boolean).pop();
@@ -1650,11 +1650,14 @@ function $(i){return document.getElementById(i)}
 function clock(iso){if(!iso)return'–';try{return new Date(iso).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})}catch(e){return'–'}}
 function ago(s){if(s==null)return'–';if(s<60)return'just now';if(s<3600)return Math.round(s/60)+' min ago';return Math.round(s/3600)+' hr ago'}
 function dist(a,b){var R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r;var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)*Math.sin(dn/2);return 2*R*Math.asin(Math.sqrt(x))}
+function segDist(p,a,b){var r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;var ax=(a.lng-p.lng)*k,ay=(a.lat-p.lat)*m,bx=(b.lng-p.lng)*k,by=(b.lat-p.lat)*m,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0;var x=ax+t*dx,y=ay+t*dy;return Math.sqrt(x*x+y*y)}
+function offRoute(d){if(!d.position||!d.route||!d.route.points||d.route.points.length<2)return false;var p=d.position,best=1e12,pts=d.route.points;for(var i=1;i<pts.length;i++){best=Math.min(best,segDist(p,{lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]}))}
+ if(d.destination_point&&dist(p,d.destination_point)<=Math.max(300,d.destination_point.radius_m||0))return false;return best>Math.max(500,2*(p.accuracy||0))}
 function dur(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return m+' min';return Math.floor(m/60)+' hr '+(m%60)+' min'}
 function banner(cls,txt){var b=$('banner');b.className='banner '+cls;b.textContent=txt}
-function loadMaps(){if(!KEY){$('map').textContent='Map is not available here. Use “Directions to her now” below.';return}
+function loadMaps(){if(!KEY){$('map').textContent='Map is not available here. The details below still update.';return}
  window.__dharaMap=function(){mapsReady=true;map=new google.maps.Map($('map'),{zoom:13,center:{lat:20.59,lng:78.96},disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});if(last)draw(last)};
- var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){$('map').textContent='Map could not load. Use “Directions to her now” below.'};document.head.appendChild(s)}
+ var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){$('map').textContent='Map could not load. The details below still update.'};document.head.appendChild(s)}
 function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=false;
  if(d.route&&d.route.points){var path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});if(!line)line=new google.maps.Polyline({map:map,strokeColor:'#3A6FD8',strokeOpacity:.85,strokeWeight:5});line.setPath(path);path.forEach(function(p){b.extend(p)});any=true}
  if(d.destination_point){var p={lat:d.destination_point.lat,lng:d.destination_point.lng};if(!dest)dest=new google.maps.Marker({map:map,title:'Destination'});dest.setPosition(p);
@@ -1663,15 +1666,17 @@ function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=f
   if(d.position.accuracy){if(!acc)acc=new google.maps.Circle({map:map,strokeOpacity:0,fillColor:'#C62828',fillOpacity:.12});acc.setCenter(q);acc.setRadius(Math.min(d.position.accuracy,2000))}b.extend(q);any=true;
   if(fitted&&!map.getBounds().contains(q))map.panTo(q)}
  if(any&&!fitted){map.fitBounds(b,40);fitted=true}}
-function render(d){last=d;var name=d.name||'She';
+function render(d){last=d;var name=d.name||'She';var off=offRoute(d);
  if(d.phase==='none'){$('title').textContent='Nothing to show';$('sub').textContent='This link is not active. The journey may have ended, or she may have changed who she shares with.';['map','grid','btns'].forEach(function(i){$(i).classList.add('hide')});return false}
  if(d.phase==='arrived'||d.phase==='ended'){$('title').textContent=d.phase==='arrived'?name+' has arrived safely':name+'’s journey has ended';$('sub').textContent=d.closed_at?('At '+clock(d.closed_at)):'';banner('ok',d.phase==='arrived'?'She marked herself safe. Live location is no longer shared.':'Live location is no longer shared.');['map','grid','btns'].forEach(function(i){$(i).classList.add('hide')});return false}
  $('title').textContent=name+' is on a journey';$('sub').textContent='Started '+clock(d.started_at)+(d.destination?' · to '+d.destination:'');
  $('dest').textContent=d.destination||'–';$('exp').textContent=clock(d.expected_at);
  if(d.phase==='help'){banner('bad',name+' asked for help at '+clock(d.help_at)+'. Try to call her now. If you cannot reach her, call 112.');$('call').classList.remove('hide')}
  else if(d.phase==='missed'){banner('warn',name+' has not checked in by '+clock(d.expected_at)+'. Please try to contact her. If you cannot reach her and are worried, call 112.');$('call').classList.remove('hide')}
+ else if(off){banner('warn',name+' seems to have moved off her planned route. It may be nothing (a detour or a different road), but you may want to call her.');$('call').classList.add('hide')}
  else{banner('ok','On the way. This page updates by itself.');$('call').classList.add('hide')}
- if(d.position){$('age').textContent=ago(d.position.age_seconds);var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;g.classList.remove('hide');$('gmnote').classList.remove('hide');
+ var danger=(d.phase==='help'||d.phase==='missed'||off);
+ if(d.position){$('age').textContent=ago(d.position.age_seconds);var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;g.classList.toggle('hide',!danger);$('gmnote').classList.toggle('hide',!danger);
   if(d.position.age_seconds>300)$('age').textContent+=' (no new signal)';
   if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
    if(d.destination_point.radius_m&&m<=d.destination_point.radius_m)$('eta').textContent='Near destination';else $('eta').textContent=dur(m*1.3/sp)+' · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')}}
