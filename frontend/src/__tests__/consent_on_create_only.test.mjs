@@ -22,8 +22,8 @@ test('first install: How it helps goes straight to the privacy notice', () => {
   assert.doesNotMatch(howItHelps, /router\.replace\('\/login'\)/);
 });
 
-test('guard: signed-out sign-in and forgot-password are not forced through the notice', () => {
-  assert.match(layout, /if \(!user && \(segments\[0\] === 'login' \|\| segments\[0\] === 'forgot-password'\)\) return;/);
+test('guard: signed-out sign-in, forgot-password and the email-code step are not forced through the notice', () => {
+  assert.match(layout, /if \(!user && \(segments\[0\] === 'login' \|\| segments\[0\] === 'forgot-password' \|\| segments\[0\] === 'verify-email'\)\) return;/);
 });
 
 test('guard: signed-out /signup without consent goes to the notice with next=signup', () => {

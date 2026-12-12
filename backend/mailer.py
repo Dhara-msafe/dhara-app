@@ -189,6 +189,24 @@ def password_reset_otp_email(*, name: str, code: str, minutes: int) -> tuple[str
     return subject, _shell(inner)
 
 
+def signup_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
+    """Returns (subject, html) for the new-account email code. Fixed template."""
+    subject = f"{code} is your DHARA code"
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
+        "welcome to DHARA. Enter this code in the app to confirm your email address.</td></tr>"
+        '<tr><td align="center" style="padding:24px 0">'
+        '<div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#12203A;'
+        'background:#F3EFE7;border-radius:10px;padding:16px 8px">'
+        f"{escape(code)}</div></td></tr>"
+        f'<tr><td style="font-size:14px;line-height:21px;color:#4A5568">This code expires in '
+        f"{minutes} minutes and can be used once. If you did not create a DHARA account, "
+        "ignore this email.</td></tr>"
+    )
+    return subject, _shell(inner)
+
+
 def account_deletion_otp_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
     """Returns (subject, html) for the account-deletion OTP. Fixed template."""
     subject = "Confirm deletion of your Dhara account"

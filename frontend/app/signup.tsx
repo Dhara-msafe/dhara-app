@@ -9,6 +9,7 @@ import { theme } from '@/src/theme';
 import { SosPill112 } from '@/src/ui/kit';
 import { passwordMeetsRule, PASSWORD_RULE_MSG } from '@/src/passwordRule';
 import { PasswordLabelWithRules } from '@/src/components/PasswordLabelWithRules';
+import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
 
 export default function Signup() {
   useLightStatusBar(); // redesign v3: white status-bar icons over the dark header
@@ -50,6 +51,11 @@ export default function Signup() {
       await register(email.trim(), password, name.trim(), phone.trim(), true, termsVersion);
       router.replace('/state?onboarding=1');
     } catch (e: any) {
+      // 12 Dec: new accounts confirm their email with a 6-digit code first.
+      if (e?.code === EMAIL_CODE_REQUIRED) {
+        router.push({ pathname: '/verify-email', params: { next: 'onboarding' } } as any);
+        return;
+      }
       setError(e?.message || 'Registration failed');
     } finally {
       submitting.current = false;
