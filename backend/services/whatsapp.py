@@ -57,6 +57,16 @@ TEMPLATES: dict[str, int] = {
     "dhara_missed_checkin": 4,     # contact, owner, expected time, details
     "dhara_help_requested": 4,     # contact, owner, time, details
     "dhara_arrived_safe": 2,       # contact, owner
+    # Dec 2026: journey started WITH a "View live journey" button. The button
+    # URL is fixed in WhatsApp Manager as <PUBLIC_BASE_URL>/api/guardian/live/{{1}}
+    # and we fill in only the per-person, per-journey token at the end.
+    "dhara_journey_live": 4,       # contact, owner, destination, expected time
+}
+
+# Templates that end with one URL button whose address takes a variable
+# suffix. Value = number of button variables (always 1 here).
+URL_BUTTON_TEMPLATES: dict[str, int] = {
+    "dhara_journey_live": 1,
 }
 
 
@@ -174,7 +184,18 @@ def _clean_param(value) -> str:
     return s[:_PARAM_MAX]
 
 
-def build_payload(to: str, template: str, params: list) -> dict:
+def build_payload(to: str, template: str, params: list,
+                  button_params: Optional[list] = None) -> dict:
+    components = [{
+        "type": "body",
+        "parameters": [{"type": "text", "text": _clean_param(p)} for p in params],
+    }]
+    if button_params:
+        # The URL suffix is sent as-is (it is a token, not prose).
+        components.append({
+            "type": "button", "sub_type": "url", "index": "0",
+            "parameters": [{"type": "text", "text": str(b)} for b in button_params],
+        })
     return {
         "messaging_product": "whatsapp",
         "recipient_type": "individual",
@@ -183,10 +204,7 @@ def build_payload(to: str, template: str, params: list) -> dict:
         "template": {
             "name": template,
             "language": {"code": _lang()},
-            "components": [{
-                "type": "body",
-                "parameters": [{"type": "text", "text": _clean_param(p)} for p in params],
-            }],
+            "components": components,
         },
     }
 
@@ -202,6 +220,7 @@ async def _log(doc: dict) -> None:
 async def send_template(
     *, to_phone: Optional[str], template: str, params: list,
     link_id: Optional[str] = None, alert_type: Optional[str] = None,
+    button_params: Optional[list] = None,
 ) -> dict:
     """Send one approved template. Never raises.
 
@@ -220,12 +239,15 @@ async def send_template(
     if template not in TEMPLATES or len(params) != TEMPLATES[template]:
         logger.error("[whatsapp] template %s called with %d params", template, len(params))
         return {"status": "failed", "reason": "template_mismatch"}
+    if len(button_params or []) != URL_BUTTON_TEMPLATES.get(template, 0):
+        logger.error("[whatsapp] template %s called with wrong button params", template)
+        return {"status": "failed", "reason": "template_mismatch"}
     if not e164:
         return {"status": "skipped", "reason": "no_valid_number"}
     if not may_message(e164):
         return {"status": "skipped", "reason": "not_on_pilot_list"}
 
-    payload = build_payload(e164, template, params)
+    payload = build_payload(e164, template, params, button_params)
     if not should_send(WHATSAPP) or not configured():
         reason = "not_configured" if should_send(WHATSAPP) else "channel_not_live"
         sim_id = await record_simulated(WHATSAPP, mask(e164), {
