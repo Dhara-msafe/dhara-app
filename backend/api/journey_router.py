@@ -16,6 +16,7 @@ DPDP-compliance:
 """
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import string
@@ -292,6 +293,26 @@ def _whatsapp_recipient(link: dict, type_: str) -> Optional[str]:
     return wa.to_e164(link.get("contact_phone_e164") or link.get("contact_phone"))
 
 
+async def _live_view_token(link: dict, rec: dict) -> Optional[str]:
+    """Token for the live journey page, registered on the journey so the page
+    can find it. None when this person may not see her location."""
+    from services import guardian_email as ge
+    if not (link.get("permissions") or {}).get("temp_location"):
+        return None
+    token = ge.live_token_for(link.get("id"), rec.get("token"))
+    if not token:
+        return None
+    try:
+        await db.safety_journeys.update_one(
+            {"token": rec["token"]},
+            {"$addToSet": {"live_view": {"h": ge.hash_token(token), "link_id": link["id"]}}},
+        )
+    except Exception as e:
+        logger.warning("[journey] live link not registered: %s", type(e).__name__)
+        return None
+    return token
+
+
 async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, type_: str) -> bool:
     """Send one WhatsApp alert. Never raises."""
     try:
@@ -301,10 +322,13 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
         from services import whatsapp as wa
         from services import guardian_email as ge
         perms = link.get("permissions") or {}
-        view_url = None
-        if perms.get("temp_location"):
-            token = ge.view_token_for(link["id"])
-            view_url = ge.guardian_view_url(token) if token else None
+        # Dec 2026 (Callistus): the trusted person follows the whole journey
+        # live: map, route, moving dot, destination, ETA, status. Only for a
+        # person she allowed to see her location, only while it is open.
+        live_token = None
+        if type_ in ("journey_started", "missed_checkin", "help_requested"):
+            live_token = await _live_view_token(link, rec)
+        view_url = ge.guardian_live_url(live_token) if live_token else None
         last = (rec.get("last_location") or {}) if perms.get("temp_location") else {}
         area = last.get("area")
 
@@ -313,25 +337,40 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
             if area:
                 parts.append(f"Last known area: {area}.")
             if view_url:
-                parts.append(f"See it here: {view_url}")
+                parts.append(f"Follow it live: {view_url}")
             if not parts:
                 parts.append("No location is shared with you for this journey.")
             if urgent:
                 parts.append("If you cannot reach them and are worried, call 112.")
             return " ".join(parts)
 
-        template = wa.ALERT_TEMPLATES[type_]
         hi = wa.greeting_name(link)
         if type_ == "journey_started":
-            # No free-text variable here: Meta classed the open version as
-            # marketing. The link comes with missed check-in / help instead.
             params = [hi, owner_name, rec.get("destination") or "their destination",
                       _local_clock(rec.get("expected_checkin_at"))]
+            if live_token:
+                for live_template in wa.JOURNEY_LIVE_TEMPLATES:
+                    res = await wa.send_template(
+                        to_phone=number, template=live_template, params=params,
+                        link_id=link.get("id"), alert_type=type_, button_params=[live_token],
+                    )
+                    if res.get("status") in ("sent", "simulated"):
+                        return True
+                    if res.get("status") == "skipped":
+                        return False
+                    # Not approved yet (or refused): try the next wording,
+                    # and in the end the plain one still says she is on her way.
+                    logger.info("[journey] %s not sent (%s); trying the next one", live_template,
+                                res.get("error_code") or res.get("reason"))
+            template = "dhara_journey_started"
         elif type_ == "missed_checkin":
+            template = wa.ALERT_TEMPLATES[type_]
             params = [hi, owner_name, _local_clock(rec.get("expected_checkin_at")), details(True)]
         elif type_ == "help_requested":
+            template = wa.ALERT_TEMPLATES[type_]
             params = [hi, owner_name, _local_clock(datetime.now(timezone.utc).isoformat()), details(True)]
         else:  # journey_completed / arrival_confirmed
+            template = wa.ALERT_TEMPLATES[type_]
             params = [hi, owner_name]
         res = await wa.send_template(
             to_phone=number, template=template, params=params,
@@ -1467,6 +1506,214 @@ async def guardian_email_view(token: str):
         "her journey is open.</p>",
         refresh_seconds=30,
     )
+
+
+# ── Dec 2026: "follow her journey live" page for a WhatsApp guardian ────────
+#
+# Callistus (12 Dec 2026): a trusted person who gets the journey-started
+# WhatsApp should be able to follow the WHOLE journey live: the planned route,
+# the destination and arrival area, the moving position, the ETA and whether
+# she has checked in, asked for help or arrived. This is more than the
+# area-only email page (A46) on purpose, and it is fenced in:
+#   * only for a person she allowed to see her location (temp_location),
+#     whose link is accepted and who she picked for THIS journey;
+#   * the token is per person AND per journey (an old link never shows a new
+#     journey) and only its hash is stored;
+#   * the moment the journey ends (arrived, sharing stopped, expired) the page
+#     shows that it ended and no location at all;
+#   * an unknown token gets the same "nothing to show" answer as an ended one.
+
+async def _live_journey_for(token: str) -> tuple[Optional[dict], Optional[dict]]:
+    from services.guardian_email import hash_token
+    if not token or len(token) > 100:
+        return None, None
+    rec = await db.safety_journeys.find_one({"live_view.h": hash_token(token)})
+    if not rec:
+        return None, None
+    link_id = next((v.get("link_id") for v in rec.get("live_view") or []
+                    if v.get("h") == hash_token(token)), None)
+    if not link_id or link_id not in (rec.get("recipient_link_ids") or []):
+        return None, None
+    link = await db.trusted_circle_links.find_one({"id": link_id, "owner_id": rec.get("user_id")})
+    if (not link or link.get("status") != "accepted"
+            or not (link.get("permissions") or {}).get("temp_location")):
+        return None, None
+    return rec, link
+
+
+def _live_phase(rec: dict, now: datetime) -> str:
+    if rec.get("status") == "safe" or rec.get("safe_at"):
+        return "arrived"
+    if rec.get("sharing_revoked_at") or rec.get("status") != "in_progress":
+        return "ended"
+    exp = rec.get("expires_at")
+    try:
+        if exp and now > datetime.fromisoformat(exp):
+            return "ended"
+    except Exception:
+        pass
+    if rec.get("help_alert_at"):
+        return "help"
+    if rec.get("missed_checkin_notified_at"):
+        return "missed"
+    return "on_the_way"
+
+
+_LIVE_HEADERS = {
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store, no-cache, max-age=0, must-revalidate",
+    "X-Content-Type-Options": "nosniff",
+    "X-Robots-Tag": "noindex, nofollow",
+}
+
+
+@router.get("/guardian/live/{token}/data", include_in_schema=False)
+async def guardian_live_data(token: str):
+    from fastapi.responses import JSONResponse
+    now = datetime.now(timezone.utc)
+    rec, link = await _live_journey_for(token)
+    if not rec:
+        return JSONResponse({"phase": "none", "server_time": now.isoformat()}, headers=_LIVE_HEADERS)
+    phase = _live_phase(rec, now)
+    body: dict = {
+        "phase": phase,
+        "name": rec.get("user_display") or link.get("owner_name") or "She",
+        "server_time": now.isoformat(),
+    }
+    if phase in ("arrived", "ended"):
+        # Over: say so, show nothing about where she is or was.
+        body["closed_at"] = rec.get("safe_at") or rec.get("sharing_revoked_at") or rec.get("expires_at")
+        return JSONResponse(body, headers=_LIVE_HEADERS)
+    body.update({
+        "destination": rec.get("destination"),
+        "started_at": rec.get("started_at"),
+        "expected_at": rec.get("expected_checkin_at"),
+        "help_at": rec.get("help_alert_at"),
+    })
+    if rec.get("destination_lat") is not None and rec.get("destination_lng") is not None:
+        body["destination_point"] = {"lat": rec["destination_lat"], "lng": rec["destination_lng"],
+                                     "radius_m": rec.get("radius_meters")}
+    route = rec.get("route") or {}
+    if route.get("points"):
+        body["route"] = {"points": route["points"], "distance_m": route.get("distance_m"),
+                         "duration_s": route.get("duration_s")}
+    last = rec.get("last_location") or {}
+    if last.get("lat") is not None and last.get("lng") is not None:
+        body["position"] = {
+            "lat": last["lat"], "lng": last["lng"], "accuracy": last.get("accuracy"),
+            "area": last.get("area"),
+            "age_seconds": _age_seconds(last.get("updated_at"), now) if last.get("updated_at") else None,
+        }
+    return JSONResponse(body, headers=_LIVE_HEADERS)
+
+
+@router.get("/guardian/live/{token}", response_class=HTMLResponse, include_in_schema=False)
+async def guardian_live_page(token: str):
+    """The page itself is the same for every token: it reads .../data."""
+    key = (os.environ.get("GOOGLE_MAPS_WEB_API_KEY") or "").strip()
+    return HTMLResponse(_LIVE_PAGE.replace("__MAPS_KEY__", json.dumps(key)),
+                        headers={**_LIVE_HEADERS, "X-Frame-Options": "DENY"})
+
+
+_LIVE_PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0E1A33">
+<title>Live journey · Dhara</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,Arial,sans-serif;color:#0E1A33;
+ background:radial-gradient(120% 80% at 10% 0%,#CFE3FF 0%,transparent 55%),radial-gradient(90% 70% at 100% 30%,#FFD9E4 0%,transparent 55%),radial-gradient(100% 80% at 30% 100%,#D6F5E8 0%,transparent 60%),#EEF2F8;overflow:hidden}
+#map{position:fixed;inset:0;z-index:0}
+.glass{background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.42));-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
+ border:1px solid rgba(255,255,255,.75);box-shadow:0 8px 24px rgba(14,26,51,.16),inset 0 1px 0 rgba(255,255,255,.9)}
+.top{position:fixed;z-index:2;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.pill{display:flex;align-items:center;gap:10px;padding:9px 10px 9px 14px;border-radius:999px}
+.who{flex:1;min-width:0}.who b{display:block;font-size:15px;line-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who span{display:block;font-size:12px;color:#3F4C63;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:rgba(30,86,49,.12);color:#1E5631}
+.chip i{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(30,86,49,.45)}70%{box-shadow:0 0 0 7px rgba(30,86,49,0)}100%{box-shadow:0 0 0 0 rgba(30,86,49,0)}}
+.chip.warn{background:rgba(180,95,0,.15);color:#8A4B00}.chip.bad{background:rgba(198,40,40,.15);color:#B71C1C}
+.banner{align-self:flex-start;max-width:100%;padding:7px 12px;border-radius:14px;font-weight:700;font-size:13px;line-height:17px}
+.banner.ok{display:none}.warn.banner{background:rgba(255,236,200,.86);color:#7A4200}.bad.banner{background:rgba(255,226,226,.9);color:#9B1C1C}
+.bar{position:fixed;z-index:2;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);border-radius:22px;padding:10px}
+.stats{display:flex;gap:6px}
+.st{flex:1;min-width:0;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);border-radius:14px;padding:6px 8px;text-align:center}
+.k{font-size:10px;color:#56627A;text-transform:uppercase;letter-spacing:.05em;font-weight:700}.v{font-size:14px;font-weight:800;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btns{display:flex;gap:6px;margin-top:8px}.btns:empty{display:none}
+a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decoration:none;font-weight:800;font-size:14px}
+.call{background:linear-gradient(180deg,#E53935,#C62828);color:#fff;box-shadow:0 6px 16px rgba(198,40,40,.32)}
+.gm{background:linear-gradient(180deg,#1F3260,#0E1A33);color:#fff;box-shadow:0 6px 16px rgba(14,26,51,.28)}
+.info{display:block;margin:8px auto 0;background:none;border:0;color:#3F4C63;font-size:12px;font-weight:600;text-decoration:underline;cursor:pointer}
+.more{font-size:12px;line-height:17px;color:#3F4C63;margin:6px 4px 2px}
+.center{position:fixed;z-index:2;left:10px;right:10px;top:50%;transform:translateY(-50%);border-radius:24px;padding:22px;text-align:center}
+.center h1{font-size:20px;margin:0 0 6px}.center p{margin:0;color:#3F4C63;font-size:14px;line-height:20px}
+.hide{display:none!important}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(255,255,255,.93)}}
+</style></head><body>
+<div id="map"></div>
+<div class="top" id="top">
+ <div class="glass pill"><div class="who"><b id="title">Loading…</b><span id="sub"></span></div><span class="chip" id="chip"><i></i><span id="chiptxt">Live</span></span></div>
+ <div id="banner" class="glass banner ok"></div>
+</div>
+<div class="glass bar" id="sheet">
+ <div class="stats">
+  <div class="st"><div class="k" id="etak">Arriving in</div><div class="v" id="eta">–</div></div>
+  <div class="st"><div class="k">Expected by</div><div class="v" id="exp">–</div></div>
+  <div class="st"><div class="k">Updated</div><div class="v" id="age">–</div></div>
+ </div>
+ <div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Directions to her</a><a class="btn call hide" id="call" href="tel:112">Call 112</a></div>
+ <button class="info" id="infobtn" type="button">About this page</button>
+ <div class="more hide" id="more"><p class="hide" id="gmnote" style="margin:0 0 6px"><b>Directions to her</b> appears only when she may need help (Help pressed, check-in missed, or off her route). It opens Google Maps to where she is <b>right now</b>. Google Maps will not follow her: keep this page open for her live position.</p>
+ <p style="margin:0">Going to <b id="dest">–</b>. Shared with you as her trusted contact, only while her journey is open. Please do not forward this link. Dhara · MSafe Solutions</p></div>
+</div>
+<div class="glass center hide" id="closed"><h1 id="ctitle"></h1><p id="csub"></p></div>
+<script>
+var KEY=__MAPS_KEY__;var TOKEN=location.pathname.split('/').filter(Boolean).pop();
+var map,me,acc,dest,ring,line,fitted=false,mapsReady=false,last=null;
+function $(i){return document.getElementById(i)}
+function clock(iso){if(!iso)return'–';try{return new Date(iso).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})}catch(e){return'–'}}
+function ago(s){if(s==null)return'–';if(s<60)return'just now';if(s<3600)return Math.round(s/60)+' min ago';return Math.round(s/3600)+' hr ago'}
+function dist(a,b){var R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r;var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)*Math.sin(dn/2);return 2*R*Math.asin(Math.sqrt(x))}
+function segDist(p,a,b){var r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;var ax=(a.lng-p.lng)*k,ay=(a.lat-p.lat)*m,bx=(b.lng-p.lng)*k,by=(b.lat-p.lat)*m,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0;var x=ax+t*dx,y=ay+t*dy;return Math.sqrt(x*x+y*y)}
+function offRoute(d){if(!d.position||!d.route||!d.route.points||d.route.points.length<2)return false;var p=d.position,best=1e12,pts=d.route.points;for(var i=1;i<pts.length;i++){best=Math.min(best,segDist(p,{lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]}))}
+ if(d.destination_point&&dist(p,d.destination_point)<=Math.max(300,d.destination_point.radius_m||0))return false;return best>Math.max(500,2*(p.accuracy||0))}
+function dur(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return m+' min';return Math.floor(m/60)+' hr '+(m%60)+' min'}
+function banner(cls,txt){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=cls==='bad'?'Needs help':cls==='warn'?'Check on her':'Live'}
+function loadMaps(){if(!KEY){return}
+ window.__dharaMap=function(){mapsReady=true;map=new google.maps.Map($('map'),{zoom:13,center:{lat:20.59,lng:78.96},disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});if(last)draw(last)};
+ var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){};document.head.appendChild(s)}
+function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=false;
+ if(d.route&&d.route.points){var path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});if(!line)line=new google.maps.Polyline({map:map,strokeColor:'#3A6FD8',strokeOpacity:.85,strokeWeight:5});line.setPath(path);path.forEach(function(p){b.extend(p)});any=true}
+ if(d.destination_point){var p={lat:d.destination_point.lat,lng:d.destination_point.lng};if(!dest)dest=new google.maps.Marker({map:map,title:'Destination'});dest.setPosition(p);
+  if(d.destination_point.radius_m){if(!ring)ring=new google.maps.Circle({map:map,strokeColor:'#1E5631',strokeOpacity:.6,strokeWeight:1,fillColor:'#1E5631',fillOpacity:.08});ring.setCenter(p);ring.setRadius(d.destination_point.radius_m)}b.extend(p);any=true}
+ if(d.position){var q={lat:d.position.lat,lng:d.position.lng};if(!me)me=new google.maps.Marker({map:map,zIndex:9,icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:'#C62828',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});me.setPosition(q);
+  if(d.position.accuracy){if(!acc)acc=new google.maps.Circle({map:map,strokeOpacity:0,fillColor:'#C62828',fillOpacity:.12});acc.setCenter(q);acc.setRadius(Math.min(d.position.accuracy,2000))}b.extend(q);any=true;
+  if(fitted&&!map.getBounds().contains(q))map.panTo(q)}
+ if(any&&!fitted){map.fitBounds(b,{top:130,bottom:190,left:30,right:30});fitted=true}}
+function closed(t,sub){['map','top','sheet'].forEach(function(i){$(i).classList.add('hide')});$('ctitle').textContent=t;$('csub').textContent=sub;$('closed').classList.remove('hide');return false}
+function render(d){last=d;var name=d.name||'She';var off=offRoute(d);
+ if(d.phase==='none')return closed('Nothing to show','This link is not active. The journey may have ended, or she may have changed who she shares with.');
+ if(d.phase==='arrived')return closed(name+' has arrived safely',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
+ if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
+ $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');$('sub').textContent='Started '+clock(d.started_at)+' · updates by itself';
+ $('dest').textContent=d.destination||'her destination';$('exp').textContent=clock(d.expected_at);
+ var danger=(d.phase==='help'||d.phase==='missed'||off);
+ if(d.phase==='help')banner('bad','Asked for help at '+clock(d.help_at)+'. Call her now; if no answer, call 112.');
+ else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach her.');
+ else if(off)banner('warn','Off her planned route. Maybe a detour; you may want to call her.');
+ else banner('ok','');
+ $('call').classList.toggle('hide',!(d.phase==='help'||d.phase==='missed'));
+ if(d.position){$('age').textContent=ago(d.position.age_seconds)+(d.position.age_seconds>300?' ⚠︎':'');var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
+  if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
+   var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);$('eta').textContent=near?'Nearly there':dur(m*1.3/sp);$('etak').textContent=near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left'}}
+ else{$('age').textContent='Waiting';$('eta').textContent=d.route&&d.route.duration_s?'~'+dur(d.route.duration_s):'–'}
+ $('gmaps').classList.toggle('hide',!(danger&&d.position));$('gmnote').classList.toggle('hide',!danger);
+ draw(d);return true}
+$('infobtn').onclick=function(){var m=$('more');m.classList.toggle('hide');this.textContent=m.classList.contains('hide')?'About this page':'Hide'};
+function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(render(d))setTimeout(tick,10000)}).catch(function(){$('age').textContent='Reconnecting…';setTimeout(tick,15000)})}
+loadMaps();tick();
+</script></body></html>"""
 
 
 @router.get("/journey/status/{token}", response_class=HTMLResponse, include_in_schema=False)
