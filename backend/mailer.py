@@ -118,6 +118,9 @@ def _assert_safe_email(subject: str, html: str) -> None:
 GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 GMAIL_SENDER = (os.environ.get("GMAIL_SENDER") or "").strip()
+# Optional: the From address, when it is an alias ("Send mail as") of the
+# GMAIL_SENDER mailbox, e.g. sender contact@askdhara.in, from no-reply@askdhara.in.
+GMAIL_FROM = (os.environ.get("GMAIL_FROM") or "").strip()
 _gmail_creds = None
 
 
@@ -167,7 +170,7 @@ def _gmail_raw(*, to: str, subject: str, html: str) -> str:
     from email.utils import formataddr
     msg = EmailMessage()
     name = (EMAIL_FROM_NAME or "DHARA").replace('"', "").replace("<", "").replace(">", "").strip()
-    msg["From"] = formataddr((name, GMAIL_SENDER))
+    msg["From"] = formataddr((name, GMAIL_FROM or GMAIL_SENDER))
     msg["To"] = to
     msg["Subject"] = subject
     if EMAIL_REPLY_TO:
@@ -308,8 +311,7 @@ def signup_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
         f"{minutes} minutes and can be used once. If you did not create a DHARA account, "
         "ignore this email.</td></tr>"
         '<tr><td style="font-size:12px;line-height:18px;color:#8A93A6;padding-top:12px">'
-        "DHARA is an MSafe product by Calviltech Digital Solutions, so this email comes "
-        "from a calviltech.com address.</td></tr>"
+        "DHARA is an MSafe product by Calviltech Digital Solutions.</td></tr>"
     )
     return subject, _shell(inner)
 

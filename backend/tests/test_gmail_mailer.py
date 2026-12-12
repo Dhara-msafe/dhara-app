@@ -70,3 +70,12 @@ async def test_code_email_goes_through_gmail(gmail):
     assert "123456" in msg["Subject"]
     html_part = [p for p in msg.walk() if p.get_content_type() == "text/html"][0]
     assert "123456" in html_part.get_payload(decode=True).decode()
+
+
+@pytest.mark.asyncio
+async def test_from_can_be_an_alias(monkeypatch, gmail):
+    monkeypatch.setattr(mailer, "GMAIL_FROM", "no-reply@example.org")
+    subject, html = mailer.signup_code_email(name="Nila", code="123456", minutes=10)
+    await mailer.send_email(to="nila@example.com", subject=subject, html=html)
+    msg = email.message_from_bytes(base64.urlsafe_b64decode(gmail["body"]["raw"]))
+    assert "no-reply@example.org" in msg["From"]
