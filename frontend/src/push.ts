@@ -56,12 +56,19 @@ const REDACTED_BODY  = 'Tap to open.';
 // We set shouldShowBanner: false on the handler so the RAW notification is
 // never displayed; then we fire our own generic scheduled notification below.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: false, // suppress raw notification — we re-schedule below
-    shouldShowList:   false,
-    shouldPlaySound:  false,
-    shouldSetBadge:   false,
-  }),
+  handleNotification: async (n) => {
+    // Head Out's own on-phone prompts (headOutJourneyAlerts.ts) are written
+    // without place names already, so they show as they are.
+    const d = (n?.request?.content?.data ?? {}) as any;
+    // ...and so does the generic replacement scheduled below.
+    const own = !!(d.dharaJourney || d.__redacted);
+    return {
+      shouldShowBanner: own, // suppress raw notification — we re-schedule below
+      shouldShowList:   own,
+      shouldPlaySound:  own,
+      shouldSetBadge:   false,
+    };
+  },
 });
 
 // Listener that fires the redacted replacement.
@@ -69,11 +76,14 @@ Notifications.setNotificationHandler({
 Notifications.addNotificationReceivedListener((notification) => {
   // Preserve the original data payload so action_url tap-listeners still work.
   const originalData = notification.request.content.data ?? {};
+  // Never re-schedule our own local prompts (they carry their own buttons)
+  // or a replacement we scheduled ourselves (that would loop).
+  if ((originalData as any).dharaJourney || (originalData as any).__redacted) return;
   Notifications.scheduleNotificationAsync({
     content: {
       title: REDACTED_TITLE,
       body:  REDACTED_BODY,
-      data:  originalData,
+      data:  { ...originalData, __redacted: true },
       sound: true,
     },
     trigger: null, // fire immediately

@@ -21,7 +21,7 @@ const PRIMARY_MSG: Record<string, (owner: string) => string> = {
   help_requested:        (n) => `${n} asked for help during their journey.`,
   journey_started:       (n) => `${n} started a journey and shared it with you.`,
   journey_completed:     (n) => `${n} completed their journey safely.`,
-  arrival_confirmed:     (n) => `${n} confirmed they arrived.`,
+  arrival_confirmed:     (n) => `${n} arrived safely at their destination.`,
   location_unavailable:  (n) => `${n}'s location is temporarily unavailable.`,
   sharing_ended:         (n) => `${n} has stopped sharing this journey with you.`,
   journey_status:        (n) => `Update on ${n}'s journey.`,

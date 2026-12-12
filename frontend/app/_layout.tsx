@@ -129,7 +129,7 @@ function ConsentGuard() {
     // with next=signup), "Continue as guest" asks in login.tsx, and a signed-in
     // account that has never consented (e.g. a new Google account) is asked
     // right after sign-in. First install reaches /consent from How it helps.
-    if (!user && (segments[0] === 'login' || segments[0] === 'forgot-password')) return;
+    if (!user && (segments[0] === 'login' || segments[0] === 'forgot-password' || segments[0] === 'verify-email')) return;
     let active = true;
     void (async () => {
       const stored = await AsyncStorage.getItem(consentVersionKey(user?.id)).catch(() => null);
@@ -433,7 +433,7 @@ export default function RootLayout() {
   // away before finishing a compliance step, but the same is true of
   // sign-in/sign-up and the account-deletion flows. These screens get the
   // plain, full-bleed layout even on a wide browser.
-  const STANDALONE_ROUTES = ['/consent', '/permissions-setup', '/login', '/signup', '/forgot-password', '/delete-account'];
+  const STANDALONE_ROUTES = ['/consent', '/permissions-setup', '/login', '/signup', '/verify-email', '/forgot-password', '/delete-account'];
   const isStandaloneScreen = STANDALONE_ROUTES.some(
     (r) => pathname === r || pathname?.startsWith(`${r}/`),
   );

@@ -71,6 +71,7 @@ ALERT_TEMPLATES: dict[str, str] = {
     "missed_checkin": "dhara_missed_checkin",
     "help_requested": "dhara_help_requested",
     "journey_completed": "dhara_arrived_safe",
+    "arrival_confirmed": "dhara_arrived_safe",
 }
 
 _PARAM_MAX = 300   # well under Meta's limit; a guardian reads this on a phone

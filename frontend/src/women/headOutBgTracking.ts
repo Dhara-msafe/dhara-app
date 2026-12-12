@@ -29,6 +29,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { storage } from '@/src/utils/storage';
 import { API_BASE } from '@/src/auth';
+import { onJourneyFix, clearJourneyAlertTarget } from '@/src/women/headOutJourneyAlerts';
 
 export const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
 
@@ -95,6 +96,7 @@ async function stopUpdates(): Promise<void> {
     }
   } catch { /* already stopped or task never registered */ }
   AsyncStorage.removeItem(K_CTX).catch(() => {});
+  void clearJourneyAlertTarget();   // no journey: no arrival / different-way prompts
 }
 
 // ── The background task ──────────────────────────────────────────────────────
@@ -123,6 +125,12 @@ if (bgSupported()) {
         body: JSON.stringify(buildLocationBody(latest, now)),
       });
     } catch { /* offline: the next fix retries; nothing is queued on-device */ }
+    // 12 Dec 2026: arrival / different-way prompts on the lock screen. Judged
+    // on the phone from the same fix, so it works offline too.
+    await onJourneyFix(ctx.journeyToken, {
+      lat: latest.coords?.latitude, lng: latest.coords?.longitude,
+      accuracy: latest.coords?.accuracy ?? null,
+    });
   });
 }
 

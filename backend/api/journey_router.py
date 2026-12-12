@@ -23,7 +23,7 @@ from datetime import datetime, timezone, timedelta
 from enum import Enum
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Body
 from fastapi.responses import HTMLResponse
 from html import escape as html_escape
 from pydantic import BaseModel, Field, field_validator
@@ -200,7 +200,7 @@ async def _guardian_access_check(
 # none: they accepted from an email and are reached the same way. The alert
 # record is created either way; this only decides how it leaves the building.
 
-_EMAIL_ALERT_TYPES = {"journey_started", "missed_checkin", "journey_completed"}
+_EMAIL_ALERT_TYPES = {"journey_started", "missed_checkin", "journey_completed", "arrival_confirmed"}
 
 
 def _email_recipient(link: dict) -> Optional[str]:
@@ -331,7 +331,7 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
             params = [hi, owner_name, _local_clock(rec.get("expected_checkin_at")), details(True)]
         elif type_ == "help_requested":
             params = [hi, owner_name, _local_clock(datetime.now(timezone.utc).isoformat()), details(True)]
-        else:  # journey_completed
+        else:  # journey_completed / arrival_confirmed
             params = [hi, owner_name]
         res = await wa.send_template(
             to_phone=number, template=template, params=params,
@@ -620,8 +620,16 @@ async def create_journey(body: JourneyIn, user: dict = Depends(current_user)):
     }
 
 
+class SafeIn(BaseModel):
+    # 12 Dec 2026: which button closed the journey. "arrived" = "I arrived"
+    # (in the app or on the arrival notification): her circle is told she
+    # ARRIVED SAFELY. Anything else / no body = "I'm safe" (journey completed).
+    reason: Optional[str] = Field(default=None, max_length=20)
+
+
 @router.patch("/journey/status/{token}/safe", status_code=200)
-async def mark_safe(token: str, user: dict = Depends(current_user)):
+async def mark_safe(token: str, user: dict = Depends(current_user),
+                    body: Optional[SafeIn] = Body(default=None)):
     """User marks their own journey as completed safely.
 
     Deliberately INDEPENDENT of `sharing_revoked_at`: a traveller who
@@ -661,7 +669,11 @@ async def mark_safe(token: str, user: dict = Depends(current_user)):
     )
     rec["status"] = "safe"
     rec["safe_at"] = now.isoformat()
-    await _notify_linked_recipients(user, rec, "journey_completed")
+    arrived = bool(body and (body.reason or "").lower() == "arrived")
+    alert_type = "arrival_confirmed" if arrived else "journey_completed"
+    alerted = await _notify_linked_recipients(user, rec, alert_type)
+    logger.info("[journey] closed safe (%s): %d of %d circle links alerted",
+                alert_type, len(alerted), len(rec.get("recipient_link_ids") or []))
     # A12: the live trail is already gone (above). One anonymous line stays,
     # so the product can be counted after the journey itself is deleted.
     await _record_journey_stat(rec, "safe")

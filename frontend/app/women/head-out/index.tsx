@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, Linking, Modal, AppState, TextInput, Image, ActivityIndicator, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { theme } from '@/src/theme';
@@ -13,6 +13,8 @@ import {
   reconcileBgTracking,
 } from '@/src/women/headOutBgTracking';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
+import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION } from '@/src/women/headOutJourneyAlerts';
+import { thinRoute } from '@/src/women/journeyAlertRules';
 import { updateDwell, shouldPromptDwell, acknowledgeDwell, dwellMinutes, type DwellState } from '@/src/women/headOutDwell';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { getCircle, type Contact } from '@/src/women/api';
@@ -303,6 +305,11 @@ export default function HeadOut() {
   // Fix 6 (21 Nov): after "I'm safe" is confirmed by the server, show a
   // "You're marked safe" screen instead of silently bouncing to wizard step 1.
   const [safeConfirmed, setSafeConfirmed] = useState(false);
+  // 12 Dec 2026: "I need help" on the lock-screen prompt opens this screen
+  // with ?help=1. Nothing is sent until she taps a choice below.
+  const params = useLocalSearchParams<{ help?: string }>();
+  const [helpChoiceOpen, setHelpChoiceOpen] = useState(false);
+  useEffect(() => { if (params?.help === '1') setHelpChoiceOpen(true); }, [params?.help]);
   const [extendError, setExtendError] = useState<string | null>(null);
   const [showChangeDest, setShowChangeDest] = useState(false);
   const [changeDestLabel, setChangeDestLabel] = useState('');
@@ -328,13 +335,20 @@ export default function HeadOut() {
       let active = true;
       (async () => {
         try {
-          const [raw, contacts] = await Promise.all([
+          const [raw, contacts, closedByTap] = await Promise.all([
             AsyncStorage.getItem(SESSION_KEY),
             getCircle(),
+            AsyncStorage.getItem(K_CLOSED_FROM_NOTIFICATION),
           ]);
           if (!active) return;
           setCircle(contacts);
           const saved = raw ? JSON.parse(raw) : null;
+          // 12 Dec 2026: she tapped "I've arrived safely" on the lock-screen
+          // prompt; show the same "You're marked safe" screen as in the app.
+          if (closedByTap) {
+            AsyncStorage.removeItem(K_CLOSED_FROM_NOTIFICATION).catch(() => {});
+            if (!saved) setSafeConfirmed(true);
+          }
           setSession(saved);
           if (saved?.journeyToken) setJourneyToken(saved.journeyToken);
           if (saved?.locationConsent) setLocationConsentGiven(true);
@@ -490,7 +504,12 @@ export default function HeadOut() {
     if (!loading && !session && !safeConfirmed) router.replace('/women/head-out/destination');
   }, [loading, session, router]);
 
-  const endSession = useCallback(async () => {
+  // 12 Dec 2026: "I arrived" tells her circle she ARRIVED SAFELY; every other
+  // close ("I'm safe") says the journey was completed. Kept in a ref so an
+  // automatic retry of a failed close still sends the same reason.
+  const closeReasonRef = useRef<'arrived' | null>(null);
+  const endSession = useCallback(async (reason?: unknown) => {
+    if (reason === 'arrived') closeReasonRef.current = 'arrived';
     // A35: this used to send "safe" once and clear the journey on the phone
     // whatever happened. If the request failed, the server's alarm kept
     // running and could alert her circle after she had said she was safe.
@@ -506,7 +525,9 @@ export default function HeadOut() {
       let status: number | null = null;
       try {
         const r = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/safe`, {
-          method: 'PATCH', headers: { Authorization: `Bearer ${authToken}` },
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+          body: JSON.stringify({ reason: closeReasonRef.current ?? 'safe' }),
         });
         status = r.status;
       } catch { /* no reply: stays null and is retried */ }
@@ -524,6 +545,7 @@ export default function HeadOut() {
       }
     }
     setCloseFailures(0);
+    closeReasonRef.current = null;
     setRevokeFailures(0);
     setSafeConfirmed(true);   // fix 6: show the confirmation instead of jumping to step 1
     void stopJourneyBgTracking();   // D-42 auto-stop: she is safe
@@ -1097,6 +1119,20 @@ export default function HeadOut() {
   const arrivalRadius = session?.radiusMeters && isValidRadius(session.radiusMeters)
     ? session.radiusMeters : DEFAULT_ARRIVAL_RADIUS_M;
 
+  // 12 Dec 2026: tell the background task what to watch for, so the phone can
+  // ask "You've reached your destination" / "different way?" on the lock
+  // screen. Re-sent when the destination, radius or shown route changes.
+  const alertRoute = routeInfo?.polyline ?? null;
+  useEffect(() => {
+    if (!journeyAlertsSupported() || !journeyToken || expired || !hasDestCoord) return;
+    void setJourneyAlertTarget({
+      journeyToken,
+      destLat: session!.latitude!, destLng: session!.longitude!,
+      radiusM: arrivalRadius,
+      route: thinRoute(alertRoute, 300),
+    });
+  }, [journeyToken, expired, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute]);
+
   // Only trust a fix that is recent AND at least as precise as the arrival radius.
   const fixIsFresh = gps.lastFixAt != null && Date.now() - gps.lastFixAt < OFFLINE_THRESHOLD_MS;
   const fixIsAccurate = gps.accuracy != null && gps.accuracy <= arrivalRadius;
@@ -1636,7 +1672,7 @@ export default function HeadOut() {
                 <Pressable
                   testID="headout-i-arrived"
                   style={(s) => [styles.button, styles.safeButton, styles.arrivedHalf, focusRingStyle(s)]}
-                  onPress={endSession}
+                  onPress={() => { void endSession('arrived'); }}
                   accessibilityRole="button"
                   accessibilityLabel="Confirm I arrived"
                 >
@@ -1723,6 +1759,46 @@ export default function HeadOut() {
               onAgree={() => { void handleBgDisclosureAgree(); }}
               onDecline={handleBgDisclosureDecline}
             />
+            <Modal
+              visible={helpChoiceOpen}
+              transparent
+              animationType="fade"
+              onRequestClose={() => setHelpChoiceOpen(false)}
+            >
+              <View style={styles.helpChoiceBackdrop}>
+                <View style={styles.helpChoiceCard} testID="headout-help-choice">
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.activeTitle}>Do you need help?</Text>
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note}>Choose what to do. Nothing is sent until you tap.</Text>
+                  <Pressable
+                    testID="headout-help-choice-alert"
+                    style={(s) => [styles.button, styles.helpChoiceRed, focusRingStyle(s)]}
+                    onPress={() => { setHelpChoiceOpen(false); void requestHelp(); }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Alert my trusted circle"
+                  >
+                    <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>Alert my trusted circle</Text>
+                  </Pressable>
+                  <Pressable
+                    testID="headout-help-choice-112"
+                    style={(s) => [styles.button, styles.helpChoiceRedOutline, focusRingStyle(s)]}
+                    onPress={() => { setHelpChoiceOpen(false); router.push('/emergency'); }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Call 112"
+                  >
+                    <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={[styles.buttonText, { color: c.emergencyRed }]}>Call 112</Text>
+                  </Pressable>
+                  <Pressable
+                    testID="headout-help-choice-okay"
+                    style={(s) => [styles.button, styles.outlineNavyBtn, focusRingStyle(s)]}
+                    onPress={() => setHelpChoiceOpen(false)}
+                    accessibilityRole="button"
+                    accessibilityLabel="I'm okay, it was a mistake"
+                  >
+                    <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={[styles.buttonText, { color: c.navy }]}>{"I'm okay, it was a mistake"}</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </Modal>
             {/* DWELL private check-in — her screen only. Answering never
                 pings anyone; "Need help" below is the same explicit path as
                 everywhere else. */}
@@ -2206,6 +2282,10 @@ export default function HeadOut() {
 }
 
 const styles = StyleSheet.create({
+  helpChoiceBackdrop: { flex: 1, backgroundColor: 'rgba(8,43,79,0.45)', justifyContent: 'center', padding: 22 },
+  helpChoiceCard: { backgroundColor: c.surface, borderRadius: 22, padding: 18, gap: 10 },
+  helpChoiceRed: { backgroundColor: c.emergencyRed },
+  helpChoiceRedOutline: { backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.emergencyRed },
   pushOnlyNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: '#EEF3FB', borderRadius: 12, padding: 12, marginTop: 10 },
   pushOnlyNoteTxt: { flex: 1, fontSize: 13, lineHeight: 18, color: c.navy },
   root: { flex: 1, backgroundColor: c.background },
