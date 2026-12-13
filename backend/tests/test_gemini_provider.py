@@ -173,6 +173,53 @@ def test_settings_defaults():
     importlib.reload(s)
 
 
+def test_probe_switches_to_model_offered_in_region():
+    """Main model 404s in the region -> the next candidate that answers
+    becomes the main chat model; the fallback is unchanged."""
+    _clean_env(GOOGLE_CLOUD_PROJECT="p", GOOGLE_SERVICE_ACCOUNT_JSON="{}")
+    import config.settings as s
+    importlib.reload(s)
+    import services.ai_gateway as gw
+    gw = importlib.reload(gw)
+
+    class _NotFound(Exception):
+        pass
+
+    class _Models:
+        async def generate_content(self, model, contents, config):
+            if model in ("gemini-3.8-flash", "gemini-3.7-flash"):
+                raise _NotFound("404 NOT_FOUND. Publisher model ... was not found")
+            return _Chunk("OK")
+
+    class _Client:
+        def __init__(self):
+            class _Aio:
+                pass
+            self.aio = _Aio()
+            self.aio.models = _Models()
+
+    orig = llm_client._gemini_client
+    llm_client._gemini_client = lambda: _Client()
+    try:
+        res = asyncio.run(gw.probe_models())
+        assert res["primary"]["ok"] and res["primary"]["model"] == "gemini-3.6-flash"
+        assert res["primary"]["switched_from"] == "gemini-3.8-flash"
+        assert gw.current_chat_model() == "gemini-3.6-flash"
+        assert gw.build_chat("x", "s").model == "gemini-3.6-flash"   # default arg sees the switch
+        assert gw.FALLBACK.model == "gemini-3.5-flash-lite"
+        # A model set by hand is never replaced.
+        os.environ["CHAT_MODEL"] = "gemini-3.8-flash"
+        importlib.reload(s)
+        gw = importlib.reload(gw)
+        res = asyncio.run(gw.probe_models())
+        assert not res["primary"]["ok"] and gw.current_chat_model() == "gemini-3.8-flash"
+    finally:
+        llm_client._gemini_client = orig
+        _clean_env()
+        importlib.reload(s)
+        importlib.reload(gw)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
