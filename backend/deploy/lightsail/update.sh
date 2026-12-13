@@ -4,6 +4,15 @@
 # Usage: update.sh [--force]
 set -euo pipefail
 APP=/opt/dhara/app
+
+# Never update as root: files root writes into the checkout can't be changed by
+# the timer (which runs as the owner), and every later auto-update then fails
+# with "insufficient permission for adding an object". Hand over to the owner.
+OWNER=$(stat -c %U "$APP")
+if [ "$(id -un)" != "$OWNER" ]; then
+  if [ "$(id -u)" = "0" ]; then exec sudo -u "$OWNER" -H "$0" "$@"; fi
+  echo "run this as $OWNER (or with sudo)"; exit 1
+fi
 CONF=/opt/dhara/deploy.conf
 [ -f "$CONF" ] && . "$CONF"
 BRANCH="${DEPLOY_BRANCH:-deploy/aws}"
