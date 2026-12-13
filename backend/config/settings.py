@@ -21,23 +21,58 @@ CORPUS_DB_NAME    = os.environ.get("CORPUS_DB_NAME", "bns-know-your-rights-gandh
 # AI keys are the company's own, read per provider in services/llm_client.py.
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 OPENAI_API_KEY    = os.environ.get("OPENAI_API_KEY", "")
-AI_CONFIGURED     = bool(ANTHROPIC_API_KEY or OPENAI_API_KEY)
+# Google Gemini: Vertex AI via the Google service account (preferred) or an
+# AI Studio key. See services/llm_client.py gemini_mode().
+_GEMINI_VERTEX = (
+    os.environ.get("GEMINI_USE_VERTEX", "").strip().lower() not in ("0", "false", "no", "off")
+    and bool(os.environ.get("GOOGLE_CLOUD_PROJECT", "").strip())
+    and bool(os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip())
+)
+GEMINI_CONFIGURED = _GEMINI_VERTEX or bool(os.environ.get("GEMINI_API_KEY", "").strip())
+AI_CONFIGURED     = bool(GEMINI_CONFIGURED or ANTHROPIC_API_KEY or OPENAI_API_KEY)
 # Legacy name, kept only so older imports and "is AI on?" checks keep working.
 # It is a marker, never a real key — nothing may send it to a provider.
 EMERGENT_LLM_KEY  = "configured" if AI_CONFIGURED else ""
 
+# Default models per provider: (main, light). "light" is the cheaper, faster
+# model used as the chat fallback and for small jobs (translation, parsing).
+_DEFAULT_MODELS = {
+    "gemini":    ("gemini-3.8-flash",  "gemini-3.5-flash-lite"),
+    "anthropic": ("claude-sonnet-5-5", "claude-haiku-5-5"),
+    "openai":    ("gpt-5.2",           "gpt-4o-mini"),
+}
+
+
+def _default_provider() -> str:
+    """Google Gemini first (company choice, Dec 2026), then any other key set."""
+    if GEMINI_CONFIGURED:
+        return "gemini"
+    if ANTHROPIC_API_KEY:
+        return "anthropic"
+    if OPENAI_API_KEY:
+        return "openai"
+    return "gemini"
+
+
 # Server-side model config — clients never choose these
-SERVER_CHAT_PROVIDER      = os.getenv("CHAT_PROVIDER",         "anthropic")
-SERVER_CHAT_MODEL         = os.getenv("CHAT_MODEL",            "claude-sonnet-4-5-20250929")
-SERVER_CHAT_FALLBACK_MODEL = os.getenv("CHAT_FALLBACK_MODEL",  "claude-haiku-4-5")
+SERVER_CHAT_PROVIDER      = (os.getenv("CHAT_PROVIDER") or _default_provider()).strip().lower()
+_MAIN, _LIGHT = _DEFAULT_MODELS.get(SERVER_CHAT_PROVIDER, _DEFAULT_MODELS["gemini"])
+SERVER_CHAT_MODEL         = os.getenv("CHAT_MODEL")          or _MAIN
+SERVER_CHAT_FALLBACK_MODEL = os.getenv("CHAT_FALLBACK_MODEL") or _LIGHT
+
+# Light model for small background jobs (query parsing, short summaries,
+# visitor translation). Same provider as chat.
+LIGHT_PROVIDER = SERVER_CHAT_PROVIDER
+LIGHT_MODEL    = os.getenv("LIGHT_MODEL") or SERVER_CHAT_FALLBACK_MODEL
 
 # Secondary task-specific models (translation, document-scan vision). Kept
 # separate from the main chat spec above since they run cheaper, task-tuned
 # models — but still centralised here so no router hard-codes a model string.
-TRANSLATE_PROVIDER = os.getenv("TRANSLATE_PROVIDER", "openai")
-TRANSLATE_MODEL    = os.getenv("TRANSLATE_MODEL",    "gpt-4o-mini")
-SCAN_PROVIDER       = os.getenv("SCAN_PROVIDER",      "openai")
-SCAN_MODEL          = os.getenv("SCAN_MODEL",         "gpt-4o-mini")
+# Default: the chat provider's light model.
+TRANSLATE_PROVIDER = (os.getenv("TRANSLATE_PROVIDER") or SERVER_CHAT_PROVIDER).strip().lower()
+TRANSLATE_MODEL    = os.getenv("TRANSLATE_MODEL") or _DEFAULT_MODELS.get(TRANSLATE_PROVIDER, _DEFAULT_MODELS["gemini"])[1]
+SCAN_PROVIDER      = (os.getenv("SCAN_PROVIDER") or SERVER_CHAT_PROVIDER).strip().lower()
+SCAN_MODEL         = os.getenv("SCAN_MODEL") or _DEFAULT_MODELS.get(SCAN_PROVIDER, _DEFAULT_MODELS["gemini"])[1]
 
 # ── Auth / JWT ─────────────────────────────────────────────────────────────────
 JWT_SECRET   = os.environ["JWT_SECRET"]
