@@ -25,7 +25,27 @@ export function resolveApiBase(platform: string, currentHost: string, backend: s
   return base;
 }
 const extra = Constants.expoConfig?.extra;
-export const API_BASE = resolveApiBase(
+
+/**
+ * Web served by our own backend (server.py serves backend/webdist and adds
+ * /api/web-config.js with `sameOrigin: true`): talk to the server the page
+ * was opened from. One web build then works on any server (Railway, AWS, a
+ * new domain) and a wrong address baked in at build time can't break it.
+ * 13 Dec 2026: a rebuild had baked "http://localhost:8099" and web sign-in
+ * failed with "Could not reach DHARA".
+ */
+export function servedOrigin(): string {
+  try {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location) return '';
+    const cfg = (globalThis as { __DHARA_WEB_CONFIG__?: { sameOrigin?: boolean } }).__DHARA_WEB_CONFIG__;
+    if (cfg?.sameOrigin !== true) return '';
+    return /^https?:/.test(window.location.origin) ? window.location.origin : '';
+  } catch {
+    return '';
+  }
+}
+
+export const API_BASE = servedOrigin() || resolveApiBase(
   Platform.OS,
   // On native, `window` exists but `window.location` is undefined — reading .host crashed the APK at launch.
   Platform.OS === 'web' && typeof window !== 'undefined' && window.location ? window.location.host : '',

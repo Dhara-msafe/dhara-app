@@ -21,6 +21,7 @@
  * This is a SEPARATE session/instance from DestinationPicker.tsx's own Places
  * pilot — same backend contract, independent client-side state.
  */
+import { API_BASE } from '@/src/apiBase';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator, Platform } from 'react-native';
 import * as Location from 'expo-location';
@@ -38,7 +39,6 @@ import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { StepStrip } from '@/src/ui/kit';
 import { DestinationMapPicker } from '@/src/women/DestinationMapPicker';
 import { useAuth } from '@/src/auth';
-import { API_BASE } from '@/src/apiBase';
 import { useHeadOutWizard } from '@/src/women/headOutWizardStore';
 import { getRecentDestinations, recordRecentDestination, type RecentDestination } from '@/src/women/headOutRecents';
 import type { DestinationValue } from '@/src/women/DestinationPicker';

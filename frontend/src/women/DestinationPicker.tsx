@@ -25,6 +25,7 @@
  *   authToken     Bearer token for saved-places API calls; omit for guest
  *   testID        Root testID for Playwright / native automation
  */
+import { API_BASE } from '@/src/apiBase';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, TextInput, Pressable, StyleSheet,
@@ -33,7 +34,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Crypto from 'expo-crypto';
 import { theme } from '@/src/theme';
-import { API_BASE } from '@/src/apiBase';
 import { DestinationMapPicker } from './DestinationMapPicker';
 import { useLivePosition } from './useLivePosition';
 
