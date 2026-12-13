@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, Switch, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Modal } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { View, Text, TextInput, Pressable, Switch, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Modal, useWindowDimensions } from 'react-native';
+import { useKeyboardInset } from '@/src/ui/useKeyboardInset';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -47,6 +48,11 @@ export default function TrustedCircle() {
   const [busy, setBusy] = useState(true);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
+  const { open: kbOpen, webInset: webKb } = useKeyboardInset();
+  const phoneRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const relRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Real invite/connection state from the backend (replaces the old
   // in-memory-only "invited" flag, which forgot everything on screen leave
@@ -310,10 +316,15 @@ export default function TrustedCircle() {
         </Pressable>
 
         {/* 14 Dec 2026 (owner): the form floats up as a sheet when tapped. */}
-        <Modal visible={showAdd && list.length < 3} transparent animationType="slide" onRequestClose={closeAdd}>
-          <KeyboardAvoidingView style={styles.sheetWrap} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        {/* 14 Dec 2026 (owner): the keyboard must never cover the field being typed in.
+            Phones: KeyboardAvoidingView lifts the whole sheet above the keyboard.
+            Web (home-screen app): the browser keyboard does not shrink a fixed
+            sheet, so it is lifted by the keyboard height from visualViewport.
+            The fields scroll inside the sheet if a small screen runs out of room. */}
+        <Modal visible={showAdd && list.length < 3} transparent animationType="slide" onRequestClose={closeAdd} statusBarTranslucent navigationBarTranslucent>
+          <KeyboardAvoidingView style={[styles.sheetWrap, { paddingBottom: webKb }]} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
           <Pressable style={styles.sheetBackdrop} onPress={closeAdd} accessibilityLabel="Close" />
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]} testID="circle-add-form">
+          <View style={[styles.sheet, { paddingBottom: (kbOpen ? 0 : insets.bottom) + 16, maxHeight: winH - insets.top - 24 - webKb }]} testID="circle-add-form">
             <View style={styles.sheetHandle} />
             <View style={styles.addHead}>
               <Text style={styles.addTitle}>Add a person</Text>
@@ -321,11 +332,16 @@ export default function TrustedCircle() {
                 <Ionicons name="close" size={22} color={c.muted} />
               </Pressable>
             </View>
-            <TextInput testID="circle-name" value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Name" />
-            <TextInput testID="circle-phone" value={phone} onChangeText={setPhone} placeholder="WhatsApp number" placeholderTextColor={c.muted} keyboardType="phone-pad" style={styles.input} accessibilityLabel="Phone number" />
+            <ScrollView keyboardShouldPersistTaps="handled" bounces={false} style={{ flexShrink: 1 }}>
+            <TextInput testID="circle-name" autoFocus returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => phoneRef.current?.focus()} value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Name" />
+            <TextInput ref={phoneRef} testID="circle-phone" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => emailRef.current?.focus()} value={phone} onChangeText={setPhone} placeholder="WhatsApp number" placeholderTextColor={c.muted} keyboardType="phone-pad" style={styles.input} accessibilityLabel="Phone number" />
             {/* Email is mandatory — it links the invitation when the guardian registers. */}
             <TextInput
+              ref={emailRef}
               testID="circle-email"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => relRef.current?.focus()}
               value={email}
               onChangeText={setEmail}
               placeholder="Email address"
@@ -335,8 +351,9 @@ export default function TrustedCircle() {
               style={styles.input}
               accessibilityLabel="Email address, required"
             />
-            <TextInput testID="circle-relationship" value={relationship} onChangeText={setRelationship} placeholder="Relationship, e.g. Mother (optional)" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Relationship, optional" />
+            <TextInput ref={relRef} testID="circle-relationship" returnKeyType="done" onSubmitEditing={addAndClose} value={relationship} onChangeText={setRelationship} placeholder="Relationship, e.g. Mother (optional)" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Relationship, optional" />
             {!!status && <Text testID="circle-status" accessibilityLiveRegion="polite" style={styles.formError}>{status}</Text>}
+            </ScrollView>
             <View style={styles.permActionsRow}>
               <Pressable testID="circle-cancel-add" onPress={closeAdd} style={(s) => [styles.ghostBtn, focusRingStyle(s)]} accessibilityRole="button" accessibilityLabel="Cancel">
                 <Text style={styles.ghostBtnTxt}>Cancel</Text>
