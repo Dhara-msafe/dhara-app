@@ -14,7 +14,7 @@ from typing import Optional
 
 from fastapi import HTTPException, Header
 from motor.motor_asyncio import AsyncIOMotorClient
-from services.llm_client import LlmChat, UserMessage
+from services.llm_client import LlmChat, UserMessage, light_model, main_model
 
 from config.settings import (
     MONGO_URL, DB_NAME, CORPUS_DB_NAME,
@@ -287,7 +287,7 @@ async def translate_for_retrieval(text: str) -> str:
                 api_key=EMERGENT_LLM_KEY,
                 session_id=f"rtranslate-{uuid.uuid4()}",
                 system_message=_TRANSLATE_SYSTEM,
-            ).with_model("anthropic", "claude-haiku-4-5")
+            ).with_model(*light_model())
             result = await _aio.wait_for(
                 translator.send_message(UserMessage(text=text)),
                 timeout=12.0,
