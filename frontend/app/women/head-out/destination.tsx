@@ -38,6 +38,7 @@ import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { StepStrip } from '@/src/ui/kit';
 import { DestinationMapPicker } from '@/src/women/DestinationMapPicker';
 import { useAuth } from '@/src/auth';
+import { API_BASE } from '@/src/apiBase';
 import { useHeadOutWizard } from '@/src/women/headOutWizardStore';
 import { getRecentDestinations, recordRecentDestination, type RecentDestination } from '@/src/women/headOutRecents';
 import type { DestinationValue } from '@/src/women/DestinationPicker';
@@ -272,7 +273,7 @@ export default function ChooseDestination() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { token: authToken } = useAuth();
-  const base = process.env.EXPO_PUBLIC_BACKEND_URL ?? '';
+  const base = API_BASE;
 
   const draft = useHeadOutWizard(s => s.destination);
   const setDraft = useHeadOutWizard(s => s.setDestination);

@@ -33,6 +33,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Crypto from 'expo-crypto';
 import { theme } from '@/src/theme';
+import { API_BASE } from '@/src/apiBase';
 import { DestinationMapPicker } from './DestinationMapPicker';
 import { useLivePosition } from './useLivePosition';
 
@@ -497,7 +498,7 @@ function LocationIntroModal({
 }
 
 export function DestinationPicker({ value, onChange, authToken, testID, apiBase, gpsForegroundEnabled }: Props) {
-  const base = apiBase ?? process.env.EXPO_PUBLIC_BACKEND_URL ?? '';
+  const base = apiBase ?? API_BASE;
 
   // ── Stale-closure guard ───────────────────────────────────────────────────
   // All async callbacks (map events, search results, Places debounce) that

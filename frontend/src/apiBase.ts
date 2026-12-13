@@ -1,28 +1,27 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-export function resolveApiBase(platform: string, currentHost: string, backend: string, _preview: string) {
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?$/i;
+
+/**
+ * Where the app sends its API calls.
+ *
+ * Phones (Android/iOS): the backend address baked in at build time.
+ *
+ * Web: the web app is served BY the DHARA backend itself (server.py serves
+ * backend/webdist), so the API always lives on the same address the page was
+ * opened from. Using that address means one web build works on every server
+ * (Railway preview, AWS Lightsail, a custom domain) and a build made with a
+ * wrong or local backend address (13 Dec bug: http://localhost:8099 baked in,
+ * web sign-in showed "Could not reach DHARA") can no longer break sign-in.
+ * Only when the page itself is opened from this computer (local development,
+ * e.g. the Expo dev server on localhost:8081) is the baked address used.
+ */
+export function resolveApiBase(platform: string, currentHost: string, backend: string, _preview: string, currentOrigin = '') {
   const base = backend.replace(/\/+$/, '');
-  // Always use the ABSOLUTE backend URL — on every platform, including web.
-  // CORS on the backend is wildcard, so this works identically whether the
-  // frontend is served from the Emergent preview sandbox, a production
-  // domain linked via Emergent's "Link Domain" feature, OR a fully
-  // self-hosted static export uploaded to the citizen's/owner's own server
-  // (app.dhara.msafesolutions.com) — the last case has NO ingress proxy at
-  // all, so a same-origin relative path would silently 404 every API call.
-  //
-  // OPERATIONAL REQUIREMENT when self-hosting: EXPO_PUBLIC_BACKEND_URL is
-  // baked into the JS bundle at `expo export` time, not read at runtime. If
-  // you clone this repo to self-host, set EXPO_PUBLIC_BACKEND_URL in YOUR
-  // OWN .env to your production backend's public URL (e.g.
-  // https://bns-know-your-rights.emergent.host) BEFORE running
-  // `expo export -p web` — do not reuse this sandbox's preview URL, which
-  // is a development environment, not a stable production dependency.
-  //
-  // Bug this replaces: an EARLIER version of this same logic returned ''
-  // (same-origin) for every web host, assuming an ingress proxy would
-  // always exist — true for Emergent-hosted domains, but false for a real
-  // self-host, which has no such proxy and would break completely.
+  if (platform === 'web' && currentHost && !LOCAL_HOST.test(currentHost)) {
+    return (currentOrigin || '').replace(/\/+$/, '');
+  }
   return base;
 }
 const extra = Constants.expoConfig?.extra;
@@ -32,4 +31,5 @@ export const API_BASE = resolveApiBase(
   Platform.OS === 'web' && typeof window !== 'undefined' && window.location ? window.location.host : '',
   extra?.backendUrl ?? process.env.EXPO_PUBLIC_BACKEND_URL ?? '',
   extra?.packagerHostname ?? '',
+  Platform.OS === 'web' && typeof window !== 'undefined' && window.location ? window.location.origin : '',
 );

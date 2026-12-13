@@ -16,6 +16,7 @@
  * scoped to this journey, which the original design's layout could be read
  * to suggest.
  */
+import { API_BASE } from '@/src/apiBase';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Switch, Image, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -47,7 +48,6 @@ const SESSION_KEY = 'ws_head_out_session';
 const TRUSTED_CIRCLE_RECIPIENT = process.env.EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT === 'true';
 const GO1B_GPS_ENABLED = process.env.EXPO_PUBLIC_GO1B_GPS === 'true';
 const RECIPIENTS_ENABLED = TRUSTED_CIRCLE_RECIPIENT && GO1B_GPS_ENABLED;
-const API_BASE = process.env.EXPO_PUBLIC_BACKEND_URL ?? '';
 const MAX_RECIPIENTS = 3;
 
 const DURATIONS = [
