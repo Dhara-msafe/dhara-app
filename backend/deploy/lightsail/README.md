@@ -52,3 +52,53 @@ GitHub.
   (see `../build-web.md`).
 - `/opt/dhara/.env` holds the keys: readable only by the server user, never
   committed, never pasted into chats.
+
+## Settings page: AWS Parameter Store (added 13 Dec 2026)
+
+So that settings can be changed without SSH, the server can take its settings
+from **AWS Systems Manager > Parameter Store** (region Mumbai). Every setting is
+one parameter named `/dhara/prod/<SETTING_NAME>`, for example
+`/dhara/prod/S3_BUCKET`. Secrets are type **SecureString** (the console hides
+them until you click Show); plain values are type **String**.
+
+How it behaves once switched on:
+
+- Every 2 minutes the server asks Parameter Store for the names and version
+  numbers under `/dhara/prod/` (nothing is decrypted for this check).
+- If anything was added, edited or deleted, it reads the values, rewrites
+  `/opt/dhara/.env`, and restarts the app (about 1 minute).
+- If the app does not come up healthy with the new settings, the old settings
+  are put back by themselves and the log says so.
+- A change that would remove `MONGO_URL` or `DB_NAME` is refused.
+- If AWS cannot be reached, the server keeps running on its last settings.
+- Values are never written to a log, only setting names.
+- A value must be on one line. Type it exactly as it would stand after the `=`
+  in a settings file.
+
+Log: `/opt/dhara/settings.log`. Commands (on the server):
+
+    /opt/dhara/app/backend/deploy/lightsail/settings.sh status|verify|sync|on|off
+
+### One-time setup
+
+1. AWS console > IAM: user `dhara-server-settings` (no console access) with
+   this inline policy (replace ACCOUNT_ID), then create an access key for it:
+
+       {"Version":"2012-10-17","Statement":[
+        {"Effect":"Allow","Action":["ssm:GetParametersByPath","ssm:GetParameter","ssm:GetParameters"],
+         "Resource":"arn:aws:ssm:ap-south-1:ACCOUNT_ID:parameter/dhara/*"},
+        {"Effect":"Allow","Action":"kms:Decrypt","Resource":"*",
+         "Condition":{"StringEquals":{"kms:ViaService":"ssm.ap-south-1.amazonaws.com"}}}]}
+
+   For the one-time copy in step 3 only, also allow `ssm:PutParameter` on the
+   same resource (and `kms:Encrypt`, `kms:GenerateDataKey` with the same
+   condition); remove those again afterwards so the server key is read-only.
+2. On the server, the owner types the key into `/opt/dhara/aws-ssm.env`
+   (mode 600), two lines: `AWS_ACCESS_KEY_ID=...` and `AWS_SECRET_ACCESS_KEY=...`.
+   Then run `settings-install.sh` once (installs the timer; still idle).
+3. `settings.sh upload` copies the current `/opt/dhara/.env` into Parameter
+   Store; `settings.sh verify` must show nothing under "different" or
+   "only on the server".
+4. Make the policy read-only again, then `settings.sh on`.
+
+To go back to the file: `settings.sh off`, then `dhara settings` as before.

@@ -96,6 +96,8 @@ OnUnitActiveSec=2min
 WantedBy=timers.target
 UNIT
 sudo systemctl daemon-reload
+# Settings page (AWS Parameter Store): timer installed, idle until switched on.
+/opt/dhara/app/backend/deploy/lightsail/settings-install.sh
 # The timer is switched on later (README step 7), after the first manual start works.
 
 echo
