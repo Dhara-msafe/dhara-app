@@ -67,7 +67,7 @@ from personal_law import (
     act_disclaimer,
 )
 from push import register_device, unregister_device
-from services.ai_gateway import build_chat as _ai_build_chat, gateway_status
+from services.ai_gateway import build_chat as _ai_build_chat, gateway_status, current_chat_model as _current_chat_model
 from engine.answer_generator import (
     all_provisions_dead,
     build_cannot_verify_response,
@@ -1563,7 +1563,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
             "language": body.language,
             "mode": mode,
             "model_provider": SERVER_CHAT_PROVIDER,
-            "model_name": SERVER_CHAT_MODEL,
+            "model_name": _current_chat_model(),
             "tier": "pro" if is_pro_user else "free",
             "sample_consumed": is_sample_consumption,
             "status": status,
