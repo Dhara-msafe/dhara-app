@@ -11,7 +11,8 @@ import {
   type GestureResponderEvent, type PanResponderGestureState,
 } from 'react-native';
 import { KeyboardSafeView } from '@/src/components/KeyboardSafeView';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';

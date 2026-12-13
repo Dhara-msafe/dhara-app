@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, Switch, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
@@ -31,7 +31,9 @@ const PERM_FIELDS: { key: keyof Permissions; label: string }[] = [
 ];
 const DEFAULT_PERMS: Permissions = {
   journey_status: true, expected_arrival: true, missed_checkin: true,
-  temp_location: false, emergency_requests: true,
+  // 14 Dec 2026: live location is what makes Head Out useful to them, so it is
+  // on by default (shared only while a journey is active).
+  temp_location: true, emergency_requests: true,
 };
 
 export default function TrustedCircle() {
@@ -61,6 +63,9 @@ export default function TrustedCircle() {
     listInvitations(authToken, 'sent').then(setSentInvites);
   };
   useEffect(refreshInvites, [authToken]);
+  // 14 Dec 2026: re-read on every visit, so tapping the "accepted" push
+  // shows the green Accepted tick straight away.
+  useFocusEffect(useCallback(() => { refreshInvites(); }, [authToken]));
 
   const inviteFor = (ct: Contact) => sentInvites.find(inv => inv.contact_phone === ct.phone);
 
@@ -149,51 +154,9 @@ export default function TrustedCircle() {
     finally { setBusy(false); }
   };
 
-  return (
-    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} testID="trusted-circle-screen">
-      <ScreenHeader title="Trusted circle" subtitle="Up to 3 people · stored only on this phone" />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}>
-        <Text testID="circle-disclosure" style={styles.note}>Contacts are saved on this device. DHARA does not automatically alert them or monitor journeys. Tap the bell to choose whether a contact is suggested in Silent alert, or kept for calling only. Use Silent alert to prepare an SMS, then press Send in your messaging app.</Text>
-        {!!status && <Text testID="circle-status" accessibilityLiveRegion="polite" style={styles.note}>{status}</Text>}
-
-        {list.map(ct => (
-          <View key={ct.id} style={styles.row}>
-            <View style={styles.avatar}><Text style={styles.avatarTxt}>{ct.name.charAt(0).toUpperCase()}</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowName}>{ct.name}{ct.relationship ? ` · ${ct.relationship}` : ''}</Text>
-              <Text style={styles.rowPhone}>{ct.phone}</Text>
-              {TC_V2 && !!ct.email && <Text style={styles.rowEmail}>{ct.email}</Text>}
-              <Text style={styles.rowNotify}>{ct.notify === false ? 'Call only' : 'Notified in Silent alert'}</Text>
-            </View>
-            <Pressable
-              testID={`circle-toggle-notify-${ct.id}`}
-              disabled={busy}
-              onPress={() => toggleNotify(ct.id)}
-              style={(s) => [styles.iconBtn, focusRingStyle(s)]}
-              accessibilityRole="button"
-              accessibilityLabel={ct.notify === false ? `Call only for ${ct.name}. Tap to notify in Silent alert.` : `Notified in Silent alert for ${ct.name}. Tap to switch to call only.`}
-            >
-              <Ionicons name={ct.notify === false ? 'notifications-off-outline' : 'notifications-outline'} size={20} color={ct.notify === false ? c.muted : c.navy} />
-            </Pressable>
-            <Pressable
-              testID={`circle-call-${ct.id}`}
-              onPress={async () => setStatus(await openPhone(ct.phone))}
-              style={(s) => [styles.iconBtn, focusRingStyle(s)]}
-              accessibilityRole="button"
-              accessibilityLabel={`Call ${ct.name}`}
-            ><Ionicons name="call-outline" size={20} color={c.navy} /></Pressable>
-            <Pressable
-              testID={`circle-remove-${ct.id}`}
-              disabled={busy}
-              onPress={() => remove(ct.id)}
-              style={(s) => [styles.iconBtn, focusRingStyle(s)]}
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${ct.name} from trusted circle`}
-            ><Ionicons name="trash-outline" size={20} color={c.error} /></Pressable>
-          </View>
-        ))}
-
-        {TRUSTED_CIRCLE_RECIPIENT && list.map(ct => {
+  // 14 Dec 2026: each person's invitation status sits right under their own
+  // row (it used to be listed after all contacts, under the wrong person).
+  const renderInvite = (ct: Contact) => {
           const invite = inviteFor(ct);
           const isBusy = inviteBusyId === ct.id || (!!invite && inviteBusyId === invite.id);
 
@@ -284,15 +247,28 @@ export default function TrustedCircle() {
           if (!isExpanded) {
             return (
               <View key={`invite-${ct.id}`} style={styles.inviteRow}>
+                {/* 14 Dec 2026 (owner): a clear button, sent in one tap. */}
                 <Pressable
                   testID={`circle-invite-${ct.id}`}
+                  disabled={!authToken || isBusy}
+                  onPress={() => sendInvite(ct)}
+                  style={(s) => [styles.sendInviteBtn, (!authToken || isBusy) && { opacity: 0.6 }, focusRingStyle(s)]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Send invitation to ${ct.name}`}
+                  accessibilityState={{ disabled: !authToken || isBusy, busy: isBusy }}
+                >
+                  <Ionicons name="paper-plane-outline" size={16} color="#fff" />
+                  <Text style={styles.sendInviteTxt}>{isBusy ? 'Sending…' : `Send invitation to ${ct.name}`}</Text>
+                </Pressable>
+                <Pressable
+                  testID={`circle-invite-options-${ct.id}`}
                   disabled={!authToken}
                   onPress={() => setExpandedId(ct.id)}
                   style={(s) => [styles.inviteLinkBtn, focusRingStyle(s)]}
                   accessibilityRole="button"
-                  accessibilityLabel={`Invite ${ct.name} to see your Safety Alerts in DHARA`}
+                  accessibilityLabel={`Choose what ${ct.name} can see before inviting`}
                 >
-                  <Text style={styles.inviteLinkTxt}>Invite {ct.name} to see your Safety Alerts in DHARA →</Text>
+                  <Text style={styles.inviteOptionsTxt}>Choose what they can see</Text>
                 </Pressable>
               </View>
             );
@@ -335,7 +311,68 @@ export default function TrustedCircle() {
               </View>
             </View>
           );
-        })}
+          };
+
+  return (
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} testID="trusted-circle-screen">
+      <ScreenHeader title="Trusted circle" subtitle="Up to 3 people" />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}>
+        <Text testID="circle-disclosure" style={styles.note}>Send each person an invitation. Once they accept, they get your Head Out alerts: in the DHARA app if they use it, or on WhatsApp if they don't. The bell sets whether they are suggested in Silent alert (an SMS you send yourself).</Text>
+        {!!status && <Text testID="circle-status" accessibilityLiveRegion="polite" style={styles.note}>{status}</Text>}
+
+        {list.map(ct => (
+          <View key={ct.id}>
+          <View style={styles.row}>
+            <View style={styles.avatar}><Text style={styles.avatarTxt}>{ct.name.charAt(0).toUpperCase()}</Text></View>
+            <View style={{ flex: 1 }}>
+              <View style={styles.nameRow}>
+                <Text style={styles.rowName}>{ct.name}{ct.relationship ? ` · ${ct.relationship}` : ''}</Text>
+                {TRUSTED_CIRCLE_RECIPIENT && inviteFor(ct)?.status === 'accepted' && (
+                  <View testID={`circle-accepted-${ct.id}`} style={styles.acceptedBadge} accessibilityLabel={`${ct.name} accepted your invitation`}>
+                    <Ionicons name="checkmark-circle" size={14} color="#fff" />
+                    <Text style={styles.acceptedBadgeTxt}>Accepted</Text>
+                  </View>
+                )}
+                {TRUSTED_CIRCLE_RECIPIENT && inviteFor(ct)?.status === 'pending' && (
+                  <View testID={`circle-waiting-${ct.id}`} style={styles.waitingBadge}>
+                    <Ionicons name="time-outline" size={13} color={c.navy} />
+                    <Text style={styles.waitingBadgeTxt}>Invite sent</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={styles.rowPhone}>{ct.phone}</Text>
+              {TC_V2 && !!ct.email && <Text style={styles.rowEmail}>{ct.email}</Text>}
+              <Text style={styles.rowNotify}>{ct.notify === false ? 'Call only' : 'Notified in Silent alert'}</Text>
+            </View>
+            <Pressable
+              testID={`circle-toggle-notify-${ct.id}`}
+              disabled={busy}
+              onPress={() => toggleNotify(ct.id)}
+              style={(s) => [styles.iconBtn, focusRingStyle(s)]}
+              accessibilityRole="button"
+              accessibilityLabel={ct.notify === false ? `Call only for ${ct.name}. Tap to notify in Silent alert.` : `Notified in Silent alert for ${ct.name}. Tap to switch to call only.`}
+            >
+              <Ionicons name={ct.notify === false ? 'notifications-off-outline' : 'notifications-outline'} size={20} color={ct.notify === false ? c.muted : c.navy} />
+            </Pressable>
+            <Pressable
+              testID={`circle-call-${ct.id}`}
+              onPress={async () => setStatus(await openPhone(ct.phone))}
+              style={(s) => [styles.iconBtn, focusRingStyle(s)]}
+              accessibilityRole="button"
+              accessibilityLabel={`Call ${ct.name}`}
+            ><Ionicons name="call-outline" size={20} color={c.navy} /></Pressable>
+            <Pressable
+              testID={`circle-remove-${ct.id}`}
+              disabled={busy}
+              onPress={() => remove(ct.id)}
+              style={(s) => [styles.iconBtn, focusRingStyle(s)]}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${ct.name} from trusted circle`}
+            ><Ionicons name="trash-outline" size={20} color={c.error} /></Pressable>
+          </View>
+          {TRUSTED_CIRCLE_RECIPIENT && renderInvite(ct)}
+          </View>
+        ))}
 
         {list.length < 3 && (
           <View style={styles.addCard}>
@@ -390,6 +427,14 @@ const styles = StyleSheet.create({
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
   avatarTxt: { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.navy },
   rowName: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
+  nameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  acceptedBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: c.success, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  acceptedBadgeTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 11, color: '#fff' },
+  waitingBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: c.surfaceSecondary ?? '#EEF2F7', borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  waitingBadgeTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 11, color: c.navy },
+  sendInviteBtn: { flexDirection: 'row', gap: 8, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.navy, paddingHorizontal: 14 },
+  sendInviteTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff' },
+  inviteOptionsTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.navy, textDecorationLine: 'underline', textAlign: 'center' },
   rowPhone: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
   rowEmail: { fontFamily: theme.fonts.body, fontSize: 12, color: c.navy, marginTop: 1 },
   rowNotify: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },

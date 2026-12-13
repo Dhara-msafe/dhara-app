@@ -8,7 +8,7 @@ import {
   View, Text, Pressable, StyleSheet, ScrollView,
   ActivityIndicator, Alert, Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useAudioRecorder, RecordingPresets, setAudioModeAsync, AudioModule, createAudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';

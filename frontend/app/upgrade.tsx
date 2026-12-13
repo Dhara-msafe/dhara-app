@@ -17,7 +17,7 @@ import { crossAlert } from '@/src/utils/crossAlert';
 // SOFT_INPUT_ADJUST_NOTHING on every modal window it attaches to, so RN's
 // KeyboardAvoidingView (which relies on the window resizing) can never work here.
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';

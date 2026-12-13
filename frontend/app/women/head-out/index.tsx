@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import * as Location from 'expo-location';
 import { View, Text, Pressable, StyleSheet, ScrollView, Linking, Modal, AppState, TextInput, Image, ActivityIndicator, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -962,6 +963,38 @@ export default function HeadOut() {
       : result === 'failed' ? 'failed' : 'off');
     giveLocationConsent();
   }, [journeyToken, session?.serverDeadlineAt, giveLocationConsent]);
+
+  // 14 Dec 2026 (owner's APK test): live sharing starts on its own when the
+  // journey starts. Starting the journey is the consent (the recap above
+  // "Start journey" says so), so the "Allow for this journey" card is gone.
+  // Android's own permission pop-ups can't be skipped: foreground location
+  // is asked once if needed; "all the time" is only used when she already
+  // allowed it on the readiness card, so no Settings page jumps up here.
+  const autoConsentTried = useRef(false);
+  useEffect(() => {
+    if (!GO1B_GPS_ENABLED || !session || expired || session.pendingSafe) return;
+    if (locationConsentGiven || autoConsentTried.current) return;
+    if (bgTrackingOffered && !journeyToken) return;   // wait for the server journey
+    autoConsentTried.current = true;
+    (async () => {
+      if (bgTrackingOffered) {
+        let bgGranted = false;
+        try { bgGranted = (await Location.getBackgroundPermissionsAsync()).status === 'granted'; } catch {}
+        if (bgGranted) {
+          const result = await startJourneyBgTracking({
+            journeyToken: journeyToken ?? '',
+            expectedCheckinAt: session?.serverDeadlineAt ?? null,
+            disclosureAgreed: true,
+          });
+          setBgTracking(result === 'started' ? 'on'
+            : result === 'bg_denied' ? 'bg_denied'
+            : result === 'fg_denied' ? 'fg_denied'
+            : result === 'failed' ? 'failed' : 'off');
+        }
+      }
+      giveLocationConsent();
+    })();
+  }, [session, expired, locationConsentGiven, bgTrackingOffered, journeyToken, giveLocationConsent]);
 
   const handleBgDisclosureDecline = useCallback(() => {
     setShowBgDisclosure(false);
