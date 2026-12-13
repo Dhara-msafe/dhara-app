@@ -2769,6 +2769,19 @@ async def run_retention_purge_loop():
             # account_deletion.hard_delete_user with account_deleted_at,
             # are eligible, and only once 30 days have passed since then.)
             cutoff_30d = (now - timedelta(days=30)).isoformat()
+            # Files of those deleted accounts (FIR evidence, scans, missing-
+            # person photos) on the S3 bucket go with them.
+            try:
+                from fir_storage import delete_user_prefix as _del_prefix
+                _uids = set(await db.fir_sessions.distinct("user_id", {"account_deleted_at": {"$lt": cutoff_30d}}))
+                _uids |= set(await db.fir_drafts.distinct("user_id", {"account_deleted_at": {"$lt": cutoff_30d}}))
+                for _uid in _uids:
+                    if _uid and not await db.users.find_one({"id": _uid}, {"_id": 1}):
+                        _n = await _del_prefix(f"dhara-legal-aid/uploads/{_uid}/")
+                        if _n and _n > 0:
+                            logger.info(f"[retention] deleted {_n} stored files of a deleted account")
+            except Exception as _e:
+                logger.warning(f"[retention] stored-file purge warning: {type(_e).__name__}")
             r = await db.fir_sessions.delete_many({"account_deleted_at": {"$lt": cutoff_30d}})
             if r.deleted_count:
                 logger.info(f"[retention] fir_sessions purged (post account-deletion grace period): {r.deleted_count}")
