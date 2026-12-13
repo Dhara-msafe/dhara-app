@@ -63,7 +63,7 @@ case "${1:-}" in
   restart)  sudo docker compose up -d --force-recreate ;;
   status)   sudo docker compose ps; echo; curl -s -m 10 http://127.0.0.1/api/health || echo "health check did not answer" ;;
   logs)     sudo docker compose logs --tail "${2:-100}" -f backend ;;
-  update)   sudo /opt/dhara/app/backend/deploy/lightsail/update.sh --force ;;
+  update)   /opt/dhara/app/backend/deploy/lightsail/update.sh --force ;;
   settings) nano /opt/dhara/.env && echo "Saved. Apply with: dhara restart" ;;
   domain)   [ -n "${2:-}" ] || { echo "usage: dhara domain api.example.com"; exit 1; }
             sed -i "s|^DHARA_DOMAIN=.*|DHARA_DOMAIN=$2|" /opt/dhara/deploy.conf
@@ -80,6 +80,8 @@ Description=DHARA: pull the deploy branch and rebuild if it changed
 After=docker.service network-online.target
 [Service]
 Type=oneshot
+# Run as the user that owns /opt/dhara/app (as root, git refuses: "dubious ownership").
+User=$USER
 ExecStart=/opt/dhara/app/backend/deploy/lightsail/update.sh
 StandardOutput=append:/opt/dhara/update.log
 StandardError=append:/opt/dhara/update.log
