@@ -8,7 +8,7 @@
  */
 import { useEffect } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/src/auth';
 import { Ionicons } from '@expo/vector-icons';

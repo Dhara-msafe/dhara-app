@@ -1,6 +1,7 @@
 import { Tabs, useRouter, usePathname } from 'expo-router';
 import { View, Platform, StyleSheet, useWindowDimensions } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useEffect } from 'react';
 import { theme } from '@/src/theme';
 import { AppTabBar } from '@/src/components/AppTabBar';
