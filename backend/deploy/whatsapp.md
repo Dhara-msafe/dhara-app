@@ -44,6 +44,26 @@ Hi {{1}}, {{2}} has started a Head Out journey to {{3}} and expects to arrive by
 Samples: `Anita`, `Priya`, `Office`, `6:30 PM on 10 December`
 (An earlier version with a free-text `{{5}}` was flagged by Meta as marketing.)
 
+### 2c. `dhara_journey_live_v2` (12 Dec 2026, sent first; same variables and button as 2b)
+Utility, English (`en`). Body, on separate lines:
+```
+Hi {{1}},
+
+*{{2}} has started a journey* and added you as a trusted contact.
+
+📍 *Going to:* {{3}}
+🕒 *Expected to arrive by:* {{4}}
+
+👉 Tap *View live journey* below to follow the trip on a map: the planned route, where they are now, and how long until they arrive. The page updates by itself.
+
+If they do not check in on time, or ask for help, you will get another message.
+
+The link works only while the journey is open. Please do not forward it.
+
+— DHARA safety alerts
+```
+Button: same as 2b (Visit website, dynamic, "View live journey", same URL).
+
 ### 3. `dhara_missed_checkin`
 ```
 Hi {{1}}, {{2}} has not checked in on their DHARA Head Out journey. They expected to arrive by {{3}}. Please try to contact them now. {{4}} You are receiving this because you are their trusted contact on DHARA.
@@ -61,6 +81,91 @@ Samples: `Anita`, `Priya`, `6:42 PM on 10 December`, `Last known area: Indiranag
 Hi {{1}}, {{2}} has arrived safely and their DHARA Head Out journey has ended. Thank you for being their trusted contact.
 ```
 Samples: `Anita`, `Priya`
+
+### 6. Spaced-out versions with buttons: `_v3` (12 Dec 2026, sent first)
+Same style as 2c: separate lines, bold labels, emojis, link in a button.
+Order tried: `_v3`, then `_v2`, then the original. The `_v2` set
+(`dhara_safety_invite_v2`, `dhara_journey_started_v2`, `dhara_missed_checkin_v2`,
+`dhara_help_requested_v2`, `dhara_arrived_safe_v2`) was submitted on 12 Dec
+in WhatsApp Manager: spaced out with emojis but the SAME variables as the
+originals (links still in the text). See WhatsApp Manager for their exact text. All Utility, English (`en`). Do not reuse a variable
+and keep fixed text after the last one (Meta rules).
+
+#### 6a. `dhara_safety_invite_v3` (2 variables + button)
+```
+Hi {{1}},
+
+🤝 *{{2}} would like you to be their trusted contact* on DHARA, a personal safety app.
+
+If you accept, you will get a WhatsApp message when they:
+🚶 start a journey (with a live map link)
+⏰ miss a check-in
+🆘 ask for help
+✅ arrive safely
+
+You do not need to install anything. Tap *View invitation* below to accept or decline.
+
+— DHARA safety alerts
+```
+Samples: `Anita`, `Priya`.
+Button: Visit website, dynamic, text "View invitation", URL
+`https://api.askdhara.in/api/trusted-circle/invitation/email/{{1}}`, sample `AbCdEf123`.
+
+#### 6b. `dhara_missed_checkin_v3` (4 variables + button)
+```
+Hi {{1}},
+
+⏰ *{{2}} has not checked in yet*
+
+🕒 *Was expected by:* {{3}}
+📍 *Last known area:* {{4}}
+
+📞 Please try to call them now.
+🆘 If you cannot reach them and you are worried, call *112*.
+
+👉 Tap *View live journey* below to see where they are on a map right now.
+
+— DHARA safety alerts
+```
+Samples: `Anita`, `Priya`, `6:30 PM on 10 December`, `Indiranagar`.
+Button: same as 2b ("View live journey", `https://api.askdhara.in/api/guardian/live/{{1}}`).
+
+#### 6c. `dhara_help_requested_v3` (4 variables + button)
+```
+Hi {{1}},
+
+🆘 *{{2}} has asked for help*
+
+🕒 *Asked at:* {{3}}
+📍 *Last known area:* {{4}}
+
+📞 Call them right away.
+🚓 If you cannot reach them, call *112* (police / emergency).
+
+👉 Tap *View live journey* below to see where they are on a map right now.
+
+— DHARA safety alerts
+```
+Samples: `Anita`, `Priya`, `6:42 PM on 10 December`, `Indiranagar`.
+Button: same as 2b.
+
+#### 6d. `dhara_arrived_safe_v3` (4 variables, no button)
+```
+Hi {{1}},
+
+✅ *{{2}} has arrived safely*
+
+📍 *Arrived at:* {{3}}
+🕒 *Time:* {{4}}
+
+The journey is over and their live location is no longer shared with you. Thank you for looking out for them 💙
+
+— DHARA safety alerts
+```
+Samples: `Anita`, `Priya`, `Office`, `7:05 PM on 10 December`.
+
+When a person did not allow location, missed check-in and help go out in the
+older wording (no live button, no area).
 
 If Meta approves a template under a different language code (for example
 `en_US`), set `WHATSAPP_TEMPLATE_LANG` to that code. If you change any wording

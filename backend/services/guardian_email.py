@@ -82,6 +82,21 @@ def view_token_for(link_id: str) -> str | None:
     return base64.urlsafe_b64encode(mac.digest()).decode("ascii").rstrip("=")
 
 
+def live_token_for(link_id: str, journey_token: str) -> str | None:
+    """Token for the "follow her journey live" page (Dec 2026).
+
+    One per trusted person AND per journey, so a link from an old journey
+    never shows a new one. Derived, never stored in plain: the journey keeps
+    only its hash. Rotating GUARDIAN_LINK_SECRET kills every live link.
+    """
+    secret = _link_secret()
+    if not secret or not link_id or not journey_token:
+        return None
+    mac = hmac.new(secret.encode("utf-8"), f"live:{link_id}:{journey_token}".encode("utf-8"),
+                   hashlib.sha256)
+    return base64.urlsafe_b64encode(mac.digest()).decode("ascii").rstrip("=")
+
+
 def public_base_url() -> str | None:
     """Where an emailed link points. Absolute, because an email has no origin.
 
@@ -105,6 +120,11 @@ def invite_url(token: str) -> str | None:
 def guardian_view_url(token: str) -> str | None:
     base = public_base_url()
     return f"{base}/api/guardian/email/{token}" if base else None
+
+
+def guardian_live_url(token: str) -> str | None:
+    base = public_base_url()
+    return f"{base}/api/guardian/live/{token}" if base else None
 
 
 def pilot_allowlist() -> frozenset[str]:

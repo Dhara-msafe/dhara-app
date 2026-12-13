@@ -31,7 +31,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, EmailStr, Field
 from openai import AsyncOpenAI
 
-from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone
+from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone, light_model, main_model
 
 from legal import TERMS_AND_CONDITIONS, TERMS_VERSION, DISCLAIMER_SHORT
 from mailer import send_email, password_reset_otp_email, account_deletion_otp_email, email_configured
@@ -105,8 +105,7 @@ ECOURTS_BASE  = os.getenv("ECOURTS_API_BASE", "https://webapi.ecourtsindia.com")
 # ── Server-side LLM config — never expose to clients ──────────────────────────
 # These values are authoritative; any model_provider/model_name sent by the
 # client is silently ignored (see Fix 2 in the P0 security sprint).
-SERVER_CHAT_PROVIDER = os.getenv("CHAT_PROVIDER", "anthropic")
-SERVER_CHAT_MODEL    = os.getenv("CHAT_MODEL",    "claude-sonnet-4-5-20250929")
+# (SERVER_CHAT_PROVIDER / SERVER_CHAT_MODEL come from config.settings above.)
 PRO_PRICE_INR = int(os.environ.get("PRO_PRICE_INR", "9900"))  # paise (₹99)
 PRO_PRICE_LABEL = os.environ.get("PRO_PRICE_LABEL", "₹99")
 PRO_PRICE_USD = int(os.environ.get("PRO_PRICE_USD", "500"))  # cents
@@ -314,6 +313,7 @@ from api.profile_router  import router as profile_router         # P1 — profil
 from api.trusted_circle_router import router as trusted_circle_router  # P3 — recipient invitations
 from api.age_verification_router import router as age_verification_router  # age-verification stub
 from api.debug_log_router import router as debug_log_router      # Debug log dashboard
+from api.admin_dashboard_router import router as admin_dashboard_router  # Admin dashboard (12 Dec 2026)
 from api.alerts_router   import router as alerts_router           # P3/P4 — safety alerts inbox
 from api.upi_billing_router import router as upi_billing_router   # UPI payment page (outside the app)
 from api.advocate_notetaker_router import router as notetaker_router  # Consultation Notetaker (Phase 1)
@@ -336,6 +336,7 @@ api.include_router(profile_router)
 api.include_router(trusted_circle_router)
 api.include_router(age_verification_router)
 api.include_router(debug_log_router)
+api.include_router(admin_dashboard_router)
 api.include_router(alerts_router)
 api.include_router(whatsapp_webhook_router)   # Dec 2026: WhatsApp delivery reports
 api.include_router(upi_billing_router)
@@ -410,12 +411,27 @@ async def health_ready():
     # 3. LLM / AI Gateway
     if FEATURE_CHAT:
         if EMERGENT_LLM_KEY:
+            from services.ai_gateway import LAST_PROBE as _probe
+            _prim = _probe.get("primary") or {}
+            _fb = _probe.get("fallback") or {}
+            if _probe.get("status") != "done":
+                _st, _extra = "PASS", " (startup check not finished)"
+            elif _prim.get("ok"):
+                _st, _extra = "PASS", f" answered in {_prim.get('ms')} ms"
+            elif _fb.get("ok"):
+                _st, _extra = "DEGRADED", f" main model failed ({_prim.get('error','')}); fallback {_fb.get('model')} works"
+            else:
+                _st, _extra = "FAIL", f" not answering: {_prim.get('error','')}"
+                overall_ok = False
+            if _prim.get("switched_from"):
+                _extra += f" (switched from {_prim['switched_from']}, not offered in this region)"
+            from services.ai_gateway import current_chat_model as _ccm
             report["ai_primary"] = {
-                "status": "PASS",
-                "detail": f"key present provider={SERVER_CHAT_PROVIDER} model={SERVER_CHAT_MODEL}",
+                "status": _st,
+                "detail": f"provider={SERVER_CHAT_PROVIDER} model={_ccm()}{_extra}",
             }
         else:
-            report["ai_primary"] = {"status": "FAIL", "detail": "ANTHROPIC_API_KEY / OPENAI_API_KEY missing"}
+            report["ai_primary"] = {"status": "FAIL", "detail": "No AI set up: Google service account (Vertex AI) / GEMINI_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY missing"}
             overall_ok = False
     else:
         report["ai_primary"] = {"status": "DISABLED", "detail": "FEATURE_CHAT=false"}
@@ -793,9 +809,8 @@ async def razorpay_webhook(request: Request):
 # LANGUAGES imported from config.settings
 
 MODELS = [
-    {"provider": "anthropic", "name": "claude-sonnet-4-5-20250929", "label": "Dhara AI", "recommended": True},
-    {"provider": "openai", "name": "gpt-5.2", "label": "GPT-5.2"},
-    {"provider": "gemini", "name": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro"},
+    # Display only: the server always answers with its own configured model.
+    {"provider": SERVER_CHAT_PROVIDER, "name": SERVER_CHAT_MODEL, "label": "Dhara AI", "recommended": True},
 ]
 
 from rights_topics_data import TOPICS, localize_topic  # noqa: E402
@@ -1369,7 +1384,7 @@ async def _generate_intake_summary(client_name: str, situation: str, outcome: st
                 "for the advocate (office to visit, document to file, notice to send, etc.).\n"
                 "Write in formal but accessible English. No markdown. No section numbers."
             ),
-        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        ).with_model(*main_model())
         prompt = (
             f"Client name: {client_name}\n\n"
             f"Situation (client's own words):\n{situation}\n\n"
@@ -1955,6 +1970,14 @@ async def _startup():
     except Exception as e:
         logger.warning(f"[startup] debug_logs TTL index warning: {e}")
 
+    # Admin dashboard (12 Dec 2026): email_log keeps 30 days of masked send
+    # records; admin_audit keeps 180 days of testing-tool actions.
+    try:
+        await db.email_log.create_index([("at", 1)], name="email_log_ttl", expireAfterSeconds=30 * 24 * 3600)
+        await db.admin_audit.create_index([("at", 1)], name="admin_audit_ttl", expireAfterSeconds=180 * 24 * 3600)
+    except Exception as e:
+        logger.warning(f"[startup] admin dashboard TTL index warning: {e}")
+
     # Advocate Consultation Notetaker — idempotency + dedup indexes (QA batch N1).
     # All created with background-safe options; failures are logged, not fatal.
     try:
@@ -2061,6 +2084,12 @@ async def _startup():
         await _send_limit_indexes(db)
     except Exception as e:
         logger.warning(f"[startup] otp_sends index creation warning: {e}")
+
+    # Fire-and-forget: one tiny AI call so /api/health shows whether the chat
+    # model really answers (permission, region, model name), not just "key set".
+    if EMERGENT_LLM_KEY and os.getenv("AI_STARTUP_CHECK", "true").lower() not in ("0", "false", "no"):
+        from services.ai_gateway import probe_models as _ai_probe
+        asyncio.create_task(_ai_probe())
 
     # Fire-and-forget: initialise Emergent Object Storage for evidence uploads
     asyncio.create_task(_init_fir_storage())
@@ -2737,6 +2766,19 @@ async def run_retention_purge_loop():
             # account_deletion.hard_delete_user with account_deleted_at,
             # are eligible, and only once 30 days have passed since then.)
             cutoff_30d = (now - timedelta(days=30)).isoformat()
+            # Files of those deleted accounts (FIR evidence, scans, missing-
+            # person photos) on the S3 bucket go with them.
+            try:
+                from fir_storage import delete_user_prefix as _del_prefix
+                _uids = set(await db.fir_sessions.distinct("user_id", {"account_deleted_at": {"$lt": cutoff_30d}}))
+                _uids |= set(await db.fir_drafts.distinct("user_id", {"account_deleted_at": {"$lt": cutoff_30d}}))
+                for _uid in _uids:
+                    if _uid and not await db.users.find_one({"id": _uid}, {"_id": 1}):
+                        _n = await _del_prefix(f"dhara-legal-aid/uploads/{_uid}/")
+                        if _n and _n > 0:
+                            logger.info(f"[retention] deleted {_n} stored files of a deleted account")
+            except Exception as _e:
+                logger.warning(f"[retention] stored-file purge warning: {type(_e).__name__}")
             r = await db.fir_sessions.delete_many({"account_deleted_at": {"$lt": cutoff_30d}})
             if r.deleted_count:
                 logger.info(f"[retention] fir_sessions purged (post account-deletion grace period): {r.deleted_count}")

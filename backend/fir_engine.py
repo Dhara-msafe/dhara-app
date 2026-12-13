@@ -29,7 +29,7 @@ from typing import Optional
 import httpx
 import logging
 
-from services.llm_client import LlmChat, UserMessage
+from services.llm_client import LlmChat, UserMessage, light_model, main_model
 
 logger = logging.getLogger("fir_engine")
 
@@ -1517,7 +1517,7 @@ async def extract_slots_llm(narrative: str, llm_key: str) -> dict:
                 session_id=f"fir-extract-{uuid.uuid4()}",
                 system_message=_make_extract_sys(),
             )
-            .with_model("anthropic", "claude-haiku-4-5")
+            .with_model(*light_model())
             .with_params(max_tokens=600)
         )
         result = await chat.send_message(UserMessage(text=f"NARRATIVE:\n{narrative[:2000]}"))
@@ -1573,7 +1573,7 @@ async def extract_correction_llm(correction_text: str, llm_key: str) -> dict:
                 session_id=f"fir-correct-{uuid.uuid4()}",
                 system_message=_make_correction_sys(),
             )
-            .with_model("anthropic", "claude-haiku-4-5")
+            .with_model(*light_model())
             .with_params(max_tokens=400)
         )
         result = await chat.send_message(UserMessage(text=correction_text[:800]))
@@ -1799,7 +1799,7 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
                 session_id=f"fir-draft-{uuid.uuid4()}",
                 system_message=_DRAFT_SYS,
             )
-            .with_model("anthropic", "claude-sonnet-4-6")
+            .with_model(*main_model())
             .with_params(max_tokens=2500)
         )
         return (await chat.send_message(UserMessage(text=prompt)) or "").strip()
