@@ -423,9 +423,12 @@ async def health_ready():
             else:
                 _st, _extra = "FAIL", f" not answering: {_prim.get('error','')}"
                 overall_ok = False
+            if _prim.get("switched_from"):
+                _extra += f" (switched from {_prim['switched_from']}, not offered in this region)"
+            from services.ai_gateway import current_chat_model as _ccm
             report["ai_primary"] = {
                 "status": _st,
-                "detail": f"provider={SERVER_CHAT_PROVIDER} model={SERVER_CHAT_MODEL}{_extra}",
+                "detail": f"provider={SERVER_CHAT_PROVIDER} model={_ccm()}{_extra}",
             }
         else:
             report["ai_primary"] = {"status": "FAIL", "detail": "No AI set up: Google service account (Vertex AI) / GEMINI_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY missing"}
