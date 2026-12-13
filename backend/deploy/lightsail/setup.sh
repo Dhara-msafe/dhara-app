@@ -2,7 +2,7 @@
 # One-time setup of a fresh Ubuntu 24.04 Lightsail server for DHARA.
 # Safe to run again. Run as the default "ubuntu" user:
 #
-#   curl -fsSL https://raw.githubusercontent.com/Dhara-msafe/dhara-app/independent/main/backend/deploy/lightsail/setup.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Dhara-msafe/dhara-app/deploy/aws/backend/deploy/lightsail/setup.sh | bash
 #
 # It installs Docker, adds swap, turns on security updates, downloads the app
 # and installs the auto-update timer. It does NOT start the app: first put the
@@ -10,7 +10,7 @@
 set -euo pipefail
 REPO="${DHARA_REPO:-https://github.com/Dhara-msafe/dhara-app.git}"
 BRANCH="${DEPLOY_BRANCH:-deploy/aws}"
-FALLBACK_BRANCH="independent/main"
+FALLBACK_BRANCH="deploy/aws"
 
 echo "== 1/6 System packages and security updates"
 sudo apt-get update -y

@@ -20,7 +20,7 @@ GitHub.
 2. **Run the setup.** In Lightsail click "Connect using SSH" and paste:
 
    ```
-   curl -fsSL https://raw.githubusercontent.com/Dhara-msafe/dhara-app/independent/main/backend/deploy/lightsail/setup.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/Dhara-msafe/dhara-app/deploy/aws/backend/deploy/lightsail/setup.sh | bash
    ```
 
    Then close the SSH window and open it again (so Docker permissions apply).
