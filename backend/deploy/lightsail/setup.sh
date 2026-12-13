@@ -80,6 +80,8 @@ Description=DHARA: pull the deploy branch and rebuild if it changed
 After=docker.service network-online.target
 [Service]
 Type=oneshot
+# Run as the user that owns /opt/dhara/app (as root, git refuses: "dubious ownership").
+User=$USER
 ExecStart=/opt/dhara/app/backend/deploy/lightsail/update.sh
 StandardOutput=append:/opt/dhara/update.log
 StandardError=append:/opt/dhara/update.log
