@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, Switch, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, Pressable, Switch, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -294,20 +294,27 @@ export default function TrustedCircle() {
         </Text>
 
         {/* Add a person: a button at the top that opens the form right here. */}
-        {list.length < 3 && !showAdd && (
-          <Pressable
-            testID="circle-open-add"
-            style={(s) => [styles.addPersonBtn, focusRingStyle(s)]}
-            onPress={openAdd}
-            accessibilityRole="button"
-            accessibilityLabel="Add a person"
-          >
-            <Ionicons name="person-add-outline" size={18} color="#fff" />
-            <Text style={styles.addPersonTxt}>Add a person</Text>
-          </Pressable>
-        )}
-        {list.length < 3 && showAdd && (
-          <View style={styles.addCard} testID="circle-add-form">
+        <Pressable
+          testID="circle-open-add"
+          disabled={list.length >= 3}
+          style={(s) => [styles.addPersonBtn, list.length >= 3 && styles.addPersonBtnOff, focusRingStyle(s)]}
+          onPress={openAdd}
+          accessibilityRole="button"
+          accessibilityLabel={list.length >= 3 ? 'Circle full, 3 of 3' : 'Add a person'}
+          accessibilityState={{ disabled: list.length >= 3 }}
+        >
+          <Ionicons name={list.length >= 3 ? 'checkmark-done-outline' : 'person-add-outline'} size={18} color={list.length >= 3 ? c.muted : '#fff'} />
+          <Text style={[styles.addPersonTxt, list.length >= 3 && { color: c.muted }]}>
+            {list.length >= 3 ? 'Circle full (3 of 3)' : 'Add a person'}
+          </Text>
+        </Pressable>
+
+        {/* 14 Dec 2026 (owner): the form floats up as a sheet when tapped. */}
+        <Modal visible={showAdd && list.length < 3} transparent animationType="slide" onRequestClose={closeAdd}>
+          <KeyboardAvoidingView style={styles.sheetWrap} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <Pressable style={styles.sheetBackdrop} onPress={closeAdd} accessibilityLabel="Close" />
+          <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]} testID="circle-add-form">
+            <View style={styles.sheetHandle} />
             <View style={styles.addHead}>
               <Text style={styles.addTitle}>Add a person</Text>
               <Pressable testID="circle-close-add" onPress={closeAdd} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
@@ -345,7 +352,8 @@ export default function TrustedCircle() {
               ><Text style={styles.primaryBtnTxt}>{busy ? 'Please wait…' : 'Add to circle'}</Text></Pressable>
             </View>
           </View>
-        )}
+          </KeyboardAvoidingView>
+        </Modal>
 
         {!showAdd && !!status && (
           <View style={styles.statusBox}>
@@ -423,7 +431,7 @@ export default function TrustedCircle() {
           );
         })}
 
-        {list.length >= 3 && <Text style={styles.full}>Your circle is full. Remove someone to add another person.</Text>}
+        {list.length >= 3 && <Text style={styles.full}>Up to 3 people for now. Remove someone to add another.</Text>}
         <Pressable
           testID="circle-prepare-alert"
           style={(s) => [styles.secondaryBtn, focusRingStyle(s)]}
@@ -444,7 +452,11 @@ const styles = StyleSheet.create({
   intro: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 19, marginBottom: 14 },
   addPersonBtn: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.navy, borderRadius: 14, minHeight: 48, marginBottom: 16 },
   addPersonTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 15 },
-  addCard: { backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 16 },
+  addPersonBtnOff: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+  sheetBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,20,40,0.45)' },
+  sheet: { backgroundColor: c.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 18, paddingTop: 8 },
+  sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.lines, marginBottom: 12 },
   addHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   addTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.ink },
   input: { backgroundColor: c.background, borderWidth: 1, borderColor: c.lines, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontFamily: theme.fonts.body, fontSize: 14, color: c.ink, marginBottom: 10 },
