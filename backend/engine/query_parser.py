@@ -12,7 +12,7 @@ import uuid
 import logging
 from typing import Optional
 
-from services.llm_client import LlmChat, UserMessage
+from services.llm_client import LlmChat, UserMessage, light_model, main_model
 
 from engine.models import LegalQuery, Jurisdiction
 
@@ -190,7 +190,7 @@ async def parse_query(
                 api_key=llm_key,
                 session_id=f"qparse-{uuid.uuid4().hex[:8]}",
                 system_message=_QUERY_PARSER_SYSTEM,
-            ).with_model("anthropic", "claude-haiku-4-5")
+            ).with_model(*light_model())
 
             raw = await asyncio.wait_for(
                 chat.send_message(UserMessage(text=prompt)),

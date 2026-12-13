@@ -19,7 +19,7 @@ import re
 import uuid
 
 from openai import AsyncOpenAI
-from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone
+from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone, light_model, main_model
 
 from engine.stt_engine import transcribe_with_retry
 
@@ -119,7 +119,7 @@ async def generate_note_draft(
             session_id=f"notetaker-note-{uuid.uuid4().hex[:12]}",
             system_message=_NOTE_SYSTEM,
         )
-        .with_model("anthropic", "claude-sonnet-5-5")
+        .with_model(*main_model())
     )
 
     # Accumulate the full stream — we need complete JSON before parsing.
