@@ -2330,6 +2330,9 @@ async def _web_config_js():
     cfg = {
         "mapsWebKey": (os.environ.get("GOOGLE_MAPS_WEB_API_KEY") or "").strip(),
         "firebaseApiKey": (os.environ.get("FIREBASE_WEB_API_KEY") or "").strip(),
+        # The page was served by this backend: the web app must call this same
+        # server, whatever address was baked into the bundle (frontend/src/apiBase.ts).
+        "sameOrigin": True,
     }
     body = "window.__DHARA_WEB_CONFIG__ = " + _json.dumps(cfg) + ";\n"
     return _Response(
