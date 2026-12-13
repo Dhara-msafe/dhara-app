@@ -109,7 +109,7 @@ You do not need to install anything. Tap *View invitation* below to accept or de
 ```
 Samples: `Anita`, `Priya`.
 Button: Visit website, dynamic, text "View invitation", URL
-`https://jubilant-analysis-production-114d6034.up.railway.app/api/trusted-circle/invitation/email/{{1}}`, sample `AbCdEf123`.
+`https://api.askdhara.in/api/trusted-circle/invitation/email/{{1}}`, sample `AbCdEf123`.
 
 #### 6b. `dhara_missed_checkin_v3` (4 variables + button)
 ```
@@ -128,7 +128,7 @@ Hi {{1}},
 — DHARA safety alerts
 ```
 Samples: `Anita`, `Priya`, `6:30 PM on 10 December`, `Indiranagar`.
-Button: same as 2b ("View live journey", `https://jubilant-analysis-production-114d6034.up.railway.app/api/guardian/live/{{1}}`).
+Button: same as 2b ("View live journey", `https://api.askdhara.in/api/guardian/live/{{1}}`).
 
 #### 6c. `dhara_help_requested_v3` (4 variables + button)
 ```
