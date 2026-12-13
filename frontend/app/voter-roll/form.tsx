@@ -10,7 +10,7 @@ import {
   ActivityIndicator, Platform, Alert,
 } from 'react-native';
 import { KeyboardSafeView } from '@/src/components/KeyboardSafeView';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth, API_BASE } from '@/src/auth';

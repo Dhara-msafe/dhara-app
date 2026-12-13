@@ -1,4 +1,6 @@
-"""Emergent Managed Object Storage client — profile photos only.
+"""Profile photo / notetaker audio storage. Uses the S3 bucket when
+S3_BUCKET is set (see services/s3_storage.py), else Emergent Managed Object
+Storage.
 
 Other upload paths in this app (FIR evidence) use local disk via
 fir_storage.py and are intentionally left untouched by this module.
@@ -18,6 +20,8 @@ import os
 
 import requests
 from starlette.concurrency import run_in_threadpool
+
+from services import s3_storage
 
 logger = logging.getLogger("object_storage")
 
@@ -43,6 +47,8 @@ def _init_sync() -> str:
 
 
 def _put_sync(path: str, data: bytes, content_type: str) -> dict:
+    if s3_storage.enabled():
+        return s3_storage.put_sync(path, data, content_type)
     key = _init_sync()
     resp = requests.put(
         f"{STORAGE_URL}/objects/{path}",
@@ -66,6 +72,8 @@ def _put_sync(path: str, data: bytes, content_type: str) -> dict:
 
 
 def _get_sync(path: str) -> tuple[bytes, str]:
+    if s3_storage.enabled():
+        return s3_storage.get_sync(path)
     key = _init_sync()
     resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
     resp.raise_for_status()
@@ -77,6 +85,9 @@ async def init_storage() -> str | None:
     integration isn't reachable (profile photo upload will fail gracefully
     per-request instead of blocking app startup)."""
     try:
+        if s3_storage.enabled():
+            await run_in_threadpool(s3_storage.check_sync)
+            return "s3"
         return await run_in_threadpool(_init_sync)
     except Exception as e:
         logger.warning("[object_storage] init failed at startup (will retry per-request): %s", e)

@@ -131,6 +131,21 @@ async def hard_delete_user(db, user_id: str) -> dict:
     counts["evidence_upload_sessions"] = (await db.evidence_upload_sessions.delete_many(owner)).deleted_count
     counts["evidence_anchors"] = (await db.evidence_anchors.delete_many(owner)).deleted_count
 
+    # Profile photos (all versions) live under msafe-legal-aid/uploads/<id>/
+    # on the S3 bucket. Delete the whole folder now. FIR evidence / scans /
+    # missing-person photos (dhara-legal-aid/uploads/<id>/) follow the FIR
+    # 30-day grace period and are removed by the retention purge job.
+    try:
+        from fir_storage import delete_user_prefix
+        counts["profile_photo_files"] = await delete_user_prefix(f"msafe-legal-aid/uploads/{user_id}/")
+        # No FIR drafts to keep for the grace period -> remove the rest now.
+        if not counts.get("fir_sessions_tombstoned") and not counts.get("fir_drafts_tombstoned"):
+            counts["other_upload_files"] = await delete_user_prefix(f"dhara-legal-aid/uploads/{user_id}/")
+    except Exception as _photo_err:
+        logger.warning("[account_deletion] profile photo delete failed for user %s: %s",
+                       user_id, type(_photo_err).__name__)
+        counts["profile_photo_files"] = "failed"
+
     # users — the account record itself, matched by its own "id" field
     # (this codebase's primary key everywhere, not Mongo's _id).
     user_result = await db.users.delete_one({"id": user_id})

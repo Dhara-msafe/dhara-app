@@ -14,7 +14,7 @@ from typing import Optional
 
 from fastapi import HTTPException, Header
 from motor.motor_asyncio import AsyncIOMotorClient
-from services.llm_client import LlmChat, UserMessage
+from services.llm_client import LlmChat, UserMessage, light_model, main_model
 
 from config.settings import (
     MONGO_URL, DB_NAME, CORPUS_DB_NAME,
@@ -30,7 +30,18 @@ from corpus import REFUSAL_NO_CORPUS, REFUSAL_NOT_LEGAL
 logger = logging.getLogger("gandhikar")
 
 # ── Single shared MongoDB connection ──────────────────────────────────────────
-_mongo_client = AsyncIOMotorClient(MONGO_URL)
+def _mongo_listeners() -> list:
+    # Activity trace (12 Dec 2026): only when request logging is on.
+    if os.environ.get("DEBUG_LOG_ENABLED", "").lower() not in ("1", "true", "yes"):
+        return []
+    try:
+        from services.trace import DB_LISTENER
+        return [DB_LISTENER] if DB_LISTENER else []
+    except Exception:
+        return []
+
+
+_mongo_client = AsyncIOMotorClient(MONGO_URL, event_listeners=_mongo_listeners())
 db             = _mongo_client[DB_NAME]
 corpus_db      = _mongo_client[CORPUS_DB_NAME]
 
@@ -276,7 +287,7 @@ async def translate_for_retrieval(text: str) -> str:
                 api_key=EMERGENT_LLM_KEY,
                 session_id=f"rtranslate-{uuid.uuid4()}",
                 system_message=_TRANSLATE_SYSTEM,
-            ).with_model("anthropic", "claude-haiku-4-5")
+            ).with_model(*light_model())
             result = await _aio.wait_for(
                 translator.send_message(UserMessage(text=text)),
                 timeout=12.0,

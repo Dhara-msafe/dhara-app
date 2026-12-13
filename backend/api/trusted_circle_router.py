@@ -188,10 +188,18 @@ async def _send_invite_whatsapp(link: dict, invite_token: str) -> bool:
         logger.warning("[trusted_circle] PUBLIC_BASE_URL is not set — WhatsApp invitation not sent")
         return False
     try:
-        from services.whatsapp import send_template, greeting_name
-        res = await send_template(
-            to_phone=link.get("contact_phone_e164"), template="dhara_safety_invite",
-            params=[greeting_name(link), link.get("owner_name") or "A DHARA user", accept_url],
+        from services.whatsapp import send_first, greeting_name
+        hi = greeting_name(link)
+        owner = link.get("owner_name") or "A DHARA user"
+        # 12 Dec 2026: spaced-out wording with a "View invitation" button
+        # first; the older one-paragraph wording if it is not approved yet.
+        res = await send_first(
+            to_phone=link.get("contact_phone_e164"),
+            choices=[
+                ("dhara_safety_invite_v3", [hi, owner], [invite_token]),
+                ("dhara_safety_invite_v2", [hi, owner, accept_url], None),
+                ("dhara_safety_invite", [hi, owner, accept_url], None),
+            ],
             link_id=link["id"], alert_type="invitation",
         )
         if res.get("status") == "sent":
@@ -310,6 +318,7 @@ async def email_invitation_respond(token: str = Form(...), action: str = Form(..
                       "whatsapp_consent_at": now if wa_e164 else None}},
         )
         logger.info("[trusted_circle] an email invitation was accepted")
+        await _notify_owner_accepted(link, link.get("contact_name") or "")
         return _page(
             "Thank you — you are now her safety contact",
             f"<p>{escape(link.get('owner_name') or 'She')} will be told that you agreed.</p>"
@@ -447,6 +456,29 @@ async def get_invitation(link_id: str, user: dict = Depends(current_user)):
     return _public_link(link)
 
 
+
+async def _notify_owner_accepted(link: dict, who: str) -> None:
+    """14 Dec 2026 (owner's ask): when her trusted person accepts, she gets a
+    push "<name> accepted your invitation"; tapping it opens Trusted circle,
+    where that person now shows a green "Accepted" tick. Sent once per link."""
+    owner_id = link.get("owner_id")
+    if not owner_id:
+        return
+    name = (who or "").strip() or "Your trusted contact"
+    try:
+        await send_push(
+            recipients=[owner_id],
+            data={
+                "title": "Invitation accepted",
+                "message": f"{name} accepted your invitation. They will now get your Head Out alerts.",
+                "action_url": "/women/trusted-circle",
+            },
+            idempotency_key=f"tc_accepted:{link['id']}",
+        )
+    except Exception as e:
+        logger.warning("[trusted_circle] accepted push failed (non-fatal): %s", e)
+
+
 @router.post("/trusted-circle/invitations/{link_id}/respond")
 async def respond(link_id: str, body: RespondIn, user: dict = Depends(current_user)):
     link = await db.trusted_circle_links.find_one({"id": link_id})
@@ -463,6 +495,8 @@ async def respond(link_id: str, body: RespondIn, user: dict = Depends(current_us
     await db.trusted_circle_links.update_one(
         {"id": link_id}, {"$set": {"status": new_status, "responded_at": now}},
     )
+    if new_status == "accepted":
+        await _notify_owner_accepted(link, link.get("contact_name") or user.get("name") or "")
     return {"ok": True, "status": new_status}
 
 

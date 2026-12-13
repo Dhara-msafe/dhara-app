@@ -214,6 +214,57 @@ async def _send_via_gmail(*, to: str, subject: str, html: str) -> str | None:
 
 
 async def send_email(*, to: str, subject: str, html: str, channel: str | None = None) -> str | None:
+    """Sends via _send_email_now and writes one masked row to email_log
+    (address masked, subject, sent/simulated/failed) for the admin
+    dashboard. Logging never stops or changes the send."""
+    from services.outbound_guard import should_send, RESET_EMAIL
+    outcome = "sent"
+    try:
+        if email_configured() and not should_send(channel or RESET_EMAIL):
+            outcome = "simulated"
+        result = await _send_email_now(to=to, subject=subject, html=html, channel=channel)
+        return result
+    except Exception as e:
+        outcome = f"failed: {getattr(e, 'status_code', '') or type(e).__name__}"
+        raise
+    finally:
+        await _log_email(to, subject, channel, outcome)
+
+
+async def _log_email(to: str, subject: str, channel: str | None, outcome: str) -> None:
+    try:
+        from datetime import datetime, timezone
+        from dependencies import db
+        local, _, domain = (to or "").partition("@")
+        host, _, tld = domain.rpartition(".")
+        masked = f"{local[:1]}•••@{(host or domain)[:1]}•••" + (f".{tld}" if host and tld else "")
+        await db.email_log.insert_one({
+            "at": datetime.now(timezone.utc), "to": masked, "type": _email_type(subject),
+            "channel": channel or "", "outcome": outcome,
+        })
+    except Exception as e:
+        logger.warning(f"[mailer] email_log write failed: {type(e).__name__}")
+
+
+def _email_type(subject: str) -> str:
+    """A fixed label for the dashboard. Never the subject itself: subjects
+    carry codes and people's names."""
+    s = (subject or "").lower()
+    for needle, label in (
+        ("verification code", "Sign-up code"),
+        ("password reset", "Password reset code"),
+        ("deletion", "Delete-account code"),
+        ("invited you", "Safety contact invite"),
+        ("started a journey", "Head Out: trip started"),
+        ("not checked in", "Head Out: not checked in"),
+        ("arrived safely", "Head Out: arrived safely"),
+    ):
+        if needle in s:
+            return label
+    return "Other"
+
+
+async def _send_email_now(*, to: str, subject: str, html: str, channel: str | None = None) -> str | None:
     """Internal helper. `html` always comes from a template in this module.
 
     `channel` says which outbound policy governs this message. Account mail

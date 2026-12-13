@@ -12,7 +12,7 @@ import { useSizeClass } from '@/src/ui/useSizeClass';
 import { VoiceSheet, driveVoiceLevel } from '@/src/chat/VoiceSheet';
 import { TypingDots } from '@/src/chat/TypingDots';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 // 26 Nov (Vivek): from Expo SDK 58, expo-router bundles its own React
 // Navigation; the separate @react-navigation/native package has no navigation
@@ -40,6 +40,7 @@ import { useUserProfile } from '@/src/userProfile';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
 import { startLiveDictation, type LiveDictation } from '@/src/voice/liveDictation';
+import { startNativeLiveDictation, type NativeLiveDictation } from '@/src/voice/nativeLiveDictation';
 import { getConfiguredSTT, whisperTranscribeFile, sttErrorToMessage, MAX_AUDIO_BYTES, AUDIO_TOO_LARGE_MESSAGE } from '@/src/voice/stt';
 import { claimMic, MIC_BUSY_MESSAGE, withMicLease, isMicHeldByEvidenceLocker, TTS_BLOCKED_BY_LOCKER_MESSAGE, type MicLease } from '@/src/voice/micArbiterGuard';
 import { classifyCapture, createPeakTracker, CAPTURE_SILENT_MESSAGE, CAPTURE_TOO_SHORT_MESSAGE } from '@/src/voice/core/captureCheck';
@@ -90,6 +91,9 @@ const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'tru
  * press-and-hold mic with the red recording bar; that code is untouched.
  */
 const VOICE_SHEET = process.env.EXPO_PUBLIC_VOICE_SHEET !== 'false';
+// 14 Dec 2026: phone app shows words while she speaks. Set to 'false' to go
+// back to record-then-upload.
+const NATIVE_LIVE_DICTATION = process.env.EXPO_PUBLIC_NATIVE_LIVE_DICTATION !== 'false';
 
 export default function ChatScreen() {
   const { token, user, language, autoSpeak, setAutoSpeak, ttsVolume, ttsVoiceMode, refreshUser, forceLogout } = useAuth();
@@ -274,6 +278,8 @@ export default function ChatScreen() {
   const recorder = useAudioRecorder(ASK_RECORDING_OPTIONS);
   // Live dictation (web): words shown while the user speaks. See src/voice/liveDictation.ts.
   const liveDictRef = useRef<LiveDictation | null>(null);
+  // 14 Dec 2026: phone app live words (the phone's own recogniser).
+  const nativeLiveRef = useRef<NativeLiveDictation | null>(null);
   const [liveText, setLiveText] = useState('');
   // Silent-capture guard: samples the real mic level while recording (refs
   // only — no re-render) so stopRecording() can refuse to upload a recording
@@ -1292,7 +1298,11 @@ export default function ChatScreen() {
           webRecorderRef.current?.stop();
           webStreamRef.current?.getTracks()?.forEach((t: any) => t.stop());
           webRecorderRef.current = null; webStreamRef.current = null; webChunksRef.current = [];
-        } else { recorder.stop(); }
+        } else {
+          try { nativeLiveRef.current?.abort(); } catch {}
+          nativeLiveRef.current = null; setLiveText('');
+          recorder.stop();
+        }
       } catch {}
       isMicHeldRef.current = false; lockedRef.current = false;
       setLocked(false); setRecording(false);
@@ -1363,6 +1373,30 @@ export default function ChatScreen() {
         try { liveDictRef.current?.abort(); } catch {}
         liveDictRef.current = startLiveDictation(language?.code, setLiveText);
       } else {
+        // --- Native, 14 Dec 2026: live words with the phone's own recogniser.
+        // Words appear while she speaks; Done needs no upload. If the phone
+        // has no recogniser (or it is not allowed), fall through to the
+        // recording below, exactly as before.
+        if (NATIVE_LIVE_DICTATION) {
+          const lease = claimMic('chat_mic', onPreempt);
+          if (!lease.ok) { notify('Microphone busy', MIC_BUSY_MESSAGE); return; }
+          setLiveText('');
+          const live = await startNativeLiveDictation(
+            language?.code,
+            setLiveText,
+            VOICE_SHEET ? (db) => driveVoiceLevel(voiceLevel, db) : undefined,
+          );
+          if (live) {
+            if (!isMicHeldRef.current && !lockedRef.current) { live.abort(); lease.release(); return; }
+            micLeaseRef.current = lease;
+            nativeLiveRef.current = live;
+            setSttProviderLabel('Live');
+            started = true;
+            setRecording(true);
+            return;
+          }
+          lease.release();
+        }
         // --- Native: expo-audio recorder ---
         // P0 fix: permissionPhaseRef now stays true for the ENTIRE critical
         // section (getConfiguredSTT -> permission check -> prepareToRecordAsync
@@ -1563,6 +1597,42 @@ export default function ChatScreen() {
     try {
       setRecording(false);
       setTranscribing(true);
+
+      // 14 Dec 2026: phone live words — the text is already there.
+      if (Platform.OS !== 'web' && nativeLiveRef.current) {
+        const live = nativeLiveRef.current;
+        nativeLiveRef.current = null;
+        const heard = (await live.stop()).trim();
+        const clip = live.audioUri();
+        setLiveText('');
+        releaseMicLease();
+        if (heard) {
+          setTranscribing(false);
+          setTranscriptMismatch(null);
+          setTranscriptPreview(heard);
+          enterConfirming(heard);
+          setShowTranscriptModal(true);
+          return;
+        }
+        // Heard nothing live: send the saved clip, if the phone kept one.
+        if (clip && token) {
+          lastAudioForRetryRef.current = { platform: 'native', uri: clip };
+          const result = await whisperTranscribeFile(API_BASE, token, clip, language?.code);
+          setTranscribing(false);
+          const heardText = (result.text || '').trim();
+          if (heardText) {
+            deleteRetryAudio();
+            setTranscriptMismatch(result.scriptMismatch ? { detected: result.detectedScript } : null);
+            setTranscriptPreview(heardText);
+            enterConfirming(heardText);
+            setShowTranscriptModal(true);
+            return;
+          }
+        }
+        setTranscribing(false);
+        notify('Did not catch that', 'Nothing was heard. Tap the mic and try again, a little closer to the phone.');
+        return;
+      }
 
       if (Platform.OS === 'web') {
         // --- Web: stop MediaRecorder, collect blob, upload ---
