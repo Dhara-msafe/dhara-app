@@ -7,7 +7,7 @@ import {
   View, Text, ScrollView, Pressable, StyleSheet,
   FlatList, Modal, TextInput, Platform, Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';

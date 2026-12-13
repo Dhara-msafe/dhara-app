@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, Text, Pressable, StyleSheet, FlatList, TextInput } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { backFromMe } from '@/src/meBack';
 import { useRouter, useLocalSearchParams } from 'expo-router';

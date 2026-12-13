@@ -14,7 +14,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { KeyboardSafeView } from '@/src/components/KeyboardSafeView';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/src/auth';

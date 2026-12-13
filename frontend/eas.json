@@ -187,6 +187,9 @@
       "environment": "production",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://api.askdhara.in"
       }
     }
   },

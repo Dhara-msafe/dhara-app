@@ -201,6 +201,10 @@ export default function TrustedCircleAndRules() {
       ...(RECIPIENTS_ENABLED && { recipientLinkIds: selectedRecipientIds }),
       remindBeforeMins,
       autoNotifyOnNoResponse,
+      // 14 Dec 2026 (owner): starting the journey IS the go-ahead to share
+      // live location (the line above Start says so). No second
+      // "Allow for this journey" step on the active screen.
+      locationConsent: true,
     };
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session)).catch(() => {});
     // head-out.tsx picks this session up on mount and creates its journey
@@ -510,6 +514,10 @@ export default function TrustedCircleAndRules() {
               />
             </ScrollView>
 
+            <Text testID="headout-recap-sharing" maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapSharing}>
+              When you start, DHARA shares your live location and route with the people you picked, until you tap "I'm safe". It keeps working with the app in the background.
+            </Text>
+
             <Pressable
               testID="headout-recap-start"
               style={(s) => [styles.startBtn, starting && styles.startBtnDisabled, focusRingStyle(s)]}
@@ -678,6 +686,7 @@ const styles = StyleSheet.create({
     padding: 16, gap: 14, maxHeight: '85%',
   },
   recapTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: c.ink },
+  recapSharing: { fontSize: 12, lineHeight: 17, color: theme.colors.onSurfaceSecondary, marginTop: 12 },
   recapRow: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines,
