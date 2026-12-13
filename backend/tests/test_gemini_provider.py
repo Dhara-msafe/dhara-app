@@ -77,11 +77,18 @@ def test_mode_selection():
     assert llm_client.gemini_mode() == ""
     _clean_env(GEMINI_API_KEY="k")
     assert llm_client.gemini_mode() == "api_key"
-    _clean_env(GEMINI_API_KEY="k", GOOGLE_CLOUD_PROJECT="p", GOOGLE_SERVICE_ACCOUNT_JSON="{}")
+    _clean_env(GOOGLE_CLOUD_PROJECT="p", GOOGLE_SERVICE_ACCOUNT_JSON="{}")
     assert llm_client.gemini_mode() == "vertex"
-    _clean_env(GEMINI_API_KEY="k", GOOGLE_CLOUD_PROJECT="p",
-               GOOGLE_SERVICE_ACCOUNT_JSON="{}", GEMINI_USE_VERTEX="false")
+    # The key wins over the service account when both are on the server...
+    _clean_env(GEMINI_API_KEY="k", GOOGLE_CLOUD_PROJECT="p", GOOGLE_SERVICE_ACCOUNT_JSON="{}")
     assert llm_client.gemini_mode() == "api_key"
+    # ...unless Vertex is forced.
+    _clean_env(GEMINI_API_KEY="k", GOOGLE_CLOUD_PROJECT="p",
+               GOOGLE_SERVICE_ACCOUNT_JSON="{}", GEMINI_USE_VERTEX="true")
+    assert llm_client.gemini_mode() == "vertex"
+    _clean_env(GOOGLE_CLOUD_PROJECT="p", GOOGLE_SERVICE_ACCOUNT_JSON="{}", GEMINI_USE_VERTEX="false")
+    assert llm_client.gemini_mode() == ""
+    _clean_env(GEMINI_API_KEY="secret")
     assert llm_client.provider_key("gemini") == "api_key"  # a marker, never the key
     _clean_env()
 

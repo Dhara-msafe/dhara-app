@@ -21,10 +21,11 @@ CORPUS_DB_NAME    = os.environ.get("CORPUS_DB_NAME", "bns-know-your-rights-gandh
 # AI keys are the company's own, read per provider in services/llm_client.py.
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 OPENAI_API_KEY    = os.environ.get("OPENAI_API_KEY", "")
-# Google Gemini: Vertex AI via the Google service account (preferred) or an
-# AI Studio key. See services/llm_client.py gemini_mode().
+# Google Gemini: a Gemini API key, or Vertex AI via the Google service
+# account. See services/llm_client.py gemini_mode().
+_GEMINI_FLAG = os.environ.get("GEMINI_USE_VERTEX", "").strip().lower()
 _GEMINI_VERTEX = (
-    os.environ.get("GEMINI_USE_VERTEX", "").strip().lower() not in ("0", "false", "no", "off")
+    _GEMINI_FLAG not in ("0", "false", "no", "off")
     and bool(os.environ.get("GOOGLE_CLOUD_PROJECT", "").strip())
     and bool(os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip())
 )
