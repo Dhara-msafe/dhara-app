@@ -3,7 +3,7 @@ import {
   View, Text, TextInput, Pressable, Image, StyleSheet,
   ScrollView, ActivityIndicator, Platform, Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';

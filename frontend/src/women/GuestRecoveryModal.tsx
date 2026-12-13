@@ -24,7 +24,8 @@ import {
   View, Text, Modal, ScrollView, Pressable, StyleSheet,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { crossAlert } from '@/src/utils/crossAlert';
