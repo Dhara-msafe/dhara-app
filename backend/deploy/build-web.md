@@ -66,3 +66,13 @@ and icons from `backend/webapp/`. Nothing in the web build is needed for this,
 and a rebuild of `webdist` does not touch it. There is no service worker, so
 the page is always loaded fresh. To change the icon, replace the three PNGs in
 `backend/webapp/` (180, 192 and 512 pixels, no transparency).
+
+## Server address (13 Dec 2026)
+
+When the backend serves the web app, `/api/web-config.js` sets
+`sameOrigin: true` and the app calls the server it was opened from
+(`frontend/src/apiBase.ts` `servedOrigin`). `EXPO_PUBLIC_BACKEND_URL` is then
+only a fallback, but still set it to the real public address. After every
+build check the bundle: `grep -c localhost backend/webdist/_expo/static/js/web/index-*.js`
+must print 0 for the big file. A build with `http://localhost:8099` baked in
+broke web sign-in ("Could not reach DHARA").

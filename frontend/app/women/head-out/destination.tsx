@@ -21,6 +21,7 @@
  * This is a SEPARATE session/instance from DestinationPicker.tsx's own Places
  * pilot — same backend contract, independent client-side state.
  */
+import { API_BASE } from '@/src/apiBase';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator, Platform } from 'react-native';
 import * as Location from 'expo-location';
@@ -272,7 +273,7 @@ export default function ChooseDestination() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { token: authToken } = useAuth();
-  const base = process.env.EXPO_PUBLIC_BACKEND_URL ?? '';
+  const base = API_BASE;
 
   const draft = useHeadOutWizard(s => s.destination);
   const setDraft = useHeadOutWizard(s => s.setDestination);

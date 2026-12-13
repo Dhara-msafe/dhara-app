@@ -25,6 +25,7 @@
  *   authToken     Bearer token for saved-places API calls; omit for guest
  *   testID        Root testID for Playwright / native automation
  */
+import { API_BASE } from '@/src/apiBase';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, TextInput, Pressable, StyleSheet,
@@ -497,7 +498,7 @@ function LocationIntroModal({
 }
 
 export function DestinationPicker({ value, onChange, authToken, testID, apiBase, gpsForegroundEnabled }: Props) {
-  const base = apiBase ?? process.env.EXPO_PUBLIC_BACKEND_URL ?? '';
+  const base = apiBase ?? API_BASE;
 
   // ── Stale-closure guard ───────────────────────────────────────────────────
   // All async callbacks (map events, search results, Places debounce) that
