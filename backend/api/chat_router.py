@@ -1817,18 +1817,36 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         _buffering = CITATION_GUARD_ENABLED or _general_lane  # hold tokens, release only after the output guard passes
         if _buffering:
             yield sse({"type": "status", "state": "thinking"})
-        try:
-            async for ev in chat.stream_message(UserMessage(text=body.message)):
+        async def _stream(c):
+            nonlocal full
+            async for ev in c.stream_message(UserMessage(text=body.message)):
                 if isinstance(ev, TextDelta):
                     full += ev.content
                     if not _buffering:
                         yield sse({"type": "delta", "content": ev.content})
                 elif isinstance(ev, StreamDone):
                     break
+
+        try:
+            async for out in _stream(chat):
+                yield out
         except Exception as e:
             logger.exception("LLM stream error")
             errored = str(e)[:300]
-            yield sse({"type": "error", "error": errored})
+            # Nothing reached the user yet: try the cheaper fallback model once.
+            if not full:
+                try:
+                    from services.ai_gateway import FALLBACK as _FB
+                    fb_chat = _ai_build_chat(session_id=session_id, system_message=system_prompt, spec=_FB)
+                    async for out in _stream(fb_chat):
+                        yield out
+                    errored = None
+                    logger.info("LLM stream: answered by fallback model %s", _FB.model)
+                except Exception as e2:
+                    logger.exception("LLM fallback stream error")
+                    errored = str(e2)[:300]
+            if errored:
+                yield sse({"type": "error", "error": errored})
 
         # Post-processing runs outside try/finally so that a `return` here can
         # never swallow an in-flight exception (the except above already handles

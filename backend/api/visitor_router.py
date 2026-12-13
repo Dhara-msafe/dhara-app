@@ -12,14 +12,14 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone
+from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone, light_model, main_model
 from dependencies import current_user
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/visitor", tags=["visitor"])
 
-EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY", "")
+from config.settings import EMERGENT_LLM_KEY as EMERGENT_KEY  # "configured" when any AI is set up
 
 # ISO 639-1 → language name for the system prompt
 _LANG_NAMES: dict[str, str] = {
@@ -91,7 +91,7 @@ async def translate(
                 api_key=EMERGENT_KEY,
                 session_id=str(uuid.uuid4()),
                 system_message=system,
-            ).with_model("anthropic", "claude-haiku-4-5-20251001")
+            ).with_model(*light_model())
         )
         # Collect streamed tokens into a single string
         translated = ""
