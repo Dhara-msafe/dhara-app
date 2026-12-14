@@ -65,9 +65,12 @@ export function dobToIso(typed: string): string | null {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+// 14 Dec 2026 (Callistus): DHARA has under-18 users too (the age step has an
+// under-18 path), so don't say DHARA is "only for 18+". Point them to it.
 export const UNDER_18_DOB_MSG =
-  'This date of birth makes you under 18. DHARA accounts are only for people aged 18 or older. '
-  + 'If you typed it by mistake, please correct the year.';
+  "This date of birth shows you're under 18, so an account can't be created yet. "
+  + 'You can still use DHARA without one: SOS, helplines and Know Your Rights. '
+  + 'If the year is wrong, please correct it.';
 
 /**
  * 14 Dec 2026 (Callistus): say exactly what is wrong with the date of birth,

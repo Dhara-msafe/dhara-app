@@ -123,7 +123,7 @@ export default function CompleteProfile() {
                     maxLength={10}
                     accessibilityLabel="Date of birth, day month year"
                   />
-                  <Text style={[styles.hint, !!dobHint && styles.hintError]}>{dobHint || 'DHARA is for people aged 18 and over.'}</Text>
+                  <Text style={[styles.hint, !!dobHint && styles.hintError]}>{dobHint || 'Accounts need you to be 18 or older.'}</Text>
                 </>
               )}
 
