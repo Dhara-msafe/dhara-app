@@ -22,7 +22,9 @@
 import React from 'react';
 import { Platform, StyleSheet } from 'react-native';
 /** Largest text growth allowed from the phone's text-size setting. */
-export const APP_FONT_SCALE_CAP = 1;
+// 14 Dec 2026 (Callistus): the whole app now follows the phone's font-size
+// setting, evenly on every screen, up to 1.2x so nothing overflows.
+export const APP_FONT_SCALE_CAP = 1.2;
 
 /**
  * Owner's call (9 Dec 2026, "zoom it out"): every text on the phone app is
