@@ -181,7 +181,7 @@ class RequestLoggerMiddleware:
                     exc_text=exc_text,
                     binary_body=_is_binary(content_type),
                     store_bodies=_LOG_BODIES,
-                    trace_out=_trace.finish(trace_ctx),
+                    trace_out=_trace.finish(trace_ctx, status_code),
                 )
             )
 
