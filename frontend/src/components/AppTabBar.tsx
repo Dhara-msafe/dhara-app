@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -12,6 +13,8 @@ import { theme } from '../theme';
 import { useAuth } from '../auth';
 import { tr } from '../ui18n';
 import { FONT_SCALE_CAP } from '../ui/sizeClass';
+import { useFontScale } from '../hooks/useFontScale';
+import { createScaledStyles } from '../fontScaling';
 
 const c = theme.colors;
 // A touch darker than the old flat bar's grey, so labels read on glass.
@@ -39,6 +42,9 @@ const RIGHT: Slot[] = [
 ];
 
 export function AppTabBar({ state, navigateToTab }: TabBarProps) {
+  // Text follows the phone's font size setting (PR 108).
+  const fontScale = useFontScale();
+  const styles = useMemo(() => StyleSheet.create(createScaledStyles(baseStyles, fontScale) as any), [fontScale]);
   const router = useRouter();
   const { language } = useAuth();
   const { width } = useWindowDimensions();
@@ -142,7 +148,7 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = {
   wrap: { position: 'absolute', alignItems: 'center' },
   pill: {
     width: '100%', maxWidth: 520, height: FLOAT_BAR_HEIGHT, borderRadius: FLOAT_BAR_HEIGHT / 2, overflow: 'hidden',
@@ -163,4 +169,6 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
   label: { color: INACTIVE, fontSize: theme.type.tab, lineHeight: 16, fontFamily: theme.fonts.bodyMedium, textAlign: 'center', textShadowColor: 'rgba(255,255,255,0.85)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 0 } },
   labelActive: { color: c.blue, fontFamily: theme.fonts.bodyBold },
-});
+};
+/** Unscaled styles for helpers outside the component. */
+const styles = StyleSheet.create(baseStyles as any);
