@@ -14,7 +14,7 @@ import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, dobProblem, UNDER_18_
 
 export default function Signup() {
   useLightStatusBar(); // redesign v3: white status-bar icons over the dark header
-  const { register, continueAsGuest } = useAuth();
+  const { register } = useAuth();
   const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -124,18 +124,17 @@ export default function Signup() {
             {liveDobMsg && <Text testID="signup-dob-hint" style={styles.dobHint}>{liveDobMsg}</Text>}
             {/* 14 Dec 2026 (Callistus): someone who picked "18 or older" but is
                 under 18 gets a way forward right here. No under-18 account with a
-                guardian exists yet, so this opens DHARA without an account
-                (SOS, helplines, Know Your Rights). */}
+                guardian exists yet, so this opens the Under 18 page. */}
             {liveDobMsg === UNDER_18_DOB_MSG && (
               <Pressable
                 testID="signup-under18-button"
-                onPress={async () => { try { await continueAsGuest(); router.replace('/(tabs)/home' as any); } catch { /* stay */ } }}
+                onPress={() => router.push('/under-18' as any)}
                 style={styles.under18Btn}
                 accessibilityRole="button"
-                accessibilityLabel="I'm under 18. Use DHARA without an account"
+                accessibilityLabel="I'm under 18. See what you can use"
               >
                 <Text style={styles.under18BtnText}>I'm under 18</Text>
-                <Text style={styles.under18BtnSub}>Use DHARA without an account: SOS, helplines and Know Your Rights</Text>
+                <Text style={styles.under18BtnSub}>See what you can use without an account</Text>
               </Pressable>
             )}
 

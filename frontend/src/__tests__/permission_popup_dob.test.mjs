@@ -47,3 +47,15 @@ test('sign-up shows the date-of-birth problem right under the field', () => {
   assert.match(src, /signup-dob-hint/);
   assert.doesNotMatch(src, /Please enter your date of birth as DD\/MM\/YYYY/);
 });
+
+test('Under 18 page exists, is open without sign-in, and is linked from 3 places', () => {
+  const page = readFileSync(new URL('../../app/under-18.tsx', import.meta.url), 'utf8');
+  assert.match(page, /Coming soon/);
+  assert.match(page, /under18-sos/);
+  const layout = readFileSync(new URL('../../app/_layout.tsx', import.meta.url), 'utf8');
+  assert.match(layout, /segments\[0\] === 'under-18'/);
+  for (const f of ['signup.tsx', 'consent.tsx', 'login.tsx']) {
+    const s = readFileSync(new URL('../../app/' + f, import.meta.url), 'utf8');
+    assert.match(s, /\/under-18/, f);
+  }
+});
