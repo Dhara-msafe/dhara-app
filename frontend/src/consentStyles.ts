@@ -1,8 +1,14 @@
 import { StyleSheet } from 'react-native';
 import { theme } from './theme';
+import { createScaledStyles } from './fontScaling';
 
 const colors = theme.colors;
-export const consentStyles = StyleSheet.create({
+
+/**
+ * Base consent styles without font scaling.
+ * These are used as the foundation for getConsentStyles().
+ */
+const baseConsentStyles = {
   safe: { flex: 1, backgroundColor: colors.surface },
   scroll: { flex: 1, minHeight: 0 },
   content: { padding: 20, paddingBottom: 32, width: '100%', maxWidth: 680, alignSelf: 'center' },
@@ -39,4 +45,23 @@ export const consentStyles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   helpButtons: { gap: 8, marginTop: 12 },
   helpButton: { minHeight: 44, justifyContent: 'center' },
-});
+};
+
+/**
+ * Get consent styles with font scaling applied.
+ * Call this in your component and pass the fontScale from useFontScale().
+ *
+ * @param fontScale - System font scale factor (from useFontScale hook)
+ * @returns StyleSheet with scaled font sizes
+ */
+export function getConsentStyles(fontScale: number) {
+  const scaledStyles = createScaledStyles(baseConsentStyles, fontScale);
+  return StyleSheet.create(scaledStyles);
+}
+
+/**
+ * Legacy export for backward compatibility.
+ * Uses default scale of 1 (no scaling).
+ * @deprecated Use getConsentStyles(fontScale) instead for proper font scaling support.
+ */
+export const consentStyles = StyleSheet.create(baseConsentStyles);

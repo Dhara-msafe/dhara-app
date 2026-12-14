@@ -5,6 +5,8 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { theme } from '../theme';
 import { useAuth } from '../auth';
 import { tr } from '../ui18n';
+import { useFontScale } from '../hooks/useFontScale';
+import { createScaledStyles } from '../fontScaling';
 import { DisclaimerBanner } from './DisclaimerBanner';
 
 const c = theme.colors;
@@ -23,6 +25,8 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
   const router = useRouter();
   const { language } = useAuth();
   const { width } = useWindowDimensions();
+  const fontScale = useFontScale();
+  const styles = getAppTabBarStyles(fontScale);
   const lang = language.code;
   const activeName = state.routes[state.index].name;
 
@@ -76,7 +80,10 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
   );
 }
 
-const styles = StyleSheet.create({
+/**
+ * Base styles for AppTabBar (before font scaling)
+ */
+const baseAppTabBarStyles = {
   wrap: { backgroundColor: c.surface, flexShrink: 0 },
   tabs: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 4, paddingTop: 8, paddingBottom: 8, borderTopWidth: 1, borderColor: c.lines },
   tab: { flex: 1, minHeight: 52, justifyContent: 'flex-end', alignItems: 'center', gap: 4, paddingHorizontal: 2 },
@@ -89,4 +96,19 @@ const styles = StyleSheet.create({
     shadowColor: c.shadow, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.5, shadowRadius: 8, elevation: 8,
   },
   askLabel: { color: c.navy, fontSize: 11, lineHeight: 15, fontFamily: theme.fonts.bodyBold, textAlign: 'center' },
-});
+};
+
+/**
+ * Get AppTabBar styles with font scaling applied
+ * @param fontScale - System font scale factor (from useFontScale hook)
+ */
+function getAppTabBarStyles(fontScale: number) {
+  const scaledStyles = createScaledStyles(baseAppTabBarStyles, fontScale);
+  return StyleSheet.create(scaledStyles);
+}
+
+/**
+ * Legacy export for backward compatibility
+ * @deprecated Use getAppTabBarStyles(fontScale) for proper font scaling
+ */
+const styles = StyleSheet.create(baseAppTabBarStyles);
