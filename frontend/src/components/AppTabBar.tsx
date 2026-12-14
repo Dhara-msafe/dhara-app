@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -6,6 +7,8 @@ import { theme } from '../theme';
 import { useAuth } from '../auth';
 import { tr } from '../ui18n';
 import { FONT_SCALE_CAP } from '../ui/sizeClass';
+import { useFontScale } from '../hooks/useFontScale';
+import { createScaledStyles } from '../fontScaling';
 
 const c = theme.colors;
 
@@ -31,6 +34,9 @@ const RIGHT: Slot[] = [
 ];
 
 export function AppTabBar({ state, navigateToTab }: TabBarProps) {
+  // Text follows the phone's font size setting (PR 108).
+  const fontScale = useFontScale();
+  const styles = useMemo(() => StyleSheet.create(createScaledStyles(baseStyles, fontScale) as any), [fontScale]);
   const router = useRouter();
   const { language } = useAuth();
   const { width } = useWindowDimensions();
@@ -89,11 +95,13 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = {
   wrap: { backgroundColor: c.surface, flexShrink: 0 },
   // Redesign v3: five flat tabs, 58 tall (prototype .footer-nav).
   tabs: { flexDirection: 'row', alignItems: 'stretch', minHeight: 50, paddingHorizontal: 6, paddingVertical: 3, borderTopWidth: 1, borderColor: '#E6DFD1' },
   tab: { flex: 1, minHeight: 52, justifyContent: 'center', alignItems: 'center', gap: 2, paddingHorizontal: 2 },
   label: { color: c.tabInactive, fontSize: theme.type.tab, lineHeight: 16, fontFamily: theme.fonts.bodyMedium, textAlign: 'center' },
   labelActive: { color: c.blue, fontFamily: theme.fonts.bodyBold },
-});
+};
+/** Unscaled styles for helpers outside the component. */
+const styles = StyleSheet.create(baseStyles as any);
