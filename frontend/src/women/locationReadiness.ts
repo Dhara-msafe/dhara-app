@@ -88,3 +88,74 @@ export function readinessItems(s: ReadinessSnapshot): ReadinessItem[] {
 export function allReady(items: ReadinessItem[]): boolean {
   return items.every((i) => i.ok);
 }
+
+/**
+ * 14 Dec 2026 (Callistus): instead of a list that only shows status, Head Out
+ * asks with a pop-up, one missing item at a time. Required items (location on,
+ * location allowed) come first. Items she tapped "Not now" on are skipped.
+ */
+export function nextToAsk(items: ReadinessItem[], skipped: ReadonlySet<ReadinessKey> = new Set()): ReadinessItem | null {
+  const open = items.filter((i) => !i.ok && !skipped.has(i.key));
+  return open.find((i) => i.required) || open[0] || null;
+}
+
+export interface PopupCopy {
+  title: string;
+  body: string;
+  primary: string;
+  /** Shown in a soft box under the text (what to tap on the next screen). */
+  hint?: string;
+}
+
+export function popupCopy(item: ReadinessItem, s: ReadinessSnapshot, os: string): PopupCopy {
+  switch (item.key) {
+    case 'location_on':
+      return {
+        title: 'Your location is off',
+        body: "Turn on your phone's location so DHARA can share your journey with your trusted circle.",
+        primary: 'Turn on location',
+        hint: os === 'ios' ? 'In Settings, open Privacy > Location Services and switch it on.' : undefined,
+      };
+    case 'location_allowed':
+      return s.foreground === 'blocked'
+        ? {
+          title: 'Location is blocked for DHARA',
+          body: 'DHARA needs your location to share your journey and send help to the right place.',
+          primary: 'Open settings',
+          hint: 'In Settings, tap Permissions > Location and choose "Allow only while using the app" or "Allow all the time".',
+        }
+        : {
+          title: 'Allow DHARA to use your location',
+          body: 'DHARA needs your location to share your journey and send help to the right place.',
+          primary: 'Allow location',
+        };
+    case 'precise':
+      return {
+        title: 'Turn on precise location',
+        body: 'Your location is set to approximate, which can be about 1 km off. Precise location lets your trusted circle see the right street.',
+        primary: 'Use precise location',
+        hint: 'On the next screen, choose "Precise".',
+      };
+    case 'always':
+      return {
+        title: 'Allow location all the time',
+        body: 'This keeps your journey shared when your phone is locked or in your bag. DHARA only uses it during a journey and stops when you tap "I\'m safe".',
+        primary: 'Open settings',
+        hint: 'On the next screen, tap "Allow all the time".',
+      };
+    case 'notifications':
+    default:
+      return s.notifications === 'blocked'
+        ? {
+          title: 'Notifications are blocked',
+          body: "DHARA uses notifications to check you've arrived and to tell you when someone needs help.",
+          primary: 'Open settings',
+          hint: 'In Settings, turn on Notifications for DHARA.',
+        }
+        : {
+          title: 'Allow notifications',
+          body: "DHARA uses notifications to check you've arrived and to tell you when someone needs help.",
+          primary: 'Allow notifications',
+        };
+  }
+}

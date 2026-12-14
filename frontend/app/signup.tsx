@@ -10,7 +10,7 @@ import { SosPill112 } from '@/src/ui/kit';
 import { passwordMeetsRule, PASSWORD_RULE_MSG } from '@/src/passwordRule';
 import { PasswordLabelWithRules } from '@/src/components/PasswordLabelWithRules';
 import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
-import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, ageOn } from '@/src/profileCompletion';
+import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, dobProblem } from '@/src/profileCompletion';
 
 export default function Signup() {
   useLightStatusBar(); // redesign v3: white status-bar icons over the dark header
@@ -40,6 +40,8 @@ export default function Signup() {
     }).catch(() => {});
   }, []);
 
+  const liveDobMsg = dob.replace(/\D/g, '').length >= 8 ? dobProblem(dob) : null;
+
   const onSubmit = async () => {
     if (submitting.current) return;
     setError(null);
@@ -47,9 +49,9 @@ export default function Signup() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter a valid email address'); return; }
     if (!phone.trim() || phone.replace(/\D/g, '').length < 6) { setError('Please enter a valid phone number'); return; }
     // 12 Dec (Callistus): date of birth + gender asked here too.
-    const dobIso = dobToIso(dob);
-    if (!dobIso) { setError('Please enter your date of birth as DD/MM/YYYY'); return; }
-    if (ageOn(dobIso) < 18) { setError('You must be 18 or older to use DHARA.'); return; }
+    const dobMsg = dobProblem(dob);
+    if (dobMsg) { setError(dobMsg); return; }
+    const dobIso = dobToIso(dob) as string;
     if (!gender) { setError('Please choose your gender'); return; }
     if (!passwordMeetsRule(password)) { setError(PASSWORD_RULE_MSG); return; }
     if (!terms) { setError('You must accept the Terms & Conditions to continue'); return; }
@@ -116,7 +118,10 @@ export default function Signup() {
               placeholderTextColor={theme.colors.onSurfaceTertiary}
               keyboardType="number-pad"
               maxLength={10}
+              accessibilityLabel="Date of birth, day month year"
             />
+            {/* 14 Dec 2026: say what is wrong as soon as the full date is typed. */}
+            {liveDobMsg && <Text testID="signup-dob-hint" style={styles.dobHint}>{liveDobMsg}</Text>}
 
             <Text style={styles.label}>Gender</Text>
             <View style={styles.chips}>
@@ -221,6 +226,7 @@ const styles = StyleSheet.create({
   heading: { fontFamily: theme.fonts.display, fontSize: 18, color: theme.colors.onSurface, fontWeight: '700' },
   sub: { color: theme.colors.onSurfaceSecondary, marginTop: 2, fontSize: 12 },
   label: { color: theme.colors.onSurfaceSecondary, marginTop: theme.spacing.md, marginBottom: 6, fontSize: 12, fontFamily: 'InterSemiBold'},
+  dobHint: { color: theme.colors.error, fontSize: 12, lineHeight: 17, marginTop: 6, fontFamily: 'Inter' },
   input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface, backgroundColor: theme.colors.paper },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.paper },

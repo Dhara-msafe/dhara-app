@@ -13,7 +13,7 @@ import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { SosPill112, useLightStatusBar } from '@/src/ui/kit';
 import {
-  GENDER_OPTIONS, Gender, missingProfileFields, phoneLooksValid, formatDobInput, dobToIso, ageOn,
+  GENDER_OPTIONS, Gender, missingProfileFields, phoneLooksValid, formatDobInput, dobToIso, ageOn, dobProblem,
 } from '@/src/profileCompletion';
 
 export default function CompleteProfile() {
@@ -34,10 +34,7 @@ export default function CompleteProfile() {
   const askGender = missing.includes('gender');
 
   const dobIso = dobToIso(dob);
-  const dobHint = dob.length === 10
-    ? (!dobIso ? 'Please enter a real date as DD/MM/YYYY.'
-      : ageOn(dobIso) < 18 ? 'You must be 18 or older to use DHARA.' : null)
-    : null;
+  const dobHint = dob.replace(/\D/g, '').length >= 8 ? dobProblem(dob) : null;
 
   const ready = (!askPhone || phoneLooksValid(phone))
     && (!askDob || (!!dobIso && ageOn(dobIso) >= 18))

@@ -9,7 +9,7 @@ const auth = readFileSync(new URL('../auth.tsx', import.meta.url), 'utf8');
 test('Create account shows date of birth and gender', () => {
   assert.match(signup, /testID="signup-dob-input"/);
   assert.match(signup, /signup-gender-\$\{o\.value\}/);
-  assert.match(signup, /18 or older/);
+  assert.match(signup, /dobProblem\(dob\)/);
 });
 
 test('register sends dob and gender on both sign-up paths', () => {
