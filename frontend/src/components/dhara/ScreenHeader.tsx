@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -8,11 +9,16 @@ import { SosPill112, useLightStatusBar, DharaMark } from '../../ui/kit';
 import { useAutoHeaderShown } from '../../ui/AutoHeader';
 import { PageTitleRow } from '../../ui/PageTitleRow';
 import { FONT_SCALE_CAP } from '../../ui/sizeClass';
+import { useFontScale } from '../../hooks/useFontScale';
+import { createScaledStyles } from '../../fontScaling';
 
 const c = theme.colors;
 
 /** Shared navy screen header with a back button + title. */
 export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+  // Text follows the phone's font size setting (PR 108).
+  const fontScale = useFontScale();
+  const styles = useMemo(() => StyleSheet.create(createScaledStyles(baseStyles, fontScale) as any), [fontScale]);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   useLightStatusBar();
@@ -43,11 +49,13 @@ export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: st
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = {
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.navy, paddingLeft: 8, paddingRight: 14, paddingBottom: 12 },
   // v2.2 (UI_V22_S2): component-specifications.md's "Min 48px target" —
   // the shared back button was 40x40 across every screen that uses it.
   back: { width: UI_V22_S2 ? 48 : 40, height: UI_V22_S2 ? 48 : 40, alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontFamily: theme.fonts.displayBold, fontSize: 17, lineHeight: 21 },
   sub: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 },
-});
+};
+/** Unscaled styles for helpers outside the component. */
+const styles = StyleSheet.create(baseStyles as any);
