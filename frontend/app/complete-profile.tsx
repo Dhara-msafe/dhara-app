@@ -13,7 +13,7 @@ import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { SosPill112, useLightStatusBar } from '@/src/ui/kit';
 import {
-  GENDER_OPTIONS, Gender, missingProfileFields, phoneLooksValid, formatDobInput, dobToIso, ageOn,
+  GENDER_OPTIONS, Gender, missingProfileFields, phoneLooksValid, formatDobInput, dobToIso, ageOn, dobProblem, UNDER_18_DOB_MSG,
 } from '@/src/profileCompletion';
 
 export default function CompleteProfile() {
@@ -34,10 +34,11 @@ export default function CompleteProfile() {
   const askGender = missing.includes('gender');
 
   const dobIso = dobToIso(dob);
-  const dobHint = dob.length === 10
-    ? (!dobIso ? 'Please enter a real date as DD/MM/YYYY.'
-      : ageOn(dobIso) < 18 ? 'You must be 18 or older to use DHARA.' : null)
-    : null;
+  const dobProb = dob.replace(/\D/g, '').length >= 8 ? dobProblem(dob) : null;
+  // No "I'm under 18" button on this screen, so the hint stops at "check the date".
+  const dobHint = dobProb === UNDER_18_DOB_MSG
+    ? "The date you entered shows you're under 18. Please check the date and correct it. Accounts need you to be 18 or older."
+    : dobProb;
 
   const ready = (!askPhone || phoneLooksValid(phone))
     && (!askDob || (!!dobIso && ageOn(dobIso) >= 18))
@@ -126,7 +127,7 @@ export default function CompleteProfile() {
                     maxLength={10}
                     accessibilityLabel="Date of birth, day month year"
                   />
-                  <Text style={[styles.hint, !!dobHint && styles.hintError]}>{dobHint || 'DHARA is for people aged 18 and over.'}</Text>
+                  <Text style={[styles.hint, !!dobHint && styles.hintError]}>{dobHint || 'Accounts need you to be 18 or older.'}</Text>
                 </>
               )}
 
