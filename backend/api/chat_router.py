@@ -67,7 +67,7 @@ from personal_law import (
     act_disclaimer,
 )
 from push import register_device, unregister_device
-from services.ai_gateway import build_chat as _ai_build_chat, gateway_status
+from services.ai_gateway import build_chat as _ai_build_chat, gateway_status, current_chat_model as _current_chat_model
 from engine.answer_generator import (
     all_provisions_dead,
     build_cannot_verify_response,
@@ -1563,7 +1563,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
             "language": body.language,
             "mode": mode,
             "model_provider": SERVER_CHAT_PROVIDER,
-            "model_name": SERVER_CHAT_MODEL,
+            "model_name": _current_chat_model(),
             "tier": "pro" if is_pro_user else "free",
             "sample_consumed": is_sample_consumption,
             "status": status,
@@ -1817,18 +1817,36 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         _buffering = CITATION_GUARD_ENABLED or _general_lane  # hold tokens, release only after the output guard passes
         if _buffering:
             yield sse({"type": "status", "state": "thinking"})
-        try:
-            async for ev in chat.stream_message(UserMessage(text=body.message)):
+        async def _stream(c):
+            nonlocal full
+            async for ev in c.stream_message(UserMessage(text=body.message)):
                 if isinstance(ev, TextDelta):
                     full += ev.content
                     if not _buffering:
                         yield sse({"type": "delta", "content": ev.content})
                 elif isinstance(ev, StreamDone):
                     break
+
+        try:
+            async for out in _stream(chat):
+                yield out
         except Exception as e:
             logger.exception("LLM stream error")
             errored = str(e)[:300]
-            yield sse({"type": "error", "error": errored})
+            # Nothing reached the user yet: try the cheaper fallback model once.
+            if not full:
+                try:
+                    from services.ai_gateway import FALLBACK as _FB
+                    fb_chat = _ai_build_chat(session_id=session_id, system_message=system_prompt, spec=_FB)
+                    async for out in _stream(fb_chat):
+                        yield out
+                    errored = None
+                    logger.info("LLM stream: answered by fallback model %s", _FB.model)
+                except Exception as e2:
+                    logger.exception("LLM fallback stream error")
+                    errored = str(e2)[:300]
+            if errored:
+                yield sse({"type": "error", "error": errored})
 
         # Post-processing runs outside try/finally so that a `return` here can
         # never swallow an in-flight exception (the except above already handles
@@ -2138,10 +2156,23 @@ async def read_validated_audio(audio: UploadFile) -> tuple[bytes, str, str]:
     if len(data) < MIN_AUDIO_BYTES:
         raise HTTPException(400, "Recording was empty or too short. Please hold the mic button and speak for at least a second.")
     declared = (audio.content_type or "").split(";")[0].strip().lower()
-    if declared not in _GENERIC_AUDIO_TYPES and declared not in _DECLARED_FAMILY:
+    # 11 Dec 2026 (APK: "Transcription failed - This audio format isn't
+    # supported"): Android labels its own m4a recordings with whatever its
+    # MIME table says (e.g. audio/mpeg or audio/mp4a-latm), which never matched
+    # the real container. The magic bytes are the truth: any audio/* (or the
+    # few video/* audio containers) label is accepted and the file is
+    # normalised to the format it really is. Non-audio labels (image/png...)
+    # and files whose bytes are not a known audio container are still refused.
+    declared_ok = (
+        declared in _GENERIC_AUDIO_TYPES
+        or declared in _DECLARED_FAMILY
+        or declared.startswith("audio/")
+        or declared in ("video/3gpp", "video/ogg")
+    )
+    if not declared_ok:
         raise HTTPException(415, "This audio format isn't supported.")
     family = sniff_audio_family(data)
-    if family is None or (declared in _DECLARED_FAMILY and _DECLARED_FAMILY[declared] != family):
+    if family is None:
         raise HTTPException(415, "This audio format isn't supported.")
     filename, ctype = _FAMILY_FILE[family]
     return data, filename, ctype

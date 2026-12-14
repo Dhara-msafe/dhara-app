@@ -9,7 +9,7 @@ import {
   ActivityIndicator, Alert, Linking,
 } from 'react-native';
 import { KeyboardSafeView } from '@/src/components/KeyboardSafeView';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {

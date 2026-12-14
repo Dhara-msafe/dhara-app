@@ -285,12 +285,95 @@ async def stream_with_fallback(
 
 def gateway_status() -> dict:
     """Snapshot for /health/ready and admin panels."""
-    return {
+    from services.llm_client import gemini_mode, gemini_location
+    out = {
         "primary": {"provider": PRIMARY.provider, "model": PRIMARY.model},
         "fallback": {"provider": FALLBACK.provider, "model": FALLBACK.model},
         "emergent_off": os.getenv("EMERGENT_OFF", "").lower() in ("1", "true", "yes"),
         "api_key_present": bool(_api_key()),
+        "startup_check": dict(LAST_PROBE),
     }
+    if PRIMARY.provider == "gemini":
+        mode = gemini_mode()
+        out["gemini"] = {"mode": mode or "not set up",
+                         "location": gemini_location() if mode == "vertex" else None}
+    return out
+
+
+# ── Startup check ─────────────────────────────────────────────────────────────
+# One tiny real call per model when the server starts, so /api/health can say
+# whether the AI actually answers (key, permission, region, model name) instead
+# of only "a key is present". Costs a few tokens per restart.
+
+LAST_PROBE: dict = {}
+
+
+async def probe_models() -> dict:
+    import asyncio
+    LAST_PROBE.clear()
+    LAST_PROBE["status"] = "running"
+    results = {}
+    async def _try(spec: ModelSpec) -> dict:
+        t0 = time.time()
+        try:
+            chat = build_chat(f"startup-probe-{uuid.uuid4()}", "Reply with the single word OK.",
+                              spec=spec).with_params(max_tokens=256)
+            reply = await asyncio.wait_for(chat.send_message(UserMessage(text="Say OK")), timeout=45)
+            return {"ok": bool((reply or "").strip()), "model": spec.model,
+                    "ms": int((time.time() - t0) * 1000)}
+        except Exception as e:
+            return {"ok": False, "model": spec.model, "error": _short(e)}
+
+    for name, spec in (("primary", PRIMARY), ("fallback", FALLBACK)):
+        results[name] = await _try(spec)
+        logger.info("[ai_gateway] startup check %s %s", name, results[name])
+
+    # The main model is not offered in this region (e.g. a new Gemini model
+    # not yet in Mumbai): try the next-best models in order and switch the
+    # main chat model to the first one that answers. Region stays the same.
+    if not results["primary"]["ok"] and _is_not_found(results["primary"].get("error", "")):
+        tried = []
+        for cand in _model_candidates():
+            if cand in (PRIMARY.model, FALLBACK.model):
+                continue
+            res = await _try(ModelSpec(provider=PRIMARY.provider, model=cand))
+            tried.append(res)
+            logger.info("[ai_gateway] startup check candidate %s", res)
+            if res["ok"]:
+                original = PRIMARY.model
+                _set_primary_model(cand)
+                results["primary"] = dict(res, switched_from=original)
+                break
+        results["candidates_tried"] = tried
+    LAST_PROBE.clear()
+    LAST_PROBE.update(results)
+    LAST_PROBE["status"] = "done"
+    LAST_PROBE["checked_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    return results
+
+
+def _is_not_found(err: str) -> bool:
+    e = (err or "").upper()
+    return "404" in e or "NOT_FOUND" in e or "NOT FOUND" in e
+
+
+def _model_candidates() -> list:
+    """Models to try, best first, when the main one is missing in the region.
+    Only for Gemini, and only when CHAT_MODEL was not set by hand."""
+    if PRIMARY.provider != "gemini" or os.getenv("CHAT_MODEL"):
+        return []
+    raw = os.getenv("GEMINI_MODEL_CANDIDATES") or "gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash"
+    return [m.strip() for m in raw.split(",") if m.strip()]
+
+
+def _set_primary_model(model: str) -> None:
+    """Switch the main chat model in place, so every holder of PRIMARY
+    (including default arguments bound at import) uses the new model."""
+    object.__setattr__(PRIMARY, "model", model)
+
+
+def current_chat_model() -> str:
+    return PRIMARY.model
 
 
 # ── Internal helpers ──────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 // Must stay the first import: caps the phone font-size setting app-wide (see file).
 import "@/src/ui/fontScaleCap";
+import { installActivityTrace, setTraceScreen } from "@/src/activityTrace";
 import { PhoneStatusBarSpace } from "@/src/ui/phoneStatusBarSpace";
 import { Stack, useRouter, useSegments, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -27,6 +28,7 @@ import { ComingSoonGate } from "@/src/preview/ComingSoonGate";
 import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
 import { AuthProvider, useAuth } from "@/src/auth";
+import { needsProfileCompletion, PROFILE_GUARD_SKIP } from "@/src/profileCompletion";
 import { consentVersionKey, isCurrentConsent } from "@/src/consentStorage";
 // GC DISABLED (user instruction, Jun 2026): import removed — runDeferredGuestGC
 // must NOT be called automatically. Guest evidence persists until an explicit
@@ -109,12 +111,55 @@ class RootErrorBoundary extends Component<BoundaryProps, BoundaryState> {
 }
 
 /** Redirects to /consent if the user hasn't accepted the current notice version. */
-function ConsentGuard() {
+/**
+ * 12 Dec 2026 (Callistus): a signed-in account that is missing profile
+ * details (phone, date of birth, gender; e.g. after Google sign-in) is sent
+ * to "A few more details" once it has given consent. Guests never are.
+ */
+function ProfileGuard() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const segments = useSegments();
 
   useEffect(() => {
+    if (loading || !user?.id || !segments.length) return;
+    if (PROFILE_GUARD_SKIP.has(String(segments[0]))) return;
+    if (!needsProfileCompletion(user)) return;
+    let active = true;
+    void (async () => {
+      const stored = await AsyncStorage.getItem(consentVersionKey(user.id)).catch(() => null);
+      if (!active || !isCurrentConsent(stored, user.terms_version)) return; // consent comes first
+      router.replace('/complete-profile');
+    })();
+    return () => { active = false; };
+  }, [loading, user, segments, router]);
+
+  return null;
+}
+
+function ConsentGuard() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const segments = useSegments();
+  // 14 Dec 2026 (Callistus): Sign out on Me opened the privacy notice instead
+  // of Sign in. Signing out clears the user while the old screen is still
+  // showing; this guard then saw "nobody signed in, no consent on this phone"
+  // and sent the app to /consent before Me could go to /login. A sign-out is
+  // not a new person: go straight to Sign in.
+  const prevUserId = useRef<string | undefined>(undefined);
+  const justSignedOut = useRef(false);
+  if (prevUserId.current && !user?.id && !loading) justSignedOut.current = true;
+  if (user?.id) justSignedOut.current = false;
+  prevUserId.current = user?.id;
+
+  useEffect(() => {
+    if (justSignedOut.current && !user) {
+      // Once Sign in is showing, the normal rules apply again (e.g. "Create an
+      // account" from there still asks for the notice first).
+      if (segments[0] === 'login') justSignedOut.current = false;
+      else router.replace('/login');
+      return;
+    }
     // 'guardian' handles its own auth state (shows sign-in prompt if unauthenticated)
     // so it must not be redirected to /consent, especially for deep-linked recipients.
     // 'pay-upi' and 'admin-upi-review' are standalone pages reached only by a
@@ -122,14 +167,14 @@ function ConsentGuard() {
     // they must open immediately for any visitor, with or without an account.
     // 'how-it-helps' added v2.2.1 Stage 4 Group D: new pre-login onboarding
     // screen shown right after /language, same exemption reason as 'language'.
-    if (loading || !segments.length || segments[0] === 'language' || segments[0] === 'how-it-helps' || segments[0] === 'consent' || segments[0] === 'ui-kit' /* redesign v3 parts gallery: static, test builds only */ || segments[0] === 'emergency' || segments[0] === 'guardian' || segments[0] === 'pay-upi' || segments[0] === 'admin-upi-review' || segments[0] === 'admin-issues') return;
+    if (loading || !segments.length || segments[0] === 'language' || segments[0] === 'how-it-helps' || segments[0] === 'consent' || segments[0] === 'ui-kit' /* redesign v3 parts gallery: static, test builds only */ || segments[0] === 'emergency' || segments[0] === 'under-18' || segments[0] === 'guardian' || segments[0] === 'pay-upi' || segments[0] === 'admin-upi-review' || segments[0] === 'admin-issues') return;
     // 22 Nov (Vivek): signing in to an existing account, or resetting its
     // password, needs no new notice. Whoever creates something new on this
     // device is asked: "Create an account" lands on /signup (redirected below
     // with next=signup), "Continue as guest" asks in login.tsx, and a signed-in
     // account that has never consented (e.g. a new Google account) is asked
     // right after sign-in. First install reaches /consent from How it helps.
-    if (!user && (segments[0] === 'login' || segments[0] === 'forgot-password')) return;
+    if (!user && (segments[0] === 'login' || segments[0] === 'forgot-password' || segments[0] === 'verify-email')) return;
     let active = true;
     void (async () => {
       const stored = await AsyncStorage.getItem(consentVersionKey(user?.id)).catch(() => null);
@@ -414,6 +459,8 @@ function GuestRecoveryGate() {
   );
 }
 
+installActivityTrace();
+
 export default function RootLayout() {
   const [iconsLoaded, iconError] = useIconFonts();
   const [brandLoaded, brandError] = useAppFonts();
@@ -421,6 +468,7 @@ export default function RootLayout() {
   const error = iconError || brandError;
   const { width } = useWindowDimensions();
   const pathname = usePathname();
+  setTraceScreen(pathname);
   // C9 adaptive web: on a wide browser, center the app in a phone-width column
   // instead of stretching the mobile layout edge-to-edge (which looked broken).
   // 1200px threshold ensures tablets and phones (even in landscape or desktop
@@ -433,7 +481,7 @@ export default function RootLayout() {
   // away before finishing a compliance step, but the same is true of
   // sign-in/sign-up and the account-deletion flows. These screens get the
   // plain, full-bleed layout even on a wide browser.
-  const STANDALONE_ROUTES = ['/consent', '/permissions-setup', '/login', '/signup', '/forgot-password', '/delete-account'];
+  const STANDALONE_ROUTES = ['/consent', '/permissions-setup', '/login', '/signup', '/verify-email', '/complete-profile', '/forgot-password', '/delete-account'];
   const isStandaloneScreen = STANDALONE_ROUTES.some(
     (r) => pathname === r || pathname?.startsWith(`${r}/`),
   );
@@ -507,6 +555,7 @@ export default function RootLayout() {
               <AnalyticsIdentitySync />
               <AnalyticsScreenTracker />
               <ConsentGuard />
+              <ProfileGuard />
               <ShakeGuard />
               <PrivacyCoverGate />
               <ScreenCaptureLock />

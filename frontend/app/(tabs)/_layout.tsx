@@ -1,9 +1,11 @@
 import { Tabs, useRouter, usePathname } from 'expo-router';
 import { View, Platform, StyleSheet, useWindowDimensions } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useEffect } from 'react';
 import { theme } from '@/src/theme';
 import { AppTabBar } from '@/src/components/AppTabBar';
+import { TabBlurTargetProvider, TabBlurScreen } from '@/src/ui/tabBlurTarget';
 import { AppHeader } from '@/src/ui/kit';
 import { SosPill } from '@/src/components/dhara/SosPill';
 import { UI_V22_ONE_SOS } from '@/src/uiV22Flags';
@@ -90,8 +92,12 @@ export default function TabsLayout() {
       <View style={styles.content}>
         <HeaderBarContext.Provider value={showHeader}>
         <SafeAreaInsetsContext.Provider value={showHeader ? { ...insets, top: 0 } : insets}>
+        <TabBlurTargetProvider>
         <Tabs
           tabBar={props => <AppTabBar {...props} />}
+          // Android: each screen is a blur target, so the glass menu bar can
+          // really blur what is behind it (src/ui/tabBlurTarget.tsx).
+          screenLayout={({ route, children }) => <TabBlurScreen routeKey={route.key}>{children}</TabBlurScreen>}
           safeAreaInsets={{ bottom: 0 }}
           screenOptions={{ headerShown: false, sceneStyle: { paddingBottom: barSpace, backgroundColor: theme.colors.background } }}
         >
@@ -110,6 +116,7 @@ export default function TabsLayout() {
           <Tabs.Screen name="settings" options={noTabButton} />
           <Tabs.Screen name="history" options={noTabButton} />
         </Tabs>
+        </TabBlurTargetProvider>
         </SafeAreaInsetsContext.Provider>
         </HeaderBarContext.Provider>
         {/* Global persistent SOS — visible on every tab screen except Home

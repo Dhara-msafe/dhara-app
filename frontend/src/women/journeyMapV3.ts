@@ -113,3 +113,49 @@ export function pulseScale(nowMs: number): number {
   const phase = (nowMs % PULSE_PERIOD_MS) / PULSE_PERIOD_MS;
   return 1 + PULSE_AMPLITUDE * Math.sin(phase * 2 * Math.PI);
 }
+
+/**
+ * The part of the route still AHEAD of her: starts at the point on the line
+ * nearest to her (projected onto the nearest segment, not just the nearest
+ * vertex, so a long straight road with few vertices still shrinks as she
+ * walks) and runs to the end. The part behind her is dropped, so the line
+ * follows her like a navigation app instead of staying drawn from the start.
+ *
+ * No usable fix, or a route under 2 points: the route is returned unchanged.
+ * Uses a flat projection local to the fix: fine at city-journey scale.
+ */
+export function routeAhead(
+  polyline: LatLng[] | null,
+  lat: number | null,
+  lng: number | null,
+): LatLng[] {
+  if (!polyline || polyline.length < 2) return polyline ?? [];
+  if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return polyline;
+  const cosRef = Math.cos((lat * Math.PI) / 180);
+  const toXY = (p: LatLng): [number, number] => [(p[1] - lng) * cosRef, p[0] - lat];
+  let bestSeg = -1;
+  let bestT = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < polyline.length - 1; i++) {
+    const [ax, ay] = toXY(polyline[i]);
+    const [bx, by] = toXY(polyline[i + 1]);
+    if (![ax, ay, bx, by].every(Number.isFinite)) continue;
+    const dx = bx - ax, dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    // The fix is the origin (0,0) in this projection.
+    let t = lenSq === 0 ? 0 : (-ax * dx - ay * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const d = Math.hypot(ax + t * dx, ay + t * dy);
+    // "<=" keeps the LATER segment on a tie, so at a shared vertex the line
+    // carries on forward instead of keeping the corner behind her.
+    if (d <= bestD) { bestD = d; bestSeg = i; bestT = t; }
+  }
+  if (bestSeg < 0) return polyline;
+  const a = polyline[bestSeg];
+  const b = polyline[bestSeg + 1];
+  const start: LatLng = [a[0] + (b[0] - a[0]) * bestT, a[1] + (b[1] - a[1]) * bestT];
+  const rest = polyline.slice(bestSeg + 1);
+  // At the very end of the route there is nothing left to draw.
+  if (bestSeg === polyline.length - 2 && bestT >= 1) return [];
+  return [start, ...rest];
+}

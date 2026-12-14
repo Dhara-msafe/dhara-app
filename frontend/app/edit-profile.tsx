@@ -3,7 +3,7 @@ import {
   View, Text, TextInput, Pressable, Image, StyleSheet,
   ScrollView, ActivityIndicator, Platform, Modal,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
@@ -93,7 +93,7 @@ export default function EditProfileScreen() {
     if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob))
       return 'Date of birth must be in YYYY-MM-DD format.';
     if (dob && !isAtLeast18(dob))
-      return 'You must be 18 or older to use Dhara.';
+      return 'An account needs you to be 18 or older.';
     return null;
   }, [name, phone, dob]);
 
@@ -239,7 +239,7 @@ export default function EditProfileScreen() {
           {dob.length === 10 && (
             isAtLeast18(dob)
               ? <Text style={[styles.hint, { color: '#087951' }]}>✓ Age confirmed 18+</Text>
-              : <Text style={[styles.hint, { color: c.error }]}>⚠ You must be 18 or older to use Dhara.</Text>
+              : <Text style={[styles.hint, { color: c.error }]}>⚠ An account needs you to be 18 or older.</Text>
           )}
         </View>
 

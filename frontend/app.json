@@ -92,10 +92,10 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/dhara_logo_full.png",
-          "imageWidth": 320,
+          "image": "./assets/images/dhara_mark.png",
+          "imageWidth": 132,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFCF8"
+          "backgroundColor": "#082B4F"
         }
       ],
       "expo-web-browser",
@@ -128,6 +128,18 @@
             "enableShrinkResourcesInReleaseBuilds": false,
             "extraProguardRules": "-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); *; }\n-keep class androidx.work.** { *; }"
           }
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "DHARA uses the microphone so you can ask your legal question by voice.",
+          "speechRecognitionPermission": "DHARA turns your voice into text so you can see your question while you speak.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as",
+            "com.google.android.tts"
+          ]
         }
       ]
     ],

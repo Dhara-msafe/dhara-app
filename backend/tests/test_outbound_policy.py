@@ -35,13 +35,13 @@ EXPECTED = {
         og.DIALLER: "simulate", og.SMS: "simulate", og.RESET_EMAIL: "simulate",
         og.EMAIL: "simulate", og.EXTERNAL_SHARE: "simulate", og.OPS_ALERT: "simulate",
         og.PUSH: "disabled", og.REMINDER: "disabled", og.GUARDIAN: "disabled",
-        og.WHATSAPP: "simulate",
+        og.WHATSAPP: "simulate", og.SIGNUP_CODE_EMAIL: "simulate",
     },
     "closed_testing": {
         og.DIALLER: "live", og.SMS: "live", og.RESET_EMAIL: "live",
         og.EMAIL: "live", og.EXTERNAL_SHARE: "live", og.OPS_ALERT: "live",
         og.PUSH: "disabled", og.REMINDER: "disabled", og.GUARDIAN: "disabled",
-        og.WHATSAPP: "simulate",
+        og.WHATSAPP: "simulate", og.SIGNUP_CODE_EMAIL: "live",
     },
     "push_only": {
         og.DIALLER: "simulate", og.SMS: "simulate", og.RESET_EMAIL: "simulate",
@@ -49,6 +49,8 @@ EXPECTED = {
         og.PUSH: "live", og.REMINDER: "disabled", og.GUARDIAN: "disabled",
         # Dec 2026: WhatsApp safety alerts to trusted people without the app.
         og.WHATSAPP: "live",
+        # Dec 2026: the sign-up email code must arrive or nobody can sign up.
+        og.SIGNUP_CODE_EMAIL: "live",
     },
     "production": {c: "live" for c in ALL},
 }
@@ -71,7 +73,8 @@ def test_internal_qa_never_sends_even_in_live_mode(monkeypatch):
 def test_closed_testing_live_enables_only_the_allowed_channels(monkeypatch):
     _env(monkeypatch, mode="live", profile="closed_testing", email_key="k")
     live = {c for c in ALL if og.should_send(c)}
-    assert live == {og.DIALLER, og.SMS, og.RESET_EMAIL, og.EMAIL, og.EXTERNAL_SHARE, og.OPS_ALERT}
+    assert live == {og.DIALLER, og.SMS, og.RESET_EMAIL, og.EMAIL, og.EXTERNAL_SHARE, og.OPS_ALERT,
+                    og.SIGNUP_CODE_EMAIL}
     for ch in (og.PUSH, og.REMINDER, og.GUARDIAN):
         assert og.should_send(ch) is False, ch
 
@@ -150,7 +153,8 @@ def test_policy_snapshot_shape(monkeypatch):
 
 def test_push_only_live_sends_only_push_and_whatsapp(monkeypatch):
     _env(monkeypatch, mode="live", profile="push_only")
-    assert {c for c in ALL if og.should_send(c)} == {og.PUSH, og.WHATSAPP}   # Dec 2026: + WhatsApp alerts
+    # Dec 2026: + WhatsApp alerts, + the sign-up email code (to the person themselves)
+    assert {c for c in ALL if og.should_send(c)} == {og.PUSH, og.WHATSAPP, og.SIGNUP_CODE_EMAIL}
 
 
 def test_push_only_without_live_master_sends_nothing(monkeypatch):

@@ -204,7 +204,7 @@ test('A31: "Raise alert now" hides once a report has started', () => {
   assert.match(src, /alertReport\.report === 'idle' && graceSecsLeft !== 0 && !pendingSafe && \(\s+<Pressable testID="headout-raise-alert-now"/);
 });
 
-const endBlock = block('const endSession = useCallback(async () => {', '}, [authToken, journeyToken, user]);');
+const endBlock = block('const endSession = useCallback(async (reason?: unknown) => {', '}, [authToken, journeyToken, user]);');
 
 test('A35: "I\'m safe" waits for the server before clearing the journey', () => {
   const sent = endBlock.indexOf('/safe`');

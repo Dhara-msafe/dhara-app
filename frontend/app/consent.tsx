@@ -1,7 +1,7 @@
 /** Explicit age, terms and core-data consent. Optional purposes default to off. */
 import React, { useRef, useState, useEffect } from 'react';
 import { View, Text, ScrollView, Pressable, Switch, ActivityIndicator, Image, Platform } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -203,14 +203,14 @@ export default function ConsentScreen() {
           // optional choices. No age/terms/required-data re-confirmation;
           // just show the CURRENT state of the two optional toggles. ──────
           <View style={styles.titleRow}>
-            <Image source={require('../assets/images/dhara_mark.png')} style={styles.logoBox} resizeMode="contain" />
+            <Image source={require('../assets/images/dhara_logo_badge.png')} style={styles.logoBox} accessibilityLabel="DHARA" resizeMode="contain" />
             <Text testID="consent-title" style={styles.title}>{copy.updateHeading}</Text>
           </View>
         ) : (
           <>
             {!user && !next && <Text style={styles.stepEyebrow}>STEP 3 OF 4</Text>}
             <View style={styles.titleRow}>
-              <Image source={require('../assets/images/dhara_mark.png')} style={styles.logoBox} resizeMode="contain" />
+              <Image source={require('../assets/images/dhara_logo_badge.png')} style={styles.logoBox} accessibilityLabel="DHARA" resizeMode="contain" />
               <Text testID="consent-title" style={styles.title}>{strings.title}</Text>
             </View>
             <Text testID="consent-intro" style={styles.intro}>{strings.intro}</Text>
@@ -274,6 +274,10 @@ export default function ConsentScreen() {
                 <Pressable testID="consent-emergency-help" accessibilityRole="button" onPress={() => setHelp('emergency')} style={(s) => [styles.helpButton, focusRingStyle(s)]}><Text style={styles.linkText}>{copy.emergency}</Text></Pressable>
                 <Pressable testID="consent-public-rights" accessibilityRole="button" onPress={() => setHelp('rights')} style={(s) => [styles.helpButton, focusRingStyle(s)]}><Text style={styles.linkText}>{copy.rights}</Text></Pressable>
               </View>
+              {/* 14 Dec 2026 (Callistus): a page for under-18s to check out. */}
+              <Pressable testID="consent-under18-page" accessibilityRole="link" onPress={() => router.push('/under-18' as any)} style={(s) => [styles.helpButton, focusRingStyle(s)]}>
+                <Text style={styles.linkText}>See everything you can use under 18 →</Text>
+              </Pressable>
             </View>}
 
             <View style={styles.divider} />

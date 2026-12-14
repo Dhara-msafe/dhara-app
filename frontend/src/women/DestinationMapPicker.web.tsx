@@ -37,6 +37,7 @@ import {
 import { theme } from '@/src/theme';
 import { GOOGLE_MAPS_WEB_API_KEY } from '@/src/webRuntimeConfig';
 import { isValidCoord, isValidRadius } from '@/src/utils/mapValidation';
+import { LocateMeButton } from '@/src/women/LocateMeButton';
 
 // Lazy + Suspense, NOT a static import — see LeafletActiveJourneyMap.web.tsx's
 // file header for why (leaflet/react-leaflet crash Expo's web SSR pass if
@@ -82,6 +83,10 @@ export interface Props {
   userLocation?: { latitude: number; longitude: number; accuracy: number | null } | null;
   /** Bump to recentre the map on the live position. */
   followUserKey?: number;
+  /** 14 Dec 2026: shows the round "my location" button on the map. */
+  onLocateMe?: () => void;
+  /** See the native picker: shows "Finding your location…" instead of a default spot. */
+  waitingForLocation?: boolean;
   testID?: string;
   /** Map height in px. Defaults to 220 (the original embedded-preview size). */
   mapHeight?: number;
@@ -115,8 +120,10 @@ export function DestinationMapPicker({
   recenterKey,
   userLocation,
   followUserKey,
+  onLocateMe,
   testID,
   mapHeight = 220,
+  waitingForLocation = false,
 }: Props) {
   const hasPin = isValidCoord(latitude, longitude);
   // With no destination chosen yet, start where the user is (if they have
@@ -190,6 +197,15 @@ export function DestinationMapPicker({
   // to mount their own instance back to back.
   const { isLoaded } = useJsApiLoader({ googleMapsApiKey: WEB_API_KEY });
 
+  // 12 Dec 2026: once her position (or a pin) is known, start there rather
+  // than at the default the marker was first seeded with.
+  const locatingNow = waitingForLocation && !hasPin && !userLocation;
+  useEffect(() => {
+    if (locatingNow) return;
+    setMarkerPos({ lat: initLat, lng: initLng });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locatingNow]);
+
   if (!WEB_API_KEY) {
     return (
       <View style={styles.wrap} testID={testID ?? 'destination-map-picker'}>
@@ -204,11 +220,12 @@ export function DestinationMapPicker({
     );
   }
 
-  if (!isLoaded) {
+  if (!isLoaded || (waitingForLocation && !hasPin && !userLocation)) {
+    const locating = waitingForLocation && !hasPin && !userLocation;
     return (
       <View style={styles.wrap} testID={testID ?? 'destination-map-picker'}>
         <View style={[styles.fallback, { height: mapHeight }]}>
-          <Text style={styles.hint}>Loading map…</Text>
+          <Text style={styles.hint} testID={locating ? 'destination-map-picker-locating' : undefined}>{locating ? 'Finding your location…' : 'Loading map…'}</Text>
         </View>
       </View>
     );
@@ -216,6 +233,7 @@ export function DestinationMapPicker({
 
   return (
     <View style={styles.wrap} testID={testID ?? 'destination-map-picker'}>
+      <View style={{ position: 'relative' }}>
       <GoogleMap
         mapContainerStyle={mapContainerStyle(mapHeight)}
         center={markerPos}
@@ -254,6 +272,19 @@ export function DestinationMapPicker({
           />
         )}
       </GoogleMap>
+      {onLocateMe && (
+        <LocateMeButton
+          hasFix={!!userLocation}
+          onPress={() => {
+            if (userLocation) {
+              const at = { lat: userLocation.latitude, lng: userLocation.longitude };
+              mapRef.current?.panTo(at);
+            }
+            onLocateMe();
+          }}
+        />
+      )}
+      </View>
       <Text style={styles.hint} testID="destination-map-picker-hint">
         {hasPin
           ? 'Drag the pin or click the map to adjust your planned arrival area.'

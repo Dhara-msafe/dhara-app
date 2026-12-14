@@ -43,11 +43,13 @@ export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: st
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = {
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.navy, paddingLeft: 8, paddingRight: 14, paddingBottom: 12 },
   // v2.2 (UI_V22_S2): component-specifications.md's "Min 48px target" —
   // the shared back button was 40x40 across every screen that uses it.
   back: { width: UI_V22_S2 ? 48 : 40, height: UI_V22_S2 ? 48 : 40, alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontFamily: theme.fonts.displayBold, fontSize: 17, lineHeight: 21 },
   sub: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 },
-});
+};
+/** Text size follows the phone setting app-wide (src/ui/fontScaleCap.ts). */
+const styles = StyleSheet.create(baseStyles as any);

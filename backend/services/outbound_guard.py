@@ -54,6 +54,10 @@ DIALLER = "dialler"
 SMS = "sms"
 RESET_EMAIL = "reset_email"
 EMAIL = "email"              # generic transactional email (alias of reset path)
+# Dec 2026: the 6-digit code that proves a new account owns its email.
+# Without it nobody can finish signing up, so it is live on every real
+# deployment profile (simulated only in internal QA).
+SIGNUP_CODE_EMAIL = "signup_code_email"
 PUSH = "push"
 REMINDER = "reminder"
 EXTERNAL_SHARE = "external_share"
@@ -65,7 +69,7 @@ WHATSAPP = "whatsapp"
 
 CHANNELS = (
     DIALLER, SMS, RESET_EMAIL, EMAIL, PUSH, REMINDER,
-    EXTERNAL_SHARE, GUARDIAN, OPS_ALERT, WHATSAPP,
+    EXTERNAL_SHARE, GUARDIAN, OPS_ALERT, WHATSAPP, SIGNUP_CODE_EMAIL,
 )
 
 # Decision values
@@ -79,20 +83,20 @@ _POLICY = {
         DIALLER: SIMULATE, SMS: SIMULATE, RESET_EMAIL: SIMULATE, EMAIL: SIMULATE,
         EXTERNAL_SHARE: SIMULATE, OPS_ALERT: SIMULATE,
         PUSH: DISABLED, REMINDER: DISABLED, GUARDIAN: DISABLED,
-        WHATSAPP: SIMULATE,
+        SIGNUP_CODE_EMAIL: SIMULATE, WHATSAPP: SIMULATE,
     },
     "closed_testing": {
         DIALLER: LIVE, SMS: LIVE, RESET_EMAIL: LIVE, EMAIL: LIVE,
         EXTERNAL_SHARE: LIVE, OPS_ALERT: LIVE,
         PUSH: DISABLED, REMINDER: DISABLED, GUARDIAN: DISABLED,
-        WHATSAPP: SIMULATE,
+        SIGNUP_CODE_EMAIL: LIVE, WHATSAPP: SIMULATE,
     },
     # sms_only: real SMS/email/share; calls stay simulated (NF-SAFETY-02).
     "sms_only": {
         DIALLER: SIMULATE, SMS: LIVE, RESET_EMAIL: LIVE, EMAIL: LIVE,
         EXTERNAL_SHARE: LIVE, OPS_ALERT: LIVE,
         PUSH: DISABLED, REMINDER: DISABLED, GUARDIAN: DISABLED,
-        WHATSAPP: SIMULATE,
+        SIGNUP_CODE_EMAIL: LIVE, WHATSAPP: SIMULATE,
     },
     # push_only: real push alerts for a small, owner-controlled tester group;
     # every other channel stays simulated, reminders and guardian off.
@@ -103,13 +107,13 @@ _POLICY = {
         DIALLER: SIMULATE, SMS: SIMULATE, RESET_EMAIL: SIMULATE, EMAIL: SIMULATE,
         EXTERNAL_SHARE: SIMULATE, OPS_ALERT: SIMULATE,
         PUSH: LIVE, REMINDER: DISABLED, GUARDIAN: DISABLED,
-        WHATSAPP: LIVE,
+        SIGNUP_CODE_EMAIL: LIVE, WHATSAPP: LIVE,
     },
     "production": {
         DIALLER: LIVE, SMS: LIVE, RESET_EMAIL: LIVE, EMAIL: LIVE,
         EXTERNAL_SHARE: LIVE, OPS_ALERT: LIVE,
         PUSH: LIVE, REMINDER: LIVE, GUARDIAN: LIVE,
-        WHATSAPP: LIVE,
+        SIGNUP_CODE_EMAIL: LIVE, WHATSAPP: LIVE,
     },
 }
 
@@ -216,6 +220,14 @@ def channel_effective(channel: str) -> str:
     return DISABLED if channel_decision(channel) == DISABLED else SIMULATE
 
 
+def _email_provider():
+    try:
+        from mailer import email_provider
+        return email_provider()
+    except Exception:
+        return None
+
+
 def policy_snapshot() -> dict:
     """Health/debug snapshot — per-channel effective behaviour. No secrets."""
     return {
@@ -229,6 +241,8 @@ def policy_snapshot() -> dict:
             (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
             and (os.environ.get("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
         ),
+        # Dec 2026: which email service is set up ("gmail", "resend" or null).
+        "email_provider": _email_provider(),
         "pilot_allowlist": {
             "active": pilot_override_active(),
             "channels": list(PILOT_CHANNELS),

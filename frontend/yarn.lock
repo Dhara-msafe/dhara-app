@@ -3652,6 +3652,11 @@ expo-sms@~58.0.3:
   resolved "https://registry.yarnpkg.com/expo-sms/-/expo-sms-58.0.3.tgz#3e6e9d800c6a8fe60f9c0029894c0377dcdae1ee"
   integrity sha512-Gx8/hvtGjZfdJ+m6eKSVzMAZ8OeVa87J7pYIS6e2Tb4gKKO919CLyo2y1bQXr2btB8TnKEwYP4o6XV5oqvTZ+g==
 
+expo-speech-recognition@~58.2.0:
+  version "58.2.0"
+  resolved "https://registry.yarnpkg.com/expo-speech-recognition/-/expo-speech-recognition-58.2.0.tgz#08af9c253c54484ef668938dd58acc983ea0fa29"
+  integrity sha512-Ti/kJPB1LDCvvoa1uBcQRCl3q1mKki0fHWsf/KPeS7WD8ecTNHCDtb2L54EnlxbSff3DtOV9trxqdJ9N3xX7wA==
+
 expo-splash-screen@~58.0.15:
   version "58.0.15"
   resolved "https://registry.yarnpkg.com/expo-splash-screen/-/expo-splash-screen-58.0.15.tgz#f5ba9eedfd9b7db830e151643edfdf21d2f3c98b"

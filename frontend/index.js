@@ -23,4 +23,7 @@ if (Platform.OS !== 'web' && global.ErrorUtils?.setGlobalHandler) {
   });
 }
 
+// "Zoom out" every screen (src/ui/appDensity.ts). Must load before any screen
+// module, so before expo-router.
+require('./src/ui/appDensity');
 require('expo-router/entry');

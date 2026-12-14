@@ -27,11 +27,13 @@ export async function resolve(specifier, context, next) {
   if (specifier in STUBS) return { url: 'stub:' + specifier, shortCircuit: true };
   if (specifier === '@/src/utils/storage') return { url: 'stub-storage:', shortCircuit: true };
   if (specifier === '@/src/auth') return { url: 'stub-auth:', shortCircuit: true };
+  if (specifier === '@/src/women/headOutJourneyAlerts') return { url: 'stub-alerts:', shortCircuit: true };
   return next(specifier, context);
 }
 export async function load(url, context, next) {
   if (url.startsWith('stub:')) return { format: 'module', source: STUBS[url.slice(5)], shortCircuit: true };
   if (url === 'stub-storage:') return { format: 'module', source: 'export const storage = { async secureGet() { return null; } };', shortCircuit: true };
+  if (url === 'stub-alerts:') return { format: 'module', source: 'export async function onJourneyFix() {} export async function clearJourneyAlertTarget() {}', shortCircuit: true };
   if (url === 'stub-auth:') return { format: 'module', source: 'export const API_BASE = "https://example.test";', shortCircuit: true };
   return next(url, context);
 }`));

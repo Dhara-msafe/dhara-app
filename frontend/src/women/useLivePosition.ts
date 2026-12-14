@@ -67,6 +67,11 @@ export function useLivePosition() {
       });
       return;
     }
+    // 12 Dec 2026: the phone's last known position (usually instant) shows
+    // her where she is straight away; the live watch below then refines it.
+    Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000, requiredAccuracy: 500 })
+      .then((last) => { if (last && !hasFixRef.current) onFix(last); })
+      .catch(() => { /* none cached: wait for the watch */ });
     try {
       const sub = await Location.watchPositionAsync(
         { accuracy: Location.Accuracy.Balanced, timeInterval: 3000, distanceInterval: 5 },

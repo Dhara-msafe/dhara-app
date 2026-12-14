@@ -33,6 +33,8 @@ from config.settings import JWT_SECRET, JWT_ALG
 from corpus_db import STATE_CODE_TO_JURISDICTION
 from legal import TERMS_VERSION
 from services.invite_linker import link_pending_invites
+from services import email_code
+from services.profile_fields import clean_dob, clean_gender
 
 logger = logging.getLogger("dhara.firebase_auth")
 router = APIRouter()
@@ -50,6 +52,8 @@ class FirebaseSignInIn(BaseModel):
     # Only used when this call creates the DHARA account (first sign-in).
     name: Optional[str] = Field(default=None, max_length=120)
     phone: Optional[str] = Field(default=None, max_length=20)
+    gender: Optional[str] = None   # 12 Dec 2026: asked on the Create account form
+    dob: Optional[str] = None      # YYYY-MM-DD, must be 18+
     state: Optional[str] = None
     terms_accepted: bool = False
     terms_version: str = TERMS_VERSION
@@ -191,6 +195,17 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
 
     if decision in ("login", "link"):
         user = existing
+        if email_code.needs_code(user):
+            if claims.get("email_verified") is True:
+                # Google (or Firebase) has proven the address: no code needed.
+                user = await email_code.mark_verified(db, user)
+                await link_pending_invites(db, user["id"], user.get("phone", ""), email)
+            else:
+                sent, why = await email_code.send_code(db, user)
+                raise HTTPException(403, email_code.required_detail(
+                    email, sent=sent,
+                    message=None if sent else "Enter the 6-digit code we emailed you to finish signing up.",
+                ))
         if decision == "link":
             await db.users.update_one(
                 {"id": user["id"]},
@@ -206,6 +221,8 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
     # decision == "create"
     if not body.terms_accepted:
         raise HTTPException(400, "You must accept the Terms & Conditions to register")
+    gender = clean_gender(body.gender)
+    dob = clean_dob(body.dob)
     name = (body.name or claims.get("name") or email.split("@")[0]).strip() or "User"
     uid = str(uuid.uuid4())
     doc = {
@@ -227,6 +244,18 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
         "firebase_linked_at": now,
         "created_at": now,
     }
+    if gender:
+        doc["gender"] = gender
+    if dob:
+        doc["dob"] = dob
+    # Dec 2026: a new email + password account must confirm its email with a
+    # 6-digit code before it gets a session (see services/email_code.py).
+    code_step = claims.get("email_verified") is not True and email_code.code_check_enabled()
+    if code_step:
+        doc["email_verified"] = False
+    elif claims.get("email_verified") is True:
+        doc["email_verified"] = True
+        doc["email_verified_at"] = now
     from pymongo.errors import DuplicateKeyError
     try:
         await db.users.insert_one(doc)
@@ -242,6 +271,67 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
         "accepted_at": now,
         "source": source,
     })
-    await link_pending_invites(db, uid, doc["phone"], email)
     doc.pop("_id", None)
+    if code_step:
+        # Trusted-circle invites are linked only after the code proves the
+        # email, so nobody can collect invites meant for someone else's address.
+        sent, why = await email_code.send_code(db, doc)
+        raise HTTPException(403, email_code.required_detail(email, sent=sent, message=why))
+    await link_pending_invites(db, uid, doc["phone"], email)
     return {"token": make_token(uid), "user": public_user(doc), "is_new": True}
+
+
+# ── 6-digit email code (new accounts) ────────────────────────────────────────
+
+class EmailCodeVerifyIn(BaseModel):
+    id_token: str = Field(min_length=20, max_length=8192)
+    code: str = Field(min_length=1, max_length=12)
+
+
+class EmailCodeResendIn(BaseModel):
+    id_token: str = Field(min_length=20, max_length=8192)
+
+
+async def _user_for_token(id_token: str) -> dict:
+    if not firebase_enabled():
+        raise HTTPException(503, "Firebase sign-in is not configured")
+    try:
+        claims = await run_in_threadpool(_verify_sync, id_token)
+    except Exception as e:
+        logger.info("firebase token rejected (email code): %s", type(e).__name__)
+        raise HTTPException(401, "Your sign-up has timed out. Please sign in again with your email and password.")
+    user = await db.users.find_one({"firebase_uid": claims["sub"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(401, "Please sign in again with your email and password.")
+    return user
+
+
+@router.post("/auth/email-code/verify", response_model=AuthOut)
+async def verify_email_code(body: EmailCodeVerifyIn):
+    user = await _user_for_token(body.id_token)
+    if email_code.needs_code(user):
+        await email_code.check_code(db, user, body.code)
+        user = await email_code.mark_verified(db, user)
+        await link_pending_invites(db, user["id"], user.get("phone", ""), user["email"])
+        await email_code.mark_firebase_verified(user.get("firebase_uid"), FIREBASE_PROJECT_ID)
+        logger.info("[email_code] email confirmed for user %s", user["id"])
+    return {
+        "token": make_token(user["id"], user.get("token_version", 0)),
+        "user": public_user(user),
+        "is_new": True,
+    }
+
+
+@router.post("/auth/email-code/resend")
+async def resend_email_code(body: EmailCodeResendIn):
+    user = await _user_for_token(body.id_token)
+    if not email_code.needs_code(user):
+        return {"sent": False, "already_verified": True}
+    sent, why = await email_code.send_code(db, user)
+    if not sent:
+        raise HTTPException(429, why or "Please wait a moment before asking for another code.")
+    return {
+        "sent": True,
+        "email_hint": email_code.email_hint(user["email"]),
+        "resend_after_seconds": email_code.RESEND_AFTER_SECONDS,
+    }

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, Switch, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { View, Text, TextInput, Pressable, Switch, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Modal, useWindowDimensions } from 'react-native';
+import { useKeyboardInset } from '@/src/ui/useKeyboardInset';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
@@ -31,7 +32,9 @@ const PERM_FIELDS: { key: keyof Permissions; label: string }[] = [
 ];
 const DEFAULT_PERMS: Permissions = {
   journey_status: true, expected_arrival: true, missed_checkin: true,
-  temp_location: false, emergency_requests: true,
+  // 14 Dec 2026: live location is what makes Head Out useful to them, so it is
+  // on by default (shared only while a journey is active).
+  temp_location: true, emergency_requests: true,
 };
 
 export default function TrustedCircle() {
@@ -45,6 +48,11 @@ export default function TrustedCircle() {
   const [busy, setBusy] = useState(true);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
+  const { open: kbOpen, webInset: webKb } = useKeyboardInset();
+  const phoneRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const relRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Real invite/connection state from the backend (replaces the old
   // in-memory-only "invited" flag, which forgot everything on screen leave
@@ -61,6 +69,9 @@ export default function TrustedCircle() {
     listInvitations(authToken, 'sent').then(setSentInvites);
   };
   useEffect(refreshInvites, [authToken]);
+  // 14 Dec 2026: re-read on every visit, so tapping the "accepted" push
+  // shows the green Accepted tick straight away.
+  useFocusEffect(useCallback(() => { refreshInvites(); }, [authToken]));
 
   const inviteFor = (ct: Contact) => sentInvites.find(inv => inv.contact_phone === ct.phone);
 
@@ -129,7 +140,7 @@ export default function TrustedCircle() {
     if (relationship.trim()) newContact.relationship = relationship.trim();
     const next = [...list, newContact];
     setBusy(true);
-    try { await saveCircle(next); setList(next); setName(''); setPhone(''); setEmail(''); setRelationship(''); setStatus('Contact saved on this device. No message has been sent.'); }
+    try { await saveCircle(next); setList(next); setName(''); setPhone(''); setEmail(''); setRelationship(''); setStatus(`${newContact.name} added. Tap "Send invitation" on their card when you're ready.`); }
     catch { setStatus('Could not save contact. Please try again.'); }
     finally { setBusy(false); }
   };
@@ -149,235 +160,305 @@ export default function TrustedCircle() {
     finally { setBusy(false); }
   };
 
-  return (
-    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} testID="trusted-circle-screen">
-      <ScreenHeader title="Trusted circle" subtitle="Up to 3 people · stored only on this phone" />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}>
-        <Text testID="circle-disclosure" style={styles.note}>Contacts are saved on this device. DHARA does not automatically alert them or monitor journeys. Tap the bell to choose whether a contact is suggested in Silent alert, or kept for calling only. Use Silent alert to prepare an SMS, then press Send in your messaging app.</Text>
-        {!!status && <Text testID="circle-status" accessibilityLiveRegion="polite" style={styles.note}>{status}</Text>}
+  // 14 Dec 2026 (owner: "make it clean and clear"): one card per person with
+  // its invitation state inside the card, and "Add a person" as a button at
+  // the top that opens the form there.
+  const [showAdd, setShowAdd] = useState(false);
 
-        {list.map(ct => (
-          <View key={ct.id} style={styles.row}>
-            <View style={styles.avatar}><Text style={styles.avatarTxt}>{ct.name.charAt(0).toUpperCase()}</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowName}>{ct.name}{ct.relationship ? ` · ${ct.relationship}` : ''}</Text>
-              <Text style={styles.rowPhone}>{ct.phone}</Text>
-              {TC_V2 && !!ct.email && <Text style={styles.rowEmail}>{ct.email}</Text>}
-              <Text style={styles.rowNotify}>{ct.notify === false ? 'Call only' : 'Notified in Silent alert'}</Text>
-            </View>
-            <Pressable
-              testID={`circle-toggle-notify-${ct.id}`}
-              disabled={busy}
-              onPress={() => toggleNotify(ct.id)}
-              style={(s) => [styles.iconBtn, focusRingStyle(s)]}
-              accessibilityRole="button"
-              accessibilityLabel={ct.notify === false ? `Call only for ${ct.name}. Tap to notify in Silent alert.` : `Notified in Silent alert for ${ct.name}. Tap to switch to call only.`}
-            >
-              <Ionicons name={ct.notify === false ? 'notifications-off-outline' : 'notifications-outline'} size={20} color={ct.notify === false ? c.muted : c.navy} />
-            </Pressable>
-            <Pressable
-              testID={`circle-call-${ct.id}`}
-              onPress={async () => setStatus(await openPhone(ct.phone))}
-              style={(s) => [styles.iconBtn, focusRingStyle(s)]}
-              accessibilityRole="button"
-              accessibilityLabel={`Call ${ct.name}`}
-            ><Ionicons name="call-outline" size={20} color={c.navy} /></Pressable>
-            <Pressable
-              testID={`circle-remove-${ct.id}`}
-              disabled={busy}
-              onPress={() => remove(ct.id)}
-              style={(s) => [styles.iconBtn, focusRingStyle(s)]}
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${ct.name} from trusted circle`}
-            ><Ionicons name="trash-outline" size={20} color={c.error} /></Pressable>
+  const permsPanel = (ct: Contact, isBusy: boolean) => {
+    const perms = draftPerms[ct.id] || DEFAULT_PERMS;
+    return (
+      <View style={styles.permPanel}>
+        <Text style={styles.permPanelTitle}>What {ct.name} can see</Text>
+        {PERM_FIELDS.map(f => (
+          <View key={f.key} style={styles.permToggleRow}>
+            <Text style={styles.permToggleLabel}>{f.label}</Text>
+            <Switch
+              testID={`circle-perm-${f.key}-${ct.id}`}
+              accessibilityLabel={`${f.label} for ${ct.name}`}
+              value={!!perms[f.key]}
+              onValueChange={(v) => setDraftPerms(cur => ({ ...cur, [ct.id]: { ...perms, [f.key]: v } }))}
+            />
           </View>
         ))}
+        <View style={styles.permActionsRow}>
+          <Pressable
+            testID={`circle-perm-cancel-${ct.id}`}
+            style={(s) => [styles.ghostBtn, focusRingStyle(s)]}
+            onPress={() => setExpandedId(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
+          ><Text style={styles.ghostBtnTxt}>Cancel</Text></Pressable>
+          <Pressable
+            testID={`circle-perm-send-${ct.id}`}
+            disabled={isBusy}
+            style={(s) => [styles.primaryBtn, { flex: 1 }, focusRingStyle(s)]}
+            onPress={() => sendInvite(ct)}
+            accessibilityRole="button"
+            accessibilityLabel={`Send invitation to ${ct.name}`}
+            accessibilityState={{ disabled: isBusy, busy: isBusy }}
+          ><Text style={styles.primaryBtnTxt}>{isBusy ? 'Sending…' : 'Send invitation'}</Text></Pressable>
+        </View>
+      </View>
+    );
+  };
 
-        {TRUSTED_CIRCLE_RECIPIENT && list.map(ct => {
-          const invite = inviteFor(ct);
-          const isBusy = inviteBusyId === ct.id || (!!invite && inviteBusyId === invite.id);
+  /** The bottom of each person's card: what is going on with the invitation. */
+  const renderInvite = (ct: Contact) => {
+    const invite = inviteFor(ct);
+    const isBusy = inviteBusyId === ct.id || (!!invite && inviteBusyId === invite.id);
 
-          if (invite?.status === 'accepted') {
-            const shared = PERM_FIELDS.filter(f => invite.permissions?.[f.key]).map(f => f.label);
-            return (
-              <View key={`invite-${ct.id}`} style={styles.inviteRow}>
-                <Text style={styles.connectedTxt}>
-                  Connected — sharing: {shared.length ? shared.join(', ') : 'nothing yet'}
-                </Text>
-                <Pressable
-                  testID={`circle-revoke-${ct.id}`}
-                  disabled={isBusy}
-                  onPress={() => revoke(invite)}
-                  style={(s) => [styles.revokeBtn, focusRingStyle(s)]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Revoke ${ct.name}'s access`}
-                  accessibilityState={{ disabled: isBusy, busy: isBusy }}
-                >
-                  <Text style={styles.revokeBtnTxt}>{isBusy ? 'Revoking…' : 'Revoke access'}</Text>
-                </Pressable>
-              </View>
-            );
-          }
-          if (invite?.status === 'pending') {
-            return (
-              <View key={`invite-${ct.id}`} style={styles.inviteRow}>
-                <Text style={styles.inviteSentTxt}>Invitation sent to {ct.name} — waiting for them to respond.</Text>
-              </View>
-            );
-          }
-          if (invite?.status === 'declined' || invite?.status === 'revoked') {
-            const isExpanded = expandedId === ct.id;
-            const perms = draftPerms[ct.id] || DEFAULT_PERMS;
-            const noticeTxt = invite.status === 'declined'
-              ? `${ct.name} declined this invitation.`
-              : `Connection with ${ct.name} was revoked.`;
-            if (!isExpanded) {
-              return (
-                <View key={`invite-${ct.id}`} style={styles.inviteRow}>
-                  <Text style={styles.inviteSentTxt}>{noticeTxt}</Text>
-                  <Pressable
-                    testID={`circle-reinvite-${ct.id}`}
-                    disabled={!authToken}
-                    onPress={() => setExpandedId(ct.id)}
-                    style={(s) => [styles.inviteLinkBtn, focusRingStyle(s)]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Invite ${ct.name} again`}
-                  >
-                    <Text style={styles.inviteLinkTxt}>Invite {ct.name} again →</Text>
-                  </Pressable>
-                </View>
-              );
-            }
-            // Re-invite always creates a BRAND NEW invitation record on the
-            // backend (fresh id, status "pending") — the old declined/revoked
-            // record is left untouched for history; its id/token is never
-            // reused, and its (possibly now-stale) permissions never carry
-            // over automatically — the owner re-chooses permissions below.
-            return (
-              <View key={`invite-${ct.id}`} style={styles.permPanel}>
-                <Text style={styles.permPanelTitle}>Choose what {ct.name} can see</Text>
-                {PERM_FIELDS.map(f => (
-                  <View key={f.key} style={styles.permToggleRow}>
-                    <Text style={styles.permToggleLabel}>{f.label}</Text>
-                    <Switch
-                      testID={`circle-perm-${f.key}-${ct.id}`}
-                      accessibilityLabel={`${f.label} for ${ct.name}`}
-                      value={!!perms[f.key]}
-                      onValueChange={(v) => setDraftPerms(cur => ({ ...cur, [ct.id]: { ...perms, [f.key]: v } }))}
-                    />
-                  </View>
-                ))}
-                <View style={styles.permActionsRow}>
-                  <Pressable testID={`circle-perm-cancel-${ct.id}`} style={styles.permCancelBtn} onPress={() => setExpandedId(null)}>
-                    <Text style={styles.permCancelTxt}>Cancel</Text>
-                  </Pressable>
-                  <Pressable testID={`circle-perm-send-${ct.id}`} disabled={isBusy} style={styles.permSendBtn} onPress={() => sendInvite(ct)}>
-                    <Text style={styles.permSendTxt}>{isBusy ? 'Sending…' : 'Send invitation'}</Text>
-                  </Pressable>
-                </View>
-              </View>
-            );
-          }
+    if (invite?.status === 'accepted') {
+      return (
+        <View style={styles.cardFooter}>
+          <View style={styles.footerLine}>
+            <Ionicons name="shield-checkmark-outline" size={16} color={c.success} />
+            <Text style={styles.footerOk}>Gets your Head Out alerts</Text>
+          </View>
+          <Pressable
+            testID={`circle-revoke-${ct.id}`}
+            disabled={isBusy}
+            onPress={() => revoke(invite)}
+            hitSlop={8}
+            style={(s) => [styles.linkBtn, focusRingStyle(s)]}
+            accessibilityRole="button"
+            accessibilityLabel={`Stop sharing with ${ct.name}`}
+            accessibilityState={{ disabled: isBusy, busy: isBusy }}
+          ><Text style={styles.linkDanger}>{isBusy ? 'Stopping…' : 'Stop sharing'}</Text></Pressable>
+        </View>
+      );
+    }
+    if (invite?.status === 'pending') {
+      return (
+        <View style={styles.cardFooter}>
+          <View style={styles.footerLine}>
+            <Ionicons name="time-outline" size={16} color={c.muted} />
+            <Text style={styles.footerMuted}>Waiting for {ct.name} to accept</Text>
+          </View>
+          <Pressable
+            testID={`circle-cancel-invite-${ct.id}`}
+            disabled={isBusy}
+            onPress={() => revoke(invite)}
+            hitSlop={8}
+            style={(s) => [styles.linkBtn, focusRingStyle(s)]}
+            accessibilityRole="button"
+            accessibilityLabel={`Cancel the invitation to ${ct.name}`}
+          ><Text style={styles.linkMuted}>Cancel</Text></Pressable>
+        </View>
+      );
+    }
+    if (expandedId === ct.id) return <View style={styles.cardFooterCol}>{permsPanel(ct, isBusy)}</View>;
+    const again = invite?.status === 'declined' || invite?.status === 'revoked';
+    return (
+      <View style={styles.cardFooterCol}>
+        {again && (
+          <Text style={styles.footerMuted}>
+            {invite?.status === 'declined' ? `${ct.name} declined the last invitation.` : `Sharing with ${ct.name} was stopped.`}
+          </Text>
+        )}
+        {/* 14 Dec 2026 (owner): a clear button, sent in one tap. */}
+        <Pressable
+          testID={again ? `circle-reinvite-${ct.id}` : `circle-invite-${ct.id}`}
+          disabled={!authToken || isBusy}
+          onPress={() => sendInvite(ct)}
+          style={(s) => [styles.primaryBtn, (!authToken || isBusy) && { opacity: 0.6 }, focusRingStyle(s)]}
+          accessibilityRole="button"
+          accessibilityLabel={`Send invitation to ${ct.name}`}
+          accessibilityState={{ disabled: !authToken || isBusy, busy: isBusy }}
+        >
+          <Ionicons name="paper-plane-outline" size={16} color="#fff" />
+          <Text style={styles.primaryBtnTxt}>{isBusy ? 'Sending…' : again ? 'Invite again' : 'Send invitation'}</Text>
+        </Pressable>
+        <Pressable
+          testID={`circle-invite-options-${ct.id}`}
+          disabled={!authToken}
+          onPress={() => setExpandedId(ct.id)}
+          hitSlop={6}
+          style={(s) => [styles.linkBtn, { alignSelf: 'center' }, focusRingStyle(s)]}
+          accessibilityRole="button"
+          accessibilityLabel={`Choose what ${ct.name} can see before inviting`}
+        ><Text style={styles.linkNavy}>Choose what they can see</Text></Pressable>
+      </View>
+    );
+  };
 
-          const isExpanded = expandedId === ct.id;
-          const perms = draftPerms[ct.id] || DEFAULT_PERMS;
-          if (!isExpanded) {
-            return (
-              <View key={`invite-${ct.id}`} style={styles.inviteRow}>
-                <Pressable
-                  testID={`circle-invite-${ct.id}`}
-                  disabled={!authToken}
-                  onPress={() => setExpandedId(ct.id)}
-                  style={(s) => [styles.inviteLinkBtn, focusRingStyle(s)]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Invite ${ct.name} to see your Safety Alerts in DHARA`}
-                >
-                  <Text style={styles.inviteLinkTxt}>Invite {ct.name} to see your Safety Alerts in DHARA →</Text>
-                </Pressable>
-              </View>
-            );
-          }
-          return (
-            <View key={`invite-${ct.id}`} style={styles.permPanel}>
-              <Text style={styles.permPanelTitle}>Choose what {ct.name} can see</Text>
-              {PERM_FIELDS.map(f => (
-                <View key={f.key} style={styles.permToggleRow}>
-                  <Text style={styles.permToggleLabel}>{f.label}</Text>
-                  <Switch
-                    testID={`circle-perm-${f.key}-${ct.id}`}
-                    accessibilityLabel={`${f.label} for ${ct.name}`}
-                    value={!!perms[f.key]}
-                    onValueChange={(v) => setDraftPerms(cur => ({ ...cur, [ct.id]: { ...perms, [f.key]: v } }))}
-                  />
-                </View>
-              ))}
-              <View style={styles.permActionsRow}>
-                <Pressable
-                  testID={`circle-perm-cancel-${ct.id}`}
-                  style={(s) => [styles.permCancelBtn, focusRingStyle(s)]}
-                  onPress={() => setExpandedId(null)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cancel"
-                >
-                  <Text style={styles.permCancelTxt}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  testID={`circle-perm-send-${ct.id}`}
-                  disabled={isBusy}
-                  style={(s) => [styles.permSendBtn, focusRingStyle(s)]}
-                  onPress={() => sendInvite(ct)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Send invitation to ${ct.name}`}
-                  accessibilityState={{ disabled: isBusy, busy: isBusy }}
-                >
-                  <Text style={styles.permSendTxt}>{isBusy ? 'Sending…' : 'Send invitation'}</Text>
-                </Pressable>
-              </View>
+  const openAdd = () => { setStatus(''); setShowAdd(true); };
+  const closeAdd = () => { setShowAdd(false); setName(''); setPhone(''); setEmail(''); setRelationship(''); };
+  const addAndClose = async () => {
+    const before = list.length;
+    await add();
+    // add() saves and clears the fields on success.
+    setTimeout(() => setList(cur => { if (cur.length > before) setShowAdd(false); return cur; }), 0);
+  };
+
+  return (
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} testID="trusted-circle-screen">
+      <ScreenHeader title="Trusted circle" subtitle={`${list.length} of 3 people`} />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}>
+        <Text testID="circle-disclosure" style={styles.intro}>
+          The people who get your Head Out alerts once they accept your invitation: in the DHARA app, or on WhatsApp if they don't use DHARA.
+        </Text>
+
+        {/* Add a person: a button at the top that opens the form right here. */}
+        <Pressable
+          testID="circle-open-add"
+          disabled={list.length >= 3}
+          style={(s) => [styles.addPersonBtn, list.length >= 3 && styles.addPersonBtnOff, focusRingStyle(s)]}
+          onPress={openAdd}
+          accessibilityRole="button"
+          accessibilityLabel={list.length >= 3 ? 'Circle full, 3 of 3' : 'Add a person'}
+          accessibilityState={{ disabled: list.length >= 3 }}
+        >
+          <Ionicons name={list.length >= 3 ? 'checkmark-done-outline' : 'person-add-outline'} size={18} color={list.length >= 3 ? c.muted : '#fff'} />
+          <Text style={[styles.addPersonTxt, list.length >= 3 && { color: c.muted }]}>
+            {list.length >= 3 ? 'Circle full (3 of 3)' : 'Add a person'}
+          </Text>
+        </Pressable>
+
+        {/* 14 Dec 2026 (owner): the form floats up as a sheet when tapped. */}
+        {/* 14 Dec 2026 (owner): the keyboard must never cover the field being typed in.
+            Phones: KeyboardAvoidingView lifts the whole sheet above the keyboard.
+            Web (home-screen app): the browser keyboard does not shrink a fixed
+            sheet, so it is lifted by the keyboard height from visualViewport.
+            The fields scroll inside the sheet if a small screen runs out of room. */}
+        <Modal visible={showAdd && list.length < 3} transparent animationType="slide" onRequestClose={closeAdd} statusBarTranslucent navigationBarTranslucent>
+          <KeyboardAvoidingView style={[styles.sheetWrap, { paddingBottom: webKb }]} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
+          <Pressable style={styles.sheetBackdrop} onPress={closeAdd} accessibilityLabel="Close" />
+          <View style={[styles.sheet, { paddingBottom: (kbOpen ? 0 : insets.bottom) + 16, maxHeight: winH - insets.top - 24 - webKb }]} testID="circle-add-form">
+            <View style={styles.sheetHandle} />
+            <View style={styles.addHead}>
+              <Text style={styles.addTitle}>Add a person</Text>
+              <Pressable testID="circle-close-add" onPress={closeAdd} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+                <Ionicons name="close" size={22} color={c.muted} />
+              </Pressable>
             </View>
-          );
-        })}
-
-        {list.length < 3 && (
-          <View style={styles.addCard}>
-            <Text style={styles.addTitle}>Add a person</Text>
-            <TextInput testID="circle-name" value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Name" />
-            <TextInput testID="circle-phone" value={phone} onChangeText={setPhone} placeholder="Phone number" placeholderTextColor={c.muted} keyboardType="phone-pad" style={styles.input} accessibilityLabel="Phone number" />
-            <TextInput testID="circle-relationship" value={relationship} onChangeText={setRelationship} placeholder="Relationship (e.g. Friend, Family) — optional" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Relationship, optional" />
-            {/* Email is now mandatory — the guardian must register with this exact
-                phone number and email for the invitation to link to their account. */}
+            <ScrollView keyboardShouldPersistTaps="handled" bounces={false} style={{ flexShrink: 1 }}>
+            <TextInput testID="circle-name" autoFocus returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => phoneRef.current?.focus()} value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Name" />
+            <TextInput ref={phoneRef} testID="circle-phone" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => emailRef.current?.focus()} value={phone} onChangeText={setPhone} placeholder="WhatsApp number" placeholderTextColor={c.muted} keyboardType="phone-pad" style={styles.input} accessibilityLabel="Phone number" />
+            {/* Email is mandatory — it links the invitation when the guardian registers. */}
             <TextInput
+              ref={emailRef}
               testID="circle-email"
+              returnKeyType="next"
+              blurOnSubmit={false}
+              onSubmitEditing={() => relRef.current?.focus()}
               value={email}
               onChangeText={setEmail}
-              placeholder="Email address (required)"
+              placeholder="Email address"
               placeholderTextColor={c.muted}
               keyboardType="email-address"
               autoCapitalize="none"
               style={styles.input}
               accessibilityLabel="Email address, required"
             />
-            <Text style={styles.helperText}>
-              Use their WhatsApp number. If they do not use DHARA, they get the invitation and your Head Out alerts on WhatsApp. If they do, it links to their account by this phone number or email.
-            </Text>
-            <Pressable
-              testID="circle-add"
-              disabled={busy}
-              style={(s) => [styles.addBtn, focusRingStyle(s)]}
-              onPress={add}
-              accessibilityRole="button"
-              accessibilityLabel="Add to circle"
-              accessibilityState={{ disabled: busy, busy }}
-            ><Text style={styles.addBtnTxt}>{busy ? 'Please wait…' : 'Add to circle'}</Text></Pressable>
+            <TextInput ref={relRef} testID="circle-relationship" returnKeyType="done" onSubmitEditing={addAndClose} value={relationship} onChangeText={setRelationship} placeholder="Relationship, e.g. Mother (optional)" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Relationship, optional" />
+            {!!status && <Text testID="circle-status" accessibilityLiveRegion="polite" style={styles.formError}>{status}</Text>}
+            </ScrollView>
+            <View style={styles.permActionsRow}>
+              <Pressable testID="circle-cancel-add" onPress={closeAdd} style={(s) => [styles.ghostBtn, focusRingStyle(s)]} accessibilityRole="button" accessibilityLabel="Cancel">
+                <Text style={styles.ghostBtnTxt}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="circle-add"
+                disabled={busy}
+                style={(s) => [styles.primaryBtn, { flex: 1 }, focusRingStyle(s)]}
+                onPress={addAndClose}
+                accessibilityRole="button"
+                accessibilityLabel="Add to circle"
+                accessibilityState={{ disabled: busy, busy }}
+              ><Text style={styles.primaryBtnTxt}>{busy ? 'Please wait…' : 'Add to circle'}</Text></Pressable>
+            </View>
+          </View>
+          </KeyboardAvoidingView>
+        </Modal>
+
+        {!showAdd && !!status && (
+          <View style={styles.statusBox}>
+            <Ionicons name="information-circle-outline" size={18} color={c.navy} />
+            <Text testID="circle-status" accessibilityLiveRegion="polite" style={styles.statusTxt}>{status}</Text>
+            <Pressable onPress={() => setStatus('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss">
+              <Ionicons name="close" size={16} color={c.muted} />
+            </Pressable>
           </View>
         )}
-        {list.length >= 3 && <Text style={styles.full}>Circle full (3 of 3). Remove one to add another.</Text>}
+
+        {list.length === 0 && !showAdd && (
+          <View style={styles.empty}>
+            <Ionicons name="people-outline" size={30} color={c.muted} />
+            <Text style={styles.emptyTxt}>No one yet. Add up to 3 people you trust.</Text>
+          </View>
+        )}
+
+        {list.map(ct => {
+          const st = TRUSTED_CIRCLE_RECIPIENT ? inviteFor(ct)?.status : undefined;
+          return (
+            <View key={ct.id} style={styles.card}>
+              <View style={styles.cardTop}>
+                <View style={styles.avatar}><Text style={styles.avatarTxt}>{ct.name.charAt(0).toUpperCase()}</Text></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={styles.nameRow}>
+                    <Text style={styles.rowName} numberOfLines={1}>{ct.name}</Text>
+                    {st === 'accepted' && (
+                      <View testID={`circle-accepted-${ct.id}`} style={styles.acceptedBadge} accessibilityLabel={`${ct.name} accepted your invitation`}>
+                        <Ionicons name="checkmark-circle" size={13} color="#fff" />
+                        <Text style={styles.acceptedBadgeTxt}>Accepted</Text>
+                      </View>
+                    )}
+                    {st === 'pending' && (
+                      <View testID={`circle-waiting-${ct.id}`} style={styles.waitingBadge}>
+                        <Text style={styles.waitingBadgeTxt}>Invite sent</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.rowPhone} numberOfLines={1}>
+                    {ct.relationship ? `${ct.relationship} · ` : ''}{ct.phone}
+                  </Text>
+                  {TC_V2 && !!ct.email && <Text style={styles.rowPhone} numberOfLines={1}>{ct.email}</Text>}
+                </View>
+                <Pressable
+                  testID={`circle-call-${ct.id}`}
+                  onPress={async () => setStatus(await openPhone(ct.phone))}
+                  style={(s) => [styles.iconBtn, focusRingStyle(s)]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Call ${ct.name}`}
+                ><Ionicons name="call-outline" size={19} color={c.navy} /></Pressable>
+                <Pressable
+                  testID={`circle-remove-${ct.id}`}
+                  disabled={busy}
+                  onPress={() => remove(ct.id)}
+                  style={(s) => [styles.iconBtn, focusRingStyle(s)]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${ct.name} from trusted circle`}
+                ><Ionicons name="trash-outline" size={19} color={c.error} /></Pressable>
+              </View>
+              {TRUSTED_CIRCLE_RECIPIENT && renderInvite(ct)}
+              <Pressable
+                testID={`circle-toggle-notify-${ct.id}`}
+                disabled={busy}
+                onPress={() => toggleNotify(ct.id)}
+                style={(s) => [styles.silentRow, focusRingStyle(s)]}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: ct.notify !== false }}
+                accessibilityLabel={`Include ${ct.name} in Silent alert`}
+              >
+                <Text style={styles.silentTxt}>Include in Silent alert (SMS you send)</Text>
+                <Ionicons name={ct.notify === false ? 'toggle-outline' : 'toggle'} size={30} color={ct.notify === false ? c.muted : c.navy} />
+              </Pressable>
+            </View>
+          );
+        })}
+
+        {list.length >= 3 && <Text style={styles.full}>Up to 3 people for now. Remove someone to add another.</Text>}
         <Pressable
           testID="circle-prepare-alert"
-          style={(s) => [styles.addBtn, { marginTop: 20 }, focusRingStyle(s)]}
+          style={(s) => [styles.secondaryBtn, focusRingStyle(s)]}
           onPress={() => router.dismissTo('/women/silent-alert')}
           accessibilityRole="button"
           accessibilityLabel="Prepare silent alert"
-        ><Text style={styles.addBtnTxt}>Prepare silent alert</Text></Pressable>
+        >
+          <Ionicons name="chatbubble-ellipses-outline" size={17} color={c.navy} />
+          <Text style={styles.secondaryBtnTxt}>Prepare silent alert</Text>
+        </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -385,37 +466,55 @@ export default function TrustedCircle() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.background },
-  note: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 18, marginBottom: 18 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.lines, padding: 14, marginBottom: 12 },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
+  intro: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 19, marginBottom: 14 },
+  addPersonBtn: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.navy, borderRadius: 14, minHeight: 48, marginBottom: 16 },
+  addPersonTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 15 },
+  addPersonBtnOff: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+  sheetBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,20,40,0.45)' },
+  sheet: { backgroundColor: c.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 18, paddingTop: 8 },
+  sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.lines, marginBottom: 12 },
+  addHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  addTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.ink },
+  input: { backgroundColor: c.background, borderWidth: 1, borderColor: c.lines, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontFamily: theme.fonts.body, fontSize: 14, color: c.ink, marginBottom: 10 },
+  formError: { fontFamily: theme.fonts.body, fontSize: 12, color: c.error, marginBottom: 6 },
+  statusBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 12, padding: 12, marginBottom: 14 },
+  statusTxt: { flex: 1, fontFamily: theme.fonts.body, fontSize: 12.5, color: c.ink, lineHeight: 18 },
+  empty: { alignItems: 'center', gap: 8, paddingVertical: 28 },
+  emptyTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted },
+  card: { backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, marginBottom: 12, overflow: 'hidden' },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
   avatarTxt: { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.navy },
-  rowName: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
-  rowPhone: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
-  rowEmail: { fontFamily: theme.fonts.body, fontSize: 12, color: c.navy, marginTop: 1 },
-  rowNotify: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
-  iconBtn: { width: UI_REVISION_V1 ? 48 : 44, height: UI_REVISION_V1 ? 48 : 44, alignItems: 'center', justifyContent: 'center' },
-  addCard: { backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, marginTop: 6 },
-  addTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink, marginBottom: 12 },
-  input: { backgroundColor: c.background, borderWidth: 1, borderColor: c.lines, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontFamily: theme.fonts.body, fontSize: 14, color: c.ink, marginBottom: 12 },
-  addBtn: { backgroundColor: c.navy, borderRadius: 12, paddingVertical: 14, alignItems: 'center', minHeight: UI_REVISION_V1 ? 48 : undefined, justifyContent: 'center' },
-  addBtnTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 14 },
-  full: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, marginTop: 8 },
-  helperText: { fontFamily: theme.fonts.body, fontSize: 12, color: c.navy, lineHeight: 17, marginBottom: 12, paddingHorizontal: 2 },
-  inviteRow: { marginTop: -6, marginBottom: 10, paddingLeft: 56 },
-  // NF-UI-REV-07: this link was bare text with no padding — under 44px.
-  inviteLinkBtn: { minHeight: UI_REVISION_V1 ? 44 : undefined, justifyContent: 'center' },
-  inviteLinkTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.navy },
-  inviteSentTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted },
-  connectedTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: c.success, marginBottom: 6 },
-  revokeBtn: { alignSelf: 'flex-start', minHeight: UI_REVISION_V1 ? 44 : 36, paddingHorizontal: 12, justifyContent: 'center', backgroundColor: '#FFF0F0', borderRadius: 999 },
-  revokeBtnTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.error },
-  permPanel: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 14, padding: 14, marginTop: -6, marginBottom: 12 },
-  permPanelTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink, marginBottom: 10 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowName: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.ink, flexShrink: 1 },
+  rowPhone: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 1 },
+  acceptedBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: c.success, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  acceptedBadgeTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 11, color: '#fff' },
+  waitingBadge: { backgroundColor: c.navySoft, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  waitingBadgeTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 11, color: c.navy },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: c.lines },
+  cardFooterCol: { gap: 6, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6, borderTopWidth: 1, borderTopColor: c.lines },
+  footerLine: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  footerOk: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.success },
+  footerMuted: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, flexShrink: 1 },
+  linkBtn: { minHeight: 32, justifyContent: 'center' },
+  linkDanger: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.error },
+  linkMuted: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.muted },
+  linkNavy: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12.5, color: c.navy },
+  primaryBtn: { flexDirection: 'row', gap: 8, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: c.navy, paddingHorizontal: 14 },
+  primaryBtnTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff' },
+  ghostBtn: { minHeight: 44, paddingHorizontal: 18, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.lines, backgroundColor: c.background },
+  ghostBtnTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 14, color: c.muted },
+  secondaryBtn: { flexDirection: 'row', gap: 8, marginTop: 8, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: c.navy, backgroundColor: 'transparent' },
+  secondaryBtnTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.navy },
+  silentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, minHeight: 40, borderTopWidth: 1, borderTopColor: c.lines, backgroundColor: c.background },
+  silentTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
+  full: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, marginVertical: 8, textAlign: 'center' },
+  permPanel: { paddingVertical: 4 },
+  permPanelTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink, marginBottom: 6 },
   permToggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 },
-  permToggleLabel: { flex: 1, fontFamily: theme.fonts.body, fontSize: 12, color: c.ink, paddingRight: 12 },
-  permActionsRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  permCancelBtn: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.background, borderWidth: 1, borderColor: c.lines },
-  permCancelTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.muted },
-  permSendBtn: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: c.navy },
-  permSendTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: '#fff' },
+  permToggleLabel: { flex: 1, fontFamily: theme.fonts.body, fontSize: 12.5, color: c.ink, paddingRight: 12 },
+  permActionsRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
 });

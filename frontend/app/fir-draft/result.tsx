@@ -5,7 +5,7 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, Platform, Alert, Clipboard } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { Ionicons } from '@expo/vector-icons';

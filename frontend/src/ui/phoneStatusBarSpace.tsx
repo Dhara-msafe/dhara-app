@@ -13,6 +13,15 @@
  * included, so the Modal getter on the react-native module is wrapped to
  * hand its children the REAL insets again.
  *
+ * Android bottom (owner's report, 11 Dec 2026): Android 15+ draws apps
+ * edge to edge, so the phone's Home / Back / Recents buttons floated over the
+ * app as see-through "glass" and covered buttons, the menu bar and sheets.
+ * On Android the app now also stops above the phone's navigation buttons:
+ * the root is padded by the bottom inset over the same light strip (dark
+ * buttons, like the status bar), and screens are told the bottom inset is 0.
+ * Modals get the same treatment: their content stops above the buttons.
+ * iOS keeps drawing behind its thin home indicator, as iOS apps do.
+ *
  * Web is unchanged. Import this module before anything renders (it is
  * imported by app/_layout.tsx).
  */
@@ -23,13 +32,18 @@ import { theme } from '../theme';
 
 const RealInsetsContext = createContext<EdgeInsets | null>(null);
 
+/** Bottom space the root keeps clear for the phone's navigation buttons. */
+export function padBottom(insets: { bottom: number }, os: string = Platform.OS): number {
+  return os === 'android' ? insets.bottom : 0;
+}
+
 export function PhoneStatusBarSpace({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   if (Platform.OS === 'web') return <View style={{ flex: 1 }}>{children}</View>;
   return (
     <RealInsetsContext.Provider value={insets}>
-      <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: theme.colors.background }}>
-        <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>
+      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: padBottom(insets), backgroundColor: theme.colors.background }}>
+        <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0, bottom: insets.bottom - padBottom(insets) }}>
           {children}
         </SafeAreaInsetsContext.Provider>
       </View>
@@ -47,9 +61,13 @@ function installModalInsets(): void {
     const Inner = RN.Modal;
     const ModalWithRealInsets = (props: any) => {
       const real = useContext(RealInsetsContext);
-      const children = real
-        ? React.createElement(SafeAreaInsetsContext.Provider, { value: real }, props.children)
-        : props.children;
+      let children = props.children;
+      if (real) {
+        const pb = padBottom(real);
+        children = React.createElement(SafeAreaInsetsContext.Provider, { value: { ...real, bottom: real.bottom - pb } }, children);
+        // Android: keep sheets and buttons above the phone's Home / Back buttons.
+        if (pb > 0) children = React.createElement(View, { style: { flex: 1, paddingBottom: pb } }, children);
+      }
       return React.createElement(Inner, { ...props }, children);
     };
     ModalWithRealInsets.displayName = 'Modal';

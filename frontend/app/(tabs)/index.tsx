@@ -12,7 +12,7 @@ import { useSizeClass } from '@/src/ui/useSizeClass';
 import { VoiceSheet, driveVoiceLevel } from '@/src/chat/VoiceSheet';
 import { TypingDots } from '@/src/chat/TypingDots';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 // 26 Nov (Vivek): from Expo SDK 58, expo-router bundles its own React
 // Navigation; the separate @react-navigation/native package has no navigation
@@ -40,6 +40,7 @@ import { useUserProfile } from '@/src/userProfile';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
 import { startLiveDictation, type LiveDictation } from '@/src/voice/liveDictation';
+import { startNativeLiveDictation, type NativeLiveDictation } from '@/src/voice/nativeLiveDictation';
 import { getConfiguredSTT, whisperTranscribeFile, sttErrorToMessage, MAX_AUDIO_BYTES, AUDIO_TOO_LARGE_MESSAGE } from '@/src/voice/stt';
 import { claimMic, MIC_BUSY_MESSAGE, withMicLease, isMicHeldByEvidenceLocker, TTS_BLOCKED_BY_LOCKER_MESSAGE, type MicLease } from '@/src/voice/micArbiterGuard';
 import { classifyCapture, createPeakTracker, CAPTURE_SILENT_MESSAGE, CAPTURE_TOO_SHORT_MESSAGE } from '@/src/voice/core/captureCheck';
@@ -65,6 +66,7 @@ import {
   isIpcCitation, looksLikeDanger,
 } from '@/src/chat/messageUtils';
 import type { Citation, Msg } from '@/src/chat/types';
+import { STOPPED_ANSWER_TEXT } from '@/src/chat/types';
 import { styles } from '@/src/chat/chatStyles';
 // NF-UI-REV-03 (Group D, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring. No API/routing/state changes.
@@ -90,6 +92,9 @@ const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'tru
  * press-and-hold mic with the red recording bar; that code is untouched.
  */
 const VOICE_SHEET = process.env.EXPO_PUBLIC_VOICE_SHEET !== 'false';
+// 14 Dec 2026: phone app shows words while she speaks. Set to 'false' to go
+// back to record-then-upload.
+const NATIVE_LIVE_DICTATION = process.env.EXPO_PUBLIC_NATIVE_LIVE_DICTATION !== 'false';
 
 export default function ChatScreen() {
   const { token, user, language, autoSpeak, setAutoSpeak, ttsVolume, ttsVoiceMode, refreshUser, forceLogout } = useAuth();
@@ -235,6 +240,8 @@ export default function ChatScreen() {
   const [ttsLoadingId, setTtsLoadingId] = useState<string | null>(null);
   // AbortController to cancel an in-flight TTS fetch when the user taps stop
   const ttsAbortRef = useRef<AbortController | null>(null);
+  // The question being answered right now, so the Stop button can cancel it.
+  const chatAbortRef = useRef<{ controller: AbortController; assistantId: string } | null>(null);
   const holdTimerRef = useRef<any>(null);
   // Animated values for WhatsApp-style mic gesture
   const slideX = useRef(new Animated.Value(0)).current;
@@ -274,6 +281,8 @@ export default function ChatScreen() {
   const recorder = useAudioRecorder(ASK_RECORDING_OPTIONS);
   // Live dictation (web): words shown while the user speaks. See src/voice/liveDictation.ts.
   const liveDictRef = useRef<LiveDictation | null>(null);
+  // 14 Dec 2026: phone app live words (the phone's own recogniser).
+  const nativeLiveRef = useRef<NativeLiveDictation | null>(null);
   const [liveText, setLiveText] = useState('');
   // Silent-capture guard: samples the real mic level while recording (refs
   // only — no re-render) so stopRecording() can refuse to upload a recording
@@ -615,6 +624,9 @@ export default function ChatScreen() {
       ]);
       setInput('');
       setStreaming(true);
+      const chatAbort = new AbortController();
+      chatAbortRef.current = { controller: chatAbort, assistantId };
+      const stopped = () => chatAbort.signal.aborted;
 
       const isNative = Platform.OS !== 'web';
 
@@ -633,6 +645,7 @@ export default function ChatScreen() {
             language_native: language.native,
             mode: modeToSend,
           }),
+          signal: chatAbort.signal,
         });
 
       try {
@@ -647,6 +660,7 @@ export default function ChatScreen() {
         try {
           res = await doFetch();
         } catch (networkErr) {
+          if (stopped()) return;
           logClientError(token, 'chat_stream_fetch', networkErr, { retried: isNative });
           if (!isNative) throw networkErr;
           await new Promise((r) => setTimeout(r, 700));
@@ -848,6 +862,7 @@ export default function ChatScreen() {
               fullText = await res.text();
               if (!/"type":\s*"done"/.test(fullText)) throw new Error('incomplete_sse_body');
             } catch (readErr) {
+              if (stopped()) return;
               logClientError(token, 'chat_stream_native_read', readErr, { retried: true });
               await new Promise((r) => setTimeout(r, 700));
               const retryRes = await doFetch();
@@ -872,9 +887,12 @@ export default function ChatScreen() {
             }
           }
         } catch (readOrParseErr) {
+          if (stopped()) return;
           logClientError(token, 'chat_stream_native_read', readOrParseErr);
           hadError = true;
         }
+        // Stopped by the person: stopAnswer() already wrote the bubble.
+        if (stopped()) return;
 
         const displayText = finalText !== null ? finalText : stripStreamMarkdown(acc);
 
@@ -959,6 +977,7 @@ export default function ChatScreen() {
           await refreshUser();
         } catch {}
       } catch (outerErr) {
+        if (stopped()) return;
         // Never render raw errors, stream contents, or JSON to the user —
         // but capture the real exception so a repeat gives a real diagnosis.
         logClientError(token, 'chat_stream_outer', outerErr);
@@ -970,11 +989,33 @@ export default function ChatScreen() {
           )
         );
       } finally {
-        setStreaming(false);
+        if (chatAbortRef.current?.controller === chatAbort) chatAbortRef.current = null;
+        if (!stopped()) setStreaming(false);
       }
     },
     [streaming, token, sessionId, language, proMode, refreshUser, autoSpeak, forceLogout, user, guestQuota.limitReached, startTriggerRecording, router]
   );
+
+  // Leaving the Ask screen for good stops an answer still coming.
+  useEffect(() => () => { try { chatAbortRef.current?.controller.abort(); } catch {} }, []);
+
+  /** Stop button: cancel the answer being fetched, keep the question and
+   *  whatever text already arrived, and free the typing bar and mic at once. */
+  const stopAnswer = useCallback(() => {
+    const cur = chatAbortRef.current;
+    if (!cur) return;
+    chatAbortRef.current = null;
+    try { cur.controller.abort(); } catch {}
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === cur.assistantId
+          ? { ...m, content: (m.content || '').trim().length ? m.content : STOPPED_ANSWER_TEXT, stopped: true }
+          : m,
+      ),
+    );
+    setStreaming(false);
+    trackEvent('ask_ai_stopped');
+  }, []);
 
   /**
    * Cloud TTS via /api/voice/tts. Records audio bytes returned by the backend
@@ -1292,7 +1333,11 @@ export default function ChatScreen() {
           webRecorderRef.current?.stop();
           webStreamRef.current?.getTracks()?.forEach((t: any) => t.stop());
           webRecorderRef.current = null; webStreamRef.current = null; webChunksRef.current = [];
-        } else { recorder.stop(); }
+        } else {
+          try { nativeLiveRef.current?.abort(); } catch {}
+          nativeLiveRef.current = null; setLiveText('');
+          recorder.stop();
+        }
       } catch {}
       isMicHeldRef.current = false; lockedRef.current = false;
       setLocked(false); setRecording(false);
@@ -1363,6 +1408,30 @@ export default function ChatScreen() {
         try { liveDictRef.current?.abort(); } catch {}
         liveDictRef.current = startLiveDictation(language?.code, setLiveText);
       } else {
+        // --- Native, 14 Dec 2026: live words with the phone's own recogniser.
+        // Words appear while she speaks; Done needs no upload. If the phone
+        // has no recogniser (or it is not allowed), fall through to the
+        // recording below, exactly as before.
+        if (NATIVE_LIVE_DICTATION) {
+          const lease = claimMic('chat_mic', onPreempt);
+          if (!lease.ok) { notify('Microphone busy', MIC_BUSY_MESSAGE); return; }
+          setLiveText('');
+          const live = await startNativeLiveDictation(
+            language?.code,
+            setLiveText,
+            VOICE_SHEET ? (db) => driveVoiceLevel(voiceLevel, db) : undefined,
+          );
+          if (live) {
+            if (!isMicHeldRef.current && !lockedRef.current) { live.abort(); lease.release(); return; }
+            micLeaseRef.current = lease;
+            nativeLiveRef.current = live;
+            setSttProviderLabel('Live');
+            started = true;
+            setRecording(true);
+            return;
+          }
+          lease.release();
+        }
         // --- Native: expo-audio recorder ---
         // P0 fix: permissionPhaseRef now stays true for the ENTIRE critical
         // section (getConfiguredSTT -> permission check -> prepareToRecordAsync
@@ -1563,6 +1632,42 @@ export default function ChatScreen() {
     try {
       setRecording(false);
       setTranscribing(true);
+
+      // 14 Dec 2026: phone live words — the text is already there.
+      if (Platform.OS !== 'web' && nativeLiveRef.current) {
+        const live = nativeLiveRef.current;
+        nativeLiveRef.current = null;
+        const heard = (await live.stop()).trim();
+        const clip = live.audioUri();
+        setLiveText('');
+        releaseMicLease();
+        if (heard) {
+          setTranscribing(false);
+          setTranscriptMismatch(null);
+          setTranscriptPreview(heard);
+          enterConfirming(heard);
+          setShowTranscriptModal(true);
+          return;
+        }
+        // Heard nothing live: send the saved clip, if the phone kept one.
+        if (clip && token) {
+          lastAudioForRetryRef.current = { platform: 'native', uri: clip };
+          const result = await whisperTranscribeFile(API_BASE, token, clip, language?.code);
+          setTranscribing(false);
+          const heardText = (result.text || '').trim();
+          if (heardText) {
+            deleteRetryAudio();
+            setTranscriptMismatch(result.scriptMismatch ? { detected: result.detectedScript } : null);
+            setTranscriptPreview(heardText);
+            enterConfirming(heardText);
+            setShowTranscriptModal(true);
+            return;
+          }
+        }
+        setTranscribing(false);
+        notify('Did not catch that', 'Nothing was heard. Tap the mic and try again, a little closer to the phone.');
+        return;
+      }
 
       if (Platform.OS === 'web') {
         // --- Web: stop MediaRecorder, collect blob, upload ---
@@ -2101,6 +2206,12 @@ export default function ChatScreen() {
     // Increment conversation key FIRST so any in-flight SSE session-frame
     // from the old stream cannot overwrite the new session ID.
     convKeyRef.current += 1;
+    // New Chat also stops an answer that is still coming.
+    if (chatAbortRef.current) {
+      try { chatAbortRef.current.controller.abort(); } catch {}
+      chatAbortRef.current = null;
+      setStreaming(false);
+    }
     setMessages([]);
     // Pre-generate a UUID so this conversation owns its ID from the moment
     // "New Conversation" is pressed — no races with backend session frames.
@@ -2454,7 +2565,7 @@ export default function ChatScreen() {
                       </View>
                     )}
                   </View>
-                  {m.role === 'assistant' && m.content.length > 0 && (
+                  {m.role === 'assistant' && m.content.length > 0 && m.content !== STOPPED_ANSWER_TEXT && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       {/* Save for offline reading */}
                       <Pressable
@@ -2521,6 +2632,11 @@ export default function ChatScreen() {
                     ? splitVerdict(m.content).verdict
                     : m.content}
                 </Text>
+                )}
+                {m.role === 'assistant' && m.stopped && m.content !== STOPPED_ANSWER_TEXT && (
+                  <Text testID="answer-stopped-note" style={{ marginTop: 6, fontSize: 12, fontStyle: 'italic', color: theme.colors.onSurfaceSecondary }}>
+                    Stopped
+                  </Text>
                 )}
                 {(() => {
                   // Summary-first disclosure. Only legal answers (assistant reply
@@ -2989,7 +3105,18 @@ export default function ChatScreen() {
                 Pressable (see onWebMicPress) — press-and-hold has no
                 reliable equivalent with a mouse, and can trigger the
                 browser's own text-selection/context-menu on touch. */}
-            {(!recording && input.trim().length > 0) ? (
+            {streaming ? (
+              <Pressable
+                testID="stop-button"
+                onPress={stopAnswer}
+                style={(s) => [styles.stop, focusRingStyle(s)]}
+                accessibilityRole="button"
+                accessibilityLabel="Stop answer"
+                hitSlop={6}
+              >
+                <View style={styles.stopSquare} />
+              </Pressable>
+            ) : (!recording && input.trim().length > 0) ? (
               <Pressable
                 testID="send-button"
                 onPress={() => send(input)}

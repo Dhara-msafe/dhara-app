@@ -222,9 +222,17 @@ export async function whisperTranscribeFile(
     // so the recording never reached the server. An expo-file-system File
     // (has bytes(), name, type) is read straight from disk by expo/fetch.
     // name comes from the recording's real extension.
-    const { name } = audioFileDescriptorFromUri(uri);
+    const { name, type } = audioFileDescriptorFromUri(uri);
+    const file: any = await _nativeFilePart(uri);
+    // 11 Dec 2026 (APK: "This audio format isn't supported"): the File's own
+    // .type comes from Android's MIME table, which labels m4a recordings
+    // wrongly (e.g. audio/mpeg), and the server refused the mismatch. Send
+    // the file's bytes with our own name and type instead.
+    const part = file && typeof file.bytes === 'function'
+      ? { name, type, bytes: () => file.bytes() }
+      : file;
     // @ts-ignore — 3rd arg is the part's filename
-    form.append('audio', (await _nativeFilePart(uri)) as any, name);
+    form.append('audio', part, name);
   }
   if (languageHint) form.append('language', languageHint);
 

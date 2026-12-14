@@ -1,0 +1,156 @@
+/**
+ * 12 Dec 2026 — Head Out lock-screen prompts + "Ready to track" check.
+ * Run:
+ *  node --experimental-strip-types --import ./src/voice/core/__tests__/ts-resolve.mjs \
+ *    --test src/women/__tests__/headout_lockscreen_prompts.test.ts
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  evaluateFix, emptyAlertState, snoozeArrived, acknowledgeDeviation, thinRoute,
+  AWAY_HOLD_MS, DEVIATION_COOLDOWN_MS, SNOOZE_MS,
+} from '../journeyAlertRules';
+import { readinessItems, allReady } from '../locationReadiness';
+
+// Destination ~2.2 km north of the start (0.02 deg lat).
+const target = { destLat: 12.02, destLng: 77.0, radiusM: 200, route: [[12.0, 77.0], [12.02, 77.0]] as [number, number][] };
+const fix = (lat: number, lng = 77.0, accuracy: number | null = 15) => ({ lat, lng, accuracy });
+
+test('arrived: prompts once inside the zone with a precise fix', () => {
+  let st = emptyAlertState();
+  let r = evaluateFix(target, st, fix(12.01), 0);
+  assert.equal(r.prompt, null);
+  r = evaluateFix(target, r.state, fix(12.0195), 1000);
+  assert.equal(r.prompt, 'arrived');
+  // No repeat while still inside.
+  r = evaluateFix(target, r.state, fix(12.0199), 2000);
+  assert.equal(r.prompt, null);
+  // A rough fix inside the circle is not trusted.
+  st = emptyAlertState();
+  assert.equal(evaluateFix(target, st, fix(12.0199, 77.0, 500), 0).prompt, null);
+});
+
+test('arrived: "Not yet" asks again only after the snooze', () => {
+  let r = evaluateFix(target, emptyAlertState(), fix(12.0199), 0);
+  assert.equal(r.prompt, 'arrived');
+  let st = snoozeArrived(r.state, 1000);
+  r = evaluateFix(target, st, fix(12.0199), 1000 + SNOOZE_MS - 1);
+  assert.equal(r.prompt, null);
+  r = evaluateFix(target, r.state, fix(12.0199), 1000 + SNOOZE_MS + 1);
+  assert.equal(r.prompt, 'arrived');
+});
+
+test('different way: A to B, halfway, then back past A to C', () => {
+  let st = emptyAlertState();
+  let t = 0;
+  // Walk halfway towards B.
+  for (const lat of [12.0, 12.004, 12.008, 12.01]) {
+    const r = evaluateFix(target, st, fix(lat), t); st = r.state; t += 30_000;
+    assert.equal(r.prompt, null);
+  }
+  // Turn back: 12.007 is only ~330 m further than her closest point.
+  let r = evaluateFix(target, st, fix(12.007), t); st = r.state;
+  assert.equal(r.prompt, null, 'not before it has lasted a minute');
+  t += AWAY_HOLD_MS;
+  r = evaluateFix(target, st, fix(12.005), t); st = r.state;
+  assert.equal(r.prompt, 'deviated');
+  // Cooldown: no second prompt straight away.
+  r = evaluateFix(target, st, fix(12.0), t + 60_000); st = r.state;
+  assert.equal(r.prompt, null);
+  r = evaluateFix(target, st, fix(11.995), t + DEVIATION_COOLDOWN_MS + 1);
+  assert.equal(r.prompt, 'deviated');
+});
+
+test('different way: off the shown road, and "I\'m safe" quiets it', () => {
+  let st = emptyAlertState();
+  // ~330 m east of the route line, same distance band to B.
+  let r = evaluateFix(target, st, fix(12.005, 77.003), 0); st = r.state;
+  r = evaluateFix(target, st, fix(12.006, 77.003), AWAY_HOLD_MS); st = r.state;
+  assert.equal(r.prompt, 'deviated');
+  st = acknowledgeDeviation(st, AWAY_HOLD_MS);
+  r = evaluateFix(target, st, fix(12.006, 77.003), AWAY_HOLD_MS + DEVIATION_COOLDOWN_MS - 1000);
+  assert.equal(r.prompt, null);
+});
+
+test('GPS jumps and rough fixes never prompt', () => {
+  let st = emptyAlertState();
+  let r = evaluateFix(target, st, fix(12.01), 0); st = r.state;
+  // One wild reading far away, then back.
+  r = evaluateFix(target, st, fix(12.0, 77.01), 10_000); st = r.state;
+  r = evaluateFix(target, st, fix(12.0101), 20_000); st = r.state;
+  r = evaluateFix(target, st, fix(12.0102), 20_000 + AWAY_HOLD_MS); st = r.state;
+  assert.equal(r.prompt, null);
+  // Poor accuracy is ignored for direction.
+  r = evaluateFix(target, emptyAlertState(), fix(11.99, 77.0, 300), 0);
+  assert.equal(r.prompt, null);
+  assert.equal(r.state.minDistM, null);
+});
+
+test('thinRoute keeps both ends and caps the size', () => {
+  const big = Array.from({ length: 1000 }, (_, i) => [12 + i / 1e4, 77] as [number, number]);
+  const t = thinRoute(big, 300)!;
+  assert.ok(t.length <= 301);
+  assert.deepEqual(t[0], big[0]);
+  assert.deepEqual(t[t.length - 1], big[999]);
+  assert.equal(thinRoute(null), null);
+});
+
+test('readiness: "Only this time" shows the all-the-time fix, not blocking', () => {
+  const items = readinessItems({ servicesOn: true, foreground: 'granted', precise: true, background: 'denied', notifications: 'granted', wantsBackground: true });
+  const always = items.find((i) => i.key === 'always')!;
+  assert.equal(always.ok, false);
+  assert.equal(always.required, false);
+  assert.equal(allReady(items), false);
+});
+
+test('readiness: location off / blocked / approximate', () => {
+  const off = readinessItems({ servicesOn: false, foreground: 'granted', precise: true, background: 'granted', notifications: 'granted', wantsBackground: true });
+  assert.equal(off.find((i) => i.key === 'location_on')!.ok, false);
+  assert.equal(off.find((i) => i.key === 'location_on')!.required, true);
+  const blocked = readinessItems({ servicesOn: true, foreground: 'blocked', precise: null, background: 'denied', notifications: 'denied', wantsBackground: true });
+  assert.equal(blocked.find((i) => i.key === 'location_allowed')!.fixLabel, 'Settings');
+  const approx = readinessItems({ servicesOn: true, foreground: 'granted', precise: false, background: 'granted', notifications: 'granted', wantsBackground: true });
+  assert.equal(approx.find((i) => i.key === 'precise')!.ok, false);
+  const good = readinessItems({ servicesOn: true, foreground: 'granted', precise: true, background: 'granted', notifications: 'granted', wantsBackground: true });
+  assert.equal(allReady(good), true);
+  // iOS / no background tracking: no all-the-time row.
+  const ios = readinessItems({ servicesOn: true, foreground: 'granted', precise: null, background: 'denied', notifications: 'granted', wantsBackground: false });
+  assert.equal(ios.some((i) => i.key === 'always'), false);
+});
+
+test('wiring: lock-screen text names no place; help opens the app; arrived sends reason', () => {
+  const alerts = readFileSync('src/women/headOutJourneyAlerts.ts', 'utf8');
+  assert.match(alerts, /identifier: ACT_HELP, buttonTitle: 'I need help', options: \{ opensAppToForeground: true \}/);
+  assert.match(alerts, /identifier: ACT_ARRIVED, buttonTitle: "I've arrived safely", options: \{ opensAppToForeground: false \}/);
+  assert.match(alerts, /JSON\.stringify\(\{ reason: 'arrived' \}\)/);
+  assert.doesNotMatch(alerts, /destination\}|\$\{target\.|destinationLabel/);
+  const bg = readFileSync('src/women/headOutBgTracking.ts', 'utf8');
+  assert.match(bg, /await onJourneyFix\(ctx\.journeyToken/);
+  assert.match(bg, /clearJourneyAlertTarget\(\)/);
+  const screen = readFileSync('app/women/head-out/index.tsx', 'utf8');
+  assert.match(screen, /onPress=\{\(\) => \{ void endSession\('arrived'\); \}\}/);
+  assert.match(screen, /reason: closeReasonRef\.current \?\? 'safe'/);
+  const push = readFileSync('src/push.ts', 'utf8');
+  assert.match(push, /dharaJourney \|\| \(originalData as any\)\.__redacted\) return;/);
+});
+
+test('destination: map pin turns Next on, map waits for location, save-a-place offer', () => {
+  const src = readFileSync('app/women/head-out/destination.tsx', 'utf8');
+  // A pin with no typed name gets "Pinned location", then the area name.
+  assert.match(src, /const PIN_LABEL = 'Pinned location';/);
+  assert.match(src, /return \{ \.\.\.v, label: PIN_LABEL, savedPlaceId: undefined, latitude: lat, longitude: lng \};/);
+  assert.match(src, /areaNameFor\(base, authToken \?\? null, lat, lng\)/);
+  assert.match(src, /const canContinue = value\.label\.trim\(\)\.length > 0;/);
+  // No Delhi first: the map waits for her first fix.
+  assert.match(src, /waitingForLocation=\{!live\.point && !locationTimedOut/);
+  const nat = readFileSync('src/women/DestinationMapPicker.tsx', 'utf8');
+  assert.match(nat, /const showLoader = waitingForLocation && !hasPin && !userLocation;/);
+  assert.match(nat, /Finding your location…/);
+  const live = readFileSync('src/women/useLivePosition.ts', 'utf8');
+  assert.match(live, /getLastKnownPositionAsync\(/);
+  // Save this place: Home / Work / nickname, saved through the existing API.
+  assert.match(src, /testID=\{`headout-save-as-\$\{o\.key\}`\}/);
+  assert.match(src, /testID="headout-save-as-nickname"/);
+  assert.match(src, /\$\{base\}\/api\/safety\/places`, \{\s*method: 'POST'/);
+});

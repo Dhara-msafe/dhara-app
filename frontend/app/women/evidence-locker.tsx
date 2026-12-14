@@ -24,6 +24,7 @@ import {
   pendingTempFileExists,
 } from '@/src/women/evidenceStore';
 import { hasPin, setPin, verifyPin, getLockoutRemainingMs, changePin } from '@/src/women/evidenceLock';
+import { shouldRelockOnReturn } from '@/src/women/evidenceRelock';
 import { getManifestEntry, markManifestDeleted, clearBackupInfo, type ManifestEntry, type GpsPoint } from '@/src/women/evidenceManifest';
 import { anchorItem, backupItem, deleteBackupCloud } from '@/src/women/evidenceBackup';
 import { fetchFlags } from '@/src/women/api';
@@ -356,6 +357,8 @@ export default function EvidenceLocker() {
   // handleCertificate, and also by the AppState 'active' branch as a bounded
   // fallback for the iOS stuck-sheet edge case.
   const systemOverlayRef = useRef(false);
+  // When DHARA left the foreground (not counting camera / system sheets).
+  const backgroundAtRef = useRef<number | null>(null);
   const [segmentCount, setSegmentCount] = useState(0);
   const [recoverable, setRecoverable] = useState<EvidenceSession[]>([]);
   // S5 — Evidence Actions: per-item notes (stored locally, keyed by item.id)
@@ -509,6 +512,9 @@ export default function EvidenceLocker() {
       }).catch(() => {});
     }
     return () => {
+      // 14 Dec 2026 (Callistus): coming out of the Evidence Locker (back, a
+      // tab, or another screen) locks it; the PIN is asked on the next visit.
+      setUnlocked(false);
       alive = false; exitPreserving(); releaseRecordings(owned.current);
       Object.entries(photoUrisRef.current).forEach(([id, uri]) => {
         const row = owned.current.find(r => r.id === id);
@@ -533,10 +539,20 @@ export default function EvidenceLocker() {
         // Camera picker, share sheet, and permission dialogs all fire AppState
         // 'background'/'inactive'; skipping setUnlocked during those transitions
         // prevents spurious re-locks mid-capture or mid-share.
-        if (!systemOverlayRef.current) {
-          setUnlocked(false);
+        // 14 Dec 2026 (Callistus): the PIN is asked ONCE when you open the
+        // locker. Taking a photo or video, sharing, or a permission pop-up must
+        // not ask again. We only note when the app went away; the locker
+        // re-locks on return only if DHARA was really left for a while
+        // (RELOCK_AFTER_MS), not for the camera or a system sheet.
+        if (!systemOverlayRef.current && backgroundAtRef.current === null) {
+          backgroundAtRef.current = Date.now();
         }
       } else {
+        const away = backgroundAtRef.current;
+        backgroundAtRef.current = null;
+        if (shouldRelockOnReturn(away, Date.now(), systemOverlayRef.current)) {
+          setUnlocked(false);
+        }
         // Foreground return — bounded fallback for the iOS stuck-sheet edge case:
         // if shareAsync opened a full-screen share target and the promise never
         // formally resolved before the user came back, clear the flag here so it

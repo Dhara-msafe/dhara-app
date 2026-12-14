@@ -35,7 +35,7 @@ import { isValidCoord, isValidRadius, haversineMeters } from '@/src/utils/mapVal
 import { UI_V22_JOURNEY } from '@/src/uiV22Flags';
 import {
   MARKER_ANIM_MS, PULSE_TICK_MS,
-  splitRouteAtClosest, shouldRecenter, isInsideArrivalZone, pulseScale,
+  splitRouteAtClosest, shouldRecenter, isInsideArrivalZone, pulseScale, routeAhead,
 } from '@/src/women/journeyMapV3';
 
 const c = theme.colors;
@@ -74,6 +74,10 @@ function LegacyActiveJourneyMap({
     );
   }, [hasCurrent, currentLat, currentLng, destLat, destLng]);
 
+  // 12 Dec 2026: only the road still ahead is drawn, starting at her dot;
+  // the part she has already walked disappears as she moves.
+  const ahead = routeAhead(routePolyline, hasCurrent ? currentLat : null, hasCurrent ? currentLng : null);
+
   const initialRegion: Region = {
     latitude: hasCurrent ? currentLat! : destLat,
     longitude: hasCurrent ? currentLng! : destLng,
@@ -101,10 +105,10 @@ function LegacyActiveJourneyMap({
         accessible
         accessibilityLabel="Live journey map showing your position, destination, and route"
       >
-        {!!routePolyline && routePolyline.length >= 2 && (
+        {ahead.length >= 2 && (
           <Polyline
             testID="active-journey-map-route"
-            coordinates={routePolyline.map(([lat, lng]) => ({ latitude: lat, longitude: lng }))}
+            coordinates={ahead.map(([lat, lng]) => ({ latitude: lat, longitude: lng }))}
             strokeColor={c.navy}
             strokeWidth={4}
           />
