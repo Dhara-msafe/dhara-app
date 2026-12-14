@@ -21,3 +21,8 @@ test('stopping does not retry or overwrite with an error', () => {
   assert.ok(retries.length >= 4, 'stopped() checked before retries and error bubbles');
   assert.match(types, /STOPPED_ANSWER_TEXT = 'You stopped this answer\. Ask again any time\.'/);
 });
+
+test('New Chat stops an answer still coming', () => {
+  const i = src.indexOf('const startNewChat = useCallback');
+  assert.ok(src.slice(i, i + 600).includes('chatAbortRef.current.controller.abort()'));
+});

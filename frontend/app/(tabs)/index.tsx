@@ -996,6 +996,9 @@ export default function ChatScreen() {
     [streaming, token, sessionId, language, proMode, refreshUser, autoSpeak, forceLogout, user, guestQuota.limitReached, startTriggerRecording, router]
   );
 
+  // Leaving the Ask screen for good stops an answer still coming.
+  useEffect(() => () => { try { chatAbortRef.current?.controller.abort(); } catch {} }, []);
+
   /** Stop button: cancel the answer being fetched, keep the question and
    *  whatever text already arrived, and free the typing bar and mic at once. */
   const stopAnswer = useCallback(() => {
@@ -2203,6 +2206,12 @@ export default function ChatScreen() {
     // Increment conversation key FIRST so any in-flight SSE session-frame
     // from the old stream cannot overwrite the new session ID.
     convKeyRef.current += 1;
+    // New Chat also stops an answer that is still coming.
+    if (chatAbortRef.current) {
+      try { chatAbortRef.current.controller.abort(); } catch {}
+      chatAbortRef.current = null;
+      setStreaming(false);
+    }
     setMessages([]);
     // Pre-generate a UUID so this conversation owns its ID from the moment
     // "New Conversation" is pressed — no races with backend session frames.
