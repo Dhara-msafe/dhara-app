@@ -38,6 +38,7 @@ import MapView, { Circle, Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import type { Region } from 'react-native-maps';
 import { theme } from '@/src/theme';
 import { isValidCoord, isValidRadius } from '@/src/utils/mapValidation';
+import { LocateMeButton } from '@/src/women/LocateMeButton';
 
 const c = theme.colors;
 
@@ -71,6 +72,11 @@ export interface Props {
   /** Bump to recentre the map on the live position. */
   followUserKey?: number;
   /**
+   * 14 Dec 2026: shows the round "my location" button on the map. Called on
+   * tap (the parent asks for the position if it doesn't have it yet).
+   */
+  onLocateMe?: () => void;
+  /**
    * A36: true while a finger is on the map, false when it lifts.
    *
    * This map lives inside a scrolling page. Without this, the page takes the
@@ -101,6 +107,7 @@ export function DestinationMapPicker({
   recenterKey,
   userLocation,
   followUserKey,
+  onLocateMe,
   onInteractionChange,
   testID,
   mapHeight = 220,
@@ -205,6 +212,7 @@ export function DestinationMapPicker({
       onTouchEnd={touch(false)}
       onTouchCancel={touch(false)}
     >
+      <View style={{ position: 'relative' }}>
       {showLoader ? (
         <View style={[styles.loader, { height: mapHeight }]} testID="destination-map-picker-locating">
           <ActivityIndicator size="small" color={c.navy} />
@@ -258,6 +266,22 @@ export function DestinationMapPicker({
         )}
       </MapView>
       )}
+      {!showLoader && onLocateMe && (
+        <LocateMeButton
+          hasFix={!!userLocation}
+          onPress={() => {
+            if (userLocation) {
+              mapRef.current?.animateToRegion(
+                { latitude: userLocation.latitude, longitude: userLocation.longitude, latitudeDelta: DELTA, longitudeDelta: DELTA },
+                350,
+              );
+            }
+            onLocateMe();
+          }}
+        />
+      )}
+
+      </View>
 
       <Text style={styles.hint} testID="destination-map-picker-hint">
         {hasPin
