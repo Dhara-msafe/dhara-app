@@ -221,7 +221,7 @@ async def edit_profile(body: EditProfileIn, user: dict = Depends(current_user)):
         if age < 18:
             raise HTTPException(
                 400,
-                "You must be 18 or older to use Dhara. "
+                "An account needs you to be 18 or older. "
                 "Helplines and Know Your Rights are available without an account.",
             )
         updates["dob"] = body.dob

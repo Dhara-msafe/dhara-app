@@ -12,8 +12,8 @@ from fastapi import HTTPException
 GENDER_VALUES = frozenset({"female", "male", "other", "prefer_not_to_say"})
 
 UNDER_18_MSG = (
-    "You must be 18 or older to use Dhara. "
-    "Helplines and Know Your Rights are available without an account."
+    "This date of birth shows you're under 18, so an account can't be created yet. "
+    "You can still use DHARA without one: SOS, helplines and Know Your Rights."
 )
 
 
