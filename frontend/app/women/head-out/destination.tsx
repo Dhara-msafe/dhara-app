@@ -317,6 +317,11 @@ export default function ChooseDestination() {
   // only bump mapRecenterKey if the user has NOT yet typed a label or placed
   // a pin; once fired we never fire again so user edits are respected.
   const liveAutoRecenteredRef = useRef(false);
+  // 14 Dec 2026 (Callistus): "Use my current location" and the round map
+  // button must take her to where she is, even after she picked another spot.
+  const [followUserKey, setFollowUserKey] = useState(0);
+  const pendingUseLiveRef = useRef(false);   // button: put the pin on her position
+  const pendingFollowRef = useRef(false);    // map button: just show her position
   // True while the pin's coordinates are ONLY the current-location default
   // placed by the effect below — nobody chose them. A deliberate act (pin
   // drag/drop, picking a place, 'Add a custom destination') clears it. A
@@ -388,6 +393,26 @@ export default function ChooseDestination() {
     setValue(v => ({ ...v, latitude: live.point!.latitude, longitude: live.point!.longitude }));
     setMapRecenterKey(k => k + 1);
   }, [live.point, value.label, value.latitude]);
+
+  const pinAtLivePosition = useCallback((pt: { latitude: number; longitude: number }) => {
+    autoDefaultCoordsRef.current = true;
+    coordsFromSelectionRef.current = false;
+    setCoordsAreDefaultUi(true);
+    setValue(v => ({ ...v, latitude: pt.latitude, longitude: pt.longitude }));
+    setMapRecenterKey(k => k + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!live.point) return;
+    if (pendingUseLiveRef.current) { pendingUseLiveRef.current = false; pinAtLivePosition(live.point); }
+    if (pendingFollowRef.current) { pendingFollowRef.current = false; setFollowUserKey(k => k + 1); }
+  }, [live.point, pinAtLivePosition]);
+
+  const locateMe = useCallback(() => {
+    if (live.point) { setFollowUserKey(k => k + 1); return; }
+    pendingFollowRef.current = true;
+    void live.request();
+  }, [live]);
 
   const filteredSaved = useMemo(
     () => savedPlaces.filter(p => matches(p.label, value.label)),
@@ -856,6 +881,10 @@ export default function ChooseDestination() {
             setLocationTimedOut(false);
             if (locationTimeoutRef.current) clearTimeout(locationTimeoutRef.current);
             locationTimeoutRef.current = setTimeout(() => setLocationTimedOut(true), 10_000);
+            // 14 Dec 2026: with a fix already, move the pin and the map there
+            // now (before, the tap did nothing once location was allowed).
+            if (live.point) pinAtLivePosition(live.point);
+            else pendingUseLiveRef.current = true;
             void live.request();
           }}
           accessibilityRole="button"
@@ -921,6 +950,8 @@ export default function ChooseDestination() {
           onPositionChange={movePin}
           recenterKey={mapRecenterKey}
           userLocation={live.point}
+          followUserKey={followUserKey}
+          onLocateMe={locateMe}
           waitingForLocation={!live.point && !locationTimedOut && (live.status === 'idle' || live.status === 'asking')}
         />
       </ScrollView>
