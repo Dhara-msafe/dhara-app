@@ -512,6 +512,9 @@ export default function EvidenceLocker() {
       }).catch(() => {});
     }
     return () => {
+      // 14 Dec 2026 (Callistus): coming out of the Evidence Locker (back, a
+      // tab, or another screen) locks it; the PIN is asked on the next visit.
+      setUnlocked(false);
       alive = false; exitPreserving(); releaseRecordings(owned.current);
       Object.entries(photoUrisRef.current).forEach(([id, uri]) => {
         const row = owned.current.find(r => r.id === id);
