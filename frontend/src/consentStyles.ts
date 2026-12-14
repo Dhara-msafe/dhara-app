@@ -1,12 +1,13 @@
 import { StyleSheet } from 'react-native';
 import { theme } from './theme';
+import { createScaledStyles } from './fontScaling';
 // NF-UI-REV-12 (Group J, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag. No consent-logic changes.
 import { UI_REVISION_V1 } from './designRevision';
 import { v22SectionLabel } from './v22SectionLabel';
 
 const colors = theme.colors;
-export const consentStyles = StyleSheet.create({
+const baseConsentStyles = {
   // ── Layout ─────────────────────────────────────────────────────────────────
   safe: { flex: 1, backgroundColor: colors.cream },
   scroll: { flex: 1, minHeight: 0 },
@@ -175,4 +176,12 @@ export const consentStyles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   helpButtons: { gap: 8, marginTop: 12 },
   helpButton: { minHeight: 44, justifyContent: 'center' },
-});
+};
+
+/** Consent styles with text scaled by the phone's font size (use with useFontScale()). */
+export function getConsentStyles(fontScale: number) {
+  return StyleSheet.create(createScaledStyles(baseConsentStyles, fontScale) as any);
+}
+
+/** Unscaled consent styles (existing screens). */
+export const consentStyles = StyleSheet.create(baseConsentStyles as any);
