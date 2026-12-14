@@ -141,8 +141,25 @@ function ConsentGuard() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const segments = useSegments();
+  // 14 Dec 2026 (Callistus): Sign out on Me opened the privacy notice instead
+  // of Sign in. Signing out clears the user while the old screen is still
+  // showing; this guard then saw "nobody signed in, no consent on this phone"
+  // and sent the app to /consent before Me could go to /login. A sign-out is
+  // not a new person: go straight to Sign in.
+  const prevUserId = useRef<string | undefined>(undefined);
+  const justSignedOut = useRef(false);
+  if (prevUserId.current && !user?.id && !loading) justSignedOut.current = true;
+  if (user?.id) justSignedOut.current = false;
+  prevUserId.current = user?.id;
 
   useEffect(() => {
+    if (justSignedOut.current && !user) {
+      // Once Sign in is showing, the normal rules apply again (e.g. "Create an
+      // account" from there still asks for the notice first).
+      if (segments[0] === 'login') justSignedOut.current = false;
+      else router.replace('/login');
+      return;
+    }
     // 'guardian' handles its own auth state (shows sign-in prompt if unauthenticated)
     // so it must not be redirected to /consent, especially for deep-linked recipients.
     // 'pay-upi' and 'admin-upi-review' are standalone pages reached only by a
