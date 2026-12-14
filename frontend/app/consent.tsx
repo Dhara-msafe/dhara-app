@@ -274,6 +274,10 @@ export default function ConsentScreen() {
                 <Pressable testID="consent-emergency-help" accessibilityRole="button" onPress={() => setHelp('emergency')} style={(s) => [styles.helpButton, focusRingStyle(s)]}><Text style={styles.linkText}>{copy.emergency}</Text></Pressable>
                 <Pressable testID="consent-public-rights" accessibilityRole="button" onPress={() => setHelp('rights')} style={(s) => [styles.helpButton, focusRingStyle(s)]}><Text style={styles.linkText}>{copy.rights}</Text></Pressable>
               </View>
+              {/* 14 Dec 2026 (Callistus): a page for under-18s to check out. */}
+              <Pressable testID="consent-under18-page" accessibilityRole="link" onPress={() => router.push('/under-18' as any)} style={(s) => [styles.helpButton, focusRingStyle(s)]}>
+                <Text style={styles.linkText}>See everything you can use under 18 →</Text>
+              </Pressable>
             </View>}
 
             <View style={styles.divider} />

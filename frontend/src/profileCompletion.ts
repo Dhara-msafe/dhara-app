@@ -48,16 +48,43 @@ export function formatDobInput(raw: string): string {
   return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
 }
 
-/** "25/08/1996" -> "1996-08-25", or null when it is not a real date. */
+/**
+ * "25/08/1996" -> "1996-08-25", or null when it is not a real date.
+ * 14 Dec 2026: reads the DIGITS only, so a stray or missing slash (phone
+ * keyboards can put the cursor on the wrong side of an auto-added "/") or
+ * "25-08-1996" / "25.08.1996" still work.
+ */
 export function dobToIso(typed: string): string | null {
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((typed || '').trim());
-  if (!m) return null;
-  const [, dd, mm, yyyy] = m;
+  const digits = (typed || '').replace(/\D/g, '');
+  if (digits.length !== 8) return null;
+  const dd = digits.slice(0, 2), mm = digits.slice(2, 4), yyyy = digits.slice(4);
   const day = Number(dd), month = Number(mm), year = Number(yyyy);
   const dt = new Date(Date.UTC(year, month - 1, day));
   if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) return null;
   if (year < 1900) return null;
   return `${yyyy}-${mm}-${dd}`;
+}
+
+// 14 Dec 2026 (Callistus): DHARA has under-18 users too (the age step has an
+// under-18 path), so don't say DHARA is "only for 18+". Point them to it.
+export const UNDER_18_DOB_MSG =
+  "The date you entered shows you're under 18. Please check the date and correct it. "
+  + "If you are under 18, tap \"I'm under 18\" below.";
+
+/**
+ * 14 Dec 2026 (Callistus): say exactly what is wrong with the date of birth,
+ * instead of always "enter it as DD/MM/YYYY". null = the date is fine.
+ */
+export function dobProblem(typed: string, today: Date = new Date()): string | null {
+  const digits = (typed || '').replace(/\D/g, '');
+  if (!digits) return 'Please enter your date of birth.';
+  if (digits.length < 8) return 'Please enter your full date of birth, for example 25/08/1996.';
+  const iso = dobToIso(typed);
+  if (!iso) return "That date doesn't exist. Please check the day and month.";
+  const [y, m, d] = iso.split('-').map(Number);
+  if (new Date(y, m - 1, d) > today) return "Date of birth can't be in the future.";
+  if (ageOn(iso, today) < 18) return UNDER_18_DOB_MSG;
+  return null;
 }
 
 export function ageOn(iso: string, today: Date = new Date()): number {
@@ -71,5 +98,5 @@ export function ageOn(iso: string, today: Date = new Date()): number {
 export const PROFILE_GUARD_SKIP = new Set([
   'complete-profile', 'consent', 'language', 'how-it-helps', 'login', 'signup', 'verify-email',
   'forgot-password', 'emergency', 'guardian', 'pay-upi', 'admin-upi-review', 'admin-issues',
-  'ui-kit', 'state', 'permissions-setup', 'delete-account', 'invite',
+  'ui-kit', 'state', 'permissions-setup', 'delete-account', 'invite', 'under-18',
 ]);
