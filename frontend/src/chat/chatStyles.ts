@@ -648,6 +648,16 @@ export const styles = StyleSheet.create({
       elevation: 6,
     } : {}),
   },
+  // Stop button while an answer is loading: navy circle, white square.
+  stop: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: theme.colors.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stopSquare: { width: 14, height: 14, borderRadius: 3, backgroundColor: '#FFFFFF' },
   send: {
     width: 44,
     height: 44,
