@@ -10,11 +10,11 @@ import { SosPill112 } from '@/src/ui/kit';
 import { passwordMeetsRule, PASSWORD_RULE_MSG } from '@/src/passwordRule';
 import { PasswordLabelWithRules } from '@/src/components/PasswordLabelWithRules';
 import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
-import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, dobProblem } from '@/src/profileCompletion';
+import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, dobProblem, UNDER_18_DOB_MSG } from '@/src/profileCompletion';
 
 export default function Signup() {
   useLightStatusBar(); // redesign v3: white status-bar icons over the dark header
-  const { register } = useAuth();
+  const { register, continueAsGuest } = useAuth();
   const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -122,6 +122,22 @@ export default function Signup() {
             />
             {/* 14 Dec 2026: say what is wrong as soon as the full date is typed. */}
             {liveDobMsg && <Text testID="signup-dob-hint" style={styles.dobHint}>{liveDobMsg}</Text>}
+            {/* 14 Dec 2026 (Callistus): someone who picked "18 or older" but is
+                under 18 gets a way forward right here. No under-18 account with a
+                guardian exists yet, so this opens DHARA without an account
+                (SOS, helplines, Know Your Rights). */}
+            {liveDobMsg === UNDER_18_DOB_MSG && (
+              <Pressable
+                testID="signup-under18-button"
+                onPress={async () => { try { await continueAsGuest(); router.replace('/(tabs)/home' as any); } catch { /* stay */ } }}
+                style={styles.under18Btn}
+                accessibilityRole="button"
+                accessibilityLabel="I'm under 18. Use DHARA without an account"
+              >
+                <Text style={styles.under18BtnText}>I'm under 18</Text>
+                <Text style={styles.under18BtnSub}>Use DHARA without an account: SOS, helplines and Know Your Rights</Text>
+              </Pressable>
+            )}
 
             <Text style={styles.label}>Gender</Text>
             <View style={styles.chips}>
@@ -226,6 +242,9 @@ const styles = StyleSheet.create({
   heading: { fontFamily: theme.fonts.display, fontSize: 18, color: theme.colors.onSurface, fontWeight: '700' },
   sub: { color: theme.colors.onSurfaceSecondary, marginTop: 2, fontSize: 12 },
   label: { color: theme.colors.onSurfaceSecondary, marginTop: theme.spacing.md, marginBottom: 6, fontSize: 12, fontFamily: 'InterSemiBold'},
+  under18Btn: { marginTop: 10, borderWidth: 1, borderColor: theme.colors.primary, borderRadius: theme.radius.md, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center' },
+  under18BtnText: { color: theme.colors.primary, fontSize: 14, fontFamily: 'InterSemiBold' },
+  under18BtnSub: { color: theme.colors.onSurfaceSecondary, fontSize: 11.5, marginTop: 2, textAlign: 'center', fontFamily: 'Inter' },
   dobHint: { color: theme.colors.error, fontSize: 12, lineHeight: 17, marginTop: 6, fontFamily: 'Inter' },
   input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface, backgroundColor: theme.colors.paper },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
