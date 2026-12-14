@@ -17,3 +17,10 @@ test('locker no longer locks the moment the app goes to background', () => {
   const src = readFileSync(new URL('../../app/women/evidence-locker.tsx', import.meta.url), 'utf8');
   assert.match(src, /shouldRelockOnReturn\(away, Date\.now\(\), systemOverlayRef\.current\)/);
 });
+
+test('coming out of the locker locks it', () => {
+  const src = readFileSync(new URL('../../app/women/evidence-locker.tsx', import.meta.url), 'utf8');
+  const i = src.indexOf('coming out of the Evidence Locker');
+  assert.ok(i > 0);
+  assert.ok(src.slice(i, i + 300).includes('setUnlocked(false);'));
+});
