@@ -112,5 +112,5 @@ test('flag defaults OFF and the native config is in place for a rebuild', () => 
   }
   const loc = app.expo.plugins.find((x: any) => Array.isArray(x) && x[0] === 'expo-location')[1];
   assert.equal(loc.isAndroidBackgroundLocationEnabled, true);
-  assert.equal(loc.isIosBackgroundLocationEnabled, false, 'iOS stays off — separate ticket');
+  assert.equal(loc.isIosBackgroundLocationEnabled, true, 'iOS on since 15 Dec (build/ios)');
 });

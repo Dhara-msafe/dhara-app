@@ -80,7 +80,8 @@ export function buildLocationBody(loc: { coords: { latitude: number; longitude: 
   };
 }
 
-const bgSupported = () => HEADOUT_BG_TRACKING && Platform.OS === 'android';
+// 15 Dec 2026: iPhone too (build/ios turns on iOS background location).
+const bgSupported = () => HEADOUT_BG_TRACKING && (Platform.OS === 'android' || Platform.OS === 'ios');
 
 async function readCtx(): Promise<BgTrackingCtx | null> {
   try {
