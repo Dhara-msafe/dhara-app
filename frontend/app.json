@@ -21,7 +21,8 @@
         "NSMicrophoneUsageDescription": "Speak questions or save local voice evidence",
         "NSCameraUsageDescription": "Take your profile photo or complaint evidence",
         "NSPhotoLibraryUsageDescription": "Choose a profile photo or complaint evidence",
-        "NSLocationWhenInUseUsageDescription": "Share your area with your guardian during Head Out"
+        "NSLocationWhenInUseUsageDescription": "Share your area with your guardian during Head Out",
+        "ITSAppUsesNonExemptEncryption": false
       },
       "associatedDomains": []
     },
@@ -86,7 +87,7 @@
           "locationWhenInUsePermission": "Share your area with your guardian during Head Out",
           "isAndroidBackgroundLocationEnabled": true,
           "locationAlwaysAndWhenInUsePermission": "Share your live location with your Trusted Circle during an active Head Out journey, even when the app is closed",
-          "isIosBackgroundLocationEnabled": false
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       [

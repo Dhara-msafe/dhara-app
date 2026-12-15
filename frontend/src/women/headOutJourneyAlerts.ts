@@ -57,7 +57,7 @@ export const ACT_HELP = 'help';
 export const NOTIFICATION_TASK = 'headout-journey-alert-actions';
 
 export function journeyAlertsSupported(): boolean {
-  return HEADOUT_BG_TRACKING && Platform.OS === 'android';
+  return HEADOUT_BG_TRACKING && (Platform.OS === 'android' || Platform.OS === 'ios');
 }
 
 interface StoredTarget extends AlertTarget { journeyToken: string }
