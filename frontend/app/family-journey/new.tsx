@@ -6,12 +6,13 @@
  * collects no location, so nothing here needs a precise timestamp.
  */
 import React, { useCallback, useState } from 'react';
-import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { JourneyHeader, JourneyHelpRow, PhaseBadge, FamilyJourneyOff, fjStyles } from '@/src/familyJourney/ui';
+import { TimeField, parseWheelTime, addToWheelTime, wheelTimeFromNow } from '@/src/familyJourney/TimeWheelPicker';
 import { CHECKIN_OPTIONS, emptyJourney, loadJourney, saveJourney, useFamilyJourneyEnabled, type Journey } from '@/src/familyJourney/store';
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels. No
@@ -101,38 +102,35 @@ export default function NewJourney() {
 
         <View style={fjStyles.card}>
           <Text style={fjStyles.cardTitle}>Timings you expect</Text>
+          {/* 15 Dec 2026 (Callistus): phone-alarm style scrolling wheels
+              (hour, minute, AM/PM) instead of typing the time. */}
           <Text style={fjStyles.label}>Leaving around</Text>
-          <TextInput
+          <TimeField
             testID="fj-depart"
-            style={fjStyles.input}
+            label="Leaving around"
             value={j.departAt}
-            onChangeText={t => set({ departAt: t })}
-            placeholder="e.g. 7:30 pm today"
-            placeholderTextColor={UI_REVISION_V1 ? c.onSurfaceSecondary : c.onSurfaceTertiary}
-            maxLength={60}
-            accessibilityLabel="Leaving around"
+            placeholder="Tap to set the time"
+            onChange={t => set({ departAt: t })}
+            defaultTime={() => wheelTimeFromNow(0)}
           />
           <Text style={fjStyles.label}>Expect to arrive around</Text>
-          <TextInput
+          <TimeField
             testID="fj-arrive"
-            style={fjStyles.input}
+            label="Expect to arrive around"
             value={j.arriveAt}
-            onChangeText={t => set({ arriveAt: t })}
-            placeholder="e.g. 8:15 pm"
-            placeholderTextColor={UI_REVISION_V1 ? c.onSurfaceSecondary : c.onSurfaceTertiary}
-            maxLength={60}
-            accessibilityLabel="Expect to arrive around"
+            placeholder="Tap to set the time"
+            onChange={t => set({ arriveAt: t })}
+            defaultTime={() => { const d = parseWheelTime(j.departAt); return d ? addToWheelTime(d, 30) : wheelTimeFromNow(30); }}
           />
           <Text style={fjStyles.label}>Expect to be back around (optional)</Text>
-          <TextInput
+          <TimeField
             testID="fj-return"
-            style={fjStyles.input}
+            label="Expect to be back around"
             value={j.returnAt}
-            onChangeText={t => set({ returnAt: t })}
-            placeholder="e.g. 11 pm"
-            placeholderTextColor={UI_REVISION_V1 ? c.onSurfaceSecondary : c.onSurfaceTertiary}
-            maxLength={60}
-            accessibilityLabel="Expect to be back around, optional"
+            placeholder="Tap to set the time (optional)"
+            onChange={t => set({ returnAt: t })}
+            defaultTime={() => { const a = parseWheelTime(j.arriveAt); return a ? addToWheelTime(a, 120) : wheelTimeFromNow(150); }}
+            optional
           />
         </View>
 
