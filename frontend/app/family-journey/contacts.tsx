@@ -17,13 +17,13 @@ import { JourneyHeader, JourneyHelpRow, PhaseBadge, ConfirmSheet, FamilyJourneyO
 import { loadPickableContacts, type PickableContact } from '@/src/familyJourney/contacts';
 import { isLocalOnly, loadJourney, saveJourney, useFamilyJourneyEnabled, type Journey, type JourneyContact } from '@/src/familyJourney/store';
 import { MODE_META, modeNote, buildPreview, type PreviewMode } from '@/src/familyJourney/previewCopy';
-import { FJ_SEND_ENABLED } from '@/src/familyJourney/flags';
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): visible keyboard-focus
 // ring + missing a11y labels. No journey/contact-permission logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
 import { AddPersonSheet, CIRCLE_MAX } from '@/src/familyJourney/AddPersonSheet';
 import { getCircle } from '@/src/women/api';
 import { samePhone } from '@/src/women/circleSync';
+import { resendInvitation } from '@/src/trustedCircle/api';
 
 const c = theme.colors;
 const MODES: PreviewMode[] = ['arrival', 'missedCheckin', 'helpRequest'];
@@ -78,8 +78,20 @@ export default function JourneyContacts() {
     if (base && added && !base.contacts.some(x => x.id === added.id)) {
       await persist({
         ...base,
-        contacts: [...base.contacts, { ...added, arrival: false, missedCheckin: false, helpRequest: false } as JourneyContact],
+        contacts: [...base.contacts, { id: added.id, name: added.name, phone: added.phone, source: added.source, linkId: added.linkId, arrival: false, missedCheckin: false, helpRequest: false } as JourneyContact],
       });
+    }
+  };
+
+  const [resent, setResent] = useState<Record<string, string>>({});
+  const sendAgain = async (ct: PickableContact) => {
+    if (!token || !ct.linkId) return;
+    setResent(r => ({ ...r, [ct.id]: 'Sending…' }));
+    try {
+      await resendInvitation(token, ct.linkId);
+      setResent(r => ({ ...r, [ct.id]: 'Sent again' }));
+    } catch (e: any) {
+      setResent(r => ({ ...r, [ct.id]: e?.message || 'Could not send it again' }));
     }
   };
 
@@ -112,7 +124,7 @@ export default function JourneyContacts() {
     const exists = picked(ct.id);
     const contacts = exists
       ? journey.contacts.filter(x => x.id !== ct.id)
-      : [...journey.contacts, { ...ct, arrival: false, missedCheckin: false, helpRequest: false } as JourneyContact];
+      : [...journey.contacts, { id: ct.id, name: ct.name, phone: ct.phone, source: ct.source, linkId: ct.linkId, arrival: false, missedCheckin: false, helpRequest: false } as JourneyContact];
     await persist({ ...journey, contacts });
   };
 
@@ -197,15 +209,30 @@ export default function JourneyContacts() {
                     <Text style={fjStyles.cardTitle}>{ct.name}</Text>
                     <Text style={fjStyles.cardSub}>{ct.phone}</Text>
                   </View>
+                  {ct.linkState === 'accepted' ? (
+                    <View style={[styles.badge, styles.badgeOk]} testID={`fj-ok-${ct.id}`}><Text style={[styles.badgeTxt, { color: '#1E5E3A' }]}>✓ OK</Text></View>
+                  ) : ct.linkState === 'pending' ? (
+                    <View style={[styles.badge, styles.badgeWait]} testID={`fj-waiting-${ct.id}`}><Text style={[styles.badgeTxt, { color: '#8a5a00' }]}>Waiting for OK</Text></View>
+                  ) : (
+                    <View style={[styles.badge, styles.badgeOff]} testID={`fj-local-${ct.id}`}><Text style={[styles.badgeTxt, { color: c.onSurfaceSecondary }]}>On this phone</Text></View>
+                  )}
                 </Pressable>
+                {ct.linkState === 'pending' ? (
+                  <Text style={styles.waitNote}>
+                    {ct.name.split(' ')[0]} gets nothing until they tap OK.{' '}
+                    {resent[ct.id]
+                      ? <Text style={styles.waitNoteStrong}>{resent[ct.id]}</Text>
+                      : <Text style={styles.link} onPress={() => sendAgain(ct)} testID={`fj-send-again-${ct.id}`} accessibilityRole="button">Send again</Text>}
+                  </Text>
+                ) : ct.linkState === 'none' ? (
+                  <Text style={styles.waitNote}>Saved on this phone only, so DHARA can&rsquo;t message them. Remove and add them again to send the OK message.</Text>
+                ) : null}
 
                 {sel ? (
                   <View style={styles.modes}>
                     <View style={fjStyles.pill}>
                       <Text style={fjStyles.pillTxt}>
-                        {isLocalOnly(sel)
-                          ? 'LOCAL-ONLY — NOTHING LEAVES THIS PHONE'
-                          : FJ_SEND_ENABLED ? 'YOU CHOOSE WHEN TO SEND EACH MESSAGE' : 'SHARING CHOICES SAVED ON THIS PHONE'}
+                        {isLocalOnly(sel) ? 'ALL OFF: HEARS NOTHING' : 'DHARA TELLS THEM: APP, WHATSAPP OR EMAIL'}
                       </Text>
                     </View>
                     {MODES.map(mode => (
@@ -235,7 +262,7 @@ export default function JourneyContacts() {
           <Text style={fjStyles.primaryTxt}>See the preview</Text>
         </Pressable>
         <Text style={fjStyles.empty}>
-          You can leave everything local-only. Temporary location sharing is not part of this version at all.
+          Only people who tapped OK are told. Your location is never shared from Family Journey.
         </Text>
 
         <JourneyHelpRow />
@@ -246,9 +273,7 @@ export default function JourneyContacts() {
         title={pending ? `Turn on ${MODE_META[pending.mode].title.toLowerCase()}?` : ''}
         body={
           pending && pendingContact && pendingPreview
-            ? (FJ_SEND_ENABLED
-              ? `When you choose to send it, ${pendingContact.name} receives this text from your number:\n\n“${pendingPreview.body}”\n\n${modeNote(pending.mode)} You can turn this off again at any time.`
-              : `If this were real, ${pendingContact.name} would see:\n\n“${pendingPreview.heading} — ${pendingPreview.body}”\n\n${modeNote(pending.mode)} You can turn this off again at any time.`)
+            ? `${pendingContact.name} will get this by app notification, WhatsApp or email:\n\n“${pendingPreview.heading}. ${pendingPreview.body}”\n\n${modeNote(pending.mode)} You can turn this off again at any time.`
             : ''
         }
         confirmLabel="Turn it on"
@@ -288,6 +313,14 @@ const styles = StyleSheet.create({
   },
   addBtnOff: { borderColor: c.borderStrong, borderStyle: 'solid' },
   addTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 15, color: c.navy },
+  badge: { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
+  badgeOk: { backgroundColor: '#E8F5EE' },
+  badgeWait: { backgroundColor: '#FFF3D6' },
+  badgeOff: { backgroundColor: c.surfaceSecondary },
+  badgeTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12 },
+  waitNote: { fontFamily: theme.fonts.body, fontSize: 13, color: c.onSurfaceSecondary, marginTop: 8, marginLeft: 38 },
+  waitNoteStrong: { fontFamily: theme.fonts.bodySemiBold, color: '#1E5E3A' },
+  link: { fontFamily: theme.fonts.bodySemiBold, color: c.navy, textDecorationLine: 'underline' },
   addMsg: { backgroundColor: '#E8F5EE', borderRadius: 12, padding: 12 },
   addMsgTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: '#1E5E3A' },
 });

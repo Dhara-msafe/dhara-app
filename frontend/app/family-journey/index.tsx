@@ -15,7 +15,6 @@ import {
   JourneyHeader, JourneyHelpRow, PhaseNotice, PhaseBadge, ConfirmSheet, fjStyles,
 } from '@/src/familyJourney/ui';
 import { loadJourney, clearJourney, useFamilyJourneyEnabled, type Journey } from '@/src/familyJourney/store';
-import { FJ_SEND_ENABLED } from '@/src/familyJourney/flags';
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): visible keyboard-focus
 // ring + missing a11y labels. No journey/send logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
@@ -48,9 +47,7 @@ export default function FamilyJourneyHub() {
             <Text style={fjStyles.cardTitle}>Family Journey</Text>
             <Text style={fjStyles.cardSub}>
               {enabled
-                ? (FJ_SEND_ENABLED
-                  ? 'On — you can plan journeys, choose who can be told, and send each message yourself.'
-                  : 'On — you can plan journeys and preview what a contact would see.')
+                ? 'On: plan a trip, choose who is told, and DHARA tells them by app, WhatsApp or email.'
                 : 'Off — the feature is hidden everywhere in DHARA. No new message is prepared for anyone; it simply stays unused.'}
             </Text>
           </View>
@@ -107,21 +104,13 @@ export default function FamilyJourneyHub() {
             )}
 
             <View style={fjStyles.card}>
-              <Text style={fjStyles.cardTitle}>What this version does not do</Text>
-              {(FJ_SEND_ENABLED
-                ? [
-                  'Nothing is ever sent on its own — your SMS app opens and you press Send.',
-                  'No location is collected, stored or shared — not even a last-known point.',
-                  'No school, employer, hostel or any institution receives anything.',
-                  'Nothing here changes Women\u2019s Shield, Guardian Journey, SOS or your Trusted Circle.',
-                ]
-                : [
-                  'No message, notification or email reaches any contact.',
-                  'No location is collected, stored or shown — not even a last-known point.',
-                  'No school, employer, hostel or any institution receives anything.',
-                  'Nothing here changes Women\u2019s Shield, Guardian Journey, SOS or your Trusted Circle.',
-                ]
-              ).map(line => (
+              <Text style={fjStyles.cardTitle}>Good to know</Text>
+              {[
+                'No SMS: DHARA sends by app notification, WhatsApp or email.',
+                'Only people who tapped OK are told, and only what you chose for each.',
+                'No location is collected, stored or shared, not even a last-known point.',
+                'No school, employer, hostel or any institution receives anything.',
+              ].map(line => (
                 <View key={line} style={styles.bullet}>
                   <Ionicons name="ellipse" size={6} color={c.borderStrong} style={{ marginTop: 7 }} />
                   <Text style={[fjStyles.cardSub, { flex: 1 }]}>{line}</Text>

@@ -85,9 +85,22 @@ export function SendBadge({ testID }: { testID?: string }) {
   );
 }
 
-/** The badge that is truthful for the current phase. */
+/** 16 Dec 2026: family hear by app notification, WhatsApp or email, sent by
+ *  DHARA, and only people who tapped OK. No SMS, no location. */
+export const ALERTS_LABEL = 'Sent by DHARA by app, WhatsApp or email, only to people who said OK.';
+
+export function AlertsBadge({ testID }: { testID?: string }) {
+  return (
+    <View style={styles.badge} testID={testID ?? 'fj-alerts-badge'}>
+      <Ionicons name="notifications-outline" size={14} color={c.darkGold} />
+      <Text style={styles.badgeTxt}>{ALERTS_LABEL}</Text>
+    </View>
+  );
+}
+
+/** The badge that is truthful now: real alerts through DHARA (16 Dec 2026). */
 export function PhaseBadge({ testID }: { testID?: string }) {
-  return FJ_SEND_ENABLED ? <SendBadge testID={testID} /> : <PreviewBadge testID={testID} />;
+  return <AlertsBadge testID={testID} />;
 }
 
 /** Marker for the read-only preview screen: with Phase 2 on, messages CAN be
@@ -105,6 +118,21 @@ export function PreviewScreenBadge({ testID }: { testID?: string }) {
 
 /** Scope notice shown at the top of the feature. */
 export function PhaseNotice() {
+  // 16 Dec 2026 (Callistus): app notification, WhatsApp and email only.
+  return (
+    <View style={styles.phase} testID="fj-phase-notice">
+      <Text style={styles.phaseTitle}>How your family hears</Text>
+      <Text style={styles.phaseBody}>
+        DHARA tells the people you choose by app notification, WhatsApp or email: when you arrive, if you
+        miss a check-in, or when you ask for help. Each person first taps OK once. No SMS and no location
+        is shared.
+      </Text>
+    </View>
+  );
+}
+
+/** Earlier phases' notice, kept for reference. */
+export function LegacyPhaseNotice() {
   if (FJ_SEND_ENABLED) {
     return (
       <View style={styles.phase} testID="fj-phase-notice">

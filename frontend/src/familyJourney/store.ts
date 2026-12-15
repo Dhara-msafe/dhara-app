@@ -28,6 +28,8 @@ export type JourneyContact = {
   arrival: boolean;
   missedCheckin: boolean;
   helpRequest: boolean;
+  /** Server Trusted circle link (16 Dec 2026): alerts go only to links. */
+  linkId?: string;
 };
 
 export type JourneyStatus = 'draft' | 'active' | 'ended';
@@ -61,6 +63,10 @@ export type Journey = {
   endedAt: number | null;
   /** Phase 2 only. Absent on journeys planned before real delivery existed. */
   sent?: SentLog;
+  /** 16 Dec 2026: the journey on DHARA's server that sends family alerts. */
+  serverToken?: string | null;
+  /** Server check-in deadline (ISO) the missed check-in timer watches. */
+  serverDeadline?: string | null;
 };
 
 export const CHECKIN_OPTIONS: { label: string; mins: number | null }[] = [

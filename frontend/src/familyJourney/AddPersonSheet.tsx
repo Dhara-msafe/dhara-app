@@ -88,7 +88,7 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
     }
     setName(r.contact.name); setPhone(r.contact.phone);
     if (r.contact.email) setEmail(r.contact.email);
-    setStatus(r.contact.email ? '' : 'Add their email address so the invitation can reach them.');
+    setStatus(r.contact.email ? '' : 'Add their email address so the message can reach them.');
     (r.contact.email ? relRef : emailRef).current?.focus();
   };
 
@@ -99,7 +99,7 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
       return;
     }
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setStatus('Enter a valid email address. They need it to receive the invitation.');
+      setStatus('Enter a valid email address. We send them a message there to tap OK.');
       return;
     }
     if (busy || full) return;
@@ -116,16 +116,17 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
         const res = await inviteContact(token, {
           name: name.trim(), phone: number, email: email.trim(), permissions: DEFAULT_PERMS,
           relationship: relationship.trim() || undefined,
+          kind: 'family',
         });
         const links = await listInvitations(token, 'sent');
         await saveCircle(mergeCircle(links as any, await getCircle()));
-        message = res.invited_by_whatsapp
-          ? `${name.trim()} was added and invited on WhatsApp.`
-          : res.invited_by_email
-            ? `${name.trim()} was added and invited by email.`
-            : res.matched_existing_user
-              ? `${name.trim()} was added and invited in DHARA.`
-              : `${name.trim()} was added to your Trusted circle.`;
+        // Family wording (16 Dec 2026): they get one message and tap OK.
+        const first = name.trim().split(/\s+/)[0];
+        const ways = [res.invited_by_whatsapp && 'WhatsApp', res.invited_by_push && 'the DHARA app', res.invited_by_email && 'email']
+          .filter(Boolean) as string[];
+        message = ways.length
+          ? `${first} was added. We sent them a message on ${ways.length > 1 ? `${ways.slice(0, -1).join(', ')} and ${ways[ways.length - 1]}` : ways[0]} to tap OK.`
+          : `${first} was added. They will get a message to tap OK.`;
       } else {
         const ct: Contact = { id: Date.now().toString(), name: name.trim(), phone: number, notify: true, email: email.trim() };
         if (relationship.trim()) ct.relationship = relationship.trim();
@@ -165,7 +166,7 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
               <Ionicons name="close" size={22} color={c.muted} />
             </Pressable>
           </View>
-          <Text style={styles.sub}>They join your Trusted circle ({Math.min(circleCount, CIRCLE_MAX)} of {CIRCLE_MAX}) and get an invitation.</Text>
+          <Text style={styles.sub}>They join your Trusted circle ({Math.min(circleCount, CIRCLE_MAX)} of {CIRCLE_MAX}) and get one message to tap OK.</Text>
 
           {full ? (
             <Text style={styles.status}>Your Trusted circle is full (3 of 3). Remove someone in Trusted circle to add a new person.</Text>
