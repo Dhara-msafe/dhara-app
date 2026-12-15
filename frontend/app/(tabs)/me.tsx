@@ -45,7 +45,7 @@ export default function Me() {
     { icon: 'notifications-outline', key: 'me.notifications', route: '/alerts?from=me' },
     { icon: 'shield-checkmark-outline', key: 'me.privacy', route: '/settings/data-privacy?from=me' },
     { icon: 'globe-outline', key: 'me.language', value: language.native, route: '/language?from=me' },
-    { icon: 'help-buoy-outline', key: 'me.help', route: '/(tabs)/settings?from=me' },
+    { icon: 'help-buoy-outline', key: 'me.help', route: '/help-support?from=me' },
     { icon: 'location-outline', key: 'me.state', value: user?.state_name || 'Add your state', route: '/state?from=me' },
     { icon: 'chatbubbles-outline', key: 'me.history', route: '/(tabs)/history?from=me' },
     { icon: 'bookmark-outline', key: 'me.saved', route: '/(tabs)/saved?from=me' },
