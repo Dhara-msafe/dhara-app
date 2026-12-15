@@ -10,6 +10,8 @@ import { getCircle, saveCircle, type Contact } from '@/src/women/api';
 import { openPhone } from '@/src/women/helpActions';
 import { useAuth } from '@/src/auth';
 import { inviteContact, listInvitations, revokeInvitation, type InviteLink, type Permissions } from '@/src/trustedCircle/api';
+import { mergeCircle, samePhone } from '@/src/women/circleSync';
+import { pickContact, CONTACT_PICKER_AVAILABLE } from '@/src/women/pickContact';
 // NF-UI-REV-07 (Group G, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels/targets.
 // No API/storage/invite-permission logic changes.
@@ -62,18 +64,42 @@ export default function TrustedCircle() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [inviteBusyId, setInviteBusyId] = useState<string | null>(null);
 
-  useEffect(() => { getCircle().then(setList).catch(() => setStatus('Could not load contacts. Please reopen this screen.')).finally(() => setBusy(false)); }, []);
-
-  const refreshInvites = () => {
-    if (!authToken || !TRUSTED_CIRCLE_RECIPIENT) return;
-    listInvitations(authToken, 'sent').then(setSentInvites);
+  // 15 Dec 2026 (Callistus): ONE list. The server's invitations are the
+  // Trusted circle, so this screen, Head Out and every phone on the account
+  // show the same people. The phone keeps a copy for Silent alert / SOS.
+  const serverMode = !!authToken && TRUSTED_CIRCLE_RECIPIENT;
+  const load = async () => {
+    try {
+      const local = await getCircle();
+      if (!serverMode) { setList(local); return; }
+      const links = await listInvitations(authToken!, 'sent');
+      setSentInvites(links);
+      const merged = mergeCircle(links as any, local);
+      setList(merged);
+      await saveCircle(merged).catch(() => {});
+    } catch {
+      setStatus('Could not load contacts. Please reopen this screen.');
+    } finally {
+      setBusy(false);
+    }
   };
+  const refreshInvites = () => { void load(); };
   useEffect(refreshInvites, [authToken]);
   // 14 Dec 2026: re-read on every visit, so tapping the "accepted" push
   // shows the green Accepted tick straight away.
   useFocusEffect(useCallback(() => { refreshInvites(); }, [authToken]));
 
-  const inviteFor = (ct: Contact) => sentInvites.find(inv => inv.contact_phone === ct.phone);
+  const inviteFor = (ct: Contact) => ct.linkId
+    ? sentInvites.find(inv => inv.id === ct.linkId)
+    : sentInvites.find(inv => samePhone(inv.contact_phone, ct.phone));
+
+  const inviteStatusText = (res: Awaited<ReturnType<typeof inviteContact>>, ct: { name: string; email?: string }) => {
+    if (res.invited_by_whatsapp) return `Invitation sent to ${ct.name} on WhatsApp${res.invited_by_email ? ' and by email' : ''}. Once they accept, they get your Head Out alerts on WhatsApp, without installing DHARA.`;
+    if (res.invited_by_email) return `Invitation emailed to ${ct.name} at ${ct.email}. They can accept without installing DHARA.`;
+    if (res.email_pending) return `Saved, but the email to ${ct.name} could not be sent. Tell them to install DHARA, or try again later.`;
+    if (res.matched_existing_user) return `Invitation sent to ${ct.name} in DHARA.`;
+    return `Invitation saved for ${ct.name}.`;
+  };
 
   const sendInvite = async (ct: Contact) => {
     if (!authToken) return;
@@ -115,8 +141,8 @@ export default function TrustedCircle() {
     setInviteBusyId(invite.id);
     try {
       await revokeInvitation(authToken, invite.id);
-      refreshInvites();
-      setStatus(`Access revoked. ${invite.contact_name} can no longer see your Safety Alerts.`);
+      await load();
+      setStatus(`${invite.contact_name} was removed from your circle and no longer gets your alerts.`);
     } finally {
       setInviteBusyId(null);
     }
@@ -134,7 +160,25 @@ export default function TrustedCircle() {
       return;
     }
     if (busy || list.length >= 3) return;
-    if (list.some(ct => ct.phone === number)) { setStatus('This number is already in your circle.'); return; }
+    if (list.some(ct => samePhone(ct.phone, number))) { setStatus('This number is already in your circle.'); return; }
+    if (serverMode) {
+      // Adding = inviting, so the person is on the one server list at once.
+      setBusy(true);
+      try {
+        const who = { name: name.trim(), email: email.trim() };
+        const res = await inviteContact(authToken!, {
+          name: who.name, phone: number, email: who.email, permissions: DEFAULT_PERMS,
+          relationship: relationship.trim() || undefined,
+        });
+        setName(''); setPhone(''); setEmail(''); setRelationship('');
+        await load();
+        setStatus(inviteStatusText(res, who));
+      } catch (e: any) {
+        setStatus(e?.message || 'Could not add this person. Please try again.');
+        setBusy(false);
+      }
+      return;
+    }
     const newContact: Contact = { id: Date.now().toString(), name: name.trim(), phone: number, notify: true };
     newContact.email = email.trim();
     if (relationship.trim()) newContact.relationship = relationship.trim();
@@ -146,6 +190,14 @@ export default function TrustedCircle() {
   };
   const remove = async (id: string) => {
     if (busy) return;
+    const target = list.find(x => x.id === id);
+    const link = target ? inviteFor(target) : undefined;
+    if (serverMode && link && (link.status === 'pending' || link.status === 'accepted')) {
+      // Removing cancels the invitation everywhere (Head Out, other phones).
+      setBusy(true);
+      try { await revoke(link); } finally { setBusy(false); }
+      return;
+    }
     const next = list.filter(x => x.id !== id); setBusy(true);
     try { await saveCircle(next); setList(next); setStatus('Contact removed.'); }
     catch { setStatus('Could not remove contact. Please try again.'); }
@@ -283,6 +335,19 @@ export default function TrustedCircle() {
   };
 
   const openAdd = () => { setStatus(''); setShowAdd(true); };
+  // 15 Dec 2026: fill the form from ONE contact the person picks.
+  const fromContacts = async () => {
+    const r = await pickContact();
+    if (!r.ok) {
+      if (r.reason === 'denied') setStatus('Contacts access was not allowed. You can still type the details.');
+      else if (r.reason === 'error') setStatus('Could not open your contacts. Please type the details.');
+      return;
+    }
+    setName(r.contact.name); setPhone(r.contact.phone);
+    if (r.contact.email) setEmail(r.contact.email);
+    setStatus(r.contact.email ? '' : 'Add their email address to send the invitation.');
+    (r.contact.email ? relRef : emailRef).current?.focus();
+  };
   const closeAdd = () => { setShowAdd(false); setName(''); setPhone(''); setEmail(''); setRelationship(''); };
   const addAndClose = async () => {
     const before = list.length;
@@ -333,6 +398,18 @@ export default function TrustedCircle() {
               </Pressable>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled" bounces={false} style={{ flexShrink: 1 }}>
+            {CONTACT_PICKER_AVAILABLE && (
+              <Pressable
+                testID="circle-pick-contact"
+                onPress={fromContacts}
+                style={(s) => [styles.pickBtn, focusRingStyle(s)]}
+                accessibilityRole="button"
+                accessibilityLabel="Pick from your contacts"
+              >
+                <Ionicons name="book-outline" size={18} color={c.navy} />
+                <Text style={styles.pickBtnTxt}>Pick from contacts</Text>
+              </Pressable>
+            )}
             <TextInput testID="circle-name" autoFocus returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => phoneRef.current?.focus()} value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Name" />
             <TextInput ref={phoneRef} testID="circle-phone" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => emailRef.current?.focus()} value={phone} onChangeText={setPhone} placeholder="WhatsApp number" placeholderTextColor={c.muted} keyboardType="phone-pad" style={styles.input} accessibilityLabel="Phone number" />
             {/* Email is mandatory — it links the invitation when the guardian registers. */}
@@ -467,6 +544,8 @@ export default function TrustedCircle() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.background },
   intro: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 19, marginBottom: 14 },
+  pickBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: c.navy, borderRadius: 12, paddingVertical: 10, marginBottom: 10 },
+  pickBtnTxt: { color: c.navy, fontFamily: theme.fonts.bodyBold, fontSize: 14 },
   addPersonBtn: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.navy, borderRadius: 14, minHeight: 48, marginBottom: 16 },
   addPersonTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 15 },
   addPersonBtnOff: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines },
