@@ -23,7 +23,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, Pressable, StyleSheet, Modal, ScrollView, Platform,
+  View, Text, Pressable, StyleSheet, Modal, ScrollView, Platform, Animated, Easing,
   type NativeSyntheticEvent, type NativeScrollEvent, type ScrollViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -170,6 +170,8 @@ function Wheel({ items, index, onChange, label, testID, width }: {
         onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.y)}
         onScrollEndDrag={(e) => { if (Platform.OS !== 'web' && !e.nativeEvent.velocity?.y) settle(e.nativeEvent.contentOffset.y); }}
         contentContainerStyle={{ paddingVertical: PAD }}
+        // Start on the chosen value from the very first frame (no jump).
+        contentOffset={{ x: 0, y: index * ITEM_H }}
         // @ts-expect-error web-only: CSS scroll snapping for the wheel feel.
         style={Platform.OS === 'web' ? { scrollSnapType: 'y mandatory' } : undefined}
       >
@@ -224,16 +226,47 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
 }) {
   const insets = useSafeAreaInsets();
   const [t, setT] = useState<WheelTime>(initial);
-  useEffect(() => { if (visible) setT(initial); }, [visible, initial]);
   const h24 = phoneUses24h();
 
+  // One smooth move (16 Dec 2026, Callistus): the blur, the glass card and the
+  // wheels all arrive together — fade + gentle rise and grow — and leave the
+  // same way. The wheels are drawn (already on the right numbers) before the
+  // card becomes visible, so nothing pops in late.
+  const [mounted, setMounted] = useState(visible);
+  const a = useRef(new Animated.Value(0)).current;
+  const nativeDriver = Platform.OS !== 'web';
+  useEffect(() => {
+    if (visible) {
+      setT(initial);
+      setMounted(true);
+      a.setValue(0);
+      Animated.timing(a, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }).start();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+  useEffect(() => { if (!visible && mounted) setMounted(false); }, [visible, mounted]);
+  const leave = useCallback((then: () => void) => {
+    Animated.timing(a, { toValue: 0, duration: 170, easing: Easing.in(Easing.cubic), useNativeDriver: nativeDriver })
+      .start(() => then());
+  }, [a, nativeDriver]);
+  const cancel = () => leave(onCancel);
+  const cardAnim = {
+    opacity: a,
+    transform: [
+      { translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) },
+      { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+    ],
+  };
+
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={cancel}>
       <View style={styles.backdropWrap}>
-        {/* The page behind goes soft and blurred, so the card floats. */}
-        {!GLASS_LITE && <BlurView intensity={12} tint="light" style={StyleSheet.absoluteFill} />}
-        <Pressable style={[StyleSheet.absoluteFill, styles.backdropTint]} onPress={onCancel} accessibilityLabel="Close time picker" />
-        <View style={[styles.card, GLASS_LITE ? glassSurface() : styles.clearGlass, { marginBottom: insets.bottom }]} testID="fj-time-sheet">
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: a }]}>
+          {!GLASS_LITE && <BlurView intensity={12} tint="light" style={StyleSheet.absoluteFill} />}
+          <View style={[StyleSheet.absoluteFill, styles.backdropTint]} />
+        </Animated.View>
+        <Pressable style={StyleSheet.absoluteFill} onPress={cancel} accessibilityLabel="Close time picker" />
+        <Animated.View style={[styles.card, GLASS_LITE ? glassSurface() : styles.clearGlass, { marginBottom: insets.bottom }, cardAnim]} testID="fj-time-sheet">
           {/* Liquid-glass sheen across the top of the card. */}
           {!GLASS_LITE && <View pointerEvents="none" style={styles.sheen} />}
           <View style={styles.headRow}>
@@ -241,7 +274,7 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
             <Text style={styles.preview} testID="fj-time-preview">{formatWheelTime(t)}</Text>
           </View>
 
-          {visible && (
+          {mounted && (
             <View style={styles.wheels}>
               <View pointerEvents="none" style={[styles.band, !GLASS_LITE && styles.bandGlass]} />
               {h24 ? (
@@ -263,7 +296,7 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
 
           <Pressable
             style={(s) => [styles.setBtn, focusRingStyle(s)]}
-            onPress={() => onSet(t)}
+            onPress={() => { const v = t; leave(() => onSet(v)); }}
             testID="fj-time-set"
             accessibilityRole="button"
             accessibilityLabel={`Set ${formatWheelTime(t)}`}
@@ -272,23 +305,25 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
           </Pressable>
           <View style={styles.footRow}>
             {onClear ? (
-              <Pressable onPress={onClear} style={(s) => [styles.ghost, focusRingStyle(s)]} testID="fj-time-clear" accessibilityRole="button" accessibilityLabel="Clear this time">
+              <Pressable onPress={() => onClear && leave(onClear)} style={(s) => [styles.ghost, focusRingStyle(s)]} testID="fj-time-clear" accessibilityRole="button" accessibilityLabel="Clear this time">
                 <Text style={styles.ghostTxt}>Clear</Text>
               </Pressable>
             ) : <View />}
-            <Pressable onPress={onCancel} style={(s) => [styles.ghost, focusRingStyle(s)]} testID="fj-time-cancel" accessibilityRole="button" accessibilityLabel="Cancel">
+            <Pressable onPress={cancel} style={(s) => [styles.ghost, focusRingStyle(s)]} testID="fj-time-cancel" accessibilityRole="button" accessibilityLabel="Cancel">
               <Text style={styles.ghostTxt}>Cancel</Text>
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
 // ── The field that opens it ────────────────────────────────────────────────
-export function TimeField({ label, value, placeholder, onChange, defaultTime, optional, testID }: {
+export function TimeField({ label, value, placeholder, onChange, defaultTime, optional, testID, variant = 'field' }: {
   label: string;
+  /** 'pill' = the glass time pill used on the journey timeline (option B). */
+  variant?: 'field' | 'pill';
   value: string;
   placeholder: string;
   onChange: (text: string) => void;
@@ -307,17 +342,29 @@ export function TimeField({ label, value, placeholder, onChange, defaultTime, op
 
   return (
     <>
-      <Pressable
-        testID={testID}
-        onPress={openSheet}
-        style={(s) => [styles.field, focusRingStyle(s)]}
-        accessibilityRole="button"
-        accessibilityLabel={shown ? `${label}: ${shown}. Change time` : `${label}. Set time`}
-      >
-        <Ionicons name="time-outline" size={18} color={shown ? c.navy : c.muted} />
-        <Text style={[styles.fieldTxt, !shown && styles.fieldPlaceholder]} numberOfLines={1}>{shown || placeholder}</Text>
-        <Ionicons name="chevron-down" size={16} color={c.muted} />
-      </Pressable>
+      {variant === 'pill' ? (
+        <Pressable
+          testID={testID}
+          onPress={openSheet}
+          style={(s) => [styles.pill, !shown && styles.pillAdd, focusRingStyle(s)]}
+          accessibilityRole="button"
+          accessibilityLabel={shown ? `${label}: ${shown}. Change time` : `${label}. Set time`}
+        >
+          <Text style={shown ? styles.pillTxt : styles.pillAddTxt} numberOfLines={1}>{shown || placeholder}</Text>
+        </Pressable>
+      ) : (
+        <Pressable
+          testID={testID}
+          onPress={openSheet}
+          style={(s) => [styles.field, focusRingStyle(s)]}
+          accessibilityRole="button"
+          accessibilityLabel={shown ? `${label}: ${shown}. Change time` : `${label}. Set time`}
+        >
+          <Ionicons name="time-outline" size={18} color={shown ? c.navy : c.muted} />
+          <Text style={[styles.fieldTxt, !shown && styles.fieldPlaceholder]} numberOfLines={1}>{shown || placeholder}</Text>
+          <Ionicons name="chevron-down" size={16} color={c.muted} />
+        </Pressable>
+      )}
       <TimeWheelSheet
         visible={open}
         title={label}
@@ -387,6 +434,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48,
     backgroundColor: c.paper, borderRadius: theme.radius.sm, borderWidth: 1, borderColor: c.border, paddingHorizontal: 12,
   },
+  pill: {
+    minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center',
+    backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#FFFFFF',
+    ...Platform.select({
+      web: { backgroundImage: 'linear-gradient(160deg,#FFFFFF,#F3EBDD)', boxShadow: '0 4px 12px rgba(11,29,58,0.12), inset 0 1px 0 #FFFFFF' } as any,
+      default: { backgroundColor: '#FBF6EC', shadowColor: '#0B1D3A', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+    }),
+  },
+  pillAdd: {
+    backgroundColor: c.background, borderStyle: 'dashed', borderColor: c.borderStrong,
+    ...Platform.select({ web: { backgroundImage: 'none', boxShadow: 'none' } as any, default: { shadowOpacity: 0, elevation: 0 } }),
+  },
+  pillTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.navy },
+  pillAddTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.darkGold },
   fieldTxt: { flex: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 15, color: c.ink },
   fieldPlaceholder: { fontFamily: theme.fonts.body, fontSize: 14, color: c.muted },
 });

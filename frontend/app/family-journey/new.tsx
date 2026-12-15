@@ -12,7 +12,19 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { JourneyHeader, JourneyHelpRow, PhaseBadge, FamilyJourneyOff, fjStyles } from '@/src/familyJourney/ui';
-import { TimeField, parseWheelTime, addToWheelTime, wheelTimeFromNow } from '@/src/familyJourney/TimeWheelPicker';
+import { TimeField, parseWheelTime, addToWheelTime, wheelTimeFromNow, type WheelTime } from '@/src/familyJourney/TimeWheelPicker';
+
+const minsOf = (t: WheelTime) => ((t.hour % 12) + (t.pm ? 12 : 0)) * 60 + t.minute;
+
+/** "about 30 min later" / "about 1 hr 15 min later" between leave and arrive. */
+function tripLengthLabel(depart: string, arrive: string): string | null {
+  const d = parseWheelTime(depart); const a = parseWheelTime(arrive);
+  if (!d || !a) return null;
+  const diff = (((minsOf(a) - minsOf(d)) % 1440) + 1440) % 1440;
+  if (diff === 0) return null;
+  const h = Math.floor(diff / 60); const m = diff % 60;
+  return `about ${h ? `${h} hr${m ? ` ${m} min` : ''}` : `${m} min`} later`;
+}
 import { CHECKIN_OPTIONS, emptyJourney, loadJourney, saveJourney, useFamilyJourneyEnabled, type Journey } from '@/src/familyJourney/store';
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels. No
@@ -100,38 +112,63 @@ export default function NewJourney() {
           <Text style={fjStyles.cardSub}>Same search as Head Out: type an address, drop a pin on the map, use where you are now, or pick a saved place.</Text>
         </View>
 
-        <View style={fjStyles.card}>
-          <Text style={fjStyles.cardTitle}>Timings you expect</Text>
-          {/* 15 Dec 2026 (Callistus): phone-alarm style scrolling wheels
-              (hour, minute, AM/PM) instead of typing the time. */}
-          <Text style={fjStyles.label}>Leaving around</Text>
-          <TimeField
-            testID="fj-depart"
-            label="Leaving around"
-            value={j.departAt}
-            placeholder="Tap to set the time"
-            onChange={t => set({ departAt: t })}
-            defaultTime={() => wheelTimeFromNow(0)}
-          />
-          <Text style={fjStyles.label}>Expect to arrive around</Text>
-          <TimeField
-            testID="fj-arrive"
-            label="Expect to arrive around"
-            value={j.arriveAt}
-            placeholder="Tap to set the time"
-            onChange={t => set({ arriveAt: t })}
-            defaultTime={() => { const d = parseWheelTime(j.departAt); return d ? addToWheelTime(d, 30) : wheelTimeFromNow(30); }}
-          />
-          <Text style={fjStyles.label}>Expect to be back around (optional)</Text>
-          <TimeField
-            testID="fj-return"
-            label="Expect to be back around"
-            value={j.returnAt}
-            placeholder="Tap to set the time (optional)"
-            onChange={t => set({ returnAt: t })}
-            defaultTime={() => { const a = parseWheelTime(j.arriveAt); return a ? addToWheelTime(a, 120) : wheelTimeFromNow(150); }}
-            optional
-          />
+        {/* 16 Dec 2026 (Callistus picked option B): the trip as a timeline —
+            Leave → Arrive → Back — with glass time pills that open the
+            clear-glass wheels. */}
+        <View style={fjStyles.card} testID="fj-timeline">
+          <Text style={fjStyles.cardTitle}>Your trip</Text>
+          <View style={styles.tl}>
+            <View pointerEvents="none" style={styles.tlLine} />
+            <View style={styles.tlRow}>
+              <View style={[styles.tlDot, styles.tlDotNavy]} />
+              <View style={styles.tlText}>
+                <Text style={styles.tlTitle}>Leave</Text>
+                <Text style={styles.tlSub}>From where you are</Text>
+              </View>
+              <TimeField
+                variant="pill"
+                testID="fj-depart"
+                label="Leaving around"
+                value={j.departAt}
+                placeholder="+ Add time"
+                onChange={t => set({ departAt: t })}
+                defaultTime={() => wheelTimeFromNow(0)}
+              />
+            </View>
+            <View style={styles.tlRow}>
+              <View style={[styles.tlDot, styles.tlDotGold]} />
+              <View style={styles.tlText}>
+                <Text style={styles.tlTitle} numberOfLines={2}>{j.destination.trim() ? `Arrive at ${j.destination.trim()}` : 'Arrive'}</Text>
+                <Text style={styles.tlSub}>{tripLengthLabel(j.departAt, j.arriveAt) ?? 'When you expect to get there'}</Text>
+              </View>
+              <TimeField
+                variant="pill"
+                testID="fj-arrive"
+                label="Expect to arrive around"
+                value={j.arriveAt}
+                placeholder="+ Add time"
+                onChange={t => set({ arriveAt: t })}
+                defaultTime={() => { const d = parseWheelTime(j.departAt); return d ? addToWheelTime(d, 30) : wheelTimeFromNow(30); }}
+              />
+            </View>
+            <View style={styles.tlRow}>
+              <View style={[styles.tlDot, j.returnAt.trim() ? styles.tlDotNavy : styles.tlDotFaint]} />
+              <View style={styles.tlText}>
+                <Text style={styles.tlTitle}>Back</Text>
+                <Text style={styles.tlSub}>Optional</Text>
+              </View>
+              <TimeField
+                variant="pill"
+                testID="fj-return"
+                label="Expect to be back around"
+                value={j.returnAt}
+                placeholder="+ Add time"
+                onChange={t => set({ returnAt: t })}
+                defaultTime={() => { const a = parseWheelTime(j.arriveAt); return a ? addToWheelTime(a, 120) : wheelTimeFromNow(150); }}
+                optional
+              />
+            </View>
+          </View>
         </View>
 
         <View style={fjStyles.card}>
@@ -174,6 +211,16 @@ export default function NewJourney() {
 }
 
 const styles = StyleSheet.create({
+  tl: { position: 'relative', paddingLeft: 28, marginTop: 4 },
+  tlLine: { position: 'absolute', left: 9, top: 22, bottom: 22, width: 2, backgroundColor: c.borderStrong, borderRadius: 1 },
+  tlRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, minHeight: 60 },
+  tlDot: { position: 'absolute', left: -26, width: 16, height: 16, borderRadius: 8, borderWidth: 3, backgroundColor: c.surface },
+  tlDotNavy: { borderColor: c.navy },
+  tlDotGold: { borderColor: c.gold },
+  tlDotFaint: { borderColor: c.borderStrong },
+  tlText: { flex: 1 },
+  tlTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
+  tlSub: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
   placeRow: {
     flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, marginTop: 6,
     paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14,
