@@ -6,6 +6,13 @@
  * Plain JS (ScrollView + snapping), so it looks and works the same on
  * Android, iPhone and the web app — no native date-picker module needed.
  *
+ * 15 Dec 2026 (Callistus, 2nd round): the wheels sit in a liquid-glass card
+ * in the MIDDLE of the screen (blurred page behind), the numbers turn like a
+ * real drum (fade, shrink and tilt away from the middle row) and every number
+ * that passes the middle gives a light haptic tick, like a phone alarm. On
+ * the web the tick uses navigator.vibrate (Android Chrome only; iPhone Safari
+ * has no web vibration).
+ *
  * The journey keeps times as text (e.g. "7:30 PM"), exactly as before, so
  * the preview and in-progress screens need no change.
  */
@@ -16,6 +23,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
+import { glassSurface } from '../ui/glass';
+import { GLASS_LITE } from '../ui/glassGate';
 import { theme } from '../theme';
 import { focusRingStyle } from '../a11yFocus';
 
@@ -69,6 +80,15 @@ export function addToWheelTime(t: WheelTime, addMinutes: number): WheelTime {
   return { hour: nh % 12 === 0 ? 12 : nh % 12, minute: mins % 60, pm: nh >= 12 };
 }
 
+/** One light "tuck" as a number passes the middle row. */
+function tick() {
+  if (Platform.OS === 'web') {
+    try { (globalThis as any).navigator?.vibrate?.(6); } catch { /* not supported */ }
+    return;
+  }
+  Haptics.selectionAsync().catch(() => {});
+}
+
 // ── One scrolling wheel ────────────────────────────────────────────────────
 function Wheel({ items, index, onChange, label, testID, width }: {
   items: string[]; index: number; onChange: (i: number) => void; label: string; testID: string; width: number;
@@ -76,6 +96,8 @@ function Wheel({ items, index, onChange, label, testID, width }: {
   const ref = useRef<ScrollViewInstance>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastIndex = useRef(index);
+  // Live scroll position, so the rows can turn smoothly like a drum.
+  const [offset, setOffset] = useState(index * ITEM_H);
 
   // Put the wheel on the starting value once it is laid out.
   useEffect(() => {
@@ -88,13 +110,14 @@ function Wheel({ items, index, onChange, label, testID, width }: {
   const settle = useCallback((y: number) => {
     const i = Math.max(0, Math.min(items.length - 1, Math.round(y / ITEM_H)));
     ref.current?.scrollTo({ y: i * ITEM_H, animated: true });
-    if (i !== lastIndex.current) { lastIndex.current = i; onChange(i); }
+    if (i !== lastIndex.current) { lastIndex.current = i; tick(); onChange(i); }
   }, [items.length, onChange]);
 
   const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
+    setOffset(y);
     const i = Math.max(0, Math.min(items.length - 1, Math.round(y / ITEM_H)));
-    if (i !== lastIndex.current) { lastIndex.current = i; onChange(i); }
+    if (i !== lastIndex.current) { lastIndex.current = i; tick(); onChange(i); }
     // The web has no "momentum ended" event: settle once scrolling stops.
     if (Platform.OS === 'web') {
       if (settleTimer.current) clearTimeout(settleTimer.current);
@@ -104,6 +127,7 @@ function Wheel({ items, index, onChange, label, testID, width }: {
 
   const pick = (i: number) => {
     ref.current?.scrollTo({ y: i * ITEM_H, animated: true });
+    if (i !== lastIndex.current) tick();
     lastIndex.current = i; onChange(i);
   };
 
@@ -124,7 +148,9 @@ function Wheel({ items, index, onChange, label, testID, width }: {
         style={Platform.OS === 'web' ? { scrollSnapType: 'y mandatory' } : undefined}
       >
         {items.map((it, i) => {
-          const dist = Math.abs(i - index);
+          // Distance from the middle row in rows (fractional while moving).
+          const d = Math.min(3, Math.abs(i - offset / ITEM_H));
+          const on = i === index;
           return (
             <Pressable
               key={it}
@@ -132,15 +158,22 @@ function Wheel({ items, index, onChange, label, testID, width }: {
               testID={`${testID}-${it}`}
               accessibilityRole="button"
               accessibilityLabel={`${label} ${it}`}
-              accessibilityState={{ selected: i === index }}
+              accessibilityState={{ selected: on }}
               // @ts-expect-error web-only snap point
               style={[styles.item, Platform.OS === 'web' && { scrollSnapAlign: 'center' }]}
             >
               <Text
                 style={[
                   styles.itemTxt,
-                  i === index && styles.itemTxtOn,
-                  { opacity: dist === 0 ? 1 : dist === 1 ? 0.55 : 0.25 },
+                  on && styles.itemTxtOn,
+                  {
+                    opacity: Math.max(0.18, 1 - d * 0.36),
+                    transform: [
+                      { perspective: 400 },
+                      { rotateX: `${Math.max(-60, Math.min(60, (i - offset / ITEM_H) * -22))}deg` },
+                      { scale: 1 - d * 0.1 },
+                    ],
+                  },
                 ]}
               >
                 {it}
@@ -168,10 +201,14 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
   useEffect(() => { if (visible) setT(initial); }, [visible, initial]);
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
-      <Pressable style={styles.backdrop} onPress={onCancel} accessibilityLabel="Close time picker">
-        <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + 18 }]} onPress={() => {}} testID="fj-time-sheet">
-          <View style={styles.grabber} />
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={styles.backdropWrap}>
+        {/* The page behind goes soft and blurred, so the card floats. */}
+        {!GLASS_LITE && <BlurView intensity={28} tint="light" style={StyleSheet.absoluteFill} />}
+        <Pressable style={[StyleSheet.absoluteFill, styles.backdropTint]} onPress={onCancel} accessibilityLabel="Close time picker" />
+        <View style={[styles.card, glassSurface(0.62, 26), { marginBottom: insets.bottom }]} testID="fj-time-sheet">
+          {/* Liquid-glass sheen across the top of the card. */}
+          {!GLASS_LITE && <View pointerEvents="none" style={styles.sheen} />}
           <View style={styles.headRow}>
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.preview} testID="fj-time-preview">{formatWheelTime(t)}</Text>
@@ -179,14 +216,17 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
 
           {visible && (
             <View style={styles.wheels}>
-              <View pointerEvents="none" style={styles.band} />
-              <Wheel label="Hour" testID="fj-wheel-hour" width={76} items={HOURS} index={t.hour - 1}
+              <View pointerEvents="none" style={[styles.band, !GLASS_LITE && styles.bandGlass]} />
+              <Wheel label="Hour" testID="fj-wheel-hour" width={70} items={HOURS} index={t.hour - 1}
                 onChange={(i) => setT(p => ({ ...p, hour: i + 1 }))} />
               <Text style={styles.colon}>:</Text>
-              <Wheel label="Minute" testID="fj-wheel-minute" width={76} items={MINUTES} index={t.minute}
+              <Wheel label="Minute" testID="fj-wheel-minute" width={70} items={MINUTES} index={t.minute}
                 onChange={(i) => setT(p => ({ ...p, minute: i }))} />
-              <Wheel label="AM or PM" testID="fj-wheel-ampm" width={76} items={AMPM} index={t.pm ? 1 : 0}
+              <Wheel label="AM or PM" testID="fj-wheel-ampm" width={70} items={AMPM} index={t.pm ? 1 : 0}
                 onChange={(i) => setT(p => ({ ...p, pm: i === 1 }))} />
+              {/* Fade the wheel ends into the glass. */}
+              <View pointerEvents="none" style={[styles.fade, styles.fadeTop]} />
+              <View pointerEvents="none" style={[styles.fade, styles.fadeBottom]} />
             </View>
           )}
 
@@ -209,8 +249,8 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
               <Text style={styles.ghostTxt}>Cancel</Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -258,20 +298,39 @@ export function TimeField({ label, value, placeholder, onChange, defaultTime, op
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(14,39,64,0.45)', justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    paddingHorizontal: 20, paddingTop: 10, gap: 14,
+  backdropWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22 },
+  backdropTint: { backgroundColor: GLASS_LITE ? 'rgba(14,39,64,0.45)' : 'rgba(14,39,64,0.18)' },
+  card: {
+    width: '100%', maxWidth: 360, borderRadius: 28, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10,
+    gap: 14, overflow: 'hidden',
   },
-  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: c.borderStrong },
+  sheen: {
+    position: 'absolute', left: 0, right: 0, top: 0, height: 120,
+    borderTopLeftRadius: 28, borderTopRightRadius: 28,
+    ...Platform.select({
+      web: { backgroundImage: 'linear-gradient(rgba(255,255,255,0.45), rgba(255,255,255,0))' } as any,
+      default: { backgroundColor: 'rgba(255,255,255,0.18)', height: 56 },
+    }),
+  },
   headRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   title: { fontFamily: theme.fonts.displayBold, fontSize: 17, color: c.ink },
   preview: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.darkGold },
   wheels: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, position: 'relative' },
   band: {
-    position: 'absolute', left: 8, right: 8, top: PAD, height: ITEM_H,
-    borderRadius: 12, backgroundColor: '#F3EBDD',
+    position: 'absolute', left: 4, right: 4, top: PAD, height: ITEM_H,
+    borderRadius: 14, backgroundColor: '#F3EBDD',
   },
+  // Clear glass strip for the chosen row.
+  bandGlass: {
+    backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
+    ...Platform.select({
+      web: { boxShadow: '0 4px 14px rgba(11,29,58,0.10), inset 0 1px 0 rgba(255,255,255,1)' } as any,
+      default: { shadowColor: '#0B1D3A', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+    }),
+  },
+  fade: { position: 'absolute', left: 0, right: 0, height: ITEM_H * 1.2 },
+  fadeTop: { top: 0, ...Platform.select({ web: { backgroundImage: 'linear-gradient(rgba(246,248,250,0.85), rgba(246,248,250,0))' } as any, default: {} }) },
+  fadeBottom: { bottom: 0, ...Platform.select({ web: { backgroundImage: 'linear-gradient(rgba(246,248,250,0), rgba(246,248,250,0.85))' } as any, default: {} }) },
   colon: { fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.ink, marginTop: -4 },
   item: { height: ITEM_H, alignItems: 'center', justifyContent: 'center' },
   itemTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 20, color: c.ink },
