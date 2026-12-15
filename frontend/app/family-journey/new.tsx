@@ -9,6 +9,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { JourneyHeader, JourneyHelpRow, PhaseBadge, FamilyJourneyOff, fjStyles } from '@/src/familyJourney/ui';
 import { CHECKIN_OPTIONS, emptyJourney, loadJourney, saveJourney, useFamilyJourneyEnabled, type Journey } from '@/src/familyJourney/store';
@@ -41,9 +42,16 @@ export default function NewJourney() {
 
   const set = (patch: Partial<Journey>) => setJ(prev => ({ ...prev, ...patch }));
 
+  /** Keep what she has typed so far, then open the place search. */
+  const openPlace = async () => {
+    if (error) setError('');
+    await saveJourney(j);
+    router.push('/family-journey/place');
+  };
+
   const onContinue = async () => {
     if (!j.destination.trim()) {
-      setError('Add a destination label so you can tell this journey apart.');
+      setError('Choose where you are going first.');
       return;
     }
     setError('');
@@ -54,26 +62,41 @@ export default function NewJourney() {
   if (switchLoaded && !enabled) return <FamilyJourneyOff />;
 
   return (
-    <View style={fjStyles.root} testID="fj-new-screen">      <JourneyHeader title={j.status === 'active' ? 'Change the plan' : 'Plan a journey'} subtitle="Saved on this phone only" />
+    <View style={fjStyles.root} testID="fj-new-screen">
+      <JourneyHeader title={j.status === 'active' ? 'Change the plan' : 'Plan a journey'} subtitle="Saved on this phone only" />
       <KeyboardAwareScrollView
         contentContainerStyle={fjStyles.body}
         bottomOffset={24}
         showsVerticalScrollIndicator={false}
       >
+        {/* 15 Dec 2026 (Callistus): the place is chosen with Head Out's own
+            search — address search, map pin, current location, Saved places
+            and Recent — on /family-journey/place. */}
         <View style={fjStyles.card}>
           <Text style={fjStyles.cardTitle}>Where are you going?</Text>
-          <Text style={fjStyles.label}>Destination label</Text>
-          <TextInput
+          <Pressable
             testID="fj-destination"
-            style={fjStyles.input}
-            value={j.destination}
-            onChangeText={t => { set({ destination: t }); if (error) setError(''); }}
-            placeholder="e.g. Library, friend's place, hostel"
-            placeholderTextColor={UI_REVISION_V1 ? c.onSurfaceSecondary : c.onSurfaceTertiary}
-            maxLength={80}
-            accessibilityLabel="Destination label"
-          />
-          <Text style={fjStyles.cardSub}>A label only. No map, pin or location is used in this version.</Text>
+            style={(s) => [styles.placeRow, focusRingStyle(s)]}
+            onPress={openPlace}
+            accessibilityRole="button"
+            accessibilityLabel={j.destination.trim() ? `Destination: ${j.destination.trim()}. Change place` : 'Choose a place'}
+          >
+            <View style={styles.placeIcon}>
+              <Ionicons name={j.destination.trim() ? 'location' : 'search'} size={18} color={c.navy} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={j.destination.trim() ? styles.placeLabel : styles.placeHint} numberOfLines={2}>
+                {j.destination.trim() || 'Search a place or pick it on the map'}
+              </Text>
+              {j.destination.trim() ? (
+                <Text style={styles.placeMeta}>
+                  {j.destLat != null && j.destLng != null ? 'Pinned on the map' : 'Typed place, no map pin'}
+                </Text>
+              ) : null}
+            </View>
+            <Text style={styles.placeAction}>{j.destination.trim() ? 'Change' : 'Choose'}</Text>
+          </Pressable>
+          <Text style={fjStyles.cardSub}>Same search as Head Out: type an address, drop a pin on the map, use where you are now, or pick a saved place.</Text>
         </View>
 
         <View style={fjStyles.card}>
@@ -153,6 +176,16 @@ export default function NewJourney() {
 }
 
 const styles = StyleSheet.create({
+  placeRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, marginTop: 6,
+    paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14,
+    borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface,
+  },
+  placeIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3EBDD' },
+  placeLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
+  placeHint: { fontFamily: theme.fonts.body, fontSize: 14, color: c.muted },
+  placeMeta: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
+  placeAction: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   chip: {
     minHeight: UI_REVISION_V1 ? 48 : 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: theme.radius.pill,

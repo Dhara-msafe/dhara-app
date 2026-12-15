@@ -40,6 +40,13 @@ export type SentLog = Record<string, Record<string, number>>;
 export type Journey = {
   id: string;
   destination: string;
+  /** Map point for the destination, picked with Head Out's place search
+   *  (map pin, address search, saved place, current location). Absent or
+   *  null = a typed label only. Stored on this phone with the journey. */
+  destLat?: number | null;
+  destLng?: number | null;
+  /** Saved place (Head Out's Saved places) the destination came from. */
+  savedPlaceId?: string;
   departAt: string;
   arriveAt: string;
   returnAt: string;

@@ -54,7 +54,10 @@ export type LiveSwitches = {
 
 const LIVE: Record<ComingSoonKey, (s: LiveSwitches) => boolean> = {
   consumer:  () => false,          // no consumer screen exists yet
-  family:    (s) => s.familySend,
+  // 15 Dec 2026 (Callistus): Family Journey is open — it left Coming soon
+  // and sits with the working features on Home. (familySend still only
+  // controls the old SMS sending, which stays off.)
+  family:    () => true,
   voice:     (s) => s.voice,
   lawyer:    (s) => s.lawyer,
   pro:       (s) => s.pro,

@@ -96,7 +96,7 @@ export default function FamilyJourneyHub() {
               <View style={fjStyles.card}>
                 <Text style={fjStyles.cardTitle}>Plan a journey</Text>
                 <Text style={fjStyles.cardSub}>
-                  Give it a destination label and the timings you expect. Then choose which trusted contacts
+                  Choose the place (search, map or saved place) and the timings you expect. Then choose which trusted contacts
                   could be told, and exactly what they would see.
                 </Text>
                 <PhaseBadge testID="fj-hub-preview-badge" />
