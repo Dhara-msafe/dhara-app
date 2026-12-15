@@ -343,6 +343,20 @@ async def email_invitation_respond(token: str = Form(...), action: str = Form(..
     )
 
 
+MAX_CIRCLE = 3
+ACTIVE_STATUSES = ("pending", "accepted")
+
+
+def circle_has_duplicate(active: list, norm_phone: str, email: str) -> bool:
+    """True when an active link already has this phone (normalised) or email."""
+    for l in active:
+        if norm_phone and _normalize_phone(l.get("contact_phone", "")) == norm_phone:
+            return True
+        if email and (l.get("contact_email") or "").lower() == email.lower():
+            return True
+    return False
+
+
 @router.post("/trusted-circle/invite")
 async def invite(body: InviteIn, user: dict = Depends(current_user)):
     # ── 1. Validate & normalise the mandatory email ───────────────────────────
@@ -350,8 +364,22 @@ async def invite(body: InviteIn, user: dict = Depends(current_user)):
     if not email:
         raise HTTPException(400, "A valid email address is required")
 
-    # ── 2. Find an existing DHARA account: try phone first, then email ────────
     norm = _normalize_phone(body.phone)
+
+    # ── 1b. One list for Trusted circle + Head Out (15 Dec 2026) ─────────────
+    # The server list is the only list now, so every phone sees the same
+    # people: max 3 active people, and no second active invite for the same
+    # number or email. Revoked / declined / left links don't count.
+    active = [l async for l in db.trusted_circle_links.find(
+        {"owner_id": user["id"], "status": {"$in": list(ACTIVE_STATUSES)}},
+        {"contact_phone": 1, "contact_email": 1},
+    )]
+    if circle_has_duplicate(active, norm, email):
+        raise HTTPException(409, "This person is already in your trusted circle")
+    if len(active) >= MAX_CIRCLE:
+        raise HTTPException(409, f"Your trusted circle is full ({MAX_CIRCLE} people). Remove someone first.")
+
+    # ── 2. Find an existing DHARA account: try phone first, then email ────────
     invitee = None
     if norm:
         async for u in db.users.find({}, {"id": 1, "phone": 1, "email": 1}):
