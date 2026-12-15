@@ -51,6 +51,7 @@ test('first launch keeps its own layout (Language step 1, State after sign-up)',
 
 test('Settings goes back to whoever opened it', () => {
   assert.match(read('app/(tabs)/settings.tsx'), /onBack=\{\(\) => router\.navigate\(tabBackTarget\(from\) as any\)\}/);
-  assert.equal(read('app/(tabs)/me.tsx').split("'/(tabs)/settings?from=me'").length - 1, 2);
+  // 15 Dec 2026: Help & Support has its own page now, so only Settings opens Settings.
+  assert.equal(read('app/(tabs)/me.tsx').split("'/(tabs)/settings?from=me'").length - 1, 1);
   assert.match(read('app/(tabs)/index.tsx'), /'\/\(tabs\)\/settings\?from=ask'/);
 });
