@@ -13,6 +13,11 @@
  * the web the tick uses navigator.vibrate (Android Chrome only; iPhone Safari
  * has no web vibration).
  *
+ * 3rd round (same day): vibration only, never a sound (selectionAsync is a
+ * pure haptic); follows the phone's own 12/24-hour setting (24-hour phones
+ * get an hour wheel 00–23 and no AM/PM wheel, and times show as "21:30");
+ * clear glass instead of smoked (less tint, light blur).
+ *
  * The journey keeps times as text (e.g. "7:30 PM"), exactly as before, so
  * the preview and in-progress screens need no change.
  */
@@ -25,6 +30,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
+import { getCalendars } from 'expo-localization';
 import { glassSurface } from '../ui/glass';
 import { GLASS_LITE } from '../ui/glassGate';
 import { theme } from '../theme';
@@ -40,10 +46,30 @@ export type WheelTime = { hour: number; minute: number; pm: boolean };
 const HOURS = Array.from({ length: 12 }, (_, i) => String(i + 1));
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const AMPM = ['AM', 'PM'];
+const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 
-/** "7:30 PM" */
-export function formatWheelTime(t: WheelTime): string {
-  return `${t.hour}:${String(t.minute).padStart(2, '0')} ${t.pm ? 'PM' : 'AM'}`;
+/** True when the phone is set to the 24-hour clock. Read from the phone's
+ * own setting (expo-localization); falls back to the language's custom. */
+export function phoneUses24h(): boolean {
+  try {
+    const v = getCalendars()?.[0]?.uses24hourClock;
+    if (typeof v === 'boolean') return v;
+  } catch { /* older build without the module */ }
+  try {
+    const hc = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle;
+    if (hc) return hc === 'h23' || hc === 'h24';
+  } catch { /* no Intl */ }
+  return false;
+}
+
+const to24 = (t: WheelTime) => (t.hour % 12) + (t.pm ? 12 : 0);
+const from24 = (h24: number, minute: number): WheelTime =>
+  ({ hour: h24 % 12 === 0 ? 12 : h24 % 12, minute, pm: h24 >= 12 });
+
+/** "7:30 PM", or "19:30" on a 24-hour phone. */
+export function formatWheelTime(t: WheelTime, h24: boolean = phoneUses24h()): string {
+  const mm = String(t.minute).padStart(2, '0');
+  return h24 ? `${String(to24(t)).padStart(2, '0')}:${mm}` : `${t.hour}:${mm} ${t.pm ? 'PM' : 'AM'}`;
 }
 
 /** Reads "7:30 pm", "7 PM", "19:30", "7:30 pm today". Null when no time is in it. */
@@ -199,14 +225,15 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
   const insets = useSafeAreaInsets();
   const [t, setT] = useState<WheelTime>(initial);
   useEffect(() => { if (visible) setT(initial); }, [visible, initial]);
+  const h24 = phoneUses24h();
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.backdropWrap}>
         {/* The page behind goes soft and blurred, so the card floats. */}
-        {!GLASS_LITE && <BlurView intensity={28} tint="light" style={StyleSheet.absoluteFill} />}
+        {!GLASS_LITE && <BlurView intensity={12} tint="light" style={StyleSheet.absoluteFill} />}
         <Pressable style={[StyleSheet.absoluteFill, styles.backdropTint]} onPress={onCancel} accessibilityLabel="Close time picker" />
-        <View style={[styles.card, glassSurface(0.62, 26), { marginBottom: insets.bottom }]} testID="fj-time-sheet">
+        <View style={[styles.card, GLASS_LITE ? glassSurface() : styles.clearGlass, { marginBottom: insets.bottom }]} testID="fj-time-sheet">
           {/* Liquid-glass sheen across the top of the card. */}
           {!GLASS_LITE && <View pointerEvents="none" style={styles.sheen} />}
           <View style={styles.headRow}>
@@ -217,16 +244,20 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
           {visible && (
             <View style={styles.wheels}>
               <View pointerEvents="none" style={[styles.band, !GLASS_LITE && styles.bandGlass]} />
-              <Wheel label="Hour" testID="fj-wheel-hour" width={70} items={HOURS} index={t.hour - 1}
-                onChange={(i) => setT(p => ({ ...p, hour: i + 1 }))} />
+              {h24 ? (
+                <Wheel label="Hour" testID="fj-wheel-hour" width={80} items={HOURS_24} index={to24(t)}
+                  onChange={(i) => setT(p => from24(i, p.minute))} />
+              ) : (
+                <Wheel label="Hour" testID="fj-wheel-hour" width={70} items={HOURS} index={t.hour - 1}
+                  onChange={(i) => setT(p => ({ ...p, hour: i + 1 }))} />
+              )}
               <Text style={styles.colon}>:</Text>
-              <Wheel label="Minute" testID="fj-wheel-minute" width={70} items={MINUTES} index={t.minute}
+              <Wheel label="Minute" testID="fj-wheel-minute" width={h24 ? 80 : 70} items={MINUTES} index={t.minute}
                 onChange={(i) => setT(p => ({ ...p, minute: i }))} />
-              <Wheel label="AM or PM" testID="fj-wheel-ampm" width={70} items={AMPM} index={t.pm ? 1 : 0}
-                onChange={(i) => setT(p => ({ ...p, pm: i === 1 }))} />
-              {/* Fade the wheel ends into the glass. */}
-              <View pointerEvents="none" style={[styles.fade, styles.fadeTop]} />
-              <View pointerEvents="none" style={[styles.fade, styles.fadeBottom]} />
+              {!h24 && (
+                <Wheel label="AM or PM" testID="fj-wheel-ampm" width={70} items={AMPM} index={t.pm ? 1 : 0}
+                  onChange={(i) => setT(p => ({ ...p, pm: i === 1 }))} />
+              )}
             </View>
           )}
 
@@ -268,7 +299,9 @@ export function TimeField({ label, value, placeholder, onChange, defaultTime, op
 }) {
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState<WheelTime>(() => parseWheelTime(value) ?? defaultTime());
-  const shown = value.trim();
+  // Shown in the phone's own 12/24-hour style, whatever style it was saved in.
+  const parsed = parseWheelTime(value);
+  const shown = parsed ? formatWheelTime(parsed) : value.trim();
 
   const openSheet = () => { setStart(parseWheelTime(value) ?? defaultTime()); setOpen(true); };
 
@@ -299,16 +332,29 @@ export function TimeField({ label, value, placeholder, onChange, defaultTime, op
 
 const styles = StyleSheet.create({
   backdropWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22 },
-  backdropTint: { backgroundColor: GLASS_LITE ? 'rgba(14,39,64,0.45)' : 'rgba(14,39,64,0.18)' },
+  backdropTint: { backgroundColor: GLASS_LITE ? 'rgba(14,39,64,0.45)' : 'rgba(14,39,64,0.06)' },
   card: {
     width: '100%', maxWidth: 360, borderRadius: 28, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10,
     gap: 14, overflow: 'hidden',
+  },
+  // Clear glass (3rd round): mostly see-through, light blur, bright edges.
+  clearGlass: {
+    backgroundColor: 'rgba(255,255,255,0.20)',
+    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.95)',
+    ...Platform.select({
+      web: {
+        backdropFilter: 'blur(7px) saturate(170%) brightness(1.06)',
+        WebkitBackdropFilter: 'blur(7px) saturate(170%) brightness(1.06)',
+        boxShadow: '0 18px 40px rgba(11,29,58,0.16), inset 0 1px 0 rgba(255,255,255,1), inset 0 -1px 0 rgba(255,255,255,0.5)',
+      } as any,
+      default: { shadowColor: '#0B1D3A', shadowOpacity: 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
+    }),
   },
   sheen: {
     position: 'absolute', left: 0, right: 0, top: 0, height: 120,
     borderTopLeftRadius: 28, borderTopRightRadius: 28,
     ...Platform.select({
-      web: { backgroundImage: 'linear-gradient(rgba(255,255,255,0.45), rgba(255,255,255,0))' } as any,
+      web: { backgroundImage: 'linear-gradient(rgba(255,255,255,0.30), rgba(255,255,255,0))' } as any,
       default: { backgroundColor: 'rgba(255,255,255,0.18)', height: 56 },
     }),
   },
@@ -322,15 +368,12 @@ const styles = StyleSheet.create({
   },
   // Clear glass strip for the chosen row.
   bandGlass: {
-    backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
+    backgroundColor: 'rgba(255,255,255,0.32)', borderWidth: 1, borderColor: 'rgba(255,255,255,1)',
     ...Platform.select({
       web: { boxShadow: '0 4px 14px rgba(11,29,58,0.10), inset 0 1px 0 rgba(255,255,255,1)' } as any,
       default: { shadowColor: '#0B1D3A', shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
     }),
   },
-  fade: { position: 'absolute', left: 0, right: 0, height: ITEM_H * 1.2 },
-  fadeTop: { top: 0, ...Platform.select({ web: { backgroundImage: 'linear-gradient(rgba(246,248,250,0.85), rgba(246,248,250,0))' } as any, default: {} }) },
-  fadeBottom: { bottom: 0, ...Platform.select({ web: { backgroundImage: 'linear-gradient(rgba(246,248,250,0), rgba(246,248,250,0.85))' } as any, default: {} }) },
   colon: { fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.ink, marginTop: -4 },
   item: { height: ITEM_H, alignItems: 'center', justifyContent: 'center' },
   itemTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 20, color: c.ink },
