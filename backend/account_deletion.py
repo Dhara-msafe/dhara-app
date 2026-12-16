@@ -61,6 +61,7 @@ async def hard_delete_user(db, user_id: str) -> dict:
     # deliberately NOT here — they wait for owner decisions (retention policy).
     for name, flt in (
         ("safety_journeys",       {"user_id": user_id}),
+        ("locker_pin_codes",      {"user_id": user_id}),
         ("safety_alerts",         {"$or": [{"owner_id": user_id}, {"recipient_user_id": user_id}]}),
         ("trusted_circle_links",  {"owner_id": user_id}),
         ("safety_saved_places",   {"owner_id": user_id}),
