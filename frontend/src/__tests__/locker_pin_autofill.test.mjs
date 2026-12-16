@@ -36,19 +36,20 @@ test('typed PIN wins when state already has it; phones always use state', () => 
   assert.equal(pinFromBox('9999', { value: '4821' }, 'ios'), '9999');
 });
 
-test('autofill is turned off on PIN boxes (gate and Change PIN)', () => {
+// 16 Dec 2026: the locker PIN moved to a number pad (src/women/LockerPinGate.tsx).
+// There is no text box left for a browser to autofill.
+const gate = readFileSync(join(root, 'src', 'women', 'LockerPinGate.tsx'), 'utf8');
+
+test('the locker PIN uses the number pad, not a text box (nothing to autofill)', () => {
   assert.deepEqual(PIN_NO_AUTOFILL, { autoComplete: 'one-time-code', textContentType: 'oneTimeCode', importantForAutofill: 'no' });
-  assert.equal((screen.match(/\{\.\.\.PIN_NO_AUTOFILL\}/g) || []).length, 2);
-  assert.match(screen, /ref=\{pinInputRef\}\s*\n\s*testID="evidence-pin-input"/);
+  assert.doesNotMatch(gate, /<TextInput/);
+  assert.doesNotMatch(screen, /testID="evidence-pin-input"/);
+  assert.match(gate, /testID=\{`evidence-pin-key-\$\{k\}`\}/);
 });
 
-test('submit reads the box only after the lockout check, and uses the result everywhere', () => {
-  const sub = screen.slice(screen.indexOf('const submit = useCallback'), screen.indexOf('}, [pin, mode, firstPin, onUnlock]);'));
-  const lockIdx = sub.indexOf('const freshLockoutMs = await getLockoutRemainingMs();');
-  const readIdx = sub.indexOf('const entered = pinFromBox(pin, pinInputRef.current, Platform.OS);');
-  assert.ok(lockIdx > 0 && readIdx > lockIdx, 'box is read only after the lockout re-check');
-  assert.match(sub, /if \(entered\.length < 4\) \{ setError\('Enter at least 4 digits\.'\); return; \}/);
-  assert.match(sub, /await verifyPin\(entered\)/);
-  assert.match(sub, /await setPin\(entered\)/);
-  assert.ok(!/verifyPin\(pin\)|setPin\(pin\)/.test(sub), 'no leftover use of the raw state value');
+test('the lockout is re-read from storage before every PIN check', () => {
+  const sub = gate.slice(gate.indexOf("if (step === 'enter' || step === 'cur') {"));
+  const lockIdx = sub.indexOf('const fresh = await getLockoutRemainingMs();');
+  const checkIdx = sub.indexOf('await verifyPin(value)');
+  assert.ok(lockIdx > 0 && checkIdx > lockIdx, 'lockout checked before the PIN');
 });
