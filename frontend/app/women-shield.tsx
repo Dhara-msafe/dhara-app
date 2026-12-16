@@ -17,6 +17,7 @@ import { loadVisibleRecordings, releaseRecordings } from '@/src/women/evidenceSt
 import { noteQuickExit } from '@/src/voice/speechGate';
 import { activateCover } from '@/src/women/coverState';
 import { setShieldHiddenOnHome } from '@/src/women/discreetHome';
+import { lockShield, requestManagePin } from '@/src/women/shieldPin';
 
 // openPhone is reserved for when tap-to-call is activated on helpline rows
 // NF-UI-REV-09 (Group H, DHARA UI Revision v2.2.1): visible keyboard-focus
@@ -138,6 +139,7 @@ export default function WomenShield() {
   // sessions are not touched.
   const hideAndGoHome = () => {
     setShieldHiddenOnHome(true);
+    lockShield();
     noteQuickExit();
     router.replace('/(tabs)/home');
   };
@@ -218,6 +220,23 @@ export default function WomenShield() {
               <Text style={styles.discreetHideTxt}>{tr('ws.discreet.hide', lang)}</Text>
             </Pressable>
           </View>
+          {!!user?.id && !user?.is_guest && (
+            <View style={styles.pinLine} testID="ws-pin-line">
+              <Ionicons name="lock-closed" size={13} color="rgba(255,255,255,0.75)" />
+              <Text style={styles.pinLineTxt}>PIN lock on</Text>
+              <Text style={styles.pinLineDot}>·</Text>
+              <Pressable
+                onPress={requestManagePin}
+                hitSlop={10}
+                style={(s) => [focusRingStyle(s)]}
+                testID="ws-change-pin"
+                accessibilityRole="button"
+                accessibilityLabel="Change your Women's Shield PIN"
+              >
+                <Text style={styles.pinLineLink}>Change PIN ›</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
 
         <>
@@ -491,6 +510,10 @@ const styles = StyleSheet.create({
   discreetTitle: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
   discreetSub: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, lineHeight: 16, marginTop: 2 },
   discreetHideBtn: { backgroundColor: c.gold, borderRadius: 12, minHeight: 40, minWidth: 64, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  pinLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, paddingHorizontal: 4 },
+  pinLineTxt: { color: 'rgba(255,255,255,0.75)', fontFamily: theme.fonts.body, fontSize: 12.5 },
+  pinLineDot: { color: 'rgba(255,255,255,0.5)', fontSize: 12.5 },
+  pinLineLink: { color: c.gold, fontFamily: theme.fonts.bodyBold, fontSize: 12.5 },
   discreetHideTxt: { color: c.navy, fontFamily: theme.fonts.bodyBold, fontSize: 14 },
 
   section: { paddingHorizontal: 16, marginTop: 18 },

@@ -291,6 +291,7 @@ api = APIRouter(prefix="/api")
 from dependencies import db, corpus_db, current_user, current_user_optional, hash_pw, check_pw, make_token, public_user, meter_llm_use, build_system_prompt, translate_for_retrieval, logger, check_admin_key as _check_admin_key  # noqa: E501
 from api.auth_router     import router as auth_router
 from api.whatsapp_webhook_router import router as whatsapp_webhook_router
+from api.shield_pin_router import router as shield_pin_router
 from api.firebase_auth_router import router as firebase_auth_router
 from api.google_signin_router import router as google_signin_router
 from api.chat_router     import router as chat_router, whisper_transcribe, read_validated_audio
@@ -341,6 +342,7 @@ api.include_router(debug_log_router)
 api.include_router(admin_dashboard_router)
 api.include_router(alerts_router)
 api.include_router(whatsapp_webhook_router)   # Dec 2026: WhatsApp delivery reports
+api.include_router(shield_pin_router)   # 16 Dec 2026: Women's Shield PIN
 api.include_router(upi_billing_router)
 api.include_router(notetaker_router)   # Consultation Notetaker (Phase 1)
 
