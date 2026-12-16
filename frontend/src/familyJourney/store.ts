@@ -28,6 +28,8 @@ export type JourneyContact = {
   arrival: boolean;
   missedCheckin: boolean;
   helpRequest: boolean;
+  /** Server Trusted circle link (16 Dec 2026): alerts go only to links. */
+  linkId?: string;
 };
 
 export type JourneyStatus = 'draft' | 'active' | 'ended';
@@ -40,6 +42,13 @@ export type SentLog = Record<string, Record<string, number>>;
 export type Journey = {
   id: string;
   destination: string;
+  /** Map point for the destination, picked with Head Out's place search
+   *  (map pin, address search, saved place, current location). Absent or
+   *  null = a typed label only. Stored on this phone with the journey. */
+  destLat?: number | null;
+  destLng?: number | null;
+  /** Saved place (Head Out's Saved places) the destination came from. */
+  savedPlaceId?: string;
   departAt: string;
   arriveAt: string;
   returnAt: string;
@@ -54,7 +63,30 @@ export type Journey = {
   endedAt: number | null;
   /** Phase 2 only. Absent on journeys planned before real delivery existed. */
   sent?: SentLog;
+  /** 16 Dec 2026: the journey on DHARA's server that sends family alerts. */
+  serverToken?: string | null;
+  /** Server check-in deadline (ISO) the missed check-in timer watches. */
+  serverDeadline?: string | null;
+  /** 16 Dec 2026: how the trip ended (shown on the Trip finished screen). */
+  endReason?: 'arrived' | 'stopped' | null;
+  /** What happened during the trip, oldest first. */
+  events?: TripEvent[];
 };
+
+export type TripEventKind = 'checkin' | 'missed' | 'help' | 'arrived' | 'stopped';
+export type TripEvent = { t: number; kind: TripEventKind };
+
+/** Add an event to the trip's log (kept small). */
+export function withEvent(j: Journey, kind: TripEventKind, t: number = Date.now()): Journey {
+  const events = [...(j.events ?? []), { t, kind }].slice(-40);
+  return { ...j, events };
+}
+
+/** Finish the trip on the phone; the summary shows until she taps Done. */
+export function endedJourney(j: Journey, reason: 'arrived' | 'stopped', t: number = Date.now()): Journey {
+  const base = withEvent(j, reason, t);
+  return { ...base, status: 'ended', endedAt: t, endReason: reason, arrivedAt: reason === 'arrived' ? t : j.arrivedAt };
+}
 
 export const CHECKIN_OPTIONS: { label: string; mins: number | null }[] = [
   { label: 'No reminders', mins: null },
