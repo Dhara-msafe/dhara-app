@@ -16,12 +16,12 @@ Keys are read from the environment, per provider:
     ANTHROPIC_API_KEY   — for provider "anthropic"
     OPENAI_API_KEY      — for provider "openai"
     provider "gemini" (Google) — either of:
-      * GEMINI_API_KEY (a Gemini API key from Google AI Studio). Used whenever
-        it is set, unless GEMINI_USE_VERTEX=true.
-      * otherwise Vertex AI with the existing Google service account:
+      * Vertex AI with the Google service account (always preferred):
         GOOGLE_CLOUD_PROJECT + GOOGLE_SERVICE_ACCOUNT_JSON (the account needs
         the "Vertex AI User" role). Region: GEMINI_LOCATION
         (default asia-south1 = Mumbai).
+      * GEMINI_API_KEY (Google AI Studio) only when the service account is not
+        set up, or GEMINI_USE_VERTEX=false.
 
 The `api_key` argument is accepted for backward compatibility and ignored:
 one key can no longer serve every provider. If the key for the requested
@@ -55,15 +55,15 @@ def _env(name: str) -> str:
 
 def gemini_mode() -> str:
     """'vertex', 'api_key' or '' (not configured)."""
-    # A Gemini API key wins when it is set, unless GEMINI_USE_VERTEX=true.
-    force = _env("GEMINI_USE_VERTEX").lower()
+    # Vertex AI (Mumbai, service account) always wins when it is set up, even
+    # if someone later adds a GEMINI_API_KEY. The key is only a fallback for a
+    # server without the service account, or when GEMINI_USE_VERTEX=false.
+    off = _env("GEMINI_USE_VERTEX").lower() in ("0", "false", "no", "off")
     has_vertex = bool(_env("GOOGLE_CLOUD_PROJECT") and _env("GOOGLE_SERVICE_ACCOUNT_JSON"))
-    if force in ("1", "true", "yes", "on") and has_vertex:
+    if has_vertex and not off:
         return "vertex"
     if _env("GEMINI_API_KEY"):
         return "api_key"
-    if has_vertex and force not in ("0", "false", "no", "off"):
-        return "vertex"
     return ""
 
 
