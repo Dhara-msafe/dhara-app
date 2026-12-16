@@ -98,5 +98,5 @@ export function ageOn(iso: string, today: Date = new Date()): number {
 export const PROFILE_GUARD_SKIP = new Set([
   'complete-profile', 'consent', 'language', 'how-it-helps', 'login', 'signup', 'verify-email',
   'forgot-password', 'emergency', 'guardian', 'pay-upi', 'admin-upi-review', 'admin-issues',
-  'ui-kit', 'state', 'permissions-setup', 'delete-account', 'invite', 'under-18',
+  'ui-kit', 'state', 'permissions-setup', 'delete-account', 'invite', 'under-18', 'family-ok',
 ]);
