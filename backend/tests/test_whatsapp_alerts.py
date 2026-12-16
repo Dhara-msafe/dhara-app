@@ -585,3 +585,48 @@ async def test_invite_v2_not_approved_falls_back_to_link_in_text(env, monkeypatc
     call = FakeMeta.calls[-1]["json"]["template"]
     assert call["name"] == "dhara_safety_invite"
     assert "/api/trusted-circle/invitation/email/" in call["components"][0]["parameters"][2]["text"]
+
+
+# ── Number registration from the admin page (17 Dec 2026) ───────────────────
+
+@pytest.mark.asyncio
+async def test_register_number_checks_input_and_calls_meta(monkeypatch):
+    monkeypatch.setenv("WHATSAPP_ACCESS_TOKEN", "tok")
+    calls = []
+
+    async def fake_graph(method, path, **kw):
+        calls.append((method, path, kw))
+        return 200, {"success": True}
+    monkeypatch.setattr(wa, "_graph", fake_graph)
+    assert (await wa.register_number("abc", "123456"))["ok"] is False
+    assert (await wa.register_number("1568408763011655", "12345"))["ok"] is False
+    assert not calls
+    res = await wa.register_number("1568408763011655", "123456")
+    assert res == {"ok": True}
+    assert calls[0][:2] == ("POST", "1568408763011655/register")
+    assert calls[0][2]["json"] == {"messaging_product": "whatsapp", "pin": "123456"}
+
+
+@pytest.mark.asyncio
+async def test_register_number_reports_meta_refusal(monkeypatch):
+    monkeypatch.setenv("WHATSAPP_ACCESS_TOKEN", "tok")
+
+    async def fake_graph(method, path, **kw):
+        return 400, {"error": {"code": 133005, "message": "Two step verification PIN mismatch"}}
+    monkeypatch.setattr(wa, "_graph", fake_graph)
+    res = await wa.register_number("1568408763011655", "123456")
+    assert res["ok"] is False and res["error_code"] == 133005 and "PIN" in res["error"]
+
+
+def test_admin_register_needs_key(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    import api.admin_dashboard_router as adr
+    monkeypatch.setenv("ADMIN_KEY", "k" * 20)
+    app = FastAPI(); app.include_router(adr.router, prefix="/api")
+    c = TestClient(app)
+    r = c.post("/api/admin/dash/whatsapp/register", json={"phone_number_id": "1", "pin": "123456"})
+    assert r.status_code == 401
+    page = c.get("/api/admin/whatsapp-number")
+    assert page.status_code == 200 and "Register a WhatsApp number" in page.text
+    assert page.headers["cache-control"] == "no-store"
