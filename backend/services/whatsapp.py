@@ -403,3 +403,29 @@ async def register_number(phone_number_id: str, pin: str) -> dict:
         return {"ok": False, "http": code, **_meta_error(body)}
     logger.info("[whatsapp] phone number %s registered", phone_number_id)
     return {"ok": True}
+
+
+async def token_info() -> dict:
+    """What Meta says about the server's own token (never the token itself):
+    valid or not, which app, which type, which permissions and accounts."""
+    if not _token():
+        return {"ok": False, "error": "WHATSAPP_ACCESS_TOKEN is not set on this server."}
+    tok = _token()
+    code, body = await _graph("GET", "debug_token", params={"input_token": tok})
+    if code >= 400:
+        return {"ok": False, "http": code, **_meta_error(body)}
+    d = body.get("data") or {}
+    return {
+        "ok": True,
+        "is_valid": d.get("is_valid"),
+        "app_id": d.get("app_id"),
+        "application": d.get("application"),
+        "type": d.get("type"),
+        "expires_at": d.get("expires_at"),
+        "scopes": d.get("scopes"),
+        "granular_scopes": d.get("granular_scopes"),
+        "error": (d.get("error") or {}).get("message"),
+        "token_length": len(tok),
+        "token_has_spaces": any(ch.isspace() for ch in tok),
+        "phone_number_id_setting": _phone_number_id(),
+    }
