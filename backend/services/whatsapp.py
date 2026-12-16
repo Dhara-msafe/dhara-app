@@ -84,6 +84,8 @@ TEMPLATES: dict[str, int] = {
     "dhara_family_missed_checkin": 4,  # contact, owner, place, due time
     "dhara_family_help": 4,            # contact, owner, place, time asked
     "dhara_family_arrived": 4,         # contact, owner, place, arrival time
+    # 16 Dec 2026 — PIN reset code (Meta "Authentication" template, Copy code).
+    "dhara_pin_code": 1,
 }
 
 # Templates that end with one URL button whose address takes a variable
@@ -98,6 +100,8 @@ URL_BUTTON_TEMPLATES: dict[str, int] = {
     "dhara_help_requested_v3": 1,
     # Button base: <PUBLIC_BASE_URL>/api/family/ok/{{1}}
     "dhara_family_invite": 1,
+    # Authentication template: the Copy code button takes the code itself.
+    "dhara_pin_code": 1,
 }
 
 # Journey started with the live link: newest wording first. A template Meta
