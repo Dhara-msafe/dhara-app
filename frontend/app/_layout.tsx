@@ -25,6 +25,7 @@ import { AutoHeaderFrame } from "@/src/ui/AutoHeader";
 import { IssueReporterButton } from "@/src/components/IssueReporterButton";
 import { DockedStack } from "@/src/components/dhara/FloatingDock";
 import { ComingSoonGate } from "@/src/preview/ComingSoonGate";
+import { ShieldPinGate } from "@/src/women/ShieldPinGate";
 import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
 import { AuthProvider, useAuth } from "@/src/auth";
@@ -595,6 +596,8 @@ export default function RootLayout() {
               {isWideWeb && <IssueReporterButton />}
               {/* Web preview only: screens not yet off Emergent show "Coming soon". */}
               <ComingSoonGate />
+              {/* Women's Shield PIN: asked on every way into the Shield. */}
+              <ShieldPinGate />
               </EvidenceRecorderProvider>
             </AuthProvider>
           </PhoneStatusBarSpace>
