@@ -15,6 +15,7 @@ import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { JourneyHeader, JourneyHelpRow, AlertsBadge, FamilyJourneyOff, fjStyles } from '@/src/familyJourney/ui';
 import { startServerJourney, linkIdOf } from '@/src/familyJourney/server';
+import { ctxFromJourney, showOngoing } from '@/src/familyJourney/ongoing';
 import { loadPickableContacts, type PickableContact } from '@/src/familyJourney/contacts';
 import { isLocalOnly, loadJourney, saveJourney, useFamilyJourneyEnabled, type Journey } from '@/src/familyJourney/store';
 import { MODE_META, buildPreview, enabledModes } from '@/src/familyJourney/previewCopy';
@@ -66,6 +67,9 @@ export default function JourneyPreview() {
       }
     }
     await saveJourney({ ...journey, contacts, status: 'active', startedAt: now, lastCheckinAt: now, endedAt: null, serverToken, serverDeadline });
+    // Pinned "trip running" notification with Check in / I've arrived / Stop (Android).
+    const ctx = ctxFromJourney(user?.id, { ...journey, contacts, serverToken, serverDeadline });
+    if (ctx) showOngoing(ctx).catch(() => {});
     setStarting(false);
     // Drop the plan/contacts/preview screens so Back from a running journey
     // never reopens the setup flow.

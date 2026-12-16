@@ -10,7 +10,7 @@
  * Stop ends it without telling anyone.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, AppState } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
@@ -19,6 +19,7 @@ import { JourneyHeader, JourneyHelpRow, PhaseBadge, ConfirmSheet, FamilyJourneyO
 import { isLocalOnly, loadJourney, saveJourney, clearJourney, nextCheckinDueAt, useFamilyJourneyEnabled, type Journey } from '@/src/familyJourney/store';
 import { modeNote, type PreviewMode } from '@/src/familyJourney/previewCopy';
 import { serverArrived, serverCheckIn, serverHelp, serverStop } from '@/src/familyJourney/server';
+import { clearOngoing, ctxFromJourney, showOngoing } from '@/src/familyJourney/ongoing';
 // NF-UI-REV-07 (Group G, DHARA UI Revision v2.2.1): visible keyboard-focus
 // ring + missing a11y labels only.
 import { focusRingStyle } from '@/src/a11yFocus';
@@ -40,7 +41,7 @@ function names(list: { name: string }[]) {
 
 export default function ActiveJourney() {
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
 
   const [journey, setJourney] = useState<Journey | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -55,7 +56,12 @@ export default function ActiveJourney() {
     useCallback(() => {
       let alive = true;
       loadJourney().then(j => { if (alive) setJourney(j); });
-      return () => { alive = false; };
+      // Taps on the pinned notification change the journey while the app is
+      // in the background: read it again when the app comes back.
+      const sub = AppState.addEventListener('change', st => {
+        if (st === 'active') loadJourney().then(j => { if (alive) setJourney(j); });
+      });
+      return () => { alive = false; sub.remove(); };
     }, []),
   );
 
@@ -107,6 +113,8 @@ export default function ActiveJourney() {
     if (live) {
       const r: any = await serverCheckIn(token!, journey.serverToken!, journey);
       await persist({ lastCheckinAt: Date.now(), serverDeadline: r?.expected_checkin_at ?? journey.serverDeadline });
+      const ctx = ctxFromJourney(user?.id, { ...journey, serverDeadline: r?.expected_checkin_at ?? journey.serverDeadline });
+      if (ctx) showOngoing(ctx, '\u2713 Checked in').catch(() => {});
     } else {
       await persist({ lastCheckinAt: Date.now() });
     }
@@ -115,6 +123,7 @@ export default function ActiveJourney() {
 
   const arrived = () => run('arrived', async () => {
     if (live) await serverArrived(token!, journey.serverToken!);
+    clearOngoing().catch(() => {});
     await persist({ arrivedAt: Date.now() });
     const told = contactsFor('arrival');
     setNote(live && told.length ? `${names(told)} will be told you arrived.` : 'Marked as arrived.');
@@ -242,6 +251,7 @@ export default function ActiveJourney() {
         onConfirm={async () => {
           setAskStop(false);
           if (live) { try { await serverStop(token!, journey.serverToken!); } catch { /* the server closes it on its own later */ } }
+          clearOngoing().catch(() => {});
           await clearJourney();
           setJourney(null);
           try { router.dismissTo('/family-journey'); } catch { router.replace('/family-journey'); }

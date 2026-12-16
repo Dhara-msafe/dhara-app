@@ -230,17 +230,29 @@ async function readJson<T>(key: string): Promise<T | null> {
 // ── Registration (module scope, imported early from app/_layout.tsx) ───────
 // Android runs NOTIFICATION_TASK for a button tap while the app is in the
 // background or closed; with the app open the response listener handles it.
-if (journeyAlertsSupported()) {
+// 16 Dec 2026: the same task also carries Family Journey's pinned "trip
+// running" notification buttons (src/familyJourney/ongoing.ts), so it is
+// registered on every Android build, not only with Head Out tracking on.
+async function handleAnyJourneyResponse(resp: Notifications.NotificationResponse | null | undefined): Promise<void> {
+  if (!resp) return;
+  try {
+    const { handleOngoingResponse } = await import('@/src/familyJourney/ongoing');
+    if (await handleOngoingResponse(resp)) return;
+  } catch { /* fall through to Head Out */ }
+  if (journeyAlertsSupported()) await handleJourneyAlertResponse(resp);
+}
+
+if (Platform.OS === 'android') {
   try {
     TaskManager.defineTask(NOTIFICATION_TASK, async ({ data }) => {
       const d = data as any;
       if (d && typeof d === 'object' && 'actionIdentifier' in d) {
-        await handleJourneyAlertResponse(d as Notifications.NotificationResponse);
+        await handleAnyJourneyResponse(d as Notifications.NotificationResponse);
       }
     });
     Notifications.registerTaskAsync(NOTIFICATION_TASK).catch(() => {});
-    Notifications.addNotificationResponseReceivedListener((resp) => { void handleJourneyAlertResponse(resp); });
+    Notifications.addNotificationResponseReceivedListener((resp) => { void handleAnyJourneyResponse(resp); });
     // Opened from a tap while the app was closed.
-    Notifications.getLastNotificationResponseAsync().then((r) => { void handleJourneyAlertResponse(r); }).catch(() => {});
+    Notifications.getLastNotificationResponseAsync().then((r) => { void handleAnyJourneyResponse(r); }).catch(() => {});
   } catch { /* never block app start */ }
 }
