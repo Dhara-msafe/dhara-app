@@ -6,8 +6,8 @@ import { loadVisibleRecordings } from '@/src/women/evidenceStore';
 import { setEvidenceAutoRecord, type EvidenceAutoAction } from '@/src/women/evidenceAutoRecord';
 import { Ionicons } from '@expo/vector-icons';
 import { AppHeader, Panel, Body, Tile, TileGrid, Button, ButtonRow } from '@/src/ui/kit';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isCoverActive } from '@/src/women/coverState';
+import { isShieldHiddenOnHome, onShieldHiddenChange } from '@/src/women/discreetHome';
 import { useSizeClass } from '@/src/ui/useSizeClass';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { theme } from '@/src/theme';
@@ -27,6 +27,8 @@ import { COMING_SOON_ENABLED, LIVE_SWITCHES, comingSoonFeatures, isComingSoon } 
 const HEAD_OUT_ENABLED = process.env.EXPO_PUBLIC_SAFETY_SESSION_V1 === 'true';
 
 const c = theme.colors;
+/** Routes that belong to Women's Shield; hidden from Home after Discreet mode "Hide". */
+const SHIELD_ROUTES = ['/women-shield', '/women/head-out', '/family-journey'];
 const TRUSTED_CIRCLE_RECIPIENT = process.env.EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT === 'true';
 
 /** COMING_SOON_V1: features that aren't live yet leave Help journeys and sit
@@ -56,19 +58,20 @@ export default function Home() {
   // Same scope the Evidence Locker uses, re-read whenever Home is shown again.
   const lockerScope = user?.id || 'device';
   const [lockerCount, setLockerCount] = useState<number | null>(null);
-  const [discreetOn, setDiscreetOn] = useState(true); // hidden until we know
+  // Discreet mode "Hide" on the Women's Shield hub: every Shield entry point
+  // leaves Home until the app is opened again (src/women/discreetHome.ts).
+  const [shieldHidden, setShieldHidden] = useState(isShieldHiddenOnHome());
+  useEffect(() => onShieldHiddenChange(setShieldHidden), []);
   useFocusEffect(useCallback(() => {
     let alive = true;
     const read = () => loadVisibleRecordings(lockerScope).then((rows) => { if (alive) setLockerCount(rows.length); }).catch(() => {});
     read();
-    // Discreet mode on: never show how many items are saved.
-    if (user?.id) AsyncStorage.getItem(`ws_discreet_${user.id}`).then((v) => { if (alive) setDiscreetOn(v === '1'); }).catch(() => {});
-    else setDiscreetOn(false);
+    setShieldHidden(isShieldHiddenOnHome());
     // Leaving the locker mid-recording saves in the background; read again once that has finished.
     const later = setTimeout(read, 4000);
     return () => { alive = false; clearTimeout(later); };
-  }, [lockerScope, user?.id]));
-  const lockerHint = lockerCount && !discreetOn && !isCoverActive() ? `${lockerCount} saved` : 'Keep records private';
+  }, [lockerScope]));
+  const lockerHint = lockerCount && !shieldHidden && !isCoverActive() ? `${lockerCount} saved` : 'Keep records private';
   const recordNowAt = useRef(0);
   const openLocker = (autoRecord?: EvidenceAutoAction) => {
     const now = Date.now();
@@ -105,7 +108,12 @@ export default function Home() {
     labor:    ['/all-help'],
   };
 
-  const { interests, primaryInterest, loaded } = useUserProfile();
+  const { interests, primaryInterest: savedInterest, loaded } = useUserProfile();
+  // While the Shield is hidden, a women's-safety interest must not bring it
+  // back through the "For you" card or the Try saying questions.
+  const primaryInterest = shieldHidden && savedInterest && SHIELD_ROUTES.includes(savedInterest.route)
+    ? null
+    : savedInterest;
   const profileRoutes = primaryInterest ? (journeyProfileMap[primaryInterest.key] ?? []) : [];
 
   const journeys = [
@@ -132,17 +140,19 @@ export default function Home() {
       : []),
   ];
 
+  const shownJourneys = shieldHidden ? journeys.filter((j) => !SHIELD_ROUTES.includes(j.route)) : journeys;
+
   // Promote profile-matching tiles right after the engine tile (position 1).
   const sortedJourneys = profileRoutes.length > 0
     ? [
-        journeys[0], // engine always first
-        ...journeys.slice(1).sort((a, b) => {
+        shownJourneys[0], // engine always first
+        ...shownJourneys.slice(1).sort((a, b) => {
           const aMatch = profileRoutes.includes(a.route) ? -1 : 0;
           const bMatch = profileRoutes.includes(b.route) ? -1 : 0;
           return aMatch - bMatch;
         }),
       ]
-    : journeys;
+    : shownJourneys;
   // 'engine.title' and 'j.*' are looked up in ui18n.ts; fall back to a plain
   // English label if a language pack hasn't added the key yet.
   const jLabel = (key: string) => (key === 'engine.title' ? 'Dhara Engine' : tr(key, lang));
@@ -243,6 +253,7 @@ export default function Home() {
         </View>
 
         {/* ── Women's Shield: the four safety tools, one tap from Home ── */}
+        {!shieldHidden && (
         <View style={{ paddingHorizontal: size.margin }}>
           <Panel tone="blue" title="Women’s Shield" testID="home-shield-panel">
             <Body>Safe journeys, trusted people, your records and emergency help.</Body>
@@ -263,6 +274,7 @@ export default function Home() {
             <Button label="Open Women’s Shield" variant="outline" full testID="home-open-shield" onPress={() => router.push('/women-shield')} />
           </Panel>
         </View>
+        )}
 
         {/* ── Try saying ───────────────────────────────── */}
         <View style={[styles.trySection, { paddingHorizontal: size.margin }]}>
@@ -320,6 +332,7 @@ export default function Home() {
         ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shelf}>
           {forYouPrimaryCard}
+          {!shieldHidden && (
           <View style={[styles.forYouCard, styles.forYouCardLight]}>
             <View style={styles.forYouTag}>
               <Ionicons name="navigate-outline" size={13} color={c.darkGold} />
@@ -338,9 +351,10 @@ export default function Home() {
               <Text style={styles.navyBtnTxt}>Start</Text>
             </Pressable>
           </View>
+          )}
 
           {/* ── Family Journey (Phase 1 preview) — hidden when switched off ── */}
-          {familyJourneyEnabled && !FAMILY_SOON && (
+          {familyJourneyEnabled && !FAMILY_SOON && !shieldHidden && (
             <Pressable
               style={[styles.forYouCard, styles.forYouCardLight]}
               onPress={() => router.push('/family-journey')}

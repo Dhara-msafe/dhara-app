@@ -16,6 +16,7 @@ import { fetchFlags, fetchHelplines, safetyRoute, setCheckin as persistCheckin, 
 import { loadVisibleRecordings, releaseRecordings } from '@/src/women/evidenceStore'; // Fix (S1-2): count only visible (non-segment) items
 import { noteQuickExit } from '@/src/voice/speechGate';
 import { activateCover } from '@/src/women/coverState';
+import { setShieldHiddenOnHome } from '@/src/women/discreetHome';
 
 // openPhone is reserved for when tap-to-call is activated on helpline rows
 // NF-UI-REV-09 (Group H, DHARA UI Revision v2.2.1): visible keyboard-focus
@@ -66,10 +67,6 @@ export default function WomenShield() {
   const router = useRouter();
   const { language, user } = useAuth();
   const lang = language.code;
-  // D1 — prefsLoading=true until AsyncStorage resolves; prevents sensitive-content
-  // flash on mount and ensures cross-account state is wiped before new pref loads.
-  const [prefsLoading, setPrefsLoading] = useState(true);
-  const [discreet, setDiscreet] = useState(false);
   const [checkin, setCheckin] = useState(true);
   const [helplines, setHelplines] = useState<Helpline[]>([]);
   // v2.2 phase 6: status from openPhone() (same line as on Emergency).
@@ -127,27 +124,22 @@ export default function WomenShield() {
 
   const onCheckin = async (v: boolean) => { setCheckin(v); await persistCheckin(v); };
 
-  // D1 — account-scoped discreet preference.
-  // Key is per-user so logout/account-switch wipes the value automatically.
-  // Guests (no user.id) get session-only behaviour — pref resets on mount.
+  // Discreet mode (16 Dec 2026): opening the hub always shows everything.
+  // The old switch blanked the page and was remembered per account, so the
+  // hub kept opening blank; clear that old saved value once.
   useEffect(() => {
-    let alive = true;
-    setPrefsLoading(true);
-    setDiscreet(false); // safe default; cleared immediately before new pref loads
-    const key = user?.id ? `ws_discreet_${user.id}` : null;
-    (async () => {
-      const saved = key ? await AsyncStorage.getItem(key).catch(() => null) : null;
-      if (alive) { setDiscreet(saved === '1'); setPrefsLoading(false); }
-    })();
-    return () => { alive = false; };
+    setShieldHiddenOnHome(false);
+    if (user?.id) AsyncStorage.removeItem(`ws_discreet_${user.id}`).catch(() => {});
   }, [user?.id]);
 
-  const handleDiscreet = async (v: boolean) => {
-    setDiscreet(v);
-    const key = user?.id ? `ws_discreet_${user.id}` : null;
-    if (key) await AsyncStorage.setItem(key, v ? '1' : '0').catch(() => {});
-    // Masking does NOT touch any active recording, journey, Head Out timer or
-    // SOS session. Those lifecycle owners are fully independent of this flag.
+  // Hide: leave at once for Home, with the Women's Shield block taken off
+  // Home until the app is opened again. Like Quick exit, Back does not return
+  // here and nothing speaks. Recordings, journeys, Head Out timers and SOS
+  // sessions are not touched.
+  const hideAndGoHome = () => {
+    setShieldHiddenOnHome(true);
+    noteQuickExit();
+    router.replace('/(tabs)/home');
   };
 
   const openScenario = async (scenarioKey: string) => {
@@ -210,42 +202,25 @@ export default function WomenShield() {
               <Text style={styles.subtitle}>{tr('ws.subtitle', lang)}</Text>
             </View>
           </View>
-          <View style={styles.discreet}>
+          <View style={styles.discreet} testID="ws-discreet-row">
             <Ionicons name="eye-off-outline" size={22} color="#fff" />
             <View style={{ flex: 1 }}>
-              <Text style={styles.discreetTitle}>{discreet ? tr('ws.discreet', lang) : tr('ws.discreet.off', lang)}</Text>
+              <Text style={styles.discreetTitle}>{tr('ws.discreet.off', lang)}</Text>
               <Text style={styles.discreetSub}>{tr('ws.discreet.sub', lang)}</Text>
             </View>
-            <Switch testID="ws-discreet-switch" accessibilityLabel={tr(UI_V22_P8 ? 'ws.discreet.off' : 'ws.discreet', lang)}
-              {...(UI_V22_P8 ? { accessibilityRole: 'switch' as const, accessibilityState: { checked: discreet } } : {})}
-              value={discreet} onValueChange={handleDiscreet} trackColor={{ true: c.gold, false: '#334' }} thumbColor="#fff" />
+            <Pressable
+              onPress={hideAndGoHome}
+              style={(s) => [styles.discreetHideBtn, focusRingStyle(s)]}
+              testID="ws-discreet-hide"
+              accessibilityRole="button"
+              accessibilityLabel={tr('ws.discreet.hideA11y', lang)}
+            >
+              <Text style={styles.discreetHideTxt}>{tr('ws.discreet.hide', lang)}</Text>
+            </Pressable>
           </View>
         </View>
 
-        {/* D1 — neutral cover while prefs loading or discreet is active.
-            Sensitive headings, contacts, tools and evidence are absent from
-            the render tree (not merely hidden) when discreet=true.           */}
-        {(!prefsLoading && discreet) && (
-          <View testID="ws-discreet-cover" style={styles.discreetCover}>
-            <Ionicons name="lock-closed" size={44} color={UI_V22_S4 ? shieldColors.textFaint : c.muted} style={{ marginBottom: 14 }} />
-            <Text style={styles.discreetCoverTitle}>Sensitive screen hidden.</Text>
-            <Text style={styles.discreetCoverNote}>
-              {'This hides this screen. It does not change phone notifications or erase browsing history.'}
-            </Text>
-            <Pressable
-              style={(s) => [styles.revealBtn, focusRingStyle(s)]}
-              onPress={() => handleDiscreet(false)}
-              accessibilityRole="button"
-              accessibilityLabel="Show sensitive content again"
-              testID="ws-show-again"
-            >
-              <Text style={styles.revealBtnTxt}>Show again</Text>
-            </Pressable>
-          </View>
-        )}
-
-        {/* Sensitive content — removed from the tree while discreet is on */}
-        {(!prefsLoading && !discreet) && <>
+        <>
 
         {/* v2.2 phase 8: safety tools first, rights below (flag ON). */}
         {UI_V22_P8 && <>
@@ -421,7 +396,7 @@ export default function WomenShield() {
             </Pressable>
           </View>
         </View>
-        </>}
+        </>
       </ScrollView>
     </>
   );
@@ -514,7 +489,9 @@ const styles = StyleSheet.create({
   subtitle: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 },
   discreet: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 14, marginTop: 18 },
   discreetTitle: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
-  discreetSub: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 },
+  discreetSub: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, lineHeight: 16, marginTop: 2 },
+  discreetHideBtn: { backgroundColor: c.gold, borderRadius: 12, minHeight: 40, minWidth: 64, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  discreetHideTxt: { color: c.navy, fontFamily: theme.fonts.bodyBold, fontSize: 14 },
 
   section: { paddingHorizontal: 16, marginTop: 18 },
   h2: { fontFamily: theme.fonts.displayBold, fontSize: 17, color: UI_V22_S4 ? shieldColors.text : c.ink },
@@ -559,10 +536,4 @@ const styles = StyleSheet.create({
   planBtn: { backgroundColor: UI_V22_S4 ? shieldColors.lavenderBgDeep : c.navy, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18 },
   planBtnTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
 
-  // D1 — discreet cover styles
-  discreetCover: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 36, paddingVertical: 60 },
-  discreetCoverTitle: { fontFamily: theme.fonts.displayBold, fontSize: 19, color: UI_V22_S4 ? shieldColors.text : c.ink, textAlign: 'center', marginBottom: 12 },
-  discreetCoverNote: { fontFamily: theme.fonts.body, fontSize: 13, color: UI_V22_S4 ? shieldColors.textMuted : c.muted, textAlign: 'center', lineHeight: 18, marginBottom: 24 },
-  revealBtn: { backgroundColor: UI_V22_S4 ? shieldColors.lavenderBgDeep : c.navy, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 36 },
-  revealBtnTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 14 },
 });
