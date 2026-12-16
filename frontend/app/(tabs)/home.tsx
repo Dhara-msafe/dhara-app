@@ -7,7 +7,7 @@ import { setEvidenceAutoRecord, type EvidenceAutoAction } from '@/src/women/evid
 import { Ionicons } from '@expo/vector-icons';
 import { AppHeader, Panel, Body, Tile, TileGrid, Button, ButtonRow } from '@/src/ui/kit';
 import { isCoverActive } from '@/src/women/coverState';
-import { isShieldHiddenOnHome, onShieldHiddenChange } from '@/src/women/discreetHome';
+import { isShieldHiddenOnHome, onShieldHiddenChange, setShieldHiddenOnHome } from '@/src/women/discreetHome';
 import { useSizeClass } from '@/src/ui/useSizeClass';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { theme } from '@/src/theme';
@@ -274,6 +274,22 @@ export default function Home() {
             <Button label="Open Women’s Shield" variant="outline" full testID="home-open-shield" onPress={() => router.push('/women-shield')} />
           </Panel>
         </View>
+        )}
+        {/* Discreet mode: the way back without closing the app. Neutral words
+            on purpose, so it never says what was hidden. */}
+        {shieldHidden && (
+          <View style={{ paddingHorizontal: size.margin }}>
+            <Pressable
+              style={(state) => [styles.showAllTools, focusRingStyle(state)]}
+              onPress={() => setShieldHiddenOnHome(false)}
+              testID="home-show-all-tools"
+              accessibilityRole="button"
+              accessibilityLabel="Show all tools"
+            >
+              <Ionicons name="grid-outline" size={16} color={c.navy} />
+              <Text style={styles.showAllToolsTxt}>Show all tools</Text>
+            </Pressable>
+          </View>
         )}
 
         {/* ── Try saying ───────────────────────────────── */}
@@ -571,6 +587,8 @@ const styles = StyleSheet.create({
   askAction: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: c.paper, borderWidth: 1, borderColor: c.outlineBorder, borderRadius: 12 },
   askActionTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.navy },
   trySection: { marginTop: 10 },
+  showAllTools: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10, backgroundColor: c.paper, borderWidth: 1, borderStyle: 'dashed', borderColor: c.outlineBorder, borderRadius: 12 },
+  showAllToolsTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.navy },
   tryLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.goldText, letterSpacing: 1, marginBottom: 8 },
   tryChip: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, backgroundColor: c.paper, borderWidth: 1, borderColor: c.lines, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8 },
   tryChipTxt: { flex: 1, fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 18, color: c.ink },
