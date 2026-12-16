@@ -164,6 +164,73 @@ The journey is over and their live location is no longer shared with you. Thank 
 ```
 Samples: `Anita`, `Priya`, `Office`, `7:05 PM on 10 December`.
 
+### 7. Family Journey templates (16 Dec 2026, 4 new, all Utility, English `en`)
+Family wording, no location, no live map. Sent first for Family Journey; until
+Meta approves them the older wording above goes out instead.
+
+#### 7a. `dhara_family_invite` (2 variables + button)
+```
+Hi {{1}},
+
+👨‍👩‍👧 *{{2}} added you as family* for their trips on DHARA.
+
+Tap *OK* below and you will get a message when they reach their place, miss a check-in or ask for help.
+
+You do not need to install anything.
+
+— DHARA family updates
+```
+Samples: `Amma`, `Asha`.
+Button: Visit website, dynamic, text "Open and tap OK", URL
+`https://api.askdhara.in/api/family/ok/{{1}}`, sample `AbCdEf123`.
+
+#### 7b. `dhara_family_missed_checkin` (4 variables, no button)
+```
+Hi {{1}},
+
+⏰ *{{2}} missed a check-in*
+
+📍 *Trip to:* {{3}}
+🕒 *Check-in was due by:* {{4}}
+
+This does not mean something is wrong. Please try to call them.
+🆘 If you cannot reach them and you are worried, call *112*.
+
+— DHARA family updates
+```
+Samples: `Amma`, `Asha`, `College gate`, `10:30 PM on 16 December`.
+
+#### 7c. `dhara_family_help` (4 variables, no button)
+```
+Hi {{1}},
+
+🆘 *{{2}} asked for help*
+
+📍 *Trip to:* {{3}}
+🕒 *Asked at:* {{4}}
+
+📞 Please call them right away.
+🚓 If you cannot reach them, call *112*.
+
+— DHARA family updates
+```
+Samples: `Amma`, `Asha`, `College gate`, `10:42 PM on 16 December`.
+
+#### 7d. `dhara_family_arrived` (4 variables, no button)
+```
+Hi {{1}},
+
+✅ *{{2}} reached their place*
+
+📍 *Place:* {{3}}
+🕒 *Arrived at:* {{4}}
+
+Thank you for looking out for them 💙
+
+— DHARA family updates
+```
+Samples: `Amma`, `Asha`, `College gate`, `10:02 PM on 16 December`.
+
 When a person did not allow location, missed check-in and help go out in the
 older wording (no live button, no area).
 

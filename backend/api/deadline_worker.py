@@ -179,18 +179,30 @@ async def _run_reminders(db) -> int:
         if result.modified_count == 0:
             continue
 
+        if rec.get("kind") == "family":
+            # Family Journey (16 Dec 2026): name who will be told.
+            names = rec.get("missed_names") or []
+            who = " and ".join(names[:2]) if names else "your family"
+            push_data = {
+                "title": f"Check in now or {who} will be told",
+                "message": (f"If you don't check in within {remind_before} minutes, {who} "
+                            f"{'gets' if len(names) == 1 else 'get'} a missed check-in message."),
+                "action_url": "/family-journey/active",
+            }
+        else:
+            push_data = {
+                "title": "Check-in coming up",
+                "message": (
+                    f"Your DHARA check-in for \"{rec.get('destination', 'your trip')}\" "
+                    f"is in {remind_before} minutes. Open the app to confirm you're safe "
+                    f"or extend your journey."
+                ),
+                "action_url": "/women/head-out",
+            }
         try:
             await send_push(
                 recipients=[rec["user_id"]],
-                data={
-                    "title": "Check-in coming up",
-                    "message": (
-                        f"Your DHARA check-in for \"{rec.get('destination', 'your trip')}\" "
-                        f"is in {remind_before} minutes. Open the app to confirm you're safe "
-                        f"or extend your journey."
-                    ),
-                    "action_url": "/women/head-out",
-                },
+                data=push_data,
                 # One reminder per deadline: "Extend time" sets a new deadline,
                 # which gets its own reminder (7 Dec 2026).
                 idempotency_key=f"{journey_token}:reminder:{rec.get('expected_checkin_at')}",

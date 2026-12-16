@@ -22,7 +22,7 @@ import secrets
 import string
 from datetime import datetime, timezone, timedelta
 from enum import Enum
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Depends, Body
 from fastapi.responses import HTMLResponse
@@ -220,7 +220,8 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
     """Send one guardian email. Never raises: a mail failure must not break
     the journey action that triggered it."""
     address = _email_recipient(link)
-    if not address or type_ not in _EMAIL_ALERT_TYPES:
+    family = rec.get("kind") == "family"
+    if not address or (type_ not in _EMAIL_ALERT_TYPES and not (family and type_ == "help_requested")):
         return False
     try:
         from services import guardian_email as ge
@@ -236,6 +237,19 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
         perms = link.get("permissions") or {}
         if type_ == "journey_started" and not perms.get("journey_updates", True):
             return False
+
+        if family:
+            from mailer import family_alert_email
+            kind = {"arrival_confirmed": "arrived"}.get(type_, type_)
+            when = (_local_clock(rec.get("expected_checkin_at")) if type_ == "missed_checkin"
+                    else _local_clock(datetime.now(timezone.utc).isoformat()))
+            subject, html = family_alert_email(
+                kind=kind, owner_name=owner_name, contact_name=link.get("contact_name") or "",
+                place=rec.get("destination") or "her place", when=when,
+            )
+            await send_email(to=address, subject=subject, html=html, channel=EMAIL)
+            logger.info("[journey] family email sent (%s)", type_)
+            return True
 
         # A46 (option 2): the link shows her last known AREA and nothing more,
         # and only while the journey is open. Sent only to someone she allowed
@@ -345,6 +359,24 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
             return " ".join(parts)
 
         hi = wa.greeting_name(link)
+        if rec.get("kind") == "family":
+            place = rec.get("destination") or "her place"
+            now_txt = _local_clock(datetime.now(timezone.utc).isoformat())
+            if type_ == "missed_checkin":
+                due = _local_clock(rec.get("expected_checkin_at"))
+                choices = [("dhara_family_missed_checkin", [hi, owner_name, place, due], None),
+                           ("dhara_missed_checkin_v2", [hi, owner_name, due,
+                            "No location is shared with you for this trip. If you cannot reach them and are worried, call 112."], None)]
+            elif type_ == "help_requested":
+                choices = [("dhara_family_help", [hi, owner_name, place, now_txt], None),
+                           ("dhara_help_requested_v2", [hi, owner_name, now_txt,
+                            "No location is shared with you for this trip. If you cannot reach them and are worried, call 112."], None)]
+            else:
+                choices = [("dhara_family_arrived", [hi, owner_name, place, now_txt], None),
+                           ("dhara_arrived_safe_v2", [hi, owner_name], None)]
+            res = await wa.send_first(to_phone=number, choices=choices,
+                                      link_id=link.get("id"), alert_type=type_)
+            return res.get("status") in ("sent", "simulated")
         # Area line for the spaced-out (v2) wording: never empty, never a
         # variable at the very end (the template ends with fixed text).
         if not perms.get("temp_location"):
@@ -423,6 +455,28 @@ async def _claim_once(key: str) -> bool:
         return True   # never lose a safety message over a bookkeeping hiccup
 
 
+# ── Family Journey alerts (16 Dec 2026) ─────────────────────────────────────
+FAMILY_MODES = ("arrival", "missedCheckin", "helpRequest")
+FAMILY_TYPE_MODE = {
+    "arrival_confirmed": "arrival",
+    "missed_checkin":    "missedCheckin",
+    "help_requested":    "helpRequest",
+}
+
+
+def _family_push_text(type_: str, rec: dict, user: dict) -> tuple[str, str]:
+    """Lock-screen wording from the design. Place name only, never location."""
+    who = (rec.get("user_display") or (user.get("name") or "").split(" ")[0] or "Your family member")
+    place = rec.get("destination") or "her place"
+    if type_ == "help_requested":
+        return f"🆘 {who} asked for help", f"{who} needs you now. Trip to {place}. Please call her."
+    if type_ == "missed_checkin":
+        return (f"⏰ {who} missed a check-in",
+                f"No check-in from {who} by {_local_clock(rec.get('expected_checkin_at'))} on her trip to {place}.")
+    when = _local_clock(datetime.now(timezone.utc).isoformat())
+    return f"✅ {who} reached {place}", f"She arrived at {when}."
+
+
 async def _notify_linked_recipients(
     user: dict, rec: dict, type_: str, extra_payload: Optional[dict] = None,
     idempotency_suffix: Optional[str] = None,
@@ -474,8 +528,17 @@ async def _notify_linked_recipients(
         }
     if extra_payload:
         payload.update(extra_payload)
+    family = rec.get("kind") == "family"
+    push_title = push_message = None
+    if family:
+        mode = FAMILY_TYPE_MODE.get(type_)
+        if not mode:
+            return alerted          # e.g. journey_started: not part of Family Journey
+        push_title, push_message = _family_push_text(type_, rec, user)
     for link_id in link_ids:
         try:
+            if family and mode not in ((rec.get("recipient_alerts") or {}).get(link_id) or []):
+                continue            # she did not choose this alert for this person
             link = await db.trusted_circle_links.find_one({"id": link_id, "owner_id": user["id"]})
             if not link:
                 continue
@@ -485,6 +548,7 @@ async def _notify_linked_recipients(
                 type_=type_, owner_id=user["id"], owner_name=user.get("name") or "A DHARA user",
                 link=link, payload=payload, journey_token=rec["token"],
                 idempotency_key=idempotency_key,
+                push_title=push_title, push_message=push_message,
             )
             if doc:
                 alerted.append(link_id)
@@ -538,6 +602,23 @@ class JourneyIn(BaseModel):
     # instead of a second one (a second one would run its own deadline and
     # alert the circle after the owner had already checked in safe).
     client_ref: Optional[str] = Field(default=None, min_length=8, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
+    # 16 Dec 2026 — Family Journey. kind="family": family wording, no
+    # "journey started" message, and each person hears only what she chose
+    # for them: recipient_alerts = {link_id: ["arrival","missedCheckin","helpRequest"]}.
+    kind: Optional[str] = Field(default=None, pattern=r"^family$")
+    recipient_alerts: Optional[Dict[str, List[str]]] = None
+
+    @field_validator("recipient_alerts")
+    @classmethod
+    def _valid_alerts(cls, v):
+        if v is None:
+            return v
+        if len(v) > 10:
+            raise ValueError("too many people")
+        for modes in v.values():
+            if len(modes) > 3 or any(m not in FAMILY_MODES for m in modes):
+                raise ValueError("unknown alert choice")
+        return v
 
 
 class LocationIn(BaseModel):
@@ -587,6 +668,9 @@ class RouteIn(BaseModel):
 
 class ExtendIn(BaseModel):
     additional_mins: int = Field(..., ge=1, le=360)
+    # Family Journey "I'm OK": the next check-in is counted from NOW, not
+    # added on top of the old deadline.
+    from_now: bool = False
 
 
 class ChangeDestinationIn(BaseModel):
@@ -655,7 +739,20 @@ async def create_journey(body: JourneyIn, user: dict = Depends(current_user)):
         "destination_lng":     body.destination_lng,
         "radius_meters":       body.radius_meters,
         "client_ref":          body.client_ref,
+        "kind":                body.kind or None,
+        "recipient_alerts":    body.recipient_alerts if body.kind == "family" else None,
     }
+    if body.kind == "family":
+        # First names of who hears about a missed check-in, for her own
+        # "Check in now or Amma will be told" reminder.
+        names = []
+        for lid, modes in (body.recipient_alerts or {}).items():
+            if "missedCheckin" in modes and lid in body.recipient_link_ids:
+                l = await db.trusted_circle_links.find_one(
+                    {"id": lid, "owner_id": user["id"], "status": "accepted"}, {"contact_name": 1})
+                if l and l.get("contact_name"):
+                    names.append(l["contact_name"].split()[0])
+        doc["missed_names"] = names
     await db.safety_journeys.insert_one(doc)
     await _notify_linked_recipients(user, doc, "journey_started")
     return {
@@ -1090,8 +1187,10 @@ async def extend_checkin(token: str, body: ExtendIn, user: dict = Depends(curren
         current_deadline = datetime.fromisoformat(rec["expected_checkin_at"])
     except Exception:
         current_deadline = datetime.now(timezone.utc)
-    new_deadline = current_deadline + timedelta(minutes=body.additional_mins)
     now = datetime.now(timezone.utc)
+    if body.from_now:
+        current_deadline = now
+    new_deadline = current_deadline + timedelta(minutes=body.additional_mins)
     # A12: the retention window runs from the journey's end, so a later
     # deadline moves the delete date with it. An incident keeps its longer
     # window.
