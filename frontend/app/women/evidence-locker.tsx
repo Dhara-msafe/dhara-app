@@ -1151,6 +1151,14 @@ export default function EvidenceLocker() {
                     : 'Ready to record'}
               </Text>
             </View>
+            {recOn && <Pressable testID="evidence-discard" hitSlop={10} style={(st) => [styles.discardX, focusRingStyle(st)]} accessibilityRole="button" accessibilityLabel="Discard recording" onPress={() => crossAlert(
+              'Discard this recording?',
+              'This permanently deletes the audio captured since you tapped record. It cannot be undone.',
+              [
+                { text: 'Keep recording', style: 'cancel' },
+                { text: 'Discard recording', style: 'destructive', onPress: () => { cancel(); setStatus(segmentedEnabled.current ? `Discarded. ${segCountRef.current} committed segment(s) can still be recovered.` : 'Unfinished recording discarded.'); } },
+              ],
+            )}><Ionicons name="close" size={20} color={c.emergencyRed} /></Pressable>}
             <LevelBars testID="evidence-level-bars" levels={levels} idle={!recOn} dim={paused} color={recOn ? '#C62828' : c.navy} />
             <Text testID="evidence-big-timer" style={[styles.bigTimer, !recOn && { color: '#9AA6B2' }]}>
               {formatLen(recOn ? (segmentedEnabled.current ? computeSessionElapsedMs(Date.now(), sessionStartTimeRef.current) : activeElapsedMs()) : 0).padStart(5, '0')}
@@ -1183,14 +1191,7 @@ export default function EvidenceLocker() {
                     </>}
               </Pressable>
             </View>
-            {recOn && <Pressable testID="evidence-discard" style={(st) => [styles.discardLink, focusRingStyle(st)]} accessibilityRole="button" accessibilityLabel="Discard recording" onPress={() => crossAlert(
-              'Discard this recording?',
-              'This permanently deletes the audio captured since you tapped record. It cannot be undone.',
-              [
-                { text: 'Keep recording', style: 'cancel' },
-                { text: 'Discard recording', style: 'destructive', onPress: () => { cancel(); setStatus(segmentedEnabled.current ? `Discarded. ${segCountRef.current} committed segment(s) can still be recovered.` : 'Unfinished recording discarded.'); } },
-              ],
-            )}><Text style={[styles.label, { color: c.emergencyRed }]}>Discard</Text></Pressable>}
+
           </View>
         </View>
         {!!savedNote && (
@@ -1479,10 +1480,10 @@ const styles = StyleSheet.create({
   recCard: { borderRadius: 22, padding: 16, gap: 6 },
   bigTimer: { fontFamily: theme.fonts.bodyBold, fontSize: 36, color: c.navy, textAlign: 'center', letterSpacing: 1, fontVariant: ['tabular-nums'] },
   recHint: { fontFamily: theme.fonts.body, fontSize: 12.5, color: c.muted, textAlign: 'center', marginBottom: 6 },
-  recBtnRow: { flexDirection: 'row', gap: 8 },
+  recBtnRow: { flexDirection: 'row', gap: 8, marginBottom: 2 },
   recSmallBtn: { flex: 1, minHeight: 54, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   recResume: { backgroundColor: c.navy },
-  discardLink: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
+  discardX: { position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(198,40,40,0.08)', zIndex: 2 },
   savedNote: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#1E6B3A', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
   savedNoteTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13.5, color: '#fff', flex: 1 },
   waveBox: { marginTop: 10, marginBottom: 2 },
