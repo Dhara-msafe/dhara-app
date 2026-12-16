@@ -189,7 +189,7 @@ def test_push_only_profile_has_whatsapp_live(monkeypatch):
     monkeypatch.setenv("OUTBOUND_MODE", "live")
     monkeypatch.setenv("OUTBOUND_PROFILE", "push_only")
     assert og.should_send(og.WHATSAPP)
-    assert not og.should_send(og.SMS) and not og.should_send(og.EMAIL)
+    assert not og.should_send(og.SMS) and og.should_send(og.EMAIL)
     monkeypatch.setenv("OUTBOUND_MODE", "simulate")
     assert not og.should_send(og.WHATSAPP)
 

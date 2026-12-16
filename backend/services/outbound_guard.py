@@ -19,7 +19,8 @@ OUTBOUND_PROFILE  (per-channel policy — NEW)
                      (user-initiated); push, reminders and guardian disabled.
   "push_only"      → only in-app push notifications go live (journey and
                      safety alerts to the Trusted Circle), plus WhatsApp
-                     safety alerts to trusted people without the app. SMS, email, the
+                     safety alerts to trusted people without the app, and (16 Dec
+                     2026) email: invites, trip alerts, account codes. SMS, the
                      dialler, external share, ops alerts stay simulated;
                      daily reminder nudges and guardian messages stay off.
                      For a small, owner-controlled test group (Dec 2026).
@@ -103,8 +104,11 @@ _POLICY = {
     # Dec 2026: WhatsApp safety alerts to trusted people without the app are
     # live too (Callistus, 10 Dec) — they only leave the server once the Meta
     # token and phone number id are set, and only to people who agreed.
+    # 16 Dec 2026 (Callistus): emails go out too in push_only: trusted-circle
+    # and family invites, Head Out / Family Journey trip alerts, and the
+    # delete-account code, all from the same no-reply sender as sign-up codes.
     "push_only": {
-        DIALLER: SIMULATE, SMS: SIMULATE, RESET_EMAIL: SIMULATE, EMAIL: SIMULATE,
+        DIALLER: SIMULATE, SMS: SIMULATE, RESET_EMAIL: LIVE, EMAIL: LIVE,
         EXTERNAL_SHARE: SIMULATE, OPS_ALERT: SIMULATE,
         PUSH: LIVE, REMINDER: DISABLED, GUARDIAN: DISABLED,
         SIGNUP_CODE_EMAIL: LIVE, WHATSAPP: LIVE,
