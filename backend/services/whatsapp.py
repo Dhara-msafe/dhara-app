@@ -342,3 +342,64 @@ async def send_template(
         logger.warning("[whatsapp] send failed (%s): %s", template, type(e).__name__)
         await _log({**base, "status": "failed", "error": type(e).__name__})
         return {"status": "failed", "error": type(e).__name__}
+
+
+# ── Phone number setup (17 Dec 2026) ─────────────────────────────────────────
+# A number the business brings itself (not a Meta test number) shows
+# "Pending" in WhatsApp Manager until it is registered for the Cloud API with
+# a one-time call. That call needs the access token, so it runs here on the
+# server and is started from the admin page; the person types their own
+# 6-digit two-step PIN there. Neither the token nor the PIN is logged.
+
+_ID_RE = re.compile(r"^\d{6,25}$")
+_PIN_RE = re.compile(r"^\d{6}$")
+
+
+async def _graph(method: str, path: str, **kw) -> tuple[int, dict]:
+    import httpx
+    url = f"https://graph.facebook.com/{_graph_version()}/{path}"
+    async with httpx.AsyncClient(timeout=20) as client:
+        resp = await client.request(method, url, headers={"Authorization": f"Bearer {_token()}"}, **kw)
+    try:
+        body = resp.json()
+    except Exception:
+        body = {}
+    return resp.status_code, body if isinstance(body, dict) else {}
+
+
+def _meta_error(body: dict) -> dict:
+    err = body.get("error") or {}
+    return {"error_code": err.get("code"), "error": (err.get("error_user_msg") or err.get("message") or "")[:300]}
+
+
+async def phone_number_info(phone_number_id: str) -> dict:
+    """Status of one number as Meta sees it (no secrets)."""
+    if not _ID_RE.match(phone_number_id or ""):
+        return {"ok": False, "error": "That does not look like a phone number ID (digits only)."}
+    if not _token():
+        return {"ok": False, "error": "WHATSAPP_ACCESS_TOKEN is not set on this server."}
+    code, body = await _graph(
+        "GET", phone_number_id,
+        params={"fields": "display_phone_number,verified_name,name_status,new_name_status,"
+                          "status,code_verification_status,quality_rating,platform_type"},
+    )
+    if code >= 400:
+        return {"ok": False, "http": code, **_meta_error(body)}
+    return {"ok": True, "in_use": phone_number_id == _phone_number_id(), **body}
+
+
+async def register_number(phone_number_id: str, pin: str) -> dict:
+    """Register a business-owned number for the Cloud API (one time)."""
+    if not _ID_RE.match(phone_number_id or ""):
+        return {"ok": False, "error": "That does not look like a phone number ID (digits only)."}
+    if not _PIN_RE.match(pin or ""):
+        return {"ok": False, "error": "The PIN must be exactly 6 digits."}
+    if not _token():
+        return {"ok": False, "error": "WHATSAPP_ACCESS_TOKEN is not set on this server."}
+    code, body = await _graph("POST", f"{phone_number_id}/register",
+                              json={"messaging_product": "whatsapp", "pin": pin})
+    if code >= 400 or not body.get("success"):
+        logger.warning("[whatsapp] register %s refused: %s", phone_number_id, _meta_error(body).get("error_code"))
+        return {"ok": False, "http": code, **_meta_error(body)}
+    logger.info("[whatsapp] phone number %s registered", phone_number_id)
+    return {"ok": True}
