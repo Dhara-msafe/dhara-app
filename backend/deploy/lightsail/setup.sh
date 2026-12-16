@@ -58,9 +58,9 @@ export DHARA_DOMAIN
 cd /opt/dhara/app/backend/deploy/lightsail
 case "${1:-}" in
   start)    [ -s /opt/dhara/.env ] || { echo "Settings file is empty. Run: dhara settings"; exit 1; }
-            sudo docker compose up -d --build ;;
+            sudo -E docker compose up -d --build ;;
   stop)     sudo docker compose down ;;
-  restart)  sudo docker compose up -d --force-recreate ;;
+  restart)  sudo -E docker compose up -d --force-recreate ;;
   status)   sudo docker compose ps; echo; curl -s -m 10 http://127.0.0.1/api/health || echo "health check did not answer" ;;
   logs)     sudo docker compose logs --tail "${2:-100}" -f backend ;;
   update)   /opt/dhara/app/backend/deploy/lightsail/update.sh --force ;;

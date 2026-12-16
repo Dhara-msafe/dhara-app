@@ -1,6 +1,6 @@
-# DHARA_DOMAIN is ":80" (plain http on the server IP) until the DNS record
+# DHARA_DOMAIN (from /opt/dhara/deploy.conf) is ":80" (plain http on the server IP) until the DNS record
 # exists, then the real name, e.g. api.askdhara.in (Caddy fetches HTTPS itself).
-{$DHARA_DOMAIN} {
+{$DHARA_DOMAIN::80} {
 	encode zstd gzip
 	request_body {
 		max_size 40MB
