@@ -201,27 +201,51 @@ async def _guardian_access_check(
 # none: they accepted from an email and are reached the same way. The alert
 # record is created either way; this only decides how it leaves the building.
 
-_EMAIL_ALERT_TYPES = {"journey_started", "missed_checkin", "journey_completed", "arrival_confirmed"}
+_EMAIL_ALERT_TYPES = {"journey_started", "missed_checkin", "journey_completed",
+                      "arrival_confirmed", "help_requested"}
+# 16 Dec 2026 (Callistus: "add email wherever notifications are sent"): a
+# trusted person who HAS the app gets the push, and for the two urgent alerts
+# an email too, in case the phone is silent or the push is late. Trip started
+# and arrived stay push-only for app users so their inbox is not flooded.
+_EMAIL_BACKUP_FOR_APP_USERS = {"missed_checkin", "help_requested"}
 
 
-def _email_recipient(link: dict) -> Optional[str]:
-    """The address to write to, or None when this link is not an email one."""
-    if link.get("invitee_user_id"):
-        return None                      # reachable in the app
+def _email_recipient(link: dict, type_: str = "") -> Optional[str]:
+    """The address to write to, or None when this link gets no email for
+    this alert. Never to someone who has not agreed or who muted it."""
     if link.get("status") != "accepted":
         return None                      # never write to someone who has not agreed
     if link.get("muted"):
         return None
+    if link.get("invitee_user_id") and type_ not in _EMAIL_BACKUP_FOR_APP_USERS:
+        return None                      # reachable in the app
     from services.guardian_email import normalise_email
     return normalise_email(link.get("contact_email"))
+
+
+async def _app_user_email(link: dict) -> Optional[str]:
+    """Account email of a trusted person who has the app, used when the
+    link itself has no contact email."""
+    uid = link.get("invitee_user_id")
+    if not uid:
+        return None
+    try:
+        u = await db.users.find_one({"id": uid}, {"email": 1})
+        from services.guardian_email import normalise_email
+        return normalise_email((u or {}).get("email"))
+    except Exception:
+        return None
 
 
 async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_: str) -> bool:
     """Send one guardian email. Never raises: a mail failure must not break
     the journey action that triggered it."""
-    address = _email_recipient(link)
+    address = _email_recipient(link, type_)
+    if not address and type_ in _EMAIL_BACKUP_FOR_APP_USERS and link.get("status") == "accepted" \
+            and not link.get("muted"):
+        address = await _app_user_email(link)
     family = rec.get("kind") == "family"
-    if not address or (type_ not in _EMAIL_ALERT_TYPES and not (family and type_ == "help_requested")):
+    if not address or type_ not in _EMAIL_ALERT_TYPES:
         return False
     try:
         from services import guardian_email as ge
@@ -229,7 +253,7 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
         from mailer import (
             email_configured, send_email,
             guardian_journey_started_email, guardian_missed_checkin_email,
-            guardian_journey_safe_email,
+            guardian_journey_safe_email, guardian_help_email,
         )
         if not email_configured() or not ge.may_email(address):
             return False
@@ -275,6 +299,14 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
                 last_area=(last or {}).get("area"),
                 last_seen_mins=_age_seconds((last or {}).get("updated_at"), datetime.now(timezone.utc)) // 60
                 if last and (last or {}).get("updated_at") else None,
+                view_url=view_url,
+            )
+        elif type_ == "help_requested":
+            last = rec.get("last_location") if perms.get("temp_location") else None
+            subject, html = guardian_help_email(
+                owner_name=owner_name, contact_name=contact_name,
+                asked_at=_local_clock(datetime.now(timezone.utc).isoformat()),
+                last_area=(last or {}).get("area"),
                 view_url=view_url,
             )
         else:
