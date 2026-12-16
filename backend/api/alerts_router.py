@@ -11,7 +11,7 @@ Collection: safety_alerts
   idempotency_key (unique-ish, used to dedupe retried creations),
   created_at, read_at, acknowledged_at
 
-Note on delivery state: send_push() here is fire-and-forget (SuprSend relay
+Note on delivery state: send_push() here is fire-and-forget (FCM
 gives no delivery receipt back to this app), so we deliberately do NOT claim
 a "DELIVERED" state we can't prove — alerts move CREATED -> QUEUED (push
 attempted) and then rely on the client reporting OPENED/ACKNOWLEDGED itself.
@@ -62,10 +62,10 @@ _TYPE_PERMISSION_KEY = {
     "sharing_ended":        "journey_status",
     "location_unavailable": "journey_status",
     "missed_checkin":       "missed_checkin",
-    # Reuses the same toggle as missed_checkin ("Late arrival alert" in
-    # circle.tsx) — a sustained unexplained deviation is the same category of
-    # signal, just caught earlier than waiting for the final deadline.
-    "route_deviation":      "missed_checkin",
+    # Row 25: "route_deviation" removed from this SEND-permission map
+    # (21 Nov 2026) — nothing sends that type any more. It stays in the
+    # display title map and list filter above/below only so historical
+    # alerts keep rendering.
     "help_requested":       "emergency_requests",
     "arrival_confirmed":    "expected_arrival",
     "journey_completed":    "expected_arrival",
@@ -173,10 +173,44 @@ def _public_alert(a: dict, link: Optional[dict] = None, journey: Optional[dict] 
     }
 
 
+# Alert types that reach the phone even when the recipient muted this
+# person's routine journey updates. Mute is labelled "Mute routine journey
+# updates" on the invite screen; it must never silence the alerts that mean
+# the traveller may need help.
+_ALWAYS_PUSH_TYPES = frozenset({"missed_checkin", "help_requested"})
+
+
+_alert_key_index_ready = False
+
+
+async def _ensure_alert_key_index() -> None:
+    """One alert per idempotency key, enforced by the database (7 Dec 2026).
+    Alerts without a key are not affected. Never blocks an alert."""
+    global _alert_key_index_ready
+    if _alert_key_index_ready:
+        return
+    try:
+        await db.safety_alerts.create_index(
+            "idempotency_key", unique=True, name="safety_alerts_idem_key",
+            partialFilterExpression={"idempotency_key": {"$type": "string"}},
+        )
+        _alert_key_index_ready = True
+    except Exception as e:
+        logger.warning("[alerts] idempotency index not created: %s", type(e).__name__)
+        _alert_key_index_ready = True   # do not retry on every alert
+
+
+def _should_push(type_: str, link: dict) -> bool:
+    """True when this alert should also be pushed to the recipient's phone.
+    A muted link only silences routine updates, never _ALWAYS_PUSH_TYPES."""
+    return type_ in _ALWAYS_PUSH_TYPES or not link.get("muted")
+
+
 async def create_alert_and_notify(
     *, type_: str, owner_id: str, owner_name: str, link: dict,
     payload: dict, journey_token: Optional[str] = None,
     idempotency_key: Optional[str] = None,
+    push_title: Optional[str] = None, push_message: Optional[str] = None,
 ) -> Optional[dict]:
     """Shared helper used by journey_router.py and trusted_circle_router.py.
     Only ever creates an alert for an ACCEPTED link that has ALSO granted the
@@ -191,6 +225,7 @@ async def create_alert_and_notify(
     if idempotency_key:
         existing = await db.safety_alerts.find_one({"idempotency_key": idempotency_key})
         if existing:
+            existing["deduplicated"] = True
             return existing
 
     now = datetime.now(timezone.utc).isoformat()
@@ -209,16 +244,28 @@ async def create_alert_and_notify(
         "read_at": None,
         "acknowledged_at": None,
     }
-    await db.safety_alerts.insert_one(doc)
+    await _ensure_alert_key_index()
+    try:
+        await db.safety_alerts.insert_one(doc)
+    except Exception as e:
+        # Two triggers raced (e.g. the phone's report and the server's own
+        # deadline check at the same second): the unique key let only one in.
+        if idempotency_key and "duplicate key" in str(e).lower():
+            existing = await db.safety_alerts.find_one({"idempotency_key": idempotency_key})
+            if existing:
+                existing["deduplicated"] = True
+                return existing
+        raise
 
-    if not link.get("muted"):
+    if _should_push(type_, link):
         try:
             await send_push(
                 recipients=[link["invitee_user_id"]],
                 data={
-                    "title": _TITLES.get(type_, "Safety alert"),
-                    # Deliberately generic on a locked screen — no destination/location text here.
-                    "message": f"{owner_name} has an update for you in DHARA.",
+                    "title": push_title or _TITLES.get(type_, "Safety alert"),
+                    # Deliberately generic on a locked screen — no location text here.
+                    # Family Journey (16 Dec 2026) names the place she chose, never where she is.
+                    "message": push_message or f"{owner_name} has an update for you in DHARA.",
                     "action_url": f"/alerts/{doc['id']}",
                 },
                 idempotency_key=idempotency_key or doc["id"],

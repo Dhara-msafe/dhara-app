@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useLightStatusBar, SosPill112 } from '@/src/ui/kit';
 import {
   View,
   Text,
@@ -16,7 +17,7 @@ import { crossAlert } from '@/src/utils/crossAlert';
 // SOFT_INPUT_ADJUST_NOTHING on every modal window it attaches to, so RN's
 // KeyboardAvoidingView (which relies on the window resizing) can never work here.
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -24,6 +25,7 @@ import * as Linking from 'expo-linking';
 import * as Clipboard from 'expo-clipboard';
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { goBackOr } from '@/src/goBackOr';
 import { trackEvent } from '@/src/analytics';
 
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1
@@ -52,6 +54,7 @@ type Pricing = {
 };
 
 export default function Upgrade() {
+  useLightStatusBar(); // redesign v3: white status-bar icons over the dark header
   const { token, user, refreshUser, language } = useAuth();
   const router = useRouter();
 
@@ -159,7 +162,7 @@ export default function Upgrade() {
   const langCode = language?.code || 'en';
   const t = T[langCode] || null;
 
-  const params = useLocalSearchParams<{ status?: string; session_id?: string }>();
+  const params = useLocalSearchParams<{ status?: string; session_id?: string; source?: string }>();
   const [pricing, setPricing] = useState<Pricing | null>(null);
   const [loadingStripe, setLoadingStripe] = useState(false);
   const [loadingRazor, setLoadingRazor] = useState(false);
@@ -301,18 +304,18 @@ export default function Upgrade() {
     return (
       <SafeAreaView style={styles.safe} edges={['top']} testID="upgrade-screen-disabled">
         <View style={styles.header}>
-          <Pressable onPress={() => router.back()} testID="upgrade-back" hitSlop={10}>
-            <Ionicons name="arrow-back" size={26} color={theme.colors.onBrandPrimary} />
+          <Pressable onPress={() => goBackOr(router, '/(tabs)/home')} testID="upgrade-back" hitSlop={10} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Go back">
+            <Ionicons name="chevron-back" size={24} color={theme.colors.onBrandPrimary} />
           </Pressable>
           <Text style={styles.headerTitle}>Dhara Pro</Text>
-          <View style={{ width: 26 }} />
+          <SosPill112 testID="upgrade-sos" />
         </View>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 18, gap: 12, backgroundColor: theme.colors.background }}>
           <Ionicons name="time-outline" size={40} color={theme.colors.brand} />
-          <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.onSurface, textAlign: 'center' }}>
+          <Text style={{ fontSize: 14, fontFamily: 'InterBold', color: theme.colors.onSurface, textAlign: 'center' }}>
             Pro isn&apos;t available in this version yet
           </Text>
-          <Text style={{ fontSize: 13, color: theme.colors.onSurfaceSecondary, textAlign: 'center', lineHeight: 20 }}>
+          <Text style={{ fontFamily: 'Inter', fontSize: 12, color: theme.colors.onSurfaceSecondary, textAlign: 'center', lineHeight: 18 }}>
             Every DHARA feature you can see today is free to use. We&apos;ll let you know here when Pro becomes available.
           </Text>
         </View>
@@ -323,11 +326,11 @@ export default function Upgrade() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']} testID="upgrade-screen">
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} testID="upgrade-back" hitSlop={10}>
-          <Ionicons name="arrow-back" size={26} color={theme.colors.onBrandPrimary} />
+        <Pressable onPress={() => goBackOr(router, '/(tabs)/home')} testID="upgrade-back" hitSlop={10} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Go back">
+          <Ionicons name="chevron-back" size={24} color={theme.colors.onBrandPrimary} />
         </Pressable>
         <Text style={styles.headerTitle}>{t?.headerTitle || 'Dhara Pro'}</Text>
-        <View style={{ width: 26 }} />
+        <SosPill112 testID="upgrade-sos" />
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -560,18 +563,23 @@ function CompareRow({ label, free, pro }: { label: string; free?: boolean; pro?:
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.brand },
+  // 27 Nov: same layout as the shared navy header — back, title on the
+  // left, SOS 112 on the right.
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: theme.spacing.lg,
+    gap: 8,
+    paddingLeft: 8,
+    paddingRight: 14,
+    paddingVertical: 10,
     backgroundColor: theme.colors.brand,
   },
+  backBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   headerTitle: {
+    flex: 1,
     color: theme.colors.onBrandPrimary,
-    fontFamily: theme.fonts.display,
-    fontSize: 20,
-    fontWeight: '700',
+    fontFamily: theme.fonts.displayBold,
+    fontSize: 17,
   },
   scroll: {
     padding: theme.spacing.lg,
@@ -598,7 +606,7 @@ const styles = StyleSheet.create({
   heroTitle: {
     color: theme.colors.onBrandPrimary,
     fontFamily: theme.fonts.display,
-    fontSize: 24,
+    fontSize: 21,
     fontWeight: '700',
   },
   heroSub: { color: theme.colors.brandSecondary, marginTop: 4 },
@@ -606,11 +614,11 @@ const styles = StyleSheet.create({
   price: {
     color: theme.colors.onBrandPrimary,
     fontFamily: theme.fonts.display,
-    fontSize: 40,
+    fontSize: 32,
     fontWeight: '700',
   },
-  priceMeta: { color: '#D1D5DB', fontSize: 13, marginTop: 2 },
-  priceAlt: { color: theme.colors.brandSecondary, fontSize: 12, marginTop: 6 },
+  priceMeta: { color: '#E6DFD1', fontFamily: 'Inter', fontSize: 12, marginTop: 2 },
+  priceAlt: { color: theme.colors.brandSecondary, fontFamily: 'Inter', fontSize: 12, marginTop: 6 },
   card: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.lg,
@@ -621,7 +629,7 @@ const styles = StyleSheet.create({
   },
   section: {
     fontFamily: theme.fonts.display,
-    fontSize: 17,
+    fontSize: 15,
     color: theme.colors.brand,
     marginBottom: theme.spacing.md,
     fontWeight: '700',
@@ -632,7 +640,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.sm,
   },
-  featureText: { flex: 1, color: theme.colors.onSurface, lineHeight: 20 },
+  featureText: { flex: 1, color: theme.colors.onSurface, lineHeight: 18 },
   langIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -644,7 +652,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.pill,
     alignSelf: 'flex-start',
   },
-  langIndicatorText: { color: theme.colors.brand, fontSize: 12, fontWeight: '600' },
+  langIndicatorText: { color: theme.colors.brand, fontSize: 12, fontFamily: 'InterSemiBold'},
   compareRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -653,7 +661,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.colors.divider,
   },
-  compareLabel: { flex: 1, color: theme.colors.onSurface, fontSize: 13 },
+  compareLabel: { flex: 1, color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 12 },
   disclaimerBox: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
@@ -664,7 +672,7 @@ const styles = StyleSheet.create({
     borderColor: '#F0D68A',
     marginTop: theme.spacing.lg,
   },
-  disclaimerText: { flex: 1, color: '#7A4C00', fontSize: 12, lineHeight: 17 },
+  disclaimerText: { flex: 1, color: '#7A4C00', fontFamily: 'Inter', fontSize: 12, lineHeight: 17 },
   cta: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -677,10 +685,10 @@ const styles = StyleSheet.create({
   },
   ctaRazor: { backgroundColor: theme.colors.brandSecondary },
   ctaStripe: { backgroundColor: '#635BFF' },
-  ctaText: { color: theme.colors.onBrandPrimary, fontWeight: '800', fontSize: 15 },
-  ctaSub: { color: theme.colors.onBrandPrimary, fontSize: 11, opacity: 0.85, marginTop: 2 },
+  ctaText: { color: theme.colors.onBrandPrimary, fontFamily: 'InterExtraBold', fontSize: 13 },
+  ctaSub: { color: theme.colors.onBrandPrimary, fontFamily: 'Inter', fontSize: 12, opacity: 0.85, marginTop: 2 },
   alreadyPaidLink: { alignItems: 'center', marginTop: 8 },
-  alreadyPaidText: { color: theme.colors.brand, fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
+  alreadyPaidText: { color: theme.colors.brand, fontSize: 12, fontFamily: 'InterSemiBold', textDecorationLine: 'underline' },
   alreadyPro: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -693,25 +701,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.brandSecondary,
   },
-  alreadyProText: { color: theme.colors.brand, fontWeight: '700' },
+  alreadyProText: { color: theme.colors.brand, fontFamily: 'InterBold'},
   footer: {
     textAlign: 'center',
     color: theme.colors.onSurfaceTertiary,
     marginTop: theme.spacing.lg,
-    fontSize: 11,
+    fontFamily: 'Inter', fontSize: 12,
   },
   errorBox: {
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
     padding: theme.spacing.md,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: '#FFF0F0',
     borderColor: theme.colors.error,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     marginTop: theme.spacing.lg,
   },
-  errorText: { flex: 1, color: theme.colors.error, fontSize: 13, fontWeight: '600' },
+  errorText: { flex: 1, color: theme.colors.error, fontSize: 12, fontFamily: 'InterSemiBold'},
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.55)',
@@ -730,8 +738,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: theme.spacing.md,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800', color: theme.colors.brand, fontFamily: theme.fonts.display },
-  modalBody: { color: theme.colors.onSurface, fontSize: 13, lineHeight: 19, marginBottom: theme.spacing.md },
+  modalTitle: { fontSize: 16, fontWeight: '800', color: theme.colors.brand, fontFamily: theme.fonts.display },
+  modalBody: { color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 12, lineHeight: 17, marginBottom: theme.spacing.md },
   mono: { fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace' }), fontWeight: '700' },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: {
@@ -740,7 +748,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
-    fontSize: 14,
+    fontSize: 13,
     color: theme.colors.onSurface,
     fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace' }),
     backgroundColor: theme.colors.surfaceSecondary,
@@ -755,6 +763,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
-  pasteBtnText: { color: theme.colors.brand, fontWeight: '700', fontSize: 13 },
-  reopenLink: { textAlign: 'center', color: theme.colors.brand, textDecorationLine: 'underline', fontSize: 13 },
+  pasteBtnText: { color: theme.colors.brand, fontFamily: 'InterBold', fontSize: 12 },
+  reopenLink: { textAlign: 'center', color: theme.colors.brand, textDecorationLine: 'underline', fontFamily: 'Inter', fontSize: 12 },
 });

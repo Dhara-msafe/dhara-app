@@ -1,22 +1,38 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Modal, Platform, Switch, Animated, Linking, TextInput, ActivityIndicator } from 'react-native';
+import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { crossAlert } from '@/src/utils/crossAlert';
 import Slider from '@react-native-community/slider';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { tabBackTarget } from '@/src/tabBackTarget';
+import { useAndroidBack } from '@/src/useAndroidBack';
 import { useAuth, API_BASE, Language, TtsVoiceMode } from '@/src/auth';
+import { clearAccountLocalData } from '@/src/accountStorage';
+import { firebaseEnabled, fbSignIn, isBadCredentials, fbMessage } from '@/src/firebaseAuth';
 import { theme } from '@/src/theme';
 import { SOSButton } from '@/src/components/SOSButton';
 import { getPushPermissionState, enablePushNotifications, PushPermissionState } from '@/src/push';
 import { t } from '@/src/i18n';
+import { formatDateDMY } from '@/src/dateFormat';
+import { UI_V22_P6 } from '@/src/uiV22Flags';
+import { VOICE_COMPANION_ENABLED, isVoiceReadAloudOn, setVoiceReadAloud } from '@/src/voice/speechGate';
 
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1.
 const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
 
 export default function Settings() {
-  const { user, token, logout, language, setLanguage, autoSpeak, setAutoSpeak, ttsVolume, setTtsVolume, ttsVoiceMode, setTtsVoiceMode, refreshUser } = useAuth();
+  const { user, token, logout, language, setLanguage, autoSpeak, setAutoSpeak, ttsVolume, setTtsVolume, ttsVoiceMode, setTtsVoiceMode, refreshUser, forceLogout, clearSessionExpired, logoutAfterAccountDeletion } = useAuth();
+  // Voice gate switch (22 Nov): the control "Voice is off" points to. Reads
+  // the gate on focus so a Listen tap elsewhere (which records consent) shows.
+  const [voiceOn, setVoiceOn] = useState(isVoiceReadAloudOn());
+  useFocusEffect(useCallback(() => { setVoiceOn(isVoiceReadAloudOn()); }, []));
   const router = useRouter();
+  // Back goes to the screen that opened Settings (Me by default, Ask with ?from=ask).
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  // Android's Back goes where the on-screen arrow goes (not Home).
+  useAndroidBack(() => router.navigate(tabBackTarget(from) as any));
   const [langs, setLangs] = useState<Language[]>([]);
   const [showLang, setShowLang] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
@@ -126,31 +142,102 @@ export default function Settings() {
     setShowDeleteModal(true);
   };
 
+  // B-29: this used to call fetch() directly with no timeout, so a dropped
+  // connection surfaced the raw thrown error (e.g. "Network request failed" /
+  // "TypeError: Failed to fetch") straight to the user instead of a readable
+  // message. Now aborts after 20s and always shows a friendly message, same
+  // pattern as auth.tsx's _fetchAuth / forgot-password.tsx's postJson.
+  const DELETE_NETWORK_MSG = 'Could not reach DHARA. Check your internet connection and try again.';
   const submitDeleteAccount = async () => {
+    // A Firebase account confirms with its password below (checked by
+    // Firebase), so only an account with neither goes to the email-code screen.
+    const useFirebase = firebaseEnabled() && user?.has_firebase === true;
+    if (user?.has_password === false && !useFirebase && !user?.is_guest) {
+      setShowDeleteModal(false);
+      router.push({ pathname: '/delete-account', params: { email: user.email } } as any);
+      return;
+    }
     if (!deletePassword) {
       setDeleteError('Enter your password to confirm.');
       return;
     }
     setDeleteError(null);
     setDeleteLoading(true);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
     try {
-      const res = await fetch(`${API_BASE}/api/account/delete`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ password: deletePassword }),
-      });
+      // Firebase accounts: re-check the password with Firebase and send the
+      // fresh proof (ID token) instead of the password itself.
+      let confirm: { password?: string; id_token?: string } = { password: deletePassword };
+      if (useFirebase && user?.email) {
+        const fb = await fbSignIn(user.email, deletePassword);
+        if (fb.ok) {
+          confirm = { id_token: fb.idToken };
+        } else if (!user?.has_password) {
+          setDeleteError(isBadCredentials(fb.code) ? 'Incorrect password.' : fbMessage(fb.code, DELETE_NETWORK_MSG));
+          setDeleteLoading(false);
+          return;
+        }
+      }
+      let res: Response;
+      try {
+        res = await fetch(`${API_BASE}/api/account/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(confirm),
+          signal: ctrl.signal,
+        });
+      } catch {
+        setDeleteError(DELETE_NETWORK_MSG);
+        setDeleteLoading(false);
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setDeleteError(data?.detail || 'Could not delete your account. Please try again.');
+        // W1-J10 (12 Nov 2026): the server can answer with an object, e.g.
+        // { code: 'use_email_code', message } for a Google-only account, which
+        // used to be passed straight to <Text> and crash the screen.
+        const detail = data?.detail;
+        if (detail?.code === 'use_email_code') {
+          setShowDeleteModal(false);
+          setDeleteLoading(false);
+          router.push({ pathname: '/delete-account', params: { email: user?.email ?? '' } } as any);
+          return;
+        }
+        if (res.status === 401 && detail !== 'Incorrect password.') {
+          setDeleteLoading(false);
+          setShowDeleteModal(false);
+          await forceLogout();
+          return;
+        }
+        setDeleteError(
+          typeof detail === 'string' && detail ? detail
+          : typeof detail?.message === 'string' ? detail.message
+          : res.status >= 500 ? `DHARA's server had a problem (error ${res.status}). Please try again in a moment.`
+          : 'Could not delete your account. Please try again.'
+        );
         setDeleteLoading(false);
         return;
       }
       setShowDeleteModal(false);
-      await logout();
-      router.replace('/login');
+      // D-09 / B-17: the account is gone, so remove its copies on this phone
+      // too (saved answers, draft history, fraud checklist, interests).
+      await clearAccountLocalData(user?.id);
+      await logoutAfterAccountDeletion();
+      // B-91: deleting the account invalidates this session's token, and any
+      // other screen's in-flight call with that same token can race in with
+      // a 401 right around now and flag sessionExpired — which then shows
+      // "Your session has expired" on the login screen, even though nothing
+      // expired: the user chose to delete their account. That is a different,
+      // expected outcome, not an auth error, so clear the flag and tell the
+      // login screen why we're here via the query param instead.
+      clearSessionExpired();
+      router.replace({ pathname: '/login', params: { accountDeleted: '1' } } as any);
     } catch (e: any) {
-      setDeleteError(e?.message || 'Network error. Please try again.');
+      setDeleteError(e?.message || DELETE_NETWORK_MSG);
       setDeleteLoading(false);
+    } finally {
+      clearTimeout(timer);
     }
   };
 
@@ -161,12 +248,44 @@ export default function Settings() {
     ]);
   };
 
+  // B-20: the server previously had no way to end a session it had already
+  // issued, so a signed-in token kept working on a lost or stolen phone for
+  // the rest of its 30-day life no matter what. This calls the new
+  // /auth/logout-everywhere endpoint, which invalidates every token ever
+  // issued for this account (including this device's own) the moment it
+  // runs -- so the request is followed by the SAME local logout() as the
+  // ordinary sign-out button, never a bare "done" with the old session
+  // left looking active on this phone.
+  const [logoutAllBusy, setLogoutAllBusy] = useState(false);
+  const signOutEverywhere = async () => {
+    setLogoutAllBusy(true);
+    try {
+      await fetch(`${API_BASE}/api/auth/logout-everywhere`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    } catch {
+      // Best-effort: even if the request fails to reach the server, still log
+      // this device out locally so the user isn't left believing it worked.
+    } finally {
+      await logout();
+      router.replace('/login');
+    }
+  };
+  const confirmLogoutAll = () => {
+    crossAlert(
+      'Sign out of all devices?',
+      'This ends every signed-in session for your account, including this one. You will need to sign in again everywhere.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign out everywhere', style: 'destructive', onPress: () => signOutEverywhere() },
+      ],
+    );
+  };
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top']} testID="settings-screen">
-      <View style={styles.header}>
-        <Text style={styles.h1}>{t('settings.title', language.code)}</Text>
-        <Text style={styles.h2}>{t('settings.subtitle', language.code)}</Text>
-      </View>
+    <SafeAreaView style={styles.safe} edges={[]} testID="settings-screen">
+      <PageTitleRow title={t('settings.title', language.code)} subtitle={t('settings.subtitle', language.code)} onBack={() => router.navigate(tabBackTarget(from) as any)} backTestID="settings-back" testID="settings-title" />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.profile}>
           <View style={styles.avatar}><Text style={styles.avatarTxt}>{user?.name?.[0]?.toUpperCase() || 'G'}</Text></View>
@@ -224,6 +343,30 @@ export default function Settings() {
           <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
+        {VOICE_COMPANION_ENABLED && (
+          <View style={styles.row} testID="row-voice-read-aloud">
+            <Ionicons name={voiceOn ? 'mic-outline' : 'mic-off-outline'} size={22} color={theme.colors.brand} />
+            <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+              <Text style={styles.rowTitle}>Voice: read answers aloud</Text>
+              <Text style={styles.rowValue}>
+                {voiceOn
+                  ? 'On · DHARA can speak answers (never on Women\u2019s Shield screens)'
+                  : 'Off · answers show as text only'}
+              </Text>
+            </View>
+            <Switch
+              testID="voice-read-aloud-switch"
+              accessibilityLabel="Voice: read answers aloud"
+              accessibilityRole="switch"
+              accessibilityState={{ checked: voiceOn }}
+              value={voiceOn}
+              onValueChange={(v) => { setVoiceOn(v); void setVoiceReadAloud(v); }}
+              trackColor={{ true: theme.colors.brandSecondary, false: theme.colors.borderStrong }}
+              thumbColor={theme.colors.surface}
+            />
+          </View>
+        )}
+
         <View style={styles.row} testID="row-auto-speak">
           <Ionicons name="volume-high-outline" size={22} color={theme.colors.brand} />
           <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
@@ -234,6 +377,7 @@ export default function Settings() {
           </View>
           <Switch
             testID="auto-speak-switch"
+            accessibilityLabel="Answers spoken aloud automatically"
             value={autoSpeak}
             onValueChange={setAutoSpeak}
             trackColor={{ true: theme.colors.brandSecondary, false: theme.colors.borderStrong }}
@@ -257,6 +401,7 @@ export default function Settings() {
             </View>
             <Switch
               testID="push-notifications-switch"
+              accessibilityLabel="Push notifications"
               value={pushState === 'granted'}
               onValueChange={onTogglePush}
               trackColor={{ true: theme.colors.brandSecondary, false: theme.colors.borderStrong }}
@@ -299,7 +444,7 @@ export default function Settings() {
           </View>
           <Slider
             testID="tts-volume-slider"
-            style={{ width: '100%', height: 36, marginTop: theme.spacing.sm }}
+            style={{ alignSelf: 'stretch', height: 36, marginTop: theme.spacing.sm, marginHorizontal: 4 }}
             minimumValue={0}
             maximumValue={1}
             step={0.05}
@@ -372,7 +517,7 @@ export default function Settings() {
 
         <Text style={styles.section}>Tools</Text>
 
-        <Pressable testID="profile-saved-answers" style={styles.row} onPress={() => router.push('/(tabs)/saved')}>
+        <Pressable testID="profile-saved-answers" style={styles.row} onPress={() => router.push('/(tabs)/saved?from=settings' as any)}>
           <Ionicons name="bookmark-outline" size={22} color={theme.colors.brand} />
           <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Saved answers</Text><Text style={styles.rowSub}>Read your bookmarked legal information</Text></View>
           <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceSecondary} />
@@ -387,7 +532,7 @@ export default function Settings() {
           <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Legal lookup</Text><Text style={styles.rowSub}>Search sections and official sources</Text></View>
           <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceSecondary} />
         </Pressable>
-        <Pressable testID="profile-chat-history" style={styles.row} onPress={() => router.push('/(tabs)/history')}>
+        <Pressable testID="profile-chat-history" style={styles.row} onPress={() => router.push('/(tabs)/history?from=settings' as any)}>
           <Ionicons name="time-outline" size={22} color={theme.colors.brand} />
           <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Chat history</Text><Text style={styles.rowSub}>Revisit your conversations</Text></View>
           <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceSecondary} />
@@ -420,7 +565,7 @@ export default function Settings() {
         <View style={styles.sosRow} testID="sos-row">
           <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Emergency SOS</Text>
-            <Text style={styles.rowValue}>One tap to call 112, police, women or child helpline</Text>
+            <Text style={styles.rowValue}>{UI_V22_P6 ? 'Open your dialler for 112, police, women or child helpline' : 'One tap to call 112, police, women or child helpline'}</Text>
           </View>
           <SOSButton variant="floating" inline />
         </View>
@@ -452,7 +597,7 @@ export default function Settings() {
           <Ionicons name="document-text-outline" size={22} color={theme.colors.brand} />
           <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
             <Text style={styles.rowTitle}>Terms & Conditions</Text>
-            <Text style={styles.rowValue}>Accepted v{user?.terms_version || '1.0'}{user?.terms_accepted_at ? ' · ' + new Date(user.terms_accepted_at).toLocaleDateString() : ''}</Text>
+            <Text style={styles.rowValue}>Accepted v{user?.terms_version || '1.0'}{user?.terms_accepted_at ? ' · ' + formatDateDMY(user.terms_accepted_at) : ''}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
@@ -506,6 +651,21 @@ export default function Settings() {
           <Text style={styles.logoutText}>Sign out</Text>
         </Pressable>
 
+        {!user?.is_guest && (
+          <Pressable
+            testID="logout-everywhere-button"
+            style={styles.logoutBtn}
+            onPress={confirmLogoutAll}
+            disabled={logoutAllBusy}
+            accessibilityLabel="Sign out of all devices"
+          >
+            {logoutAllBusy
+              ? <ActivityIndicator color={theme.colors.error} size={20} />
+              : <Ionicons name="phone-portrait-outline" size={20} color={theme.colors.error} />}
+            <Text style={styles.logoutText}>Sign out of all devices</Text>
+          </Pressable>
+        )}
+
         <Text style={styles.section}>Danger Zone</Text>
         <Pressable testID="delete-account-button" style={styles.deleteBtn} onPress={openDeleteModal}>
           <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
@@ -523,7 +683,7 @@ export default function Settings() {
         onClose={() => setShowLang(false)}
         items={langs.map(l => ({ id: l.code, label: `${l.native} · ${l.name}`, data: l }))}
         selectedId={language.code}
-        onSelect={(item) => {
+        onSelect={(item: any) => {
           setLanguage(item.data);
           setShowLang(false);
           flashLangConfirm(item.data.native);
@@ -556,7 +716,7 @@ export default function Settings() {
         visible={showDeleteModal}
         transparent
         animationType="slide"
-        onRequestClose={() => (deleteLoading ? null : setShowDeleteModal(false))}
+        onRequestClose={() => { if (!deleteLoading) setShowDeleteModal(false); }}
         testID="delete-account-modal"
       >
         <Pressable
@@ -623,24 +783,65 @@ function HelpRow({ label, number }: { label: string; number: string }) {
 }
 
 function PickerModal({ visible, title, onClose, items, selectedId, onSelect, testID }: any) {
+  const [query, setQuery] = React.useState('');
+  const normalise = (s: string) => s.toLowerCase().normalize('NFC');
+  const q = normalise(query.trim());
+  const filtered = q.length === 0
+    ? items
+    : items.filter((it: any) => normalise(it.label).includes(q));
+
+  // Reset search when modal opens/closes
+  React.useEffect(() => {
+    if (!visible) setQuery('');
+  }, [visible]);
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} testID={testID}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={() => {}}>
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle}>{title}</Text>
-          <ScrollView style={{ maxHeight: 500 }}>
-            {items.map((it: any) => (
-              <Pressable
-                key={it.id}
-                testID={`opt-${it.id}`}
-                style={[styles.opt, selectedId === it.id && styles.optSel]}
-                onPress={() => onSelect(it)}
-              >
-                <Text style={[styles.optText, selectedId === it.id && styles.optTextSel]}>{it.label}</Text>
-                {selectedId === it.id && <Ionicons name="checkmark-circle" size={22} color={theme.colors.brand} />}
+
+          {/* ── Search field ── */}
+          <View style={styles.pickerSearch}>
+            <Ionicons name="search-outline" size={16} color={theme.colors.muted} />
+            <TextInput
+              testID="lang-modal-search"
+              style={styles.pickerSearchInput}
+              placeholder="Search…"
+              placeholderTextColor={theme.colors.muted}
+              value={query}
+              onChangeText={setQuery}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              accessibilityLabel="Search languages"
+            />
+            {query.length > 0 && (
+              <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Clear">
+                <Ionicons name="close-circle" size={16} color={theme.colors.muted} />
               </Pressable>
-            ))}
+            )}
+          </View>
+
+          <ScrollView style={{ maxHeight: 420 }} keyboardShouldPersistTaps="handled">
+            {filtered.length === 0 ? (
+              <View style={styles.pickerEmpty} testID="lang-modal-no-results">
+                <Text style={styles.pickerEmptyText}>{`No results for "${query}"`}</Text>
+              </View>
+            ) : (
+              filtered.map((it: any) => (
+                <Pressable
+                  key={it.id}
+                  testID={`opt-${it.id}`}
+                  style={[styles.opt, selectedId === it.id && styles.optSel]}
+                  onPress={() => onSelect(it)}
+                >
+                  <Text style={[styles.optText, selectedId === it.id && styles.optTextSel]}>{it.label}</Text>
+                  {selectedId === it.id && <Ionicons name="checkmark-circle" size={22} color={theme.colors.brand} />}
+                </Pressable>
+              ))
+            )}
           </ScrollView>
         </Pressable>
       </Pressable>
@@ -649,19 +850,19 @@ function PickerModal({ visible, title, onClose, items, selectedId, onSelect, tes
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: theme.colors.surface },
-  header: { padding: theme.spacing.xl, paddingBottom: theme.spacing.md, borderBottomWidth: 1, borderBottomColor: theme.colors.divider },
-  h1: { fontFamily: theme.fonts.display, fontSize: 28, color: theme.colors.brand, fontWeight: '700' },
+  safe: { flex: 1, backgroundColor: theme.colors.background },
+  header: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
+  h1: { fontFamily: theme.fonts.display, fontSize: 24, color: theme.colors.brand, fontWeight: '700' },
   h2: { color: theme.colors.onSurfaceSecondary, marginTop: 4 },
   scroll: { padding: theme.spacing.lg, paddingBottom: theme.spacing.xxxl },
   profile: { flexDirection: 'row', alignItems: 'center', padding: theme.spacing.lg, backgroundColor: theme.colors.brand, borderRadius: theme.radius.lg },
   avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: theme.colors.brandSecondary, alignItems: 'center', justifyContent: 'center' },
-  avatarTxt: { color: theme.colors.onBrandSecondary, fontWeight: '700', fontSize: 22 },
-  name: { color: theme.colors.onBrandPrimary, fontSize: 17, fontWeight: '700' },
-  email: { color: '#D1D5DB', marginTop: 2, fontSize: 13 },
-  section: { fontFamily: theme.fonts.display, fontSize: 16, color: theme.colors.brand, marginTop: theme.spacing.xl, marginBottom: theme.spacing.sm, fontWeight: '700' },
-  row: { flexDirection: 'row', alignItems: 'center', padding: theme.spacing.lg, backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.md, marginBottom: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border },
-  volumeCard: { padding: theme.spacing.lg, backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.md, marginBottom: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border },
+  avatarTxt: { color: theme.colors.onBrandSecondary, fontFamily: 'InterBold', fontSize: 19 },
+  name: { color: theme.colors.onBrandPrimary, fontSize: 15, fontFamily: 'InterBold'},
+  email: { color: '#E6DFD1', marginTop: 2, fontFamily: 'Inter', fontSize: 12 },
+  section: { fontFamily: theme.fonts.display, fontSize: 14, color: theme.colors.brand, marginTop: theme.spacing.xl, marginBottom: theme.spacing.sm, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', padding: theme.spacing.lg, backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, marginBottom: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border },
+  volumeCard: { overflow: 'hidden', padding: theme.spacing.lg, backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, marginBottom: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border },
   voiceModeRow: {
     flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md,
     paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.md,
@@ -671,45 +872,45 @@ const styles = StyleSheet.create({
   voiceModeRowActive: {
     backgroundColor: theme.colors.brand, borderColor: theme.colors.brand,
   },
-  voiceModeLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.onSurface },
+  voiceModeLabel: { fontSize: 13, fontFamily: 'InterSemiBold', color: theme.colors.onSurface },
   voiceModeLabelActive: { color: theme.colors.onBrandPrimary },
-  voiceModeSub: { fontSize: 12, color: theme.colors.onSurfaceSecondary, marginTop: 2 },
+  voiceModeSub: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.onSurfaceSecondary, marginTop: 2 },
   voiceModeSubActive: { color: 'rgba(255,255,255,0.75)' },
-  rowTitle: { color: theme.colors.onSurface, fontWeight: '600' },
-  rowSub: { color: theme.colors.onSurfaceSecondary, fontSize: 13, lineHeight: 19, marginTop: 2 },
-  rowValue: { color: theme.colors.onSurfaceSecondary, fontSize: 13, marginTop: 2 },
+  rowTitle: { color: theme.colors.onSurface, fontFamily: 'InterSemiBold'},
+  rowSub: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, lineHeight: 17, marginTop: 2 },
+  rowValue: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, marginTop: 2 },
   sosRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.md,
-    backgroundColor: theme.colors.surfaceSecondary,
+    backgroundColor: theme.colors.paper,
     borderRadius: theme.radius.md,
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: theme.spacing.md,
     marginBottom: theme.spacing.md,
-    minHeight: 64,
+    minHeight: 54,
   },
-  helpCard: { backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.md, padding: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border },
+  helpCard: { backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, padding: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border },
   helpRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: theme.spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.divider },
-  helpLabel: { color: theme.colors.onSurface, fontSize: 15 },
+  helpLabel: { color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 13 },
   helpNumBadge: { backgroundColor: theme.colors.brandSecondary, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs, borderRadius: theme.radius.pill },
-  helpNum: { color: theme.colors.onBrandSecondary, fontWeight: '700' },
-  aboutCard: { backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.md, padding: theme.spacing.lg, borderWidth: 1, borderColor: theme.colors.border },
-  aboutText: { color: theme.colors.onSurfaceSecondary, lineHeight: 22, fontSize: 13 },
+  helpNum: { color: theme.colors.onBrandSecondary, fontFamily: 'InterBold'},
+  aboutCard: { backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, padding: theme.spacing.lg, borderWidth: 1, borderColor: theme.colors.border },
+  aboutText: { color: theme.colors.onSurfaceSecondary, lineHeight: 19, fontFamily: 'Inter', fontSize: 12 },
   logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: theme.spacing.lg, marginTop: theme.spacing.xl, borderWidth: 1, borderColor: theme.colors.error, borderRadius: theme.radius.md },
-  logoutText: { color: theme.colors.error, fontWeight: '700' },
-  deleteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: theme.spacing.lg, marginTop: theme.spacing.sm, borderRadius: theme.radius.md, backgroundColor: theme.colors.surfaceSecondary, borderWidth: 1, borderColor: theme.colors.border },
-  deleteHint: { color: theme.colors.onSurfaceTertiary, fontSize: 12, marginTop: theme.spacing.sm, textAlign: 'center', paddingHorizontal: theme.spacing.md },
-  deleteModalBody: { color: theme.colors.onSurfaceSecondary, fontSize: 13, lineHeight: 19, marginTop: theme.spacing.md, marginBottom: theme.spacing.lg },
+  logoutText: { color: theme.colors.error, fontFamily: 'InterBold'},
+  deleteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: theme.spacing.lg, marginTop: theme.spacing.sm, borderRadius: theme.radius.md, backgroundColor: theme.colors.paper, borderWidth: 1, borderColor: theme.colors.border },
+  deleteHint: { color: theme.colors.onSurfaceTertiary, fontFamily: 'Inter', fontSize: 12, marginTop: theme.spacing.sm, textAlign: 'center', paddingHorizontal: theme.spacing.md },
+  deleteModalBody: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, lineHeight: 17, marginTop: theme.spacing.md, marginBottom: theme.spacing.lg },
   deletePasswordInput: {
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
-    fontSize: 16,
+    fontFamily: 'Inter', fontSize: 14,
     color: theme.colors.onSurface,
-    backgroundColor: theme.colors.surfaceSecondary,
+    backgroundColor: theme.colors.paper,
   },
   dangerConfirmBtn: {
     backgroundColor: theme.colors.error,
@@ -720,26 +921,53 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   cancelDeleteBtn: { alignItems: 'center', paddingVertical: theme.spacing.md, minHeight: 44 },
-  link: { color: theme.colors.onSurfaceSecondary, fontSize: 15, fontWeight: '600' },
+  link: { color: theme.colors.onSurfaceSecondary, fontSize: 13, fontFamily: 'InterSemiBold'},
   copyBlock: { alignItems: 'center', marginTop: theme.spacing.xl, paddingVertical: theme.spacing.lg },
-  copyLine: { color: theme.colors.onSurfaceSecondary, fontSize: 12, fontWeight: '700' },
-  copySub: { color: theme.colors.onSurfaceTertiary, fontSize: 11, marginTop: 2, letterSpacing: 0.5 },
+  copyLine: { color: theme.colors.onSurfaceSecondary, fontSize: 12, fontFamily: 'InterBold'},
+  copySub: { color: theme.colors.onSurfaceTertiary, fontFamily: 'Inter', fontSize: 12, marginTop: 2, letterSpacing: 0.5 },
   proBadge: { flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: theme.colors.brandSecondary, paddingHorizontal: 6, paddingVertical: 2, borderRadius: theme.radius.pill },
-  proBadgeText: { color: theme.colors.onBrandSecondary, fontSize: 9, fontWeight: '800' },
+  proBadgeText: { color: theme.colors.onBrandSecondary, fontSize: 9, fontFamily: 'InterExtraBold'},
   upsell: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.brandSecondary, borderRadius: theme.radius.lg, padding: theme.spacing.lg, marginTop: theme.spacing.md },
-  upsellTitle: { color: theme.colors.onBrandPrimary, fontWeight: '800', fontSize: 15 },
-  upsellSub: { color: '#FDE8DA', fontSize: 12, marginTop: 2 },
+  upsellTitle: { color: theme.colors.onBrandPrimary, fontFamily: 'InterExtraBold', fontSize: 13 },
+  upsellSub: { color: '#FDE8DA', fontFamily: 'Inter', fontSize: 12, marginTop: 2 },
   termsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: theme.spacing.lg, backgroundColor: theme.colors.brand },
-  termsHeaderTitle: { color: theme.colors.onBrandPrimary, fontFamily: theme.fonts.display, fontSize: 20, fontWeight: '700' },
-  termsBody: { color: theme.colors.onSurface, fontSize: 13, lineHeight: 20 },
+  termsHeaderTitle: { color: theme.colors.onBrandPrimary, fontFamily: theme.fonts.display, fontSize: 17, fontWeight: '700' },
+  termsBody: { color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 12, lineHeight: 18 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: theme.colors.surface, borderTopLeftRadius: theme.radius.lg, borderTopRightRadius: theme.radius.lg, padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl },
   sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: theme.colors.border, alignSelf: 'center', marginBottom: theme.spacing.md },
-  sheetTitle: { fontFamily: theme.fonts.display, fontSize: 20, color: theme.colors.brand, marginBottom: theme.spacing.md, fontWeight: '700' },
+  sheetTitle: { fontFamily: theme.fonts.display, fontSize: 17, color: theme.colors.brand, marginBottom: theme.spacing.md, fontWeight: '700' },
   opt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.md, borderRadius: theme.radius.md, marginBottom: 4 },
-  optSel: { backgroundColor: theme.colors.surfaceSecondary },
-  optText: { color: theme.colors.onSurface, fontSize: 15 },
-  optTextSel: { color: theme.colors.brand, fontWeight: '700' },
+  optSel: { backgroundColor: theme.colors.paper },
+  optText: { color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 13 },
+  optTextSel: { color: theme.colors.brand, fontFamily: 'InterBold'},
+  pickerSearch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: theme.colors.paper,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: theme.spacing.md,
+    minHeight: 44,
+    marginBottom: theme.spacing.md,
+  },
+  pickerSearchInput: {
+    flex: 1,
+    fontFamily: 'Inter', fontSize: 13,
+    color: theme.colors.onSurface,
+    paddingVertical: theme.spacing.sm,
+  },
+  pickerEmpty: {
+    paddingVertical: theme.spacing.xxl,
+    alignItems: 'center',
+  },
+  pickerEmptyText: {
+    fontFamily: 'Inter', fontSize: 13,
+    color: theme.colors.onSurfaceSecondary,
+    textAlign: 'center',
+  },
   langToast: {
     position: 'absolute',
     bottom: 40,
@@ -757,7 +985,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 6,
   },
-  langToastText: { color: theme.colors.onBrandPrimary, fontSize: 13, fontWeight: '600' },
-  error: { color: theme.colors.error, marginTop: theme.spacing.md, fontSize: 13, fontWeight: '600' },
-  btnText: { color: theme.colors.onBrandPrimary, fontWeight: '700', fontSize: 15 },
+  langToastText: { color: theme.colors.onBrandPrimary, fontSize: 12, fontFamily: 'InterSemiBold'},
+  error: { color: theme.colors.error, marginTop: theme.spacing.md, fontSize: 12, fontFamily: 'InterSemiBold'},
+  btnText: { color: theme.colors.onBrandPrimary, fontFamily: 'InterBold', fontSize: 13 },
 });

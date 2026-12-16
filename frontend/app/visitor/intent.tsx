@@ -2,15 +2,18 @@
  * Visitor Mode — V2: Intent Router
  * Selects between Emergency and Lost Passport workflows.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
-import { loadVisitorSession, VisitorSession, getStateLocalLang, HINDI_LANG } from '@/src/visitor/session';
+import { useVisitorSessionOrRedirect, getStateLocalLang, HINDI_LANG } from '@/src/visitor/session';
 
 import { openExternal } from '@/src/outbound';
+import { openPhone } from '@/src/women/helpActions';
+import { UI_V22_P6 } from '@/src/uiV22Flags';
+import { dialLabel, dialHint, DIAL_112_BUTTON } from '@/src/emergencyCopy';
 const C = theme.colors;
 
 const WORKFLOWS = [
@@ -18,8 +21,8 @@ const WORKFLOWS = [
     id: 'emergency',
     icon: 'alert-circle' as const,
     color: C.error,
-    bg: '#FEF2F2',
-    border: '#FECACA',
+    bg: '#FFF0F0',
+    border: '#EFC7C7',
     titles: { en: 'Emergency Help', fr: 'Aide d\'urgence', de: 'Notfallhilfe', es: 'Ayuda de emergencia', hi: 'आपातकालीन सहायता' } as Record<string, string>,
     subs:   { en: 'Accident, assault, theft, medical', fr: 'Accident, agression, vol, urgence', de: 'Unfall, Überfall, Diebstahl', es: 'Accidente, asalto, robo, emergencia', hi: 'दुर्घटना, हमला, चोरी, चिकित्सा' } as Record<string, string>,
     route: '/visitor/emergency',
@@ -29,7 +32,7 @@ const WORKFLOWS = [
     icon: 'document-outline' as const,
     color: C.primary,
     bg: C.navySoft,
-    border: '#BFDBFE',
+    border: '#D2E1FD',
     titles: { en: 'Lost Passport', fr: 'Passeport perdu', de: 'Reisepass verloren', es: 'Pasaporte perdido', hi: 'पासपोर्ट खो गया' } as Record<string, string>,
     subs:   { en: 'FIR, embassy, FRRO process', fr: 'FIR, ambassade, FRRO', de: 'FIR, Botschaft, FRRO', es: 'FIR, embajada, FRRO', hi: 'FIR, दूतावास, FRRO' } as Record<string, string>,
     route: '/visitor/lost-passport',
@@ -37,9 +40,9 @@ const WORKFLOWS = [
   {
     id: 'visa-frro',
     icon: 'calendar-outline' as const,
-    color: '#7C3AED',
-    bg: '#F5F3FF',
-    border: '#DDD6FE',
+    color: '#1E5BD0',
+    bg: '#EEF5FF',
+    border: '#D2E1FD',
     titles: { en: 'Visa / FRRO', fr: 'Visa / FRRO', de: 'Visum / FRRO', es: 'Visa / FRRO', hi: 'वीजा / FRRO' } as Record<string, string>,
     subs:   { en: 'Extension, overstay, appointment', fr: 'Extension, dépassement, rendez-vous', de: 'Verlängerung, Überschreitung', es: 'Extensión, exceso de estadía', hi: 'विस्तार, ओवरस्टे, अपॉइंटमेंट' } as Record<string, string>,
     route: '/visitor/visa-frro',
@@ -47,8 +50,8 @@ const WORKFLOWS = [
   {
     id: 'cyber-fraud',
     icon: 'shield-outline' as const,
-    color: '#D97706',
-    bg: '#FFFBEB',
+    color: '#8A6A1E',
+    bg: '#FFF4E6',
     border: '#FDE68A',
     titles: { en: 'Cyber Fraud', fr: 'Fraude en ligne', de: 'Cyberbetrug', es: 'Fraude cibernético', hi: 'साइबर धोखाधड़ी' } as Record<string, string>,
     subs:   { en: 'Scam, online fraud, helpline 1930', fr: 'Arnaque, fraude en ligne, hotline 1930', de: 'Betrug, Online-Fraud, Hotline 1930', es: 'Estafa, fraude en línea, 1930', hi: 'स्कैम, ऑनलाइन फ्रॉड, हेल्पलाइन 1930' } as Record<string, string>,
@@ -57,8 +60,8 @@ const WORKFLOWS = [
   {
     id: 'interpreter',
     icon: 'language-outline' as const,
-    color: '#059669',
-    bg: '#ECFDF5',
+    color: '#087951',
+    bg: '#EDFAF2',
     border: '#A7F3D0',
     titles: { en: 'Two-Way Interpreter', fr: 'Interprète bidirectionnel', de: 'Zwei-Wege-Dolmetscher', es: 'Intérprete bidireccional', hi: 'दो-तरफ़ा दुभाषिया' } as Record<string, string>,
     // DHARA-B021: "{LANG}" is substituted at render time with the tourist's
@@ -71,12 +74,12 @@ const WORKFLOWS = [
 ];
 
 export default function VisitorIntent() {
+  // v2.2 phase 6 follow-up: status from openPhone(), same line as Emergency.
+  const [dialStatus, setDialStatus] = useState('');
   const router = useRouter();
-  const [session, setSession] = useState<VisitorSession | null>(null);
-
-  useEffect(() => {
-    loadVisitorSession().then(s => setSession(s));
-  }, []);
+  // B-86: redirects to /visitor if this screen is opened directly (URL hit
+  // or refresh) with no session ever saved, instead of spinning forever.
+  const session = useVisitorSessionOrRedirect();
 
   const lc = session?.touristLang.code || 'en';
   const t = (map: Record<string, string>) => map[lc] || map['en'] || '';
@@ -123,33 +126,39 @@ export default function VisitorIntent() {
         </View>
 
         <Text style={s.alwaysNote}>
-          ℹ️ In any emergency, call <Text style={{ fontWeight: '800' }}>112</Text> immediately.
+          ℹ️ In any emergency, call <Text style={{ fontFamily: 'InterExtraBold'}}>112</Text> immediately.
         </Text>
 
-        <Pressable style={s.callBtn} testID="visitor-intent-call-112" onPress={() => {
+        <Pressable style={s.callBtn} testID="visitor-intent-call-112" onPress={UI_V22_P6 ? async () => setDialStatus(await openPhone('112')) : () => {
           openExternal('tel:112');
-        }}>
+        }}
+          {...(UI_V22_P6 ? { accessibilityRole: 'button' as const, accessibilityLabel: dialLabel('112'), accessibilityHint: dialHint('112') } : {})}>
           <Ionicons name="call" size={20} color="#fff" />
-          <Text style={s.callBtnText}>Call 112 — Emergency</Text>
+          <Text style={s.callBtnText}>{UI_V22_P6 ? DIAL_112_BUTTON : 'Call 112 — Emergency'}</Text>
         </Pressable>
+        {UI_V22_P6 && !!dialStatus && (
+          <Text testID="visitor-dial-status" style={s.dialStatus} accessibilityLiveRegion="polite" accessibilityRole="alert" selectable>{dialStatus}</Text>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
+  // v2.2 phase 6 follow-up: dial status line (selectable = number fallback).
+  dialStatus: { fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: C.ink, textAlign: 'center', marginTop: 10 },
   safe:    { flex: 1, backgroundColor: C.background },
-  content: { padding: 20, paddingBottom: 40, flexGrow: 1 },
+  content: { padding: 16, paddingBottom: 40, flexGrow: 1 },
 
   topBadge:     {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     backgroundColor: C.navySoft, borderRadius: 20, alignSelf: 'flex-start',
     paddingHorizontal: 12, paddingVertical: 6, marginBottom: 20,
   },
-  topBadgeText: { fontSize: 12, color: C.primary, fontWeight: '600' },
+  topBadgeText: { fontSize: 12, color: C.primary, fontFamily: 'InterSemiBold'},
 
-  heading: { fontSize: 24, fontWeight: '800', color: C.primary, marginBottom: 6 },
-  sub:     { fontSize: 14, color: C.onSurfaceTertiary, marginBottom: 24, lineHeight: 20 },
+  heading: { fontSize: 21, fontFamily: 'InterExtraBold', color: C.primary, marginBottom: 6 },
+  sub:     { fontFamily: 'Inter', fontSize: 13, color: C.onSurfaceTertiary, marginBottom: 18, lineHeight: 18 },
 
   workflows: { gap: 14 },
   card:      {
@@ -158,16 +167,16 @@ const s = StyleSheet.create({
   },
   iconWrap:  { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   cardText:  { flex: 1 },
-  cardTitle: { fontSize: 17, fontWeight: '800', marginBottom: 4 },
-  cardSub:   { fontSize: 12, color: C.onSurfaceTertiary, lineHeight: 17 },
+  cardTitle: { fontSize: 15, fontFamily: 'InterExtraBold', marginBottom: 4 },
+  cardSub:   { fontFamily: 'Inter', fontSize: 12, color: C.onSurfaceTertiary, lineHeight: 17 },
 
   alwaysNote: {
-    fontSize: 13, color: C.onSurfaceTertiary, textAlign: 'center',
-    marginTop: 24, marginBottom: 12, lineHeight: 19,
+    fontFamily: 'Inter', fontSize: 12, color: C.onSurfaceTertiary, textAlign: 'center',
+    marginTop: 18, marginBottom: 12, lineHeight: 17,
   },
   callBtn:     {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 10, backgroundColor: C.error, borderRadius: 14, paddingVertical: 16,
   },
-  callBtnText: { fontSize: 16, fontWeight: '800', color: '#fff' },
+  callBtnText: { fontSize: 14, fontFamily: 'InterExtraBold', color: '#fff' },
 });

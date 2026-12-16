@@ -31,7 +31,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, EmailStr, Field
 from openai import AsyncOpenAI
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
+from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone, light_model, main_model
 
 from legal import TERMS_AND_CONDITIONS, TERMS_VERSION, DISCLAIMER_SHORT
 from mailer import send_email, password_reset_otp_email, account_deletion_otp_email, email_configured
@@ -83,12 +83,12 @@ load_dotenv(ROOT_DIR / ".env")
 # QA Outbound Guard — refuse to boot without an explicit OUTBOUND_MODE.
 from services.outbound_guard import validate_outbound_config, outbound_live, outbound_mode, policy_snapshot  # noqa: E402
 from services.login_guard import ensure_indexes as _login_guard_indexes  # noqa: E402
+from services.send_limit import ensure_indexes as _send_limit_indexes  # noqa: E402
 validate_outbound_config()
 
 MONGO_URL = os.environ["MONGO_URL"]
 DB_NAME = os.environ["DB_NAME"]
 CORPUS_DB_NAME = os.environ.get("CORPUS_DB_NAME", "bns-know-your-rights-gandhikar_db")
-EMERGENT_LLM_KEY = os.environ["EMERGENT_LLM_KEY"]
 JWT_SECRET = os.environ["JWT_SECRET"]
 STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
@@ -105,8 +105,7 @@ ECOURTS_BASE  = os.getenv("ECOURTS_API_BASE", "https://webapi.ecourtsindia.com")
 # ── Server-side LLM config — never expose to clients ──────────────────────────
 # These values are authoritative; any model_provider/model_name sent by the
 # client is silently ignored (see Fix 2 in the P0 security sprint).
-SERVER_CHAT_PROVIDER = os.getenv("CHAT_PROVIDER", "anthropic")
-SERVER_CHAT_MODEL    = os.getenv("CHAT_MODEL",    "claude-sonnet-4-5-20250929")
+# (SERVER_CHAT_PROVIDER / SERVER_CHAT_MODEL come from config.settings above.)
 PRO_PRICE_INR = int(os.environ.get("PRO_PRICE_INR", "9900"))  # paise (₹99)
 PRO_PRICE_LABEL = os.environ.get("PRO_PRICE_LABEL", "₹99")
 PRO_PRICE_USD = int(os.environ.get("PRO_PRICE_USD", "500"))  # cents
@@ -138,6 +137,8 @@ if razorpay and RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET:
         razor_client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
     except Exception:
         razor_client = None
+
+from middleware.request_logger import RequestLoggerMiddleware
 
 app = FastAPI(title="Dhara API")
 
@@ -185,6 +186,39 @@ async def _validation_error_handler(request: Request, exc: RequestValidationErro
     )
 
 
+# N-05 (B-43): named, single-source-of-truth retention window for
+# db.error_events, instead of a magic 90*24*3600 buried inline at the TTL
+# index call site. A 4,000-character traceback per unhandled 500 adds up at
+# volume, so this collection must never grow unbounded — the matching TTL
+# index is created in the app's startup handler (_ensure_error_event_ttl,
+# further down this file) using this exact constant. If the TL wants a
+# different retention window, change it here only.
+ERROR_EVENTS_RETENTION_DAYS = 90
+
+# Same reasoning for the per-document size cap: named here so both the cap
+# and the retention window are documented in one place, next to each other.
+ERROR_EVENT_TRACEBACK_MAX_CHARS = 4000
+
+
+async def ensure_error_event_ttl_index(database) -> None:
+    """Create (or confirm) the TTL index that bounds db.error_events'
+    lifetime to ERROR_EVENTS_RETENTION_DAYS (N-05 / B-43).
+
+    Called once at startup, fire-and-forget (the app must never fail to boot
+    over an index-creation hiccup — see the try/except below). Takes the
+    database explicitly (instead of closing over the module-level `db`) so
+    it can be called directly against a fake/mock collection in a unit test
+    without needing a live Mongo instance or the FastAPI startup event.
+    """
+    try:
+        await database.error_events.create_index(
+            "created_at", expireAfterSeconds=ERROR_EVENTS_RETENTION_DAYS * 24 * 3600,
+            name="error_events_ttl",
+        )
+    except Exception as e:
+        logger.warning(f"[startup] error_events TTL index warning: {e}")
+
+
 def _record_error_event(request: Request, exc: Exception) -> None:
     """Persist a privacy-safe record of an unhandled server error.
 
@@ -194,13 +228,19 @@ def _record_error_event(request: Request, exc: Exception) -> None:
     PRIVACY — the record holds the route, method, error type, status code, a
     trimmed traceback and a timestamp. Never the request body, headers, tokens,
     query string, coordinates, message contents, phone numbers or e-mails.
+
+    RETENTION (N-05 / B-43) — capped at ERROR_EVENTS_RETENTION_DAYS via the
+    `error_events_ttl` TTL index (created once at startup, see
+    _ensure_error_event_ttl below) on this doc's `created_at` field, which is
+    stored as a real BSON date (not a string) so Mongo's TTL monitor can act
+    on it directly.
     """
     import asyncio as _asyncio
     import traceback as _tb
     from datetime import datetime as _dt, timezone as _tz
 
     try:
-        tb = "".join(_tb.format_exception(type(exc), exc, exc.__traceback__))[-4000:]
+        tb = "".join(_tb.format_exception(type(exc), exc, exc.__traceback__))[-ERROR_EVENT_TRACEBACK_MAX_CHARS:]
         doc = {
             "route": request.url.path,          # path only — query string dropped
             "method": request.method,
@@ -250,6 +290,9 @@ api = APIRouter(prefix="/api")
 # db/corpus_db/current_user and shared utilities live in dependencies.py (single connection)
 from dependencies import db, corpus_db, current_user, current_user_optional, hash_pw, check_pw, make_token, public_user, meter_llm_use, build_system_prompt, translate_for_retrieval, logger, check_admin_key as _check_admin_key  # noqa: E501
 from api.auth_router     import router as auth_router
+from api.whatsapp_webhook_router import router as whatsapp_webhook_router
+from api.firebase_auth_router import router as firebase_auth_router
+from api.google_signin_router import router as google_signin_router
 from api.chat_router     import router as chat_router, whisper_transcribe, read_validated_audio
 from api.fir_router      import router as fir_router
 from api.visitor_router  import router as visitor_router
@@ -261,12 +304,23 @@ from api.issues_router   import router as issues_router, ensure_indexes as _ensu
 from api.safety_router   import router as safety_router   # GO1A — saved places
 from api.geocode_router  import router as geocode_router   # GO1A — address search proxy
 from api.geo_router      import router as geo_router        # Google Places (New) autocomplete pilot
-from api.journey_router  import router as journey_router  # S3 Phase 2 — guardian status
+from api.journey_router  import (  # S3 Phase 2 — guardian status
+    router as journey_router,
+    ensure_journey_ttl_index as _ensure_journey_ttl_index,
+    backfill_journey_purge_at as _backfill_journey_purge_at,
+)
 from api.profile_router  import router as profile_router         # P1 — profile photo
 from api.trusted_circle_router import router as trusted_circle_router  # P3 — recipient invitations
+from api.family_router import router as family_router  # 16 Dec 2026 — Family Journey one-tap OK
+from api.age_verification_router import router as age_verification_router  # age-verification stub
+from api.debug_log_router import router as debug_log_router      # Debug log dashboard
+from api.admin_dashboard_router import router as admin_dashboard_router  # Admin dashboard (12 Dec 2026)
 from api.alerts_router   import router as alerts_router           # P3/P4 — safety alerts inbox
 from api.upi_billing_router import router as upi_billing_router   # UPI payment page (outside the app)
+from api.advocate_notetaker_router import router as notetaker_router  # Consultation Notetaker (Phase 1)
 api.include_router(auth_router)
+api.include_router(firebase_auth_router)
+api.include_router(google_signin_router)
 api.include_router(chat_router)
 api.include_router(fir_router)
 api.include_router(visitor_router)
@@ -281,24 +335,30 @@ api.include_router(scan_router)
 api.include_router(issues_router)   # In-app issue reporter (testers + users)
 api.include_router(profile_router)
 api.include_router(trusted_circle_router)
+api.include_router(family_router)
+api.include_router(age_verification_router)
+api.include_router(debug_log_router)
+api.include_router(admin_dashboard_router)
 api.include_router(alerts_router)
+api.include_router(whatsapp_webhook_router)   # Dec 2026: WhatsApp delivery reports
 api.include_router(upi_billing_router)
+api.include_router(notetaker_router)   # Consultation Notetaker (Phase 1)
 
 # ---------------------------------------------------------------------------
 # Build-only fix (live prod bug, 2025-06 — stale-client JSON error):
-# some deployed client builds call /auth/signup, /auth/login, /auth/session
+# some deployed client builds call /auth/signup and /auth/login
 # WITHOUT the /api/ prefix. On this platform's ingress, paths without /api/
 # route to the frontend (port 3000) and return an HTML page, which the
-# client then fails to JSON.parse. These three aliases are registered on
+# client then fails to JSON.parse. These two aliases are registered on
 # `app` directly (not on `api`, so no /api prefix) to match that exact path,
 # and just forward straight into the existing /api/auth/* handlers below —
 # zero duplicated logic, zero behaviour change, always JSON (FastAPI's
 # default error handlers are JSON too, never HTML).
 from fastapi import Request as _AliasRequest
 from api.auth_router import (
-    RegisterIn as _AliasRegisterIn, LoginIn as _AliasLoginIn, GoogleSessionIn as _AliasGoogleSessionIn,
+    RegisterIn as _AliasRegisterIn, LoginIn as _AliasLoginIn,
     AuthOut as _AliasAuthOut,
-    register as _alias_register_fn, login as _alias_login_fn, google_auth_session as _alias_google_session_fn,
+    register as _alias_register_fn, login as _alias_login_fn,
 )
 
 @app.post("/auth/signup", response_model=_AliasAuthOut)
@@ -310,9 +370,6 @@ async def _alias_auth_login(body: _AliasLoginIn, request: _AliasRequest):
     # login() requires the Request for B-16 brute-force IP tracking; forward it.
     return await _alias_login_fn(body, request)
 
-@app.post("/auth/session", response_model=_AliasAuthOut)
-async def _alias_auth_session(body: _AliasGoogleSessionIn):
-    return await _alias_google_session_fn(body)
 
 
 
@@ -356,12 +413,27 @@ async def health_ready():
     # 3. LLM / AI Gateway
     if FEATURE_CHAT:
         if EMERGENT_LLM_KEY:
+            from services.ai_gateway import LAST_PROBE as _probe
+            _prim = _probe.get("primary") or {}
+            _fb = _probe.get("fallback") or {}
+            if _probe.get("status") != "done":
+                _st, _extra = "PASS", " (startup check not finished)"
+            elif _prim.get("ok"):
+                _st, _extra = "PASS", f" answered in {_prim.get('ms')} ms"
+            elif _fb.get("ok"):
+                _st, _extra = "DEGRADED", f" main model failed ({_prim.get('error','')}); fallback {_fb.get('model')} works"
+            else:
+                _st, _extra = "FAIL", f" not answering: {_prim.get('error','')}"
+                overall_ok = False
+            if _prim.get("switched_from"):
+                _extra += f" (switched from {_prim['switched_from']}, not offered in this region)"
+            from services.ai_gateway import current_chat_model as _ccm
             report["ai_primary"] = {
-                "status": "PASS",
-                "detail": f"key present provider={SERVER_CHAT_PROVIDER} model={SERVER_CHAT_MODEL}",
+                "status": _st,
+                "detail": f"provider={SERVER_CHAT_PROVIDER} model={_ccm()}{_extra}",
             }
         else:
-            report["ai_primary"] = {"status": "FAIL", "detail": "EMERGENT_LLM_KEY missing"}
+            report["ai_primary"] = {"status": "FAIL", "detail": "No AI set up: Google service account (Vertex AI) / GEMINI_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY missing"}
             overall_ok = False
     else:
         report["ai_primary"] = {"status": "DISABLED", "detail": "FEATURE_CHAT=false"}
@@ -406,7 +478,7 @@ async def health_ready():
     }
 
     # 8. Required env vars
-    required_vars = ["MONGO_URL", "DB_NAME", "JWT_SECRET", "EMERGENT_LLM_KEY"]
+    required_vars = ["MONGO_URL", "DB_NAME", "JWT_SECRET"]
     missing_vars = [v for v in required_vars if not os.environ.get(v)]
     report["env_vars"] = {
         "status": "PASS" if not missing_vars else "FAIL",
@@ -732,16 +804,15 @@ async def razorpay_webhook(request: Request):
                     "razorpay_payment": payment,
                 })
             await _mark_pro(user["id"], provider="razorpay", payment_ref=pid)
-            logger.info(f"razorpay webhook: marked user {user['email']} pro via {pid}")
+            logger.info(f"razorpay webhook: marked user {user['id']} pro via {pid}")
     return {"ok": True}
 
 
 # LANGUAGES imported from config.settings
 
 MODELS = [
-    {"provider": "anthropic", "name": "claude-sonnet-4-5-20250929", "label": "Dhara AI", "recommended": True},
-    {"provider": "openai", "name": "gpt-5.2", "label": "GPT-5.2"},
-    {"provider": "gemini", "name": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro"},
+    # Display only: the server always answers with its own configured model.
+    {"provider": SERVER_CHAT_PROVIDER, "name": SERVER_CHAT_MODEL, "label": "Dhara AI", "recommended": True},
 ]
 
 from rights_topics_data import TOPICS, localize_topic  # noqa: E402
@@ -1045,6 +1116,14 @@ async def admin_refusal_stats(
       3. query_too_vague — too few content words to score anything
       4. non_indian_jurisdiction / not_legal_advice_request — out of scope,
          not a corpus gap at all
+      5. output_guard_blocked / llm_self_refusal (B-11) — a real LLM call was
+         made (corpus retrieval found something) but the ANSWER itself was a
+         refusal: either the citation-truth-guard blocked unverified/banned
+         output, or the model's own prose read as a refusal. These fire from
+         inside event_gen(), after the early-refusal gate above already
+         passed, and are logged separately so they aren't mistaken for a
+         corpus-coverage gap — the corpus had something, the answer just
+         wasn't trustworthy enough to show.
     `top_key` counts show WHICH existing entries keep almost-matching (useful
     for keyword tuning) and `category` counts show which real-world topics
     are being asked about, including topics with zero corpus coverage today.
@@ -1307,7 +1386,7 @@ async def _generate_intake_summary(client_name: str, situation: str, outcome: st
                 "for the advocate (office to visit, document to file, notice to send, etc.).\n"
                 "Write in formal but accessible English. No markdown. No section numbers."
             ),
-        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        ).with_model(*main_model())
         prompt = (
             f"Client name: {client_name}\n\n"
             f"Situation (client's own words):\n{situation}\n\n"
@@ -1423,28 +1502,35 @@ async def intake_create(request: Request, body: IntakeCreateIn, user: dict = Dep
 
 
 @api.get("/advocate/intake/{token}")
-async def intake_get(token: str):
+async def intake_get(token: str, user: Optional[dict] = Depends(current_user_optional)):
     """Public endpoint — fetch intake form metadata for a given token.
-    Used both by the client-facing form and the advocate's intake-view screen."""
+    Used both by the client-facing form and the advocate's intake-view screen.
+    NF-08 (12 Nov 2026): the client's answers, transcript, summary and DHARA
+    analysis are returned only to the advocate who created the intake. Anyone
+    else holding the link (the client, or whoever it was forwarded to) gets
+    only what the form needs."""
     intake = await db.client_intakes.find_one({"intake_token": token}, {"_id": 0})
     if not intake:
         raise HTTPException(404, "Intake not found")
-    # For the public client form: only expose status + expiry info (no PII)
-    return {
+    out = {
         "id": intake.get("id", ""),
         "intake_token": intake.get("intake_token", ""),
         "template_id": intake.get("template_id", "general"),
         "template_title": intake.get("template_title", "General Intake"),
         "status": intake.get("status", "pending"),
-        "client_name": intake.get("client_name", ""),
-        "summary": intake.get("summary", ""),
-        "dhara_analysis": intake.get("dhara_analysis", ""),
-        "transcript": intake.get("transcript", []),
-        "answers": intake.get("answers", {}),
         "created_at": intake.get("created_at", ""),
-        "completed_at": intake.get("completed_at"),
         "expired": intake.get("status") == "expired",
     }
+    if user and user.get("id") == intake.get("advocate_id"):
+        out.update({
+            "client_name": intake.get("client_name", ""),
+            "summary": intake.get("summary", ""),
+            "dhara_analysis": intake.get("dhara_analysis", ""),
+            "transcript": intake.get("transcript", []),
+            "answers": intake.get("answers", {}),
+            "completed_at": intake.get("completed_at"),
+        })
+    return out
 
 
 @api.post("/advocate/intake/{token}/submit")
@@ -1854,6 +1940,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Request-logger — added after CORS so CORS headers are on the response when captured.
+# No-op when DEBUG_LOG_ENABLED is not set.
+app.add_middleware(RequestLoggerMiddleware)
 
 @app.on_event("startup")
 async def _startup():
@@ -1872,6 +1961,44 @@ async def _startup():
     except Exception as e:
         logger.warning(f"[startup] Google Places pilot status check warning: {e}")
 
+    # debug_logs TTL index — 7-day automatic retention, no cron needed.
+    try:
+        await db.debug_logs.create_index(
+            [("ts", 1)],
+            name="debug_logs_ttl",
+            expireAfterSeconds=7 * 24 * 3600,
+        )
+        logger.info("[startup] debug_logs TTL index ensured (7-day retention)")
+    except Exception as e:
+        logger.warning(f"[startup] debug_logs TTL index warning: {e}")
+
+    # Admin dashboard (12 Dec 2026): email_log keeps 30 days of masked send
+    # records; admin_audit keeps 180 days of testing-tool actions.
+    try:
+        await db.email_log.create_index([("at", 1)], name="email_log_ttl", expireAfterSeconds=30 * 24 * 3600)
+        await db.admin_audit.create_index([("at", 1)], name="admin_audit_ttl", expireAfterSeconds=180 * 24 * 3600)
+    except Exception as e:
+        logger.warning(f"[startup] admin dashboard TTL index warning: {e}")
+
+    # Advocate Consultation Notetaker — idempotency + dedup indexes (QA batch N1).
+    # All created with background-safe options; failures are logged, not fatal.
+    try:
+        await db.nt_tasks.create_index(
+            [("consultation_id", 1), ("note_version", 1), ("action_index", 1)],
+            unique=True, name="nt_tasks_dedup",
+            # Partial filter: old (pre-N1) task docs have no note_version/action_index
+            # at all — without this filter a unique index would treat their missing
+            # fields as colliding nulls and fail to build.
+            partialFilterExpression={"note_version": {"$exists": True}, "action_index": {"$exists": True}},
+        )
+        await db.nt_tasks.create_index("idempotency_key", name="nt_tasks_idem", sparse=True)
+        await db.nt_consultations.create_index("idempotency_key", unique=True, name="nt_consultations_idem", sparse=True)
+        await db.nt_consents.create_index("idempotency_key", unique=True, name="nt_consents_idem", sparse=True)
+        await db.nt_consents.create_index([("consultation_id", 1), ("participant_name", 1)], name="nt_consents_lookup")
+        logger.info("[startup] Notetaker idempotency indexes ensured (N1)")
+    except Exception as e:
+        logger.warning(f"[startup] Notetaker index creation warning: {e}")
+
     # Object Storage (profile photos) — best-effort warm-up, never blocks startup
     try:
         from services.object_storage import init_storage as _init_object_storage
@@ -1885,6 +2012,15 @@ async def _startup():
         await _ensure_court_cache_indexes()
     except Exception as e:
         logger.warning(f"[startup] court cache index creation warning: {e}")
+
+    # B-22: one account per email. Guests use unique "<id>@guest.dhara.local"
+    # addresses, so they never collide. If existing duplicates prevent the
+    # index, startup continues and the warning names the problem.
+    try:
+        await db.users.create_index("email", unique=True, name="users_email_unique")
+        logger.info("[startup] users.email unique index OK")
+    except Exception as e:
+        logger.warning(f"[startup] users.email unique index NOT created: {e}")
 
     # Advocate Door — ensure indexes exist (idempotent)
     try:
@@ -1944,26 +2080,38 @@ async def _startup():
     except Exception as e:
         logger.warning(f"[startup] login_attempts index creation warning: {e}")
 
+    # B-21 OTP-send rate limits (forgot-password / account-deletion codes) —
+    # TTL index for send-history records (idempotent)
+    try:
+        await _send_limit_indexes(db)
+    except Exception as e:
+        logger.warning(f"[startup] otp_sends index creation warning: {e}")
+
+    # Fire-and-forget: one tiny AI call so /api/health shows whether the chat
+    # model really answers (permission, region, model name), not just "key set".
+    if EMERGENT_LLM_KEY and os.getenv("AI_STARTUP_CHECK", "true").lower() not in ("0", "false", "no"):
+        from services.ai_gateway import probe_models as _ai_probe
+        asyncio.create_task(_ai_probe())
+
     # Fire-and-forget: initialise Emergent Object Storage for evidence uploads
     asyncio.create_task(_init_fir_storage())
 
     # Fire-and-forget: sweep any abandoned Evidence Vault upload temp dirs
     asyncio.create_task(cleanup_stale_upload_sessions())
 
-    # In-app issue reporter indexes + a 90-day TTL on automatic error events
-    # (they hold no personal data, and nobody needs a year-old traceback).
+    # In-app issue reporter indexes + a retention TTL on automatic error
+    # events (they hold no personal data, and nobody needs a year-old
+    # traceback) — N-05 (B-43).
     asyncio.create_task(_ensure_issue_indexes())
+    asyncio.create_task(ensure_error_event_ttl_index(db))
 
-    async def _ensure_error_event_ttl():
-        try:
-            await db.error_events.create_index(
-                "created_at", expireAfterSeconds=90 * 24 * 3600,
-                name="error_events_ttl",
-            )
-        except Exception as e:
-            logger.warning(f"[startup] error_events TTL index warning: {e}")
-
-    asyncio.create_task(_ensure_error_event_ttl())
+    # A12: journeys hold a destination and a last known position, and nothing
+    # deleted them — an expired journey was refused but kept for ever. Mongo
+    # now removes each record once its `purge_at` has passed; the backfill
+    # gives that date to records written before this change. Fire-and-forget,
+    # like the others: a database hiccup must never stop the app booting.
+    asyncio.create_task(_ensure_journey_ttl_index(db))
+    asyncio.create_task(_backfill_journey_purge_at(db))
 
     # Fire-and-forget background task, NOT awaited: the corpus migration
     # (see corpus_migration.py) starts automatically the instant this
@@ -2092,7 +2240,7 @@ async def get_my_data_summary(user: dict = Depends(current_user)):
             "saved_answers":   saved_count,
         },
         "grievances": tickets,
-        "data_region": "India (MongoDB Atlas — ap-south-1)",
+        "data_region": "Encrypted and stored securely",
         "retention_policy": {
             "chat_history":     "2 years from last activity",
             "fir_drafts":       "Until account deletion + 30 days",
@@ -2134,12 +2282,159 @@ async def list_grievances(user: dict = Depends(current_user)):
     return {"tickets": tickets, "count": len(tickets)}
 
 
+# ── ID-47 / Screen 55: Consent history ledger ──────────────────────────────
+@app.get("/api/user/consent-history")
+async def get_consent_history(
+    limit: int = 10,
+    user: dict = Depends(current_user),
+):
+    """Return the user's consent-change log, newest first.
+
+    - limit=10  → last 10 entries (compact view default)
+    - limit=0   → all entries ('View all history' expansion)
+
+    Entry fields: timestamp, event, purposes, notice_version, language
+    """
+    uid = user["id"]
+    cursor = db.consent_log.find(
+        {"user_id": uid},
+        {"_id": 0, "user_id": 0, "anon_id": 0, "age_confirmed_18": 0},
+    ).sort("timestamp", -1)
+    if limit and limit > 0:
+        cursor = cursor.limit(limit)
+    entries = await cursor.to_list(None)
+    total = await db.consent_log.count_documents({"user_id": uid})
+    return {"entries": entries, "total": total}
+
+
+# ─── Android App Links verification ─────────────────────────────────────────
+# Lets an https://<this host>/guardian/... link open straight in the DHARA
+# Android app. ANDROID_CERT_SHA256 = comma-separated SHA-256 signing-cert
+# fingerprints (Play Console > App integrity > App signing). Unset → empty
+# list, so links just open the web page as before.
+@app.get("/.well-known/assetlinks.json", include_in_schema=False)
+async def _android_assetlinks():
+    from fastapi.responses import JSONResponse as _JR
+    prints = [p.strip().upper() for p in os.environ.get("ANDROID_CERT_SHA256", "").split(",") if p.strip()]
+    if not prints:
+        return _JR([])
+    return _JR([{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": os.environ.get("ANDROID_PACKAGE_NAME", "com.msafesolutions.dhara"),
+            "sha256_cert_fingerprints": prints,
+        },
+    }])
+
+
 # ─── SPA catch-all (must stay LAST) ──────────────────────────────────────────
 from fastapi.staticfiles import StaticFiles as _StaticFiles
 from fastapi.responses import FileResponse as _FileResponse
 from pathlib import Path as _WebPath
 
 _WEB_DIR = _WebPath(__file__).parent / "webdist"
+
+# Web runtime config: browser keys the web preview reads at load time, taken
+# from this server's environment so they never have to be baked into the
+# bundle or committed (see frontend/src/webRuntimeConfig.ts). Both are public
+# browser keys by design; lock them down with referrer/API restrictions in
+# Google Cloud. Read per request, so a Railway change applies on restart.
+import json as _json
+from fastapi.responses import Response as _Response, HTMLResponse as _HTMLResponse
+
+_WEB_CONFIG_TAG = '<script src="/api/web-config.js"></script>'
+
+
+@app.get("/api/web-config.js", include_in_schema=False)
+async def _web_config_js():
+    cfg = {
+        "mapsWebKey": (os.environ.get("GOOGLE_MAPS_WEB_API_KEY") or "").strip(),
+        "firebaseApiKey": (os.environ.get("FIREBASE_WEB_API_KEY") or "").strip(),
+        # The page was served by this backend: the web app must call this same
+        # server, whatever address was baked into the bundle (frontend/src/apiBase.ts).
+        "sameOrigin": True,
+    }
+    body = "window.__DHARA_WEB_CONFIG__ = " + _json.dumps(cfg) + ";\n"
+    return _Response(
+        content=body,
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+# Home-screen app (6 Dec 2026): lets the web preview be added to a phone's
+# home screen and open full screen with its own icon, like an installed app.
+# The files live in backend/webapp (outside webdist, so a web rebuild never
+# wipes them) and the tags are added to every page here, next to the
+# runtime-config script. No service worker: pages are always fetched fresh.
+_WEBAPP_DIR = _WebPath(__file__).parent / "webapp"
+_WEBAPP_FILES = {
+    "manifest.webmanifest": "application/manifest+json",
+    "apple-touch-icon.png": "image/png",
+    "icon-192.png": "image/png",
+    "icon-512.png": "image/png",
+    "app-shell.js": "application/javascript",
+}
+_WEBAPP_HEAD = (
+    '<link rel="manifest" href="/manifest.webmanifest">'
+    '<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
+    '<meta name="apple-mobile-web-app-capable" content="yes">'
+    '<meta name="mobile-web-app-capable" content="yes">'
+    '<meta name="apple-mobile-web-app-title" content="DHARA">'
+    '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
+    '<meta name="theme-color" content="#082B4F">'
+    # Keyboard handling for phone browsers (see backend/webapp/app-shell.js):
+    # while the keyboard is open the bottom tab bar and its safe-area padding
+    # are hidden, so the typing bar sits right on the keyboard.
+    '<style>html.dhara-kb [data-testid="app-bottom-navigation"]{display:none!important}'
+    'html.dhara-kb [data-testid="tabs-layout"]{padding-bottom:0!important}</style>'
+    '<script src="/webapp/app-shell.js" defer></script>'
+)
+# viewport-fit=cover lets the app draw under the phone's status bar and use
+# its own safe-area padding, as the phone app does. maximum-scale=1 stops the
+# iPhone from zooming the page in when a text box is tapped.
+_WEBAPP_VIEWPORT_OLD = 'content="width=device-width, initial-scale=1, shrink-to-fit=no"'
+_WEBAPP_VIEWPORT_NEW = 'content="width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no, viewport-fit=cover"'
+
+
+def _webapp_file(name: str):
+    media = _WEBAPP_FILES.get(name)
+    path = _WEBAPP_DIR / name
+    if not media or not path.is_file():
+        from fastapi import HTTPException as _HE
+        raise _HE(404, detail="Not Found")
+    return _FileResponse(path, media_type=media, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+async def _webapp_manifest():
+    return _webapp_file("manifest.webmanifest")
+
+
+@app.get("/apple-touch-icon.png", include_in_schema=False)
+@app.get("/apple-touch-icon-precomposed.png", include_in_schema=False)
+async def _webapp_touch_icon():
+    return _webapp_file("apple-touch-icon.png")
+
+
+@app.get("/webapp/{name}", include_in_schema=False)
+async def _webapp_asset(name: str):
+    return _webapp_file(name)
+
+
+def _web_page(path):
+    """Serve an exported HTML page with the runtime-config script added
+    first thing in <head>, so it runs before the (deferred) app bundle,
+    plus the home-screen app tags."""
+    html = path.read_text(encoding="utf-8")
+    if _WEB_CONFIG_TAG not in html:
+        html = html.replace("<head>", "<head>" + _WEB_CONFIG_TAG, 1)
+    if _WEBAPP_DIR.is_dir() and 'rel="manifest"' not in html:
+        html = html.replace("</head>", _WEBAPP_HEAD + "</head>", 1)
+        html = html.replace(_WEBAPP_VIEWPORT_OLD, _WEBAPP_VIEWPORT_NEW, 1)
+    return _HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
 
 if _WEB_DIR.is_dir():
     _expo_assets = _WEB_DIR / "_expo"
@@ -2157,36 +2452,73 @@ if _WEB_DIR.is_dir():
         root = _WEB_DIR.resolve()
         candidate = (_WEB_DIR / web_path).resolve()
         if web_path and str(candidate).startswith(str(root)) and candidate.is_file():
+            if candidate.suffix == ".html":
+                return _web_page(candidate)
             return _FileResponse(candidate)
-        return _FileResponse(root / "index.html")
+        # Static web export writes one page per route (login.html,
+        # women/index.html, ...). Serve that page when it exists so a direct
+        # visit or refresh on /login shows the right screen straight away.
+        if web_path:
+            trimmed = web_path.rstrip("/")
+            for extra in (trimmed + ".html", trimmed + "/index.html"):
+                page = (_WEB_DIR / extra).resolve()
+                if str(page).startswith(str(root)) and page.is_file():
+                    return _web_page(page)
+        return _web_page(root / "index.html")
 
 
 
 # ── P0-Fix4: Consent Gate endpoints ──────────────────────────────────────────
 
+class ConsentPurposesIn(BaseModel):
+    # B-66 (12 Nov 2026): only the three known purposes, nothing else stored.
+    model_config = {"extra": "forbid"}
+    core: bool = True
+    analytics: bool = False
+    updates: bool = False
+
+
 class ConsentLogIn(BaseModel):
     """Payload written by the consent gate. Works for both anonymous and
-    authenticated callers; caller must supply one of user_id or anon_id."""
-    notice_version: str
-    purposes: dict          # {"core": true, "analytics": bool, "updates": bool}
-    language: str
+    authenticated callers; caller must supply one of user_id or anon_id.
+    B-66: every field is bounded because anonymous callers can write here."""
+    notice_version: str = Field(..., max_length=32)
+    purposes: ConsentPurposesIn
+    language: str = Field(..., max_length=16)
     age_confirmed_18: bool
-    app_version: str = "1.0.0"
-    anon_id: Optional[str] = None   # for pre-login / anonymous users
+    app_version: str = Field("1.0.0", max_length=32)
+    anon_id: Optional[str] = Field(None, max_length=64)   # for pre-login / anonymous users
+
+
+CONSENT_ANON_IP_DAILY_LIMIT = 50   # B-66: anonymous consent rows per network per day
 
 
 @app.post("/api/consent/log")
 async def log_consent(
     body: ConsentLogIn,
+    request: Request,
     user: Optional[dict] = Depends(current_user_optional),
 ):
     """Append-only consent log (DPDP §6, PIPEDA Principle 3).
     Never updates or deletes rows — only inserts."""
+    if not user:
+        # B-66: anonymous writes are throttled per real client address.
+        from services.login_guard import client_ip as _client_ip
+        ip = _client_ip(request)
+        if ip:
+            day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            t = await db.usage_daily.find_one_and_update(
+                {"scope": "consent_ip", "day": day, "ip": ip},
+                {"$inc": {"count": 1}}, upsert=True, return_document=True,
+            )
+            if int((t or {}).get("count", 0)) > CONSENT_ANON_IP_DAILY_LIMIT:
+                raise HTTPException(429, "Too many requests. Please try again later.")
+    purposes = body.purposes.model_dump()
     entry = {
         "user_id":          user["id"] if user else None,
         "anon_id":          body.anon_id if not user else None,
         "notice_version":   body.notice_version,
-        "purposes":         body.purposes,
+        "purposes":         purposes,
         "language":         body.language,
         "age_confirmed_18": body.age_confirmed_18,
         "timestamp":        datetime.now(timezone.utc).isoformat(),
@@ -2202,12 +2534,56 @@ async def log_consent(
                 "terms_version":      body.notice_version,
                 "terms_accepted":     True,
                 "terms_accepted_at":  entry["timestamp"],
-                "consent_purposes":   body.purposes,
+                "consent_purposes":   purposes,
                 "age_confirmed_18":   body.age_confirmed_18,
                 "consent_language":   body.language,
             }},
         )
     return {"ok": True}
+
+
+class ConsentLinkIn(BaseModel):
+    anon_id: str = Field(..., min_length=8, max_length=64)
+
+
+@app.post("/api/consent/link")
+async def link_anonymous_consent(body: ConsentLinkIn, user: dict = Depends(current_user)):
+    """B-67 (12 Nov 2026): attach the consent rows a person gave before signing
+    in (logged under their anonymous id) to their account. Only rows that are
+    still unclaimed are linked; nothing is overwritten or deleted."""
+    now = datetime.now(timezone.utc).isoformat()
+    r = await db.consent_log.update_many(
+        {"anon_id": body.anon_id, "user_id": None},
+        {"$set": {"user_id": user["id"], "linked_at": now}},
+    )
+    # B-90: linking only the audit-log rows left the ACCOUNT itself looking
+    # un-consented (terms_version/consent_purposes never set on db.users,
+    # since the original /api/consent/log call was anonymous and only an
+    # authenticated caller gets the user-record update). The very next
+    # ConsentGuard check (frontend/app/_layout.tsx) then saw no current
+    # consent recorded for this user and re-opened /consent -- asking again
+    # for consent already given moments earlier, right after guest-start or
+    # sign-up. Adopt the most recently-linked entry onto the user record,
+    # exactly like an authenticated /api/consent/log call would, but never
+    # downgrade a consent that is already current.
+    if r.modified_count:
+        latest = await db.consent_log.find_one(
+            {"anon_id": body.anon_id, "user_id": user["id"]},
+            sort=[("timestamp", -1)],
+        )
+        if latest and user.get("terms_version") != latest.get("notice_version"):
+            await db.users.update_one(
+                {"id": user["id"]},
+                {"$set": {
+                    "terms_version":      latest.get("notice_version"),
+                    "terms_accepted":     True,
+                    "terms_accepted_at":  latest.get("timestamp", now),
+                    "consent_purposes":   latest.get("purposes"),
+                    "age_confirmed_18":   latest.get("age_confirmed_18", True),
+                    "consent_language":   latest.get("language", "en"),
+                }},
+            )
+    return {"ok": True, "linked": r.modified_count}
 
 
 class PrivacyChoicesIn(BaseModel):
@@ -2240,7 +2616,6 @@ async def update_privacy_choices(
         "event":            "privacy_choices_update",
     })
     return {"ok": True, "consent_purposes": new_purposes}
-
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2396,9 +2771,25 @@ async def run_retention_purge_loop():
             # account_deletion.hard_delete_user with account_deleted_at,
             # are eligible, and only once 30 days have passed since then.)
             cutoff_30d = (now - timedelta(days=30)).isoformat()
+            # Files of those deleted accounts (FIR evidence, scans, missing-
+            # person photos) on the S3 bucket go with them.
+            try:
+                from fir_storage import delete_user_prefix as _del_prefix
+                _uids = set(await db.fir_sessions.distinct("user_id", {"account_deleted_at": {"$lt": cutoff_30d}}))
+                _uids |= set(await db.fir_drafts.distinct("user_id", {"account_deleted_at": {"$lt": cutoff_30d}}))
+                for _uid in _uids:
+                    if _uid and not await db.users.find_one({"id": _uid}, {"_id": 1}):
+                        _n = await _del_prefix(f"dhara-legal-aid/uploads/{_uid}/")
+                        if _n and _n > 0:
+                            logger.info(f"[retention] deleted {_n} stored files of a deleted account")
+            except Exception as _e:
+                logger.warning(f"[retention] stored-file purge warning: {type(_e).__name__}")
             r = await db.fir_sessions.delete_many({"account_deleted_at": {"$lt": cutoff_30d}})
             if r.deleted_count:
                 logger.info(f"[retention] fir_sessions purged (post account-deletion grace period): {r.deleted_count}")
+            r = await db.fir_drafts.delete_many({"account_deleted_at": {"$lt": cutoff_30d}})
+            if r.deleted_count:
+                logger.info(f"[retention] fir_drafts purged (post account-deletion grace period): {r.deleted_count}")
 
             # ── usage_daily: 90 days (keyed on 'day' string YYYY-MM-DD) ────
             day_90 = (now - timedelta(days=90)).strftime("%Y-%m-%d")

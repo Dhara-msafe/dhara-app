@@ -16,6 +16,7 @@
  * scoped to this journey, which the original design's layout could be read
  * to suggest.
  */
+import { API_BASE } from '@/src/apiBase';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Switch, Image, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,13 +24,19 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { theme } from '@/src/theme';
+import { UI_V22_P9, headOutBottomGutter } from '@/src/uiV22Flags';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
+import { StepStrip } from '@/src/ui/kit';
 import { useAuth } from '@/src/auth';
 import { useHeadOutWizard } from '@/src/women/headOutWizardStore';
+// NF-UI-REV-13 (Group G follow-up, DHARA UI Revision v2.2.1): visible
+// keyboard-focus ring only. No circle/wizard logic changes.
+import { focusRingStyle } from '@/src/a11yFocus';
 import {
   listAcceptedRecipients, listInvitations, updateLinkPermissions, getPhotoViewToken,
   type InviteLink, type Permissions,
 } from '@/src/trustedCircle/api';
+import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 
 const c = theme.colors;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -41,7 +48,6 @@ const SESSION_KEY = 'ws_head_out_session';
 const TRUSTED_CIRCLE_RECIPIENT = process.env.EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT === 'true';
 const GO1B_GPS_ENABLED = process.env.EXPO_PUBLIC_GO1B_GPS === 'true';
 const RECIPIENTS_ENABLED = TRUSTED_CIRCLE_RECIPIENT && GO1B_GPS_ENABLED;
-const API_BASE = process.env.EXPO_PUBLIC_BACKEND_URL ?? '';
 const MAX_RECIPIENTS = 3;
 
 const DURATIONS = [
@@ -108,6 +114,9 @@ export default function TrustedCircleAndRules() {
   const [autoNotifyOnNoResponse, setAutoNotifyOnNoResponse] = useState(true);
   const [openPicker, setOpenPicker] = useState<'remind' | 'response' | null>(null);
   const [starting, setStarting] = useState(false);
+  // Row 12: "Review & start" opens this recap; the journey only starts from
+  // inside it. Opening/closing writes nothing.
+  const [showRecap, setShowRecap] = useState(false);
   const [permissionError, setPermissionError] = useState<string | null>(null);
   const [pendingToggleKey, setPendingToggleKey] = useState<string | null>(null); // `${linkId}:${toggleKey}`
 
@@ -192,12 +201,22 @@ export default function TrustedCircleAndRules() {
       ...(RECIPIENTS_ENABLED && { recipientLinkIds: selectedRecipientIds }),
       remindBeforeMins,
       autoNotifyOnNoResponse,
+      // 14 Dec 2026 (owner): starting the journey IS the go-ahead to share
+      // live location (the line above Start says so). No second
+      // "Allow for this journey" step on the active screen.
+      locationConsent: true,
     };
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session)).catch(() => {});
-    resetWizard();
     // head-out.tsx picks this session up on mount and creates its journey
     // record itself (see the journey-recovery effect added there) — this
     // screen doesn't need to call the journey API directly.
+    resetWizard();
+    // 22 Nov (Vivek): clear the setup steps out of the history. Before, the
+    // journey screen replaced only Step 3, so Steps 1-2 stayed underneath and
+    // Back (during or after the journey) landed on "Step 1 of 3". Step back to
+    // Step 1 (or, if it isn't in the history, replace this screen), then
+    // replace it with the journey screen: history is now <origin> -> journey.
+    router.dismissTo('/women/head-out/destination');
     router.replace('/women/head-out');
   }, [draft, durationMins, remindBeforeMins, autoNotifyOnNoResponse, selectedRecipientIds, starting, resetWizard, router]);
 
@@ -206,22 +225,30 @@ export default function TrustedCircleAndRules() {
 
   return (
     <View style={styles.root}>
-      <ScreenHeader title="Trusted Circle & Rules" subtitle="Step 3 of 3" />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 110 }]}>
+      <ScreenHeader
+        title={UI_V22_P9 ? 'Head out safely' : 'Trusted Circle & Rules'}
+        subtitle={UI_V22_P9 ? 'Step 3 of 3 — Who can see your journey, and for how long' : 'Step 3 of 3'}
+      />
+      {/* Redesign v3, stage 6: gold step bar, as in the prototype. */}
+      <StepStrip step={3} total={3} />
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]}>
 
         {RECIPIENTS_ENABLED && (
           <>
-            <Text style={styles.fieldLabel}>Select who to notify</Text>
-            <Text style={styles.sectionNote}>Select up to {MAX_RECIPIENTS} people. They&apos;ll be notified based on their current settings below.</Text>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>Select who to notify</Text>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.sectionNote}>Select up to {MAX_RECIPIENTS} people. They&apos;ll be notified based on their current settings below.</Text>
             {loadingCircle && <ActivityIndicator size="small" color={c.muted} style={{ marginVertical: 10 }} />}
 
             {!loadingCircle && accepted.length === 0 && pending.length === 0 && (
               <View style={styles.emptyCard}>
                 <Ionicons name="people-outline" size={20} color={c.darkGold} />
-                <Text style={styles.emptyTxt}>Your trusted circle is empty. Add people so DHARA can notify them during this journey.</Text>
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.emptyTxt}>Your trusted circle is empty. Add people so DHARA can notify them during this journey.</Text>
               </View>
             )}
 
+            {accepted.length > 0 && (
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>What will they receive?</Text>
+            )}
             {accepted.map(link => {
               const sel = selectedRecipientIds.includes(link.id);
               const uri = !failedPhotos[link.id] ? photoUri(link.invitee_user_id) : null;
@@ -229,7 +256,7 @@ export default function TrustedCircleAndRules() {
                 <View key={link.id} style={[styles.personCard, sel && styles.personCardActive]}>
                   <Pressable
                     testID={`headout-circle-${link.id}`}
-                    style={styles.personRow}
+                    style={(s) => [styles.personRow, focusRingStyle(s)]}
                     onPress={() => toggleRecipient(link.id)}
                     disabled={!sel && !canSelectMore}
                     accessibilityRole="checkbox"
@@ -243,9 +270,9 @@ export default function TrustedCircleAndRules() {
                     )}
                     <View style={{ flex: 1 }}>
                       <View style={styles.personNameRow}>
-                        <Text style={styles.personName}>{link.contact_name}</Text>
-                        {!!link.relationship && <Text style={styles.personRelationship}>{link.relationship}</Text>}
-                        <View style={styles.confirmedPill}><Text style={styles.confirmedPillTxt}>Confirmed</Text></View>
+                        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.personName}>{link.contact_name}</Text>
+                        {!!link.relationship && <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.personRelationship}>{link.relationship}</Text>}
+                        <View style={styles.confirmedPill}><Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.confirmedPillTxt}>Confirmed</Text></View>
                       </View>
                     </View>
                   </Pressable>
@@ -259,12 +286,12 @@ export default function TrustedCircleAndRules() {
                       not a permission gate. */}
                   <Pressable
                     testID={`headout-toggles-expand-${link.id}`}
-                    style={styles.togglesSummaryRow}
+                    style={(s) => [styles.togglesSummaryRow, focusRingStyle(s)]}
                     onPress={() => setExpandedToggles(cur => ({ ...cur, [link.id]: !cur[link.id] }))}
                     accessibilityRole="button"
                     accessibilityLabel={`${expandedToggles[link.id] ? 'Hide' : 'Show'} what ${link.contact_name} receives`}
                   >
-                    <Text style={styles.togglesSummaryTxt}>What {link.contact_name.split(' ')[0]} receives from now on</Text>
+                    <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.togglesSummaryTxt}>What {link.contact_name.split(' ')[0]} receives from now on</Text>
                     <Ionicons name={expandedToggles[link.id] ? 'chevron-up' : 'chevron-down'} size={16} color={c.muted} />
                   </Pressable>
 
@@ -276,14 +303,15 @@ export default function TrustedCircleAndRules() {
                           <View key={t.key} style={styles.toggleRow}>
                             <Ionicons name={t.icon} size={16} color={c.muted} style={{ marginTop: 1 }} />
                             <View style={{ flex: 1 }}>
-                              <Text style={styles.toggleLabel}>{t.label}</Text>
-                              <Text style={styles.toggleSub}>{t.sub}</Text>
+                              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.toggleLabel}>{t.label}</Text>
+                              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.toggleSub}>{t.sub}</Text>
                             </View>
                             {pendingToggleKey === comboKey
                               ? <ActivityIndicator size="small" color={c.muted} />
                               : (
                                 <Switch
                                   testID={`headout-toggle-${link.id}-${t.key}`}
+                                  accessibilityLabel={`${t.label} for ${link.contact_name}`}
                                   value={toggleValue(link.permissions, t.key)}
                                   onValueChange={(v) => handleTogglePermission(link, t.key, v)}
                                   trackColor={{ false: c.lines, true: c.navy }}
@@ -305,66 +333,66 @@ export default function TrustedCircleAndRules() {
                 <View style={styles.avatarFallback}><Ionicons name="person" size={16} color={c.muted} /></View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.personNameRow}>
-                    <Text style={[styles.personName, { color: c.muted }]}>{link.contact_name}</Text>
-                    {!!link.relationship && <Text style={styles.personRelationship}>{link.relationship}</Text>}
-                    <View style={styles.pendingPill}><Text style={styles.pendingPillTxt}>Pending</Text></View>
+                    <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.personName, { color: c.muted }]}>{link.contact_name}</Text>
+                    {!!link.relationship && <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.personRelationship}>{link.relationship}</Text>}
+                    <View style={styles.pendingPill}><Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.pendingPillTxt}>Pending</Text></View>
                   </View>
-                  <Text style={styles.personMeta}>{"Hasn't accepted your invite yet"}</Text>
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.personMeta}>{"Hasn't accepted your invite yet"}</Text>
                 </View>
               </View>
             ))}
 
             {!canSelectMore && (
-              <Text style={styles.capNote}>You&apos;ve selected {MAX_RECIPIENTS} people — the most for one journey.</Text>
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.capNote}>You&apos;ve selected {MAX_RECIPIENTS} people — the most for one journey.</Text>
             )}
 
             {!!permissionError && (
               <View style={styles.errorBox}>
                 <Ionicons name="warning-outline" size={14} color={c.emergencyRed} />
-                <Text style={styles.errorTxt}>{permissionError}</Text>
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.errorTxt}>{permissionError}</Text>
               </View>
             )}
 
             <Pressable
               testID="headout-manage-circle"
-              style={styles.manageRow}
+              style={(s) => [styles.manageRow, focusRingStyle(s)]}
               onPress={() => router.push('/women/trusted-circle')}
               accessibilityRole="button"
               accessibilityLabel="Add or manage trusted circle members"
             >
               <Ionicons name="add-circle-outline" size={20} color={c.darkGold} />
-              <Text style={styles.manageTxt}>Add another person</Text>
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.manageTxt}>Add another person</Text>
             </Pressable>
           </>
         )}
 
-        <Text style={styles.fieldLabel}>Check-in settings</Text>
-        <Text style={styles.sectionNote}>How long until your check-in timer runs out.</Text>
+        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>Check-in settings</Text>
+        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.sectionNote}>How long until your check-in timer runs out.</Text>
         <View style={styles.durationRow}>
           {DURATIONS.map(d => (
             <Pressable
               key={d.mins}
               testID={`headout-circle-dur-${d.mins}`}
-              style={[styles.durChip, durationMins === d.mins && styles.durChipActive]}
+              style={(s) => [styles.durChip, durationMins === d.mins && styles.durChipActive, focusRingStyle(s)]}
               onPress={() => setDurationMins(d.mins)}
               accessibilityRole="radio"
               accessibilityState={{ checked: durationMins === d.mins }}
             >
-              <Text style={[styles.durTxt, durationMins === d.mins && styles.durTxtActive]}>{d.label}</Text>
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.durTxt, durationMins === d.mins && styles.durTxtActive]}>{d.label}</Text>
             </Pressable>
           ))}
         </View>
 
         <Pressable
           testID="headout-circle-remind-picker"
-          style={styles.optionRow}
+          style={(s) => [styles.optionRow, focusRingStyle(s)]}
           onPress={() => setOpenPicker('remind')}
           accessibilityRole="button"
           accessibilityLabel="Remind me before alerting"
         >
-          <Text style={styles.optionLabel}>Remind me before alerting</Text>
+          <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.optionLabel}>Remind me before alerting</Text>
           <View style={styles.optionValuePill}>
-            <Text style={styles.optionValueTxt}>{REMIND_OPTIONS.find(o => o.mins === remindBeforeMins)?.label ?? 'No reminder'}</Text>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.optionValueTxt}>{REMIND_OPTIONS.find(o => o.mins === remindBeforeMins)?.label ?? 'No reminder'}</Text>
             <Ionicons name="chevron-down" size={14} color={c.navy} />
           </View>
         </Pressable>
@@ -372,14 +400,14 @@ export default function TrustedCircleAndRules() {
         {RECIPIENTS_ENABLED && (
           <Pressable
             testID="headout-circle-response-picker"
-            style={styles.optionRow}
+            style={(s) => [styles.optionRow, focusRingStyle(s)]}
             onPress={() => setOpenPicker('response')}
             accessibilityRole="button"
             accessibilityLabel="If I don't respond"
           >
-            <Text style={styles.optionLabel}>{"If I don't respond"}</Text>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.optionLabel}>{"If I don't respond"}</Text>
             <View style={styles.optionValuePill}>
-              <Text style={styles.optionValueTxt}>{RESPONSE_OPTIONS.find(o => o.value === autoNotifyOnNoResponse)?.label}</Text>
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.optionValueTxt}>{RESPONSE_OPTIONS.find(o => o.value === autoNotifyOnNoResponse)?.label}</Text>
               <Ionicons name="chevron-down" size={14} color={c.navy} />
             </View>
           </Pressable>
@@ -387,7 +415,7 @@ export default function TrustedCircleAndRules() {
 
         <View style={styles.disclosure}>
           <Ionicons name="information-circle-outline" size={15} color={c.muted} />
-          <Text style={styles.disclosureTxt}>
+          <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureTxt}>
             {RECIPIENTS_ENABLED && autoNotifyOnNoResponse
               ? "When this timer runs out, DHARA automatically alerts your selected trusted circle members (the ones with \"Emergency alert\" or \"Late arrival alert\" turned on above) — this is the only thing above that can send something without you tapping anything else first."
               : 'When this timer runs out, DHARA will prompt you to prepare an alert for your trusted circle — it never sends anything automatically.'}
@@ -400,7 +428,7 @@ export default function TrustedCircleAndRules() {
       <Modal visible={!!openPicker} transparent animationType="fade" onRequestClose={() => setOpenPicker(null)}>
         <Pressable style={styles.pickerOverlay} onPress={() => setOpenPicker(null)}>
           <View style={styles.pickerSheet} testID="headout-circle-picker-sheet">
-            <Text style={styles.pickerTitle}>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.pickerTitle}>
               {openPicker === 'remind' ? 'Remind me before alerting' : "If I don't respond"}
             </Text>
             {(openPicker === 'remind' ? REMIND_OPTIONS : RESPONSE_OPTIONS).map((opt: any) => {
@@ -409,7 +437,7 @@ export default function TrustedCircleAndRules() {
                 <Pressable
                   key={opt.label}
                   testID={`headout-circle-picker-opt-${opt.label.replace(/\s+/g, '-').toLowerCase()}`}
-                  style={styles.pickerOption}
+                  style={(s) => [styles.pickerOption, focusRingStyle(s)]}
                   onPress={() => {
                     if (openPicker === 'remind') setRemindBeforeMins(opt.mins);
                     else setAutoNotifyOnNoResponse(opt.value);
@@ -418,7 +446,7 @@ export default function TrustedCircleAndRules() {
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
                 >
-                  <Text style={[styles.pickerOptionTxt, selected && styles.pickerOptionTxtSelected]}>{opt.label}</Text>
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.pickerOptionTxt, selected && styles.pickerOptionTxtSelected]}>{opt.label}</Text>
                   {selected && <Ionicons name="checkmark" size={18} color={c.navy} />}
                 </Pressable>
               );
@@ -427,35 +455,145 @@ export default function TrustedCircleAndRules() {
         </Pressable>
       </Modal>
 
+      {/* Row 12: recap before Start — everything about to apply, on one
+          screen, with a way back to each step. Nothing is written or sent
+          until "Start journey" inside this recap is pressed. */}
+      <Modal visible={showRecap} transparent animationType="slide" onRequestClose={() => setShowRecap(false)}>
+        <View style={styles.recapBackdrop}>
+          <View style={[styles.recapSheet, { paddingBottom: insets.bottom + 14 }]} testID="headout-recap">
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapTitle}>Review your journey</Text>
+
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
+              <RecapRow
+                icon="location-outline"
+                label="Destination"
+                value={`${draft.label.trim()}${draft.latitude == null ? ' (no map point — words only)' : ''}`}
+                editLabel="Change destination"
+                onEdit={() => { setShowRecap(false); router.push('/women/head-out/destination'); }}
+              />
+              <RecapRow
+                icon="radio-button-off-outline"
+                label="Arrival area"
+                value={radiusLabel(draft.radiusMeters)}
+                editLabel="Change arrival area"
+                onEdit={() => { setShowRecap(false); router.push('/women/head-out/radius'); }}
+              />
+              <RecapRow
+                icon="time-outline"
+                label="Check-in time"
+                value={DURATIONS.find(d => d.mins === durationMins)?.label ?? `${durationMins} min`}
+                editLabel="Change check-in time"
+                onEdit={() => setShowRecap(false)}
+              />
+              <RecapRow
+                icon="notifications-outline"
+                label="Remind me before alerting"
+                value={REMIND_OPTIONS.find(o => o.mins === remindBeforeMins)?.label ?? 'No reminder'}
+                editLabel="Change reminder"
+                onEdit={() => setShowRecap(false)}
+              />
+              <RecapRow
+                icon="people-outline"
+                label="Trusted circle for this journey"
+                value={
+                  !RECIPIENTS_ENABLED ? 'Not available'
+                  : selectedRecipientIds.length === 0 ? 'No one — timer only'
+                  : accepted.filter(l => selectedRecipientIds.includes(l.id)).map(l => l.contact_name).join(', ')
+                }
+                editLabel="Change who is told"
+                onEdit={() => setShowRecap(false)}
+              />
+              <RecapRow
+                icon="alert-circle-outline"
+                label="If I don't respond"
+                value={autoNotifyOnNoResponse
+                  ? (selectedRecipientIds.length > 0 ? 'Notify my circle' : 'Notify my circle (no one selected)')
+                  : 'Do nothing — no one is told'}
+                editLabel="Change what happens"
+                onEdit={() => setShowRecap(false)}
+              />
+            </ScrollView>
+
+            <Text testID="headout-recap-sharing" maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapSharing}>
+              When you start, DHARA shares your live location and route with the people you picked, until you tap "I'm safe". It keeps working with the app in the background.
+            </Text>
+
+            <Pressable
+              testID="headout-recap-start"
+              style={(s) => [styles.startBtn, starting && styles.startBtnDisabled, focusRingStyle(s)]}
+              disabled={starting}
+              onPress={handleStartJourney}
+              accessibilityRole="button"
+              accessibilityLabel="Start journey"
+            >
+              {starting
+                ? <ActivityIndicator size="small" color="#fff" />
+                : <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.startBtnTxt}>Start journey</Text>}
+            </Pressable>
+            <Pressable
+              testID="headout-recap-back"
+              style={(s) => [styles.recapBackBtn, focusRingStyle(s)]}
+              onPress={() => setShowRecap(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Go back and edit"
+            >
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapBackTxt}>Go back</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
       <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
         <Pressable
           testID="headout-start-journey"
-          style={[styles.startBtn, starting && styles.startBtnDisabled]}
+          style={(s) => [styles.startBtn, starting && styles.startBtnDisabled, focusRingStyle(s)]}
           disabled={starting}
-          onPress={handleStartJourney}
+          onPress={() => setShowRecap(true)}
           accessibilityRole="button"
-          accessibilityLabel="Start journey"
+          accessibilityLabel="Review and start journey"
         >
-          {starting
-            ? <ActivityIndicator size="small" color="#fff" />
-            : <Text style={styles.startBtnTxt}>Start journey</Text>}
+          <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.startBtnTxt}>Review & start</Text>
         </Pressable>
       </View>
     </View>
   );
 }
 
+/** One line of the pre-start recap: icon, what it is, the value about to
+ * apply, and a way back to where it is changed. */
+function RecapRow({ icon, label, value, editLabel, onEdit }: {
+  icon: IconName; label: string; value: string; editLabel: string; onEdit: () => void;
+}) {
+  return (
+    <View style={styles.recapRow}>
+      <Ionicons name={icon} size={18} color={c.navy} style={{ marginTop: 2 }} />
+      <View style={{ flex: 1 }}>
+        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapLabel}>{label}</Text>
+        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapValue}>{value}</Text>
+      </View>
+      <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel={editLabel} style={(s) => [styles.recapEditBtn, focusRingStyle(s)]}>
+        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapEditTxt}>Edit</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Human label for an arrival radius, matching the radius step's presets. */
+function radiusLabel(meters: number): string {
+  return meters >= 1000 ? `Within ${meters / 1000} km` : `Within ${meters} m`;
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.background },
-  content: { padding: 20, gap: 4 },
-  fieldLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink, marginBottom: 4, marginTop: 16 },
-  sectionNote: { fontFamily: theme.fonts.body, fontSize: 12.5, color: c.muted, marginBottom: 10 },
+  content: { padding: 16, gap: 4 },
+  fieldLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink, marginBottom: 4, marginTop: 16 },
+  sectionNote: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, marginBottom: 10 },
   emptyCard: {
     flexDirection: 'row', gap: 10, alignItems: 'flex-start',
     backgroundColor: c.goldMuted, borderWidth: 1, borderColor: c.goldSoft,
     borderRadius: 12, padding: 12, marginBottom: 8,
   },
-  emptyTxt: { flex: 1, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink, lineHeight: 19 },
+  emptyTxt: { flex: 1, fontFamily: theme.fonts.body, fontSize: 12, color: c.ink, lineHeight: 17 },
   personCard: {
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines,
     borderRadius: 12, marginBottom: 8, overflow: 'hidden',
@@ -472,73 +610,92 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   personNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  personName: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
+  personName: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink },
   personRelationship: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
   personMeta: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
   confirmedPill: { backgroundColor: c.verifiedGreen, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  confirmedPillTxt: { color: '#fff', fontSize: 10.5, fontFamily: theme.fonts.bodyBold },
+  confirmedPillTxt: { color: '#fff', fontSize: 12, fontFamily: theme.fonts.bodyBold },
   pendingPill: { backgroundColor: c.goldSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  pendingPillTxt: { color: c.darkGold, fontSize: 10.5, fontFamily: theme.fonts.bodyBold },
+  pendingPillTxt: { color: c.darkGold, fontSize: 12, fontFamily: theme.fonts.bodyBold },
   togglesSummaryRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     borderTopWidth: 1, borderTopColor: c.lines, paddingHorizontal: 12, paddingVertical: 10,
   },
-  togglesSummaryTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12.5, color: c.navy },
+  togglesSummaryTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.navy },
   togglesBlock: {
     borderTopWidth: 1, borderTopColor: c.lines, backgroundColor: c.navySoft,
     paddingHorizontal: 12, paddingVertical: 10, gap: 10,
   },
   toggleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  toggleLabel: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.ink },
-  toggleSub: { fontFamily: theme.fonts.body, fontSize: 11.5, color: c.muted, marginTop: 1 },
-  capNote: { fontFamily: theme.fonts.body, fontSize: 12, color: c.darkGold, fontStyle: 'italic', marginBottom: 8 },
+  toggleLabel: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.ink },
+  toggleSub: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, marginTop: 1 },
+  capNote: { fontFamily: theme.fonts.body, fontSize: 12, color: c.darkGold, marginBottom: 8 },
   errorBox: {
     flexDirection: 'row', alignItems: 'center', gap: 7,
-    backgroundColor: '#fff5f5', borderWidth: 1, borderColor: '#fecaca',
+    backgroundColor: '#FFF0F0', borderWidth: 1, borderColor: '#EFC7C7',
     borderRadius: 10, padding: 10, marginBottom: 8,
   },
   errorTxt: { flex: 1, fontFamily: theme.fonts.body, fontSize: 12, color: c.emergencyRed },
   manageRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  manageTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 14, color: c.darkGold },
+  manageTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.darkGold },
   durationRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   durChip: {
     paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20,
     borderWidth: 1.5, borderColor: c.lines, backgroundColor: c.surface,
   },
   durChipActive: { borderColor: c.navy, backgroundColor: c.navySoft },
-  durTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 14, color: c.muted },
+  durTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.muted },
   durTxtActive: { color: c.navy },
   optionRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.lines,
   },
-  optionLabel: { fontFamily: theme.fonts.bodySemiBold, fontSize: 14, color: c.ink, flex: 1, paddingRight: 10 },
+  optionLabel: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.ink, flex: 1, paddingRight: 10 },
   optionValuePill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     borderWidth: 1.5, borderColor: c.lines, borderRadius: 10,
     paddingHorizontal: 12, paddingVertical: 8,
   },
-  optionValueTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.navy },
+  optionValueTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.navy },
   pickerOverlay: { flex: 1, backgroundColor: 'rgba(14,39,64,0.45)', justifyContent: 'flex-end' },
-  pickerSheet: { backgroundColor: c.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 },
-  pickerTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: c.ink, marginBottom: 12 },
+  pickerSheet: { backgroundColor: c.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, paddingBottom: 32 },
+  pickerTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink, marginBottom: 12 },
   pickerOption: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: c.lines,
   },
-  pickerOptionTxt: { fontFamily: theme.fonts.body, fontSize: 15, color: c.ink },
+  pickerOptionTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: c.ink },
   pickerOptionTxtSelected: { fontFamily: theme.fonts.bodyBold, color: c.navy },
   disclosure: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 7,
     backgroundColor: c.surface, borderRadius: 10, borderWidth: 1,
     borderColor: c.lines, padding: 10, marginTop: 14,
   },
-  disclosureTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, flex: 1, lineHeight: 18 },
+  disclosureTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, flex: 1, lineHeight: 16 },
   footer: {
-    paddingHorizontal: 20, paddingTop: 12, backgroundColor: c.background,
+    paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.background,
     borderTopWidth: 1, borderTopColor: c.lines,
   },
   startBtn: { backgroundColor: c.navy, borderRadius: 14, paddingVertical: 16, alignItems: 'center' },
   startBtnDisabled: { opacity: 0.6 },
-  startBtnTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: '#fff' },
+  startBtnTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff' },
+  // Row 12 recap sheet
+  recapBackdrop: { flex: 1, backgroundColor: 'rgba(16,24,40,0.45)', justifyContent: 'flex-end' },
+  recapSheet: {
+    backgroundColor: c.background, borderTopLeftRadius: 20, borderTopRightRadius: 20,
+    padding: 16, gap: 14, maxHeight: '85%',
+  },
+  recapTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: c.ink },
+  recapSharing: { fontSize: 12, lineHeight: 17, color: theme.colors.onSurfaceSecondary, marginTop: 12 },
+  recapRow: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
+    backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines,
+    borderRadius: 12, padding: 12,
+  },
+  recapLabel: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
+  recapValue: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink, marginTop: 1 },
+  recapEditBtn: { paddingHorizontal: 8, paddingVertical: 4 },
+  recapEditTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.darkGold },
+  recapBackBtn: { alignItems: 'center', paddingVertical: 8 },
+  recapBackTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.muted },
 });

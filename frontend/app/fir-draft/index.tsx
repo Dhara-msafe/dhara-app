@@ -6,15 +6,20 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
   View, Text, TextInput, Pressable, ScrollView, StyleSheet,
-  ActivityIndicator, Platform, Alert, KeyboardAvoidingView, Linking, Image,
+  ActivityIndicator, Platform, Alert, Linking, Image,
   Animated, PanResponder,
   type GestureResponderEvent, type PanResponderGestureState,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardSafeView } from '@/src/components/KeyboardSafeView';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
+// 26 Nov (Vivek): expo-file-system 58 made write/writeBytes run in the background
+// (they return a Promise). The *Sync forms keep the SDK 55 behaviour: the file is
+// fully written before the next line runs (player / share / close / offset).
 import * as DocumentPicker from 'expo-document-picker';
 import { API_BASE, useAuth } from '@/src/auth';
 import {
@@ -24,19 +29,30 @@ import {
 import { whisperTranscribeFile } from '@/src/voice/stt';
 import { ChunkedSpeaker } from '@/src/voice/tts';
 import { createBrowserTtsPlayer } from '@/src/voice/browserPlayer';
+import { stripInlineMarkdown } from '@/src/fir/inlineMarkdown';
 import { claimMic, MIC_BUSY_MESSAGE, withMicLease, isMicHeldByEvidenceLocker, TTS_BLOCKED_BY_LOCKER_MESSAGE, type MicLease } from '@/src/voice/micArbiterGuard';
-import { canSpeakNow, noteSpeakIntent, VOICE_COMPANION_ENABLED } from '@/src/voice/speechGate';
+import { canSpeakNow, noteSpeakIntent, VOICE_COMPANION_ENABLED, VOICE_OFF_HINT } from '@/src/voice/speechGate';
 import { VoiceStateMachine } from '@/src/voice/core/voiceStateMachine';
 import { needsConfirmation } from '@/src/voice/core/voicePolicy';
 import { classifyFact } from '@/src/voice/factClassifier';
 import { VoiceNotice } from '@/src/components/VoiceNotice';
 import { trackEvent } from '@/src/analytics';
 import { dateValidationError } from '@/src/dateValidation';
+import { splitBold, stripBold } from '@/src/chat/boldMarkdown';
 import { theme } from '@/src/theme';
+import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import FirSectionDrawer, { SectionItem, DroppedSection } from '@/src/components/FirSectionDrawer';
 import { MarqueeBanner } from '@/src/components/MarqueeBanner';
 
 import { openExternal } from '@/src/outbound';
+// NF-UI-REV-11 (Group I, DHARA UI Revision v2.2.1): presentation-only
+// rollback flag + visible keyboard-focus ring + missing a11y labels on the
+// shared step components below (QuickReplyChips, TextInputArea, GPSWidget,
+// EvidenceWidget, ConfirmButtons, EmergencyOverlay). Zero changes to the
+// FIR wizard's stage/question/upload/recording logic.
+import { UI_REVISION_V1 } from '@/src/designRevision';
+import { UI_V22_P8, UI_V22_SWEEP, UI_V22_S7 } from '@/src/uiV22Flags';
+import { focusRingStyle } from '@/src/a11yFocus';
 // Native location is optional; importing it on web fails in the installed version.
 const Location: typeof import('expo-location') | null =
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -61,6 +77,13 @@ const FIR_LANGUAGES = [
 ];
 const FIR_LANG_KEY = 'fir_draft_lang_v3';
 const FIR_SESSION_KEY = 'fir_active_session_v3';
+// B-107/B-80: whatever is sitting unsent in the composer (typed or
+// voice-transcribed) only ever lived in React state, so a host
+// restart/reload mid-draft (Preview's sleep/wake cycle restarting the
+// backend also tears down the page) silently threw it away the moment the
+// screen remounted and the citizen had to re-answer from scratch. Persisted
+// here so a resume can restore it.
+const FIR_DRAFT_INPUT_KEY = 'fir_draft_pending_input_v1';
 const FIR_MODULE_KEY = 'fir_selected_module_v1';
 
 // ── Mic gesture thresholds (mirrors the Home screen's WhatsApp-style mic) ──
@@ -75,13 +98,15 @@ const INCIDENT_MODULES = [
     label: 'Cybercrime',
     sublabel: 'Online fraud · UPI scam · Hacking',
     bns: 'IT Act · BNS 318',
-    color: '#1A3F74',
+    color: '#082B4F',
   },
   {
     key: 'domestic_violence',
     emoji: '🏠',
     label: 'Domestic Violence',
-    sublabel: 'Dowry · 498A · DV Act',
+    // v2.2 phase 8: '498A' is the old IPC number; the tile's own `bns`
+    // line already gives the BNS reference.
+    sublabel: UI_V22_P8 ? 'Dowry · Cruelty by husband or in-laws · DV Act' : 'Dowry · 498A · DV Act',
     bns: 'BNS 85 · DV Act',
     color: '#7B2D8B',
   },
@@ -91,7 +116,7 @@ const INCIDENT_MODULES = [
     label: 'Theft / Robbery',
     sublabel: 'Stolen phone · Snatching · Burglary',
     bns: 'BNS 303–310',
-    color: '#B45309',
+    color: '#8A6A1E',
   },
   {
     key: 'posh',
@@ -107,7 +132,7 @@ const INCIDENT_MODULES = [
     label: 'Consumer / Banking Fraud',
     sublabel: 'E-commerce · UPI · Defective goods',
     bns: 'BNS 318 · Consumer Act',
-    color: '#1D4ED8',
+    color: '#1E5BD0',
   },
   {
     key: 'other',
@@ -115,7 +140,7 @@ const INCIDENT_MODULES = [
     label: 'Other Incident',
     sublabel: 'Assault · Murder · General complaint',
     bns: 'All BNS sections',
-    color: '#4B5563',
+    color: '#64788A',
   },
 ] as const;
 
@@ -172,6 +197,11 @@ interface UploadedFile {
   content_type?: string;
   caption?: string;     // Issue 17: evidence caption
 }
+
+const MODULE_ICONS: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
+  '💻': 'laptop-outline', '🏠': 'home-outline', '📱': 'phone-portrait-outline',
+  '👔': 'briefcase-outline', '💳': 'card-outline', '❓': 'help-circle-outline',
+};
 
 function msgId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -271,7 +301,7 @@ export default function FirDraftScreen() {
   const [holdElapsed, setHoldElapsed] = useState(0);
   const holdTimerRef = useRef<any>(null);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // Live waveform while recording — purely visual Animated loops, same as
   // the Home screen (no dependency on native audio-level metering, which is
@@ -334,6 +364,16 @@ export default function FirDraftScreen() {
     setLanguage(code);
     await AsyncStorage.setItem(FIR_LANG_KEY, code);
   };
+
+  // ── B-107/B-80: persist the composer's unsent text as it changes ──────────
+  // Best-effort, fire-and-forget -- this is a draft recovery aid, not a
+  // source of truth, so a write failure here should never block typing.
+  // Scoped per session_id so an abandoned draft from one session can never
+  // reappear when a different session is later resumed.
+  useEffect(() => {
+    if (!sessionId) return;
+    AsyncStorage.setItem(`${FIR_DRAFT_INPUT_KEY}:${sessionId}`, textInput).catch(() => {});
+  }, [textInput, sessionId]);
 
   // ── Auto-scroll to bottom ──────────────────────────────────────────────────
   useEffect(() => {
@@ -507,10 +547,26 @@ export default function FirDraftScreen() {
           setInputType('voice_or_text');
         }
       } else {
-        // Session may already be at section_suggest or later — just restore UI
-        addMessage('bot', 'Welcome back! Your session has been restored.');
+        // Session may already be at section_suggest or later — just restore UI.
+        // B-109: this branch has no fresh turn from the backend (no current
+        // probe to re-ask), so it guesses the input type from the stage
+        // alone. free_narrative is the only stage reachable here that the
+        // backend itself ever answers with input_type 'voice_or_text'
+        // (STAGE_CORRECTION, STAGE_SECTION_SUGGEST, etc. are deliberately
+        // text/quick-reply only) -- keep this guess in sync with that.
         setInputType(sess.stage === 'free_narrative' ? 'voice_or_text' : 'text');
       }
+
+      // B-107/B-80: restore any voice-transcribed/typed answer that was
+      // still sitting unsent in the composer the last time this screen was
+      // open. Without this, the fresh textInput('') this component mounts
+      // with silently replaces it on every resume/reload -- the citizen's
+      // last answer (often just finished speaking) would otherwise vanish
+      // with no indication anything was lost.
+      try {
+        const pendingInput = await AsyncStorage.getItem(`${FIR_DRAFT_INPUT_KEY}:${sid}`);
+        if (pendingInput) setTextInput(pendingInput);
+      } catch { /* best-effort restore; losing it is the pre-fix behavior, not worse */ }
     } catch {
       setResumeError('Could not restore your complaint. Check your connection and tap Continue your complaint to retry.');
       setSessionStarted(false);
@@ -607,7 +663,7 @@ export default function FirDraftScreen() {
       return;
     }
     setIsLoading(true);
-    addMessage('user', '📍 Getting GPS location…');
+    addMessage('user', 'Getting GPS location…');
     try {
       const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       await sendTurn(
@@ -681,7 +737,7 @@ Allowed: JPG, PNG, HEIC, MP4, MOV, PDF, DOC, DOCX`);
       }
       if (uploaded.length > 0) {
         setEvidenceFiles(prev => [...prev, ...uploaded]);
-        addMessage('user', `📎 Uploaded: ${uploaded.map(f => f.filename).join(', ')}`);
+        addMessage('user', `Uploaded: ${uploaded.map(f => f.filename).join(', ')}`);
       }
     } catch (err) {
       Alert.alert('Upload failed', 'Please try again.');
@@ -1146,7 +1202,11 @@ ${data.bot_message}`);
   // Keep forward-declared refs current
   useEffect(() => { autoSpeakRef.current = autoSpeak; }, [autoSpeak]);
 
-  const speak = useCallback(async (msgId: string, text: string, userInitiated: boolean = true) => {
+  const speak = useCallback(async (msgId: string, rawText: string, userInitiated: boolean = true) => {
+    // B-119: bot messages carry **bold** markdown markers for the on-screen
+    // bubble; TTS has no notion of "bold", so strip them here rather than
+    // reading the literal asterisks aloud.
+    const text = stripBold(rawText);
     if (speakingIdRef.current === msgId && speakerRef.current?.playbackBlocked) {
       speakerRef.current.retryPlayback();
       return;
@@ -1159,7 +1219,7 @@ ${data.bot_message}`);
     // Talk to DHARA speech gate (inert when voice-companion flag is OFF).
     if (userInitiated) noteSpeakIntent();
     if (!canSpeakNow()) {
-      if (userInitiated) setVoiceNotice('Voice is off. Showing the answer as text — turn voice back on to hear it.');
+      if (userInitiated) setVoiceNotice(`Voice is off. ${VOICE_OFF_HINT}`);
       return;
     }
 
@@ -1206,7 +1266,7 @@ ${data.bot_message}`);
         const file = new File(Paths.cache, `dhara-fir-tts-${msgId}-${index}.mp3`);
         try { file.delete(); } catch {}
         file.create();
-        file.write(b64, { encoding: 'base64' });
+        file.writeSync(b64, { encoding: 'base64' });
         return { uri: file.uri, cleanup: () => { try { file.delete(); } catch {} } };
       },
       createPlayer: (uri: string) => {
@@ -1288,25 +1348,20 @@ ${data.bot_message}`);
   if (!sessionStarted) {
     if (checkingResume) {
       return (
-        <SafeAreaView style={[styles.root, { justifyContent: 'center', alignItems: 'center' }]}>
+        <SafeAreaView edges={['bottom']} style={[styles.root, { justifyContent: 'center', alignItems: 'center' }]}>
           <ActivityIndicator size="large" color={NAVY} />
         </SafeAreaView>
       );
     }
     return (
-      <SafeAreaView testID="fir-start-screen" style={styles.root}>
-        <View style={styles.preHeader}>
-          <Pressable testID="fir-start-back" onPress={() => router.back()} style={styles.backBtn} hitSlop={12}>
-            <Ionicons name="arrow-back" size={22} color={NAVY} />
-          </Pressable>
-          <Text style={styles.preTitle}>FIR Draft Assistant</Text>
-        </View>
+      <SafeAreaView edges={['bottom']} testID="fir-start-screen" style={[styles.root, { backgroundColor: theme.colors.background }]}>
+        <PageTitleRow title="FIR Draft Assistant" onBack={() => router.back()} backTestID="fir-start-back" testID="fir-start-title-row" />
         <MarqueeBanner variant="light" />
         <ScrollView contentContainerStyle={styles.preBody}>
-          {resumeError ? <Text testID="fir-resume-error" accessibilityRole="alert" style={{ color: theme.colors.error, lineHeight: 22 }}>{resumeError}</Text> : null}
+          {resumeError ? <Text testID="fir-resume-error" accessibilityRole="alert" style={{ color: theme.colors.error, lineHeight: 19 }}>{resumeError}</Text> : null}
           {/* v3.3: Resume banner */}
           {savedSessionId && (
-            <Pressable testID="fir-resume-saved" style={styles.resumeCard} onPress={() => resumeSession(savedSessionId)}>
+            <Pressable testID="fir-resume-saved" style={(s) => [styles.resumeCard, focusRingStyle(s)]} onPress={() => resumeSession(savedSessionId)} accessibilityRole="button" accessibilityLabel="Continue your complaint. You have an unfinished session, tap to resume.">
               <Ionicons name="refresh-circle-outline" size={24} color={GOLD} />
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={styles.resumeTitle}>Continue your complaint</Text>
@@ -1342,16 +1397,21 @@ ${data.bot_message}`);
                 <Pressable
                   key={mod.key}
                   testID={`module-${mod.key}`}
-                  style={[styles.moduleCard, isSelected && { borderColor: mod.color, borderWidth: 2.5, backgroundColor: `${mod.color}12` }]}
+                  style={(s) => [styles.moduleCard, isSelected && { borderColor: mod.color, borderWidth: 2.5, backgroundColor: `${mod.color}12` }, focusRingStyle(s)]}
                   onPress={() => setSelectedModule(isSelected ? null : mod.key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${mod.label}, ${mod.sublabel}, ${mod.bns}`}
+                  accessibilityState={{ selected: isSelected }}
                 >
                   <View style={[styles.moduleEmojiBadge, { backgroundColor: `${mod.color}18` }]}>
-                    <Text style={styles.moduleEmoji}>{mod.emoji}</Text>
+                    {/* Redesign v3: one line-icon set instead of emoji. */}
+                    <Ionicons name={MODULE_ICONS[mod.emoji] ?? 'document-text-outline'} size={20} color={mod.color} />
                   </View>
                   <View style={styles.moduleInfo}>
-                    <Text style={[styles.moduleLabel, isSelected && { color: mod.color }]} numberOfLines={1}>{mod.label}</Text>
-                    <Text style={styles.moduleSub} numberOfLines={1}>{mod.sublabel}</Text>
-                    <Text style={[styles.moduleBns, { color: mod.color }]} numberOfLines={1}>{mod.bns}</Text>
+                    {/* UI_V22_SWEEP: two lines at 390px instead of cutting the text off. */}
+                    <Text style={[styles.moduleLabel, isSelected && { color: mod.color }]} numberOfLines={UI_V22_SWEEP ? 2 : 1}>{mod.label}</Text>
+                    <Text style={styles.moduleSub} numberOfLines={UI_V22_SWEEP ? 2 : 1}>{mod.sublabel}</Text>
+                    <Text style={[styles.moduleBns, { color: mod.color }]} numberOfLines={UI_V22_SWEEP ? 2 : 1}>{mod.bns}</Text>
                   </View>
                   {isSelected && (
                     <Ionicons name="checkmark-circle" size={18} color={mod.color} style={styles.moduleCheck} />
@@ -1367,8 +1427,11 @@ ${data.bot_message}`);
             {FIR_LANGUAGES.map(l => (
               <Pressable
                 key={l.code}
-                style={[styles.langChip, language === l.code && styles.langChipActive]}
+                style={(s) => [styles.langChip, language === l.code && styles.langChipActive, focusRingStyle(s)]}
                 onPress={() => saveLanguage(l.code)}
+                accessibilityRole="button"
+                accessibilityLabel={l.native}
+                accessibilityState={{ selected: language === l.code }}
               >
                 <Text style={[styles.langChipText, language === l.code && styles.langChipTextActive]}>
                   {l.native}
@@ -1387,7 +1450,7 @@ ${data.bot_message}`);
           </View>
 
           {/* Start button */}
-          <Pressable testID="fir-start-complaint" style={styles.startBtn} onPress={startSession}>
+          <Pressable testID="fir-start-complaint" style={(s) => [styles.startBtn, focusRingStyle(s)]} onPress={startSession} accessibilityRole="button" accessibilityLabel={savedSessionId ? 'Start New Complaint' : 'Start My Complaint'}>
             {selectedModule && selectedModule !== 'other' ? (
               <Text style={styles.startBtnText}>
                 {`Start ${INCIDENT_MODULES.find(m => m.key === selectedModule)?.label ?? ''} Complaint`}
@@ -1406,7 +1469,7 @@ ${data.bot_message}`);
   // SESSION ACTIVE: Chat UI
   // ─────────────────────────────────────────────────────────────────────────
   return (
-    <SafeAreaView style={styles.root}>
+    <SafeAreaView edges={['bottom']} style={styles.root}>
       {/* v3.3: Emergency overlay */}
       {showEmergencyScreen && (
         <EmergencyOverlay
@@ -1428,8 +1491,8 @@ ${data.bot_message}`);
       {/* Header */}
       <View style={styles.headerShell} testID="fir-chat-header">
       <View style={styles.chatHeader}>
-        <Pressable testID="fir-header-back" accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={SURFACE} />
+        <Pressable testID="fir-header-back" accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} style={(s) => [styles.backBtn, focusRingStyle(s)]}>
+          <Ionicons name="chevron-back" size={24} color={SURFACE} />
         </Pressable>
         <View style={styles.headerCenter}>
           <Text testID="fir-header-title" style={styles.headerTitle} numberOfLines={1}>FIR Draft Assistant</Text>
@@ -1443,22 +1506,23 @@ ${data.bot_message}`);
           </View>
         )}
         {currentStage === 'probe' && (
-          <Pressable testID="fir-previous-question" accessibilityLabel="Previous question" onPress={handleBack} style={styles.pauseBtn}>
+          <Pressable testID="fir-previous-question" accessibilityRole="button" accessibilityLabel="Previous question" onPress={handleBack} style={(s) => [styles.pauseBtn, focusRingStyle(s)]}>
             <Ionicons name="arrow-undo-outline" size={20} color={GOLD} />
           </Pressable>
         )}
         {suggestedSections.length > 0 && (
-          <Pressable testID="fir-sections-button" accessibilityLabel="Suggested sections" onPress={() => setShowSectionDrawer(true)} style={styles.pauseBtn}>
+          <Pressable testID="fir-sections-button" accessibilityRole="button" accessibilityLabel="Suggested sections" onPress={() => setShowSectionDrawer(true)} style={(s) => [styles.pauseBtn, focusRingStyle(s)]}>
             <Ionicons name="list-outline" size={20} color={GOLD} />
           </Pressable>
         )}
         {/* TTS auto-speak toggle */}
         <Pressable
           testID="fir-auto-speak-toggle"
+          accessibilityRole="switch"
           accessibilityLabel={autoSpeak ? 'Turn automatic voice off' : 'Turn automatic voice on'}
           accessibilityState={{ checked: autoSpeak }}
           onPress={() => { setAutoSpeak(p => !p); if (autoSpeak) stopTTS(); }}
-          style={styles.pauseBtn}
+          style={(s) => [styles.pauseBtn, focusRingStyle(s)]}
         >
           <Ionicons
             name={autoSpeak ? 'volume-high-outline' : 'volume-mute-outline'}
@@ -1466,7 +1530,7 @@ ${data.bot_message}`);
             color={autoSpeak ? GOLD : MUTED}
           />
         </Pressable>
-        <Pressable testID="fir-save-pause" accessibilityLabel="Save and continue later" onPress={handlePause} style={styles.pauseBtn}>
+        <Pressable testID="fir-save-pause" accessibilityRole="button" accessibilityLabel="Save and continue later" onPress={handlePause} style={(s) => [styles.pauseBtn, focusRingStyle(s)]}>
           <Ionicons name="bookmark-outline" size={20} color={GOLD} />
         </Pressable>
       </View>
@@ -1479,10 +1543,9 @@ ${data.bot_message}`);
           onDismiss={() => { if (playbackBlocked) { setAutoSpeak(false); stopTTS(); } setVoiceNotice(null); }} />
       )}
 
-      <KeyboardAvoidingView
+      <KeyboardSafeView
         style={styles.flex1}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+        behavior="translate-with-padding"
       >
         {/* Messages */}
         <ScrollView
@@ -1509,7 +1572,7 @@ ${data.bot_message}`);
           {isLoading && <TypingIndicator />}
           {/* v3.3: Save & Continue Later link */}
           {sessionId && !isLoading && inputType !== 'done' && (
-            <Pressable style={styles.saveLaterRow} onPress={handlePause}>
+            <Pressable style={(s) => [styles.saveLaterRow, focusRingStyle(s)]} onPress={handlePause} accessibilityRole="button" accessibilityLabel="Save and continue later">
               <Text style={styles.saveLaterText}>Save & continue later</Text>
             </Pressable>
           )}
@@ -1550,22 +1613,26 @@ ${data.bot_message}`);
                 <View style={styles.voiceConfirmRow}>
                   <Pressable
                     testID="fir-voice-confirm-yes"
-                    style={styles.voiceConfirmYesBtn}
+                    style={(s) => [styles.voiceConfirmYesBtn, focusRingStyle(s)]}
                     onPress={() => {
                       setTextInput(prev => (prev ? prev + ' ' + pendingVoiceConfirm : pendingVoiceConfirm || ''));
                       setPendingVoiceConfirm(null);
                       voiceSMRef.current?.tryTo('IDLE');
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Yes, that's right"
                   >
                     <Text style={styles.voiceConfirmYesText}>Yes, that&apos;s right</Text>
                   </Pressable>
                   <Pressable
                     testID="fir-voice-confirm-discard"
-                    style={styles.voiceConfirmDiscardBtn}
+                    style={(s) => [styles.voiceConfirmDiscardBtn, focusRingStyle(s)]}
                     onPress={() => {
                       setPendingVoiceConfirm(null);
                       voiceSMRef.current?.tryTo('IDLE');
                     }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Discard, I'll type it"
                   >
                     <Text style={styles.voiceConfirmDiscardText}>Discard, I&apos;ll type it</Text>
                   </Pressable>
@@ -1611,21 +1678,35 @@ ${data.bot_message}`);
             )}
 
             {inputType === 'gps' && !gpsAvailable && (
-              /* Web fallback: typed place input when GPS is unavailable */
+              /* Web fallback: typed (or spoken) place input when GPS is
+                 unavailable. B-109 (21 Nov retest): this box had no mic, so
+                 the place could not be spoken here — it now uses the same
+                 voice wiring as the normal composer. */
               <TextInputArea
                 value={textInput}
                 onChange={setTextInput}
-                onSend={(t) => { if (t.trim()) sendTurn(t.trim()); }}
+                onSend={handleTextSend}
                 onSkip={skipLabel ? () => sendTurn(undefined, undefined, 'skip') : undefined}
                 skipLabel={skipLabel}
-                showVoice={false}
-                isRecording={false}
-                transcribing={false}
-                onStartRecord={() => {}}
-                onStopRecord={() => {}}
+                showVoice
+                isRecording={isRecording}
+                transcribing={transcribing}
+                onStartRecord={onMicPressIn}
+                onStopRecord={onMicPressOut}
                 onAttach={handlePickEvidence}
                 attachedFiles={evidenceFiles}
                 onRemoveAttach={handleRemoveEvidence}
+                onCaptionChange={handleCaptionChange}
+                locked={locked}
+                slideCancelled={slideCancelled}
+                slideX={slideX}
+                slideY={slideY}
+                micPulse={micPulse}
+                waveBars={waveBars}
+                holdElapsed={holdElapsed}
+                onLockedCancel={onLockedCancel}
+                onLockedFinish={onLockedFinish}
+                micPanHandlers={micPanResponder.panHandlers}
               />
             )}
 
@@ -1653,11 +1734,13 @@ ${data.bot_message}`);
 
             {inputType === 'done' && (
               <Pressable
-                style={styles.viewDraftBtn}
+                style={(s) => [styles.viewDraftBtn, focusRingStyle(s)]}
                 onPress={() => router.push({
                   pathname: '/fir-draft/result',
                   params: { sessionId: sessionId || '' },
                 })}
+                accessibilityRole="button"
+                accessibilityLabel="View your FIR draft"
               >
                 <Ionicons name="document-text-outline" size={22} color="#fff" />
                 <Text style={styles.viewDraftBtnText}>View Your FIR Draft</Text>
@@ -1665,7 +1748,7 @@ ${data.bot_message}`);
             )}
           </View>
         )}
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
 
       {/* Issue 9: Section Drawer */}
       <FirSectionDrawer
@@ -1685,6 +1768,15 @@ ${data.bot_message}`);
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
+
+/** B-75: render **bold** markers in bot text as bold (see src/fir/inlineMarkdown). */
+function renderInlineBold(text: string): React.ReactNode {
+  // B-119: shared splitBold (src/chat/boldMarkdown) so the chat bubble and
+  // the TTS path (stripBold) agree on what counts as a **bold** span.
+  return splitBold(text).map((seg, i) =>
+    seg.bold ? <Text key={i} style={styles.bubbleTextBold}>{seg.text}</Text> : seg.text,
+  );
+}
 
 function MessageBubble({
   role, text, msgId, onSpeak, isSpeaking, isTtsLoading,
@@ -1712,16 +1804,18 @@ function MessageBubble({
           <Text textBreakStrategy="simple" style={[styles.bubbleText, isBot ? styles.bubbleTextBot : styles.bubbleTextUser]}>
             {/* trailing space gives Android's shrink-to-fit measure a few px of
                 slack so the last Devanagari word never wraps out of view */}
-            {isBot ? text : `${text} `}
+            {isBot ? renderInlineBold(text) : `${text} `}
           </Text>
         </View>
         {/* TTS speaker button on bot messages */}
         {isBot && msgId && onSpeak && (
           <Pressable
             testID={`fir-listen-${msgId}`}
-            onPress={() => onSpeak(msgId, text)}
-            style={styles.ttsBubbleBtn}
+            onPress={() => onSpeak(msgId, stripInlineMarkdown(text))}
+            style={(s) => [styles.ttsBubbleBtn, focusRingStyle(s)]}
             hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={isSpeaking ? 'Stop reading aloud' : 'Read this message aloud'}
           >
             {isTtsLoading ? (
               <ActivityIndicator size="small" color={GOLD} />
@@ -1765,15 +1859,17 @@ function QuickReplyChips({
         return (
           <Pressable
             key={r}
-            style={[styles.chip, isNoBtn && styles.chipDanger]}
+            style={(s) => [styles.chip, isNoBtn && styles.chipDanger, focusRingStyle(s)]}
             onPress={() => onSelect(r)}
+            accessibilityRole="button"
+            accessibilityLabel={r}
           >
             <Text style={[styles.chipText, isNoBtn && styles.chipTextDanger]}>{r}</Text>
           </Pressable>
         );
       })}
       {!!skipLabel && (
-        <Pressable style={[styles.chip, styles.chipSkip]} onPress={onSkip}>
+        <Pressable style={(s) => [styles.chip, styles.chipSkip, focusRingStyle(s)]} onPress={onSkip} accessibilityRole="button" accessibilityLabel={skipLabel}>
           <Text style={[styles.chipText, styles.chipTextSkip]}>{skipLabel}</Text>
         </Pressable>
       )}
@@ -1830,10 +1926,10 @@ function TextInputArea({
             ))}
           </View>
         )}
-        <Pressable testID="fir-locked-cancel-btn" style={styles.lockedIconBtn} onPress={onLockedCancel} hitSlop={10}>
+        <Pressable testID="fir-locked-cancel-btn" style={(s) => [styles.lockedIconBtn, focusRingStyle(s)]} onPress={onLockedCancel} hitSlop={10} accessibilityRole="button" accessibilityLabel="Discard recording">
           <Ionicons name="trash-outline" size={20} color={RED} />
         </Pressable>
-        <Pressable testID="fir-locked-finish-btn" style={styles.lockedSendBtn} onPress={onLockedFinish} hitSlop={10}>
+        <Pressable testID="fir-locked-finish-btn" style={(s) => [styles.lockedSendBtn, focusRingStyle(s)]} onPress={onLockedFinish} hitSlop={10} accessibilityRole="button" accessibilityLabel="Finish recording and send">
           <Ionicons name="checkmark" size={22} color={SURFACE} />
         </Pressable>
       </View>
@@ -1867,16 +1963,20 @@ function TextInputArea({
                 )}
                 <Text style={styles.attachChipName} numberOfLines={1}>{f.filename}</Text>
                 {onRemoveAttach && (
-                  <Pressable onPress={() => onRemoveAttach(f.file_id)} hitSlop={8}>
+                  <Pressable onPress={() => onRemoveAttach(f.file_id)} hitSlop={8} style={(s) => [focusRingStyle(s)]} accessibilityRole="button" accessibilityLabel={`Remove ${f.filename}`}>
                     <Ionicons name="close-circle" size={16} color={RED} />
                   </Pressable>
                 )}
               </View>
             );
           })}
-          {/* Add more button */}
+          {/* Add more button.
+              v2.2 step S7 (manifest id31, File a complaint): A11Y_CHECK_REPORT.md
+              flagged touch targets under 48px in FirDraft. This button is
+              44x44 with no hitSlop; with the flag on, hitSlop={2} brings
+              its effective target to 48x48. */}
           {onAttach && (
-            <Pressable style={styles.attachAddBtn} onPress={onAttach}>
+            <Pressable style={(s) => [styles.attachAddBtn, focusRingStyle(s)]} onPress={onAttach} hitSlop={UI_V22_S7 ? 2 : undefined} accessibilityRole="button" accessibilityLabel="Add more files">
               <Ionicons name="add" size={18} color={NAVY} />
             </Pressable>
           )}
@@ -1958,8 +2058,9 @@ function TextInputArea({
             {onAttach && (
               <Pressable
                 testID="fir-attach-evidence"
+                accessibilityRole="button"
                 accessibilityLabel="Attach evidence"
-                style={styles.attachBtn}
+                style={(s) => [styles.attachBtn, focusRingStyle(s)]}
                 onPress={onAttach}
                 hitSlop={8}
               >
@@ -1980,6 +2081,7 @@ function TextInputArea({
               placeholderTextColor={MUTED}
               multiline
               maxLength={2000}
+              accessibilityLabel="Type your response"
             />
           </>
         )}
@@ -1989,8 +2091,9 @@ function TextInputArea({
             // Web: click to start / click again to stop (more natural for desktop)
             <Pressable
               testID="fir-mic-button"
+              accessibilityRole="button"
               accessibilityLabel={isRecording ? 'Stop recording' : 'Start recording'}
-              style={[styles.micBtn, isRecording && styles.micBtnActive]}
+              style={(s) => [styles.micBtn, isRecording && styles.micBtnActive, focusRingStyle(s)]}
               disabled={transcribing}
               onPress={isRecording ? onStopRecord : onStartRecord}
             >
@@ -2003,7 +2106,9 @@ function TextInputArea({
             // slide-up-to-lock, driven by the parent's PanResponder.
             <Animated.View
               testID="fir-mic-button"
-              accessibilityLabel="Hold to record your answer"
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={isRecording ? (slideCancelled ? 'Release to cancel recording' : 'Recording — slide left to cancel, up to lock') : 'Press and hold to record your answer'}
               style={[
                 styles.micBtn,
                 isRecording && styles.micBtnActive,
@@ -2027,16 +2132,19 @@ function TextInputArea({
         {!isRecording && (
           <Pressable
             testID="fir-send-btn"
-            style={[styles.sendBtn, !value.trim() && styles.sendBtnDisabled]}
+            style={(s) => [styles.sendBtn, !value.trim() && styles.sendBtnDisabled, focusRingStyle(s)]}
             onPress={() => onSend(value)}
             disabled={!value.trim()}
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            accessibilityState={{ disabled: !value.trim() }}
           >
             <Ionicons name="send" size={18} color="#fff" />
           </Pressable>
         )}
       </View>
       {onSkip && !!skipLabel && !isRecording && (
-        <Pressable style={styles.skipRow} onPress={onSkip}>
+        <Pressable style={(s) => [styles.skipRow, focusRingStyle(s)]} onPress={onSkip} accessibilityRole="button" accessibilityLabel={skipLabel}>
           <Text style={styles.skipText}>{skipLabel}</Text>
         </Pressable>
       )}
@@ -2052,11 +2160,11 @@ function GPSWidget({
       <Text style={styles.widgetHint}>
         Your precise GPS location helps police identify the exact spot
       </Text>
-      <Pressable style={styles.gpsBtn} onPress={onGetGPS}>
+      <Pressable style={(s) => [styles.gpsBtn, focusRingStyle(s)]} onPress={onGetGPS} accessibilityRole="button" accessibilityLabel="Get GPS location">
         <Ionicons name="location" size={22} color="#fff" />
         <Text style={styles.gpsBtnText}>Get GPS Location</Text>
       </Pressable>
-      <Pressable style={styles.skipRow} onPress={onSkip}>
+      <Pressable style={(s) => [styles.skipRow, focusRingStyle(s)]} onPress={onSkip} accessibilityRole="button" accessibilityLabel={skipLabel || 'No, text description is enough'}>
         <Text style={styles.skipText}>{skipLabel || 'No, text description is enough'}</Text>
       </Pressable>
     </View>
@@ -2101,8 +2209,10 @@ function EvidenceWidget({
                   {onRemove && (
                     <Pressable
                       onPress={() => onRemove(f.file_id)}
-                      style={styles.evidenceRemoveBtn}
+                      style={(s) => [styles.evidenceRemoveBtn, focusRingStyle(s)]}
                       hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${f.filename}`}
                     >
                       <Ionicons name="close-circle" size={18} color={RED} />
                     </Pressable>
@@ -2118,6 +2228,7 @@ function EvidenceWidget({
                     placeholderTextColor={MUTED}
                     returnKeyType="done"
                     maxLength={200}
+                    accessibilityLabel={`Caption for ${f.filename}`}
                   />
                 )}
               </View>
@@ -2127,9 +2238,12 @@ function EvidenceWidget({
       )}
       <View style={styles.evidenceBtns}>
         <Pressable
-          style={[styles.evidenceAddBtn, uploading && { opacity: 0.6 }]}
+          style={(s) => [styles.evidenceAddBtn, uploading && { opacity: 0.6 }, focusRingStyle(s)]}
           onPress={onPick}
           disabled={uploading}
+          accessibilityRole="button"
+          accessibilityLabel={uploading ? 'Uploading' : `Add files${files.length > 0 ? `, ${files.length} added` : ''}`}
+          accessibilityState={{ disabled: uploading, busy: uploading }}
         >
           {uploading
             ? <ActivityIndicator size="small" color={NAVY} />
@@ -2139,12 +2253,12 @@ function EvidenceWidget({
           </Text>
         </Pressable>
         {files.length > 0 && (
-          <Pressable style={styles.evidenceDoneBtn} onPress={onDone}>
+          <Pressable style={(s) => [styles.evidenceDoneBtn, focusRingStyle(s)]} onPress={onDone} accessibilityRole="button" accessibilityLabel={`Done, ${files.length} file${files.length === 1 ? '' : 's'}`}>
             <Text style={styles.evidenceDoneText}>Done ({files.length})</Text>
           </Pressable>
         )}
       </View>
-      <Pressable style={styles.skipRow} onPress={onSkip}>
+      <Pressable style={(s) => [styles.skipRow, focusRingStyle(s)]} onPress={onSkip} accessibilityRole="button" accessibilityLabel={skipLabel || 'No evidence to upload'}>
         <Text style={styles.skipText}>{skipLabel || 'No evidence to upload'}</Text>
       </Pressable>
     </View>
@@ -2156,10 +2270,10 @@ function ConfirmButtons({
 }: { confirmLabel: string; cancelLabel: string; onConfirm: () => void; onCancel: () => void }) {
   return (
     <View style={styles.confirmWrap}>
-      <Pressable style={styles.confirmYes} onPress={onConfirm}>
+      <Pressable style={(s) => [styles.confirmYes, focusRingStyle(s)]} onPress={onConfirm} accessibilityRole="button" accessibilityLabel={confirmLabel}>
         <Text style={styles.confirmYesText}>{confirmLabel}</Text>
       </Pressable>
-      <Pressable style={styles.confirmNo} onPress={onCancel}>
+      <Pressable style={(s) => [styles.confirmNo, focusRingStyle(s)]} onPress={onCancel} accessibilityRole="button" accessibilityLabel={cancelLabel}>
         <Text style={styles.confirmNoText}>{cancelLabel}</Text>
       </Pressable>
     </View>
@@ -2183,7 +2297,7 @@ function EmergencyOverlay({
           If you are in immediate danger, please call for help first.
         </Text>
         {numbers.map(n => (
-          <Pressable key={n.number} style={eStyles.callBtn} onPress={() => handleCall(n.number)}>
+          <Pressable key={n.number} style={(s) => [eStyles.callBtn, focusRingStyle(s)]} onPress={() => handleCall(n.number)} accessibilityRole="button" accessibilityLabel={`Call ${n.label}, ${n.number}`}>
             <Ionicons name="call" size={22} color="#fff" />
             <View style={{ marginLeft: 10 }}>
               <Text style={eStyles.callLabel}>{n.label}</Text>
@@ -2191,10 +2305,10 @@ function EmergencyOverlay({
             </View>
           </Pressable>
         ))}
-        <Pressable style={eStyles.continueBtn} onPress={onContinue}>
+        <Pressable style={(s) => [eStyles.continueBtn, focusRingStyle(s)]} onPress={onContinue} accessibilityRole="button" accessibilityLabel="I'm safe now, continue filing">
           <Text style={eStyles.continueBtnText}>{"I'm safe now \u2014 continue filing"}</Text>
         </Pressable>
-        <Pressable style={eStyles.exitBtn} onPress={onExit}>
+        <Pressable style={(s) => [eStyles.exitBtn, focusRingStyle(s)]} onPress={onExit} accessibilityRole="button" accessibilityLabel="Exit for now, session saved">
           <Text style={eStyles.exitBtnText}>Exit for now (session saved)</Text>
         </Pressable>
       </View>
@@ -2204,36 +2318,36 @@ function EmergencyOverlay({
 
 const eStyles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.82)',
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 9999,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
   card: {
     backgroundColor: '#fff',
     borderRadius: 16,
-    padding: 24,
+    padding: 18,
     width: '100%',
     maxWidth: 400,
   },
-  title: { fontSize: 20, fontWeight: '700', color: '#B91C1C', marginBottom: 8, textAlign: 'center' },
-  subtitle: { fontSize: 14, color: '#374151', marginBottom: 16, textAlign: 'center', lineHeight: 20 },
+  title: { fontSize: 17, fontFamily: 'InterBold', color: '#C73236', marginBottom: 8, textAlign: 'center' },
+  subtitle: { fontFamily: 'Inter', fontSize: 13, color: '#102A45', marginBottom: 16, textAlign: 'center', lineHeight: 18 },
   callBtn: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#B91C1C', borderRadius: 10,
+    backgroundColor: '#C73236', borderRadius: 10,
     padding: 14, marginBottom: 10,
   },
-  callLabel: { color: '#fff', fontSize: 13, fontWeight: '600' },
-  callNum: { color: '#fecaca', fontSize: 20, fontWeight: '700', letterSpacing: 1 },
+  callLabel: { color: '#fff', fontSize: 12, fontFamily: 'InterSemiBold'},
+  callNum: { color: '#EFC7C7', fontSize: 17, fontFamily: 'InterBold', letterSpacing: 1 },
   continueBtn: {
     backgroundColor: theme.colors.primary, borderRadius: 10,
     paddingVertical: 14, alignItems: 'center', marginTop: 8,
   },
-  continueBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  exitBtn: { paddingVertical: 12, alignItems: 'center', marginTop: 6 },
-  exitBtnText: { color: '#6B7280', fontSize: 14 },
+  continueBtnText: { color: '#fff', fontSize: 13, fontFamily: 'InterBold'},
+  exitBtn: { paddingVertical: 12, alignItems: 'center', marginTop: 6, minHeight: UI_REVISION_V1 ? 48 : undefined, justifyContent: 'center' },
+  exitBtnText: { color: '#64788A', fontFamily: 'Inter', fontSize: 13 },
 });
 
 // ── Styles ────────────────────────────────────────────────────────────────────
@@ -2246,45 +2360,46 @@ const styles = StyleSheet.create({
     backgroundColor: CREAM, borderRadius: 12, padding: 12, marginHorizontal: 16,
     marginBottom: 8, borderWidth: 1, borderColor: GOLD,
   },
-  voiceConfirmText: { fontSize: 13, color: NAVY, marginTop: 4, marginBottom: 10, lineHeight: 18 },
+  voiceConfirmText: { fontFamily: 'Inter', fontSize: 12, color: NAVY, marginTop: 4, marginBottom: 10, lineHeight: 16 },
   voiceConfirmRow: { flexDirection: 'row', gap: 10 },
   voiceConfirmYesBtn: {
     flex: 1, backgroundColor: NAVY, borderRadius: 8, paddingVertical: 10, alignItems: 'center',
   },
-  voiceConfirmYesText: { color: SURFACE, fontSize: 13, fontWeight: '700' },
+  voiceConfirmYesText: { color: SURFACE, fontSize: 12, fontFamily: 'InterBold'},
   voiceConfirmDiscardBtn: {
     flex: 1, backgroundColor: 'transparent', borderRadius: 8, paddingVertical: 10,
     alignItems: 'center', borderWidth: 1, borderColor: BORDER,
   },
-  voiceConfirmDiscardText: { color: MUTED, fontSize: 13, fontWeight: '600' },
+  voiceConfirmDiscardText: { color: MUTED, fontSize: 12, fontFamily: 'InterSemiBold'},
 
   // Pre-session
   preHeader: {
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12,
     borderBottomWidth: 1, borderBottomColor: BORDER,
   },
-  preTitle: { fontSize: 17, fontWeight: '700', color: NAVY, marginLeft: 12 },
-  preBody: { padding: 20, paddingBottom: 40 },
+  preTitle: { fontSize: 15, fontFamily: 'InterBold', color: NAVY, marginLeft: 12 },
+  preBody: { padding: 16, paddingBottom: 40 },
   welcomeCard: {
-    backgroundColor: CREAM, borderRadius: 16, padding: 24,
-    alignItems: 'center', marginBottom: 24,
+    // Polish: a white card on the cream page (was beige on white).
+    backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER, borderRadius: 16, padding: 18,
+    alignItems: 'center', marginBottom: 18,
   },
-  welcomeIcon: { fontSize: 40, marginBottom: 12 },
-  welcomeTitle: { fontSize: 20, fontWeight: '700', color: NAVY, textAlign: 'center', marginBottom: 8 },
-  welcomeSubtitle: { fontSize: 14, color: MUTED, textAlign: 'center', lineHeight: 20, marginBottom: 16 },
+  welcomeIcon: { fontSize: 32, marginBottom: 12 },
+  welcomeTitle: { fontSize: 17, fontFamily: 'InterBold', color: NAVY, textAlign: 'center', marginBottom: 8 },
+  welcomeSubtitle: { fontFamily: 'Inter', fontSize: 13, color: MUTED, textAlign: 'center', lineHeight: 18, marginBottom: 16 },
   welcomeFeatures: { width: '100%', gap: 8 },
   featureRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  featureDot: { fontSize: 14, color: GREEN, fontWeight: '700', width: 16 },
-  featureText: { fontSize: 13, color: NAVY, flex: 1 },
-  langLabel: { fontSize: 14, fontWeight: '600', color: NAVY, marginBottom: 10 },
+  featureDot: { fontSize: 13, color: GREEN, fontFamily: 'InterBold', width: 16 },
+  featureText: { fontFamily: 'Inter', fontSize: 12, color: NAVY, flex: 1 },
+  langLabel: { fontSize: 13, fontFamily: 'InterSemiBold', color: NAVY, marginBottom: 10 },
   langRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
   langChip: {
-    paddingHorizontal: 14, paddingVertical: 8,
+    paddingHorizontal: 14, paddingVertical: 8, minHeight: 44, justifyContent: 'center',
     borderRadius: 20, borderWidth: 1.5, borderColor: BORDER,
     backgroundColor: SURFACE,
   },
   langChipActive: { backgroundColor: NAVY, borderColor: NAVY },
-  langChipText: { fontSize: 13, color: MUTED, fontWeight: '500' },
+  langChipText: { fontSize: 12, color: MUTED, fontFamily: 'InterMedium'},
   langChipTextActive: { color: '#fff' },
   // ── Module grid ────────────────────────────────────────────────────────────
   moduleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 22 },
@@ -2294,22 +2409,22 @@ const styles = StyleSheet.create({
     borderColor: BORDER, paddingVertical: 10, paddingHorizontal: 10, minHeight: 66,
   },
   moduleEmojiBadge: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  moduleEmoji: { fontSize: 20 },
+  moduleEmoji: { fontSize: 17 },
   moduleInfo: { flex: 1, minWidth: 0 },
-  moduleLabel: { fontSize: 12.5, fontWeight: '700', color: NAVY, lineHeight: 17 },
-  moduleSub: { fontSize: 10.5, color: MUTED, marginTop: 1, lineHeight: 14 },
-  moduleBns: { fontSize: 10, fontWeight: '600', marginTop: 2 },
+  moduleLabel: { fontSize: 13, fontFamily: 'InterBold', color: NAVY, lineHeight: 17 },
+  moduleSub: { fontFamily: 'Inter', fontSize: 12, color: MUTED, marginTop: 1, lineHeight: 14 },
+  moduleBns: { fontSize: 11, fontFamily: 'InterSemiBold', marginTop: 2 },
   moduleCheck: { position: 'absolute', top: 6, right: 6 },
   disclaimer: {
-    flexDirection: 'row', gap: 8, backgroundColor: '#F0F4FF',
-    borderRadius: 10, padding: 12, marginBottom: 24,
+    flexDirection: 'row', gap: 8, backgroundColor: '#EEF5FF',
+    borderRadius: 10, padding: 12, marginBottom: 18,
   },
-  disclaimerText: { fontSize: 12, color: MUTED, flex: 1, lineHeight: 17 },
+  disclaimerText: { fontFamily: 'Inter', fontSize: 12, color: MUTED, flex: 1, lineHeight: 17 },
   startBtn: {
     backgroundColor: NAVY, borderRadius: 14, paddingVertical: 16,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
   },
-  startBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  startBtnText: { color: '#fff', fontSize: 14, fontFamily: 'InterBold'},
 
   // Chat header
   headerShell: { backgroundColor: theme.dhara.navy, flexShrink: 0 },
@@ -2319,17 +2434,17 @@ const styles = StyleSheet.create({
   },
   headerActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8, paddingHorizontal: 12, paddingBottom: 8 },
   headerCenter: { flex: 1, minWidth: 0 },
-  headerTitle: { fontSize: 15, fontWeight: '700', color: '#fff' },
-  headerLang: { fontSize: 12, color: GOLD },
-  backBtn: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  pauseBtn: { width: 38, minHeight: 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  headerTitle: { fontSize: 13, fontFamily: 'InterBold', color: '#fff' },
+  headerLang: { fontFamily: 'Inter', fontSize: 12, color: GOLD },
+  backBtn: { width: UI_REVISION_V1 ? 48 : 44, minHeight: UI_REVISION_V1 ? 48 : 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  pauseBtn: { width: UI_REVISION_V1 ? 44 : 38, minHeight: UI_REVISION_V1 ? 48 : 44, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   // v3.4: Probe progress chip in header
   progressChip: {
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4,
     borderWidth: 1, borderColor: 'rgba(211,182,117,0.5)',
   },
-  progressText: { fontSize: 12, color: GOLD, fontWeight: '700', letterSpacing: 0.5 },
+  progressText: { fontSize: 12, color: GOLD, fontFamily: 'InterBold', letterSpacing: 0.5 },
 
   // Messages
   messageList: { flex: 1, backgroundColor: '#F7F5F0' },
@@ -2342,11 +2457,13 @@ const styles = StyleSheet.create({
     backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center',
     marginBottom: 2,
   },
-  botAvatarText: { fontSize: 14 },
+  botAvatarText: { fontSize: 13 },
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
   bubbleBot: { backgroundColor: NAVY, borderBottomLeftRadius: 4 },
   bubbleUser: { backgroundColor: CREAM, borderBottomRightRadius: 4 },
-  bubbleText: { fontSize: 14, lineHeight: 20 },
+  bubbleText: { fontSize: 13, lineHeight: 18 },
+  // B-119: inline bold span for **...** segments inside a bot bubble.
+  bubbleTextBold: { fontFamily: 'InterBold'},
   bubbleTextBot: { color: '#fff' },
   bubbleTextUser: { color: NAVY },
 
@@ -2360,46 +2477,46 @@ const styles = StyleSheet.create({
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 4 },
   chip: {
     borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10,
-    backgroundColor: NAVY, borderWidth: 0,
+    backgroundColor: NAVY, borderWidth: 0, minHeight: UI_REVISION_V1 ? 44 : undefined, justifyContent: 'center',
   },
   chipSkip: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: BORDER },
-  chipText: { fontSize: 13, color: '#fff', fontWeight: '600' },
+  chipText: { fontSize: 12, color: '#fff', fontFamily: 'InterSemiBold'},
   chipTextSkip: { color: MUTED },
 
   // Text input
   textRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginBottom: 4 },
-  textRowRecording: { alignItems: 'center', minHeight: 56 },
+  textRowRecording: { alignItems: 'center', minHeight: 50 },
   textBox: {
     flex: 1, borderWidth: 1.5, borderColor: BORDER, borderRadius: 12,
-    paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: NAVY,
+    paddingHorizontal: 12, paddingVertical: 10, fontFamily: 'Inter', fontSize: 13, color: NAVY,
     maxHeight: 120, backgroundColor: SURFACE,
   },
   micBtn: {
-    width: 44, height: 44, borderRadius: 22,
+    width: UI_REVISION_V1 ? 48 : 44, height: UI_REVISION_V1 ? 48 : 44, borderRadius: UI_REVISION_V1 ? 24 : 22,
     backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center',
   },
   micBtnActive: { backgroundColor: RED },
   sendBtn: {
-    width: 44, height: 44, borderRadius: 22,
+    width: UI_REVISION_V1 ? 48 : 44, height: UI_REVISION_V1 ? 48 : 44, borderRadius: UI_REVISION_V1 ? 24 : 22,
     backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center',
   },
   sendBtnDisabled: { backgroundColor: BORDER },
   skipRow: { alignItems: 'center', paddingVertical: 8 },
-  skipText: { fontSize: 13, color: MUTED, textDecorationLine: 'underline' },
+  skipText: { fontFamily: 'Inter', fontSize: 12, color: MUTED, textDecorationLine: 'underline' },
 
   // WhatsApp-style mic gesture — hands-free locked recording bar (replaces
   // the composer entirely once the user drags the mic up and releases).
   lockedBar: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingVertical: 10, minHeight: 56,
+    paddingVertical: 10, minHeight: 50,
   },
   lockedIconBtn: {
-    width: 40, height: 40, borderRadius: 20,
+    width: UI_REVISION_V1 ? 48 : 40, height: UI_REVISION_V1 ? 48 : 40, borderRadius: UI_REVISION_V1 ? 24 : 20,
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: SURFACE, borderWidth: 1, borderColor: BORDER,
   },
   lockedSendBtn: {
-    width: 46, height: 46, borderRadius: 23,
+    width: UI_REVISION_V1 ? 48 : 46, height: UI_REVISION_V1 ? 48 : 46, borderRadius: UI_REVISION_V1 ? 24 : 23,
     alignItems: 'center', justifyContent: 'center', backgroundColor: NAVY,
   },
   // Live "is listening" waveform — plain Animated bars, matches Home.
@@ -2420,23 +2537,23 @@ const styles = StyleSheet.create({
   recLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 90 },
   recDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: RED },
   recTimer: {
-    fontVariant: ['tabular-nums'], fontWeight: '700', fontSize: 14,
+    fontVariant: ['tabular-nums'], fontFamily: 'InterBold', fontSize: 13,
     color: RED, minWidth: 40,
   },
   recCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   slideHint: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  slideHintText: { color: MUTED, fontSize: 12, fontWeight: '500' },
+  slideHintText: { color: MUTED, fontSize: 12, fontFamily: 'InterMedium'},
   cancelActive: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  cancelActiveText: { color: RED, fontSize: 13, fontWeight: '700' },
+  cancelActiveText: { color: RED, fontSize: 12, fontFamily: 'InterBold'},
 
   // GPS widget
   widgetWrap: { paddingBottom: 4, gap: 8 },
-  widgetHint: { fontSize: 12, color: MUTED, textAlign: 'center' },
+  widgetHint: { fontFamily: 'Inter', fontSize: 12, color: MUTED, textAlign: 'center' },
   gpsBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: NAVY, borderRadius: 12, paddingVertical: 14,
   },
-  gpsBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  gpsBtnText: { color: '#fff', fontSize: 13, fontFamily: 'InterBold'},
 
   // TTS button below bot bubble
   ttsBubbleBtn: {
@@ -2446,7 +2563,7 @@ const styles = StyleSheet.create({
     borderRadius: 10, backgroundColor: CREAM,
     borderWidth: 1, borderColor: BORDER,
   },
-  ttsBubbleBtnText: { fontSize: 11, color: MUTED, fontWeight: '500' },
+  ttsBubbleBtnText: { fontSize: 12, color: MUTED, fontFamily: 'InterMedium'},
 
   // Paperclip attach button in text input bar
   attachBtn: {
@@ -2458,7 +2575,7 @@ const styles = StyleSheet.create({
     backgroundColor: RED, borderRadius: 7, minWidth: 14, height: 14,
     alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2,
   },
-  attachBadgeText: { color: '#fff', fontSize: 9, fontWeight: '700' },
+  attachBadgeText: { color: '#fff', fontSize: 9, fontFamily: 'InterBold'},
   // Attachment thumbnail strip above text input
   attachStrip: {
     maxHeight: 80, borderTopWidth: 1, borderTopColor: BORDER,
@@ -2472,10 +2589,10 @@ const styles = StyleSheet.create({
     maxWidth: 180,
   },
   attachThumb: {
-    width: 40, height: 40, borderRadius: 6, backgroundColor: '#EEF2FF',
+    width: 40, height: 40, borderRadius: 6, backgroundColor: '#EEF5FF',
     alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
   },
-  attachChipName: { fontSize: 11, color: NAVY, flex: 1 },
+  attachChipName: { fontFamily: 'Inter', fontSize: 12, color: NAVY, flex: 1 },
   attachAddBtn: {
     width: 44, height: 44, borderRadius: 8, borderWidth: 1.5,
     borderColor: BORDER, borderStyle: 'dashed',
@@ -2497,22 +2614,23 @@ const styles = StyleSheet.create({
   captionInput: {
     borderTopWidth: 1, borderTopColor: '#D1DCE8',
     paddingHorizontal: 10, paddingVertical: 7,
-    fontSize: 12, color: NAVY,
-    backgroundColor: '#FAFAF8',
-    fontStyle: 'italic',
+    fontFamily: 'Inter', fontSize: 12, color: NAVY,
+    backgroundColor: '#FFFAF2',
+    
   },
-  evidenceItemText: { fontSize: 13, color: NAVY, flex: 1 },
+  evidenceItemText: { fontFamily: 'Inter', fontSize: 12, color: NAVY, flex: 1 },
   evidenceBtns: { flexDirection: 'row', gap: 8 },
   evidenceAddBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     borderWidth: 1.5, borderColor: NAVY, borderRadius: 10, paddingVertical: 10, borderStyle: 'dashed',
+    minHeight: UI_REVISION_V1 ? 48 : undefined,
   },
-  evidenceAddText: { fontSize: 14, color: NAVY, fontWeight: '600' },
+  evidenceAddText: { fontSize: 13, color: NAVY, fontFamily: 'InterSemiBold'},
   evidenceDoneBtn: {
     backgroundColor: GREEN, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 16,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center', justifyContent: 'center', minHeight: UI_REVISION_V1 ? 48 : undefined,
   },
-  evidenceDoneText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  evidenceDoneText: { color: '#fff', fontSize: 13, fontFamily: 'InterBold'},
 
   // Confirm
   confirmWrap: { gap: 8, paddingBottom: 4 },
@@ -2520,31 +2638,31 @@ const styles = StyleSheet.create({
     backgroundColor: GREEN, borderRadius: 12, paddingVertical: 14,
     alignItems: 'center',
   },
-  confirmYesText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  confirmYesText: { color: '#fff', fontSize: 13, fontFamily: 'InterBold'},
   confirmNo: {
     backgroundColor: 'transparent', borderWidth: 1.5, borderColor: BORDER,
-    borderRadius: 12, paddingVertical: 12, alignItems: 'center',
+    borderRadius: 12, paddingVertical: 12, alignItems: 'center', minHeight: UI_REVISION_V1 ? 48 : undefined, justifyContent: 'center',
   },
-  confirmNoText: { color: MUTED, fontSize: 14 },
+  confirmNoText: { color: MUTED, fontFamily: 'Inter', fontSize: 13 },
 
   // View draft
   viewDraftBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
     backgroundColor: NAVY, borderRadius: 14, paddingVertical: 16, marginBottom: 4,
   },
-  viewDraftBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  viewDraftBtnText: { color: '#fff', fontSize: 14, fontFamily: 'InterBold'},
 
   // v3.3: New styles
   resumeCard: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     backgroundColor: NAVY, borderRadius: 12, padding: 14, marginBottom: 12,
   },
-  resumeTitle: { color: GOLD, fontSize: 14, fontWeight: '700' },
-  resumeSubtitle: { color: '#94a3b8', fontSize: 12, marginTop: 2 },
-  saveLaterRow: { alignItems: 'center', paddingVertical: 8, marginTop: 4 },
-  saveLaterText: { color: MUTED, fontSize: 13, textDecorationLine: 'underline' },
+  resumeTitle: { color: GOLD, fontSize: 13, fontFamily: 'InterBold'},
+  resumeSubtitle: { color: '#94a3b8', fontFamily: 'Inter', fontSize: 12, marginTop: 2 },
+  saveLaterRow: { alignItems: 'center', paddingVertical: 8, marginTop: 4, minHeight: UI_REVISION_V1 ? 44 : undefined, justifyContent: 'center' },
+  saveLaterText: { color: MUTED, fontFamily: 'Inter', fontSize: 12, textDecorationLine: 'underline' },
   evidenceThumb: { width: 36, height: 36, borderRadius: 6, marginRight: 4 },
   evidenceRemoveBtn: { padding: 2 },
-  chipDanger: { backgroundColor: '#FEF2F2', borderColor: '#B91C1C' },
-  chipTextDanger: { color: '#B91C1C' },
+  chipDanger: { backgroundColor: '#FFF0F0', borderColor: '#C73236' },
+  chipTextDanger: { color: '#C73236' },
 });

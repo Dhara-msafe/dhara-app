@@ -7,14 +7,17 @@ import {
   StyleSheet,
   ActivityIndicator,
   Image,
-  Linking,
   Platform,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
-import { API_BASE } from '@/src/auth';
+import { useRouter } from 'expo-router';
+import { API_BASE, useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { SosPill112 } from '@/src/ui/kit';
+import { openExternal } from '@/src/outbound';
+import { formatDateDMY } from '@/src/dateFormat';
 
 /**
  * DHARA Pro — UPI Payment Page (Phase 1, outside the app).
@@ -25,7 +28,7 @@ import { theme } from '@/src/theme';
  * store-compliance requirement (see Batch FREE-V1-001).
  *
  * Flow: show price + UPI QR/link -> user pays in their own UPI app -> user
- * submits their UTR + account email here -> an operator checks it against
+ * signs in and submits their UTR here (V-07: sign-in required) -> an operator checks it against
  * their own UPI history and confirms -> account flips to Pro (same is_pro
  * mechanism Stripe/Razorpay already use).
  */
@@ -38,16 +41,56 @@ type Config = {
   upi_uri: string | null;
 };
 
+// B-124: the signed-in person's latest submission, with a plain message.
+type MySubmission = {
+  id: string;
+  status: 'pending' | 'confirmed' | 'rejected' | 'expired';
+  utr: string;
+  created_at: string;
+  expires_at: string | null;
+  message: string;
+};
+
+const STATUS_TITLE: Record<MySubmission['status'], string> = {
+  pending: 'Waiting for confirmation',
+  confirmed: 'Payment confirmed — you are Pro',
+  rejected: 'We could not confirm your payment',
+  expired: 'We could not confirm your payment in time',
+};
+
 export default function PayUpi() {
+  // V-07 (D-17, 17 Nov 2026): submitting a payment needs the person to be
+  // signed in; the payment is added to that account (no typed email).
+  const { token, user, loading: authLoading, forceLogout } = useAuth();
+  const router = useRouter();
+  const signedIn = !!token && !!user && !user.is_guest;
+  const goSignIn = () => router.push({ pathname: '/login', params: { returnTo: '/pay-upi' } } as any);
   const [config, setConfig] = useState<Config | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
 
-  const [email, setEmail] = useState('');
   const [utr, setUtr] = useState('');
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [mine, setMine] = useState<MySubmission | null>(null);
+
+  // B-124: show the result of the last submission (pending / confirmed /
+  // rejected / expired) so the person is never left guessing.
+  const loadMine = async () => {
+    if (!signedIn) { setMine(null); return; }
+    try {
+      const res = await fetch(`${API_BASE}/api/billing/upi/my-submission`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setMine(data?.submission ?? null);
+    } catch {
+      // Status is a convenience; the form still works without it.
+    }
+  };
+  useEffect(() => { loadMine(); }, [signedIn, token]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     (async () => {
@@ -65,28 +108,39 @@ export default function PayUpi() {
 
   const payWithUpiApp = () => {
     if (!config?.upi_uri) return;
-    Linking.openURL(config.upi_uri).catch(() => {
+    openExternal(config.upi_uri).catch(() => {
       setError('Could not open a UPI app. Please scan the QR code with any UPI app instead.');
     });
   };
 
   const submit = async () => {
     setError(null);
-    if (!email.trim()) { setError('Please enter the email on your DHARA account.'); return; }
+    if (!signedIn) { goSignIn(); return; }
     if (!utr.trim()) { setError('Please enter your UPI payment reference number (UTR).'); return; }
     setSubmitting(true);
     try {
       const res = await fetch(`${API_BASE}/api/billing/upi/submit`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), utr: utr.trim(), note: note.trim() || undefined }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ utr: utr.trim(), note: note.trim() || undefined }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        // Expired or revoked sign-in: sign out, then sign in again to submit.
+        setError('Your sign-in has expired. Please sign in again to submit your payment.');
+        await forceLogout();
+        return;
+      }
       if (!res.ok) {
-        setError(data?.detail || 'Could not submit. Please check your details and try again.');
+        setError(typeof data?.detail === 'string' && data.detail ? data.detail
+          : res.status >= 500 ? `DHARA's server had a problem (error ${res.status}). Please try again in a moment.`
+          : 'Could not submit. Please check your details and try again.');
         return;
       }
       setDone(true);
+      setUtr('');
+      setNote('');
+      loadMine();
     } catch {
       setError('Network error. Please check your connection and try again.');
     } finally {
@@ -101,7 +155,7 @@ export default function PayUpi() {
     return (
       <SafeAreaView style={styles.safe} testID="pay-upi-native-blocked">
         <View style={styles.scroll}>
-          <Text style={styles.brand}>Dhara</Text>
+          <Text style={styles.brand}>DHARA</Text>
           <View style={styles.card}>
             <Ionicons name="globe-outline" size={32} color={theme.colors.brand} />
             <Text style={styles.heading}>Open this link in your browser</Text>
@@ -122,7 +176,11 @@ export default function PayUpi() {
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}
       >
-        <Text style={styles.brand}>Dhara</Text>
+        {/* 27 Nov: SOS 112 at the top, like every other screen (was the floating SOS). */}
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', minHeight: 48 }}>
+          <SosPill112 testID="pay-upi-sos" />
+        </View>
+        <Text style={styles.brand}>DHARA</Text>
         <Text style={styles.tag}>Upgrade to Dhara Pro — pay by UPI</Text>
 
         {configLoading ? (
@@ -140,15 +198,34 @@ export default function PayUpi() {
             <View style={styles.doneIcon}>
               <Ionicons name="checkmark-circle" size={44} color={theme.colors.brand} />
             </View>
-            <Text style={styles.heading}>Submitted — we&apos;ll confirm shortly</Text>
+            <Text style={styles.heading}>Submitted — waiting for confirmation</Text>
             <Text style={styles.sub}>
-              We&apos;ve received your payment reference for {email.trim().toLowerCase()}. Once it&apos;s
-              checked against our UPI payment history, your DHARA account will show as Pro the
-              next time you open the app. You can close this page now.
+              We&apos;ve received your payment reference for {user?.email}. Payments are checked
+              by hand against our UPI payment history, so this is not instant. Once it&apos;s
+              confirmed, your DHARA account shows as Pro the next time you open the app, and we
+              email you the result. Come back to this page any time to see the status.
             </Text>
           </View>
         ) : (
           <>
+            {signedIn && mine && (
+              <View style={styles.card} testID={`pay-upi-status-${mine.status}`}>
+                <Ionicons
+                  name={mine.status === 'confirmed' ? 'checkmark-circle' : mine.status === 'pending' ? 'time-outline' : 'alert-circle-outline'}
+                  size={32}
+                  color={mine.status === 'rejected' || mine.status === 'expired' ? theme.colors.error : theme.colors.brand}
+                />
+                <Text style={styles.heading}>{STATUS_TITLE[mine.status]}</Text>
+                <Text style={styles.sub}>{mine.message}</Text>
+                <Text style={styles.qrHint}>
+                  Reference {mine.utr} · sent {formatDateDMY(mine.created_at)}
+                  {mine.status === 'pending' && mine.expires_at
+                    ? ` · answer due by ${formatDateDMY(mine.expires_at)}`
+                    : ''}
+                </Text>
+              </View>
+            )}
+            {mine?.status !== 'confirmed' && (<>
             <View style={styles.card} testID="pay-upi-pay-card">
               <Text style={styles.heading}>DHARA Pro — {config.amount_label}</Text>
               <Text style={styles.sub}>One-time payment · lifetime Pro access</Text>
@@ -176,23 +253,27 @@ export default function PayUpi() {
 
             <View style={styles.card} testID="pay-upi-form-card">
               <Text style={styles.heading}>After you&apos;ve paid</Text>
+              {authLoading ? (
+                <ActivityIndicator color={theme.colors.brand} />
+              ) : !signedIn ? (
+                <>
+                  <Text style={styles.sub} testID="pay-upi-signin-needed">
+                    {user?.is_guest
+                      ? 'Guest sessions can\'t be upgraded. Create a DHARA account or sign in, then come back here to submit your payment reference (UTR).'
+                      : 'Sign in to your DHARA account to submit your payment reference (UTR). Your payment is added to the account you sign in with.'}
+                  </Text>
+                  {error && <Text style={styles.error} testID="pay-upi-error">{error}</Text>}
+                  <Pressable testID="pay-upi-signin-button" style={styles.btn} onPress={goSignIn}>
+                    <Text style={styles.btnText}>Sign in to continue</Text>
+                  </Pressable>
+                </>
+              ) : (
+              <>
               <Text style={styles.sub}>
                 Open your UPI app&apos;s payment history, copy the reference number (UTR), and enter it
-                below with the email on your DHARA account.
+                below.
               </Text>
-
-              <Text style={styles.label}>Your DHARA account email</Text>
-              <TextInput
-                testID="pay-upi-email-input"
-                style={styles.input}
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                placeholderTextColor={theme.colors.onSurfaceTertiary}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-              />
+              <Text style={styles.label} testID="pay-upi-account">Adding Pro to: {user?.email}</Text>
 
               <Text style={styles.label}>UPI payment reference (UTR)</Text>
               <TextInput
@@ -233,7 +314,10 @@ export default function PayUpi() {
                   <Text style={styles.btnText}>Submit for confirmation</Text>
                 )}
               </Pressable>
+              </>
+              )}
             </View>
+            </>)}
           </>
         )}
 
@@ -250,14 +334,13 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.brand },
   scroll: { flexGrow: 1, padding: theme.spacing.xl, paddingTop: theme.spacing.xxl },
   brand: {
-    fontFamily: theme.fonts.display,
-    fontSize: 36,
+    fontFamily: theme.fonts.brand, letterSpacing: 1.5,
+    fontSize: 28,
     color: theme.colors.onBrandPrimary,
     textAlign: 'center',
-    fontWeight: '700',
     marginTop: theme.spacing.lg,
   },
-  tag: { color: theme.colors.brandSecondary, textAlign: 'center', marginTop: 4, fontSize: 14 },
+  tag: { color: theme.colors.headerTagline, textAlign: 'center', marginTop: 4, fontFamily: 'Inter', fontSize: 13 },
   card: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.lg,
@@ -267,13 +350,13 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontFamily: theme.fonts.display,
-    fontSize: 20,
+    fontSize: 17,
     color: theme.colors.onSurface,
     fontWeight: '700',
     textAlign: 'center',
     marginTop: theme.spacing.sm,
   },
-  sub: { color: theme.colors.onSurfaceSecondary, marginTop: 6, lineHeight: 20, textAlign: 'center' },
+  sub: { color: theme.colors.onSurfaceSecondary, marginTop: 6, lineHeight: 18, textAlign: 'center' },
   qrWrap: {
     marginTop: theme.spacing.lg,
     backgroundColor: theme.colors.surfaceSecondary,
@@ -281,15 +364,15 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
   },
   qr: { width: 200, height: 200 },
-  qrHint: { color: theme.colors.onSurfaceTertiary, fontSize: 12, marginTop: 8, textAlign: 'center' },
+  qrHint: { color: theme.colors.onSurfaceTertiary, fontFamily: 'Inter', fontSize: 12, marginTop: 8, textAlign: 'center' },
   vpaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: theme.spacing.lg },
-  vpaText: { color: theme.colors.onSurfaceSecondary, fontSize: 13 },
+  vpaText: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12 },
   label: {
     alignSelf: 'stretch',
     color: theme.colors.onSurfaceSecondary,
     marginTop: theme.spacing.lg,
     marginBottom: theme.spacing.sm,
-    fontWeight: '600',
+    fontFamily: 'InterSemiBold',
   },
   input: {
     alignSelf: 'stretch',
@@ -297,12 +380,12 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
     padding: theme.spacing.md,
-    fontSize: 16,
+    fontFamily: 'Inter', fontSize: 14,
     color: theme.colors.onSurface,
-    backgroundColor: theme.colors.surfaceSecondary,
+    backgroundColor: theme.colors.paper,
     minHeight: 48,
   },
-  noteInput: { minHeight: 60, textAlignVertical: 'top' },
+  noteInput: { minHeight: 52, textAlignVertical: 'top' },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -316,8 +399,8 @@ const styles = StyleSheet.create({
     minHeight: 52,
     alignSelf: 'stretch',
   },
-  btnText: { color: theme.colors.onBrandPrimary, fontWeight: '700', fontSize: 15 },
-  error: { alignSelf: 'stretch', color: theme.colors.error, marginTop: theme.spacing.md, fontSize: 13 },
+  btnText: { color: theme.colors.onBrandPrimary, fontFamily: 'InterBold', fontSize: 13 },
+  error: { alignSelf: 'stretch', color: theme.colors.error, marginTop: theme.spacing.md, fontFamily: 'Inter', fontSize: 12 },
   doneIcon: { alignItems: 'center', marginBottom: theme.spacing.md },
   footer: {
     textAlign: 'center',
@@ -327,9 +410,9 @@ const styles = StyleSheet.create({
   },
   copyright: {
     textAlign: 'center',
-    color: '#8A93A6',
+    color: '#64788A',
     marginTop: theme.spacing.md,
-    fontSize: 11,
+    fontFamily: 'Inter', fontSize: 12,
     letterSpacing: 0.5,
   },
 });

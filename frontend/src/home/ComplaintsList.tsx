@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, Text, View, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ComplaintCard } from './ComplaintCard';
@@ -5,8 +6,13 @@ import { isDraftReady, useComplaints } from './complaints';
 import { theme } from '../theme';
 
 const colors = theme.colors;
-export function ComplaintsList({ all = false }: { all?: boolean }) {
+export function ComplaintsList({ all = false, onEmptyChange }: { all?: boolean; onEmptyChange?: (empty: boolean) => void }) {
   const { items, loading, error, retry } = useComplaints();
+  // UI_V22_SWEEP: lets the Complaints screen hide its header "+" while the
+  // list is definitely empty (loaded, no error, no items). Optional; Home
+  // does not pass it.
+  const definitelyEmpty = !loading && !error && items.length === 0;
+  useEffect(() => { onEmptyChange?.(definitelyEmpty); }, [definitelyEmpty, onEmptyChange]);
   const router = useRouter();
   const scope = all ? 'complaints' : 'home';
   const active = items.find(item => !isDraftReady(item));
@@ -27,11 +33,11 @@ export function ComplaintsList({ all = false }: { all?: boolean }) {
 }
 const styles = StyleSheet.create({
   list: { gap: 12 },
-  compactEmpty: { backgroundColor: colors.surface, borderRadius: 14, padding: 14, gap: 6, borderWidth: 1, borderColor: colors.divider, minHeight: 64 },
-  compactLink: { color: colors.primary, fontWeight: '700', fontSize: 13 },
-  empty: { backgroundColor: colors.surface, borderRadius: 18, padding: 20, gap: 12, borderWidth: 1, borderColor: colors.divider },
-  title: { fontSize: 17, fontWeight: '700', color: colors.primary },
-  body: { fontSize: 14, lineHeight: 22, color: colors.onSurfaceSecondary },
+  compactEmpty: { backgroundColor: colors.surface, borderRadius: 14, padding: 14, gap: 6, borderWidth: 1, borderColor: colors.divider, minHeight: 54 },
+  compactLink: { color: colors.primary, fontFamily: 'InterBold', fontSize: 12 },
+  empty: { backgroundColor: colors.surface, borderRadius: 18, padding: 16, gap: 12, borderWidth: 1, borderColor: colors.divider },
+  title: { fontSize: 15, fontFamily: 'InterBold', color: colors.primary },
+  body: { fontFamily: 'Inter', fontSize: 13, lineHeight: 19, color: colors.onSurfaceSecondary },
   button: { minHeight: 44, padding: 12, alignItems: 'center', borderRadius: 10, backgroundColor: colors.primary },
-  buttonText: { color: colors.onBrandPrimary, fontWeight: '700' },
+  buttonText: { color: colors.onBrandPrimary, fontFamily: 'InterBold'},
 });

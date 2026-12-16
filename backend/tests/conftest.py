@@ -22,6 +22,20 @@ from pathlib import Path
 
 import pytest
 from dotenv import dotenv_values, load_dotenv
+
+
+def pytest_configure(config):
+    """B-16f: tests register users, reset login locks and clear usage counters.
+    They must never touch Preview or production data, so the suite refuses to
+    start unless DB_NAME (exported before pytest starts, e.g. by
+    tests/qa/run_isolated.sh) is an isolated QA database."""
+    db_name = os.environ.get("DB_NAME", "")
+    if not db_name.startswith("dhara_qa_"):
+        pytest.exit(
+            f"Refusing to run: DB_NAME={db_name or '(not set)'} is not an isolated QA "
+            "database. Export DB_NAME=dhara_qa_<name> or use tests/qa/run_isolated.sh.",
+            returncode=2,
+        )
 from pymongo import MongoClient
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -47,6 +61,33 @@ _RESOLVED = _configured_host()
 for _var in _HOST_VARS:
     if not (os.environ.get(_var) or "").strip():
         os.environ[_var] = _RESOLVED
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _ensure_notetaker_advocate_verified():
+    """Mark the shared QA advocate profile as verified before the suite runs.
+
+    BATCH N1 (2026-11) blocks AI drafting, note approval and export for
+    advocates whose Bar Council profile is not yet verified.
+    voicetest2026@example.com is the shared QA account used across the
+    notetaker test suites (test_notetaker_phase1.py, test_notetaker_tasks.py)
+    to exercise the real happy-path flow, so it must be a *verified*
+    advocate. The unverified-advocate-blocked path has its own dedicated
+    throwaway user in test_notetaker_phase1.py::TestUnverifiedAdvocateGating.
+    """
+    try:
+        client = MongoClient(os.environ["MONGO_URL"], serverSelectionTimeoutMS=3000)
+        db = client[os.environ.get("DB_NAME", "")]
+        user = db.users.find_one({"email": "voicetest2026@example.com"})
+        if user:
+            db.advocate_profiles.update_one(
+                {"user_id": user["id"]},
+                {"$set": {"verified": True}},
+            )
+        client.close()
+    except Exception:
+        pass
+    yield
 
 
 @pytest.fixture(scope="session", autouse=True)

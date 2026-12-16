@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "1030010972587",
-    "project_id": "msafelegalaid",
-    "storage_bucket": "msafelegalaid.firebasestorage.app"
+    "project_number": "574115828168",
+    "project_id": "dhara-apk-testing",
+    "storage_bucket": "dhara-apk-testing.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1030010972587:android:09fbdb4a36a458061a4aee",
+        "mobilesdk_app_id": "1:574115828168:android:4df84670c40c609d8d70fd",
         "android_client_info": {
-          "package_name": "com.msafesolutions.legalaid"
+          "package_name": "com.msafesolutions.dhara"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDSEehZRnKiljlaudTPHsx380d6at-45dw"
+          "current_key": "AIzaSyABENH_Q9t9N9vsm2J90q30x0fvxQM1A6I"
         }
       ],
       "services": {

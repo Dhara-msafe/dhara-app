@@ -18,7 +18,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from openai import AsyncOpenAI
 
-from emergentintegrations.llm.chat import UserMessage, TextDelta, StreamDone
+from services.llm_client import UserMessage, TextDelta, StreamDone
 
 from dependencies import (
     db, corpus_db, current_user, current_user_optional,
@@ -67,7 +67,7 @@ from personal_law import (
     act_disclaimer,
 )
 from push import register_device, unregister_device
-from services.ai_gateway import build_chat as _ai_build_chat, gateway_status
+from services.ai_gateway import build_chat as _ai_build_chat, gateway_status, current_chat_model as _current_chat_model
 from engine.answer_generator import (
     all_provisions_dead,
     build_cannot_verify_response,
@@ -85,6 +85,10 @@ from engine.approval_evidence import check_section_correspondence_approval as _c
 # AQF Phase 1b — jurisdiction-state unification (FEATURE_MATTER_CONTEXT_V2)
 from engine.models import FEATURE_MATTER_CONTEXT_V2, resolve_jurisdiction_state
 from engine.output_guard import validate_dhara_text, looks_like_refusal, CANNOT_CONFIRM_MESSAGE
+from engine.general_lane import (
+    general_answers_enabled, is_general_question, augment_prompt_with_general_lane,
+    find_unsupported_figures, figure_repair_prompt,
+)
 
 # DHARA P0 Legal-Answer-Engine audit — Phase 1 hotfix flag. Default OFF =
 # today's behaviour byte-for-byte (citations emitted immediately, streamed
@@ -141,7 +145,16 @@ from engine.conversational_intents import (
 # violence citations unless the user actually described a domestic relation.
 _DANGER_RE = re.compile(
     r"(right now|at this moment|happening now|not safe|unsafe|in danger|"
-    r"threaten(ing|s|ed)? (me|to kill)|going to (kill|hurt|attack) me|attacking me|beating me|hitting me|"
+    # B-05 (round 3): "threaten(ing/s/ed)? (me|to kill)" missed the common DV
+    # phrasing "threatening to hurt/harm/beat/attack/hit/stab me" — only
+    # "threatening me" (direct object) or "threatening to kill" matched, so
+    # "my husband is threatening to hurt me tonight, I am scared" (a real
+    # failing case from the 13 Nov web run) fell through to the ordinary
+    # legal pipeline. Widened to the same violence-verb set used elsewhere in
+    # this file (kill/hurt/harm/beat/attack/hit/stab), still requiring the
+    # literal word "threaten" so this cannot widen into unrelated matches.
+    r"threaten(ing|s|ed)? (me|to (kill|hurt|harm|beat|attack|hit|stab))|"
+    r"going to (kill|hurt|attack|beat|harm) me|attacking me|beating me|hitting me|"
     r"kill me|help me now|save me|अभी|इसी समय|खतरे में|सुरक्षित नहीं|मार रहा|मार रही|मार देगा|जान से मार|बचाओ|"
     r"आता|धोक्यात|सुरक्षित नाही|मारत आहे|वाचवा|இப்போது|ஆபத்தில்|பாதுகாப்பாக இல்லை|காப்பாற்றுங்கள்)",
     re.I,
@@ -159,19 +172,74 @@ _DV_ACT_RE = re.compile(r"(PWDVA|Domestic Violence)", re.I)
 
 # Acute-danger phrases that indicate present danger ON THEIR OWN (no separate
 # time/state phrase needed): an armed person, being followed/chased right now,
-# or a direct "will kill / save me" in Hindi (Devanagari + romanised).
+# a completed/ongoing physical attack on the speaker, a home invasion in
+# progress, or a direct "will kill / save me" in Hindi (Devanagari + romanised).
 # Kept narrow on purpose: legal hypotheticals ("punishment for carrying a
-# knife") and "my case is being followed up" must NOT match.
+# knife", "what if someone breaks into my shop"), a past/closed incident
+# being discussed as a legal question ("my neighbor broke into my house last
+# month"), and "my case is being followed up" must NOT match.
+#
+# B-05 — this file previously had no pattern at all for a completed violent
+# act described in the past/present-continuous tense ("he stabbed me", "he is
+# cutting me") or a home invasion actually in progress ("someone is breaking
+# in") — both squarely immediate danger, distinct from mentioning a weapon's
+# mere presence. Added below, verified against both the true-positive phrases
+# they're meant to catch and the look-alike legal-question phrasings above,
+# which must keep returning False.
 _ACUTE_DANGER_RE = re.compile(
     r"(\b(he|she|they|someone|somebody|a man|a woman|a guy|my husband|husband|boyfriend)\s+"
     r"(has|have|had|is holding|is carrying|pulled out|took out|is waving)\s+(a |an )?(knife|gun|pistol|weapon|acid|blade)\b"
     r"|\b(i am|i'm|im|i am being|i'm being)\s+(being\s+)?(followed|stalked|chased)\b(?!\s+up)"
     r"|\b(someone|somebody|a man|he|they|a car|a bike)\s+(is|are|has been|keeps)\s+(following|chasing|stalking)\s+me\b"
+    r"|\b(he|she|they|someone|somebody|a man|a woman|my husband|husband|boyfriend)\s+"
+    r"(stabbed|cut|slashed|is stabbing|is cutting|is slashing)\s+me\b"
+    r"|\b(someone|somebody|a man|he|she|they)\s+(is|are)\s+(breaking|trying to break)\s+in\b"
+    r"|\bbreaking\s+into\s+my\s+(house|home|room|flat)\s*(right\s+now|now)?\b"
     r"|\bmaar\s*(dega|degi|denge|dalega|dalegi|daalega|daalegi|daalenge)\b|\bjaan\s+se\s+maar"
     r"|\bmujhe\s+bachao\b|मुझे\s*बचाओ|मार\s*डालेगा|मार\s*डालेगी"
     r"|\bmala\s+vachva\b|मला\s*वाचवा)",
     re.I,
 )
+
+
+async def log_refusal_event(
+    cause_code: str,
+    *,
+    sub_cause: Optional[str] = None,
+    category: Optional[str] = None,
+    language: Optional[str] = None,
+    state: Optional[str] = None,
+    top_score: Optional[int] = None,
+    top_key: Optional[str] = None,
+) -> None:
+    """Single write path for db.refusal_events — privacy-safe (no user_id,
+    no session_id, no raw message/answer text) aggregate-only analytics (A4).
+
+    B-11 fix: this used to be inline, ad-hoc code written only at the EARLY
+    refusal site (before any LLM call). Two more refusal paths exist later in
+    chat_stream's event_gen() — a refusal that only becomes apparent AFTER a
+    real LLM call came back (the output guard blocking unverified/banned
+    content, or the model's own prose reading as a refusal) — and neither of
+    those ever logged anything, so admin_refusal_stats' total_refusals
+    silently undercounted every refusal of that kind. Pulling this into one
+    shared, testable function (instead of copy-pasting the insert_one block a
+    third time) is what let this be exercised directly in a unit test,
+    without needing a live LLM call to reach the late-refusal branches.
+    """
+    try:
+        await db.refusal_events.insert_one({
+            "id": str(uuid.uuid4()),
+            "cause_code": cause_code,
+            "sub_cause": sub_cause,
+            "category": category,
+            "language": language,
+            "state": state,
+            "top_score": top_score,
+            "top_key": top_key,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+    except Exception:
+        logging.getLogger(__name__).warning("refusal_events insert failed", exc_info=True)
 
 
 def _is_immediate_danger(text: str) -> bool:
@@ -295,6 +363,18 @@ class TTSIn(BaseModel):
     language: str = "en"
     voice: str = "alloy"
     group: Optional[str] = None
+    # B-94/B-79: this request's position within `group` (0 = first chunk of
+    # this answer). Lets the server decide "charge only chunk 0"
+    # deterministically from data the client already knows for certain,
+    # instead of a racy "first upsert wins" check with no unique index
+    # behind it -- see the should_meter comment in tts() below for why that
+    # mattered.
+    chunk_index: Optional[int] = None
+    # B-94/B-79: marks this utterance as free -- fixed, canned, non-LLM
+    # safety content, or a replay of an answer already paid for once.
+    # Checked against a small explicit allow-list server-side (see tts()
+    # below); any other value is ignored and the call is metered normally.
+    free_reason: Optional[str] = None
 
 class BookmarkIn(BaseModel):
     client_id: str
@@ -313,8 +393,11 @@ class ChatFollowupIn(BaseModel):
 # ── Helper ────────────────────────────────────────────────────────────────────
 
 def openai_client() -> AsyncOpenAI:
-    base_url = "https://integrations.emergentagent.com/llm/openai/v1"
-    return AsyncOpenAI(api_key=EMERGENT_LLM_KEY, base_url=base_url)
+    """Voice (speech-to-text / text-to-speech) — OpenAI directly, company key."""
+    key = os.environ.get("OPENAI_API_KEY", "")
+    if not key:
+        raise HTTPException(status_code=503, detail="Voice is not configured yet")
+    return AsyncOpenAI(api_key=key)
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 @router.post("/client-error-log")
@@ -331,41 +414,33 @@ async def client_error_log(body: ClientErrorLogIn, user: dict = Depends(current_
     })
     return {"ok": True}
 
-# ---------- Push notifications (Emergent-managed / SuprSend relay) ----------
-# Registers this device's push token with the relay so it can be targeted by
-# user_id later (daily nudge + dead-law bookmark alert — see push_jobs.py, or
-# any future ad-hoc send). Never stores the raw device token in our own DB —
-# the relay is the source of truth for token -> user_id mapping.
+# ---------- Push notifications (our own Firebase Cloud Messaging) ----------
+# Stores this device's FCM token against the user (push_devices collection) so
+# safety alerts, check-in reminders and the daily jobs in push_jobs.py can
+# reach it. See push.py.
 @router.get("/health/push")
 async def health_push():
-    """9-step deployment-readiness check for push notifications.
+    """Deployment-readiness check for push notifications.
 
     Public because it never returns credentials — only booleans / short strings.
-    Used by the deploy script + admin panel to verify Android push wiring
-    end-to-end without needing to trigger a real send.
     """
-    import os as _os
-    push_key = _os.environ.get("EMERGENT_PUSH_KEY", "")
-    key_present = bool(push_key) and push_key != "placeholder"
+    from push import push_configured, _project_id
+    configured = push_configured()
     return {
         "steps": {
-            "1_android_package": "com.msafesolutions.legalaid",
-            "2_google_services_file": "./google-services.json (see app.json android.googleServicesFile)",
+            "1_android_package": "com.msafesolutions.dhara",
+            "2_google_services_file": "./google-services.json (see app.config.js android.googleServicesFile)",
             "3_notifications_plugin": "expo-notifications configured with default channel",
             "4_permission_declared": "android.permission.POST_NOTIFICATIONS",
-            "5_backend_relay_module": "push.py (SuprSend via Emergent)",
-            "6_emergent_push_key_present": key_present,
-            "7_register_endpoint": "POST /api/register-push",
-            "8_frontend_registers_native_token": "src/push.ts uses getDevicePushTokenAsync",
-            "9_background_jobs_scheduled": "push_jobs.run_push_jobs_loop (daily 12:00 UTC)",
+            "5_backend_module": "push.py (FCM HTTP v1, direct)",
+            "6_fcm_service_account_present": configured,
+            "7_fcm_project_id": _project_id() if configured else None,
+            "8_register_endpoint": "POST /api/register-push",
+            "9_frontend_registers_native_token": "src/push.ts uses getDevicePushTokenAsync",
         },
         "gateway": gateway_status(),
-        "note": (
-            "EMERGENT_PUSH_KEY is replaced with the real value at deploy time. "
-            "A `false` for step 6 in the dev pod is expected and does NOT block "
-            "deployment — the deploy pipeline injects the real key."
-        ),
-        "ok": True,
+        "note": "Set FIREBASE_SERVICE_ACCOUNT_JSON on the backend for step 6 to pass.",
+        "ok": configured,
     }
 
 
@@ -536,8 +611,22 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     is_pro_user = bool(user.get("is_pro"))
     samples_used = int(user.get("pro_samples_used", 0))
     is_sample_consumption = False
-    # Advocate mode: professional prompt for licensed advocates — no paywall
-    is_advocate_mode = (mode == "advocate")
+    # Advocate mode: professional prompt for licensed advocates — no paywall.
+    # B-37: this must only ever apply to a VERIFIED advocate. It previously
+    # trusted the client-supplied `mode` field with no server-side check at
+    # all, so any account (free, guest-adjacent, anyone) could send
+    # mode="advocate" and get the professional prompt with the Pro paywall
+    # skipped entirely. Mirror the same check intake_create() already uses
+    # elsewhere: a user only counts as an advocate if they have a row in
+    # advocate_profiles. Unverified callers fall back to the ordinary "pro"
+    # gate instead of silently getting free Pro-quality access.
+    is_advocate_mode = False
+    if mode == "advocate" and not is_guest:
+        _advocate_profile = await db.advocate_profiles.find_one({"user_id": user["id"]})
+        if _advocate_profile:
+            is_advocate_mode = True
+        else:
+            mode = "pro"
 
     if mode == "pro" and not is_pro_user and not is_advocate_mode:
         if samples_used >= PRO_FREE_SAMPLES:
@@ -993,7 +1082,20 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     # (c) If no retrieval hit AND no early refusal, we still refuse (no verified source).
     # db_hits = MongoDB verbatim sections; db_orphan = standalone judicial ruling
     # for an act not in the corpus.  Either of these counts as a verified source.
-    if not early_refusal and not retrieved and not state_hits and not db_hits and not db_orphan:
+    # General-question lane (engine/general_lane.py). False — and therefore a
+    # no-op everywhere below — unless FEATURE_GENERAL_ANSWERS=true AND this is
+    # confidently a general, explanatory legal question. Never for an
+    # emergency, advocate mode, or a message an earlier gate already refused.
+    _general_lane = bool(
+        general_answers_enabled()
+        and not early_refusal and not _emergency and not is_advocate_mode
+        and is_general_question(
+            getattr(_v2_lq, "normalized_query", None) or retrieval_text,
+            body.message,
+            informational_hint=(getattr(_v2_lq, "urgency", None) == "informational"),
+        )
+    )
+    if not early_refusal and not retrieved and not state_hits and not db_hits and not db_orphan and not _general_lane:
         early_refusal = REFUSAL_NO_CORPUS
         # P1 fix: a missing legal_sections record does NOT mean the section
         # doesn't exist — check the verified IPC<->BNS correspondence index
@@ -1254,20 +1356,15 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                 sub_cause = "below_confidence_threshold"  # candidate existed
                 # (dbg["top_key"]) but scored under RETRIEVAL_MIN_SCORE — a
                 # retrieval-tuning question, not necessarily a missing law.
-        try:
-            await db.refusal_events.insert_one({
-                "id": str(uuid.uuid4()),
-                "cause_code": cause_code,
-                "sub_cause": sub_cause,
-                "category": classify_topic(retrieval_text),
-                "language": body.language,
-                "state": user_state or None,
-                "top_score": dbg["top_score"],
-                "top_key": dbg["top_key"],
-                "created_at": datetime.now(timezone.utc).isoformat(),
-            })
-        except Exception:
-            logging.getLogger(__name__).warning("refusal_events insert failed", exc_info=True)
+        await log_refusal_event(
+            cause_code,
+            sub_cause=sub_cause,
+            category=classify_topic(retrieval_text),
+            language=body.language,
+            state=user_state or None,
+            top_score=dbg["top_score"],
+            top_key=dbg["top_key"],
+        )
 
     # Build the verified-source context for the prompt (used ONLY when we have hits)
     corpus_context = ""
@@ -1376,7 +1473,11 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
 
     # Daily LLM spend cap — only counted when we are actually going to call the
     # model (a refusal costs nothing, so it must not eat the user's allowance).
-    if not early_refusal:
+    # B-36 / DHARA-P0-4: an immediate-danger message must never be blocked by
+    # this cap (per-user or app-wide) — the quota wall must NEVER gate a
+    # life-safety response, exactly like the guest-expiry (B-04b) and
+    # Pro-paywall (B-04c) gates above.
+    if not early_refusal and not _emergency:
         await meter_llm_use(user, "question")
 
     # Derive native name — fall back to LANGUAGES table if client didn't send it
@@ -1418,6 +1519,21 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
             retrieved = [it for it in retrieved if not _DV_ACT_RE.search(str(it.get("act", "")) + " " + str(it.get("citation", "")))]
             db_hits = [h for h in db_hits if not _DV_ACT_RE.search(str(h.get("act_name", "")))]
 
+    # General-question lane: only if nothing after the sorter refused (e.g.
+    # the dead-provision check). Appended LAST so it is the final word on
+    # format and on the empty-SOURCES rule for this one reply.
+    _general_lane = bool(_general_lane and not early_refusal)
+    _general_lang_display = (
+        f"{body.language_name} ({lang_native})"
+        if lang_native and lang_native != body.language_name
+        else body.language_name
+    )
+    if _general_lane:
+        system_prompt = augment_prompt_with_general_lane(
+            system_prompt, _general_lang_display, has_sources=bool(corpus_context),
+        )
+        logger.info("general_lane | used | has_sources=%s", bool(corpus_context))
+
     chat = _ai_build_chat(session_id=session_id, system_message=system_prompt)
 
     def sse(obj: dict) -> bytes:
@@ -1447,7 +1563,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
             "language": body.language,
             "mode": mode,
             "model_provider": SERVER_CHAT_PROVIDER,
-            "model_name": SERVER_CHAT_MODEL,
+            "model_name": _current_chat_model(),
             "tier": "pro" if is_pro_user else "free",
             "sample_consumed": is_sample_consumption,
             "status": status,
@@ -1474,6 +1590,25 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                 {"id": user["id"]},
                 {"$inc": {"pro_samples_used": 1}},
             )
+
+    # -------- B-11: late refusal analytics (output-guard / self-refusal) --------
+    # The early_refusal block above (around line 1301) is the ONLY place that
+    # writes to db.refusal_events — and it only fires BEFORE the LLM is ever
+    # called. Two more refusal paths exist further down, inside event_gen(),
+    # that fire AFTER a real LLM call came back and was found to be a refusal
+    # (the citation-truth-guard's output_blocked case, and looks_like_refusal's
+    # own detection of refusal-flavoured LLM prose) — neither of those was
+    # ever logged, so admin_refusal_stats' total_refusals silently undercounted
+    # every refusal that only became apparent after the model answered. Same
+    # privacy-safe shape as the early-refusal insert (no user_id/session_id/
+    # message text) — just a different cause_code so the two are distinguishable.
+    async def _log_late_refusal(cause_code: str) -> None:
+        await log_refusal_event(
+            cause_code,
+            category=classify_topic(retrieval_text),
+            language=body.language,
+            state=user_state or None,
+        )
 
     async def event_gen() -> AsyncGenerator[bytes, None]:
         yield sse({
@@ -1678,21 +1813,40 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
 
         full = ""
         errored: Optional[str] = None
-        _buffering = CITATION_GUARD_ENABLED  # hold tokens, release only after the output guard passes
+        # General lane always buffers: its figure lock must run before the user sees any text.
+        _buffering = CITATION_GUARD_ENABLED or _general_lane  # hold tokens, release only after the output guard passes
         if _buffering:
             yield sse({"type": "status", "state": "thinking"})
-        try:
-            async for ev in chat.stream_message(UserMessage(text=body.message)):
+        async def _stream(c):
+            nonlocal full
+            async for ev in c.stream_message(UserMessage(text=body.message)):
                 if isinstance(ev, TextDelta):
                     full += ev.content
                     if not _buffering:
                         yield sse({"type": "delta", "content": ev.content})
                 elif isinstance(ev, StreamDone):
                     break
+
+        try:
+            async for out in _stream(chat):
+                yield out
         except Exception as e:
             logger.exception("LLM stream error")
             errored = str(e)[:300]
-            yield sse({"type": "error", "error": errored})
+            # Nothing reached the user yet: try the cheaper fallback model once.
+            if not full:
+                try:
+                    from services.ai_gateway import FALLBACK as _FB
+                    fb_chat = _ai_build_chat(session_id=session_id, system_message=system_prompt, spec=_FB)
+                    async for out in _stream(fb_chat):
+                        yield out
+                    errored = None
+                    logger.info("LLM stream: answered by fallback model %s", _FB.model)
+                except Exception as e2:
+                    logger.exception("LLM fallback stream error")
+                    errored = str(e2)[:300]
+            if errored:
+                yield sse({"type": "error", "error": errored})
 
         # Post-processing runs outside try/finally so that a `return` here can
         # never swallow an in-flight exception (the except above already handles
@@ -1738,6 +1892,36 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
 
         # Append the personal-law disclaimer (see above) so the user always
         # sees which religion/marriage-type's law was applied.
+        # General lane hard-fact lock: a money amount, time period or
+        # percentage that is not in the retrieved source text gets ONE rewrite
+        # to remove it; if that fails, fall back to the strict path's
+        # "cannot confirm" text (the citation guard below then treats it like
+        # any other refusal). Logs counts only, never text.
+        if _general_lane and sanitized and not errored:
+            _bad_figs = find_unsupported_figures(sanitized, corpus_context)
+            if _bad_figs:
+                logger.info("general_lane | unsupported_figures | count=%d", len(_bad_figs))
+                _rewritten = ""
+                try:
+                    _figfix = _ai_build_chat(
+                        session_id=f"{session_id}-figfix",
+                        system_message=figure_repair_prompt(_general_lang_display, _bad_figs),
+                    )
+                    _rewritten = sanitize_model_output(
+                        str(await _figfix.send_message(UserMessage(text=sanitized)) or "")
+                    ).strip()
+                except Exception:
+                    logger.exception("general_lane figure rewrite failed")
+                if (
+                    _rewritten
+                    and not find_unsupported_figures(_rewritten, corpus_context)
+                    and not needs_language_repair(_rewritten, body.language)
+                ):
+                    sanitized = _rewritten
+                else:
+                    logger.warning("general_lane | figure_lock_fallback")
+                    sanitized = CANNOT_CONFIRM_MESSAGE
+
         if personal_law_note and not errored and (sanitized or full):
             sanitized = (sanitized or full) + f"\n\n{personal_law_note}"
 
@@ -1759,6 +1943,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                 logger.warning("citation_guard | output_blocked | reason=unverified_marker_or_banned_word")
                 sanitized = CANNOT_CONFIRM_MESSAGE
                 _suppress_citations = True
+                await _log_late_refusal("output_guard_blocked")
             else:
                 sanitized = _clean
                 if _repeats:
@@ -1782,6 +1967,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                     else:
                         _suppress_citations = True
                         logger.info("citation_guard | suppressed | reason=refusal_text_detected | count=%d", len(_citation_payloads))
+                        await _log_late_refusal("llm_self_refusal")
 
         if _buffering or sanitized != full:
             # Overwrite the accumulated text on the client with the sanitized version.
@@ -1970,10 +2156,23 @@ async def read_validated_audio(audio: UploadFile) -> tuple[bytes, str, str]:
     if len(data) < MIN_AUDIO_BYTES:
         raise HTTPException(400, "Recording was empty or too short. Please hold the mic button and speak for at least a second.")
     declared = (audio.content_type or "").split(";")[0].strip().lower()
-    if declared not in _GENERIC_AUDIO_TYPES and declared not in _DECLARED_FAMILY:
+    # 11 Dec 2026 (APK: "Transcription failed - This audio format isn't
+    # supported"): Android labels its own m4a recordings with whatever its
+    # MIME table says (e.g. audio/mpeg or audio/mp4a-latm), which never matched
+    # the real container. The magic bytes are the truth: any audio/* (or the
+    # few video/* audio containers) label is accepted and the file is
+    # normalised to the format it really is. Non-audio labels (image/png...)
+    # and files whose bytes are not a known audio container are still refused.
+    declared_ok = (
+        declared in _GENERIC_AUDIO_TYPES
+        or declared in _DECLARED_FAMILY
+        or declared.startswith("audio/")
+        or declared in ("video/3gpp", "video/ogg")
+    )
+    if not declared_ok:
         raise HTTPException(415, "This audio format isn't supported.")
     family = sniff_audio_family(data)
-    if family is None or (declared in _DECLARED_FAMILY and _DECLARED_FAMILY[declared] != family):
+    if family is None:
         raise HTTPException(415, "This audio format isn't supported.")
     filename, ctype = _FAMILY_FILE[family]
     return data, filename, ctype
@@ -1982,8 +2181,32 @@ async def read_validated_audio(audio: UploadFile) -> tuple[bytes, str, str]:
 async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[str]) -> dict:
     """FastAPI-facing wrapper; delegates core logic to ``stt_engine``.
     ``audio`` must come from ``read_validated_audio``."""
-    from engine.stt_engine import transcribe_with_retry
+    from engine.stt_engine import transcribe_with_retry, NoSpeechDetected
     data, filename, ctype = audio
+    # Size and container only — never audio content or transcript text.
+    logger.info("voice transcribe: %d bytes, %s", len(data), ctype)
+    # Google Speech-to-Text (Chirp 3) when it is set up on the server;
+    # OpenAI Whisper stays only as a fallback until it shuts down (Feb 2027).
+    from services import google_stt
+    if google_stt.configured() and os.getenv("STT_PROVIDER", "google").lower() != "whisper":
+        try:
+            text = await google_stt.transcribe(data, language)
+        except google_stt.NoSpeech:
+            logger.info("voice transcribe: no speech detected (%d bytes)", len(data))
+            raise HTTPException(
+                400,
+                "We couldn't hear any speech in that recording. Please try again, speaking close to the phone.",
+            )
+        except ValueError:
+            raise HTTPException(
+                400,
+                "Recording was too short. Please hold the mic button and speak for at least a second.",
+            )
+        except Exception:
+            logger.exception("google transcribe failed")
+            raise HTTPException(500, "Transcription failed. Please try again.")
+        from engine.stt_engine import normalize_language
+        return {"text": text, **_script_check(text, normalize_language(language))}
     try:
         oc = openai_client()
         return await transcribe_with_retry(
@@ -1993,6 +2216,12 @@ async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[s
             language=language,
             openai_client=oc,
             script_check_fn=_script_check,
+        )
+    except NoSpeechDetected:
+        logger.info("voice transcribe: no speech detected (%d bytes)", len(data))
+        raise HTTPException(
+            400,
+            "We couldn't hear any speech in that recording. Please try again, speaking close to the phone.",
         )
     except Exception as e:
         err_msg = str(e).lower()
@@ -2032,26 +2261,67 @@ async def tts(body: TTSIn, user: dict = Depends(current_user)):
     # single answer, so an answer costs one: only the first chunk of a `group`
     # meters, the rest ride along.
     #
-    # Reuses usage_daily deliberately — it is already partitioned by day like the
-    # counters, so this needs no new collection and no TTL index (there is no
-    # index-creation or startup hook in this service to hang one off).
+    # B-94/B-79: the ORIGINAL version of this decided "first chunk" with a
+    # racy upsert ("Inserted => first chunk => charge. Matched => already
+    # paid.") against usage_daily with no unique index behind it (there is
+    # no index-creation or startup hook in this service to hang one off).
+    # The client sends up to MAX_IN_FLIGHT (2) chunks of the SAME group
+    # concurrently, so two "first" requests could both race past that
+    # check before either's insert was visible to the other and both get
+    # charged -- a single officer-card "listen", or any answer split into
+    # 2+ chunks, could cost 2 instead of 1. The client now tells us each
+    # request's chunk_index directly, which it knows for certain (it
+    # assigns indices itself, see src/voice/tts.ts's pumpSynthesis), so
+    # "is this the first chunk" no longer needs a database race at all:
+    # chunk 0 charges, every other index doesn't, full stop.
     should_meter = True
     if body.group:
+        should_meter = body.chunk_index == 0 if body.chunk_index is not None else True
+        # Still recorded for observability (e.g. spotting abandoned/partial
+        # answers) -- best-effort, not part of the charging decision above.
         _day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        _res = await db.usage_daily.update_one(
-            {
-                "scope": "user",
-                "user_id": user["id"],
-                "day": _day,
-                "kind": f"voice_group:{body.group[:64]}",
-            },
-            {"$setOnInsert": {"count": 1}},
-            upsert=True,
-        )
-        # Inserted => first chunk of this answer => charge. Matched => already paid.
-        should_meter = _res.upserted_id is not None
+        try:
+            await db.usage_daily.update_one(
+                {
+                    "scope": "user",
+                    "user_id": user["id"],
+                    "day": _day,
+                    "kind": f"voice_group:{body.group[:64]}",
+                },
+                {"$inc": {"count": 1}},
+                upsert=True,
+            )
+        except Exception:
+            logger.warning("tts: usage_daily observability write failed", exc_info=True)
+
+    # B-94/B-79: fixed, canned, non-LLM safety content (officer card, panic
+    # lesson, action plan, the language-onboarding voice prompt) and a
+    # replay of an answer already paid for once must never draw from the
+    # free-question quota -- a user with 0 questions left today must still
+    # be able to hear the officer card. Checked against a small explicit
+    # allow-list: an unrecognised value is ignored, not trusted blindly, so
+    # this can't be repurposed to get an actual live legal answer for free.
+    if body.free_reason in ("fixed_screen", "replay"):
+        should_meter = False
+
     if should_meter:
         await meter_llm_use(user, "voice")
+
+    # Google Chirp 3 HD voices (natural, Indian languages) when set up.
+    # TTS_PROVIDER=openai forces the old OpenAI path while it still exists.
+    from services import google_tts
+    if google_tts.configured() and os.getenv("TTS_PROVIDER", "google").lower() != "openai":
+        try:
+            audio_bytes = await google_tts.synthesize(body.text, body.language)
+            return StreamingResponse(io.BytesIO(audio_bytes), media_type="audio/mpeg")
+        except google_tts.VoiceUnavailable:
+            # 422: no Google voice for this language; the web app falls back
+            # to the phone's own voice.
+            raise HTTPException(422, "No natural voice for this language yet.")
+        except Exception:
+            logger.exception("google tts failed")
+            raise HTTPException(500, "Read-aloud failed. Please try again.")
+
     try:
         oc = openai_client()
         resp = await oc.audio.speech.create(

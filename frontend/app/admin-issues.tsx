@@ -9,10 +9,11 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { OUTBOUND_PROFILE } from '@/src/outbound';
 
 /**
  * DHARA — tester reports & server errors (operator tool).
@@ -23,6 +24,25 @@ import { theme } from '@/src/theme';
  * key lives only in this page's memory for the current session.
  *
  * Reads only. The single write action is changing a report's status.
+ *
+ * B-59 / N-03 — "not linked anywhere inside the app" only ever meant no
+ * in-app button pointed here. The route still shipped working in every
+ * build, including production and Closed Testing handed to real external
+ * testers/users, so anyone who had, guessed, or found the URL in the bundle
+ * could reach a live admin-key form backed by the shared ADMIN_KEY — the
+ * exact same extra-surface problem already fixed for admin-upi-review.tsx
+ * under V-06/B-51. Rotating the key itself stays an owner/Emergent item, not
+ * a dev fix.
+ *
+ * Fix: gate the route on the same OUTBOUND_PROFILE build signal used there
+ * and for the QA-mode banner (B-06) — internal_qa only. Outside that
+ * profile the screen renders a plain "not available" state before the
+ * admin-key input ever mounts and before a single fetch is made, so a
+ * leaked/guessed key has nothing to submit it into on a shipped build. The
+ * backend's check_admin_key mechanism (constant-time compare, independent of
+ * this or any client gate) is untouched — this fix only shrinks where a
+ * *working copy of the screen* ships; the server was already correctly
+ * enforcing admin auth on its own regardless of this gate.
  */
 
 type Report = {
@@ -160,6 +180,17 @@ export default function AdminIssues() {
       setActingOn(null);
     }
   };
+
+  if (OUTBOUND_PROFILE !== 'internal_qa') {
+    return (
+      <SafeAreaView style={styles.safe} testID="admin-issues-unavailable">
+        <View style={styles.centerPad}>
+          <Text style={styles.heading}>Not available</Text>
+          <Text style={styles.sub}>This page isn&apos;t available in this build.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (Platform.OS !== 'web') {
     return (
@@ -432,45 +463,45 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.background },
   scroll: { padding: theme.spacing.xl, paddingTop: theme.spacing.xxl, flexGrow: 1 },
   centerPad: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.xl },
-  title: { fontFamily: theme.fonts.display, fontSize: 22, color: theme.colors.onSurface, fontWeight: '700', marginBottom: theme.spacing.lg },
-  heading: { fontSize: 18, fontWeight: '700', color: theme.colors.onSurface },
+  title: { fontFamily: theme.fonts.display, fontSize: 19, color: theme.colors.onSurface, fontWeight: '700', marginBottom: theme.spacing.lg },
+  heading: { fontSize: 16, fontFamily: 'InterBold', color: theme.colors.onSurface },
   sub: { color: theme.colors.onSurfaceSecondary, marginTop: 6 },
-  note: { color: theme.colors.onSurfaceTertiary, fontSize: 12, marginBottom: theme.spacing.md },
+  note: { color: theme.colors.onSurfaceTertiary, fontFamily: 'Inter', fontSize: 12, marginBottom: theme.spacing.md },
   card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, padding: theme.spacing.xl },
-  label: { color: theme.colors.onSurfaceSecondary, marginBottom: theme.spacing.sm, fontWeight: '600' },
+  label: { color: theme.colors.onSurfaceSecondary, marginBottom: theme.spacing.sm, fontFamily: 'InterSemiBold'},
   input: {
     borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md,
-    padding: theme.spacing.md, fontSize: 16, color: theme.colors.onSurface,
+    padding: theme.spacing.md, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface,
     backgroundColor: theme.colors.surfaceSecondary, minHeight: 48,
   },
-  error: { color: theme.colors.error, marginTop: theme.spacing.md, fontSize: 13 },
+  error: { color: theme.colors.error, marginTop: theme.spacing.md, fontFamily: 'Inter', fontSize: 12 },
   btn: {
     backgroundColor: theme.colors.brand, padding: theme.spacing.lg, borderRadius: theme.radius.md,
     alignItems: 'center', marginTop: theme.spacing.lg, minHeight: 48,
   },
-  btnText: { color: theme.colors.onBrandPrimary, fontWeight: '700', fontSize: 15 },
+  btnText: { color: theme.colors.onBrandPrimary, fontFamily: 'InterBold', fontSize: 13 },
   tabs: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.md },
   tab: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: theme.radius.md, backgroundColor: theme.colors.surfaceSecondary, minHeight: 44, justifyContent: 'center' },
   tabActive: { backgroundColor: theme.colors.brand },
-  tabText: { color: theme.colors.onSurfaceSecondary, fontWeight: '700', fontSize: 13 },
+  tabText: { color: theme.colors.onSurfaceSecondary, fontFamily: 'InterBold', fontSize: 12 },
   tabTextActive: { color: theme.colors.onBrandPrimary },
   refreshBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: theme.spacing.sm, minHeight: 44 },
-  refreshText: { color: theme.colors.brand, fontWeight: '600' },
+  refreshText: { color: theme.colors.brand, fontFamily: 'InterSemiBold'},
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, marginBottom: theme.spacing.md },
   chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: theme.radius.sm, backgroundColor: theme.colors.surfaceSecondary, minHeight: 36, justifyContent: 'center' },
   chipActive: { backgroundColor: theme.colors.brand },
-  chipText: { fontSize: 12, fontWeight: '600', color: theme.colors.onSurfaceSecondary },
+  chipText: { fontSize: 12, fontFamily: 'InterSemiBold', color: theme.colors.onSurfaceSecondary },
   chipTextActive: { color: theme.colors.onBrandPrimary },
   row: {
     flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.md,
     backgroundColor: theme.colors.surface, borderRadius: theme.radius.md,
     padding: theme.spacing.lg, marginBottom: theme.spacing.md,
   },
-  rowTitle: { fontWeight: '700', color: theme.colors.onSurface, fontSize: 14 },
-  rowMeta: { color: theme.colors.brand, fontSize: 12, marginTop: 2, fontWeight: '600' },
-  rowBody: { color: theme.colors.onSurfaceSecondary, fontSize: 13, marginTop: 4 },
-  rowDate: { color: theme.colors.onSurfaceTertiary, fontSize: 11, marginTop: 4 },
-  trace: { color: theme.colors.onSurfaceTertiary, fontSize: 11, marginTop: 6, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined },
+  rowTitle: { fontFamily: 'InterBold', color: theme.colors.onSurface, fontSize: 13 },
+  rowMeta: { color: theme.colors.brand, fontSize: 12, marginTop: 2, fontFamily: 'InterSemiBold'},
+  rowBody: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, marginTop: 4 },
+  rowDate: { color: theme.colors.onSurfaceTertiary, fontFamily: 'Inter', fontSize: 12, marginTop: 4 },
+  trace: { color: theme.colors.onSurfaceTertiary, fontSize: 12, marginTop: 6, fontFamily: Platform.OS === 'web' ? 'monospace' : undefined },
   statusBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
     backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.sm,
@@ -489,8 +520,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10, paddingHorizontal: 12, minHeight: 40,
     borderBottomWidth: 1, borderBottomColor: theme.colors.border,
   },
-  statusMenuText: { fontSize: 13, fontWeight: '600', color: theme.colors.onSurface },
+  statusMenuText: { fontSize: 12, fontFamily: 'InterSemiBold', color: theme.colors.onSurface },
   statusProgress: { backgroundColor: theme.colors.surfaceSecondary, borderWidth: 1, borderColor: theme.colors.brand },
   statusResolved: { backgroundColor: theme.colors.successSoft },
-  statusText: { fontSize: 12, fontWeight: '700', color: theme.colors.onSurface },
+  statusText: { fontSize: 12, fontFamily: 'InterBold', color: theme.colors.onSurface },
 });

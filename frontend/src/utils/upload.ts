@@ -1,18 +1,28 @@
 /**
  * Cross-platform multipart upload helper.
  *
- * On native (iOS/Android) the global fetch is expo/fetch.  Calling
- * response.blob() on a file:// URI via expo/fetch returns a native-backed
- * Blob that is NOT safe to pass to FormData.append() — it triggers
- * "Unsupported FormDataPart implementation" on real devices.
- *
- * Fix: read the file as an ArrayBuffer first, then construct an explicit
- * in-memory Blob.  That Blob is always compatible with native FormData.
- *
- * NEVER use form.append(field, { uri, name, type }) directly on native —
- * that shape also triggers the same error.
+ * Web: read the picked file into a Blob and append it.
+ * Native (iOS/Android): append an expo-file-system `File` (see nativeFilePart).
  */
 import { Platform } from 'react-native';
+import { File as FsFile } from 'expo-file-system';
+
+/**
+ * A FormData part for a local file on Android / iOS.
+ *
+ * Since Expo SDK 52+ the global fetch on native is expo/fetch. Its multipart
+ * encoder accepts only a Blob or an object with `bytes()`:
+ *  - `new Blob([arrayBuffer])` fails: React Native's Blob says "Creating blobs
+ *    from 'ArrayBuffer' and 'ArrayBufferView' are not supported" (APK test,
+ *    9 Dec 2026: profile photo upload failed with exactly this).
+ *  - a `{ uri, name, type }` descriptor fails with "Unsupported FormDataPart
+ *    implementation".
+ * An expo-file-system `File` has `bytes()`, `name` and `type`, so expo/fetch
+ * reads it straight from disk.
+ */
+export function nativeFilePart(uri: string): FsFile {
+  return new FsFile(uri);
+}
 
 export async function uploadForm(
   url: string,
@@ -28,14 +38,7 @@ export async function uploadForm(
     const blob = await (await fetch(file.uri)).blob();
     form.append(fieldName, blob, file.name);
   } else {
-    // Native: expo/fetch handles file:// URIs but .blob() returns a
-    // native-backed Blob that FormData cannot serialise.
-    // Use .arrayBuffer() then wrap in an explicit in-memory Blob instead.
-    const { fetch: expoFetch } = await import('expo/fetch');
-    const ab = await (await expoFetch(file.uri)).arrayBuffer();
-    const blob = new Blob([ab], { type: file.type });
-    // @ts-ignore — RN FormData accepts (Blob, filename)
-    form.append(fieldName, blob, file.name);
+    form.append(fieldName, nativeFilePart(file.uri) as any, file.name);
   }
   // Never set Content-Type manually — fetch sets the multipart boundary itself.
   return fetch(url, { method, body: form, headers });

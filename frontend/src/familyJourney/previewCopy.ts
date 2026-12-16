@@ -28,7 +28,7 @@ export const MODE_META: Record<PreviewMode, { title: string; short: string; note
     note: 'Fixed, neutral wording only. It never says whether you are safe or at risk.',
   },
   helpRequest: {
-    title: 'Student-initiated help request',
+    title: 'Help request',
     short: 'Help request',
     note: 'Only ever sent when you choose to send it. Never automatic.',
   },
@@ -45,9 +45,16 @@ const SEND_NOTES: Record<PreviewMode, string> = {
   helpRequest: 'Only ever sent when you choose to send it. Never automatic.',
 };
 
-/** The note shown under each permission switch, correct for the current phase. */
+/** 16 Dec 2026: real alerts through DHARA (app notification, WhatsApp, email). */
+const LIVE_NOTES: Record<PreviewMode, string> = {
+  arrival: 'Told when you tap "I\'ve arrived".',
+  missedCheckin: 'Told only if you miss a check-in. You get a reminder 5 minutes before.',
+  helpRequest: 'Told only when you tap "Ask for help". Never automatic.',
+};
+
+/** The note shown under each permission switch. */
 export function modeNote(mode: PreviewMode): string {
-  return FJ_SEND_ENABLED ? SEND_NOTES[mode] : MODE_META[mode].note;
+  return LIVE_NOTES[mode];
 }
 
 /** The exact SMS text sent from the student's own number. First person,
@@ -73,26 +80,16 @@ export function buildPreview(
   j: Journey,
   ownerName: string,
 ): { heading: string; body: string } {
-  if (FJ_SEND_ENABLED) {
-    return { heading: MODE_META[mode].title, body: smsBody(mode, j) };
-  }
-  const who = ownerName?.trim() || 'Your contact';
+  // 16 Dec 2026: the same words as the app notification DHARA sends
+  // (backend journey_router._family_push_text). WhatsApp/email say the same.
+  const who = (ownerName?.trim() || 'Your contact').split(/\s+/)[0];
   switch (mode) {
     case 'arrival':
-      return {
-        heading: 'Arrived',
-        body: `${who} confirmed arrival at ${place(j)}.`,
-      };
+      return { heading: `✅ ${who} reached ${place(j)}`, body: `She arrived at ${j.arriveAt || 'the time you tap I\'ve arrived'}.` };
     case 'missedCheckin':
-      return {
-        heading: 'Check-in not received',
-        body: `Check-in not received from ${who} for the journey to ${place(j)}. This message does not say whether ${who} is safe or at risk.`,
-      };
+      return { heading: `⏰ ${who} missed a check-in`, body: `No check-in from ${who} by the check-in time on her trip to ${place(j)}.` };
     case 'helpRequest':
-      return {
-        heading: 'Help request',
-        body: `${who} asked for help during the journey to ${place(j)}.`,
-      };
+      return { heading: `🆘 ${who} asked for help`, body: `${who} needs you now. Trip to ${place(j)}. Please call her.` };
   }
 }
 

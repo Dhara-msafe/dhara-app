@@ -1,5 +1,13 @@
 """
-Transactional email via the Emergent-managed Resend integration.
+Transactional email sent directly through our own Resend account
+(https://resend.com, REST API). No Emergent dependency.
+
+Configuration (backend environment):
+  RESEND_API_KEY      API key from the Resend dashboard (never logged).
+  EMAIL_FROM_ADDRESS  sender address on a domain verified in Resend,
+                      e.g. alerts@askdhara.in.
+  EMAIL_FROM_NAME     display name, e.g. "DHARA".
+  EMAIL_REPLY_TO      optional reply-to address.
 
 Used for the password-reset OTP and the account-deletion OTP. Recipients
 always come from a server-side DB lookup and bodies always come from the
@@ -20,10 +28,9 @@ from fastapi import HTTPException
 load_dotenv()
 logger = logging.getLogger("dhara.mailer")
 
-# Emergent managed email proxy. CONSTANT — never read from os.environ so it
-# survives deployment.
-EMAIL_BASE_URL = "https://integrations.emergentagent.com"
-EMAIL_KEY = os.environ.get("EMERGENT_EMAIL_KEY", "")
+RESEND_API_URL = "https://api.resend.com/emails"
+EMAIL_KEY = (os.environ.get("RESEND_API_KEY") or "").strip()
+EMAIL_FROM_ADDRESS = (os.environ.get("EMAIL_FROM_ADDRESS") or "").strip()
 EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "")
 EMAIL_REPLY_TO = os.environ.get("EMAIL_REPLY_TO")
 
@@ -100,28 +107,194 @@ def _assert_safe_email(subject: str, html: str) -> None:
                 raise ValueError(f"Anchor text {m.group(1)!r} != real link host {real!r} (G3)")
 
 
+# ── Gmail API (Google Workspace), Dec 2026 ──────────────────────────────────
+# Callistus (12 Dec): send account mail from our own Google Workspace mailbox
+# through the Gmail API, using a Google Cloud service account with
+# domain-wide delegation (scope gmail.send only). No mailbox password.
+#   GMAIL_SERVICE_ACCOUNT_JSON  service-account key (JSON or base64 JSON)
+#   GMAIL_SENDER                mailbox it sends as, e.g. no-reply@msafesolutions.com
+#   EMAIL_FROM_NAME             display name, e.g. "DHARA"
+# When both Gmail and Resend are set, Gmail is used.
+GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+GMAIL_SENDER = (os.environ.get("GMAIL_SENDER") or "").strip()
+# Optional: the From address, when it is an alias ("Send mail as") of the
+# GMAIL_SENDER mailbox, e.g. sender contact@askdhara.in, from no-reply@askdhara.in.
+GMAIL_FROM = (os.environ.get("GMAIL_FROM") or "").strip()
+_gmail_creds = None
+
+
+def _gmail_key_info() -> dict | None:
+    raw = (os.environ.get("GMAIL_SERVICE_ACCOUNT_JSON") or "").strip()
+    if not raw:
+        return None
+    try:
+        import base64
+        import json
+        if not raw.startswith("{"):
+            raw = base64.b64decode(raw).decode("utf-8")
+        info = json.loads(raw)
+    except Exception:
+        logger.error("GMAIL_SERVICE_ACCOUNT_JSON is not valid JSON or base64 JSON")
+        return None
+    if info.get("type") != "service_account" or not info.get("private_key"):
+        logger.error("GMAIL_SERVICE_ACCOUNT_JSON is not a service-account key")
+        return None
+    return info
+
+
+def gmail_configured() -> bool:
+    return bool(GMAIL_SENDER and _gmail_key_info())
+
+
+def resend_configured() -> bool:
+    return bool(EMAIL_KEY and EMAIL_FROM_ADDRESS and EMAIL_FROM_NAME)
+
+
+def email_provider() -> str | None:
+    if gmail_configured():
+        return "gmail"
+    if resend_configured():
+        return "resend"
+    return None
+
+
 def email_configured() -> bool:
-    return bool(EMAIL_KEY and EMAIL_FROM_NAME)
+    return email_provider() is not None
 
 
-async def send_email(*, to: str, subject: str, html: str) -> str | None:
-    """Internal helper. `html` always comes from a template in this module."""
+def _gmail_raw(*, to: str, subject: str, html: str) -> str:
+    """RFC 822 message, base64url, as the Gmail API wants it."""
+    import base64
+    from email.message import EmailMessage
+    from email.utils import formataddr
+    msg = EmailMessage()
+    name = (EMAIL_FROM_NAME or "DHARA").replace('"', "").replace("<", "").replace(">", "").strip()
+    msg["From"] = formataddr((name, GMAIL_FROM or GMAIL_SENDER))
+    msg["To"] = to
+    msg["Subject"] = subject
+    if EMAIL_REPLY_TO:
+        msg["Reply-To"] = EMAIL_REPLY_TO
+    msg.set_content("Please open this email in an app that shows HTML.")
+    msg.add_alternative(html, subtype="html")
+    return base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+
+
+async def _gmail_token() -> str:
+    global _gmail_creds
+    import asyncio
+    from google.oauth2 import service_account
+    from google.auth.transport.requests import Request
+    if _gmail_creds is None:
+        _gmail_creds = service_account.Credentials.from_service_account_info(
+            _gmail_key_info(), scopes=[GMAIL_SCOPE], subject=GMAIL_SENDER)
+    if not _gmail_creds.valid:
+        await asyncio.to_thread(_gmail_creds.refresh, Request())
+    return _gmail_creds.token
+
+
+async def _send_via_gmail(*, to: str, subject: str, html: str) -> str | None:
+    try:
+        token = await _gmail_token()
+        async with httpx.AsyncClient(timeout=30) as client:
+            resp = await client.post(
+                GMAIL_SEND_URL,
+                headers={"Authorization": f"Bearer {token}"},
+                json={"raw": _gmail_raw(to=to, subject=subject, html=html)},
+            )
+        resp.raise_for_status()
+        return resp.json().get("id")
+    except httpx.HTTPStatusError as e:
+        logger.error(f"Gmail send failed: {e.response.status_code} {e.response.text[:300]}")
+        raise HTTPException(502, "Could not send the email. Please try again.")
+    except Exception as e:
+        # e.g. "unauthorized_client": domain-wide delegation not set for gmail.send
+        logger.error(f"Gmail send error: {type(e).__name__}: {str(e)[:200]}")
+        raise HTTPException(502, "Could not send the email. Please try again.")
+
+
+async def send_email(*, to: str, subject: str, html: str, channel: str | None = None) -> str | None:
+    """Sends via _send_email_now and writes one masked row to email_log
+    (address masked, subject, sent/simulated/failed) for the admin
+    dashboard. Logging never stops or changes the send."""
+    from services.outbound_guard import should_send, RESET_EMAIL
+    outcome = "sent"
+    try:
+        if email_configured() and not should_send(channel or RESET_EMAIL):
+            outcome = "simulated"
+        result = await _send_email_now(to=to, subject=subject, html=html, channel=channel)
+        return result
+    except Exception as e:
+        outcome = f"failed: {getattr(e, 'status_code', '') or type(e).__name__}"
+        raise
+    finally:
+        await _log_email(to, subject, channel, outcome)
+
+
+async def _log_email(to: str, subject: str, channel: str | None, outcome: str) -> None:
+    try:
+        from datetime import datetime, timezone
+        from dependencies import db
+        local, _, domain = (to or "").partition("@")
+        host, _, tld = domain.rpartition(".")
+        masked = f"{local[:1]}•••@{(host or domain)[:1]}•••" + (f".{tld}" if host and tld else "")
+        await db.email_log.insert_one({
+            "at": datetime.now(timezone.utc), "to": masked, "type": _email_type(subject),
+            "channel": channel or "", "outcome": outcome,
+        })
+    except Exception as e:
+        logger.warning(f"[mailer] email_log write failed: {type(e).__name__}")
+
+
+def _email_type(subject: str) -> str:
+    """A fixed label for the dashboard. Never the subject itself: subjects
+    carry codes and people's names."""
+    s = (subject or "").lower()
+    for needle, label in (
+        ("verification code", "Sign-up code"),
+        ("password reset", "Password reset code"),
+        ("deletion", "Delete-account code"),
+        ("invited you", "Safety contact invite"),
+        ("started a journey", "Head Out: trip started"),
+        ("not checked in", "Head Out: not checked in"),
+        ("arrived safely", "Head Out: arrived safely"),
+    ):
+        if needle in s:
+            return label
+    return "Other"
+
+
+async def _send_email_now(*, to: str, subject: str, html: str, channel: str | None = None) -> str | None:
+    """Internal helper. `html` always comes from a template in this module.
+
+    `channel` says which outbound policy governs this message. Account mail
+    (reset, deletion) keeps the reset channel; a guardian alert passes EMAIL,
+    so the two can be switched on and off separately.
+    """
     if not email_configured():
         raise HTTPException(503, "Email is not configured on this server.")
     _assert_safe_email(subject, html)
     from services.outbound_guard import record_simulated, should_send, RESET_EMAIL
-    if not should_send(RESET_EMAIL):
+    if not should_send(channel or RESET_EMAIL):
         # QA / closed-testing-not-live: the message is kept only in this DB's
         # qa_outbox (isolated QA inbox) — nothing is sent.
         return await record_simulated("email", to, {"subject": subject, "html": html})
-    payload = {"to": [to], "subject": subject, "html": html, "from_name": EMAIL_FROM_NAME}
+    if email_provider() == "gmail":
+        return await _send_via_gmail(to=to, subject=subject, html=html)
+    safe_name = EMAIL_FROM_NAME.replace('"', "").replace("<", "").replace(">", "").strip()
+    payload = {
+        "from": f"{safe_name} <{EMAIL_FROM_ADDRESS}>",
+        "to": [to],
+        "subject": subject,
+        "html": html,
+    }
     if EMAIL_REPLY_TO:
-        payload["contact_email"] = EMAIL_REPLY_TO
+        payload["reply_to"] = EMAIL_REPLY_TO
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             resp = await client.post(
-                f"{EMAIL_BASE_URL}/api/v1/email/send",
-                headers={"X-Email-Key": EMAIL_KEY},
+                RESEND_API_URL,
+                headers={"Authorization": f"Bearer {EMAIL_KEY}"},
                 json=payload,
             )
         resp.raise_for_status()
@@ -171,6 +344,29 @@ def password_reset_otp_email(*, name: str, code: str, minutes: int) -> tuple[str
     return subject, _shell(inner)
 
 
+def signup_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
+    """Returns (subject, html) for the new-account email code. Fixed template."""
+    # 12 Dec (Callistus): mail comes from a calviltech.com mailbox, so the
+    # subject must say plainly what it is and which app it is for.
+    subject = f"DHARA account verification code: {code}"
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
+        "welcome to DHARA. Enter this code in the DHARA app to confirm your email address "
+        "and finish creating your account.</td></tr>"
+        '<tr><td align="center" style="padding:24px 0">'
+        '<div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#12203A;'
+        'background:#F3EFE7;border-radius:10px;padding:16px 8px">'
+        f"{escape(code)}</div></td></tr>"
+        f'<tr><td style="font-size:14px;line-height:21px;color:#4A5568">This code expires in '
+        f"{minutes} minutes and can be used once. If you did not create a DHARA account, "
+        "ignore this email.</td></tr>"
+        '<tr><td style="font-size:12px;line-height:18px;color:#8A93A6;padding-top:12px">'
+        "DHARA is an MSafe product by Calviltech Digital Solutions.</td></tr>"
+    )
+    return subject, _shell(inner)
+
+
 def account_deletion_otp_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
     """Returns (subject, html) for the account-deletion OTP. Fixed template."""
     subject = "Confirm deletion of your Dhara account"
@@ -185,5 +381,210 @@ def account_deletion_otp_email(*, name: str, code: str, minutes: int) -> tuple[s
         f'<tr><td style="font-size:14px;line-height:21px;color:#4A5568">This code expires in '
         f"{minutes} minutes and can be used once. If you did not request this, ignore this "
         "email — your account will not be deleted without it.</td></tr>"
+    )
+    return subject, _shell(inner)
+
+
+def upi_status_email(*, name: str, status: str, message: str) -> tuple[str, str]:
+    """B-124: (subject, html) telling the person the result of their UPI
+    payment check. Fixed template; `message` is fixed server text."""
+    subject = {
+        "confirmed": "Your Dhara Pro payment is confirmed",
+        "rejected": "We could not confirm your Dhara Pro payment",
+    }.get(status, "Update on your Dhara Pro payment")
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")},</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px;padding-top:12px">{escape(message)}</td></tr>'
+        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
+        "Open the Dhara app to see your account.</td></tr>"
+    )
+    return subject, _shell(inner)
+
+
+# ── A43/A45: email to a trusted person who does not have DHARA ───────────────
+#
+# These go to someone who did not sign up: they were named by a DHARA user as
+# someone she trusts. So each one says who added them, what it would mean,
+# and how to refuse — in the first line, not the small print.
+
+
+def guardian_invite_email(
+    *,
+    owner_name: str,
+    contact_name: str,
+    accept_url: str,
+    decline_url: str,
+    shares_location: bool,
+    expire_days: int = 30,
+) -> tuple[str, str]:
+    """Invitation to be someone's trusted safety contact, with no app needed.
+
+    New requirements (profile-fields-email-invites):
+      • 'who' — owner_name appears in subject AND opening paragraph.
+      • 'why' — the safety use-case is explained up front.
+      • expiry — the link expires after expire_days days.
+      • register CTA — tells them to use the exact phone/email to link.
+    """
+    subject = f"{owner_name} has invited you to be their safety contact on Dhara"
+    shared = (
+        "the area she is in while a journey is running, and the time she expects to arrive"
+        if shares_location else
+        "when she starts a journey and whether she arrives safely"
+    )
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
+        f"<b>{escape(owner_name)}</b> uses Dhara — an app that watches over her personal "
+        "safety when she travels. She has asked you specifically to be notified if she "
+        "does not arrive safely.</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:14px">'
+        f"If you agree, you will receive an email when she starts a journey and again if "
+        f"she misses her expected check-in. You would see {escape(shared)}. "
+        "Nothing else, and only while a journey is active.</td></tr>"
+        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
+        "You do not need the Dhara app or an account to accept. If you do join Dhara "
+        "later, please register with the same phone number and email address so your "
+        "safety contacts are linked automatically.</td></tr>"
+        '<tr><td align="center" style="padding:22px 0 6px">'
+        f'<a href="{escape(accept_url)}" style="background:#12203A;color:#FFFFFF;'
+        'text-decoration:none;font-size:16px;font-weight:700;border-radius:10px;'
+        'padding:14px 28px;display:inline-block">Yes, I will be her contact</a></td></tr>'
+        '<tr><td align="center" style="padding-bottom:18px">'
+        f'<a href="{escape(decline_url)}" style="color:#4A5568;font-size:14px">'
+        "No, do not contact me</a></td></tr>"
+        '<tr><td style="font-size:13px;line-height:20px;color:#8A93A6">'
+        f"This link expires in {escape(str(expire_days))} days. After that, ask "
+        f"{escape(owner_name)} to send a fresh invitation. If you do nothing, you will "
+        "not be contacted again.</td></tr>"
+    )
+    return subject, _shell(inner)
+
+
+def guardian_journey_started_email(*, owner_name: str, contact_name: str,
+                                   destination: str, expected_time: str,
+                                   view_url: str | None) -> tuple[str, str]:
+    subject = f"{owner_name} has started a journey"
+    link = (
+        '<tr><td align="center" style="padding:18px 0">'
+        f'<a href="{escape(view_url)}" style="background:#12203A;color:#FFFFFF;'
+        'text-decoration:none;font-size:15px;font-weight:700;border-radius:10px;'
+        'padding:12px 24px;display:inline-block">See where she is</a></td></tr>'
+    ) if view_url else ""
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
+        f"<b>{escape(owner_name)}</b> has started a journey to {escape(destination)} and "
+        f"expects to arrive by {escape(expected_time)}.</td></tr>"
+        f"{link}"
+        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568">'
+        "You do not need to do anything now. If she does not check in on time, "
+        "we will email you again.</td></tr>"
+    )
+    return subject, _shell(inner)
+
+
+def guardian_missed_checkin_email(*, owner_name: str, contact_name: str,
+                                  expected_time: str, last_area: str | None,
+                                  last_seen_mins: int | None,
+                                  view_url: str | None) -> tuple[str, str]:
+    """The one that matters. Plain words, no jargon, what to do first."""
+    subject = f"{owner_name} has not checked in on Dhara"
+    if last_area:
+        ago = f"about {last_seen_mins} minutes ago" if last_seen_mins is not None else "earlier"
+        where = (
+            '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
+            f"She was last in <b>{escape(last_area)}</b>, {escape(ago)}.</td></tr>"
+        )
+    else:
+        where = (
+            '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
+            "Dhara has no recent location for her.</td></tr>"
+        )
+    link = (
+        '<tr><td align="center" style="padding:18px 0">'
+        f'<a href="{escape(view_url)}" style="background:#B3261E;color:#FFFFFF;'
+        'text-decoration:none;font-size:16px;font-weight:700;border-radius:10px;'
+        'padding:14px 28px;display:inline-block">See her last known area</a></td></tr>'
+    ) if view_url else ""
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:16px;line-height:23px"><b>{escape(owner_name)}</b> set a '
+        f"check-in time of {escape(expected_time)} and has not confirmed that she arrived."
+        "</td></tr>"
+        f"{where}"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
+        "Please try to contact her now. If you cannot reach her and you are worried, "
+        "call the police on 112.</td></tr>"
+        f"{link}"
+        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568">'
+        "This may be nothing — people forget to check in. Dhara cannot tell whether she "
+        "is safe, only that she has not said so.</td></tr>"
+    )
+    return subject, _shell(inner)
+
+
+def guardian_journey_safe_email(*, owner_name: str, contact_name: str) -> tuple[str, str]:
+    subject = f"{owner_name} has arrived safely"
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
+        f"<b>{escape(owner_name)}</b> has marked herself safe. Her journey is over and her "
+        "location is no longer being shared.</td></tr>"
+    )
+    return subject, _shell(inner)
+
+
+# ── Family Journey (16 Dec 2026, Callistus) ──────────────────────────────────
+# Family wording: "Asha added you as family for her trips", one OK button.
+# Trip alerts name only what the user chose for this person; no location.
+
+
+def family_invite_email(*, owner_name: str, contact_name: str, ok_url: str,
+                        expire_days: int = 30) -> tuple[str, str]:
+    subject = f"{owner_name} added you as family for her trips on Dhara"
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
+        '<tr><td style="font-size:17px;line-height:24px;padding-top:12px;font-weight:700">'
+        f"{escape(owner_name)} added you as family for her trips.</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:10px">'
+        f"Tap OK and you will get a message when {escape(owner_name)} reaches her place, "
+        "misses a check-in, or asks for help. You do not need the Dhara app.</td></tr>"
+        '<tr><td align="center" style="padding:22px 0 6px">'
+        f'<a href="{escape(ok_url)}" style="background:#12203A;color:#FFFFFF;'
+        'text-decoration:none;font-size:17px;font-weight:700;border-radius:12px;'
+        'padding:14px 44px;display:inline-block">OK</a></td></tr>'
+        '<tr><td style="font-size:13px;line-height:20px;color:#8A93A6;padding-top:12px">'
+        f"The button works for {escape(str(expire_days))} days. If you do nothing, you will "
+        "not be contacted.</td></tr>"
+    )
+    return subject, _shell(inner)
+
+
+def family_alert_email(*, kind: str, owner_name: str, contact_name: str,
+                       place: str, when: str) -> tuple[str, str]:
+    """kind: arrived | missed_checkin | help_requested."""
+    if kind == "help_requested":
+        subject = f"{owner_name} asked for help"
+        head = f"🆘 {escape(owner_name)} asked for help"
+        body = (f"She asked at {escape(when)} on her trip to {escape(place)}. "
+                "Please call her now. If you cannot reach her and you are worried, call 112.")
+    elif kind == "missed_checkin":
+        subject = f"{owner_name} missed a check-in"
+        head = f"⏰ {escape(owner_name)} missed a check-in"
+        body = (f"She was due to check in by {escape(when)} on her trip to {escape(place)}. "
+                "This does not mean something is wrong. Please try to call her.")
+    else:
+        subject = f"{owner_name} reached {place}"
+        head = f"✅ {escape(owner_name)} reached {escape(place)}"
+        body = f"She arrived at {escape(when)}."
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
+        f'<tr><td style="font-size:18px;line-height:25px;padding-top:12px;font-weight:700">{head}</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px;padding-top:8px">{body}</td></tr>'
+        '<tr><td style="font-size:13px;line-height:20px;color:#8A93A6;padding-top:16px">'
+        f"You get this because {escape(owner_name)} added you as family for her trips on Dhara.</td></tr>"
     )
     return subject, _shell(inner)

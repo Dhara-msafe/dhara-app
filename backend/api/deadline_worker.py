@@ -19,6 +19,18 @@ Key invariants
 * No live HTTP, no SMS, no push calls are made here.  Side effects are limited
   to in-app DB writes via create_alert_and_notify.
 * start(db) / stop() are the only public API; everything else is internal.
+
+B-CONSENT-GUARD (v2.2.1) — SAFETY PATH / PURPOSES.UPDATES EXEMPTION
+----------------------------------------------------------------------
+This worker sends safety-essential missed-check-in alerts to the OWNER'S
+accepted Trusted Circle members.  These are configured by the user at journey
+creation and activated by a safety event — they are NOT proactive marketing or
+legal-awareness messages.
+
+DO NOT add an is_awareness_updates_consented() check here.  Doing so would
+silently suppress the safety escalation the user relies on.  Any future
+proactive awareness SMS path (legal tips, bulletins) MUST call
+outbound_guard.is_awareness_updates_consented(user) before dispatching.
 """
 from __future__ import annotations
 
@@ -72,6 +84,17 @@ async def _run_once(db) -> int:
             logger.debug("[deadline] journey %s already claimed — skipping", journey_token)
             continue
 
+        # A12: her circle is about to be told she has not checked in. That
+        # makes this journey the record that matters if something happened,
+        # so it is kept for INCIDENT_RETENTION_DAYS instead of the ordinary
+        # window, and counted once, anonymously.
+        try:
+            from api.journey_router import mark_journey_incident, _record_journey_stat
+            await mark_journey_incident(journey_token)
+            await _record_journey_stat(rec, "missed_checkin")
+        except Exception as e:
+            logger.warning("[deadline] retention bookkeeping failed for %s: %s", journey_token, e)
+
         # Resolve the owner for alert attribution.
         owner = await db.users.find_one(
             {"id": owner_id}, {"_id": 0, "id": 1, "name": 1}
@@ -100,7 +123,11 @@ async def _run_once(db) -> int:
         try:
             from api.journey_router import _notify_linked_recipients  # noqa: PLC0415
             pseudo_user = {"id": owner_id, "name": owner.get("name") or "A DHARA user"}
-            await _notify_linked_recipients(pseudo_user, rec, "missed_checkin")
+            from api.journey_router import missed_checkin_episode  # noqa: PLC0415
+            await _notify_linked_recipients(
+                pseudo_user, rec, "missed_checkin",
+                idempotency_suffix=missed_checkin_episode(rec),
+            )
             logger.info(
                 "[deadline] missed-checkin alerts sent for journey %s", journey_token
             )
@@ -152,19 +179,33 @@ async def _run_reminders(db) -> int:
         if result.modified_count == 0:
             continue
 
+        if rec.get("kind") == "family":
+            # Family Journey (16 Dec 2026): name who will be told.
+            names = rec.get("missed_names") or []
+            who = " and ".join(names[:2]) if names else "your family"
+            push_data = {
+                "title": f"Check in now or {who} will be told",
+                "message": (f"If you don't check in within {remind_before} minutes, {who} "
+                            f"{'gets' if len(names) == 1 else 'get'} a missed check-in message."),
+                "action_url": "/family-journey/active",
+            }
+        else:
+            push_data = {
+                "title": "Check-in coming up",
+                "message": (
+                    f"Your DHARA check-in for \"{rec.get('destination', 'your trip')}\" "
+                    f"is in {remind_before} minutes. Open the app to confirm you're safe "
+                    f"or extend your journey."
+                ),
+                "action_url": "/women/head-out",
+            }
         try:
             await send_push(
                 recipients=[rec["user_id"]],
-                data={
-                    "title": "Check-in coming up",
-                    "message": (
-                        f"Your DHARA check-in for \"{rec.get('destination', 'your trip')}\" "
-                        f"is in {remind_before} minutes. Open the app to confirm you're safe "
-                        f"or extend your journey."
-                    ),
-                    "action_url": "/women/head-out",
-                },
-                idempotency_key=f"{journey_token}:reminder",
+                data=push_data,
+                # One reminder per deadline: "Extend time" sets a new deadline,
+                # which gets its own reminder (7 Dec 2026).
+                idempotency_key=f"{journey_token}:reminder:{rec.get('expected_checkin_at')}",
             )
             logger.info("[deadline] reminder sent for journey %s", journey_token)
         except Exception as exc:

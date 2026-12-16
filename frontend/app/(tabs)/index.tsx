@@ -1,11 +1,23 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView, Platform, ActivityIndicator, Modal, Animated, PanResponder, AppState, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, Platform, Keyboard, ActivityIndicator, Modal, Animated, PanResponder, AppState, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
+
+/** Ref type for ScrollView instances in RN 0.88 — React.ComponentRef resolves to the
+ *  function component shape in this TS config; extract the instance type explicitly. */
 import { crossAlert } from '@/src/utils/crossAlert';
+import { alertPermissionBlocked } from '@/src/permissions/setup';
+import { useHeaderSosPresent } from '@/src/ui/headerSos';
+import { useLightStatusBar, DharaMark } from '@/src/ui/kit';
+import { useSizeClass } from '@/src/ui/useSizeClass';
+import { VoiceSheet, driveVoiceLevel } from '@/src/chat/VoiceSheet';
+import { TypingDots } from '@/src/chat/TypingDots';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useIsFocused } from '@react-navigation/native';
+// 26 Nov (Vivek): from Expo SDK 58, expo-router bundles its own React
+// Navigation; the separate @react-navigation/native package has no navigation
+// object here, so its useIsFocused crashed the Ask screen. Use expo-router's.
+import { useRouter, useLocalSearchParams, useIsFocused } from 'expo-router';
 import {
   AudioModule,
   RecordingPresets,
@@ -14,18 +26,25 @@ import {
   createAudioPlayer,
   type AudioPlayer,
 } from 'expo-audio';
-import { speakNative, stopNativeTTS } from '@/src/voice/native-tts';
+import { ChatBackdrop } from '@/src/chat/ChatBackdrop';
+import { speakNative, stopNativeTTS, primeWebSpeech } from '@/src/voice/native-tts';
 import { ChunkedSpeaker } from '@/src/voice/tts';
 import { createBrowserTtsPlayer } from '@/src/voice/browserPlayer';
 import { VoiceNotice } from '@/src/components/VoiceNotice';
 import { File, Paths } from 'expo-file-system';
+// 26 Nov (Vivek): expo-file-system 58 made write/writeBytes run in the background
+// (they return a Promise). The *Sync forms keep the SDK 55 behaviour: the file is
+// fully written before the next line runs (player / share / close / offset).
 import { useAuth, API_BASE, logClientError } from '@/src/auth';
 import { useUserProfile } from '@/src/userProfile';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
+import { startLiveDictation, type LiveDictation } from '@/src/voice/liveDictation';
+import { startNativeLiveDictation, type NativeLiveDictation } from '@/src/voice/nativeLiveDictation';
 import { getConfiguredSTT, whisperTranscribeFile, sttErrorToMessage, MAX_AUDIO_BYTES, AUDIO_TOO_LARGE_MESSAGE } from '@/src/voice/stt';
 import { claimMic, MIC_BUSY_MESSAGE, withMicLease, isMicHeldByEvidenceLocker, TTS_BLOCKED_BY_LOCKER_MESSAGE, type MicLease } from '@/src/voice/micArbiterGuard';
-import { canSpeakNow, noteAudioInterruption, noteSpeakIntent, VOICE_COMPANION_ENABLED } from '@/src/voice/speechGate';
+import { classifyCapture, createPeakTracker, CAPTURE_SILENT_MESSAGE, CAPTURE_TOO_SHORT_MESSAGE } from '@/src/voice/core/captureCheck';
+import { canSpeakNow, noteAudioInterruption, noteSpeakIntent, noteAutoReadQuestion, setVoiceReadAloud, VOICE_COMPANION_ENABLED, VOICE_OFF_HINT } from '@/src/voice/speechGate';
 import { VoiceStateMachine } from '@/src/voice/core/voiceStateMachine';
 import { needsConfirmation } from '@/src/voice/core/voicePolicy';
 import { classifyFact } from '@/src/voice/factClassifier';
@@ -41,24 +60,55 @@ import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import { activateCover } from '@/src/women/coverState';
 
 import { SosEmergencyBanner, EmergencyCallShortcut } from '@/src/chat/EmergencyBanners';
-import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS } from '@/src/chat/suggestions';
+import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS, ASK_TOPICS } from '@/src/chat/suggestions';
 import {
-  stripStreamMarkdown, nextStepFor, detectFirIntent, splitVerdict, generateId,
+  stripStreamMarkdown, nextStepFor, detectFirIntent, civilComplaintAction, splitVerdict, generateId,
   isIpcCitation, looksLikeDanger,
 } from '@/src/chat/messageUtils';
 import type { Citation, Msg } from '@/src/chat/types';
+import { STOPPED_ANSWER_TEXT } from '@/src/chat/types';
 import { styles } from '@/src/chat/chatStyles';
+// NF-UI-REV-03 (Group D, DHARA UI Revision v2.2.1): presentation-only
+// rollback flag + visible keyboard-focus ring. No API/routing/state changes.
+import { UI_REVISION_V1 } from '@/src/designRevision';
+import { UI_V22_ONE_SOS } from '@/src/uiV22Flags';
+import { SosPill } from '@/src/components/dhara/SosPill';
+import { focusRingStyle } from '@/src/a11yFocus';
 
 const CANCEL_THRESHOLD = -80; // px the user must drag left to cancel
 const LOCK_THRESHOLD = -55; // px the user must drag up to lock hands-free recording
+// Ask-mic recorder options: the stock preset plus level metering, which the
+// silent-capture guard (src/voice/core/captureCheck.ts) reads. Module-level
+// so the object identity/JSON is stable across renders.
+const ASK_RECORDING_OPTIONS = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
 
 
 
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1.
 const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
+/**
+ * Redesign v3, stage 8: the voice pop-up (src/chat/VoiceSheet.tsx). On by
+ * default. Set EXPO_PUBLIC_VOICE_SHEET=false in a build to go back to the old
+ * press-and-hold mic with the red recording bar; that code is untouched.
+ */
+const VOICE_SHEET = process.env.EXPO_PUBLIC_VOICE_SHEET !== 'false';
+// 14 Dec 2026: phone app shows words while she speaks. Set to 'false' to go
+// back to record-then-upload.
+const NATIVE_LIVE_DICTATION = process.env.EXPO_PUBLIC_NATIVE_LIVE_DICTATION !== 'false';
 
 export default function ChatScreen() {
-  const { token, user, language, autoSpeak, ttsVolume, ttsVoiceMode, refreshUser, forceLogout } = useAuth();
+  const { token, user, language, autoSpeak, setAutoSpeak, ttsVolume, ttsVoiceMode, refreshUser, forceLogout } = useAuth();
+  // Mute button: the live auto-read state. A ref, so a reply that is still
+  // loading when the user taps mute is not read aloud (send() captured the
+  // old `autoSpeak` value when the question was sent).
+  // Redesign v3: this screen's own header carries SOS.
+  useHeaderSosPresent();
+  useLightStatusBar();
+  const headerSize = useSizeClass();
+  // Loudness for the voice pop-up's rings, 0 to 1. Stable for the screen's life.
+  const voiceLevel = useRef(new Animated.Value(0)).current;
+  const autoSpeakRef = useRef(autoSpeak);
+  autoSpeakRef.current = autoSpeak;
   const { primaryInterest } = useUserProfile();
   // Phase 1: shared evidence recorder from provider (needed for safety trigger)
   const { startTriggerRecording } = useEvidenceRecorder();
@@ -73,6 +123,65 @@ export default function ChatScreen() {
   // Per-message toggle for the "View Legal Details" summary-first disclosure.
   const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
   const [input, setInput] = useState('');
+  const [webInputHeight, setWebInputHeight] = useState(0);
+  // Owner, 5 Dec: a visible way to put the keyboard down, and topic chips
+  // on the empty Ask screen ("Option B").
+  const inputRef = useRef<any>(null);
+  const [inputFocused, setInputFocused] = useState(false);
+  const [askTopic, setAskTopic] = useState<string | null>(null);
+  const hideKeyboard = useCallback(() => { inputRef.current?.blur(); Keyboard.dismiss(); }, []);
+  // Opening the keyboard must not hide the newest message behind it.
+  useEffect(() => {
+    if (!inputFocused) return;
+    const toEnd = () => scrollRef.current?.scrollToEnd({ animated: false });
+    const timers = [setTimeout(toEnd, 60), setTimeout(toEnd, 350), setTimeout(toEnd, 700)];
+    const vv: any = Platform.OS === 'web' ? (globalThis as any).visualViewport : null;
+    vv?.addEventListener?.('resize', toEnd);
+    return () => { timers.forEach(clearTimeout); vv?.removeEventListener?.('resize', toEnd); };
+  }, [inputFocused]);
+  // Web (the home-screen app): a browser closes the keyboard on any tap outside
+  // the field. Keep it open for taps and scrolling in the chat, and close it
+  // only when the finger pulls down into the typing bar, or keeps pulling down
+  // when the chat is already at its top.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !inputFocused) return;
+    const doc: any = (globalThis as any).document;
+    const area: any = doc?.querySelector?.('[data-testid="chat-reading-area"]');
+    const field: any = doc?.querySelector?.('[data-testid="chat-input"]');
+    if (!area || !field) return;
+    let st: { y: number; top: number; moved: boolean } | null = null;
+    const onStart = (e: any) => {
+      const t = e.touches?.[0];
+      st = t ? { y: t.clientY, top: area.scrollTop, moved: false } : null;
+    };
+    const onMove = (e: any) => {
+      const t = e.touches?.[0];
+      if (!st || !t) return;
+      const dy = t.clientY - st.y;
+      if (Math.abs(dy) > 8) st.moved = true;
+      const barTop = field.getBoundingClientRect().top;
+      if (dy > 24 && (t.clientY >= barTop - 6 || (st.top <= 0 && area.scrollTop <= 0 && dy > 70))) {
+        st = null;
+        hideKeyboard();
+      }
+    };
+    const onEnd = (e: any) => {
+      const s = st; st = null;
+      if (!s || s.moved) return;
+      // A plain tap on the conversation: stop the browser from taking focus
+      // away from the field. Buttons inside answers still work as usual.
+      if (e.target?.closest?.('[role="button"],button,a,input,textarea')) return;
+      if (e.cancelable) e.preventDefault();
+    };
+    area.addEventListener('touchstart', onStart, { passive: true });
+    area.addEventListener('touchmove', onMove, { passive: true });
+    area.addEventListener('touchend', onEnd, { passive: false });
+    return () => {
+      area.removeEventListener('touchstart', onStart);
+      area.removeEventListener('touchmove', onMove);
+      area.removeEventListener('touchend', onEnd);
+    };
+  }, [inputFocused, hideKeyboard]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -131,6 +240,8 @@ export default function ChatScreen() {
   const [ttsLoadingId, setTtsLoadingId] = useState<string | null>(null);
   // AbortController to cancel an in-flight TTS fetch when the user taps stop
   const ttsAbortRef = useRef<AbortController | null>(null);
+  // The question being answered right now, so the Stop button can cancel it.
+  const chatAbortRef = useRef<{ controller: AbortController; assistantId: string } | null>(null);
   const holdTimerRef = useRef<any>(null);
   // Animated values for WhatsApp-style mic gesture
   const slideX = useRef(new Animated.Value(0)).current;
@@ -166,8 +277,23 @@ export default function ChatScreen() {
   // API is flaky across Android OEMs / web in Expo's own bug tracker) so the
   // "listening" waveform looks and behaves identically on every phone.
   const waveBars = useRef([0, 1, 2, 3, 4].map(() => new Animated.Value(0.3))).current;
-  const scrollRef = useRef<ScrollView>(null);
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const recorder = useAudioRecorder(ASK_RECORDING_OPTIONS);
+  // Live dictation (web): words shown while the user speaks. See src/voice/liveDictation.ts.
+  const liveDictRef = useRef<LiveDictation | null>(null);
+  // 14 Dec 2026: phone app live words (the phone's own recogniser).
+  const nativeLiveRef = useRef<NativeLiveDictation | null>(null);
+  const [liveText, setLiveText] = useState('');
+  // Silent-capture guard: samples the real mic level while recording (refs
+  // only — no re-render) so stopRecording() can refuse to upload a recording
+  // that contains no sound. See src/voice/core/captureCheck.ts.
+  const captureStartedAtRef = useRef(0);
+  const capturePeakRef = useRef(createPeakTracker());
+  const captureMeterTimerRef = useRef<any>(null);
+  const stopCaptureMeter = useCallback(() => {
+    if (captureMeterTimerRef.current) { clearInterval(captureMeterTimerRef.current); captureMeterTimerRef.current = null; }
+  }, []);
+  useEffect(() => stopCaptureMeter, [stopCaptureMeter]);
   const nativeSTTHandleRef = useRef<{ stop: () => Promise<any> } | null>(null);
   // Web MediaRecorder refs — used for browser-based audio recording
   const webRecorderRef = useRef<any>(null);
@@ -424,6 +550,12 @@ export default function ChatScreen() {
     async (text: string) => {
       const q = text.trim();
       if (!q || streaming || !token) return;
+      // Auto-read is on by default: asking a question while not muted lets
+      // the reply be read aloud (see noteAutoReadQuestion in speechGate).
+      if (autoSpeakRef.current) noteAutoReadQuestion();
+      // Sending is a tap, so this is where a phone browser lets us earn the
+      // right to read the coming answer aloud.
+      if (autoSpeakRef.current) primeWebSpeech();
       // T1: a guest at the quota limit is normally blocked, BUT a present-danger
       // / distress message must still reach the backend (it replies with 112 and
       // consumes no quota). Ordinary messages at the limit stay blocked.
@@ -488,10 +620,13 @@ export default function ChatScreen() {
       setMessages((prev) => [
         ...prev,
         { id: userId, role: 'user', content: q },
-        { id: assistantId, role: 'assistant', content: '', mode: modeToSend, firIntent: detectFirIntent(q) },
+        { id: assistantId, role: 'assistant', content: '', mode: modeToSend, firIntent: detectFirIntent(q), civilAction: civilComplaintAction(q) },
       ]);
       setInput('');
       setStreaming(true);
+      const chatAbort = new AbortController();
+      chatAbortRef.current = { controller: chatAbort, assistantId };
+      const stopped = () => chatAbort.signal.aborted;
 
       const isNative = Platform.OS !== 'web';
 
@@ -510,6 +645,7 @@ export default function ChatScreen() {
             language_native: language.native,
             mode: modeToSend,
           }),
+          signal: chatAbort.signal,
         });
 
       try {
@@ -524,6 +660,7 @@ export default function ChatScreen() {
         try {
           res = await doFetch();
         } catch (networkErr) {
+          if (stopped()) return;
           logClientError(token, 'chat_stream_fetch', networkErr, { retried: isNative });
           if (!isNative) throw networkErr;
           await new Promise((r) => setTimeout(r, 700));
@@ -725,6 +862,7 @@ export default function ChatScreen() {
               fullText = await res.text();
               if (!/"type":\s*"done"/.test(fullText)) throw new Error('incomplete_sse_body');
             } catch (readErr) {
+              if (stopped()) return;
               logClientError(token, 'chat_stream_native_read', readErr, { retried: true });
               await new Promise((r) => setTimeout(r, 700));
               const retryRes = await doFetch();
@@ -749,9 +887,12 @@ export default function ChatScreen() {
             }
           }
         } catch (readOrParseErr) {
+          if (stopped()) return;
           logClientError(token, 'chat_stream_native_read', readOrParseErr);
           hadError = true;
         }
+        // Stopped by the person: stopAnswer() already wrote the bubble.
+        if (stopped()) return;
 
         const displayText = finalText !== null ? finalText : stripStreamMarkdown(acc);
 
@@ -792,8 +933,10 @@ export default function ChatScreen() {
           setHasSosBanner(true);
         }
 
-        // Auto-speak the reply if the user has that setting on and we got real text
-        if (autoSpeak && displayText.trim().length && !hadError) {
+        // Auto-speak the reply unless the user has muted (header mute button
+        // / Settings switch — read live, so muting mid-reply works) and we
+        // got real text. speak() still passes the speech gate.
+        if (autoSpeakRef.current && displayText.trim().length && !hadError) {
           // slight delay so the message renders before speech starts
           setTimeout(() => {
             speakRef.current?.(assistantId, displayText, false);
@@ -834,6 +977,7 @@ export default function ChatScreen() {
           await refreshUser();
         } catch {}
       } catch (outerErr) {
+        if (stopped()) return;
         // Never render raw errors, stream contents, or JSON to the user —
         // but capture the real exception so a repeat gives a real diagnosis.
         logClientError(token, 'chat_stream_outer', outerErr);
@@ -845,11 +989,33 @@ export default function ChatScreen() {
           )
         );
       } finally {
-        setStreaming(false);
+        if (chatAbortRef.current?.controller === chatAbort) chatAbortRef.current = null;
+        if (!stopped()) setStreaming(false);
       }
     },
     [streaming, token, sessionId, language, proMode, refreshUser, autoSpeak, forceLogout, user, guestQuota.limitReached, startTriggerRecording, router]
   );
+
+  // Leaving the Ask screen for good stops an answer still coming.
+  useEffect(() => () => { try { chatAbortRef.current?.controller.abort(); } catch {} }, []);
+
+  /** Stop button: cancel the answer being fetched, keep the question and
+   *  whatever text already arrived, and free the typing bar and mic at once. */
+  const stopAnswer = useCallback(() => {
+    const cur = chatAbortRef.current;
+    if (!cur) return;
+    chatAbortRef.current = null;
+    try { cur.controller.abort(); } catch {}
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === cur.assistantId
+          ? { ...m, content: (m.content || '').trim().length ? m.content : STOPPED_ANSWER_TEXT, stopped: true }
+          : m,
+      ),
+    );
+    setStreaming(false);
+    trackEvent('ask_ai_stopped');
+  }, []);
 
   /**
    * Cloud TTS via /api/voice/tts. Records audio bytes returned by the backend
@@ -909,9 +1075,9 @@ export default function ChatScreen() {
       if (!text || !text.trim() || !token) return;
 
       // Talk to DHARA speech gate (inert when voice-companion flag is OFF).
-      if (userInitiated) noteSpeakIntent();
+      if (userInitiated) { noteSpeakIntent(); primeWebSpeech(); }
       if (!canSpeakNow()) {
-        if (userInitiated) notify('Voice is off', 'Showing the answer as text. Turn voice back on to hear it.');
+        if (userInitiated) notify('Voice is off', VOICE_OFF_HINT);
         return;
       }
 
@@ -995,7 +1161,7 @@ export default function ChatScreen() {
           const file = new File(Paths.cache, `dhara-tts-${msgId}-${index}.mp3`);
           try { file.delete(); } catch {}
           file.create();
-          file.write(b64, { encoding: 'base64' });
+          file.writeSync(b64, { encoding: 'base64' });
           return {
             uri: file.uri,
             cleanup: () => { try { file.delete(); } catch {} },
@@ -1104,6 +1270,23 @@ export default function ChatScreen() {
           setTtsLoadingId(null);
           setSpeakingId(null);
           speakerRef.current = null;
+          // Web: when the cloud voice cannot answer (for example the speech
+          // key is not set on the server yet), read the answer with the
+          // phone's own voice instead of failing silently or with a popup.
+          if (Platform.OS === 'web' && !message.includes('429')) {
+            setSpeakingId(msgId);
+            speakingIdRef.current = msgId;
+            const clear = () => {
+              if (speakingIdRef.current === msgId) { setSpeakingId(null); speakingIdRef.current = null; }
+            };
+            speakNative(text.slice(0, 3800), language?.code ?? 'en', 'female', clear).then((used) => {
+              if (used) return;
+              clear();
+              // Only interrupt with a popup when the person tapped the speaker.
+              if (userInitiated) crossAlert('Speaker unavailable', 'Could not play audio right now. Please try again in a moment.');
+            }).catch(clear);
+            return;
+          }
           if (message.includes('429')) {
             crossAlert(
               'Daily limit reached',
@@ -1146,10 +1329,15 @@ export default function ChatScreen() {
     const onPreempt = () => {
       try {
         if (Platform.OS === 'web') {
+          liveDictRef.current?.abort(); liveDictRef.current = null; setLiveText('');
           webRecorderRef.current?.stop();
           webStreamRef.current?.getTracks()?.forEach((t: any) => t.stop());
           webRecorderRef.current = null; webStreamRef.current = null; webChunksRef.current = [];
-        } else { recorder.stop(); }
+        } else {
+          try { nativeLiveRef.current?.abort(); } catch {}
+          nativeLiveRef.current = null; setLiveText('');
+          recorder.stop();
+        }
       } catch {}
       isMicHeldRef.current = false; lockedRef.current = false;
       setLocked(false); setRecording(false);
@@ -1214,7 +1402,36 @@ export default function ChatScreen() {
         webRecorderRef.current = mr;
         started = true;
         setRecording(true);
+        // Live words while speaking. The recording above keeps running as the
+        // backup, so a recognizer failure never loses what was said.
+        setLiveText('');
+        try { liveDictRef.current?.abort(); } catch {}
+        liveDictRef.current = startLiveDictation(language?.code, setLiveText);
       } else {
+        // --- Native, 14 Dec 2026: live words with the phone's own recogniser.
+        // Words appear while she speaks; Done needs no upload. If the phone
+        // has no recogniser (or it is not allowed), fall through to the
+        // recording below, exactly as before.
+        if (NATIVE_LIVE_DICTATION) {
+          const lease = claimMic('chat_mic', onPreempt);
+          if (!lease.ok) { notify('Microphone busy', MIC_BUSY_MESSAGE); return; }
+          setLiveText('');
+          const live = await startNativeLiveDictation(
+            language?.code,
+            setLiveText,
+            VOICE_SHEET ? (db) => driveVoiceLevel(voiceLevel, db) : undefined,
+          );
+          if (live) {
+            if (!isMicHeldRef.current && !lockedRef.current) { live.abort(); lease.release(); return; }
+            micLeaseRef.current = lease;
+            nativeLiveRef.current = live;
+            setSttProviderLabel('Live');
+            started = true;
+            setRecording(true);
+            return;
+          }
+          lease.release();
+        }
         // --- Native: expo-audio recorder ---
         // P0 fix: permissionPhaseRef now stays true for the ENTIRE critical
         // section (getConfiguredSTT -> permission check -> prepareToRecordAsync
@@ -1236,7 +1453,11 @@ export default function ChatScreen() {
             perm = await AudioModule.requestRecordingPermissionsAsync();
           }
           if (!perm.granted) {
-            notify('Microphone permission', 'Please enable microphone to speak your question.');
+            if (perm.canAskAgain === false) {
+              alertPermissionBlocked('Microphone is turned off', 'To ask by voice, allow Microphone for DHARA in your phone settings. You can still type your question.');
+            } else {
+              notify('Microphone permission', 'Please enable microphone to speak your question.');
+            }
             return;
           }
           if (!isMicHeldRef.current && !lockedRef.current) return;
@@ -1257,6 +1478,20 @@ export default function ChatScreen() {
           }
           micLeaseRef.current = claimResult.lease;
           recorder.record();
+          captureStartedAtRef.current = Date.now();
+          capturePeakRef.current = createPeakTracker();
+          stopCaptureMeter();
+          captureMeterTimerRef.current = setInterval(() => {
+            // Self-terminating: every cancel/preempt/unmount path stops the
+            // recorder, so the sampler ends with it without needing a hook
+            // in each of those paths.
+            try {
+              const st = recorder.getStatus();
+              if (!st?.isRecording) { stopCaptureMeter(); return; }
+              capturePeakRef.current.add(st.metering);
+              if (VOICE_SHEET) driveVoiceLevel(voiceLevel, st.metering);
+            } catch { stopCaptureMeter(); }
+          }, 200);
           started = true;
           setRecording(true);
         } finally {
@@ -1284,7 +1519,7 @@ export default function ChatScreen() {
         webStreamRef.current = null;
       }
     }
-  }, [recorder, token, stopCloudTTS, notify, micPulse]);
+  }, [recorder, token, language, stopCloudTTS, notify, micPulse, stopCaptureMeter]);
 
   // Talk to DHARA — Step 5: CONFIRMING + needsConfirmation(). Inert (no-op
   // beyond the existing modal) when VOICE_COMPANION_ENABLED is OFF.
@@ -1398,9 +1633,49 @@ export default function ChatScreen() {
       setRecording(false);
       setTranscribing(true);
 
+      // 14 Dec 2026: phone live words — the text is already there.
+      if (Platform.OS !== 'web' && nativeLiveRef.current) {
+        const live = nativeLiveRef.current;
+        nativeLiveRef.current = null;
+        const heard = (await live.stop()).trim();
+        const clip = live.audioUri();
+        setLiveText('');
+        releaseMicLease();
+        if (heard) {
+          setTranscribing(false);
+          setTranscriptMismatch(null);
+          setTranscriptPreview(heard);
+          enterConfirming(heard);
+          setShowTranscriptModal(true);
+          return;
+        }
+        // Heard nothing live: send the saved clip, if the phone kept one.
+        if (clip && token) {
+          lastAudioForRetryRef.current = { platform: 'native', uri: clip };
+          const result = await whisperTranscribeFile(API_BASE, token, clip, language?.code);
+          setTranscribing(false);
+          const heardText = (result.text || '').trim();
+          if (heardText) {
+            deleteRetryAudio();
+            setTranscriptMismatch(result.scriptMismatch ? { detected: result.detectedScript } : null);
+            setTranscriptPreview(heardText);
+            enterConfirming(heardText);
+            setShowTranscriptModal(true);
+            return;
+          }
+        }
+        setTranscribing(false);
+        notify('Did not catch that', 'Nothing was heard. Tap the mic and try again, a little closer to the phone.');
+        return;
+      }
+
       if (Platform.OS === 'web') {
         // --- Web: stop MediaRecorder, collect blob, upload ---
         const mr = webRecorderRef.current;
+        const live = liveDictRef.current;
+        liveDictRef.current = null;
+        const liveHeard = live ? (await live.stop()).trim() : '';
+        setLiveText('');
         if (!mr) { setTranscribing(false); return; }
         const audioBlob = await new Promise<Blob>((resolve) => {
           mr.onstop = () => {
@@ -1417,6 +1692,16 @@ export default function ChatScreen() {
         webStreamRef.current = null;
         webChunksRef.current = [];
         releaseMicLease();
+        // Live dictation already heard the words: use them straight away,
+        // no upload needed. The user still checks the text before sending.
+        if (liveHeard) {
+          setTranscribing(false);
+          setTranscriptMismatch(null);
+          setTranscriptPreview(liveHeard);
+          enterConfirming(liveHeard);
+          setShowTranscriptModal(true);
+          return;
+        }
         if (!audioBlob || audioBlob.size === 0) {
           setTranscribing(false);
           return;
@@ -1469,6 +1754,13 @@ export default function ChatScreen() {
         // builds — every other recorder.stop() call in this file is
         // guarded the same way; this one was the odd one out and could
         // leave the mic UI stuck or surface as an unhandled rejection.
+        stopCaptureMeter();
+        try { capturePeakRef.current.add(recorder.getStatus()?.metering); } catch {}
+        const captureStats = {
+          elapsedMs: captureStartedAtRef.current ? Date.now() - captureStartedAtRef.current : 0,
+          ...capturePeakRef.current.read(),
+        };
+        captureStartedAtRef.current = 0;
         try { await recorder.stop(); } catch {}
         const uri = recorder.uri;
         // P0-C: never flip allowsRecording:false while the Evidence Locker
@@ -1486,6 +1778,15 @@ export default function ChatScreen() {
         if (!uri) {
           setTranscribing(false);
           notify('Microphone', sttErrorToMessage(new Error('__no_recording__')));
+          return;
+        }
+        // Silent-capture guard: numbers only (duration, level, sample count)
+        // — no audio content, no transcript. Diagnostic code DHARA/VOICE_CAPTURE.
+        const captureVerdict = classifyCapture(captureStats);
+        console.warn('DHARA/VOICE_CAPTURE', captureVerdict, Math.round(captureStats.elapsedMs), captureStats.peakDb === null ? 'no-meter' : Math.round(captureStats.peakDb), captureStats.samples);
+        if (captureVerdict !== 'ok') {
+          setTranscribing(false);
+          notify('Microphone', captureVerdict === 'silent' ? CAPTURE_SILENT_MESSAGE : CAPTURE_TOO_SHORT_MESSAGE);
           return;
         }
         if (!token) { setTranscribing(false); return; }
@@ -1513,7 +1814,7 @@ export default function ChatScreen() {
       // per status, with a Retry that resends the same recording.
       showTranscriptionError(e, retryTranscription);
     }
-  }, [recorder, token, language, notify, forceLogout, showTranscriptionError, retryTranscription, deleteRetryAudio]);
+  }, [recorder, token, language, notify, forceLogout, showTranscriptionError, retryTranscription, deleteRetryAudio, stopCaptureMeter]);
 
   // WhatsApp-style hold-to-talk handlers
   const onMicPressIn = useCallback(() => {
@@ -1643,6 +1944,9 @@ export default function ChatScreen() {
     setHoldElapsed(0);
     setRecording(false);
     if (Platform.OS === 'web') {
+      try { liveDictRef.current?.abort(); } catch {}
+      liveDictRef.current = null;
+      setLiveText('');
       try { webRecorderRef.current?.stop(); } catch {}
       try { webStreamRef.current?.getTracks()?.forEach((t: any) => t.stop()); } catch {}
       webRecorderRef.current = null;
@@ -1669,6 +1973,40 @@ export default function ChatScreen() {
     stopRecording();
   }, [stopRecording, micPulse]);
 
+  /** Voice pop-up "Done". A recording started from Home's mic, the Ask tab
+   * or any other autostartMic entry is hands-free (locked), and
+   * onMicPressOut deliberately ignores a locked recording (a lifted finger
+   * must not end it), so Done did nothing there. Finish a locked recording
+   * like the locked bar's checkmark; a held one ends as before. */
+  // Web has no loudness reading from the recorder, so listen to the same
+  // microphone stream and feed the orb (owner, 6 Dec). Ends with the recording.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !VOICE_SHEET || !recording || !webStreamRef.current) return undefined;
+    let ctx: any; let timer: any;
+    try {
+      const AC = (globalThis as any).AudioContext || (globalThis as any).webkitAudioContext;
+      if (!AC) return undefined;
+      ctx = new AC();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(webStreamRef.current).connect(analyser);
+      const buf = new Float32Array(analyser.fftSize);
+      timer = setInterval(() => {
+        analyser.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let k = 0; k < buf.length; k += 1) sum += buf[k] * buf[k];
+        const rms = Math.sqrt(sum / buf.length);
+        driveVoiceLevel(voiceLevel, rms > 0 ? 20 * Math.log10(rms) : -100);
+      }, 120);
+    } catch { /* the orb still floats and breathes without a level */ }
+    return () => { if (timer) clearInterval(timer); try { ctx?.close(); } catch {} voiceLevel.setValue(0); };
+  }, [recording, voiceLevel]);
+
+  const onVoiceSheetDone = useCallback(() => {
+    if (lockedRef.current) onLockedFinish();
+    else onMicPressOut();
+  }, [onLockedFinish, onMicPressOut]);
+
   // Consume each explicit voice-entry request once. A navigation tap starts
   // hands-free mode; it must not pretend a finger is still holding the old UI.
   useEffect(() => {
@@ -1677,8 +2015,17 @@ export default function ChatScreen() {
     lastMicEntry.current = request;
     router.setParams({ autostartMic: '' });
     if (!token) { notify('Sign in to speak', 'Please sign in before using voice questions.'); return; }
-    if (recording || micStartingRef.current || transcribing || streaming || showTranscriptModal) {
+    if (recording || micStartingRef.current || transcribing || streaming) {
       notify('Finish the current question', 'Stop or review the current recording before starting another.'); return;
+    }
+    // A new mic tap replaces words still waiting for review (8 Dec: the
+    // Home mic looked dead after the first question because of this).
+    if (showTranscriptModal) {
+      setShowTranscriptModal(false);
+      setTranscriptPreview('');
+      setTranscriptMismatch(null);
+      setTranscriptNeedsExtraCare(false);
+      voiceSMRef.current?.tryTo('IDLE');
     }
     onMicPressIn();
     lockedRef.current = true; setLocked(true);
@@ -1710,6 +2057,24 @@ export default function ChatScreen() {
     });
     return () => sub.remove();
   }, [onLockedCancel, stopCloudTTS]);
+
+  // Ask header mute button. Muted = no automatic reading; it stays muted
+  // (saved on the phone, same value as the Settings "Answers spoken aloud
+  // automatically" switch) until the user taps the button again. The speaker
+  // icon on each reply still works while muted.
+  const toggleMute = useCallback(() => {
+    if (autoSpeakRef.current) {
+      autoSpeakRef.current = false;
+      stopCloudTTS();
+      stopNativeTTS();
+      void setAutoSpeak(false);
+    } else {
+      autoSpeakRef.current = true;
+      void setAutoSpeak(true);
+      // Unmuting is an explicit "I want to hear answers" tap.
+      void setVoiceReadAloud(true);
+    }
+  }, [setAutoSpeak, stopCloudTTS]);
 
   // PanResponder for the WhatsApp slide-to-cancel / slide-up-to-lock gestures
   // on the mic button.
@@ -1785,15 +2150,48 @@ export default function ChatScreen() {
     if (t) send(t);
   }, [transcriptPreview, send]);
 
+  // Edit (owner, 8 Dec): put the heard words in the typing box and open the
+  // keyboard there. The pop-up must be gone before focusing, or its focus
+  // trap pulls focus back; on the web the close is flushed so focus still
+  // happens inside the tap (iPhone only raises the keyboard for that).
   const editTranscriptInComposer = useCallback(() => {
-    // Push transcript into the text input so the user can edit before sending
-    setInput(transcriptPreview);
-    setShowTranscriptModal(false);
-    setTranscriptPreview('');
-    setTranscriptMismatch(null);
-    setTranscriptNeedsExtraCare(false);
+    const close = () => {
+      setInput(transcriptPreview);
+      setShowTranscriptModal(false);
+      setTranscriptPreview('');
+      setTranscriptMismatch(null);
+      setTranscriptNeedsExtraCare(false);
+    };
+    if (Platform.OS === 'web') {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        require('react-dom').flushSync(close);
+      } catch { close(); }
+    } else {
+      close();
+    }
     voiceSMRef.current?.tryTo('IDLE');
+    const text = transcriptPreview;
+    const focusInput = () => {
+      const el = inputRef.current;
+      el?.focus?.();
+      // Put the cursor at the end of the words.
+      try { el?.setSelectionRange?.(text.length, text.length); } catch {}
+      try { el?.setNativeProps?.({ selection: { start: text.length, end: text.length } }); } catch {}
+    };
+    focusInput();
+    setTimeout(focusInput, Platform.OS === 'web' ? 60 : 350);
   }, [transcriptPreview]);
+
+  /** Re-record (owner, 8 Dec): close "We heard" and go straight back to the
+   * listening screen, recording again hands-free, like the Home mic entry. */
+  const reRecordTranscript = useCallback(() => {
+    cancelTranscript();
+    if (!token) return;
+    onMicPressIn();
+    lockedRef.current = true;
+    setLocked(true);
+  }, [cancelTranscript, token, onMicPressIn]);
 
   const cycleSpeechRate = useCallback(() => {
     // 1.0 → 1.5 → 2.0 → 1.0
@@ -1808,6 +2206,12 @@ export default function ChatScreen() {
     // Increment conversation key FIRST so any in-flight SSE session-frame
     // from the old stream cannot overwrite the new session ID.
     convKeyRef.current += 1;
+    // New Chat also stops an answer that is still coming.
+    if (chatAbortRef.current) {
+      try { chatAbortRef.current.controller.abort(); } catch {}
+      chatAbortRef.current = null;
+      setStreaming(false);
+    }
     setMessages([]);
     // Pre-generate a UUID so this conversation owns its ID from the moment
     // "New Conversation" is pressed — no races with backend session frames.
@@ -1832,6 +2236,10 @@ export default function ChatScreen() {
     }
     return proMode ? getProSuggestions(language.code) : getBasicSuggestions(language.code);
   })();
+  // Topic chips show on the plain Ask screen only. The topic questions exist
+  // in English only so far, so other languages keep the translated list.
+  const showAskTopics = !entryParams.topicId && !primaryInterest && !proMode && language.code === 'en';
+  const shownSuggestions = showAskTopics && askTopic && TOPIC_SUGGESTIONS[askTopic] ? TOPIC_SUGGESTIONS[askTopic] : activeSuggestions;
 
   /** True whenever the user has sent at least one message — collapses the reports strip */
   const chatIsActive = messages.length > 0;
@@ -1864,6 +2272,18 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']} testID="chat-screen">
+      {VOICE_SHEET && (
+        <VoiceSheet
+          visible={recording || transcribing}
+          phase={recording ? 'listening' : 'understanding'}
+          elapsedSeconds={holdElapsed}
+          level={voiceLevel}
+          languageName={language.native}
+          liveText={liveText}
+          onDone={onVoiceSheetDone}
+          onCancel={onLockedCancel}
+        />
+      )}
       {/* Web-only: centers the chat column on wide desktop viewports instead
           of stretching mobile-width UI across the whole browser window.
           `styles.safe` (the full-viewport backdrop) and this wrapper share
@@ -1876,9 +2296,14 @@ export default function ChatScreen() {
           Does NOT scroll with the chat conversation. */}
       <View style={styles.topZone}>
 
-      {/* ── HEADER — title · lang chip · usage pill · New Chat ─────────────── */}
+      {/* ── HEADER (redesign v3, stage 9) ─────────────────────────────────
+          The navy bar now carries only the brand and SOS, like every other
+          screen. New chat, History and Sound moved to a slim, labelled row
+          under it: three unlabelled round buttons were filling the header
+          and nobody could tell what they did. */}
       <View style={styles.header}>
-        {/* Left: branding + language chip */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 }}>
+        <DharaMark size={34} />
         <View style={styles.headerBrand}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.title}>Dhara</Text>
@@ -1889,36 +2314,65 @@ export default function ChatScreen() {
               </View>
             )}
           </View>
-          <Pressable
-            testID="header-lang-chip"
-            style={styles.langChip}
-            onPress={() => router.push('/(tabs)/settings')}
-            hitSlop={6}
-          >
-            <Ionicons name="language-outline" size={12} color={theme.colors.brand} />
-            <Text style={styles.langChipText}>{language.native}</Text>
-          </Pressable>
+          {!headerSize.short && <Text style={styles.headerTagline} numberOfLines={1}>Your legal rights. Always with you.</Text>}
         </View>
+        </View>
+        {/* UI_V22_ONE_SOS (B-122): SOS sits in the header row, in normal
+            layout. Hidden inside the desktop frame (sidebar SOS). */}
+        {UI_V22_ONE_SOS && <SosPill compact />}
+      </View>
 
-        {/* Right: New Chat + History — clean header, no usage clutter */}
-        <View style={styles.headerButtons}>
-          <Pressable testID="new-chat-button" style={styles.newChatBtn} onPress={startNewChat}>
-            <Ionicons name="add" size={16} color={theme.colors.brand} />
-            <Text style={styles.newChatText}>{t('home.newChat', language.code)}</Text>
-          </Pressable>
-          <Pressable
-            testID="history-header-btn"
-            style={styles.historyHeaderBtn}
-            onPress={() => router.push('/(tabs)/history')}
-            hitSlop={6}
-          >
-            <Ionicons name="time-outline" size={22} color={theme.colors.brand} />
-          </Pressable>
-        </View>
+      <View style={styles.askTools} testID="ask-tools">
+        <Pressable
+          testID="header-lang-chip"
+          style={(s) => [styles.toolChip, focusRingStyle(s)]}
+          onPress={() => router.push('/(tabs)/settings?from=ask' as any)}
+          hitSlop={{ top: 6, bottom: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={`Change language. Current language: ${language.native}`}
+        >
+          <Ionicons name="language-outline" size={16} color={theme.colors.navy} />
+          <Text style={styles.toolChipText} numberOfLines={1}>{language.native}</Text>
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        <Pressable
+          testID="new-chat-button"
+          style={(s) => [styles.toolChip, focusRingStyle(s)]}
+          onPress={startNewChat}
+          hitSlop={{ top: 6, bottom: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel={t('home.newChat', language.code)}
+        >
+          <Ionicons name="add" size={18} color={theme.colors.navy} />
+          <Text style={styles.toolChipText} numberOfLines={1}>{t('home.newChat', language.code)}</Text>
+        </Pressable>
+        <Pressable
+          testID="history-header-btn"
+          style={(s) => [styles.toolChip, styles.toolChipIcon, focusRingStyle(s)]}
+          onPress={() => router.push('/(tabs)/history?from=ask' as any)}
+          hitSlop={{ top: 6, bottom: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel="Chat history"
+        >
+          <Ionicons name="time-outline" size={16} color={theme.colors.navy} />
+        </Pressable>
+        <Pressable
+          testID="ask-mute-btn"
+          style={(s) => [styles.toolChip, styles.toolChipIcon, !autoSpeak && styles.toolChipOff, focusRingStyle(s)]}
+          onPress={toggleMute}
+          hitSlop={{ top: 6, bottom: 6 }}
+          accessibilityRole="button"
+          accessibilityState={{ selected: !autoSpeak }}
+          accessibilityLabel={autoSpeak ? 'Mute: stop reading answers aloud' : 'Unmute: read answers aloud'}
+        >
+          <Ionicons name={autoSpeak ? 'volume-high-outline' : 'volume-mute-outline'} size={17} color={autoSpeak ? theme.colors.navy : theme.colors.muted} />
+        </Pressable>
       </View>
 
       {/* ── Verified-sources scrolling ticker ────────────────────────────── */}
-      <MarqueeBanner variant="light" />
+      {/* Owner, 5 Dec: the legal disclaimer scrolls here in light red. It used
+          to sit above the tab bar and took four lines of the chat. */}
+      <MarqueeBanner variant="notice" lead={t('disclaimer', language.code)} testID="global-disclaimer" />
 
       {/* Web-only fallback for Alert.alert (a no-op on react-native-web) —
           surfaces mic/permission errors that would otherwise vanish silently. */}
@@ -1932,8 +2386,10 @@ export default function ChatScreen() {
           <Pressable
             testID="voice-banner-dismiss"
             onPress={() => setVoiceBanner(null)}
-            hitSlop={10}
-            style={{ padding: 4 }}
+            hitSlop={UI_REVISION_V1 ? 13 : 10}
+            style={(s) => [{ padding: 4 }, focusRingStyle(s)]}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss voice notice"
           >
             <Ionicons name="close" size={18} color={theme.colors.onSurfaceTertiary} />
           </Pressable>
@@ -1972,11 +2428,23 @@ export default function ChatScreen() {
         Keeping it 0 also means the variable-height disclaimer banner (it wraps to
         3-4 lines on narrow phones) needs no hardcoded constant to track.
       */}
+      {/*
+        Android (APK test, 9 Dec 2026): "translate-with-padding" slid the whole
+        chat zone up over the header and padded its top by the keyboard height,
+        so an empty chat showed a big blank gap at the top, and the measured
+        lift came out short, leaving the typing bar behind the keyboard.
+        On Android we use "padding" instead: the header stays put, the chat
+        area gets shorter and the typing bar sits right on the keyboard.
+        automaticOffset measures the zone's real position on screen (edge to
+        edge), so no hand-tuned offset is needed. iOS and web are unchanged.
+      */}
       <KeyboardAvoidingView
         style={styles.chatZone}
-        behavior="translate-with-padding"
+        behavior={Platform.OS === 'android' ? 'padding' : 'translate-with-padding'}
+        automaticOffset={Platform.OS === 'android'}
         keyboardVerticalOffset={0}
       >
+        <ChatBackdrop />
         {/* SOS Emergency Banner — shown after a distress reply, dismissible */}
         {hasSosBanner && (
           <SosEmergencyBanner onDismiss={() => setHasSosBanner(false)} language={language.code} />
@@ -1986,44 +2454,83 @@ export default function ChatScreen() {
           ref={scrollRef}
           style={styles.chatScroll}
           contentContainerStyle={styles.scroll}
-          keyboardShouldPersistTaps="handled"
+          // The keyboard stays up while the person taps or scrolls the chat to
+          // read it (owner, 6 Dec). It goes away on a pull down into the typing
+          // bar (iOS natively; web in the effect above) or the arrow button.
+          keyboardShouldPersistTaps="always"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
         >
           {messages.length === 0 ? (
-            <View style={styles.empty}>
-              <View style={styles.emblem}>
-                <Ionicons name="library" size={40} color={theme.colors.brandSecondary} />
-              </View>
-              <Text style={styles.emptyTitle}>
+            <View style={styles.emptyB}>
+              <Text style={styles.emptyTitleB}>
                 {primaryInterest
                   ? `Hi${user?.name ? ` ${user.name.split(' ')[0]}` : ''}, ${primaryInterest.chatHeadline}`
-                  : t('home.headline', language.code)}
+                  : showAskTopics ? 'What do you need help with today?' : t('home.headline', language.code)}
               </Text>
-              <Text style={styles.emptySub}>
+              <Text style={styles.emptySubB}>
                 {primaryInterest
                   ? primaryInterest.chatSubline
-                  : t('home.sub', language.code)}
+                  : showAskTopics ? 'Pick a topic, type, or tap the mic and speak.' : t('home.sub', language.code)}
               </Text>
-              <View style={{ marginTop: theme.spacing.xl, gap: theme.spacing.sm, alignSelf: 'stretch', width: '100%' }}>
-                {activeSuggestions.map((s, i) => (
+              {showAskTopics && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.topicRow}
+                  contentContainerStyle={styles.topicRowContent}
+                  keyboardShouldPersistTaps="handled"
+                  testID="ask-topics"
+                >
+                  {ASK_TOPICS.map((tp) => {
+                    const on = askTopic === tp.id;
+                    return (
+                      <Pressable
+                        key={tp.label}
+                        testID={`ask-topic-${tp.id ?? 'popular'}`}
+                        style={(st) => [styles.topicChip, on && styles.topicChipOn, focusRingStyle(st)]}
+                        onPress={() => setAskTopic(tp.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                        accessibilityLabel={`${tp.label} questions`}
+                      >
+                        <Ionicons name={tp.icon} size={15} color={on ? theme.colors.paper : theme.colors.navy} />
+                        <Text style={[styles.topicChipText, on && { color: theme.colors.paper }]}>{tp.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              )}
+              <View style={[styles.qCard, !showAskTopics && { marginTop: theme.spacing.lg }]}>
+                {shownSuggestions.map((sg, i) => (
                   <Pressable
-                    key={i}
+                    key={`${askTopic ?? 'p'}-${i}`}
                     testID={`suggestion-${i}`}
-                    style={styles.suggestion}
-                    onPress={() => send(s.text)}
+                    style={(st) => [styles.qRow, i > 0 && styles.qRowDivider, focusRingStyle(st)]}
+                    onPress={() => send(sg.text)}
+                    accessibilityRole="button"
+                    accessibilityLabel={sg.text}
                   >
-                    <Ionicons name={s.icon} size={20} color={theme.colors.brand} />
-                    <Text style={styles.suggestionText} numberOfLines={3}>{s.text}</Text>
+                    <Text style={styles.qRowText} numberOfLines={3}>{sg.text}</Text>
+                    <Ionicons name="arrow-up-circle-outline" size={21} color={theme.colors.blue} />
                   </Pressable>
                 ))}
               </View>
+              {showAskTopics && (
+                <View style={styles.sourcesLine}>
+                  <Ionicons name="library-outline" size={15} color={theme.colors.goldText} />
+                  <Text style={styles.sourcesLineText}>Bharatiya Nyaya Sanhita · Constitution · Supreme Court</Text>
+                </View>
+              )}
 
               {/* ── Pro upgrade card — bottom of empty state, non-Pro users only ── */}
               {/* Batch FREE-V1-001: gated off for v1 (store IAP policy); flag stays false until a later release. */}
               {PRO_UPGRADE_ENABLED && !isPro && (
                 <Pressable
                   testID="pro-upgrade-card"
-                  style={styles.proUpgradeCard}
+                  style={(s) => [styles.proUpgradeCard, focusRingStyle(s)]}
                   onPress={() => router.push('/upgrade')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Upgrade to Pro. Lawyer-style deep answers, drafts and action plans."
                 >
                   <View style={styles.proUpgradeIconWrap}>
                     <Ionicons name="star" size={16} color="#fff" />
@@ -2058,14 +2565,18 @@ export default function ChatScreen() {
                       </View>
                     )}
                   </View>
-                  {m.role === 'assistant' && m.content.length > 0 && (
+                  {m.role === 'assistant' && m.content.length > 0 && m.content !== STOPPED_ANSWER_TEXT && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       {/* Save for offline reading */}
                       <Pressable
                         testID={`save-${m.id}`}
                         onPress={() => saveAnswer(m)}
-                        hitSlop={10}
+                        hitSlop={UI_REVISION_V1 ? 13 : 10}
                         disabled={!!m.saved}
+                        style={(s) => [focusRingStyle(s)]}
+                        accessibilityRole="button"
+                        accessibilityLabel={m.saved ? 'Saved for offline reading' : 'Save answer for offline reading'}
+                        accessibilityState={{ disabled: !!m.saved }}
                       >
                         <Ionicons
                           name={m.saved ? 'bookmark' : 'bookmark-outline'}
@@ -2077,14 +2588,24 @@ export default function ChatScreen() {
                       <Pressable
                         testID={`speed-${m.id}`}
                         onPress={cycleSpeechRate}
-                        hitSlop={8}
-                        style={styles.speedChip}
+                        hitSlop={UI_REVISION_V1 ? 15 : 8}
+                        style={(s) => [styles.speedChip, focusRingStyle(s)]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Playback speed: ${speechRate === 1.0 ? '1 times' : speechRate === 1.5 ? '1.5 times' : '2 times'}. Tap to change.`}
                       >
                         <Text style={styles.speedChipText}>
                           {speechRate === 1.0 ? '1x' : speechRate === 1.5 ? '1.5x' : '2x'}
                         </Text>
                       </Pressable>
-                      <Pressable testID={`speak-${m.id}`} onPress={() => speak(m.id, m.content)} hitSlop={10}>
+                      {/* B-95: speaker/listen icon had no accessible label. Label reflects state. */}
+                      <Pressable
+                        testID={`speak-${m.id}`}
+                        onPress={() => speak(m.id, m.content)}
+                        hitSlop={UI_REVISION_V1 ? 12 : 10}
+                        style={(s) => [focusRingStyle(s)]}
+                        accessibilityRole="button"
+                        accessibilityLabel={speakingId === m.id ? 'Stop reading answer aloud' : 'Listen to this answer'}
+                      >
                         {ttsLoadingId === m.id ? (
                           <ActivityIndicator size="small" color={theme.colors.brand} />
                         ) : (
@@ -2098,17 +2619,25 @@ export default function ChatScreen() {
                     </View>
                   )}
                 </View>
+                {streaming && m.role === 'assistant' && !m.content ? (
+                  <TypingDots />
+                ) : (
                 <Text
                   style={[
                     styles.msgText,
                     m.role === 'user' ? styles.userText : styles.aiText,
                   ]}
                 >
-                  {(m.role === 'assistant' && !streaming && m.citations && m.citations.length > 0
+                  {m.role === 'assistant' && !streaming && m.citations && m.citations.length > 0
                     ? splitVerdict(m.content).verdict
-                    : m.content) ||
-                    (streaming && m.role === 'assistant' ? '…' : '')}
+                    : m.content}
                 </Text>
+                )}
+                {m.role === 'assistant' && m.stopped && m.content !== STOPPED_ANSWER_TEXT && (
+                  <Text testID="answer-stopped-note" style={{ marginTop: 6, fontSize: 12, fontStyle: 'italic', color: theme.colors.onSurfaceSecondary }}>
+                    Stopped
+                  </Text>
+                )}
                 {(() => {
                   // Summary-first disclosure. Only legal answers (assistant reply
                   // with verified citations, once streaming has finished) get the
@@ -2125,11 +2654,14 @@ export default function ChatScreen() {
                     <>
                       <Pressable
                         testID={`legal-details-toggle-${m.id}`}
-                        style={styles.detailsToggle}
+                        style={(s) => [styles.detailsToggle, focusRingStyle(s)]}
                         onPress={() =>
                           setExpandedDetails((prev) => ({ ...prev, [m.id]: !prev[m.id] }))
                         }
                         hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: open }}
+                        accessibilityLabel={open ? 'Hide legal details' : 'View legal details'}
                       >
                         <Ionicons
                           name={open ? 'chevron-up' : 'document-text-outline'}
@@ -2168,13 +2700,13 @@ export default function ChatScreen() {
                                 )}
                                 {isIpcCitation(c) && (
                                   <View style={styles.ipcNoticeRow} testID={`ipc-notice-${c.key}`}>
-                                    <Ionicons name="information-circle" size={13} color="#92400E" />
+                                    <Ionicons name="information-circle" size={13} color="#8A6A1E" />
                                     <Text style={styles.ipcNoticeText}>This section has been renumbered or replaced under BNS 2023, effective 1 July 2024.</Text>
                                   </View>
                                 )}
                                 {!!c.registry_gap_note && (
                                   <View style={styles.gapNoteRow} testID={`gap-note-${c.key}`}>
-                                    <Ionicons name="information-circle-outline" size={13} color="#1D4ED8" />
+                                    <Ionicons name="information-circle-outline" size={13} color="#1E5BD0" />
                                     <Text style={styles.gapNoteText}>{c.registry_gap_note}</Text>
                                   </View>
                                 )}
@@ -2231,13 +2763,13 @@ export default function ChatScreen() {
                         )}
                         {isIpcCitation(c) && (
                           <View style={styles.ipcNoticeRow} testID={`ipc-notice-${c.key}`}>
-                            <Ionicons name="information-circle" size={13} color="#92400E" />
+                            <Ionicons name="information-circle" size={13} color="#8A6A1E" />
                             <Text style={styles.ipcNoticeText}>This section has been renumbered or replaced under BNS 2023, effective 1 July 2024.</Text>
                           </View>
                         )}
                         {!!c.registry_gap_note && (
                           <View style={styles.gapNoteRow} testID={`gap-note-${c.key}`}>
-                            <Ionicons name="information-circle-outline" size={13} color="#1D4ED8" />
+                            <Ionicons name="information-circle-outline" size={13} color="#1E5BD0" />
                             <Text style={styles.gapNoteText}>{c.registry_gap_note}</Text>
                           </View>
                         )}
@@ -2273,8 +2805,10 @@ export default function ChatScreen() {
                   return (
                     <Pressable
                       testID={`next-step-${m.id}`}
-                      style={styles.nextStep}
+                      style={(s) => [styles.nextStep, focusRingStyle(s)]}
                       onPress={() => router.push(step.route as any)}
+                      accessibilityRole="button"
+                      accessibilityLabel={step.label}
                     >
                       <Ionicons name={step.icon} size={18} color={theme.colors.onBrandSecondary} />
                       <Text style={styles.nextStepText}>{step.label}</Text>
@@ -2282,11 +2816,34 @@ export default function ChatScreen() {
                     </Pressable>
                   );
                 })()}
+                {(() => {
+                  // FIR is for crimes (owner, 22 Nov): a non-criminal complaint
+                  // question gets its matching notice / steps instead — unless
+                  // the answer's own next-step button already goes there.
+                  if (m.role !== 'assistant' || m.firIntent || !m.civilAction) return null;
+                  const act = m.civilAction;
+                  if (nextStepFor(m.citations)?.route === act.route) return null;
+                  return (
+                    <Pressable
+                      testID={`civil-action-${m.id}`}
+                      style={(s) => [styles.nextStep, focusRingStyle(s)]}
+                      onPress={() => router.push(act.route as any)}
+                      accessibilityRole="button"
+                      accessibilityLabel={act.label}
+                    >
+                      <Ionicons name={act.icon as any} size={18} color={theme.colors.onBrandSecondary} />
+                      <Text style={styles.nextStepText}>{act.label}</Text>
+                      <Ionicons name="chevron-forward" size={16} color={theme.colors.onBrandSecondary} />
+                    </Pressable>
+                  );
+                })()}
                 {m.role === 'assistant' && m.firIntent && (
                   <Pressable
                     testID={`fir-intent-cta-${m.id}`}
-                    style={styles.firIntentCard}
+                    style={(s) => [styles.firIntentCard, focusRingStyle(s)]}
                     onPress={() => router.push('/fir-draft' as any)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Start Guided FIR Draft. Answer 10 quick questions by voice or text to get a ready FIR draft in your language."
                   >
                     <Ionicons name="document-text" size={20} color="#fff" />
                     <View style={{ flex: 1 }}>
@@ -2299,8 +2856,10 @@ export default function ChatScreen() {
                 {m.role === 'assistant' && !!m.statePrompt && (
                   <Pressable
                     testID={`state-prompt-${m.id}`}
-                    style={styles.stateCard}
+                    style={(s) => [styles.stateCard, focusRingStyle(s)]}
                     onPress={() => router.push('/state')}
+                    accessibilityRole="button"
+                    accessibilityLabel={m.statePrompt}
                   >
                     <Ionicons name="location-outline" size={18} color={theme.colors.brand} />
                     <Text style={styles.stateCardText}>{m.statePrompt}</Text>
@@ -2320,9 +2879,11 @@ export default function ChatScreen() {
                       <Pressable
                         key={qi}
                         testID={`followup-chip-${m.id}-${qi}`}
-                        style={styles.followUpChip}
+                        style={(s) => [styles.followUpChip, focusRingStyle(s)]}
                         onPress={() => send(q)}
-                        hitSlop={6}
+                        hitSlop={UI_REVISION_V1 ? 8 : 6}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Ask: ${q}`}
                       >
                         <Ionicons name="arrow-redo-outline" size={13} color={theme.colors.brand} />
                         <Text style={styles.followUpChipText} numberOfLines={2}>{q}</Text>
@@ -2333,7 +2894,11 @@ export default function ChatScreen() {
               </View>
             ))
           )}
-          {streaming && <ActivityIndicator style={{ marginTop: 12 }} color={theme.colors.brand} />}
+          {/* One loading sign only: the dots inside the answer bubble. The
+              spinner shows only if no answer bubble exists yet. */}
+          {streaming && messages[messages.length - 1]?.role !== 'assistant' && (
+            <ActivityIndicator style={{ marginTop: 12 }} color={theme.colors.brand} />
+          )}
         </ScrollView>
 
         {/* Guest Mode: 1-question-left warning (non-blocking, input stays usable) */}
@@ -2355,15 +2920,19 @@ export default function ChatScreen() {
             <View style={styles.guestLimitBtnRow}>
               <Pressable
                 testID="guest-create-account-btn"
-                style={styles.guestLimitPrimaryBtn}
+                style={(s) => [styles.guestLimitPrimaryBtn, focusRingStyle(s)]}
                 onPress={() => { trackEvent('guest_converted_to_account'); router.push('/signup'); }}
+                accessibilityRole="button"
+                accessibilityLabel="Create free account"
               >
                 <Text style={styles.guestLimitPrimaryBtnText}>Create Free Account</Text>
               </Pressable>
               <Pressable
                 testID="guest-sign-in-btn"
-                style={styles.guestLimitSecondaryBtn}
+                style={(s) => [styles.guestLimitSecondaryBtn, focusRingStyle(s)]}
                 onPress={() => router.push('/login')}
+                accessibilityRole="button"
+                accessibilityLabel="Sign in"
               >
                 <Text style={styles.guestLimitSecondaryBtnText}>Sign In</Text>
               </Pressable>
@@ -2372,8 +2941,12 @@ export default function ChatScreen() {
           </View>
         )}
 
-        {/* Unified input / recording bar — mic button always mounted for gesture continuity */}
-        {locked && recording ? (
+        {/* Unified input / recording bar — mic button always mounted for gesture continuity.
+            27 Nov: with the voice pop-up on, the pop-up IS the listening screen —
+            the old red recording bar (dot, timer, moving lines) is not drawn
+            underneath it any more. The composer stays as it is behind the
+            pop-up. EXPO_PUBLIC_VOICE_SHEET=false brings the old bar back. */}
+        {locked && recording && !VOICE_SHEET ? (
           /* Hands-free locked recording bar — replaces the composer entirely.
              The user released their finger after dragging up; recording keeps
              going until they tap trash (discard) or the checkmark (finish). */
@@ -2386,19 +2959,33 @@ export default function ChatScreen() {
               </Text>
             </View>
             <Waveform />
-            <Pressable testID="locked-cancel-btn" style={styles.lockedIconBtn} onPress={onLockedCancel} hitSlop={10}>
+            <Pressable
+              testID="locked-cancel-btn"
+              style={(s) => [styles.lockedIconBtn, focusRingStyle(s)]}
+              onPress={onLockedCancel}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Discard recording"
+            >
               <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
             </Pressable>
-            <Pressable testID="locked-finish-btn" style={styles.lockedSendBtn} onPress={onLockedFinish} hitSlop={10}>
+            <Pressable
+              testID="locked-finish-btn"
+              style={(s) => [styles.lockedSendBtn, focusRingStyle(s)]}
+              onPress={onLockedFinish}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Finish recording and send"
+            >
               <Ionicons name="checkmark" size={22} color={theme.colors.onBrandPrimary} />
             </Pressable>
           </View>
         ) : (
           <View
-            style={[recording ? styles.recordingBar : styles.inputBar]}
-            testID={recording ? 'rec-bar' : 'input-bar'}
+            style={[recording && !VOICE_SHEET ? styles.recordingBar : styles.inputBar]}
+            testID={recording && !VOICE_SHEET ? 'rec-bar' : 'input-bar'}
           >
-            {recording ? (
+            {recording && !VOICE_SHEET ? (
               <>
                 {/* Timer + red dot + live waveform on the left */}
                 <View style={styles.recLeft}>
@@ -2467,14 +3054,34 @@ export default function ChatScreen() {
               </>
             ) : (
               <>
+                {inputFocused && (
+                  <Pressable
+                    testID="keyboard-down-button"
+                    onPress={hideKeyboard}
+                    style={(st) => [styles.kbDown, focusRingStyle(st)]}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close the keyboard"
+                  >
+                    <Ionicons name="chevron-down" size={20} color={theme.colors.navy} />
+                  </Pressable>
+                )}
                 <TextInput
+                  ref={inputRef}
+                  onFocus={() => setInputFocused(true)}
+                  onBlur={() => setInputFocused(false)}
                   testID="chat-input"
-                  style={styles.input}
+                  style={[styles.input, Platform.OS === 'web' && input.length > 0 && webInputHeight > 44 && { height: Math.min(webInputHeight, 84) }]}
                   value={input}
                   onChangeText={setInput}
                   placeholder={`Ask in ${language.native}…`}
-                  placeholderTextColor={theme.colors.onSurfaceTertiary}
+                  placeholderTextColor={UI_REVISION_V1 ? theme.colors.onSurfaceSecondary : theme.colors.onSurfaceTertiary}
                   multiline
+                  // One line tall until the person types more (web starts at two
+                  // and does not grow by itself, so the height follows the text).
+                  rows={1}
+                  onContentSizeChange={Platform.OS === 'web' ? (e) => setWebInputHeight(e.nativeEvent.contentSize.height + 2) : undefined}
+                  accessibilityLabel={`Ask a question in ${language.native}`}
                   editable={!streaming && !transcribing}
                   returnKeyType={Platform.OS !== 'web' ? 'send' : 'default'}
                   blurOnSubmit={false}
@@ -2498,30 +3105,51 @@ export default function ChatScreen() {
                 Pressable (see onWebMicPress) — press-and-hold has no
                 reliable equivalent with a mouse, and can trigger the
                 browser's own text-selection/context-menu on touch. */}
-            {(!recording && input.trim().length > 0) ? (
+            {streaming ? (
+              <Pressable
+                testID="stop-button"
+                onPress={stopAnswer}
+                style={(s) => [styles.stop, focusRingStyle(s)]}
+                accessibilityRole="button"
+                accessibilityLabel="Stop answer"
+                hitSlop={6}
+              >
+                <View style={styles.stopSquare} />
+              </Pressable>
+            ) : (!recording && input.trim().length > 0) ? (
               <Pressable
                 testID="send-button"
                 onPress={() => send(input)}
                 disabled={streaming}
-                style={styles.send}
+                style={(s) => [styles.send, focusRingStyle(s)]}
+                accessibilityRole="button"
+                accessibilityLabel="Send message"
+                accessibilityState={{ disabled: streaming }}
               >
-                <Ionicons name="arrow-up" size={24} color={theme.colors.onBrandPrimary} />
+                <Ionicons name="arrow-up" size={22} color={theme.colors.onBrandPrimary} />
               </Pressable>
-            ) : Platform.OS === 'web' ? (
+            ) : (Platform.OS === 'web' || VOICE_SHEET) ? (
+              // With the voice pop-up on, phones use the same tap-to-start mic as
+              // the web: one tap opens the pop-up, Done or Cancel closes it.
               <Pressable
                 testID="mic-button"
                 onPress={onWebMicPress}
-                style={recording ? styles.micRecording : styles.mic}
+                style={(s) => [recording ? styles.micRecording : styles.mic, focusRingStyle(s)]}
+                accessibilityRole="button"
+                accessibilityLabel={recording ? 'Stop recording and send' : 'Record a voice message'}
               >
                 {transcribing ? (
-                  <ActivityIndicator color={theme.colors.onBrandPrimary} />
+                  <ActivityIndicator color={theme.colors.navy} />
                 ) : (
-                  <Ionicons name={recording ? 'stop' : 'mic'} size={26} color={theme.colors.onBrandPrimary} />
+                  <Ionicons name={recording ? 'stop' : 'mic'} size={22} color={theme.colors.navy} />
                 )}
               </Pressable>
             ) : (
               <Animated.View
                 testID="mic-button"
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={recording ? (slideCancelled ? 'Release to cancel recording' : 'Recording — slide left to cancel, up to lock') : 'Press and hold to record a voice message'}
                 style={[
                   recording ? styles.micRecording : styles.mic,
                   recording && {
@@ -2536,12 +3164,12 @@ export default function ChatScreen() {
                 {...micPanResponder.panHandlers}
               >
                 {transcribing ? (
-                  <ActivityIndicator color={theme.colors.onBrandPrimary} />
+                  <ActivityIndicator color={theme.colors.navy} />
                 ) : (
                   <Ionicons
                     name={recording && slideCancelled ? 'trash' : 'mic'}
                     size={26}
-                    color={theme.colors.onBrandPrimary}
+                    color={theme.colors.navy}
                   />
                 )}
               </Animated.View>
@@ -2555,7 +3183,9 @@ export default function ChatScreen() {
       <Modal
         visible={showTranscriptModal}
         transparent
-        animationType="fade"
+        // Web: no fade, so the pop-up and its focus trap are gone at once and
+        // Edit can put the cursor (and the phone keyboard) in the typing box.
+        animationType={Platform.OS === 'web' ? 'none' : 'fade'}
         onRequestClose={cancelTranscript}
       >
         <View style={styles.pwOverlay}>
@@ -2591,8 +3221,10 @@ export default function ChatScreen() {
 
             <Pressable
               testID="transcript-send-btn"
-              style={[styles.tcSendBtn, transcriptMismatch && styles.tcSendBtnWarn]}
+              style={(s) => [styles.tcSendBtn, transcriptMismatch && styles.tcSendBtnWarn, focusRingStyle(s)]}
               onPress={sendTranscript}
+              accessibilityRole="button"
+              accessibilityLabel={transcriptMismatch ? 'Send anyway' : 'Correct, send message'}
             >
               <Ionicons name="send" size={16} color={theme.colors.onBrandPrimary} />
               <Text style={styles.tcSendText}>{transcriptMismatch ? 'Send anyway' : 'Correct — send'}</Text>
@@ -2601,18 +3233,22 @@ export default function ChatScreen() {
             <View style={styles.tcRow}>
               <Pressable
                 testID="transcript-edit-btn"
-                style={styles.tcSecondaryBtn}
+                style={(s) => [styles.tcSecondaryBtn, focusRingStyle(s)]}
                 onPress={editTranscriptInComposer}
+                accessibilityRole="button"
+                accessibilityLabel="Edit transcript in the text box"
               >
                 <Ionicons name="pencil" size={14} color={theme.colors.brand} />
                 <Text style={styles.tcSecondaryText}>Edit</Text>
               </Pressable>
               <Pressable
                 testID="transcript-cancel-btn"
-                style={styles.tcSecondaryBtn}
-                onPress={cancelTranscript}
+                style={(s) => [styles.tcSecondaryBtn, focusRingStyle(s)]}
+                onPress={reRecordTranscript}
+                accessibilityRole="button"
+                accessibilityLabel="Re-record your voice message"
               >
-                <Ionicons name="mic-off" size={14} color={theme.colors.brand} />
+                <Ionicons name="mic" size={14} color={theme.colors.brand} />
                 <Text style={styles.tcSecondaryText}>Re-record</Text>
               </Pressable>
             </View>
@@ -2645,11 +3281,13 @@ export default function ChatScreen() {
 
                 <Pressable
                   testID="paywall-upgrade-btn"
-                  style={styles.pwUpgrade}
+                  style={(s) => [styles.pwUpgrade, focusRingStyle(s)]}
                   onPress={() => {
                     setPaywall(null);
                     router.push('/upgrade');
                   }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Upgrade to Pro"
                 >
                   <Ionicons name="star" size={18} color={theme.colors.onBrandPrimary} />
                   <Text style={styles.pwUpgradeText}>Upgrade to Pro</Text>
@@ -2659,10 +3297,13 @@ export default function ChatScreen() {
 
             <Pressable
               testID="paywall-continue-basic-btn"
+              style={(s) => [UI_REVISION_V1 && { minHeight: 44, paddingVertical: 10, paddingHorizontal: 4 }, focusRingStyle(s)]}
               onPress={() => {
                 setPaywall(null);
                 setProMode(false);
               }}
+              accessibilityRole="button"
+              accessibilityLabel="Continue in Basic mode, free and unlimited"
             >
               <Text style={styles.pwContinue}>Continue in Basic mode (free, unlimited) →</Text>
             </Pressable>

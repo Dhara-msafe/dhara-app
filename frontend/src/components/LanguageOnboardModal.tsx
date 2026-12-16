@@ -7,7 +7,8 @@
  *   2. Visual — Tappable language-chip grid (top 10 Indian languages + "More").
  *
  * Key persisted in AsyncStorage: `lang_onboarded_v1_<userId>` (or `_guest`).
- * Not shown on consent / language / login / register / state-selection screens.
+ * Shown only on the Home tab (B-73); never on consent / language / login /
+ * register / state-selection or any directly opened page.
  *
  * P0 fix (consent-overlay bug): the eligibility check used to be a true
  * one-shot (`checkedRef.current`, set forever on first non-excluded route)
@@ -63,7 +64,18 @@ const TOP_LANGUAGES: Language[] = [
 // Screens where the modal must NOT appear. '/state' added (P0 fix) — signup
 // briefly passes through /state?onboarding=1 before ConsentGuard redirects
 // to /consent; without this, the modal could open there and persist.
-const EXCLUDED_PATHS = ['/consent', '/language', '/login', '/register', '/welcome', '/state'];
+const EXCLUDED_PATHS = ['/consent', '/permissions-setup', '/language', '/login', '/register', '/welcome', '/state'];
+
+// B-73 (17 Nov 2026): the picker is a first-run prompt, so it only opens on
+// the Home tab (where every sign-in lands). Before, it opened on ANY page —
+// on a fresh install, opening /me, /my-data or /settings/data-privacy
+// directly (link, refresh, notification) put the picker over that page and
+// taps meant for the page selected languages instead. Other pages never open
+// it; the prompt simply waits until the person next lands on Home. ('/' is
+// not listed: app/index.tsx only redirects, and the app passes through it at
+// start-up before restoring the page that was actually opened.)
+const ONBOARD_PATHS = ['/home'];
+const isOnboardPath = (p?: string | null) => !!p && ONBOARD_PATHS.includes(p);
 
 const STORAGE_KEY = (uid: string) => `lang_onboarded_v1_${uid}`;
 
@@ -105,7 +117,7 @@ export function LanguageOnboardModal() {
     }
 
     const onExcludedRoute = EXCLUDED_PATHS.some(p => pathname?.startsWith(p));
-    if (onExcludedRoute) {
+    if (onExcludedRoute || !isOnboardPath(pathname)) {
       // Never open here, and close immediately if we land here while open —
       // regardless of any decision made earlier on a different route.
       setVisible(false);
@@ -116,12 +128,22 @@ export function LanguageOnboardModal() {
     checkedForUidRef.current = uid;
 
     const key = STORAGE_KEY(uid as string);
-    AsyncStorage.getItem(key).then(v => {
+    // W1-J04 / B-73 (12 Nov 2026): if a language was already chosen on this
+    // phone (first-launch language screen or Settings), do not ask again after
+    // sign-in; record it as done for this account.
+    Promise.all([AsyncStorage.getItem(key), AsyncStorage.getItem('gk_lang')]).then(([v, deviceLang]) => {
       // Race guard: only honour this async result if, by the time it
       // resolves, we're still on a non-excluded route for this SAME account.
-      if (EXCLUDED_PATHS.some(p => pathnameRef.current?.startsWith(p))) return;
+      if (EXCLUDED_PATHS.some(p => pathnameRef.current?.startsWith(p)) || !isOnboardPath(pathnameRef.current)) {
+        // B-73: left Home before the check finished — decide again on the
+        // next visit to Home instead of never.
+        if (checkedForUidRef.current === uid) checkedForUidRef.current = null;
+        return;
+      }
       if (checkedForUidRef.current !== uid) return;
-      if (!v) setVisible(true);
+      if (v) return;
+      if (deviceLang) { AsyncStorage.setItem(key, '1').catch(() => {}); return; }
+      setVisible(true);
     }).catch(() => {});
   }, [user, pathname]);
 
@@ -129,7 +151,8 @@ export function LanguageOnboardModal() {
   useEffect(() => {
     if (!visible) return;
     // Small delay so the modal animation finishes before audio starts
-    const t = setTimeout(() => { listen(VOICE_PROMPT); }, 600);
+    // B-94/B-79: fixed, canned onboarding prompt -- never metered.
+    const t = setTimeout(() => { listen(VOICE_PROMPT, 'fixed_screen'); }, 600);
     return () => { clearTimeout(t); stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -137,7 +160,7 @@ export function LanguageOnboardModal() {
   // ── Handlers ─────────────────────────────────────────────────────────────
   const replay = useCallback(() => {
     stop();
-    setTimeout(() => listen(VOICE_PROMPT), 150);
+    setTimeout(() => listen(VOICE_PROMPT, 'fixed_screen'), 150);
   }, [listen, stop]);
 
   const onConfirm = useCallback(async () => {
@@ -244,6 +267,7 @@ export function LanguageOnboardModal() {
 
           {/* Continue button */}
           <Pressable
+            testID="language-onboard-continue"
             accessibilityRole="button"
             accessibilityLabel={`Continue with ${selected.name}`}
             style={[styles.continueBtn, saving && styles.continueBtnDisabled]}
@@ -278,7 +302,7 @@ const styles = StyleSheet.create({
     backgroundColor: c.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 24,
     // iOS shadow
     shadowColor: '#000',
@@ -307,8 +331,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontFamily: theme.fonts.heading,
-    fontSize: 20,
+    fontFamily: theme.fonts.display,
+    fontSize: 17,
     color: c.ink,
     marginBottom: 2,
   },
@@ -320,7 +344,7 @@ const styles = StyleSheet.create({
   },
   hint: {
     fontFamily: theme.fonts.body,
-    fontSize: 13,
+    fontSize: 12,
     color: c.muted,
     marginBottom: 16,
   },
@@ -333,7 +357,7 @@ const styles = StyleSheet.create({
   },
   chip: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 50,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: c.border,
@@ -349,7 +373,7 @@ const styles = StyleSheet.create({
   },
   chipNative: {
     fontFamily: theme.fonts.bodySemiBold,
-    fontSize: 15,
+    fontSize: 13,
     color: c.ink,
   },
   chipNativeActive: {
@@ -357,7 +381,7 @@ const styles = StyleSheet.create({
   },
   chipName: {
     fontFamily: theme.fonts.body,
-    fontSize: 11,
+    fontSize: 12,
     color: c.muted,
     marginTop: 2,
   },
@@ -374,7 +398,7 @@ const styles = StyleSheet.create({
   },
   moreTxt: {
     fontFamily: theme.fonts.bodySemiBold,
-    fontSize: 14,
+    fontSize: 13,
     color: c.primary,
   },
   continueBtn: {
@@ -389,8 +413,8 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   continueTxt: {
-    fontFamily: theme.fonts.heading,
-    fontSize: 17,
+    fontFamily: theme.fonts.display,
+    fontSize: 15,
     color: '#fff',
   },
 });

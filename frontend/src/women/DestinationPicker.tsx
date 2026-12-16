@@ -25,6 +25,7 @@
  *   authToken     Bearer token for saved-places API calls; omit for guest
  *   testID        Root testID for Playwright / native automation
  */
+import { API_BASE } from '@/src/apiBase';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, TextInput, Pressable, StyleSheet,
@@ -126,7 +127,7 @@ interface Props {
 
 // ── Radius presets ────────────────────────────────────────────────────────────
 
-const RADIUS_PRESETS = [
+export const RADIUS_PRESETS = [
   { label: '100 m', meters: 100 },
   { label: '200 m', meters: 200 },
   { label: '300 m', meters: 300 },
@@ -134,7 +135,7 @@ const RADIUS_PRESETS = [
 const RADIUS_MIN = 50;
 const RADIUS_MAX = 2000;
 
-function isPreset(m: number) {
+export function isPreset(m: number) {
   return RADIUS_PRESETS.some(p => p.meters === m);
 }
 
@@ -153,12 +154,13 @@ async function fetchAddressSuggestions(base: string, query: string): Promise<Add
 // Both calls THROW on any non-2xx/network error so callers can fail closed
 // (hide the dropdown, leave the manual Search button fully functional).
 async function fetchPlacesAutocomplete(
-  base: string, input: string, sessionToken: string,
+  base: string, input: string, sessionToken: string, authToken: string,
   bias?: { latitude: number; longitude: number } | null,
 ): Promise<PlacesSuggestion[]> {
   const r = await fetch(
     `${base}/api/geo/autocomplete?input=${encodeURIComponent(input)}&session_token=${encodeURIComponent(sessionToken)}&limit=6`
-    + (bias ? `&lat=${bias.latitude.toFixed(5)}&lng=${bias.longitude.toFixed(5)}` : '')
+    + (bias ? `&lat=${bias.latitude.toFixed(5)}&lng=${bias.longitude.toFixed(5)}` : ''),
+    { headers: { Authorization: `Bearer ${authToken}` } },
   );
   if (!r.ok) throw new Error(`places_autocomplete_${r.status}`);
   const j = await r.json();
@@ -166,10 +168,11 @@ async function fetchPlacesAutocomplete(
 }
 
 async function fetchPlaceDetails(
-  base: string, placeId: string, sessionToken: string, provider: string
+  base: string, placeId: string, sessionToken: string, provider: string, authToken: string,
 ): Promise<{ label: string; latitude: number; longitude: number } | null> {
   const r = await fetch(
-    `${base}/api/geo/details?place_id=${encodeURIComponent(placeId)}&session_token=${encodeURIComponent(sessionToken)}&provider=${encodeURIComponent(provider)}`
+    `${base}/api/geo/details?place_id=${encodeURIComponent(placeId)}&session_token=${encodeURIComponent(sessionToken)}&provider=${encodeURIComponent(provider)}`,
+    { headers: { Authorization: `Bearer ${authToken}` } },
   );
   if (!r.ok) throw new Error(`places_details_${r.status}`);
   return r.json();
@@ -237,7 +240,7 @@ async function updateSavedPlace(
 
 // ── Custom radius modal ───────────────────────────────────────────────────────
 
-function CustomRadiusModal({
+export function CustomRadiusModal({
   visible, initial, onSave, onCancel,
 }: { visible: boolean; initial: number; onSave: (m: number) => void; onCancel: () => void }) {
   const [raw, setRaw] = useState(String(initial));
@@ -495,7 +498,7 @@ function LocationIntroModal({
 }
 
 export function DestinationPicker({ value, onChange, authToken, testID, apiBase, gpsForegroundEnabled }: Props) {
-  const base = apiBase ?? process.env.EXPO_PUBLIC_BACKEND_URL ?? '';
+  const base = apiBase ?? API_BASE;
 
   // ── Stale-closure guard ───────────────────────────────────────────────────
   // All async callbacks (map events, search results, Places debounce) that
@@ -637,7 +640,10 @@ export function DestinationPicker({ value, onChange, authToken, testID, apiBase,
     setSearchError(false);
 
     if (placesDebounceRef.current) clearTimeout(placesDebounceRef.current);
-    if (!PLACES_AUTOCOMPLETE_ENABLED) return;
+    // N-02: /api/geo/autocomplete now requires an authenticated session.
+    // Without one, fail closed exactly like the flag-off path — dropdown
+    // stays off, the manual OSM Search button keeps working.
+    if (!PLACES_AUTOCOMPLETE_ENABLED || !authToken) return;
 
     const trimmed = text.trim();
     if (trimmed.length < SEARCH_MIN_CHARS) {
@@ -663,7 +669,7 @@ export function DestinationPicker({ value, onChange, authToken, testID, apiBase,
       setPlacesLoading(true);
       try {
         // Bias only when the user has already allowed location.
-        const results = await fetchPlacesAutocomplete(base, trimmed, token, livePointRef.current);
+        const results = await fetchPlacesAutocomplete(base, trimmed, token, authToken, livePointRef.current);
         if (placesReqRef.current !== reqId) return; // superseded by newer keystroke
         setPlacesSuggestions(results);
         setPlacesEmpty(results.length === 0);
@@ -678,15 +684,15 @@ export function DestinationPicker({ value, onChange, authToken, testID, apiBase,
         if (placesReqRef.current === reqId) setPlacesLoading(false);
       }
     }, PLACES_DEBOUNCE_MS);
-  }, [onChange, base]);
+  }, [onChange, base, authToken]);
 
   const selectPlacesSuggestion = useCallback(async (s: PlacesSuggestion) => {
     const token = placesSessionTokenRef.current;
     setShowPlacesDropdown(false);
-    if (!token) return;
+    if (!token || !authToken) return;
     setPlacesLoading(true);
     try {
-      const details = await fetchPlaceDetails(base, s.place_id, token, s.provider);
+      const details = await fetchPlaceDetails(base, s.place_id, token, s.provider, authToken);
       if (details) {
         // Read ref: the user may have changed radiusMeters after typing started.
         onChange({
@@ -706,7 +712,7 @@ export function DestinationPicker({ value, onChange, authToken, testID, apiBase,
       setPlacesEmpty(false);
       placesSessionTokenRef.current = null; // session concluded — fresh token next search
     }
-  }, [base, onChange]);
+  }, [base, onChange, authToken]);
 
   const selectSuggestion = useCallback((s: AddressSuggestion) => {
     // Read ref: address suggestions may resolve after a radius chip was tapped.
@@ -1106,9 +1112,13 @@ export function DestinationPicker({ value, onChange, authToken, testID, apiBase,
         <Ionicons name="information-circle-outline" size={15} color={c.muted} />
         <Text style={styles.disclosureTxt}>
           {gpsForegroundEnabled
-            // GPS feature is on for this journey: say so accurately — foreground-only,
-            // not yet running, never background, never an automatic alert.
-            ? `Planned arrival area only. Radius selection does not activate geofence monitoring. If you start this journey, DHARA will share your location only while this app is open on your screen — never in the background, and no one is alerted automatically. ${ADDRESS_SOURCE_DISCLOSURE}`
+            // A13: GPS is on for this journey. Say what actually happens.
+            // The old wording promised "no one is alerted automatically",
+            // which the app itself contradicts: a missed check-in creates an
+            // alert for the people she chose, and from A32 their phone can be
+            // notified. What is still true is foreground-only sharing, and
+            // that DHARA sends no text message of its own.
+            ? `Planned arrival area only. Radius selection does not activate geofence monitoring. If you start this journey, DHARA will share your location only while this app is open on your screen — never in the background. If you miss your check-in, the people you chose are alerted in DHARA automatically. DHARA does not send them a text message. ${ADDRESS_SOURCE_DISCLOSURE}`
             // Default (feature off): no GPS capability exists for this journey at all.
             : `Planned arrival area only. Radius selection does not activate geofence monitoring or any location tracking. ${ADDRESS_SOURCE_DISCLOSURE}`}
         </Text>
@@ -1152,12 +1162,12 @@ export function DestinationPicker({ value, onChange, authToken, testID, apiBase,
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  fieldLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink, marginBottom: 8, marginTop: 4 },
+  fieldLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink, marginBottom: 8, marginTop: 4 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' },
   input: {
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines,
     borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13,
-    fontFamily: theme.fonts.body, fontSize: 15, color: c.ink,
+    fontFamily: theme.fonts.body, fontSize: 13, color: c.ink,
     // flex:1 alone can overflow on web (intrinsic min-content width), which
     // pushed the bookmark button off a 375px screen.
     minWidth: 0, flexShrink: 1,
@@ -1183,19 +1193,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14,
     borderRadius: 999, borderWidth: 1, borderColor: c.navy, backgroundColor: c.surface,
   },
-  liveBtnTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.navy },
-  liveNote: { fontFamily: theme.fonts.body, fontSize: 11, color: c.muted, lineHeight: 16, marginBottom: 8 },
+  liveBtnTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.navy },
+  liveNote: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, lineHeight: 16, marginBottom: 8 },
   suggestionRow: {
     flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.lines,
   },
-  suggestionTxt: { flex: 1, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink, lineHeight: 18 },
-  suggestionSecondaryTxt: { fontFamily: theme.fonts.body, fontSize: 11, color: c.muted, marginTop: 1 },
-  suggestionEmptyTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, padding: 12, fontStyle: 'italic' },
+  suggestionTxt: { flex: 1, fontFamily: theme.fonts.body, fontSize: 12, color: c.ink, lineHeight: 16 },
+  suggestionSecondaryTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 1 },
+  suggestionEmptyTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, padding: 12 },
   savedSection: { marginBottom: 16 },
   savedHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
   savedTitle: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
-  emptyTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, fontStyle: 'italic', paddingVertical: 4 },
+  emptyTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, paddingVertical: 4 },
   savedRow: {
     flexDirection: 'row', alignItems: 'center', borderRadius: 12,
     borderWidth: 1.5, borderColor: c.lines, backgroundColor: c.surface,
@@ -1203,7 +1213,7 @@ const styles = StyleSheet.create({
   },
   savedRowSelected: { borderColor: c.navy, backgroundColor: c.navySoft },
   savedMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
-  savedLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
+  savedLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink },
   savedMeta: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 1 },
   iconBtn: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
   radiusRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 10 },
@@ -1212,36 +1222,36 @@ const styles = StyleSheet.create({
     borderWidth: 1.5, borderColor: c.lines, backgroundColor: c.surface, minWidth: 68, alignItems: 'center',
   },
   radiusChipActive: { borderColor: c.navy, backgroundColor: c.navySoft },
-  radiusTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 14, color: c.muted },
+  radiusTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.muted },
   radiusTxtActive: { color: c.navy },
   disclosureBox: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 7,
     backgroundColor: c.surface, borderRadius: 10, borderWidth: 1,
     borderColor: c.lines, padding: 10, marginTop: 4,
   },
-  disclosureTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, flex: 1, lineHeight: 18 },
+  disclosureTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, flex: 1, lineHeight: 16 },
 });
 
 const mStyles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 24 },
-  box: { backgroundColor: '#fff', borderRadius: 18, padding: 24, width: '100%', maxWidth: 380, gap: 12 },
-  title: { fontFamily: theme.fonts.displayBold, fontSize: 18, color: c.ink },
-  hint: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 18 },
+  box: { backgroundColor: '#fff', borderRadius: 18, padding: 18, width: '100%', maxWidth: 380, gap: 12 },
+  title: { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
+  hint: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
   input: {
     borderWidth: 1, borderColor: c.lines, borderRadius: 10, padding: 12,
-    fontFamily: theme.fonts.body, fontSize: 16, color: c.ink,
+    fontFamily: theme.fonts.body, fontSize: 14, color: c.ink,
   },
-  err: { fontFamily: theme.fonts.body, fontSize: 13, color: c.error },
+  err: { fontFamily: theme.fonts.body, fontSize: 12, color: c.error },
   row: { flexDirection: 'row', gap: 10, marginTop: 4 },
   btn: { flex: 1, borderRadius: 10, padding: 12, alignItems: 'center' },
   btnCancel: { borderWidth: 1, borderColor: c.lines },
   btnSave: { backgroundColor: c.navy },
   btnDanger: { backgroundColor: c.emergencyRed },
-  btnCancelTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.muted },
-  btnSaveTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff' },
+  btnCancelTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.muted },
+  btnSaveTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: '#fff' },
   chipRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5, borderColor: c.lines, backgroundColor: c.surface },
   chipActive: { borderColor: c.navy, backgroundColor: c.navySoft },
-  chipTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.muted },
+  chipTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.muted },
   chipActiveTxt: { color: c.navy },
 });

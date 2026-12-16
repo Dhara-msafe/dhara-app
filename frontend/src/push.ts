@@ -1,15 +1,23 @@
 /**
- * Emergent-managed push notifications (SuprSend relay) — client side.
+ * Push notifications — client side. The backend sends through our own
+ * Firebase Cloud Messaging project (backend/push.py, FCM HTTP v1).
  *
- * Registration is USER-INITIATED ONLY (Settings -> "Push notifications"
- * toggle). We never request the OS permission on cold start - see
- * <handle_permissions_contract>: ask contextually, after clear intent, and
- * never dead-end the user if they decline.
+ * The OS permission is only ever REQUESTED from a user action (first-run
+ * setup's "Allow", or Settings -> "Push notifications"). We never prompt on
+ * cold start - see <handle_permissions_contract>.
+ *
+ * Registering this phone with the backend is separate: once the permission is
+ * already granted, syncPushRegistration() registers silently whenever a
+ * signed-in session starts (called from app/_layout.tsx). Without it, a
+ * Trusted Circle member who allowed notifications at first run - before they
+ * had an account - was never registered and got no alerts.
  *
  * Uses the NATIVE device push token (getDevicePushTokenAsync), not Expo's
- * own push-token abstraction - the SuprSend relay talks to FCM/APNs
- * directly, which is exactly why an Android build needs a real
- * google-services.json before this can work on a device.
+ * own push-token abstraction - on Android that is an FCM registration
+ * token the backend addresses directly, which is why an Android build needs
+ * the google-services.json of the same Firebase project the backend's
+ * service-account key belongs to. (iOS returns an APNs token; the backend
+ * stores it but sends to Android only until the iOS follow-up.)
  */
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -28,11 +36,11 @@ export type PushPermissionState = 'granted' | 'denied' | 'undetermined' | 'unsup
 //    The original data payload is preserved so deep-links still work.
 //
 //  LAYER 2 — Server-side (required for lock-screen in background/killed state):
-//    The SuprSend/FCM/APNs payload sent by the backend MUST use the generic
-//    title "New message" and body "Tap to open."  The actual action_url lives
-//    in the data payload (never in the visible title/body).
-//    → Update the notification template in the SuprSend dashboard.
-//    → Backend /api/notify calls should always pass:
+//    The FCM payload sent by the backend (backend/push.py) shows the
+//    caller's title/message on the lock screen, so every send_push() caller
+//    must keep them generic (audited by test_p1_notification_content_audit).
+//    The actual action_url lives in the data payload.
+//    → Backend send_push calls should pass, for anything sensitive:
 //        title: "New message"
 //        body:  "Tap to open."
 //        data:  { action_url: "<real destination>" }
@@ -48,12 +56,19 @@ const REDACTED_BODY  = 'Tap to open.';
 // We set shouldShowBanner: false on the handler so the RAW notification is
 // never displayed; then we fire our own generic scheduled notification below.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: false, // suppress raw notification — we re-schedule below
-    shouldShowList:   false,
-    shouldPlaySound:  false,
-    shouldSetBadge:   false,
-  }),
+  handleNotification: async (n) => {
+    // Head Out's own on-phone prompts (headOutJourneyAlerts.ts) are written
+    // without place names already, so they show as they are.
+    const d = (n?.request?.content?.data ?? {}) as any;
+    // ...and so does the generic replacement scheduled below.
+    const own = !!(d.dharaJourney || d.__redacted);
+    return {
+      shouldShowBanner: own, // suppress raw notification — we re-schedule below
+      shouldShowList:   own,
+      shouldPlaySound:  own,
+      shouldSetBadge:   false,
+    };
+  },
 });
 
 // Listener that fires the redacted replacement.
@@ -61,11 +76,14 @@ Notifications.setNotificationHandler({
 Notifications.addNotificationReceivedListener((notification) => {
   // Preserve the original data payload so action_url tap-listeners still work.
   const originalData = notification.request.content.data ?? {};
+  // Never re-schedule our own local prompts (they carry their own buttons)
+  // or a replacement we scheduled ourselves (that would loop).
+  if ((originalData as any).dharaJourney || (originalData as any).__redacted) return;
   Notifications.scheduleNotificationAsync({
     content: {
       title: REDACTED_TITLE,
       body:  REDACTED_BODY,
-      data:  originalData,
+      data:  { ...originalData, __redacted: true },
       sound: true,
     },
     trigger: null, // fire immediately
@@ -104,7 +122,36 @@ export async function enablePushNotifications(
     return { granted: false, canAskAgain: !!perm.canAskAgain };
   }
 
+  await registerThisDevice(token, userId);
+  return { granted: true, canAskAgain: true };
+}
+
+/** Registers this phone's push token for the signed-in user, WITHOUT asking
+ * for permission. Does nothing unless notifications are already allowed.
+ * Safe to call on every sign-in/app start: the backend upserts the token. */
+export async function syncPushRegistration(token: string, userId: string): Promise<boolean> {
+  if (Platform.OS === 'web' || !token || !userId) return false;
   try {
+    const perm = await Notifications.getPermissionsAsync();
+    if (perm.status !== 'granted') return false;
+  } catch {
+    return false;
+  }
+  return registerThisDevice(token, userId);
+}
+
+async function registerThisDevice(token: string, userId: string): Promise<boolean> {
+  try {
+    if (Platform.OS === 'android') {
+      // backend/push.py targets this channel id. HIGH importance so a
+      // missed-check-in alert makes a sound and shows as a heads-up banner.
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'Safety alerts',
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: 'default',
+        vibrationPattern: [0, 250, 250, 250],
+      });
+    }
     const devicePushToken = await Notifications.getDevicePushTokenAsync();
     await fetch(`${API_BASE}/api/register-push`, {
       method: 'POST',
@@ -115,18 +162,36 @@ export async function enablePushNotifications(
         device_token: devicePushToken.data,
       }),
     });
+    return true;
   } catch {
     // Registration hiccup shouldn't block the rest of the app - the OS
-    // permission is still granted; the user can just try the toggle again.
+    // permission is still granted; the next app start or the Settings toggle
+    // tries again.
+    return false;
   }
-  return { granted: true, canAskAgain: true };
 }
 
-/** Fires when the user taps a notification (foreground, background, or cold
- * start via getLastNotificationResponseAsync - call sites handle that). */
+/** Fires when the user taps a notification while the app is running
+ * (foreground or background). A tap that launched the app from closed is
+ * read once with takeColdStartActionUrl(). */
 export function addNotificationTapListener(onTap: (actionUrl: string | null) => void) {
   return Notifications.addNotificationResponseReceivedListener((response) => {
     const url = (response.notification.request.content.data as any)?.action_url ?? null;
     onTap(url);
   });
+}
+
+/** The action_url of the notification tap that launched the app from closed,
+ * or null. Returns each launch tap only once, so re-renders and later
+ * sign-ins in the same run do not reopen it. */
+let coldStartTaken = false;
+export async function takeColdStartActionUrl(): Promise<string | null> {
+  if (coldStartTaken || Platform.OS === 'web') return null;
+  coldStartTaken = true;
+  try {
+    const response = await Notifications.getLastNotificationResponseAsync();
+    return ((response?.notification.request.content.data as any)?.action_url as string) ?? null;
+  } catch {
+    return null;
+  }
 }

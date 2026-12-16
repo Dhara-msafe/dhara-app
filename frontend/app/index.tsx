@@ -1,16 +1,21 @@
-import { useEffect } from 'react';
-import { View, ActivityIndicator, StyleSheet, Image } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
+import IntroAnimation from '@/src/ui/IntroAnimation';
 
+// App start: the opening animation (logo settles in, mic sound rings, wordmark)
+// plays once per launch, then we go on to Home / language / sign in. We wait
+// for both the animation and the saved sign-in check, whichever is slower.
 export default function Index() {
   const { token, loading } = useAuth();
   const router = useRouter();
+  const [introDone, setIntroDone] = useState(false);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !introDone) return;
     (async () => {
       if (token) {
         router.replace('/(tabs)/home');
@@ -20,21 +25,15 @@ export default function Index() {
       const savedLang = await AsyncStorage.getItem('gk_lang');
       router.replace(savedLang ? '/login' : '/language');
     })();
-  }, [token, loading, router]);
+  }, [token, loading, introDone, router]);
 
   return (
     <View style={styles.c} testID="splash-screen">
-      <Image
-        source={require('../assets/images/dhara_logo_full.png')}
-        style={styles.logo}
-        resizeMode="contain"
-      />
-      <ActivityIndicator color={theme.colors.gold} style={{ marginTop: 32 }} />
+      <IntroAnimation onDone={() => setIntroDone(true)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  c: { flex: 1, backgroundColor: theme.colors.brand, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 40 },
-  logo: { width: 260, height: 260, resizeMode: 'contain' },
+  c: { flex: 1, backgroundColor: theme.colors.brand },
 });

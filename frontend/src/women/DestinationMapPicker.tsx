@@ -33,11 +33,12 @@
  *  User tap/drag → update markerCoord + fire onPositionChange once.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import MapView, { Circle, Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import type { Region } from 'react-native-maps';
 import { theme } from '@/src/theme';
 import { isValidCoord, isValidRadius } from '@/src/utils/mapValidation';
+import { LocateMeButton } from '@/src/women/LocateMeButton';
 
 const c = theme.colors;
 
@@ -70,11 +71,30 @@ export interface Props {
   userLocation?: { latitude: number; longitude: number; accuracy: number | null } | null;
   /** Bump to recentre the map on the live position. */
   followUserKey?: number;
+  /**
+   * 14 Dec 2026: shows the round "my location" button on the map. Called on
+   * tap (the parent asks for the position if it doesn't have it yet).
+   */
+  onLocateMe?: () => void;
+  /**
+   * A36: true while a finger is on the map, false when it lifts.
+   *
+   * This map lives inside a scrolling page. Without this, the page takes the
+   * drag and scrolls instead of moving the pin, which is tester bug T1: she
+   * cannot place her destination at all. The parent turns page scrolling off
+   * while this is true.
+   */
+  onInteractionChange?: (active: boolean) => void;
   testID?: string;
   /** Map height in px. Defaults to 220 (the original embedded-preview size)
    * so every existing call site is unaffected; pass a larger value for a
    * full-screen map step (e.g. the arrival-radius wizard screen). */
   mapHeight?: number;
+  /** 12 Dec 2026: true while her first location fix is still on its way.
+   * With no destination pin yet, a "Finding your location…" panel shows
+   * instead of the map, so it never opens on a far-away default spot (Delhi)
+   * and then jumps to her. */
+  waitingForLocation?: boolean;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -87,8 +107,11 @@ export function DestinationMapPicker({
   recenterKey,
   userLocation,
   followUserKey,
+  onLocateMe,
+  onInteractionChange,
   testID,
   mapHeight = 220,
+  waitingForLocation = false,
 }: Props) {
   // react-native-maps MapView is a class component; cast to any keeps
   // TypeScript happy across library versions while preserving runtime behaviour.
@@ -136,6 +159,15 @@ export function DestinationMapPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [followUserKey]);
 
+  // The map mounts only once her position (or a pin) is known: start the
+  // marker there rather than at the default it was first seeded with.
+  const showLoader = waitingForLocation && !hasPin && !userLocation;
+  useEffect(() => {
+    if (showLoader) return;
+    setMarkerCoord({ latitude: pinLat, longitude: pinLng });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showLoader]);
+
   // ── Tap-to-move ────────────────────────────────────────────────────────────
   const handleMapPress = useCallback(
     (e: any) => {
@@ -165,8 +197,28 @@ export function DestinationMapPicker({
     longitudeDelta: DELTA,
   };
 
+  // A36: onTouchStart / onTouchEnd fire for touches anywhere in this view,
+  // including ones the map itself handles, so the page can be frozen for as
+  // long as she is working with the map.
+  const touch = (active: boolean) => () => {
+    try { onInteractionChange?.(active); } catch { /* never block a touch */ }
+  };
+
   return (
-    <View style={styles.wrap} testID={testID ?? 'destination-map-picker'}>
+    <View
+      style={styles.wrap}
+      testID={testID ?? 'destination-map-picker'}
+      onTouchStart={touch(true)}
+      onTouchEnd={touch(false)}
+      onTouchCancel={touch(false)}
+    >
+      <View style={{ position: 'relative' }}>
+      {showLoader ? (
+        <View style={[styles.loader, { height: mapHeight }]} testID="destination-map-picker-locating">
+          <ActivityIndicator size="small" color={c.navy} />
+          <Text style={styles.loaderTxt}>Finding your location…</Text>
+        </View>
+      ) : (
       <MapView
         ref={mapRef}
         testID="destination-map-picker-mapview"
@@ -174,6 +226,9 @@ export function DestinationMapPicker({
         // Google Maps on both Android and iOS (requires EXPO_PUBLIC_GOOGLE_MAPS_IOS_API_KEY
         // to be injected via app.config.js → ios.config.googleMapsApiKey for iOS).
         provider={PROVIDER_GOOGLE}
+        // Always the light map: on Android the map otherwise follows the
+        // phone's dark mode, even though the app itself is light-only.
+        userInterfaceStyle="light"
         initialRegion={initialRegion}
         // ── Live position: drawn by the OS map only after the parent has the
         //    user's permission. Never followed, never uploaded. ───────────────
@@ -191,10 +246,11 @@ export function DestinationMapPicker({
           testID="destination-map-picker-marker"
           coordinate={markerCoord}
           draggable
-          onDragEnd={handleDragEnd}
+          onDragStart={touch(true)}
+          onDragEnd={(e: any) => { handleDragEnd(e); onInteractionChange?.(false); }}
           title="Planned destination"
           description="Planned arrival area — drag or tap map to adjust"
-          pinColor="#1A3F74"
+          pinColor="#082B4F"
         />
         {/* Radius circle: PLANNED ARRIVAL AREA, not active geofencing.
             Only rendered when radiusMeters is finite and within 50–2000 m. */}
@@ -209,6 +265,23 @@ export function DestinationMapPicker({
           />
         )}
       </MapView>
+      )}
+      {!showLoader && onLocateMe && (
+        <LocateMeButton
+          hasFix={!!userLocation}
+          onPress={() => {
+            if (userLocation) {
+              mapRef.current?.animateToRegion(
+                { latitude: userLocation.latitude, longitude: userLocation.longitude, latitudeDelta: DELTA, longitudeDelta: DELTA },
+                350,
+              );
+            }
+            onLocateMe();
+          }}
+        />
+      )}
+
+      </View>
 
       <Text style={styles.hint} testID="destination-map-picker-hint">
         {hasPin
@@ -222,9 +295,11 @@ export function DestinationMapPicker({
 const styles = StyleSheet.create({
   wrap: { marginBottom: 14, alignSelf: 'stretch', width: '100%' },
   map: { height: 220, width: '100%', borderRadius: 14 },
+  loader: { width: '100%', borderRadius: 14, backgroundColor: c.surfaceSecondary, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  loaderTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted },
   hint: {
     fontFamily: theme.fonts.body,
-    fontSize: 11,
+    fontSize: 12,
     color: c.muted,
     marginTop: 6,
     lineHeight: 15,

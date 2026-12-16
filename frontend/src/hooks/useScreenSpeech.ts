@@ -2,6 +2,9 @@ import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { File, Paths } from 'expo-file-system';
+// 26 Nov (Vivek): expo-file-system 58 made write/writeBytes run in the background
+// (they return a Promise). The *Sync forms keep the SDK 55 behaviour: the file is
+// fully written before the next line runs (player / share / close / offset).
 import { setAudioModeAsync } from 'expo-audio';
 import { useAuth } from '../auth';
 import { API_BASE } from '../apiBase';
@@ -27,7 +30,7 @@ async function writeAudioBuffer(
   file.create();
   // file.write(Uint8Array) is supported in expo-file-system ≥19 (SDK 54).
   // Cast via unknown to satisfy strict-null checks; the runtime type is correct.
-  (file.write as (c: Uint8Array) => void)(new Uint8Array(buffer));
+  (file.writeSync as (c: Uint8Array) => void)(new Uint8Array(buffer));
   return {
     uri: file.uri,
     cleanup: () => {
@@ -53,7 +56,7 @@ export function useScreenSpeech() {
     stopNativeTTS(); setSpeaking(false); setBlocked(false);
   }, []);
   useFocusEffect(useCallback(() => () => stop(), [stop, language.code]));
-  const listen = useCallback(async (text: string) => {
+  const listen = useCallback(async (text: string, freeReason?: 'fixed_screen' | 'replay') => {
     if (speaker.current?.playbackBlocked) { speaker.current.retryPlayback(); return; }
     if (active.current) { stop(); return; }
     stop(); setError('');
@@ -86,7 +89,7 @@ export function useScreenSpeech() {
       if (generation.current !== id) return;
       const group = `screen-${Date.now()}-${id}`;
       const cloud = new ChunkedSpeaker({
-        apiBase: API_BASE, token, language: language.code, group,
+        apiBase: API_BASE, token, language: language.code, group, freeReason,
         writeAudio: async (buffer, index) => {
           if (Platform.OS === 'web') {
             const uri = URL.createObjectURL(new Blob([buffer], { type: 'audio/mpeg' }));

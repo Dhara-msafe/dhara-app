@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, FlatList, ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth, API_BASE } from '@/src/auth';
@@ -17,7 +17,7 @@ import { theme } from '@/src/theme';
 
 const NAVY  = theme.colors.primary;
 const GOLD  = theme.colors.gold;
-const CREAM = '#F8F6F0';
+const CREAM = '#FFFAF2';
 const HINT  = '#8A8A8A';
 
 type CaseRow = {
@@ -35,10 +35,10 @@ type CaseRow = {
 
 function statusColor(status: string | null): { bg: string; fg: string } {
   const s = (status || '').toUpperCase();
-  if (s === 'PENDING') return { bg: '#FEF3C7', fg: '#92400E' };
-  if (s === 'DISPOSED') return { bg: '#D1FAE5', fg: '#065F46' };
-  if (!s) return { bg: '#F3F4F6', fg: '#6B7280' };
-  return { bg: '#E0E7FF', fg: NAVY };
+  if (s === 'PENDING') return { bg: '#FFF4E6', fg: '#8A6A1E' };
+  if (s === 'DISPOSED') return { bg: '#D1FAE5', fg: '#087951' };
+  if (!s) return { bg: '#EEF3FC', fg: '#64788A' };
+  return { bg: '#D2E1FD', fg: NAVY };
 }
 
 function CaseCard({ row, onPress }: { row: CaseRow; onPress?: () => void }) {
@@ -123,6 +123,11 @@ export default function LookupResults() {
   const [loading, setLoading]   = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // B-88: distinguishes "nothing to retry" (no search term was ever given)
+  // from a real fetch failure, so the error action can say "Go Back"
+  // instead of "Try Again" — retrying an empty search would just repeat
+  // the same dead end.
+  const [noSearchTerm, setNoSearchTerm] = useState(false);
   const [caseDetail, setCaseDetail] = useState<CaseRow | null>(null);
   const [results, setResults]   = useState<CaseRow[]>([]);
   const [page, setPage]         = useState(1);
@@ -133,6 +138,7 @@ export default function LookupResults() {
   const fetchCnr = useCallback(async (cnr: string) => {
     setLoading(true);
     setErrorMsg(null);
+    setNoSearchTerm(false);
     try {
       const r = await fetch(`${API_BASE}/api/cases/cnr/${encodeURIComponent(cnr)}`, { headers: authHeaders });
       if (r.status === 401) { await forceLogout(); return; }
@@ -151,7 +157,7 @@ export default function LookupResults() {
   }, [token]);
 
   const fetchParty = useCallback(async (name: string, pageNum: number, append: boolean) => {
-    if (append) setLoadingMore(true); else { setLoading(true); setErrorMsg(null); }
+    if (append) setLoadingMore(true); else { setLoading(true); setErrorMsg(null); setNoSearchTerm(false); }
     try {
       const r = await fetch(
         `${API_BASE}/api/cases/search?name=${encodeURIComponent(name)}&page=${pageNum}`,
@@ -187,9 +193,25 @@ export default function LookupResults() {
     if (!token) { router.replace('/login' as any); return; }
     if (mode === 'cnr' && cnrParam) fetchCnr(cnrParam);
     else if (mode === 'party' && nameParam) fetchParty(nameParam, 1, false);
+    else {
+      // B-88: this screen used to default `loading` to true and only ever
+      // flip it to false inside fetchCnr()/fetchParty()'s `finally` block.
+      // Opened directly with no search term (a direct URL hit, a refresh
+      // that dropped the query params, or a stale link) meant neither
+      // fetch ever ran, so `loading` stayed true and the spinner never
+      // resolved. Surface an explicit empty-state/error instead.
+      setLoading(false);
+      setNoSearchTerm(true);
+      setErrorMsg(
+        mode === 'cnr'
+          ? 'No CNR number was provided. Please go back and enter a CNR to search.'
+          : 'No name was provided. Please go back and enter a name to search.'
+      );
+    }
   }, [mode, cnrParam, nameParam, authLoading, token]);
 
   const handleRetry = () => {
+    if (noSearchTerm) { router.back(); return; }
     if (mode === 'cnr') fetchCnr(cnrParam);
     else fetchParty(nameParam, 1, false);
   };
@@ -208,10 +230,10 @@ export default function LookupResults() {
     : `"${nameParam}"${params.stateName ? ` · ${params.stateName}` : ''}${params.districtName ? `, ${params.districtName}` : ''}`;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={[]}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back-outline" size={22} color={GOLD} />
+          <Ionicons name="chevron-back" size={24} color="#fff" />
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle} numberOfLines={1}>
@@ -229,12 +251,12 @@ export default function LookupResults() {
       )}
 
       {!loading && errorMsg && (
-        <View style={styles.center}>
-          <Ionicons name="alert-circle-outline" size={40} color="#DC2626" />
+        <View style={styles.center} testID="lookup-results-error">
+          <Ionicons name={noSearchTerm ? 'search-outline' : 'alert-circle-outline'} size={40} color={noSearchTerm ? HINT : '#C73236'} />
           <Text style={styles.errorText}>{errorMsg}</Text>
-          <Pressable style={styles.retryBtn} onPress={handleRetry}>
-            <Ionicons name="refresh" size={16} color="#fff" />
-            <Text style={styles.retryBtnText}>Try Again</Text>
+          <Pressable style={styles.retryBtn} onPress={handleRetry} testID="lookup-results-retry">
+            <Ionicons name={noSearchTerm ? 'chevron-back' : 'refresh'} size={16} color="#fff" />
+            <Text style={styles.retryBtnText}>{noSearchTerm ? 'Go Back' : 'Try Again'}</Text>
           </Pressable>
         </View>
       )}
@@ -284,7 +306,7 @@ export default function LookupResults() {
                   Showing all-India matches for this name. Use the state/district above as a guide to identify the right case.
                 </Text>
               </View>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <View style={styles.center}>
@@ -302,7 +324,7 @@ export default function LookupResults() {
                   Data sourced from eCourtsIndia public records. Please verify with your court before relying on this for legal action.
                 </Text>
               )
-            ) : null
+            ) : undefined
           }
         />
       )}
@@ -318,43 +340,43 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: 'rgba(211,182,117,0.25)',
   },
   backBtn: { padding: 4 },
-  headerTitle: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  headerSub: { color: GOLD, fontSize: 12, fontWeight: '500', marginTop: 2 },
+  headerTitle: { color: '#fff', fontSize: 14, fontFamily: 'InterBold'},
+  headerSub: { color: GOLD, fontSize: 12, fontFamily: 'InterMedium', marginTop: 2 },
 
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 12 },
-  loadingText: { color: NAVY, fontSize: 14, fontWeight: '500' },
-  errorText: { color: '#374151', fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  loadingText: { color: NAVY, fontSize: 13, fontFamily: 'InterMedium'},
+  errorText: { color: '#102A45', fontFamily: 'Inter', fontSize: 13, textAlign: 'center', lineHeight: 18 },
   retryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: NAVY, paddingHorizontal: 18, paddingVertical: 11, borderRadius: 10, marginTop: 4 },
-  retryBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  emptyText: { color: '#374151', fontSize: 15, fontWeight: '600', textAlign: 'center' },
-  emptyHint: { color: HINT, fontSize: 13, textAlign: 'center', lineHeight: 18 },
+  retryBtnText: { color: '#fff', fontSize: 13, fontFamily: 'InterBold'},
+  emptyText: { color: '#102A45', fontSize: 13, fontFamily: 'InterSemiBold', textAlign: 'center' },
+  emptyHint: { color: HINT, fontFamily: 'Inter', fontSize: 12, textAlign: 'center', lineHeight: 16 },
 
   contentPad: { padding: 16, gap: 12, flex: 1 },
   listContent: { padding: 16, gap: 12, flexGrow: 1 },
 
-  card: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#E5E7EB', padding: 14, gap: 6, marginBottom: 12 },
+  card: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#E6DFD1', padding: 14, gap: 6, marginBottom: 12 },
   cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
-  cardTitle: { flex: 1, fontSize: 14, fontWeight: '700', color: NAVY, lineHeight: 19 },
+  cardTitle: { flex: 1, fontSize: 13, fontFamily: 'InterBold', color: NAVY, lineHeight: 17 },
   statusChip: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 6 },
-  statusChipText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.3 },
+  statusChipText: { fontSize: 11, fontFamily: 'InterExtraBold', letterSpacing: 0.3 },
 
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  metaText: { fontSize: 12.5, color: '#4B5563', flex: 1 },
+  metaText: { fontFamily: 'Inter', fontSize: 13, color: '#64788A', flex: 1 },
 
   dateRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  dateChip: { backgroundColor: '#F3F4F6', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  dateChipLabel: { fontSize: 10, color: HINT, fontWeight: '600' },
-  dateChipValue: { fontSize: 12.5, color: '#1F2937', fontWeight: '700' },
+  dateChip: { backgroundColor: '#EEF3FC', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  dateChipLabel: { fontSize: 11, color: HINT, fontFamily: 'InterSemiBold'},
+  dateChipValue: { fontSize: 13, color: '#102A45', fontFamily: 'InterBold'},
 
   viewMoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginTop: 4 },
-  viewMoreText: { fontSize: 12.5, color: NAVY, fontWeight: '700' },
+  viewMoreText: { fontSize: 13, color: NAVY, fontFamily: 'InterBold'},
 
-  partiesCard: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#E5E7EB', padding: 14, gap: 12 },
+  partiesCard: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#E6DFD1', padding: 14, gap: 12 },
   partyBlock: { gap: 4 },
-  partyLabel: { fontSize: 12, fontWeight: '800', color: NAVY, letterSpacing: 0.2, marginBottom: 2 },
-  partyName: { fontSize: 13.5, color: '#374151', lineHeight: 19 },
+  partyLabel: { fontSize: 12, fontFamily: 'InterExtraBold', color: NAVY, letterSpacing: 0.2, marginBottom: 2 },
+  partyName: { fontFamily: 'Inter', fontSize: 13, color: '#102A45', lineHeight: 17 },
 
-  disclaimer: { fontSize: 11.5, color: HINT, lineHeight: 16, textAlign: 'center', paddingHorizontal: 8, marginTop: 4, marginBottom: 8 },
-  noteCard: { flexDirection: 'row', gap: 8, backgroundColor: '#EEF2FF', borderRadius: 10, padding: 12, alignItems: 'flex-start', marginBottom: 12 },
-  noteText: { flex: 1, fontSize: 12.5, color: NAVY, lineHeight: 17 },
+  disclaimer: { fontFamily: 'Inter', fontSize: 13, color: HINT, lineHeight: 16, textAlign: 'center', paddingHorizontal: 8, marginTop: 4, marginBottom: 8 },
+  noteCard: { flexDirection: 'row', gap: 8, backgroundColor: '#EEF5FF', borderRadius: 10, padding: 12, alignItems: 'flex-start', marginBottom: 12 },
+  noteText: { flex: 1, fontFamily: 'Inter', fontSize: 13, color: NAVY, lineHeight: 17 },
 });

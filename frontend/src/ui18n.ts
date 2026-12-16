@@ -40,8 +40,8 @@ export const UI: Record<string, L> = {
   'home.journeys':   { en: 'Help journeys', hi: 'मदद के रास्ते', mr: 'मदतीचे मार्ग', ta: 'உதவி வழிகள்' },
   'home.journeysSub':{ en: 'Pick one, or just speak', hi: 'एक चुनें, या बस बोलें', mr: 'एक निवडा, किंवा बोला', ta: 'ஒன்றைத் தேர்வுசெய்யவும்' },
   'home.allHelp':    { en: 'All help', hi: 'सारी मदद', mr: 'सर्व मदत', ta: 'அனைத்து உதவி' },
-  'home.verified':   { en: 'Every answer is checked', hi: 'हर उत्तर जाँचा जाता है', mr: 'प्रत्येक उत्तर तपासले जाते', ta: 'ஒவ்வொரு பதிலும் சரிபார்க்கப்படும்' },
-  'home.verifiedSub':{ en: 'against current Indian law before you hear it.', hi: 'वर्तमान भारतीय कानून के अनुसार, सुनाने से पहले।', mr: 'सध्याच्या भारतीय कायद्यानुसार.', ta: 'தற்போதைய இந்திய சட்டத்தின்படி.' },
+  'home.verified':   { en: 'Answers draw on', hi: 'उत्तर खोजे जाते हैं', mr: 'उत्तरे आधारित आहेत', ta: 'பதில்கள் அடிப்படையாகும்' },
+  'home.verifiedSub':{ en: 'current Indian law (BNS 2023, BNSS, Constitution).', hi: 'वर्तमान भारतीय कानून पर।', mr: 'सध्याच्या भारतीय कायद्यावर.', ta: 'தற்போதைய இந்திய சட்டத்தின் மீது.' },
   'home.why':        { en: 'Why?', hi: 'क्यों?', mr: 'का?', ta: 'ஏன்?' },
   'home.myFiles':    { en: 'My files', hi: 'मेरी फाइलें', mr: 'माझ्या फायली', ta: 'எனது கோப்புகள்' },
   'home.seeAll':     { en: 'See all', hi: 'सभी देखें', mr: 'सर्व पहा', ta: 'அனைத்தையும்' },
@@ -51,6 +51,12 @@ export const UI: Record<string, L> = {
   // ── Journey tiles ────────────────────────────────────────────────
   'j.shield':        { en: 'Women\u2019s Shield', hi: 'महिला सुरक्षा', mr: 'महिला सुरक्षा', ta: 'பெண்கள் கவசம்' },
   'j.shield.sub':    { en: 'महिला सुरक्षा', hi: 'महिला सुरक्षा' },
+  // UI_V22_HOME_SIMPLE: Head out and Family Journey become tiles in the Help
+  // journeys grid. English only on purpose — tr() falls back to en, and an
+  // invented Hindi/Marathi/Tamil string is worse than an English one. Both
+  // need a native check before the grid ships in those languages.
+  'j.headout':       { en: 'Head out safely' },
+  'j.family':        { en: 'Family Journey' },
   'j.missing':       { en: 'Missing person', hi: 'गुमशुदा व्यक्ति', mr: 'हरवलेली व्यक्ती', ta: 'காணாமல் போனவர்' },
   'j.missing.sub':   { en: 'गुमशुदा', hi: 'गुमशुदा' },
   'j.police':        { en: 'Police & FIR', hi: 'पुलिस और FIR', mr: 'पोलिस आणि FIR', ta: 'காவல் & FIR' },
@@ -78,6 +84,8 @@ export const UI: Record<string, L> = {
   'all.sec.soon':    { en: 'COMING SOON', hi: 'जल्द आ रहा है', mr: 'लवकरच', ta: 'விரைவில்' },
   'all.soon':        { en: 'Tell me when it\u2019s ready', hi: 'तैयार होने पर बताएं', mr: 'तयार झाल्यावर सांगा', ta: 'தயாரானதும் சொல்லுங்கள்' },
   'all.shield.sub':  { en: 'Rights, safe journeys, private evidence', hi: 'अधिकार, सुरक्षित यात्रा, निजी सबूत' },
+  // v2.2 phase 8 (UI_V22_P8): Police & FIR had the Women's Shield line. hi needs native review.
+  'all.police.sub':  { en: 'File an FIR, your rights at the police station', hi: 'FIR दर्ज कराना, थाने में आपके अधिकार' },
   'all.missing.sub': { en: 'Report, share poster, next steps', hi: 'रिपोर्ट, पोस्टर, अगले कदम' },
   'all.emergency':   { en: 'Emergency', hi: 'आपातकाल', mr: 'आणीबाणी', ta: 'அவசரம்' },
   'all.emergency.sub':{ en: '112 and nearest help', hi: '112 और नज़दीकी मदद' },
@@ -134,7 +142,10 @@ export const UI: Record<string, L> = {
   'ws.code.sub':     { en: 'An ordinary sentence that opens help', hi: 'एक सामान्य वाक्य जो मदद खोलता है', mr: 'मदत उघडणारे सामान्य वाक्य', ta: 'உதவியைத் திறக்கும் சாதாரண வாக்கியம்' },
   'ws.setup':        { en: 'Set up', hi: 'सेट करें', mr: 'सेट करा', ta: 'அமை' },
   'ws.talk':         { en: 'Talk to someone', hi: 'किसी से बात करें', mr: 'कोणाशी बोला', ta: 'யாரிடமாவது பேசுங்கள்' },
-  'ws.talk.sub':     { en: 'Tap to call — DHARA picks the right one for you', hi: 'कॉल करने के लिए दबाएं — DHARA सही नंबर चुनती है', mr: 'कॉल करण्यासाठी दाबा — DHARA योग्य क्रमांक निवडते', ta: 'அழைக்க தட்டவும் — DHARA சரியானதைத் தேர்வுசெய்யும்' },
+  'ws.talk.sub':     { en: 'Emergency numbers (calling will be enabled in a future update)', hi: 'आपातकालीन नंबर (कॉलिंग भविष्य के अपडेट में सक्षम होगी)', mr: 'आपत्कालीन क्रमांक (कॉलिंग भविष्यातील अपडेटमध्ये सक्षम होईल)', ta: 'அவசர எண்கள் (அழைப்பு எதிர்கால புதுப்பிப்பில் இயக்கப்படும்)' },
+  // v2.2 phase 6 (UI_V22_P6): built only from already-approved strings —
+  // the 'ws.talk.sub' prefix + the 'em.tapcall' text used on Emergency.
+  'ws.talk.sub.v22': { en: 'Emergency numbers — Tap to open dialler', hi: 'आपातकालीन नंबर — डायलर खोलने के लिए टैप करें', mr: 'आपत्कालीन क्रमांक — डायलर उघडण्यासाठी टॅप करा', ta: 'அவசர எண்கள் — டயலரைத் திறக்க தட்டவும்' },
   'ws.plan':         { en: 'My safety plan', hi: 'मेरी सुरक्षा योजना', mr: 'माझी सुरक्षा योजना', ta: 'எனது பாதுகாப்பு திட்டம்' },
   'ws.plan.sub':     { en: 'Answer 8 questions at your own pace. Nothing is shared unless you choose.', hi: '8 सवालों के जवाब अपनी गति से दें। जब तक आप न चाहें, कुछ साझा नहीं होता।', mr: '8 प्रश्नांची उत्तरे तुमच्या गतीने द्या. तुम्ही निवडल्याशिवाय काहीही शेअर होत नाही.', ta: '8 கேள்விகளுக்கு உங்கள் வேகத்தில் பதிலளியுங்கள். நீங்கள் தேர்வுசெய்யாவிட்டால் எதுவும் பகிரப்படாது.' },
   'ws.start':        { en: 'Start', hi: 'शुरू करें', mr: 'सुरू करा', ta: 'தொடங்கு' },
@@ -147,8 +158,10 @@ export const UI: Record<string, L> = {
 
   // ── Emergency ────────────────────────────────────────────────────
   'em.danger':       { en: 'YOU MAY BE IN DANGER', hi: 'आप खतरे में हो सकते हैं', mr: 'तुम्ही धोक्यात असू शकता', ta: 'நீங்கள் ஆபத்தில் இருக்கலாம்' },
+  // v2.2 design spec subtitle: "Pick one. Each button does one thing."
+  'em.subtitle':     { en: 'Pick one. Each button does one thing.', hi: 'एक चुनें। हर बटन एक काम करता है।', mr: 'एक निवडा. प्रत्येक बटण एक काम करते.', ta: 'ஒன்றைத் தேர்ந்தெடுங்கள். ஒவ்வொரு பொத்தானும் ஒரு செயலைச் செய்கிறது.' },
   'em.quickexit':    { en: 'Quick exit', hi: 'तुरंत बाहर', mr: 'त्वरित बाहेर', ta: 'விரைவு வெளியேறு' },
-  'em.tapcall':      { en: 'Tap to call', hi: 'कॉल करने के लिए दबाएं', mr: 'कॉल करण्यासाठी दाबा', ta: 'அழைக்க தட்டவும்' },
+  'em.tapcall':      { en: 'Tap to open dialler', hi: 'डायलर खोलने के लिए टैप करें', mr: 'डायलर उघडण्यासाठी टॅप करा', ta: 'டயலரைத் திறக்க தட்டவும்' },
   'em.oneNumber':    { en: 'Police · ambulance · women\u2019s help — one number', hi: 'पुलिस · एम्बुलेंस · महिला मदद — एक नंबर' },
   'em.silent':       { en: 'Silent alert', hi: 'मौन अलर्ट' },
   'em.silent.sub':   { en: 'Prepare a message to my circle', hi: 'मेरे लोगों के लिए संदेश तैयार करें', mr: 'विश्वासू व्यक्तींना संदेश तयार करा', ta: 'நம்பகமானவர்களுக்கு செய்தி தயாரிக்கவும்' },
@@ -158,7 +171,7 @@ export const UI: Record<string, L> = {
   'em.officer.sub':  { en: 'Show my rights', hi: 'मेरे अधिकार दिखाएं' },
   'em.nearest':      { en: 'Nearest help', hi: 'नज़दीकी मदद' },
   'em.nearest.sub':  { en: 'Find services in Maps', hi: 'मैप में मदद खोजें', mr: 'नकाशात मदत शोधा', ta: 'வரைபடத்தில் உதவியைத் தேடவும்' },
-  'em.powerTip':     { en: 'In immediate danger, use your phone to call 112. Emergency SOS button shortcuts vary by phone; check your device settings. DHARA does not monitor emergencies.', hi: 'तुरंत खतरे में अपने फोन से 112 कॉल करें। इमरजेंसी SOS शॉर्टकट फोन के अनुसार बदलते हैं; सेटिंग देखें। DHARA आपात स्थिति की निगरानी नहीं करता।', mr: 'तातडीचा धोका असल्यास फोनवरून 112 वर कॉल करा. SOS शॉर्टकट फोननुसार बदलतात; सेटिंग्ज तपासा. DHARA आपत्कालीन परिस्थितीवर लक्ष ठेवत नाही.', ta: 'உடனடி ஆபத்தில் தொலைபேசியில் 112 அழைக்கவும். SOS குறுக்குவழிகள் சாதனத்திற்கேற்ப மாறும்; அமைப்புகளைப் பார்க்கவும். DHARA அவசரநிலைகளை கண்காணிப்பதில்லை.' },
+  'em.powerTip':     { en: 'DHARA does not monitor emergencies and cannot send help for you. You make every call and press every send. Emergency SOS shortcuts vary by phone — check your device settings.', hi: 'तुरंत खतरे में अपने फोन से 112 कॉल करें। इमरजेंसी SOS शॉर्टकट फोन के अनुसार बदलते हैं; सेटिंग देखें। DHARA आपात स्थिति की निगरानी नहीं करता।', mr: 'तातडीचा धोका असल्यास फोनवरून 112 वर कॉल करा. SOS शॉर्टकट फोननुसार बदलतात; सेटिंग्ज तपासा. DHARA आपत्कालीन परिस्थितीवर लक्ष ठेवत नाही.', ta: 'உடனடி ஆபத்தில் தொலைபேசியில் 112 அழைக்கவும். SOS குறுக்குவழிகள் சாதனத்திற்கேற்ப மாறும்; அமைப்புகளைப் பார்க்கவும். DHARA அவசரநிலைகளை கண்காணிப்பதில்லை.' },
   'em.safe':         { en: 'I\u2019m safe now', hi: 'अब मैं सुरक्षित हूँ', mr: 'आता मी सुरक्षित आहे', ta: 'இப்போது நான் பாதுகாப்பாக இருக்கிறேன்' },
 
   // ── Listening ────────────────────────────────────────────────────

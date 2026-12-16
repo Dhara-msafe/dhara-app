@@ -1,0 +1,12 @@
+# DHARA_DOMAIN is ":80" (plain http on the server IP) until the DNS record
+# exists, then the real name, e.g. api.askdhara.in (Caddy fetches HTTPS itself).
+{$DHARA_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 40MB
+	}
+	reverse_proxy backend:8080 {
+		# Ask answers stream word by word: do not buffer them.
+		flush_interval -1
+	}
+}

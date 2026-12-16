@@ -167,6 +167,13 @@ export function audioFileDescriptorFromUri(uri: string): { name: string; type: s
   return { name, type };
 }
 
+/** Default native file part: an expo-file-system File for the recording.
+ * Lazy import so stt.ts stays importable in Node tests. */
+async function defaultNativeFilePart(uri: string): Promise<unknown> {
+  const { File } = await import('expo-file-system');
+  return new File(uri);
+}
+
 /** Lazy Platform.OS lookup — same dynamic-import pattern as
  * defaultBlobReader(), so whisperTranscribeFile() stays importable in Node
  * test environments (react-native cannot be parsed there). Tests inject
@@ -190,6 +197,8 @@ export async function whisperTranscribeFile(
   /** Injectable for tests — production callers omit this (computed lazily
    * via defaultPlatformOS() below). */
   _platformOS?: string,
+  /** Injectable for tests — builds the native FormData file part. */
+  _nativeFilePart: (uri: string) => Promise<unknown> = defaultNativeFilePart,
 ): Promise<WhisperTranscribeResult> {
   // Mic diagnosis fix: distinct sentinel for "nothing was captured" — this is
   // NOT a transcription failure, it never reaches the network, and it needs
@@ -206,20 +215,24 @@ export async function whisperTranscribeFile(
     // @ts-ignore — RN FormData accepts (Blob, filename)
     form.append('audio', fileBlob, 'audio.m4a');
   } else {
-    // Native audio upload fix: never construct a Blob on native. React
-    // Native's own fetch/FormData implementation (the plain global `fetch`
-    // used for the POST below — this file never overrides it with
-    // expo/fetch) streams a { uri, name, type } descriptor straight from
-    // disk via native code: no Blob, no ArrayBuffer, no in-memory read.
-    // This is what was failing: expo/fetch's Response.blob() internally
-    // builds `new Blob([arrayBuffer])`, which React Native's own Blob
-    // implementation rejects with "Creating blobs from 'ArrayBuffer' and
-    // 'ArrayBufferView' are not supported" — so the request never even
-    // reached the network. name/type come from the recording's real
-    // extension (see audioFileDescriptorFromUri), not a hardcoded guess.
+    // Native (APK test, 9 Dec 2026: "the mic is not listening"): the global
+    // fetch on native is expo/fetch (Expo SDK 52+). Its multipart encoder
+    // rejects a { uri, name, type } descriptor ("Unsupported FormDataPart
+    // implementation") and React Native's Blob rejects new Blob([buffer]),
+    // so the recording never reached the server. An expo-file-system File
+    // (has bytes(), name, type) is read straight from disk by expo/fetch.
+    // name comes from the recording's real extension.
     const { name, type } = audioFileDescriptorFromUri(uri);
-    // @ts-ignore — RN FormData accepts {uri, name, type} as a file descriptor
-    form.append('audio', { uri, name, type } as any);
+    const file: any = await _nativeFilePart(uri);
+    // 11 Dec 2026 (APK: "This audio format isn't supported"): the File's own
+    // .type comes from Android's MIME table, which labels m4a recordings
+    // wrongly (e.g. audio/mpeg), and the server refused the mismatch. Send
+    // the file's bytes with our own name and type instead.
+    const part = file && typeof file.bytes === 'function'
+      ? { name, type, bytes: () => file.bytes() }
+      : file;
+    // @ts-ignore — 3rd arg is the part's filename
+    form.append('audio', part, name);
   }
   if (languageHint) form.append('language', languageHint);
 
@@ -258,6 +271,21 @@ export async function whisperTranscribeFile(
           !body.detail.includes('<')
         ) {
           serverMessage = body.detail;
+        } else if (
+          // B-38: our own daily-cap 429 (meter_llm_use) sends `detail` as an
+          // object, not a string — {"limit": true, "message": "...", ...}.
+          // That shape is our own backend's curated, bounded text (never an
+          // upstream provider's raw/HTML rate-limit body), so it's safe to
+          // surface the same way as the string case above, with the same
+          // length/HTML guard.
+          res.status === 429 &&
+          body?.detail?.limit === true &&
+          typeof body?.detail?.message === 'string' &&
+          body.detail.message.length > 0 &&
+          body.detail.message.length < 400 &&
+          !body.detail.message.includes('<')
+        ) {
+          serverMessage = body.detail.message;
         }
       } catch {}
     }
@@ -301,7 +329,14 @@ export function sttErrorToMessage(err: unknown): string {
   // response body (some upstream rate-limit responses are plain HTML, not
   // JSON) — UNLESS it was already vetted as a safe, short, plain-text
   // `detail` string above (4xx only).
-  if (status === 429) return 'Too many requests. Please wait a moment and try again.';
+  // B-38: a 429 from our OWN daily-cap (meter_llm_use) already carries a
+  // vetted serverMessage (see the `detail.limit === true` branch above) —
+  // that's a per-day cap, not a brief rate limit, and it says so plus lists
+  // free helplines, so show it instead of the generic "wait a moment",
+  // which wrongly implies retrying in a few seconds will work. Any other
+  // 429 (e.g. an upstream provider limit with no safe vetted message) still
+  // falls back to the generic text.
+  if (status === 429) return serverMessage || 'Too many requests. Please wait a moment and try again.';
   if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('denied'))
     return 'Microphone permission denied. Please allow microphone access in Settings.';
   if (msg === '__transcribe_failed__') {

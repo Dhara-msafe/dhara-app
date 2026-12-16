@@ -11,21 +11,28 @@
  * Gate B — HISTORICAL_WITH_APPROVED_CORRESPONDENCE (temp_location=true):
  *            Adds destination, last-known area, and live coordinates for map.
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
+import { ageMinutes } from '@/src/safety/serverClock';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { useAuth } from '@/src/auth';
 import { API_BASE } from '@/src/apiBase';
 
 import { openExternal } from '@/src/outbound';
+import { v22SectionLabel } from '@/src/v22SectionLabel';
+import { ActiveJourneyMap } from '@/src/women/ActiveJourneyMap';
+import { useLiveEta, useSmoothPosition } from '@/src/women/liveTracking';
+import { formatTravelTime } from '@/src/women/formatTravelTime';
 const c = theme.colors;
 
-// Auto-refresh interval for active journeys (30 s)
-const REFRESH_MS = 30_000;
+// Auto-refresh interval for active journeys. 5 s so the dot on the map moves
+// like a ride-hailing app (7 Dec 2026, was 30 s). The traveller uploads about
+// every 10 s; the server throttles at 8 s.
+const REFRESH_MS = 5_000;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -35,6 +42,9 @@ type LiveLocation = {
   accuracy?: number;
   area?: string;
   updated_at?: string;
+  /** A28: how old this reading is, worked out by the server from the true
+   *  capture time. Absent from older servers. */
+  age_seconds?: number;
 };
 
 type GuardianData =
@@ -45,6 +55,16 @@ type GuardianData =
       destination?: string;       // present only when temp_location permission granted
       area?: string;              // last-known area name; present at HISTORICAL_WITH_APPROVED_CORRESPONDENCE
       last_location?: LiveLocation; // coordinates; present when GPS data available + temp_location=true
+      /** 7 Dec 2026: destination pin + saved route line (temp_location only). */
+      destination_point?: { lat: number; lng: number; radius_m?: number };
+      route?: {
+        points: [number, number][];
+        distance_m?: number;
+        duration_s?: number;
+        from_lat?: number;
+        from_lng?: number;
+        age_seconds?: number;
+      } | null;
       started_at: string;
       expected_checkin_at: string;
       status: 'in_progress';
@@ -77,10 +97,24 @@ function _fmt(iso: string | null | undefined): string {
   } catch { return iso.slice(0, 16); }
 }
 
-function _ageMinutes(iso?: string): number | null {
-  if (!iso) return null;
-  const diff = Date.now() - new Date(iso).getTime();
-  return Math.floor(diff / 60_000);
+/** A28: the server's own answer when it sends one, so a wrong clock on the
+ *  recipient's phone cannot make a stale position look fresh (or the
+ *  reverse). Falls back to this device's clock for an older server. */
+/** Minutes without a new position before the page says her location is quiet. */
+const LOCATION_QUIET_MIN = 2;
+
+function _ageMinutes(loc?: LiveLocation): number | null {
+  return ageMinutes({
+    serverAgeSeconds: loc?.age_seconds,
+    capturedAtIso: loc?.updated_at,
+    nowMs: Date.now(),
+  });
+}
+
+/** Same wording as her own screen, e.g. "18 min" or "2 hr 30 min". */
+function _etaText(seconds: number | null): string | null {
+  if (seconds == null) return null;
+  return formatTravelTime(seconds);
 }
 
 function _mapsUrl(lat: number, lng: number): string {
@@ -97,7 +131,30 @@ export default function GuardianScreen() {
 
   const [state, setState] = useState<ScreenState>({ phase: 'loading' });
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
+  // 7 Dec 2026: with a 5 s refresh, one dropped request on a phone network
+  // used to replace the whole page with an error and stop the refresh. A
+  // background refresh that fails for a passing reason now keeps the last
+  // known journey on screen and just says it is reconnecting.
+  const [reconnecting, setReconnecting] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Live map inputs (hooks must run on every render, so worked out here).
+  const activeData = state.phase === 'data' && state.data.kind === 'active' ? state.data : null;
+  const live = activeData?.last_location ?? null;
+  const smooth = useSmoothPosition(live?.lat ?? null, live?.lng ?? null);
+  const destPt = activeData?.destination_point ?? null;
+  const routeInfo = activeData?.route ?? null;
+  const etaRoute = useMemo(
+    () => (routeInfo?.duration_s != null
+      ? { durationSeconds: routeInfo.duration_s, fromLat: routeInfo.from_lat ?? NaN, fromLng: routeInfo.from_lng ?? NaN }
+      : null),
+    [routeInfo?.duration_s, routeInfo?.from_lat, routeInfo?.from_lng],
+  );
+  // Same arrival time as her own screen: route estimate + her real pace.
+  const etaSeconds = useLiveEta(
+    destPt ? etaRoute : null, live?.lat ?? null, live?.lng ?? null,
+    destPt?.lat ?? null, destPt?.lng ?? null,
+  );
 
   const fetchJourney = useCallback(async (silent = false) => {
     if (!authToken) {
@@ -123,6 +180,7 @@ export default function GuardianScreen() {
         return;
       }
       if (!resp.ok) {
+        if (silent) { setReconnecting(true); return; }
         setState({ phase: 'error', code: 0, message: 'Could not load journey details. Please try again.' });
         return;
       }
@@ -143,7 +201,9 @@ export default function GuardianScreen() {
         });
       }
       setLastRefreshed(new Date());
+      setReconnecting(false);
     } catch {
+      if (silent) { setReconnecting(true); return; }
       setState({ phase: 'error', code: 0, message: 'Could not reach server. Please check your connection.' });
     }
   }, [authToken, token]);
@@ -307,7 +367,7 @@ export default function GuardianScreen() {
                     <Ionicons name="location" size={18} color={c.emergencyRed} />
                     <Text style={styles.locationTitle}>Live location</Text>
                     {(() => {
-                      const age = _ageMinutes(data.last_location.updated_at);
+                      const age = _ageMinutes(data.last_location);
                       return age !== null && (
                         <Text style={[styles.locationAge, age > 5 && styles.locationAgeStale]}>
                           {age === 0 ? 'just now' : `${age} min ago`}
@@ -315,6 +375,40 @@ export default function GuardianScreen() {
                       );
                     })()}
                   </View>
+
+                  {destPt && (
+                    <View style={styles.liveMapWrap} testID="guardian-live-map">
+                      <ActiveJourneyMap
+                        currentLat={smooth.lat}
+                        currentLng={smooth.lng}
+                        destLat={destPt.lat}
+                        destLng={destPt.lng}
+                        radiusMeters={destPt.radius_m ?? 200}
+                        routePolyline={routeInfo?.points ?? null}
+                        mapHeight={280}
+                        testID="guardian-active-map"
+                      />
+                    </View>
+                  )}
+
+                  {(() => {
+                    // Her phone stopped sending (offline, battery, app closed):
+                    // say so plainly instead of an arrival time that would
+                    // keep counting down from an old position.
+                    const age = _ageMinutes(data.last_location);
+                    if (age !== null && age >= LOCATION_QUIET_MIN) {
+                      return (
+                        <Text style={styles.quietTxt} testID="guardian-location-quiet">
+                          No new location for {age} min. Her phone may be offline or the app may be closed. This is the last place we know.
+                        </Text>
+                      );
+                    }
+                    return _etaText(etaSeconds) ? (
+                      <Text style={styles.etaTxt} testID="guardian-eta">
+                        Arriving in about {_etaText(etaSeconds)}
+                      </Text>
+                    ) : null;
+                  })()}
 
                   {data.last_location.area && (
                     <Text style={styles.locationArea}>{data.last_location.area}</Text>
@@ -376,7 +470,7 @@ export default function GuardianScreen() {
             {lastRefreshed && (
               <Text style={styles.refreshedTxt}>
                 Updated {lastRefreshed.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
-                {' · '}auto-refreshes every 30 s
+                {reconnecting ? ' · reconnecting… showing the last known position' : ' · live, updates every 5 s'}
               </Text>
             )}
 
@@ -390,52 +484,56 @@ export default function GuardianScreen() {
   };
 
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
-      testID="guardian-screen"
-    >
+    <View style={styles.root}>
       <ScreenHeader
         title="Guardian view"
         subtitle="Journey details shared with you"
       />
+    <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
+      testID="guardian-screen"
+    >
       {renderBody()}
     </ScrollView>
+    </View>
   );
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
+  liveMapWrap: { marginTop: 10, marginBottom: 6, borderRadius: 14, overflow: 'hidden' },
+  etaTxt: { fontSize: 15, fontWeight: '700', color: c.navy, marginTop: 4, marginBottom: 2 },
   root:           { flex: 1, backgroundColor: c.background },
-  content:        { padding: 20, gap: 16 },
+  content:        { padding: 16, gap: 16 },
 
   centeredBlock: {
     backgroundColor: c.surface, borderRadius: 18, borderWidth: 1,
     borderColor: c.lines, padding: 28, alignItems: 'center', gap: 12,
   },
   iconWrap:   { marginBottom: 4 },
-  loadingTxt: { fontFamily: theme.fonts.body, fontSize: 15, color: c.muted, marginTop: 8 },
-  cardTitle:  { fontFamily: theme.fonts.displayBold, fontSize: 20, color: c.ink, textAlign: 'center' },
-  cardBody:   { fontFamily: theme.fonts.body, fontSize: 14, color: c.muted, textAlign: 'center', lineHeight: 20 },
+  loadingTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, marginTop: 8 },
+  cardTitle:  { fontFamily: theme.fonts.displayBold, fontSize: 17, color: c.ink, textAlign: 'center' },
+  cardBody:   { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, textAlign: 'center', lineHeight: 18 },
 
   primaryBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: c.navy, borderRadius: 14,
-    paddingVertical: 14, paddingHorizontal: 24, marginTop: 4,
+    paddingVertical: 14, paddingHorizontal: 18, marginTop: 4,
   },
-  primaryBtnTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: '#fff' },
+  primaryBtnTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff' },
 
   outlineBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     borderWidth: 1.5, borderColor: c.navy, borderRadius: 12,
-    paddingVertical: 10, paddingHorizontal: 20, alignSelf: 'center', marginTop: 8,
+    paddingVertical: 10, paddingHorizontal: 16, alignSelf: 'center', marginTop: 8,
   },
-  outlineBtnTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 14, color: c.navy },
+  outlineBtnTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.navy },
 
   journeyCard: {
     backgroundColor: c.surface, borderRadius: 18, borderWidth: 1,
-    borderColor: c.lines, padding: 20, gap: 4,
+    borderColor: c.lines, padding: 16, gap: 4,
   },
   cardSafe:    { borderColor: c.verifiedGreen, backgroundColor: '#F0FAF4' },
   cardRevoked: { borderColor: c.lines },
@@ -444,16 +542,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12,
   },
   cardStatusLabel: {
-    fontFamily: theme.fonts.displayBold, fontSize: 18, color: c.navy,
+    fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.navy,
   },
   safeTxt: { color: c.verifiedGreen },
 
   fieldRow:   { gap: 2, marginVertical: 2 },
-  fieldLabel: {
-    fontFamily: theme.fonts.bodyBold, fontSize: 11, color: c.muted,
+  fieldLabel: v22SectionLabel({
+    fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.muted,
     textTransform: 'uppercase', letterSpacing: 0.5,
-  },
-  fieldValue: { fontFamily: theme.fonts.bodyMedium, fontSize: 16, color: c.ink },
+  }),
+  fieldValue: { fontFamily: theme.fonts.bodyMedium, fontSize: 14, color: c.ink },
 
   divider: { height: 1, backgroundColor: c.lines, marginVertical: 8 },
 
@@ -473,7 +571,7 @@ const styles = StyleSheet.create({
     backgroundColor: c.emergencyRed,
   },
   liveTxt: {
-    fontFamily: theme.fonts.bodyBold, fontSize: 10,
+    fontFamily: theme.fonts.bodyBold, fontSize: 11,
     color: c.emergencyRed, letterSpacing: 0.8,
   },
 
@@ -486,15 +584,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 6,
   },
   locationTitle: {
-    fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink,
+    fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink,
   },
   locationAge: {
-    marginLeft: 'auto', fontFamily: theme.fonts.body, fontSize: 11,
+    marginLeft: 'auto', fontFamily: theme.fonts.body, fontSize: 12,
     color: c.verifiedGreen,
   },
   locationAgeStale: { color: c.muted },
+  quietTxt: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 18, color: '#8A5A00', backgroundColor: '#FFF4DC', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, marginTop: 8 },
   locationArea: {
-    fontFamily: theme.fonts.bodyMedium, fontSize: 15, color: c.ink,
+    fontFamily: theme.fonts.bodyMedium, fontSize: 13, color: c.ink,
   },
   locationCoords: {
     fontFamily: theme.fonts.body, fontSize: 12, color: c.muted,
@@ -506,11 +605,11 @@ const styles = StyleSheet.create({
     paddingVertical: 9, paddingHorizontal: 16, alignSelf: 'flex-start', marginTop: 4,
   },
   mapsBtnTxt: {
-    fontFamily: theme.fonts.bodyBold, fontSize: 13, color: '#fff',
+    fontFamily: theme.fonts.bodyBold, fontSize: 12, color: '#fff',
   },
 
   refreshedTxt: {
-    fontFamily: theme.fonts.body, fontSize: 11, color: c.muted,
+    fontFamily: theme.fonts.body, fontSize: 12, color: c.muted,
     textAlign: 'center', marginTop: 4,
   },
 });

@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Request
 from fastapi.responses import StreamingResponse, Response as _Resp
 from pydantic import BaseModel
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from services.llm_client import LlmChat, UserMessage, light_model, main_model
 from dependencies import db, corpus_db, current_user, current_user_optional, logger
 from config.settings import EMERGENT_LLM_KEY
 from fir_engine import (
@@ -198,7 +198,7 @@ Reply ONLY with a valid JSON array of strings, nothing else:
             api_key=EMERGENT_LLM_KEY,
             session_id=f"chat-followup-{id(body)}",
             system_message="Generate short follow-up questions as a JSON array only."
-        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        ).with_model(*main_model())
 
         result = await chat.send_message(UserMessage(text=prompt))
         raw = (result or "[]").strip()

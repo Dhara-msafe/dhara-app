@@ -1,3 +1,7 @@
+// Must stay the first import: caps the phone font-size setting app-wide (see file).
+import "@/src/ui/fontScaleCap";
+import { installActivityTrace, setTraceScreen } from "@/src/activityTrace";
+import { PhoneStatusBarSpace } from "@/src/ui/phoneStatusBarSpace";
 import { Stack, useRouter, useSegments, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { Component, ErrorInfo, ReactNode, useCallback, useEffect, useRef } from "react";
@@ -9,25 +13,39 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { PostHogProvider, usePostHog } from "posthog-react-native";
+
 
 import { useIconFonts } from "@/src/hooks/use-icon-fonts";
 import { useAppFonts } from "@/src/hooks/use-app-fonts";
 import { DesktopFrame } from "@/src/components/dhara/DesktopFrame";
 import { GlobalHelpButton } from "@/src/components/dhara/GlobalHelpButton";
+import { QaModeBanner } from "@/src/components/dhara/QaModeBanner";
+import { QaInsetFrame } from "@/src/components/dhara/QaModeBanner";
+import { AutoHeaderFrame } from "@/src/ui/AutoHeader";
 import { IssueReporterButton } from "@/src/components/IssueReporterButton";
+import { DockedStack } from "@/src/components/dhara/FloatingDock";
+import { ComingSoonGate } from "@/src/preview/ComingSoonGate";
+import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
 import { AuthProvider, useAuth } from "@/src/auth";
+import { needsProfileCompletion, PROFILE_GUARD_SKIP } from "@/src/profileCompletion";
 import { consentVersionKey, isCurrentConsent } from "@/src/consentStorage";
+// GC DISABLED (user instruction, Jun 2026): import removed — runDeferredGuestGC
+// must NOT be called automatically. Guest evidence persists until an explicit
+// user-initiated deletion action is implemented and reviewed.
+// import { runDeferredGuestGC } from "@/src/women/evidenceGC";
+import { GuestRecoveryModal } from "@/src/women/GuestRecoveryModal";
 import { theme } from "@/src/theme";
 import { EvidenceRecorderProvider } from "@/src/women/EvidenceRecorderProvider";
-import { initSpeechGate } from "@/src/voice/speechGate";
+import { initSpeechGate, enterWomensShield, leaveWomensShield, isWomensShieldRoute } from "@/src/voice/speechGate";
+// D-42: registers the Head Out background-location task at app start, so
+// fixes delivered to a cold, headless process still reach the handler.
+// A no-op while EXPO_PUBLIC_HEADOUT_BG_TRACKING is off.
+import "@/src/women/headOutBgTracking";
 import { usePreventScreenCapture } from "expo-screen-capture";
 import { useShakeDetector } from "@/src/women/shakeActivation";
 import {
-  POSTHOG_API_KEY,
-  POSTHOG_OPTIONS,
-  setPostHogInstance,
+
   identifyUser,
   resetAnalyticsIdentity,
   trackEvent,
@@ -53,6 +71,25 @@ class RootErrorBoundary extends Component<BoundaryProps, BoundaryState> {
     return { hasError: true };
   }
 
+  private previousHandler?: (error: Error, isFatal?: boolean) => void;
+
+  componentDidMount(): void {
+    // Errors thrown outside rendering (timers, promises, event handlers) would
+    // otherwise close the app in a release build. Fatal ones show this screen.
+    const utils = (globalThis as any).ErrorUtils;
+    if (!utils?.setGlobalHandler) return;
+    this.previousHandler = utils.getGlobalHandler?.();
+    utils.setGlobalHandler((error: Error, isFatal?: boolean) => {
+      console.warn("Uncaught error", error?.name, error?.message);
+      if (isFatal) this.setState({ hasError: true });
+      else this.previousHandler?.(error, isFatal);
+    });
+  }
+
+  componentWillUnmount(): void {
+    if (this.previousHandler) (globalThis as any).ErrorUtils?.setGlobalHandler(this.previousHandler);
+  }
+
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.warn("Root render error", error.name, info.componentStack);
   }
@@ -61,10 +98,10 @@ class RootErrorBoundary extends Component<BoundaryProps, BoundaryState> {
     if (this.state.hasError) {
       return (
         <View testID="root-error-boundary" style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 28, backgroundColor: theme.colors.surface }}>
-          <Text testID="root-error-title" style={{ color: theme.colors.primary, fontSize: 24, fontWeight: "700", textAlign: "center" }}>Dhara needs to restart</Text>
-          <Text testID="root-error-message" style={{ color: theme.colors.onSurfaceSecondary, fontSize: 16, lineHeight: 24, marginTop: 12, textAlign: "center" }}>A screen could not load safely. Your saved information is not affected.</Text>
-          <Pressable testID="root-error-retry" accessibilityRole="button" onPress={() => this.setState({ hasError: false })} style={{ backgroundColor: theme.colors.primary, borderRadius: 12, marginTop: 24, minHeight: 48, justifyContent: "center", paddingHorizontal: 22 }}>
-            <Text style={{ color: theme.colors.onBrandPrimary, fontSize: 16, fontWeight: "700" }}>Try again</Text>
+          <Text testID="root-error-title" style={{ color: theme.colors.primary, fontSize: 21, fontWeight: "700", textAlign: "center" }}>Something went wrong</Text>
+          <Text testID="root-error-message" style={{ color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 14, lineHeight: 21, marginTop: 12, textAlign: "center" }}>Please try again. Your saved information is safe. In an emergency, call 112.</Text>
+          <Pressable testID="root-error-retry" accessibilityRole="button" onPress={() => this.setState({ hasError: false })} style={{ backgroundColor: theme.colors.primary, borderRadius: 12, marginTop: 18, minHeight: 48, justifyContent: "center", paddingHorizontal: 18 }}>
+            <Text style={{ color: theme.colors.onBrandPrimary, fontSize: 14, fontWeight: "700" }}>Try again</Text>
           </Pressable>
         </View>
       );
@@ -74,23 +111,80 @@ class RootErrorBoundary extends Component<BoundaryProps, BoundaryState> {
 }
 
 /** Redirects to /consent if the user hasn't accepted the current notice version. */
-function ConsentGuard() {
+/**
+ * 12 Dec 2026 (Callistus): a signed-in account that is missing profile
+ * details (phone, date of birth, gender; e.g. after Google sign-in) is sent
+ * to "A few more details" once it has given consent. Guests never are.
+ */
+function ProfileGuard() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const segments = useSegments();
 
   useEffect(() => {
+    if (loading || !user?.id || !segments.length) return;
+    if (PROFILE_GUARD_SKIP.has(String(segments[0]))) return;
+    if (!needsProfileCompletion(user)) return;
+    let active = true;
+    void (async () => {
+      const stored = await AsyncStorage.getItem(consentVersionKey(user.id)).catch(() => null);
+      if (!active || !isCurrentConsent(stored, user.terms_version)) return; // consent comes first
+      router.replace('/complete-profile');
+    })();
+    return () => { active = false; };
+  }, [loading, user, segments, router]);
+
+  return null;
+}
+
+function ConsentGuard() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const segments = useSegments();
+  // 14 Dec 2026 (Callistus): Sign out on Me opened the privacy notice instead
+  // of Sign in. Signing out clears the user while the old screen is still
+  // showing; this guard then saw "nobody signed in, no consent on this phone"
+  // and sent the app to /consent before Me could go to /login. A sign-out is
+  // not a new person: go straight to Sign in.
+  const prevUserId = useRef<string | undefined>(undefined);
+  const justSignedOut = useRef(false);
+  if (prevUserId.current && !user?.id && !loading) justSignedOut.current = true;
+  if (user?.id) justSignedOut.current = false;
+  prevUserId.current = user?.id;
+
+  useEffect(() => {
+    if (justSignedOut.current && !user) {
+      // Once Sign in is showing, the normal rules apply again (e.g. "Create an
+      // account" from there still asks for the notice first).
+      if (segments[0] === 'login') justSignedOut.current = false;
+      else router.replace('/login');
+      return;
+    }
     // 'guardian' handles its own auth state (shows sign-in prompt if unauthenticated)
     // so it must not be redirected to /consent, especially for deep-linked recipients.
     // 'pay-upi' and 'admin-upi-review' are standalone pages reached only by a
     // direct link shared outside the app (Batch: DHARA Pro UPI payment page) —
     // they must open immediately for any visitor, with or without an account.
-    if (loading || !segments.length || segments[0] === 'language' || segments[0] === 'consent' || segments[0] === 'emergency' || segments[0] === 'guardian' || segments[0] === 'pay-upi' || segments[0] === 'admin-upi-review' || segments[0] === 'admin-issues') return;
+    // 'how-it-helps' added v2.2.1 Stage 4 Group D: new pre-login onboarding
+    // screen shown right after /language, same exemption reason as 'language'.
+    if (loading || !segments.length || segments[0] === 'language' || segments[0] === 'how-it-helps' || segments[0] === 'consent' || segments[0] === 'ui-kit' /* redesign v3 parts gallery: static, test builds only */ || segments[0] === 'emergency' || segments[0] === 'under-18' || segments[0] === 'family-ok' /* 16 Dec: one-tap family OK, opened from WhatsApp/push */ || segments[0] === 'guardian' || segments[0] === 'pay-upi' || segments[0] === 'admin-upi-review' || segments[0] === 'admin-issues') return;
+    // 22 Nov (Vivek): signing in to an existing account, or resetting its
+    // password, needs no new notice. Whoever creates something new on this
+    // device is asked: "Create an account" lands on /signup (redirected below
+    // with next=signup), "Continue as guest" asks in login.tsx, and a signed-in
+    // account that has never consented (e.g. a new Google account) is asked
+    // right after sign-in. First install reaches /consent from How it helps.
+    if (!user && (segments[0] === 'login' || segments[0] === 'forgot-password' || segments[0] === 'verify-email')) return;
     let active = true;
     void (async () => {
       const stored = await AsyncStorage.getItem(consentVersionKey(user?.id)).catch(() => null);
       if (active && !isCurrentConsent(stored, user?.terms_version)) {
-        router.replace(user?.id ? { pathname: '/consent', params: { mode: 'update' } } : '/consent');
+        // The full notice, never mode=update: update mode (B-81) only shows the
+        // two optional switches and does not record consent, so an account that
+        // never consented went round in circles without seeing the notice.
+        router.replace(!user?.id && segments[0] === 'signup'
+          ? { pathname: '/consent', params: { next: 'signup' } }
+          : '/consent');
       }
     })();
     return () => { active = false; };
@@ -99,22 +193,7 @@ function ConsentGuard() {
   return null;
 }
 
-/**
- * Wires the PostHog client instance (created by PostHogProvider) into our
- * central analytics module so every trackEvent() call everywhere in the app
- * reaches the same initialised client.
- */
-function PostHogBridge() {
-  const posthog = usePostHog();
-  const wiredRef = useRef(false);
-  useEffect(() => {
-    if (posthog && !wiredRef.current) {
-      wiredRef.current = true;
-      setPostHogInstance(posthog as any);
-    }
-  }, [posthog]);
-  return null;
-}
+
 
 /**
  * Fires screen_view to PostHog + GA4 whenever the active route changes.
@@ -181,7 +260,8 @@ function ScreenCaptureLock() {
 }
 /** Inner component so the hook runs only when rendered (i.e. on native). */
 function NativeCaptureLock() {
-  usePreventScreenCapture();
+  // usePreventScreenCapture(); // disabled — screenshots allowed
+  // TODO: re-enable + add expo-screen-capture plugin before public Play release
   return null;
 }
 
@@ -223,6 +303,7 @@ function ShakeGuard() {
  * Trusted Circle Recipient flag is off — no behavior change otherwise. */
 function NotificationTapBridge() {
   const router = useRouter();
+  const { user, loading } = useAuth();
   useEffect(() => {
     if (!TRUSTED_CIRCLE_RECIPIENT) return;
     let sub: { remove: () => void } | undefined;
@@ -233,6 +314,30 @@ function NotificationTapBridge() {
     }).catch(() => {});
     return () => sub?.remove();
   }, [router]);
+  // Cold start: the app was closed when the alert was tapped, so the listener
+  // above was not running yet. Open that alert once the session has loaded
+  // (before that, the sign-in redirects would replace the route).
+  const coldStartHandled = useRef(false);
+  useEffect(() => {
+    if (!TRUSTED_CIRCLE_RECIPIENT || Platform.OS === 'web' || loading || !user?.id || coldStartHandled.current) return;
+    coldStartHandled.current = true;
+    import("@/src/push").then(async ({ takeColdStartActionUrl }) => {
+      const actionUrl = await takeColdStartActionUrl();
+      if (actionUrl) router.push(actionUrl as any);
+    }).catch(() => {});
+  }, [loading, user?.id, router]);
+  return null;
+}
+
+/** Registers this phone for Trusted Circle alerts as soon as a signed-in
+ * session exists, if notifications are already allowed (no prompt). Covers
+ * the person who tapped "Allow" at first run before they had an account. */
+function PushRegistrationSync() {
+  const { token, user } = useAuth();
+  useEffect(() => {
+    if (!TRUSTED_CIRCLE_RECIPIENT || Platform.OS === 'web' || !token || !user?.id || user.is_guest) return;
+    import("@/src/push").then(({ syncPushRegistration }) => syncPushRegistration(token, user.id)).catch(() => {});
+  }, [token, user?.id, user?.is_guest]);
   return null;
 }
 
@@ -301,15 +406,86 @@ function PrivacyCoverGateInner() {
   );
 }
 
+/**
+ * GuestRecoveryGate — shows the Guest Recovery Modal once per new guest
+ * session if the device holds encrypted recordings from prior guest sessions.
+ *
+ * Trigger: runs whenever user.id changes AND user.is_guest is true.
+ * Shows at most once per mount of this component (tracked via checkedScopeRef).
+ * The modal auto-closes when all prior sessions have been handled.
+ *
+ * NOT triggered by: session expiry, logout, app restart, registered users.
+ */
+function GuestRecoveryGate() {
+  const { user } = useAuth();
+  const [showRecovery, setShowRecovery] = React.useState(false);
+  const checkedScopeRef = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    if (!user?.is_guest || !user?.id) return;
+    if (checkedScopeRef.current === user.id) return; // already checked for this session
+    checkedScopeRef.current = user.id;
+
+    // Small delay so the main app screen is visible before the modal appears.
+    const t = setTimeout(async () => {
+      try {
+        const { listAllGuestScopes } = await import('@/src/women/guestScopeRegistry');
+        const { loadVisibleRecordings } = await import('@/src/women/evidenceStore');
+        const all    = await listAllGuestScopes();
+        const prior  = all.filter(e => e.scope !== user.id);
+        for (const e of prior) {
+          try {
+            const recs = await loadVisibleRecordings(e.scope);
+            if (recs.length > 0) {
+              setShowRecovery(true);
+              return; // show modal — it will load full details itself
+            }
+          } catch { /* skip unreadable scope */ }
+        }
+      } catch { /* registry unreadable — skip silently */ }
+    }, 1500);
+
+    return () => clearTimeout(t);
+  }, [user?.id, user?.is_guest]);
+
+  if (!user?.is_guest || !user?.id || !showRecovery) return null;
+
+  return (
+    <GuestRecoveryModal
+      visible={showRecovery}
+      currentScope={user.id}
+      onClose={() => setShowRecovery(false)}
+    />
+  );
+}
+
+installActivityTrace();
+
 export default function RootLayout() {
   const [iconsLoaded, iconError] = useIconFonts();
   const [brandLoaded, brandError] = useAppFonts();
   const loaded = iconsLoaded && brandLoaded;
   const error = iconError || brandError;
   const { width } = useWindowDimensions();
+  const pathname = usePathname();
+  setTraceScreen(pathname);
   // C9 adaptive web: on a wide browser, center the app in a phone-width column
   // instead of stretching the mobile layout edge-to-edge (which looked broken).
-  const isWideWeb = Platform.OS === 'web' && width >= 768;
+  // 1200px threshold ensures tablets and phones (even in landscape or desktop
+  // mode) always get the single-column mobile layout. The 3-column desktop
+  // shell only appears on actual laptop/desktop screens.
+  // B-65: the desktop shell's sidebar links straight into the full app
+  // (Women's Shield, FIR draft, Dhara Engine, …), which has no business
+  // showing next to a standalone, pre-app screen -- most importantly the
+  // required consent screen, where a sidebar invited the user to navigate
+  // away before finishing a compliance step, but the same is true of
+  // sign-in/sign-up and the account-deletion flows. These screens get the
+  // plain, full-bleed layout even on a wide browser.
+  const STANDALONE_ROUTES = ['/consent', '/permissions-setup', '/login', '/signup', '/verify-email', '/complete-profile', '/forgot-password', '/delete-account'];
+  const isStandaloneScreen = STANDALONE_ROUTES.some(
+    (r) => pathname === r || pathname?.startsWith(`${r}/`),
+  );
+  const isWideWeb = Platform.OS === 'web' && width >= 1200 && !isStandaloneScreen;
   // Safety net: never block app boot forever on a font fetch. If icons
   // haven't resolved within 4s (e.g. a stalled network request), render the
   // app anyway — icons repaint themselves the instant the font does arrive,
@@ -323,6 +499,29 @@ export default function RootLayout() {
   // Talk to DHARA — load persisted Quiet + attach lifecycle listeners. Inert
   // (canSpeakNow() returns true) while the voice-companion flag is OFF.
   useEffect(() => { void initSpeechGate(); }, []);
+
+  // Voice (22 Nov, owner GO): no DHARA speech WHILE the user is on a Women's
+  // Shield screen — the hub and every /women/* screen. Driven by the route
+  // because /women/* has no shared layout. In memory only: leaving restores
+  // the previous voice state; nothing is saved.
+  const inWomensShieldRoute = isWomensShieldRoute(pathname);
+  useEffect(() => {
+    if (!inWomensShieldRoute) return;
+    void enterWomensShield();
+    return () => leaveWomensShield();
+  }, [inWomensShieldRoute]);
+
+  // GC DISABLED (user instruction, Jun 2026):
+  // The automatic 30-day guest evidence cleanup has been permanently disabled.
+  // Guest recordings (.enc files) and their AES-256 keys persist on-device
+  // until the user explicitly chooses to delete them through a future
+  // user-initiated deletion flow (design pending review).
+  //
+  // Original code (DO NOT re-enable without explicit user approval):
+  //   useEffect(() => {
+  //     const t = setTimeout(() => { runDeferredGuestGC().catch(() => {}); }, 5000);
+  //     return () => clearTimeout(t);
+  //   }, []);
 
   // B002-C Option 3: generate an ephemeral session ID on this cold start.
   // Scopes the guest privacy-cover flag to this specific app launch so that
@@ -346,40 +545,59 @@ export default function RootLayout() {
       <RootErrorBoundary>
         <SafeAreaProvider>
         <KeyboardProvider preserveEdgeToEdge>
-          {/* PostHogProvider must wrap AuthProvider so PostHogBridge can reach
-              the client while AuthProvider still owns the user state. */}
-          <PostHogProvider
-            apiKey={POSTHOG_API_KEY}
-            options={POSTHOG_OPTIONS as any}
-          >
+          {/* W1-J01 / B-61 (12 Nov 2026): no PostHogProvider here. Creating the
+              PostHog client contacts PostHog (remote config + flags) even when
+              opted out, so src/analytics creates it only after analytics consent. */}
+          <PhoneStatusBarSpace>
             <AuthProvider>
               <EvidenceRecorderProvider>
-              <PostHogBridge />
+
               <AnalyticsIdentitySync />
               <AnalyticsScreenTracker />
               <ConsentGuard />
+              <ProfileGuard />
               <ShakeGuard />
               <PrivacyCoverGate />
               <ScreenCaptureLock />
               <NotificationTapBridge />
+              <PushRegistrationSync />
               <LanguageOnboardModal />
+              <QaModeBanner />
+              <GuestRecoveryGate />
               <StatusBar style="dark" />
               {isWideWeb ? (
                 <DesktopFrame>
                   <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
                 </DesktopFrame>
               ) : (
+                UI_V22_DOCK ? (
+                  // UI_V22_DOCK: Help + bug-report live in a bottom dock that
+                  // takes real space, so they can never cover a screen's content.
+                  <DockedStack>
+                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
+                  </DockedStack>
+                ) : (
                 <View style={{ flex: 1 }}>
-                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
+                  <QaInsetFrame>
+                    <AutoHeaderFrame>
+                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
+                    </AutoHeaderFrame>
+                  </QaInsetFrame>
                   <GlobalHelpButton />
                   <IssueReporterButton />
                 </View>
+                )
               )}
-              {isWideWeb && <GlobalHelpButton />}
+              {/* UI_V22_DOCK on desktop: no floating Help pill — the sidebar
+                  "SOS · Emergency" is the one emergency entry. The bug button
+                  stays (test builds only). */}
+              {isWideWeb && !UI_V22_DOCK && <GlobalHelpButton />}
               {isWideWeb && <IssueReporterButton />}
+              {/* Web preview only: screens not yet off Emergent show "Coming soon". */}
+              <ComingSoonGate />
               </EvidenceRecorderProvider>
             </AuthProvider>
-          </PostHogProvider>
+          </PhoneStatusBarSpace>
         </KeyboardProvider>
       </SafeAreaProvider>
     </RootErrorBoundary>

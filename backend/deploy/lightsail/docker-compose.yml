@@ -1,0 +1,48 @@
+# DHARA on one AWS Lightsail server: the backend (which also serves the web
+# preview) behind Caddy, which gets and renews the HTTPS certificate by itself.
+# Started by setup.sh; settings live in /opt/dhara/.env (never in GitHub).
+services:
+  backend:
+    build:
+      context: ../..            # the backend/ folder (uses backend/Dockerfile)
+    container_name: dhara-backend
+    env_file: /opt/dhara/.env
+    environment:
+      PORT: "8080"
+    restart: unless-stopped
+    # Exactly ONE copy: background jobs and upload chunks live inside the process.
+    deploy:
+      replicas: 1
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5).status == 200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  caddy:
+    image: caddy:2
+    container_name: dhara-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      # Empty until the DNS record exists: then Caddy answers plain http on the IP.
+      DHARA_DOMAIN: ${DHARA_DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -9,6 +10,15 @@ import { useAuth } from '@/src/auth';
 import { getPlan, savePlan } from '@/src/women/api';
 import { getLastLocation, type CachedLocation } from '@/src/safety/locationCache';
 import { formatLocationFix } from '@/src/safety/locationPresentation';
+import { UI_REVISION_V1 } from '@/src/designRevision';
+import { focusRingStyle } from '@/src/a11yFocus';
+// Step S4 (Shield tools, v2.2 design, 23 Nov handover): visual-only reskin
+// of this screen (screen-manifest id 37: "retained ... Visual only") to the
+// dark "Shield mode" palette. Presentation-only, reversible; all content
+// (Plus Code card, phone-safety checklist, the 8 journal questions) is
+// unchanged.
+import { UI_V22_S4 } from '@/src/uiV22Flags';
+import { shieldColors, shieldGradient } from '@/src/shieldTheme';
 
 // ─── Failsafe setup checklist data ──────────────────────────────────────────────
 const FAILSAFE_ITEMS = [
@@ -101,15 +111,27 @@ export default function SafetyPlan() {
   const save = async () => { await savePlan(ans); setDone(true); setTimeout(() => router.back(), 1200); };
   const filled = Object.values(ans).filter(v => v && v.trim()).length;
 
-  return (
-    <View style={styles.root}>
+  const body = (
+    <>
       <ScreenHeader title="My safety plan" subtitle="Private · stored only on this phone" />
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
 
-        {/* ── F0-B: Plus Code emergency card ── */}
-        {cachedLoc && (
+        {/* ── F0-B: Plus Code emergency card ──
+            B-96: cachedLoc.source === 'demo' means locationCache.ts never
+            had a real GPS/server fix and returned its fallback Chennai
+            fixture -- NOT a usable location. The old "Demo" badge still
+            rendered that fabricated Plus Code as if it were shareable
+            ("Share this code with emergency services"), which is exactly
+            the fix already applied to the emergency-SMS path in
+            app/women/head-out/index.tsx's prepareAlertSMS ("Demo fallback
+            is intentionally omitted — a fabricated coordinate in an
+            emergency SMS could misdirect first responders"). This screen
+            never got the same guard. Now: no code, no copy action, no
+            "share this" text when there is no real fix -- just a plain
+            notice to turn on GPS. */}
+        {cachedLoc && cachedLoc.source !== 'demo' && (
           <Pressable
-            style={styles.plusCodeCard}
+            style={(s) => [styles.plusCodeCard, focusRingStyle(s)]}
             onPress={handleCopyPlusCode}
             accessibilityRole="button"
             accessibilityLabel={`Emergency Plus Code: ${cachedLoc.plusCode}. Tap to copy.`}
@@ -117,18 +139,13 @@ export default function SafetyPlan() {
           >
             <View style={styles.plusCodeTopRow}>
               <View style={styles.plusCodeIconWrap}>
-                <Ionicons name="location" size={18} color={c.navy} />
+                <Ionicons name="location" size={18} color={UI_V22_S4 ? shieldColors.text : c.navy} />
               </View>
               <View style={{ flex: 1 }}>
                 <View style={styles.plusCodeLabelRow}>
                   <Text style={styles.plusCodeLabel}>Emergency Plus Code</Text>
-                  {cachedLoc.source === 'demo' && (
-                    <View style={styles.demoBadge}>
-                      <Text style={styles.demoBadgeTxt}>Demo</Text>
-                    </View>
-                  )}
                   <View style={styles.offlineBadge}>
-                    <Ionicons name="cloud-offline-outline" size={10} color="#6b7280" />
+                    <Ionicons name="cloud-offline-outline" size={10} color={UI_V22_S4 ? shieldColors.textFaint : '#64788A'} />
                     <Text style={styles.offlineBadgeTxt}>Works offline</Text>
                   </View>
                 </View>
@@ -141,7 +158,7 @@ export default function SafetyPlan() {
                 <Ionicons
                   name={plusCodeCopied ? 'checkmark-circle' : 'copy-outline'}
                   size={22}
-                  color={plusCodeCopied ? c.verifiedGreen : c.navy}
+                  color={plusCodeCopied ? (UI_V22_S4 ? shieldColors.green : c.verifiedGreen) : (UI_V22_S4 ? shieldColors.text : c.navy)}
                 />
               </View>
             </View>
@@ -152,22 +169,37 @@ export default function SafetyPlan() {
             </Text>
           </Pressable>
         )}
+        {cachedLoc && cachedLoc.source === 'demo' && (
+          <View
+            style={styles.locationUnavailableCard}
+            accessibilityRole="text"
+            accessibilityLabel="Location not available. Turn on GPS to get your emergency Plus Code."
+          >
+            <View style={styles.plusCodeIconWrap}>
+              <Ionicons name="location-outline" size={18} color={UI_V22_S4 ? shieldColors.textFaint : c.muted} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.locationUnavailableTitle}>Location not available</Text>
+              <Text style={styles.locationUnavailableBody}>Turn on GPS to get your emergency Plus Code</Text>
+            </View>
+          </View>
+        )}
 
         {/* ── Failsafe setup checklist ── */}
         <Pressable
-          style={styles.checklistHeader}
+          style={(s) => [styles.checklistHeader, focusRingStyle(s)]}
           onPress={() => setChecklistOpen(o => !o)}
           accessibilityRole="button"
           accessibilityState={{ expanded: checklistOpen }}
           accessibilityLabel="Before you head out — phone safety setup"
           accessibilityHint={checklistOpen ? 'Collapse section' : 'Expand to see phone-level safety steps'}
         >
-          <Ionicons name="shield-outline" size={20} color={c.navy} style={{ marginRight: 10 }} />
+          <Ionicons name="shield-outline" size={20} color={UI_V22_S4 ? shieldColors.text : c.navy} style={{ marginRight: 10 }} />
           <Text style={styles.checklistTitle}>Before you head out — phone safety setup</Text>
           <Ionicons
             name={checklistOpen ? 'chevron-up' : 'chevron-down'}
             size={18}
-            color={c.muted}
+            color={UI_V22_S4 ? shieldColors.textMuted : c.muted}
             style={{ marginLeft: 'auto' }}
           />
         </Pressable>
@@ -177,7 +209,7 @@ export default function SafetyPlan() {
             {FAILSAFE_ITEMS.map((item, idx) => (
               <View key={idx} style={styles.checklistItem}>
                 <View style={styles.checklistIconWrap}>
-                  <Ionicons name={item.icon} size={18} color={c.navy} />
+                  <Ionicons name={item.icon} size={18} color={UI_V22_S4 ? shieldColors.gold : c.navy} />
                 </View>
                 <View style={styles.checklistText}>
                   <Text style={styles.checklistItemTitle}>{item.title}</Text>
@@ -199,23 +231,53 @@ export default function SafetyPlan() {
         {QUESTIONS.map((q, i) => (
           <View key={i} style={styles.qCard}>
             <Text style={styles.q}>{i + 1}. {q}</Text>
-            <TextInput value={ans[i] || ''} onChangeText={v => set(i, v)} placeholder="Your answer (optional)" placeholderTextColor={c.muted} style={styles.input} multiline />
+            <TextInput
+              value={ans[i] || ''}
+              onChangeText={v => set(i, v)}
+              placeholder="Your answer (optional)"
+              placeholderTextColor={UI_V22_S4 ? shieldColors.textFaint : c.muted}
+              style={styles.input}
+              multiline
+              accessibilityLabel={`Answer for question ${i + 1}: ${q}`}
+            />
           </View>
         ))}
-        <Pressable style={styles.saveBtn} onPress={save}>
+        <Pressable
+          style={(s) => [styles.saveBtn, focusRingStyle(s)]}
+          onPress={save}
+          accessibilityRole="button"
+          accessibilityLabel={done ? 'Saved privately' : 'Save my plan'}
+        >
           <Ionicons name={done ? 'checkmark-circle' : 'save-outline'} size={18} color="#fff" />
           <Text style={styles.saveTxt}>{done ? 'Saved privately' : 'Save my plan'}</Text>
         </Pressable>
       </ScrollView>
-    </View>
+    </>
   );
+
+  if (UI_V22_S4) {
+    return (
+      <LinearGradient colors={shieldGradient.colors} start={shieldGradient.start} end={shieldGradient.end} style={styles.root}>
+        {body}
+      </LinearGradient>
+    );
+  }
+  return <View style={styles.root}>{body}</View>;
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: c.background },
+  root: { flex: 1, backgroundColor: UI_V22_S4 ? 'transparent' : c.background },
 
   // ── F0-B: Plus Code card ──────────────────────────────────────────────────────────────
-  plusCodeCard: {
+  plusCodeCard: UI_V22_S4 ? {
+    backgroundColor: shieldColors.cardBg,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: shieldColors.cardBorder,
+    padding: 16,
+    marginBottom: 12,
+    gap: 8,
+  } : {
     backgroundColor: c.navySoft,
     borderRadius: 16,
     borderWidth: 1.5,
@@ -233,7 +295,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: c.surface,
+    backgroundColor: UI_V22_S4 ? shieldColors.chipBg : c.surface,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -249,49 +311,73 @@ const styles = StyleSheet.create({
   plusCodeLabel: {
     fontFamily: theme.fonts.bodySemiBold,
     fontSize: 12,
-    color: c.navy,
+    color: UI_V22_S4 ? shieldColors.text : c.navy,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
-  demoBadge: {
-    backgroundColor: c.gold + '33',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+  // B-96: plain notice card shown instead of the Plus Code card when
+  // locationCache.ts has no real GPS/server fix (source === 'demo').
+  locationUnavailableCard: UI_V22_S4 ? {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: shieldColors.cardBg,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: shieldColors.cardBorder,
+    padding: 16,
+    marginBottom: 12,
+    gap: 12,
+  } : {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: c.surface,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: c.border ?? '#E6DFD1',
+    padding: 16,
+    marginBottom: 12,
+    gap: 12,
   },
-  demoBadgeTxt: {
-    fontFamily: theme.fonts.bodyBold,
-    fontSize: 10,
-    color: c.darkGold ?? c.navy,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+  locationUnavailableTitle: {
+    fontFamily: theme.fonts.bodySemiBold,
+    fontSize: 13,
+    color: UI_V22_S4 ? shieldColors.text : c.navy,
+  },
+  locationUnavailableBody: {
+    fontFamily: theme.fonts.body,
+    fontSize: 12,
+    color: UI_V22_S4 ? shieldColors.textMuted : c.muted,
+    marginTop: 2,
   },
   offlineBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: UI_V22_S4 ? shieldColors.chipBg : '#EEF3FC',
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
   offlineBadgeTxt: {
     fontFamily: theme.fonts.body,
-    fontSize: 10,
-    color: '#6b7280',
+    fontSize: 11,
+    // NF-UI-REV-02: '#64788A' on this chip's '#EEF3FC' background measured
+    // ~4.37:1 — just under the 4.5:1 minimum for small text. c.muted
+    // (#64788A) on the same background measures ~6:1.
+    color: UI_V22_S4 ? shieldColors.textFaint : (UI_REVISION_V1 ? c.muted : '#64788A'),
   },
   plusCodeValue: {
     fontFamily: theme.fonts.displayBold,
-    fontSize: 22,
-    color: c.navy,
+    fontSize: 19,
+    color: UI_V22_S4 ? shieldColors.text : c.navy,
     letterSpacing: 1,
-    lineHeight: 28,
+    lineHeight: 25,
     marginBottom: 2,
   },
   plusCodeAge: {
     fontFamily: theme.fonts.body,
-    fontSize: 11,
-    color: c.muted,
+    fontSize: 12,
+    color: UI_V22_S4 ? shieldColors.textMuted : c.muted,
     lineHeight: 15,
   },
   plusCodeCopyBtn: {
@@ -301,13 +387,23 @@ const styles = StyleSheet.create({
   plusCodeHint: {
     fontFamily: theme.fonts.body,
     fontSize: 12,
-    color: c.navy,
+    color: UI_V22_S4 ? shieldColors.textMuted : c.navy,
     lineHeight: 17,
-    opacity: 0.75,
+    opacity: UI_V22_S4 ? 1 : 0.75,
   },
 
   // ── Failsafe checklist ────────────────────────────────────────────────────────────────
-  checklistHeader: {
+  checklistHeader: UI_V22_S4 ? {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: shieldColors.cardBg,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: shieldColors.cardBorder,
+    padding: 16,
+    marginBottom: 4,
+    minHeight: 50,
+  } : {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: c.surface,
@@ -316,16 +412,25 @@ const styles = StyleSheet.create({
     borderColor: c.lines,
     padding: 16,
     marginBottom: 4,
-    minHeight: 56,
+    minHeight: 50,
   },
   checklistTitle: {
     fontFamily: theme.fonts.bodyBold,
-    fontSize: 14,
-    color: c.navy,
+    fontSize: 13,
+    color: UI_V22_S4 ? shieldColors.text : c.navy,
     flex: 1,
-    lineHeight: 20,
+    lineHeight: 18,
   },
-  checklistBody: {
+  checklistBody: UI_V22_S4 ? {
+    backgroundColor: shieldColors.cardBg,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: shieldColors.cardBorder,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 16,
+    marginBottom: 16,
+  } : {
     backgroundColor: c.surface,
     borderRadius: 14,
     borderWidth: 1,
@@ -340,14 +445,14 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: c.lines,
+    borderBottomColor: UI_V22_S4 ? shieldColors.divider : c.lines,
     gap: 12,
   },
   checklistIconWrap: {
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: c.background,
+    backgroundColor: UI_V22_S4 ? shieldColors.chipBg : c.background,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
@@ -356,34 +461,38 @@ const styles = StyleSheet.create({
   checklistText: { flex: 1 },
   checklistItemTitle: {
     fontFamily: theme.fonts.bodyBold,
-    fontSize: 13,
-    color: c.ink,
-    lineHeight: 18,
+    fontSize: 12,
+    color: UI_V22_S4 ? shieldColors.text : c.ink,
+    lineHeight: 16,
     marginBottom: 4,
   },
   checklistItemBody: {
     fontFamily: theme.fonts.body,
-    fontSize: 13,
-    color: c.muted,
-    lineHeight: 19,
+    fontSize: 12,
+    color: UI_V22_S4 ? shieldColors.textMuted : c.muted,
+    lineHeight: 17,
   },
   checklistFooter: {
     fontFamily: theme.fonts.body,
     fontSize: 12,
-    color: c.muted,
+    color: UI_V22_S4 ? shieldColors.textFaint : c.muted,
     lineHeight: 17,
     marginTop: 12,
-    fontStyle: 'italic',
+    
   },
 
   // ── Safety plan questions ───────────────────────────────────────────────────────
   progress: { marginBottom: 18, marginTop: 4 },
-  progressTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.muted, marginBottom: 8 },
-  track: { height: 8, borderRadius: 4, backgroundColor: c.surfaceTertiary, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4, backgroundColor: c.gold },
-  qCard: { backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
-  q: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.ink, lineHeight: 22, marginBottom: 10 },
-  input: { backgroundColor: c.background, borderWidth: 1, borderColor: c.lines, borderRadius: 10, padding: 12, fontFamily: theme.fonts.body, fontSize: 15, color: c.ink, minHeight: 48, textAlignVertical: 'top' },
-  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: c.navy, borderRadius: 12, paddingVertical: 16, marginTop: 8 },
-  saveTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 16 },
+  progressTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: UI_V22_S4 ? shieldColors.textMuted : c.muted, marginBottom: 8 },
+  track: { height: 8, borderRadius: 4, backgroundColor: UI_V22_S4 ? shieldColors.chipBg : c.surfaceTertiary, overflow: 'hidden' },
+  fill: { height: 8, borderRadius: 4, backgroundColor: UI_V22_S4 ? shieldColors.pink : c.gold },
+  qCard: UI_V22_S4
+    ? { backgroundColor: shieldColors.cardBg, borderRadius: 14, borderWidth: 1, borderColor: shieldColors.cardBorder, padding: 16, marginBottom: 12 }
+    : { backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
+  q: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: UI_V22_S4 ? shieldColors.text : c.ink, lineHeight: 19, marginBottom: 10 },
+  input: UI_V22_S4
+    ? { backgroundColor: shieldColors.chipBg, borderWidth: 1, borderColor: shieldColors.cardBorder, borderRadius: 10, padding: 12, fontFamily: theme.fonts.body, fontSize: 13, color: shieldColors.text, minHeight: 48, textAlignVertical: 'top' }
+    : { backgroundColor: c.background, borderWidth: 1, borderColor: c.lines, borderRadius: 10, padding: 12, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink, minHeight: 48, textAlignVertical: 'top' },
+  saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: UI_V22_S4 ? shieldColors.lavenderBgDeep : c.navy, borderRadius: 12, paddingVertical: 16, marginTop: 8 },
+  saveTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 14 },
 });

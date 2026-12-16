@@ -8,6 +8,8 @@ import { useAuth } from '@/src/auth';
 import { useRightsCard } from '@/src/hooks/useRightsCard';
 import { useScreenSpeech } from '@/src/hooks/useScreenSpeech';
 import { openPhone } from '@/src/women/helpActions';
+import { UI_REVISION_V1 } from '@/src/designRevision';
+import { UI_V22_S3 } from '@/src/uiV22Flags';
 
 const c = theme.colors;
 
@@ -48,20 +50,27 @@ export default function OfficerCard() {
 
   const speakVerdict = () => {
     if (silent || !card) return;
-    void speech.listen(card.verdict);
+    // B-94/B-79: fixed, canned safety content -- never metered, so this
+    // works even for a user with 0 free legal questions left today.
+    void speech.listen(card.verdict, 'fixed_screen');
   };
 
   return (
     <View style={styles.root} testID="officer-card-screen">
       <View style={[styles.bar, { paddingTop: insets.top + 8 }]}>
-        <Pressable testID="officer-close" onPress={() => router.back()} style={styles.back}><Ionicons name="close" size={26} color="#fff" /></Pressable>
+        <Pressable
+          testID="officer-close"
+          onPress={() => router.back()}
+          style={styles.back}
+          {...(UI_REVISION_V1 ? { accessibilityRole: 'button' as const, accessibilityLabel: 'Close officer card' } : {})}
+        ><Ionicons name="close" size={26} color={UI_V22_S3 ? c.navy : '#fff'} /></Pressable>
         <Text style={styles.barTitle}>Officer card</Text>
         <Pressable
           testID="officer-silent-toggle"
           onPress={() => setSilent((v) => !v)}
           style={[styles.silentBtn, silent && styles.silentBtnOn]}
         >
-          <Ionicons name={silent ? 'volume-mute' : 'volume-high-outline'} size={16} color={silent ? c.navy : '#fff'} />
+          <Ionicons name={silent ? 'volume-mute' : 'volume-high-outline'} size={16} color={silent ? c.navy : (UI_V22_S3 ? c.navy : '#fff')} />
           <Text style={[styles.silentTxt, silent && { color: c.navy }]}>Silent</Text>
         </Pressable>
       </View>
@@ -80,18 +89,18 @@ export default function OfficerCard() {
               </View>
             ) : null}
             {card.law?.map((l: any, i: number) => (
-              <View key={i} style={styles.lawChip}><Ionicons name="book-outline" size={15} color="#fff" /><Text style={styles.lawTxt}>{l.act} {l.section}</Text></View>
+              <View key={i} style={styles.lawChip}><Ionicons name="book-outline" size={15} color={UI_V22_S3 ? c.navy : '#fff'} /><Text style={styles.lawTxt}>{l.act} {l.section}</Text></View>
             ))}
             {card.why ? <Text style={styles.why}>{card.why}</Text> : null}
 
             <View style={styles.actionRow}>
               <Pressable style={styles.actionBtn} onPress={() => setShowSource((v) => !v)} testID="officer-show-source">
-                <Ionicons name="document-text-outline" size={16} color="#fff" />
+                <Ionicons name="document-text-outline" size={16} color={UI_V22_S3 ? c.navy : '#fff'} />
                 <Text style={styles.actionTxt}>Show source</Text>
               </Pressable>
               {card.if_refused ? (
                 <Pressable style={styles.actionBtn} onPress={() => setShowRefused((v) => !v)} testID="officer-what-if-refused">
-                  <Ionicons name="help-circle-outline" size={16} color="#fff" />
+                  <Ionicons name="help-circle-outline" size={16} color={UI_V22_S3 ? c.navy : '#fff'} />
                   <Text style={styles.actionTxt}>What if they refuse?</Text>
                 </Pressable>
               ) : null}
@@ -122,9 +131,21 @@ export default function OfficerCard() {
                 </Text>
               </View>
             )}
-            <Text testID="officer-unavailable" style={styles.big}>
-              {error || 'A rights card for this situation is being reviewed by an advocate.'}
-            </Text>
+            {/* 27 Nov: a failed load is a small, calm notice — it used to fill
+                half the screen in the headline size. */}
+            {error ? (
+              <View testID="officer-unavailable" style={styles.errBox} accessibilityLiveRegion="polite">
+                <Ionicons name="cloud-offline-outline" size={22} color={c.muted} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.errTitle}>Couldn't load the rights card</Text>
+                  <Text style={styles.errBody}>Check your internet connection and try again.</Text>
+                </View>
+              </View>
+            ) : (
+              <Text testID="officer-unavailable" style={styles.big}>
+                A rights card for this situation is being reviewed by an advocate.
+              </Text>
+            )}
             <View style={styles.pendingChip}>
               <Ionicons name="time-outline" size={14} color={c.navy} />
               <Text style={styles.pendingTxt}>Detailed law citations are pending advocate review before release</Text>
@@ -132,7 +153,7 @@ export default function OfficerCard() {
             <Text style={styles.why}>
               Ask DHARA your question below — it checks live law before answering, even without a pre-built card.
             </Text>
-            {!!error && <Pressable testID="officer-retry" style={styles.askBtn} onPress={retry}><Text style={styles.askTxt}>Try again</Text></Pressable>}
+            {!!error && <Pressable testID="officer-retry" style={[styles.askBtn, styles.retryBtn]} onPress={retry} accessibilityRole="button"><Text style={[styles.askTxt, { color: '#fff' }]}>Try again</Text></Pressable>}
             <Pressable testID="officer-ask-dhara" style={styles.askBtn} onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })}>
               <Ionicons name="mic" size={18} color={c.navy} />
               <Text style={styles.askTxt}>Ask DHARA now</Text>
@@ -156,34 +177,54 @@ export default function OfficerCard() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: c.navy },
+  errBox: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 14, padding: 14, marginTop: 8 },
+  errTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.ink },
+  errBody: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 19, marginTop: 2 },
+  root: { flex: 1, backgroundColor: UI_V22_S3 ? c.cream : c.navy },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 44, paddingHorizontal: 12, paddingBottom: 10 },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  barTitle: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 17 },
-  kicker: { color: c.gold, fontFamily: theme.fonts.bodyBold, fontSize: 13, letterSpacing: 1.5, marginBottom: 14 },
-  big: { color: '#fff', fontFamily: theme.fonts.displayBold, fontSize: 32, lineHeight: 42 },
-  lawChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, alignSelf: 'flex-start', marginTop: 16 },
-  lawTxt: { color: '#fff', fontFamily: theme.fonts.bodySemiBold, fontSize: 15 },
-  why: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 17, lineHeight: 26, marginTop: 18 },
+  back: UI_V22_S3
+    ? { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: c.lines, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }
+    : { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  barTitle: { color: UI_V22_S3 ? c.navy : '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 15 },
+  kicker: { color: UI_V22_S3 ? c.navy : c.gold, fontFamily: theme.fonts.bodyBold, fontSize: 12, letterSpacing: 1.5, marginBottom: 14 },
+  big: { color: UI_V22_S3 ? c.navy : '#fff', fontFamily: theme.fonts.displayBold, fontSize: 26, lineHeight: 37 },
+  lawChip: UI_V22_S3
+    ? { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.sand, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, alignSelf: 'flex-start', marginTop: 16 }
+    : { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, alignSelf: 'flex-start', marginTop: 16 },
+  lawTxt: { color: UI_V22_S3 ? c.navy : '#fff', fontFamily: theme.fonts.bodySemiBold, fontSize: 13 },
+  why: { color: UI_V22_S3 ? c.muted : c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 15, lineHeight: 23, marginTop: 18 },
   pendingChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.gold, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, alignSelf: 'flex-start', marginTop: 18 },
-  pendingTxt: { color: c.navy, fontFamily: theme.fonts.bodySemiBold, fontSize: 13 },
-  askBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.gold, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 20, alignSelf: 'flex-start', marginTop: 20 },
-  askTxt: { color: c.navy, fontFamily: theme.fonts.bodyBold, fontSize: 16 },
+  pendingTxt: { color: c.navy, fontFamily: theme.fonts.bodySemiBold, fontSize: 12 },
+  askBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.gold, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignSelf: 'flex-start', marginTop: 20 },
+  askTxt: { color: c.navy, fontFamily: theme.fonts.bodyBold, fontSize: 14 },
+  retryBtn: { backgroundColor: c.navy, borderRadius: 14, minHeight: 48, justifyContent: 'center' },
   hlRow: { flexDirection: 'row', gap: 12, marginTop: 34 },
-  hl: { flex: 1, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-  hlNum: { color: '#fff', fontFamily: theme.fonts.displayBold, fontSize: 22 },
-  hlName: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 11, marginTop: 2 },
-  silentBtn: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 5, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  hl: UI_V22_S3
+    ? { flex: 1, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.lines, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }
+    : { flex: 1, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+  hlNum: { color: UI_V22_S3 ? c.navy : '#fff', fontFamily: theme.fonts.displayBold, fontSize: 19 },
+  hlName: { color: UI_V22_S3 ? c.muted : c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 },
+  silentBtn: UI_V22_S3
+    ? { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 5, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.lines, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }
+    : { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 5, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
   silentBtnOn: { backgroundColor: c.gold },
-  silentTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 12 },
-  originalBox: { backgroundColor: 'rgba(255,255,255,0.08)', borderLeftWidth: 3, borderLeftColor: c.gold, borderRadius: 10, padding: 14, marginTop: 14 },
-  originalLabel: { color: c.gold, fontFamily: theme.fonts.bodyBold, fontSize: 11, letterSpacing: 1 },
-  originalTxt: { color: '#fff', fontFamily: theme.fonts.body, fontSize: 15, lineHeight: 22, marginTop: 6 },
+  silentTxt: { color: UI_V22_S3 ? c.navy : '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 12 },
+  originalBox: UI_V22_S3
+    ? { backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.lines, borderLeftWidth: 3, borderLeftColor: c.gold, borderRadius: 10, padding: 14, marginTop: 14 }
+    : { backgroundColor: 'rgba(255,255,255,0.08)', borderLeftWidth: 3, borderLeftColor: c.gold, borderRadius: 10, padding: 14, marginTop: 14 },
+  originalLabel: { color: UI_V22_S3 ? c.goldText : c.gold, fontFamily: theme.fonts.bodyBold, fontSize: 12, letterSpacing: 1 },
+  originalTxt: { color: UI_V22_S3 ? c.ink : '#fff', fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 19, marginTop: 6 },
   actionRow: { flexDirection: 'row', gap: 10, marginTop: 20, flexWrap: 'wrap' },
-  actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
-  actionTxt: { color: '#fff', fontFamily: theme.fonts.bodySemiBold, fontSize: 13 },
-  revealBox: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, padding: 14, marginTop: 10 },
-  revealTxt: { color: '#fff', fontFamily: theme.fonts.body, fontSize: 14, lineHeight: 20 },
-  scenarioBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 12, padding: 12, marginBottom: 14 },
-  scenarioTxt: { flex: 1, color: c.gold, fontFamily: theme.fonts.bodySemiBold, fontSize: 14, lineHeight: 20 },
+  actionBtn: UI_V22_S3
+    ? { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.lines, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 }
+    : { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10 },
+  actionTxt: { color: UI_V22_S3 ? c.navy : '#fff', fontFamily: theme.fonts.bodySemiBold, fontSize: 12 },
+  revealBox: UI_V22_S3
+    ? { backgroundColor: c.sand, borderRadius: 12, padding: 14, marginTop: 10 }
+    : { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, padding: 14, marginTop: 10 },
+  revealTxt: { color: UI_V22_S3 ? c.ink : '#fff', fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 18 },
+  scenarioBox: UI_V22_S3
+    ? { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.sand, borderRadius: 12, padding: 12, marginBottom: 14 }
+    : { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 12, padding: 12, marginBottom: 14 },
+  scenarioTxt: { flex: 1, color: UI_V22_S3 ? c.goldText : c.gold, fontFamily: theme.fonts.bodySemiBold, fontSize: 13, lineHeight: 18 },
 });

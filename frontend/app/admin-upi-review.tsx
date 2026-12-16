@@ -9,10 +9,11 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { OUTBOUND_PROFILE } from '@/src/outbound';
 
 /**
  * DHARA Pro — UPI submissions review (operator tool, Phase 1).
@@ -22,6 +23,26 @@ import { theme } from '@/src/theme';
  * every other admin endpoint in this backend (dependencies.check_admin_key)
  * — no new auth was introduced for this page. The key is kept only in this
  * page's memory for the current session; it is never persisted.
+ *
+ * V-06 / B-51 — "not linked anywhere inside the app" only ever meant no
+ * in-app button pointed here. The route still shipped, reachable by anyone
+ * who had (or guessed, or found in the bundle) the URL, in every build —
+ * including production and Closed Testing, handed to real external testers
+ * and users. That's real extra surface on the single shared ADMIN_KEY: per
+ * the project context doc, "B-41, B-51 and B-59 all add surface to that
+ * key," and rotating the key itself is explicitly an owner/Emergent item,
+ * not something to fix here.
+ *
+ * What IS a developer-level fix: stop shipping a working copy of this
+ * screen in any build a non-QA person could hold. Below, the route is
+ * gated on the same OUTBOUND_PROFILE build signal the QA-mode banner (B-06)
+ * already uses elsewhere in this app — internal_qa only. Outside that
+ * profile the screen renders a plain "not available" state before the
+ * admin-key input ever mounts and before a single fetch is ever made, so a
+ * leaked/guessed key is useless against a production or Closed Testing
+ * build: there is no form here to type it into. The backend's
+ * check_admin_key mechanism and the legitimate public pay-upi.tsx
+ * submission flow are both untouched.
  */
 
 type Submission = {
@@ -30,7 +51,7 @@ type Submission = {
   user_id: string;
   utr: string;
   note: string | null;
-  status: 'pending' | 'confirmed' | 'rejected';
+  status: 'pending' | 'confirmed' | 'rejected' | 'expired';
   created_at: string;
   reviewed_at: string | null;
 };
@@ -70,7 +91,11 @@ export default function AdminUpiReview() {
         method: 'POST',
         headers: { 'X-Admin-Key': adminKey },
       });
-      if (!res.ok) { setError(`Could not ${action} this submission.`); return; }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(typeof data?.detail === 'string' && data.detail ? data.detail : `Could not ${action} this submission.`);
+        return;
+      }
       setSubmissions((prev) => prev.map((s) => (s.id === id ? { ...s, status: action === 'confirm' ? 'confirmed' : 'rejected' } : s)));
     } catch {
       setError('Network error. Please try again.');
@@ -78,6 +103,17 @@ export default function AdminUpiReview() {
       setActingOn(null);
     }
   };
+
+  if (OUTBOUND_PROFILE !== 'internal_qa') {
+    return (
+      <SafeAreaView style={styles.safe} testID="admin-upi-review-unavailable">
+        <View style={styles.centerPad}>
+          <Text style={styles.heading}>Not available</Text>
+          <Text style={styles.sub}>This page isn&apos;t available in this build.</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (Platform.OS !== 'web') {
     return (
@@ -143,11 +179,13 @@ export default function AdminUpiReview() {
                     {!!s.note && <Text style={styles.rowNote}>{s.note}</Text>}
                     <Text style={styles.rowDate}>{new Date(s.created_at).toLocaleString()}</Text>
                   </View>
-                  {s.status === 'pending' ? (
+                  {/* B-124: an expired submission can still be checked and confirmed or rejected. */}
+                  {s.status === 'pending' || s.status === 'expired' ? (
                     actingOn === s.id ? (
                       <ActivityIndicator color={theme.colors.brand} />
                     ) : (
                       <View style={styles.actions}>
+                        {s.status === 'expired' && <Text style={styles.rowDate}>expired</Text>}
                         <Pressable testID={`confirm-${s.id}`} style={styles.confirmBtn} onPress={() => act(s.id, 'confirm')}>
                           <Text style={styles.confirmText}>Confirm</Text>
                         </Pressable>
@@ -175,41 +213,41 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.background },
   scroll: { padding: theme.spacing.xl, paddingTop: theme.spacing.xxl, flexGrow: 1 },
   centerPad: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.xl },
-  title: { fontFamily: theme.fonts.display, fontSize: 22, color: theme.colors.onSurface, fontWeight: '700', marginBottom: theme.spacing.lg },
-  heading: { fontSize: 18, fontWeight: '700', color: theme.colors.onSurface },
+  title: { fontFamily: theme.fonts.display, fontSize: 19, color: theme.colors.onSurface, fontWeight: '700', marginBottom: theme.spacing.lg },
+  heading: { fontSize: 16, fontFamily: 'InterBold', color: theme.colors.onSurface },
   sub: { color: theme.colors.onSurfaceSecondary, marginTop: 6 },
   card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, padding: theme.spacing.xl },
-  label: { color: theme.colors.onSurfaceSecondary, marginBottom: theme.spacing.sm, fontWeight: '600' },
+  label: { color: theme.colors.onSurfaceSecondary, marginBottom: theme.spacing.sm, fontFamily: 'InterSemiBold'},
   input: {
     borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md,
-    padding: theme.spacing.md, fontSize: 16, color: theme.colors.onSurface,
+    padding: theme.spacing.md, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface,
     backgroundColor: theme.colors.surfaceSecondary, minHeight: 48,
   },
-  error: { color: theme.colors.error, marginTop: theme.spacing.md, fontSize: 13 },
+  error: { color: theme.colors.error, marginTop: theme.spacing.md, fontFamily: 'Inter', fontSize: 12 },
   btn: {
     backgroundColor: theme.colors.brand, padding: theme.spacing.lg, borderRadius: theme.radius.md,
     alignItems: 'center', marginTop: theme.spacing.lg, minHeight: 48,
   },
-  btnText: { color: theme.colors.onBrandPrimary, fontWeight: '700', fontSize: 15 },
+  btnText: { color: theme.colors.onBrandPrimary, fontFamily: 'InterBold', fontSize: 13 },
   toolbar: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: theme.spacing.md },
   refreshBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: theme.spacing.sm },
-  refreshText: { color: theme.colors.brand, fontWeight: '600' },
+  refreshText: { color: theme.colors.brand, fontFamily: 'InterSemiBold'},
   row: {
     flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.md,
     backgroundColor: theme.colors.surface, borderRadius: theme.radius.md,
     padding: theme.spacing.lg, marginBottom: theme.spacing.md,
   },
-  rowEmail: { fontWeight: '700', color: theme.colors.onSurface, fontSize: 14 },
-  rowUtr: { color: theme.colors.onSurfaceSecondary, fontSize: 13, marginTop: 2 },
-  rowNote: { color: theme.colors.onSurfaceTertiary, fontSize: 12, marginTop: 2, fontStyle: 'italic' },
-  rowDate: { color: theme.colors.onSurfaceTertiary, fontSize: 11, marginTop: 4 },
+  rowEmail: { fontFamily: 'InterBold', color: theme.colors.onSurface, fontSize: 13 },
+  rowUtr: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, marginTop: 2 },
+  rowNote: { color: theme.colors.onSurfaceTertiary, fontFamily: 'Inter', fontSize: 12, marginTop: 2 },
+  rowDate: { color: theme.colors.onSurfaceTertiary, fontFamily: 'Inter', fontSize: 12, marginTop: 4 },
   actions: { gap: 6 },
   confirmBtn: { backgroundColor: theme.colors.success, borderRadius: theme.radius.sm, paddingVertical: 8, paddingHorizontal: 12, minHeight: 36 },
-  confirmText: { color: '#fff', fontWeight: '700', fontSize: 12, textAlign: 'center' },
+  confirmText: { color: '#fff', fontFamily: 'InterBold', fontSize: 12, textAlign: 'center' },
   rejectBtn: { backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.sm, paddingVertical: 8, paddingHorizontal: 12, minHeight: 36 },
-  rejectText: { color: theme.colors.error, fontWeight: '700', fontSize: 12, textAlign: 'center' },
+  rejectText: { color: theme.colors.error, fontFamily: 'InterBold', fontSize: 12, textAlign: 'center' },
   badge: { borderRadius: theme.radius.sm, paddingVertical: 6, paddingHorizontal: 10 },
   badgeConfirmed: { backgroundColor: theme.colors.successSoft },
   badgeRejected: { backgroundColor: theme.colors.surfaceSecondary },
-  badgeText: { fontSize: 12, fontWeight: '700', color: theme.colors.onSurface, textTransform: 'capitalize' },
+  badgeText: { fontSize: 12, fontFamily: 'InterBold', color: theme.colors.onSurface, textTransform: 'capitalize' },
 });

@@ -14,7 +14,7 @@ from typing import Optional
 
 from fastapi import HTTPException, Header
 from motor.motor_asyncio import AsyncIOMotorClient
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from services.llm_client import LlmChat, UserMessage, light_model, main_model
 
 from config.settings import (
     MONGO_URL, DB_NAME, CORPUS_DB_NAME,
@@ -30,7 +30,18 @@ from corpus import REFUSAL_NO_CORPUS, REFUSAL_NOT_LEGAL
 logger = logging.getLogger("gandhikar")
 
 # ── Single shared MongoDB connection ──────────────────────────────────────────
-_mongo_client = AsyncIOMotorClient(MONGO_URL)
+def _mongo_listeners() -> list:
+    # Activity trace (12 Dec 2026): only when request logging is on.
+    if os.environ.get("DEBUG_LOG_ENABLED", "").lower() not in ("1", "true", "yes"):
+        return []
+    try:
+        from services.trace import DB_LISTENER
+        return [DB_LISTENER] if DB_LISTENER else []
+    except Exception:
+        return []
+
+
+_mongo_client = AsyncIOMotorClient(MONGO_URL, event_listeners=_mongo_listeners())
 db             = _mongo_client[DB_NAME]
 corpus_db      = _mongo_client[CORPUS_DB_NAME]
 
@@ -64,9 +75,20 @@ def check_admin_key(key: Optional[str]) -> None:
         raise HTTPException(401, "Invalid admin key.")
 
 
-def make_token(user_id: str) -> str:
+# B-20: before this fix, the only way to invalidate a session was to wait out
+# its 30-day expiry (JWT_EXP_DAYS) or rotate JWT_SECRET for every user at once
+# -- the server itself had no way to end one person's session. A JWT is
+# stateless by design (that's the whole point of not hitting the DB on every
+# request), so instead of a session store we stamp each token with the user's
+# current "token_version" (0 by default) and check it on every request in
+# current_user()/current_user_optional() below. Bumping token_version on the
+# user doc -- via POST /auth/logout-everywhere, or automatically on a password
+# reset -- makes every token minted before that moment fail verification
+# immediately, without touching anyone else's session.
+def make_token(user_id: str, token_version: int = 0) -> str:
     payload = {
         "sub": user_id,
+        "tv": token_version,
         "exp": datetime.now(timezone.utc) + timedelta(days=JWT_EXP_DAYS),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALG)
@@ -101,6 +123,23 @@ def public_user(u: dict) -> dict:
         # Profile photo (P1) — additive; never embeds image bytes in the user doc.
         "photo_url": (f"/api/profile/photo/{u['id']}?v={u.get('photo_version')}" if u.get("photo_path") else None),
         "photo_visibility": u.get("photo_visibility", "only_me"),
+        "has_password": bool(u.get("password_hash")),
+        "has_firebase": bool(u.get("firebase_uid")),
+        # B-81: the privacy-choices screen (consent.tsx?mode=update) needs the
+        # user's CURRENT optional consent purposes to pre-fill its toggles --
+        # without this field the screen always shows everything off/undecided
+        # regardless of what the user actually chose. "core" is always true
+        # (it's required, not optional); analytics/updates default to false
+        # for a user who never explicitly set them (e.g. pre-dates this field).
+        "consent_purposes": u.get("consent_purposes") or {"core": True, "analytics": False, "updates": False},
+        # Optional demographic fields — absent for pre-existing accounts until
+        # the user explicitly sets them in Edit Profile.
+        "gender": u.get("gender"),          # female | male | other | prefer_not_to_say | None
+        "dob": u.get("dob"),                # YYYY-MM-DD string or None
+        # Age verification stub result (see api/age_verification_router.py).
+        # Only the boolean outcome is ever stored; Aadhaar numbers are never kept.
+        "age_verified": bool(u.get("age_verified", False)),
+        "age_verified_at": u.get("age_verified_at"),
     }
 
 
@@ -115,6 +154,12 @@ async def current_user(authorization: Optional[str] = Header(None)) -> dict:
     user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0})
     if not user:
         raise HTTPException(401, "User not found")
+    # B-20: a token minted before the user's last logout-everywhere/password
+    # reset carries a stale "tv" and must be rejected even though its
+    # signature and expiry are otherwise fine -- this is how the server ends
+    # a session it no longer trusts.
+    if int(payload.get("tv", 0)) != int(user.get("token_version", 0)):
+        raise HTTPException(401, "Invalid token")
     if user.get("age_confirmed_18") is False:
         raise HTTPException(403, {
             "code": "minor_blocked",
@@ -138,7 +183,10 @@ async def current_user_optional(authorization: Optional[str] = Header(None)) -> 
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALG])
     except jwt.PyJWTError:
         return None
-    return await db.users.find_one({"id": payload["sub"]}, {"_id": 0})
+    user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0})
+    if user and int(payload.get("tv", 0)) != int(user.get("token_version", 0)):
+        return None
+    return user
 
 
 # ── LLM spend metering ────────────────────────────────────────────────────────
@@ -239,7 +287,7 @@ async def translate_for_retrieval(text: str) -> str:
                 api_key=EMERGENT_LLM_KEY,
                 session_id=f"rtranslate-{uuid.uuid4()}",
                 system_message=_TRANSLATE_SYSTEM,
-            ).with_model("anthropic", "claude-haiku-4-5")
+            ).with_model(*light_model())
             result = await _aio.wait_for(
                 translator.send_message(UserMessage(text=text)),
                 timeout=12.0,
@@ -319,7 +367,7 @@ def build_system_prompt(
 
     disclaimer_line = (
         "\n\nAt the end of your reply, add exactly this line, WRITTEN IN " + lang_display + ":\n"
-        '"⚠️ Legal information, not legal advice. Consult an advocate. © Callistus Moses · MSafe Solutions."'
+        '"⚠️ Legal information, not legal advice. Consult an advocate."'
     )
     verified_block = ""
     if corpus_context:

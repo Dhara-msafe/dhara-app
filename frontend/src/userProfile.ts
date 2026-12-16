@@ -1,7 +1,8 @@
 /**
  * User-profile / interest system for DHARA.
  *
- * Stores up to 3 interests in AsyncStorage (key: dhara_user_interests_v1).
+ * Stores up to 3 interests in AsyncStorage (key: dhara_user_interests_v1_<accountId>;
+ * D-09 / B-17: per account, reloaded whenever the signed-in account changes).
  * Each interest drives:
  *  - Home "Try saying" chips
  *  - "For you" horizontal card
@@ -11,6 +12,9 @@
  */
 import { useState, useEffect, useCallback } from 'react';
 import { storage } from '@/src/utils/storage';
+import { useAuth } from '@/src/auth';
+import { UI_V22_P8 } from './uiV22Flags';
+import { accountKey } from '@/src/accountStorage';
 
 const PROFILE_KEY = 'dhara_user_interests_v1';
 export const MAX_INTERESTS = 3;
@@ -79,7 +83,7 @@ export const INTERESTS: InterestMeta[] = [
     forYouCard: {
       tag: "WOMEN'S SAFETY",
       title: "Women's Shield",
-      body: 'Safe journey check-in, evidence locker & trusted circle.',
+      body: UI_V22_P8 ? 'Head out safely, evidence locker & trusted circle.' : 'Safe journey check-in, evidence locker & trusted circle.',
       route: '/women-shield',
       cta: 'Open Shield',
     },
@@ -90,8 +94,8 @@ export const INTERESTS: InterestMeta[] = [
     key: 'cyber',
     label: 'Cyber Fraud',
     emoji: '🔐',
-    color: '#6366F1',
-    bgColor: '#EEF2FF',
+    color: '#1E5BD0',
+    bgColor: '#EEF5FF',
     route: '/fraud-checklist',
     rightsTopicId: 'rti',
     relatedTopicIds: ['rti', 'consumer'],
@@ -121,7 +125,7 @@ export const INTERESTS: InterestMeta[] = [
     label: 'Police & FIR',
     emoji: '📋',
     color: '#1E3A5F',
-    bgColor: '#EFF6FF',
+    bgColor: '#EEF5FF',
     route: '/fir-draft',
     rightsTopicId: 'fir',
     relatedTopicIds: ['fir', 'police-stop', 'arrest'],
@@ -150,8 +154,8 @@ export const INTERESTS: InterestMeta[] = [
     key: 'motor',
     label: 'Motor & Traffic',
     emoji: '🚗',
-    color: '#D97706',
-    bgColor: '#FFFBEB',
+    color: '#8A6A1E',
+    bgColor: '#FFF4E6',
     route: '/(tabs)',
     rightsTopicId: 'traffic',
     relatedTopicIds: ['traffic', 'police-stop'],
@@ -180,8 +184,8 @@ export const INTERESTS: InterestMeta[] = [
     key: 'consumer',
     label: 'Consumer Rights',
     emoji: '🛒',
-    color: '#059669',
-    bgColor: '#ECFDF5',
+    color: '#087951',
+    bgColor: '#EDFAF2',
     route: '/all-help',
     rightsTopicId: 'consumer',
     relatedTopicIds: ['consumer', 'rti'],
@@ -210,8 +214,8 @@ export const INTERESTS: InterestMeta[] = [
     key: 'rti',
     label: 'RTI',
     emoji: '👁️',
-    color: '#7C3AED',
-    bgColor: '#F5F3FF',
+    color: '#1E5BD0',
+    bgColor: '#EEF5FF',
     route: '/(tabs)',
     rightsTopicId: 'rti',
     relatedTopicIds: ['rti', 'fir'],
@@ -240,8 +244,8 @@ export const INTERESTS: InterestMeta[] = [
     key: 'domestic',
     label: 'Domestic Violence',
     emoji: '🏠',
-    color: '#DC2626',
-    bgColor: '#FEF2F2',
+    color: '#C73236',
+    bgColor: '#FFF0F0',
     route: '/women-shield',
     rightsTopicId: 'domestic-violence',
     relatedTopicIds: ['domestic-violence', 'women-safety', 'police-stop'],
@@ -299,20 +303,30 @@ export const INTERESTS: InterestMeta[] = [
 ];
 
 export function useUserProfile() {
+  const { user } = useAuth();
+  const uid = user?.id ?? null;
   const [interests, setInterests] = useState<ProfileInterest[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    storage.getItem(PROFILE_KEY, null).then((val) => {
+    let alive = true;
+    setInterests([]);
+    setLoaded(false);
+    (async () => {
+      const key = await accountKey(PROFILE_KEY);
+      const val = key ? await storage.getItem(key, null) : null;
+      if (!alive) return;
       if (Array.isArray(val)) setInterests(val as ProfileInterest[]);
       setLoaded(true);
-    });
-  }, []);
+    })();
+    return () => { alive = false; };
+  }, [uid]);
 
   const saveInterests = useCallback(async (next: ProfileInterest[]) => {
     const limited = next.slice(0, MAX_INTERESTS);
     setInterests(limited);
-    await storage.setItem(PROFILE_KEY, limited);
+    const key = await accountKey(PROFILE_KEY);
+    if (key) await storage.setItem(key, limited as any);
   }, []);
 
   const primaryInterest = interests.length > 0

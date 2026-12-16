@@ -17,18 +17,26 @@
  * A static test (src/__tests__/outboundGuard.test.mjs) fails the build if any
  * file other than this one calls Linking.openURL, SMS.sendSMSAsync or
  * Share.share directly.
+ *
+ * NF-SAFETY-01 (14 Nov 2026): unlike the backend (services/outbound_guard.py
+ * validate_outbound_config()), these two EXPO_PUBLIC_* values are baked in at
+ * Expo build time — there is no server process here to refuse to start. A
+ * production/release build MUST set EXPO_PUBLIC_OUTBOUND_MODE and
+ * EXPO_PUBLIC_OUTBOUND_PROFILE deliberately before that build is cut; see
+ * OPEN_ITEMS.md ("Frontend outbound profile has no build-time guard") for
+ * why no automated check exists for this yet and what's proposed.
  */
 import { Alert, Linking, Platform, Share, type ShareContent } from 'react-native';
 import * as SMS from 'expo-sms';
 
 export type Channel = 'dialler' | 'sms' | 'external_share';
 export type Decision = 'live' | 'simulate' | 'disabled';
-type Profile = 'internal_qa' | 'closed_testing' | 'production';
+type Profile = 'internal_qa' | 'closed_testing' | 'sms_only' | 'push_only' | 'production';
 
 export const OUTBOUND_LIVE = process.env.EXPO_PUBLIC_OUTBOUND_MODE === 'live';
 export const SIMULATED_TEXT = 'Simulated — nothing sent';
 
-const VALID_PROFILES: Profile[] = ['internal_qa', 'closed_testing', 'production'];
+const VALID_PROFILES: Profile[] = ['internal_qa', 'closed_testing', 'sms_only', 'push_only', 'production'];
 const _rawProfile = (process.env.EXPO_PUBLIC_OUTBOUND_PROFILE || '') as Profile;
 export const OUTBOUND_PROFILE: Profile = VALID_PROFILES.includes(_rawProfile)
   ? _rawProfile
@@ -37,8 +45,18 @@ export const OUTBOUND_PROFILE: Profile = VALID_PROFILES.includes(_rawProfile)
 const POLICY: Record<Profile, Record<Channel, Decision>> = {
   internal_qa:    { dialler: 'simulate', sms: 'simulate', external_share: 'simulate' },
   closed_testing: { dialler: 'live',     sms: 'live',     external_share: 'live' },
+  // sms_only: real SMS/share; calls stay simulated (NF-SAFETY-02).
+  sms_only:       { dialler: 'simulate', sms: 'live',     external_share: 'live' },
+  // push_only (7 Dec 2026): alerts reach the trusted circle ONLY as app push
+  // notifications sent by the server. No SMS and no share sheet from the app.
+  // The dialler stays live so SOS can still call 112 in a live build (a call
+  // she places herself, not a message to her circle). Backend: push_only.
+  push_only:      { dialler: 'live',     sms: 'simulate', external_share: 'simulate' },
   production:     { dialler: 'live',     sms: 'live',     external_share: 'live' },
 };
+
+/** True when the trusted circle is reached only by app push notifications. */
+export const ALERTS_PUSH_ONLY = OUTBOUND_PROFILE === 'push_only';
 
 export function channelDecision(channel: Channel): Decision {
   return POLICY[OUTBOUND_PROFILE][channel];
@@ -75,7 +93,7 @@ const EMERGENCY_NUMBERS = new Set([
 
 // Verified test contacts for closed-testing SMS (comma-separated E.164 / local).
 const SMS_TEST_CONTACTS = (process.env.EXPO_PUBLIC_SMS_TEST_CONTACTS || '')
-  .split(',').map((s) => s.replace(/[^\d+]/g, '')).filter(Boolean);
+  .split(',').map((s: string) => s.replace(/[^\d+]/g, '')).filter(Boolean);
 
 function normNum(n: string): string {
   return (n || '').replace(/[^\d+]/g, '');
@@ -167,6 +185,28 @@ export async function composeSms(recipients: string[], body: string): Promise<Sm
   if (!(await SMS.isAvailableAsync())) return 'unavailable';
   await SMS.sendSMSAsync(recipients, body);
   return 'composer';
+}
+
+/**
+ * Open a static HTTPS page (privacy policy, terms, support docs) in the
+ * device browser. Unlike openExternal, this is never blocked by the
+ * outbound-mode guard — static pages are not a dialler/SMS/share channel.
+ * All Linking.openURL calls are centralised here per the outbound-guard
+ * static test (src/__tests__/outboundGuard.test.mjs).
+ * Shows a cross-platform alert if the device cannot open the URL.
+ */
+export async function openStaticPage(url: string): Promise<void> {
+  try {
+    await Linking.openURL(url);
+  } catch {
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && typeof window.alert === 'function') {
+        window.alert(`Cannot open link. Please visit:\n${url}`);
+      }
+    } else {
+      Alert.alert('Cannot open link', `Please visit this page in your browser:\n${url}`);
+    }
+  }
 }
 
 /** Drop-in replacement for Share.share. */

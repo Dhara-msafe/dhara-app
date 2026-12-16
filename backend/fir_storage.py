@@ -1,5 +1,6 @@
 """
-DHARA FIR Evidence Storage — Emergent Object Storage wrapper.
+DHARA FIR Evidence Storage — S3 bucket (when S3_BUCKET is set) or the
+old Emergent Object Storage.
 Handles multipart file uploads for FIR evidence attachments.
 """
 from __future__ import annotations
@@ -12,6 +13,8 @@ from concurrent.futures import ThreadPoolExecutor
 import asyncio
 from dotenv import load_dotenv
 import requests
+
+from services import s3_storage
 
 load_dotenv()
 
@@ -44,6 +47,8 @@ def _init_storage_sync() -> str:
 
 def _put_object_sync(path: str, data: bytes, content_type: str) -> dict:
     global _storage_key
+    if s3_storage.enabled():
+        return s3_storage.put_sync(path, data, content_type)
     key = _storage_key or _init_storage_sync()
     resp = requests.put(
         f"{STORAGE_URL}/objects/{path}",
@@ -66,6 +71,8 @@ def _put_object_sync(path: str, data: bytes, content_type: str) -> dict:
 
 
 def _get_object_sync(path: str) -> tuple[bytes, str]:
+    if s3_storage.enabled():
+        return s3_storage.get_sync(path)
     key = _storage_key or _init_storage_sync()
     resp = requests.get(
         f"{STORAGE_URL}/objects/{path}",
@@ -79,6 +86,13 @@ def _get_object_sync(path: str) -> tuple[bytes, str]:
 async def init_storage() -> None:
     """Call at startup — initialises the storage key."""
     loop = asyncio.get_event_loop()
+    if s3_storage.enabled():
+        try:
+            await loop.run_in_executor(_executor, s3_storage.check_sync)
+            logger.info("[fir_storage] S3 bucket storage ready")
+        except Exception as e:
+            logger.warning(f"[fir_storage] S3 bucket check failed (uploads will retry): {e}")
+        return
     try:
         await loop.run_in_executor(_executor, _init_storage_sync)
         logger.info("[fir_storage] Emergent Object Storage initialised")
@@ -126,6 +140,12 @@ async def download_evidence(storage_path: str) -> tuple[bytes, str]:
 
 
 def _delete_object_sync(path: str) -> None:
+    if s3_storage.enabled():
+        try:
+            s3_storage.delete_sync(path)
+        except Exception as e:
+            logger.warning(f"[fir_storage] Delete failed: {e}")
+        return
     key = _storage_key or _init_storage_sync()
     try:
         resp = requests.delete(
@@ -187,6 +207,9 @@ def _delete_object_strict_sync(path: str) -> None:
     requests.HTTPError so the caller can decide whether to keep or drop the
     matching DB row.
     """
+    if s3_storage.enabled():
+        s3_storage.delete_sync(path)  # S3 delete of a missing key = success
+        return
     key = _storage_key or _init_storage_sync()
     resp = requests.delete(
         f"{STORAGE_URL}/objects/{path}",
@@ -207,3 +230,14 @@ async def delete_raw_object_strict(path: str) -> None:
     """
     loop = asyncio.get_event_loop()
     await loop.run_in_executor(_executor, _delete_object_strict_sync, path)
+
+
+# ── Whole-folder delete (account deletion) ───────────────────────────────────
+
+async def delete_user_prefix(prefix: str) -> int:
+    """Delete every file under prefix. Only possible on the S3 bucket; on the
+    old Emergent storage (no list API) returns -1 and does nothing."""
+    if not s3_storage.enabled():
+        return -1
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(_executor, s3_storage.delete_prefix_sync, prefix)

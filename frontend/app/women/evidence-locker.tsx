@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Platform, AppState, Image, TextInput, Linking, Modal } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, useNavigation } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AudioModule, setAudioModeAsync } from 'expo-audio';
@@ -8,19 +8,25 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import * as Location from 'expo-location';
-import { theme } from '@/src/theme';
+// EL-054: Paths / EfsFile were previously imported here for the inline cache
+// sweep; that logic now lives in sweepOrphanedEvidenceTempFiles() (evidenceStore.ts).
+// The import is no longer needed in this file.
 import { crossAlert } from '@/src/utils/crossAlert';
+import { consumeEvidenceAutoRecord } from '@/src/women/evidenceAutoRecord';
+import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import {
   saveRecording, savePhoto, saveVideo, deleteRecording, releaseRecordings,
-  discardTemporaryRecording, getDecryptedTempUri, getSegmentedShareZipUri, releaseDecryptedTempUri, type RecordingItem,
+  discardTemporaryRecording, getDecryptedTempUri, getSegmentedShareZipUri, releaseDecryptedTempUri, sweepOrphanedEvidenceTempFiles, type RecordingItem,
   saveSegment, createSegmentedParent, loadSegments, loadVisibleRecordings,
+  pendingTempFileExists,
 } from '@/src/women/evidenceStore';
-import { hasPin, setPin, verifyPin, getLockoutRemainingMs } from '@/src/women/evidenceLock';
-import { getManifestEntry, markManifestDeleted, type ManifestEntry, type GpsPoint } from '@/src/women/evidenceManifest';
-import { anchorItem, backupItem } from '@/src/women/evidenceBackup';
+import { hasPin, setPin, verifyPin, getLockoutRemainingMs, changePin } from '@/src/women/evidenceLock';
+import { shouldRelockOnReturn } from '@/src/women/evidenceRelock';
+import { getManifestEntry, markManifestDeleted, clearBackupInfo, type ManifestEntry, type GpsPoint } from '@/src/women/evidenceManifest';
+import { anchorItem, backupItem, deleteBackupCloud } from '@/src/women/evidenceBackup';
 import { fetchFlags } from '@/src/women/api';
 import { markPendingTemp, clearPendingTemp, listPendingTemps } from '@/src/women/evidencePendingTemp';
 import { exportCertificate } from '@/src/women/evidenceCertificate';
@@ -33,6 +39,15 @@ import {
   computeSessionElapsedMs,
   type EvidenceSession,
 } from '@/src/women/evidenceSession';
+// NF-UI-REV-08 (Group G, DHARA UI Revision v2.2.1): presentation-only
+// rollback flag + visible keyboard-focus ring + missing a11y labels only.
+// Zero changes to PIN/lockout/recording/encryption logic — every existing
+// `disabled`/`pointerEvents` guard below is left untouched.
+import { UI_REVISION_V1 } from '@/src/designRevision';
+import { focusRingStyle } from '@/src/a11yFocus';
+import { PIN_NO_AUTOFILL, pinFromBox } from '@/src/women/pinInput';
+import { UI_V22_P7 } from '@/src/uiV22Flags';
+import { RECORD_NOTICES, type RecordNotice } from '@/src/recordCopy';
 
 const EVIDENCE_ACTIONS_ENABLED = process.env.EXPO_PUBLIC_EVIDENCE_ACTIONS === 'true';
 
@@ -54,6 +69,7 @@ function formatLockoutRemaining(ms: number): string {
 
 function PinGate({ onUnlock }: { onUnlock: () => void }) {
   const insets = useSafeAreaInsets();
+  const gateRouter = useRouter();
   const [mode, setMode] = useState<'checking' | 'create' | 'confirm' | 'enter'>('checking');
   const [pin, setPinInput] = useState('');
   const [firstPin, setFirstPin] = useState('');
@@ -77,6 +93,12 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
   // explicit `pointerEvents: 'none'` style, since `disabled` alone was
   // observed to still allow a click through on web.
   const submittingRef = useRef(false);
+  // PIN autofill (owner GO, 22 Nov): Chrome can autofill this box and show
+  // dots without the value ever reaching `pin` (no change event until the
+  // user interacts), so Unlock said "Enter at least 4 digits". On submit we
+  // read the box's real value — Chrome releases it on that tap — and use it
+  // only if it is 4–6 digits (an autofilled account password is ignored).
+  const pinInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     hasPin()
@@ -113,14 +135,16 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
         setLockoutMs(freshLockoutMs);
         return;
       }
-      if (pin.length < 4) { setError('Enter at least 4 digits.'); return; }
-      if (mode === 'create') { setFirstPin(pin); setPinInput(''); setMode('confirm'); return; }
+      const entered = pinFromBox(pin, pinInputRef.current, Platform.OS);
+      if (entered !== pin) setPinInput(entered);
+      if (entered.length < 4) { setError('Enter at least 4 digits.'); return; }
+      if (mode === 'create') { setFirstPin(entered); setPinInput(''); setMode('confirm'); return; }
       if (mode === 'confirm') {
-        if (pin !== firstPin) { setError('PINs did not match — try again.'); setPinInput(''); setFirstPin(''); setMode('create'); return; }
-        await setPin(pin); onUnlock(); return;
+        if (entered !== firstPin) { setError('PINs did not match — try again.'); setPinInput(''); setFirstPin(''); setMode('create'); return; }
+        await setPin(entered); onUnlock(); return;
       }
       if (mode === 'enter') {
-        const result = await verifyPin(pin);
+        const result = await verifyPin(entered);
         setPinInput('');
         if (result.ok) { onUnlock(); return; }
         if (result.reason === 'locked_out') {
@@ -148,8 +172,11 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
         {mode === 'enter' ? 'This locks your recordings, photos and videos so no one else can open this screen.' : 'Choose 4–6 digits. This stays on your device only — DHARA cannot reset it for you.'}
       </Text>
       <TextInput
+        ref={pinInputRef}
         testID="evidence-pin-input"
         value={pin}
+        // Not a password: stop browsers / phones offering to autofill it.
+        {...PIN_NO_AUTOFILL}
         // (c) Ignore input entirely while locked — a PIN must never be able
         // to reach `pin` state during an active lockout, no matter how the
         // underlying platform input was changed (typing, paste, or a test/
@@ -162,6 +189,7 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
         style={styles.pinInput}
         editable={!locked}
         autoFocus
+        accessibilityLabel={mode === 'confirm' ? 'Confirm PIN' : 'Enter PIN'}
       />
       {!!error && <Text testID="evidence-pin-error" style={[styles.note, { color: c.emergencyRed }]}>{error}</Text>}
       {locked && <Text testID="evidence-pin-lockout" style={[styles.note, { color: c.emergencyRed }]}>Locked for {formatLockoutRemaining(lockoutMs)}.</Text>}
@@ -171,10 +199,22 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
         // (d) Explicit pointer-events block — `disabled` alone was observed
         // in testing to still let a click through to onPress on web.
         pointerEvents={locked ? 'none' : 'auto'}
-        style={[styles.button, locked && { opacity: 0.5 }]}
+        style={(s) => [styles.button, locked && { opacity: 0.5 }, focusRingStyle(s)]}
         onPress={submit}
+        accessibilityRole="button"
+        accessibilityLabel={mode === 'enter' ? 'Unlock' : 'Continue'}
+        accessibilityState={{ disabled: locked }}
       >
         <Text style={styles.buttonText}>{mode === 'enter' ? 'Unlock' : 'Continue'}</Text>
+      </Pressable>
+      <Pressable
+        testID="evidence-pin-cancel"
+        style={(s) => [styles.secondary, { marginTop: 12, minHeight: 48, justifyContent: 'center' }, focusRingStyle(s)]}
+        onPress={() => (gateRouter.canGoBack() ? gateRouter.back() : gateRouter.replace('/(tabs)/home'))}
+        accessibilityRole="button"
+        accessibilityLabel="Cancel and go back"
+      >
+        <Text style={[styles.label, { textAlign: 'center' }]}>Cancel</Text>
       </Pressable>
     </View>
   );
@@ -192,15 +232,15 @@ function NoteEditor({ initial, onSave, onCancel }: { initial: string; onSave: (t
         placeholder="Add context for this recording…"
         placeholderTextColor={tc.muted}
         multiline
-        style={{ borderWidth: 1, borderColor: tc.lines, borderRadius: 10, padding: 10, fontFamily: theme.fonts.body, fontSize: 14, color: tc.ink, minHeight: 70, backgroundColor: tc.background }}
+        style={{ borderWidth: 1, borderColor: tc.lines, borderRadius: 10, padding: 10, fontFamily: theme.fonts.body, fontSize: 13, color: tc.ink, minHeight: 70, backgroundColor: tc.background }}
         testID="evidence-note-input"
       />
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Pressable onPress={() => onSave(text)} style={{ flex: 1, backgroundColor: tc.navy, borderRadius: 10, padding: 10, alignItems: 'center' }} testID="evidence-note-save">
-          <Text style={{ color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 14 }}>Save note</Text>
+        <Pressable onPress={() => onSave(text)} style={(s) => [{ flex: 1, backgroundColor: tc.navy, borderRadius: 10, padding: 10, alignItems: 'center' }, focusRingStyle(s)]} testID="evidence-note-save" accessibilityRole="button" accessibilityLabel="Save note">
+          <Text style={{ color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 }}>Save note</Text>
         </Pressable>
-        <Pressable onPress={onCancel} style={{ flex: 1, borderWidth: 1, borderColor: tc.lines, borderRadius: 10, padding: 10, alignItems: 'center' }} testID="evidence-note-cancel">
-          <Text style={{ color: tc.muted, fontFamily: theme.fonts.body, fontSize: 14 }}>Cancel</Text>
+        <Pressable onPress={onCancel} style={(s) => [{ flex: 1, borderWidth: 1, borderColor: tc.lines, borderRadius: 10, padding: 10, alignItems: 'center' }, focusRingStyle(s)]} testID="evidence-note-cancel" accessibilityRole="button" accessibilityLabel="Cancel note">
+          <Text style={{ color: tc.muted, fontFamily: theme.fonts.body, fontSize: 13 }}>Cancel</Text>
         </Pressable>
       </View>
     </View>
@@ -209,16 +249,25 @@ function NoteEditor({ initial, onSave, onCancel }: { initial: string; onSave: (t
 
 export default function EvidenceLocker() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ record?: string }>();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const scope = user?.id || 'device';
   const [unlocked, setUnlocked] = useState(false);
+  // B5 (Phase 0.5): Change-PIN modal state
+  const [changePinVisible, setChangePinVisible] = useState(false);
+  const [cpCurrentInput, setCpCurrentInput] = useState('');
+  const [cpNewInput, setCpNewInput] = useState('');
+  const [cpConfirmInput, setCpConfirmInput] = useState('');
+  const [cpStep, setCpStep] = useState<'current' | 'new' | 'confirm'>('current');
+  const [cpError, setCpError] = useState('');
+  const [cpBusy, setCpBusy] = useState(false);
   // Item G: Get recorder from EvidenceRecorderProvider (survives navigation).
   const { recorder, recorderState: state, claimForLocker, releaseLockerClaim, stopTriggerRecording, getOwner } = useEvidenceRecorder();
   const [items, setItems] = useState<RecordingItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  // v2.2 phase 7: which distinct error state to show (null = plain status line).
+  const [notice, setNotice] = useState<RecordNotice | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -231,18 +280,61 @@ export default function EvidenceLocker() {
   const [anchoring, setAnchoring] = useState<string | null>(null);
   const [backingUp, setBackingUp] = useState<Record<string, number>>({});
   // E1: Anchor/Backup buttons only render when evidence_vault_enabled is on.
+  // EL-055: Whole locker renders blocked when evidence_locker_enabled is off.
   const [vaultEnabled, setVaultEnabled] = useState(false);
+  const [lockerEnabled, setLockerEnabled] = useState<boolean | null>(null); // null = loading
   useEffect(() => {
     let alive = true;
-    fetchFlags().then(f => { if (alive) setVaultEnabled(!!(f as any)?.evidence_vault_enabled); })
-      .catch(() => { if (alive) setVaultEnabled(false); });
+    // EL-055: Per-scope AsyncStorage cache for the last server-confirmed flag
+    // values.  On a network or server error we distinguish:
+    //   cached null  → never connected before → allow (first-ever offline run)
+    //   cached true  → server previously enabled → allow (offline access)
+    //   cached false → server explicitly disabled → block (authorization denial)
+    const lockerFlagKey = `dhara_locker_flag_v1_${scope}`;
+    const vaultFlagKey  = `dhara_vault_flag_v1_${scope}`;
+    const run = async () => {
+      try {
+        const f = await fetchFlags();
+        if (!alive) return;
+        const locker = !!(f as any)?.evidence_locker_enabled;
+        const vault  = !!(f as any)?.evidence_vault_enabled;
+        setLockerEnabled(locker);
+        setVaultEnabled(vault);
+        // Cache the authoritative values for future offline sessions.
+        AsyncStorage.multiSet([
+          [lockerFlagKey, JSON.stringify(locker)],
+          [vaultFlagKey,  JSON.stringify(vault)],
+        ]).catch(() => {}); // best-effort; never blocks render
+      } catch {
+        if (!alive) return;
+        // Network / server error: read the last-known cached values so we can
+        // distinguish offline access from a genuine authorization denial.
+        try {
+          const [[, lRaw], [, vRaw]] = await AsyncStorage.multiGet([lockerFlagKey, vaultFlagKey]);
+          const cachedLocker = lRaw !== null ? (JSON.parse(lRaw) as boolean) : true;
+          const cachedVault  = vRaw !== null ? (JSON.parse(vRaw) as boolean) : false;
+          if (alive) { setLockerEnabled(cachedLocker); setVaultEnabled(cachedVault); }
+        } catch {
+          // Cache read also failed — allow access; do not lock users out for infra issues.
+          if (alive) { setLockerEnabled(true); setVaultEnabled(false); }
+        }
+      }
+    };
+    run();
     return () => { alive = false; };
-  }, []);
+  }, [scope]);
   // S5 — load saved notes for this user scope
   useEffect(() => {
     if (!unlocked) return;
     AsyncStorage.getItem(`evidence_notes_${scope}`).then(v => { if (v) setNotesMap(JSON.parse(v)); }).catch(() => {});
   }, [scope, unlocked]);
+  // EL-054 (Phase 0.5): sweep cache dir for leftover decrypted temp files at
+  // every launch (component mount or scope change), NOT on unlock.  Delegates
+  // to the exported sweepOrphanedEvidenceTempFiles() so the same logic can be
+  // called from other entry points (e.g. app startup) without duplicating it.
+  useEffect(() => {
+    void sweepOrphanedEvidenceTempFiles(scope);
+  }, [scope]); // runs at mount and on scope change — does NOT wait for unlock
   const player = useRef<TtsPlayer | null>(null);
   const epoch = useRef(0);
   const working = useRef(false);
@@ -257,6 +349,16 @@ export default function EvidenceLocker() {
   const segDurationsRef = useRef<number[]>([]); // Fix (S1-3): measured per-segment durations, summed for the total
   const commitPromiseRef = useRef<Promise<void>>(Promise.resolve()); // FIX (a): tracks the in-flight segment-commit so save() can await it before stopping
   const lastCommittedUriRef = useRef<string | null>(null); // FIX (RC4): URI of segment most recently committed by commitCurrentSegment — save() skips it to avoid double-save
+  // EL-057 (Phase 0.5): true while any system UI overlay (camera picker, share
+  // sheet, location-permission dialog, certificate share) is in front of the app.
+  // The AppState listener skips setUnlocked(false) while this is true so that
+  // normal in-locker flows are not interrupted by a spurious re-lock.
+  // Cleared by finally blocks in capture/shareItem/requestLocationThenAnchor/
+  // handleCertificate, and also by the AppState 'active' branch as a bounded
+  // fallback for the iOS stuck-sheet edge case.
+  const systemOverlayRef = useRef(false);
+  // When DHARA left the foreground (not counting camera / system sheets).
+  const backgroundAtRef = useRef<number | null>(null);
   const [segmentCount, setSegmentCount] = useState(0);
   const [recoverable, setRecoverable] = useState<EvidenceSession[]>([]);
   // S5 — Evidence Actions: per-item notes (stored locally, keyed by item.id)
@@ -361,11 +463,18 @@ export default function EvidenceLocker() {
         if (!alive || pending.length === 0 || active.current) return;
         let recovered = 0;
         for (const entry of pending) {
+          // EL-054: If the OS purged the temp file between sessions the entry
+          // is stale.  Clearing it now prevents it accumulating and retrying
+          // on every subsequent cold start.  The recording cannot be recovered.
+          if (!pendingTempFileExists(entry.uri)) {
+            await clearPendingTemp(AsyncStorage, scope, entry.uri).catch(() => {});
+            continue;
+          }
           try {
             const item = await saveRecording(scope, entry.uri);
             await persistThenDiscard(item, entry.uri);
             recovered++;
-          } catch { /* keep it pending — try again on the next launch */ }
+          } catch { /* keep it pending — file exists but encryption/write failed; retry on next launch */ }
         }
         if (!alive || recovered === 0) return;
         const visible = await loadVisibleRecordings(scope).catch(() => null);
@@ -403,6 +512,9 @@ export default function EvidenceLocker() {
       }).catch(() => {});
     }
     return () => {
+      // 14 Dec 2026 (Callistus): coming out of the Evidence Locker (back, a
+      // tab, or another screen) locks it; the PIN is asked on the next visit.
+      setUnlocked(false);
       alive = false; exitPreserving(); releaseRecordings(owned.current);
       Object.entries(photoUrisRef.current).forEach(([id, uri]) => {
         const row = owned.current.find(r => r.id === id);
@@ -415,36 +527,100 @@ export default function EvidenceLocker() {
   }, [scope, exitPreserving, closeVideoPreview, persistThenDiscard]));
   useEffect(() => {
     const sub = AppState.addEventListener('change', value => {
-      if (value !== 'active' && active.current) {
-        // A2 Step 1: backgrounding/interruption STOPS AND SAVES. The temp file
-        // is kept until its encrypted copy is read back; if the OS suspends us
-        // mid-save, the next launch recovers it (see useFocusEffect above).
-        setStatus('Recording stopped — saving your evidence. Nothing is discarded.');
-        void saveRef.current?.();
+      if (value !== 'active') {
+        if (active.current) {
+          // A2 Step 1: backgrounding/interruption STOPS AND SAVES. The temp file
+          // is kept until its encrypted copy is read back; if the OS suspends us
+          // mid-save, the next launch recovers it (see useFocusEffect above).
+          setStatus('Recording stopped — saving your evidence. Nothing is discarded.');
+          void saveRef.current?.();
+        }
+        // EL-057 (Phase 0.5): re-lock only when no system overlay is active.
+        // Camera picker, share sheet, and permission dialogs all fire AppState
+        // 'background'/'inactive'; skipping setUnlocked during those transitions
+        // prevents spurious re-locks mid-capture or mid-share.
+        // 14 Dec 2026 (Callistus): the PIN is asked ONCE when you open the
+        // locker. Taking a photo or video, sharing, or a permission pop-up must
+        // not ask again. We only note when the app went away; the locker
+        // re-locks on return only if DHARA was really left for a while
+        // (RELOCK_AFTER_MS), not for the camera or a system sheet.
+        if (!systemOverlayRef.current && backgroundAtRef.current === null) {
+          backgroundAtRef.current = Date.now();
+        }
+      } else {
+        const away = backgroundAtRef.current;
+        backgroundAtRef.current = null;
+        if (shouldRelockOnReturn(away, Date.now(), systemOverlayRef.current)) {
+          setUnlocked(false);
+        }
+        // Foreground return — bounded fallback for the iOS stuck-sheet edge case:
+        // if shareAsync opened a full-screen share target and the promise never
+        // formally resolved before the user came back, clear the flag here so it
+        // cannot block re-locking on the next background transition.
+        systemOverlayRef.current = false;
       }
     });
     return () => sub.remove();
   }, []);
   // ── P0-B: Segment cycling ─────────────────────────────────────────────────
-  // commitCurrentSegment: stop recorder → encrypt+persist the segment →
-  // restart recording for the next segment. Runs on a ~SEGMENT_TARGET_MS timer.
+  // commitCurrentSegment: stop recorder → restart recorder (B4: before
+  // encrypting, to minimise the gap) → encrypt+persist the old segment.
+  //
+  // B4 (Phase 0.5): the recorder is restarted BEFORE the encrypt+persist step.
+  // The gap between segments is now only stop→prepare→record latency, not
+  // stop+encrypt+persist+prepare+record. The encrypt+persist of the previous
+  // segment happens concurrently with the new recording. commitPromiseRef still
+  // covers the ENTIRE async function (including the post-restart save work) so
+  // save() correctly awaits it via the existing guard.
+  //
+  // Gap measurement: NOT RUN. A continuous-tone test on a real device is
+  // required to report p50 and p95; see Phase 0 inventory item h.
   const commitCurrentSegment = useCallback(async (): Promise<void> => {
     if (!active.current || !sessionRef.current) return;
     const session = sessionRef.current;
     const segIdx = segCountRef.current;
+    // Capture the old segment start time NOW, before any state mutation.
+    const prevSegStartMs = segStartTimeRef.current;
+    let uri: string | null = null;
     try {
       await recorder.stop();
-      // We save the segment regardless of whether active.current changed during
-      // the stop() await — the data is already captured and save() is waiting
-      // on this promise before it calls recorder.stop(), so there is no
-      // concurrent access to recorder.uri here (fix a).
-      const uri = recorder.uri;
+      // Capture URI immediately after stop — before prepare/record so the
+      // native recorder can transition state cleanly.
+      uri = recorder.uri ?? null;
+      const stopTimeMs = Date.now(); // end of old segment (before gap ends)
+
+      // B4: restart the recorder BEFORE encrypting the previous segment.
+      // FIX (b): re-check active BEFORE restarting (identical guard as before).
+      if (active.current && sessionRef.current) {
+        try {
+          await recorder.prepareToRecordAsync();
+          // FIX (b): re-check AFTER prepare — the most critical guard.
+          if (!active.current || !sessionRef.current) {
+            try { await recorder.stop(); } catch {}
+          } else {
+            recorder.record();
+            segStartTimeRef.current = Date.now(); // start of NEW segment
+            // FIX (a): schedule NEXT commit after recorder is running.
+            segTimerRef.current = setTimeout(() => {
+              commitPromiseRef.current = commitCurrentSegment();
+            }, SEGMENT_TARGET_MS);
+          }
+        } catch (e: any) {
+          console.warn('[P0-B] segment restart error:', e?.message);
+          active.current = false;
+          setStatus(`Recording stopped after ${segCountRef.current} segment(s). Saved segments can be recovered.`);
+        }
+      }
+
+      // Now encrypt+persist the OLD segment (overlapping with new recording).
+      // durationMs uses the captured prevSegStartMs and stopTimeMs so it
+      // measures only actual recorded time, not the restart latency.
       if (uri) {
+        const durationMs = stopTimeMs - prevSegStartMs;
         await markPendingTemp(AsyncStorage, scope, uri); // A2: protect before saving
         const segItem = await saveSegment(scope, uri, session.sessionId);
         await persistThenDiscard(segItem, uri); // A2: delete only after read-back
         lastCommittedUriRef.current = uri; // FIX (RC4): mark so save() skips it
-        const durationMs = Date.now() - segStartTimeRef.current; // Fix (S1-3)
         await commitSegment(scope, session.sessionId, {
           segId: segItem.id, index: segIdx, itemId: segItem.id,
           durationMs, committedAt: new Date().toISOString(),
@@ -456,35 +632,11 @@ export default function EvidenceLocker() {
     } catch (e: any) {
       console.warn('[P0-B] segment commit error:', e?.message);
     }
-    // FIX (b): re-check active BEFORE restarting the recorder.
-    // save() sets active.current=false before the timer fires, so this guard
-    // is what prevents the "records forever" infinite-commit loop.
-    if (!active.current || !sessionRef.current) return;
-    try {
-      await recorder.prepareToRecordAsync();
-      // FIX (b): re-check AFTER prepareToRecordAsync — the most critical guard.
-      // If save() fired while we were preparing, stop the prepared (but not
-      // yet recording) recorder and exit without calling recorder.record().
-      if (!active.current || !sessionRef.current) {
-        try { await recorder.stop(); } catch {}
-        return;
-      }
-      recorder.record();
-      segStartTimeRef.current = Date.now();
-      // FIX (a): store the promise so save() can await it before stopping.
-      segTimerRef.current = setTimeout(() => {
-        commitPromiseRef.current = commitCurrentSegment();
-      }, SEGMENT_TARGET_MS);
-    } catch (e: any) {
-      console.warn('[P0-B] segment restart error:', e?.message);
-      active.current = false;
-      setStatus(`Recording stopped after ${segCountRef.current} segment(s). Saved segments can be recovered.`);
-    }
   }, [recorder, scope, persistThenDiscard]);
 
   const start = useCallback(async () => {
     if (working.current || active.current) return;
-    working.current = true; setBusy(true); setStatus(''); stopPlayer();
+    working.current = true; setBusy(true); setStatus(''); setNotice(null); stopPlayer();
     const id = ++epoch.current;
     try {
       // Check current status first — if already granted, skip the request so
@@ -493,7 +645,10 @@ export default function EvidenceLocker() {
       if (!permission.granted) {
         permission = await AudioModule.requestRecordingPermissionsAsync();
       }
-      if (!permission.granted) throw new Error('Microphone permission is needed. Allow it in your device or site settings, then try again.');
+      if (!permission.granted) {
+        if (UI_V22_P7) setNotice('micDenied');
+        throw new Error('Microphone permission is needed. Allow it in your device or site settings, then try again.');
+      }
       if (id !== epoch.current) return;
       // Fix C: claim BEFORE touching the native recorder. claimForLocker()
       // returns false only when a trigger-owned recording already holds it —
@@ -549,9 +704,27 @@ export default function EvidenceLocker() {
     finally { working.current = false; setBusy(false); }
   }, [recorder, stopPlayer, scope, commitCurrentSegment, claimForLocker, releaseLockerClaim, stopTriggerRecording]);
   const started = useRef(false);
+  const [autoPhoto, setAutoPhoto] = useState(false);
+  const navigation = useNavigation();
+  // B1 (Phase 0.5): only auto-start when (a) the locker is already unlocked
+  // and (b) the intent was set by in-app navigation (consumeEvidenceAutoRecord).
+  // The old URL-param check (params.record === '1') has been removed: any
+  // external deep-link could carry that param and start the microphone before
+  // the user even opened the PIN gate. The module-level flag in
+  // evidenceAutoRecord.ts can only be set from within this JS bundle.
   useEffect(() => {
-    if (params.record === '1' && !started.current) { started.current = true; router.setParams({ record: '' }); void start(); }
-  }, [params.record, router, start]);
+    if (!unlocked) return;              // never before PIN cleared
+    if (!navigation.canGoBack()) return; // reject cold deep-links (no back stack)
+    if (!started.current) {
+      const action = consumeEvidenceAutoRecord();
+      if (action) started.current = true;
+      if (action === 'record') void start();
+      if (action === 'photo') setAutoPhoto(true);
+    }
+  }, [unlocked, navigation, start]);
+  // A "record now" request that was never used (PIN gate left without
+  // unlocking) must not start the mic on a later, unrelated visit.
+  useEffect(() => () => { consumeEvidenceAutoRecord(); }, []);
   const save = async () => {
     // FIX (c): never silently no-op — show feedback when already saving
     if (working.current) { setStatus('Saving… please wait.'); return; }
@@ -650,7 +823,10 @@ export default function EvidenceLocker() {
         owned.current = [item, ...owned.current]; setItems(owned.current);
         setStatus('Saved on this device. Nothing was uploaded or sent.');
       }
-    } catch (error: any) { setStatus(error.message || 'Recording could not be saved.'); }
+    } catch (error: any) {
+      setStatus(error.message || 'Recording could not be saved.');
+      if (UI_V22_P7) setNotice('saveFailed');
+    }
     finally {
       working.current = false; setBusy(false);
       releaseLockerClaim(); // release provider ownership after save
@@ -709,6 +885,10 @@ export default function EvidenceLocker() {
   const remove = useCallback(async (item: RecordingItem) => {
     setDeleteError('');
     setDeleteBusy(true);
+    // N-09: capture this BEFORE any state mutation below — manifestMap's
+    // entry for this item is deleted further down, so this is the only
+    // chance to know whether a cloud copy exists to also delete.
+    const hadBackup = !!manifestMap[item.id]?.backup;
     try {
       stopPlayer();
       if (videoPreview?.id === item.id) closeVideoPreview();
@@ -720,6 +900,18 @@ export default function EvidenceLocker() {
       }
       // This item's own metadata only — never another item's.
       await markManifestDeleted(scope, item.id).catch(() => {});
+      // N-09: also delete the cloud copy, not just the local file — a
+      // network failure here must NOT block the local delete the user
+      // asked for (they may be offline), so it never throws; it reports
+      // a tri-state result the toast below reflects honestly instead of
+      // claiming "deleted" when the cloud object may still be sitting there.
+      let cloudResult: 'deleted' | 'none' | 'failed' = 'none';
+      if (hadBackup) {
+        cloudResult = await deleteBackupCloud(scope, item.id, token);
+        if (cloudResult === 'deleted' || cloudResult === 'none') {
+          await clearBackupInfo(scope, item.id).catch(() => {});
+        }
+      }
       setManifestMap(prev => { const next = { ...prev }; delete next[item.id]; return next; });
       if (notesMap[item.id] !== undefined) {
         const nextNotes = { ...notesMap };
@@ -730,8 +922,13 @@ export default function EvidenceLocker() {
       owned.current = owned.current.filter(row => row.id !== item.id);
       setItems(owned.current);
       setDeleting(null);
-      setStatus('Recording deleted from this device.');
-      setToast('Recording deleted from this device.');
+      const msg = cloudResult === 'failed'
+        ? 'Deleted from this device. Could not reach the server to delete the cloud copy — it may still be stored; try again when you have signal.'
+        : hadBackup
+          ? 'Recording and its cloud backup have both been deleted.'
+          : 'Recording deleted from this device.';
+      setStatus(msg);
+      setToast(msg);
     } catch (e: any) {
       // Visible failure with a reason class, so a silent failure can't look
       // like a successful delete.
@@ -745,7 +942,7 @@ export default function EvidenceLocker() {
     } finally {
       setDeleteBusy(false);
     }
-  }, [scope, stopPlayer, videoPreview, closeVideoPreview, photoUris, notesMap]);
+  }, [scope, stopPlayer, videoPreview, closeVideoPreview, photoUris, notesMap, manifestMap, token]);
 
   // ── P0-B: Recover an interrupted session ──────────────────────────────────
   const handleRecover = useCallback(async (session: EvidenceSession) => {
@@ -777,7 +974,12 @@ export default function EvidenceLocker() {
   // ── Camera capture (DHARA: photo + video, no network, 2-min video cap) ──
   const capture = useCallback(async (kind: 'photo' | 'video') => {
     if (busy) return;
-    setBusy(true); setStatus('');
+    setBusy(true); setStatus(''); setNotice(null);
+    // EL-057: mark system overlay active for the entire capture flow.
+    // Covers both requestCameraPermissionsAsync() (Android permission dialog)
+    // and launchCameraAsync() (native camera on both platforms), both of which
+    // fire AppState 'background'/'inactive'. Cleared in the outer finally below.
+    systemOverlayRef.current = true;
     try {
       const existing = await ImagePicker.getCameraPermissionsAsync();
       let granted = existing.granted;
@@ -791,7 +993,7 @@ export default function EvidenceLocker() {
         if (!granted) { setStatus(req.canAskAgain === false ? 'Camera access is blocked. Open Settings to allow it, then try again.' : 'Camera permission is needed to take a photo or video.'); return; }
       }
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: kind === 'photo' ? ImagePicker.MediaTypeOptions.Images : ImagePicker.MediaTypeOptions.Videos,
+        mediaTypes: kind === 'photo' ? ['images'] : ['videos'],
         videoMaxDuration: 120,
         quality: 0.8,
       });
@@ -804,9 +1006,31 @@ export default function EvidenceLocker() {
       }
       setStatus(`${kind === 'photo' ? 'Photo' : 'Video'} saved on this device. Nothing was uploaded or sent.`);
     } catch (error: any) {
-      setStatus(error?.message || `Could not capture ${kind}. Please try again.`);
-    } finally { setBusy(false); }
+      // B3 (Phase 0.5): distinguish out-of-memory / large-file errors from
+      // general failures. The original file from the picker is NEVER deleted
+      // by DHARA — it stays in the system photo library or the picker's temp
+      // cache. The user has not lost their photo or video.
+      const msg = String(error?.message || error || '');
+      const isOom = /out of memory|oom|allocation|heap|rangeError/i.test(msg);
+      if (isOom) {
+        setStatus(
+          `${kind === 'photo' ? 'Photo' : 'Video'} is too large to encrypt on this device — ` +
+          'the original is still in your photo library. Try a shorter video or a lower-resolution photo.',
+        );
+      } else {
+        setStatus(
+          `Could not save this ${kind}. The original file has not been changed. ` +
+          (msg ? `(${msg.slice(0, 120)})` : 'Please try again.'),
+        );
+      }
+    } finally { setBusy(false); systemOverlayRef.current = false; }
   }, [busy, scope]);
+  // Home "Take photo proof": open the camera once, right after the PIN.
+  useEffect(() => {
+    if (!autoPhoto || busy) return; // wait until the locker is idle, then run once
+    setAutoPhoto(false);
+    void capture('photo');
+  }, [autoPhoto, busy, capture]);
 
   const shareItem = useCallback(async (item: RecordingItem) => {
     try {
@@ -829,16 +1053,23 @@ export default function EvidenceLocker() {
               ],
             );
           });
-          if (confirmed) await Sharing.shareAsync(zipUri, { mimeType: 'application/zip' });
+          // EL-057: set overlay flag before the share sheet opens.
+          if (confirmed) {
+            systemOverlayRef.current = true;
+            await Sharing.shareAsync(zipUri, { mimeType: 'application/zip' });
+          }
         } finally {
           releaseDecryptedTempUri(zipUri, true);
+          systemOverlayRef.current = false; // EL-057: clear whether confirmed or not
         }
         return;
       }
       // Single-file path — unchanged.
       const tempUri = await getDecryptedTempUri(scope, item);
+      // EL-057: set overlay flag before the share sheet opens.
+      systemOverlayRef.current = true;
       try { await Sharing.shareAsync(tempUri); }
-      finally { releaseDecryptedTempUri(tempUri, !!item.iv); }
+      finally { releaseDecryptedTempUri(tempUri, !!item.iv); systemOverlayRef.current = false; }
     } catch { setStatus('Could not open the share sheet. Please try again.'); }
   }, [scope]);
 
@@ -849,7 +1080,7 @@ export default function EvidenceLocker() {
   const doAnchor = useCallback(async (item: RecordingItem, gps: GpsPoint | null) => {
     setAnchoring(item.id);
     try {
-      const { entry } = await anchorItem(scope, item, gps);
+      const { entry } = await anchorItem(scope, item, gps, token);
       setManifestMap(prev => ({ ...prev, [item.id]: entry }));
       setStatus('Evidence anchored — a tamper-evident timestamp was saved.');
     } catch (e: any) {
@@ -857,7 +1088,7 @@ export default function EvidenceLocker() {
     } finally {
       setAnchoring(null);
     }
-  }, [scope]);
+  }, [scope, token]);
 
   const requestLocationThenAnchor = useCallback(async (item: RecordingItem) => {
     try {
@@ -875,7 +1106,12 @@ export default function EvidenceLocker() {
           );
           return;
         }
-        const req = await Location.requestForegroundPermissionsAsync();
+        // EL-057: permission dialog fires AppState on Android — guard the re-lock.
+        // Set true synchronously before the native call, clear in .finally() so
+        // it is always released whether the dialog resolves or throws.
+        systemOverlayRef.current = true;
+        const req = await Location.requestForegroundPermissionsAsync()
+          .finally(() => { systemOverlayRef.current = false; });
         granted = req.granted;
       }
       if (!granted) { await doAnchor(item, null); return; }
@@ -900,7 +1136,7 @@ export default function EvidenceLocker() {
   const handleBackup = useCallback(async (item: RecordingItem) => {
     setBackingUp(prev => ({ ...prev, [item.id]: 0 }));
     try {
-      const entry = await backupItem(scope, item, fraction => setBackingUp(prev => ({ ...prev, [item.id]: fraction })));
+      const entry = await backupItem(scope, item, fraction => setBackingUp(prev => ({ ...prev, [item.id]: fraction })), token);
       setManifestMap(prev => ({ ...prev, [item.id]: entry }));
       setStatus('Backed up to secure cloud storage.');
     } catch (e: any) {
@@ -908,13 +1144,17 @@ export default function EvidenceLocker() {
     } finally {
       setBackingUp(prev => { const next = { ...prev }; delete next[item.id]; return next; });
     }
-  }, [scope]);
+  }, [scope, token]);
 
   const handleCertificate = useCallback(async (item: RecordingItem) => {
     const entry = manifestMap[item.id];
     if (!entry?.anchor) { setStatus('Anchor this item first to generate a certificate.'); return; }
+    // EL-057: exportCertificate calls Sharing.shareAsync internally — guard
+    // the entire call so the share sheet does not trigger a spurious re-lock.
+    systemOverlayRef.current = true;
     try { await exportCertificate(item, entry); }
     catch { setStatus('Could not export the certificate. Please try again.'); }
+    finally { systemOverlayRef.current = false; }
   }, [manifestMap]);
 
   // The item whose delete confirmation is open (if any).
@@ -926,13 +1166,92 @@ export default function EvidenceLocker() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // EL-055: Check locker feature flag before PIN gate.
+  // lockerEnabled === null  → still loading → show spinner
+  // lockerEnabled === false → disabled by operator → show blocked state
+  // lockerEnabled === true  → proceed to PIN gate as normal
+  if (lockerEnabled === null) {
+    return (
+      <View style={styles.root}>
+        <ScreenHeader title="Evidence Locker" />
+        <View style={styles.disabledBlock}>
+          <ActivityIndicator color={c.brand} />
+        </View>
+      </View>
+    );
+  }
+  if (lockerEnabled === false) {
+    return (
+      <View style={styles.root}>
+        <ScreenHeader title="Evidence Locker" />
+        <View style={styles.disabledBlock} testID="locker-disabled">
+          <Text style={styles.disabledTitle}>Evidence Locker is not available</Text>
+          <Text style={styles.disabledBody}>
+            This feature has not been enabled for your version of DHARA.
+            Your existing evidence files are safe and have not been changed.
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
   if (!unlocked) return <PinGate onUnlock={() => setUnlocked(true)} />;
+
+  // B5 (Phase 0.5): Change-PIN handler — requires the current PIN.
+  const handleChangePinStep = async () => {
+    setCpError('');
+    if (cpStep === 'current') {
+      // Verify the current PIN using verifyPin (not changePin) so we don't
+      // commit yet; we just check the current PIN is correct.
+      setCpBusy(true);
+      try {
+        const { verifyPin: vp } = await import('@/src/women/evidenceLock');
+        const result = await vp(cpCurrentInput);
+        if (!result.ok) {
+          setCpError(result.reason === 'locked_out' ? `Too many attempts — wait ${Math.ceil((result.retryAfterMs ?? 0) / 1000)}s.` : 'Incorrect PIN. Try again.');
+          setCpCurrentInput('');
+          return;
+        }
+        setCpStep('new');
+      } catch { setCpError('Could not verify PIN. Please try again.'); }
+      finally { setCpBusy(false); }
+    } else if (cpStep === 'new') {
+      if (cpNewInput.length < 4) { setCpError('PIN must be at least 4 digits.'); return; }
+      setCpStep('confirm');
+    } else {
+      if (cpConfirmInput !== cpNewInput) { setCpError('PINs do not match. Try again.'); setCpConfirmInput(''); return; }
+      setCpBusy(true);
+      try {
+        const result = await changePin(cpCurrentInput, cpNewInput);
+        if (!result.ok) { setCpError('Could not save new PIN. Please try again.'); return; }
+        setChangePinVisible(false);
+        setCpCurrentInput(''); setCpNewInput(''); setCpConfirmInput('');
+        setCpStep('current'); setCpError('');
+        setStatus('PIN changed.');
+      } catch { setCpError('Could not save new PIN. Please try again.'); }
+      finally { setCpBusy(false); }
+    }
+  };
+
+  const changePinLabel = cpStep === 'current' ? 'Enter your current PIN' : cpStep === 'new' ? 'Enter new PIN (4–6 digits)' : 'Confirm new PIN';
+  const changePinInput = cpStep === 'current' ? cpCurrentInput : cpStep === 'new' ? cpNewInput : cpConfirmInput;
+  const setChangePinInput = cpStep === 'current' ? setCpCurrentInput : cpStep === 'new' ? setCpNewInput : setCpConfirmInput;
 
   return (
     <View style={styles.root} testID="evidence-locker-screen">
       <ScreenHeader title="Evidence locker" subtitle="Local recordings, photos & video · no network needed" />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <Text testID="evidence-storage-notice" style={styles.note}>Capture only when safe. Everything saved here is encrypted on this device and protected by your PIN; it is not backed up or sent to anyone unless you tap Share, Anchor or Back up. Clearing app data or uninstalling can erase it.</Text>
+        <Text testID="evidence-storage-notice" style={styles.note}>Saved on this phone. Sharing is your choice. Nobody else gets it unless you choose to share it, anchor it, or back it up. Recording in the background is not promised — keep the screen on while recording. Clearing app data or uninstalling can erase it.</Text>
+        {/* B5 (Phase 0.5): Change PIN — requires current PIN to proceed */}
+        <Pressable
+          testID="evidence-change-pin"
+          style={(s) => [styles.changePinBtn, focusRingStyle(s)]}
+          onPress={() => { setCpStep('current'); setCpCurrentInput(''); setCpNewInput(''); setCpConfirmInput(''); setCpError(''); setChangePinVisible(true); }}
+          accessibilityRole="button"
+          accessibilityLabel="Change locker PIN"
+        >
+          <Text style={styles.changePinText}>Change PIN</Text>
+        </Pressable>
         <Text testID="evidence-recording-timer" style={styles.timer}>
           {state.isRecording
             ? segmentedEnabled.current
@@ -940,14 +1259,14 @@ export default function EvidenceLocker() {
               : `Recording · ${Math.floor(state.durationMillis / 1000)}s`
             : 'Ready to record'}
         </Text>
-        <Pressable testID="evidence-record-toggle" disabled={busy} style={styles.button} onPress={state.isRecording ? save : start}>
+        <Pressable testID="evidence-record-toggle" disabled={busy} style={(s) => [styles.button, focusRingStyle(s)]} onPress={state.isRecording ? save : start} accessibilityRole="button" accessibilityLabel={state.isRecording ? 'Stop and save recording' : 'Start voice recording'} accessibilityState={{ disabled: busy, busy }}>
           {busy
             ? state.isRecording
               ? <Text style={styles.buttonText}>Saving…</Text>
               : <ActivityIndicator color={c.onBrandPrimary} />
             : <Text style={styles.buttonText}>{state.isRecording ? 'Stop & save' : 'Start voice recording'}</Text>}
         </Pressable>
-        {state.isRecording && <Pressable testID="evidence-discard" style={styles.secondary} onPress={() => crossAlert(
+        {state.isRecording && <Pressable testID="evidence-discard" style={(s) => [styles.secondary, focusRingStyle(s)]} accessibilityRole="button" accessibilityLabel="Discard recording" onPress={() => crossAlert(
           'Discard this recording?',
           'This permanently deletes the audio captured since you tapped record. It cannot be undone.',
           [
@@ -961,28 +1280,39 @@ export default function EvidenceLocker() {
             <Text style={styles.label}>Interrupted recording found — {ses.segments.length} segment(s) saved</Text>
             <Text style={styles.note}>Started {new Date(ses.startedAt).toLocaleString()}</Text>
             <View style={styles.captureRow}>
-              <Pressable style={[styles.control, { flex: 1 }]} onPress={() => handleRecover(ses)} disabled={busy}>
+              <Pressable style={(s) => [styles.control, { flex: 1 }, focusRingStyle(s)]} onPress={() => handleRecover(ses)} disabled={busy} accessibilityRole="button" accessibilityLabel="Recover interrupted recording" accessibilityState={{ disabled: busy }}>
                 <Text style={[styles.label, { color: c.verifiedGreen }]}>Recover</Text>
               </Pressable>
-              <Pressable style={[styles.control, { flex: 1 }]} onPress={() => dismissRecoverable(ses)} disabled={busy}>
+              <Pressable style={(s) => [styles.control, { flex: 1 }, focusRingStyle(s)]} onPress={() => dismissRecoverable(ses)} disabled={busy} accessibilityRole="button" accessibilityLabel="Discard interrupted recording" accessibilityState={{ disabled: busy }}>
                 <Text style={[styles.label, { color: c.emergencyRed }]}>Discard</Text>
               </Pressable>
             </View>
           </View>
         ))}
         <View style={styles.captureRow}>
-          <Pressable testID="evidence-take-photo" disabled={busy || state.isRecording} style={[styles.secondary, styles.captureBtn]} onPress={() => capture('photo')}>
-            <Text style={styles.label}>📷 Take photo</Text>
+          <Pressable testID="evidence-take-photo" disabled={busy || state.isRecording} style={(s) => [styles.secondary, styles.captureBtn, focusRingStyle(s)]} onPress={() => capture('photo')} accessibilityRole="button" accessibilityLabel="Take photo">
+            <Text style={styles.label}>Take photo</Text>
           </Pressable>
-          <Pressable testID="evidence-record-video" disabled={busy || state.isRecording} style={[styles.secondary, styles.captureBtn]} onPress={() => capture('video')}>
-            <Text style={styles.label}>🎥 Record video (max 2 min)</Text>
+          <Pressable testID="evidence-record-video" disabled={busy || state.isRecording} style={(s) => [styles.secondary, styles.captureBtn, focusRingStyle(s)]} onPress={() => capture('video')} accessibilityRole="button" accessibilityLabel="Record video, max 2 minutes">
+            <Text style={styles.label}>Record video (max 2 min)</Text>
           </Pressable>
         </View>
-        {!!status && <Text testID="evidence-status" accessibilityLiveRegion="polite" style={styles.note}>{status}</Text>}
+        {/* v2.2 phase 7: microphone-denied and save-failed get their own
+            clearly marked notice with a next step, instead of the same plain
+            line as every other message. Flag OFF: today's status line only. */}
+        {UI_V22_P7 && notice ? (
+          <View testID={`evidence-notice-${notice}`} style={styles.noticeCard} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+            <Text style={styles.noticeTitle}>{RECORD_NOTICES[notice].title}</Text>
+            <Text style={styles.noticeBody}>{RECORD_NOTICES[notice].body}</Text>
+            {!!status && <Text testID="evidence-status" style={styles.noticeDetail} selectable>{status}</Text>}
+          </View>
+        ) : (
+          !!status && <Text testID="evidence-status" accessibilityLiveRegion="polite" style={styles.note}>{status}</Text>
+        )}
         <Text style={styles.heading} testID="evidence-count">Saved items ({items.length})</Text>
         {items.map(item => <View key={item.id} style={styles.secondary} testID={`recording-${item.id}`}>
           <Text style={styles.label}>
-            {item.type === 'photo' ? '📷 Photo' : item.type === 'video' ? '🎥 Video' : '🎙️ Audio'}
+            {item.type === 'photo' ? 'Photo' : item.type === 'video' ? 'Video' : 'Audio'}
             {item.recording_format_version === 2 ? ` (${item.segment_count ?? 0} segments)` : ''}
             {' · '}{new Date(item.createdAt).toLocaleString()}
           </Text>
@@ -998,8 +1328,10 @@ export default function EvidenceLocker() {
             <Pressable
               testID={`recording-preview-video-${item.id}`}
               disabled={previewLoading === item.id}
-              style={styles.videoPlaceholder}
+              style={(s) => [styles.videoPlaceholder, focusRingStyle(s)]}
               onPress={() => previewVideo(item)}
+              accessibilityRole="button"
+              accessibilityLabel="Preview video"
             >
               {previewLoading === item.id
                 ? <ActivityIndicator color={c.navy} />
@@ -1007,38 +1339,38 @@ export default function EvidenceLocker() {
             </Pressable>
           )}
           {item.type === 'audio' && (
-            <Pressable testID={`recording-play-${item.id}`} disabled={state.isRecording || busy} style={styles.control} onPress={() => play(item)}><Text style={styles.label}>{playing === item.id ? 'Stop playback' : 'Play recording'}</Text></Pressable>
+            <Pressable testID={`recording-play-${item.id}`} disabled={state.isRecording || busy} style={(s) => [styles.control, focusRingStyle(s)]} onPress={() => play(item)} accessibilityRole="button" accessibilityLabel={playing === item.id ? 'Stop playback' : 'Play recording'}><Text style={styles.label}>{playing === item.id ? 'Stop playback' : 'Play recording'}</Text></Pressable>
           )}
           {item.type === 'video' && videoPreview?.id === item.id && (
-            <Pressable testID={`recording-close-preview-${item.id}`} style={styles.control} onPress={closeVideoPreview}><Text style={styles.label}>Close preview</Text></Pressable>
+            <Pressable testID={`recording-close-preview-${item.id}`} style={(s) => [styles.control, focusRingStyle(s)]} onPress={closeVideoPreview} accessibilityRole="button" accessibilityLabel="Close preview"><Text style={styles.label}>Close preview</Text></Pressable>
           )}
-          <Pressable testID={`recording-share-${item.id}`} style={styles.control} onPress={() => shareItem(item)}><Text style={styles.label}>Share / Open</Text></Pressable>
+          <Pressable testID={`recording-share-${item.id}`} style={(s) => [styles.control, focusRingStyle(s)]} onPress={() => shareItem(item)} accessibilityRole="button" accessibilityLabel="Share or open this recording"><Text style={styles.label}>Share / Open</Text></Pressable>
           <View style={styles.vaultRow}>
             <Text testID={`recording-vault-status-${item.id}`} style={styles.note}>
               {manifestMap[item.id]?.anchor
-                ? `🔒 Anchored · ${new Date(manifestMap[item.id]!.anchor!.serverTime).toLocaleString()}`
+                ? `Anchored · ${new Date(manifestMap[item.id]!.anchor!.serverTime).toLocaleString()}`
                 : 'Not anchored yet · timestamp proof is optional'}
               {manifestMap[item.id]?.backup ? ' · ☁️ Backed up' : ''}
             </Text>
             {vaultEnabled && !manifestMap[item.id]?.anchor && (
-              <Pressable testID={`recording-anchor-${item.id}`} disabled={anchoring === item.id} style={styles.control} onPress={() => handleAnchor(item)}>
+              <Pressable testID={`recording-anchor-${item.id}`} disabled={anchoring === item.id} style={(s) => [styles.control, focusRingStyle(s)]} onPress={() => handleAnchor(item)} accessibilityRole="button" accessibilityLabel="Anchor and verify, needs signal" accessibilityState={{ disabled: anchoring === item.id, busy: anchoring === item.id }}>
                 {anchoring === item.id ? <ActivityIndicator color={c.navy} /> : <Text style={styles.label}>Anchor & verify (needs signal)</Text>}
               </Pressable>
             )}
             {vaultEnabled && !!manifestMap[item.id]?.anchor && !manifestMap[item.id]?.backup && (
-              <Pressable testID={`recording-backup-${item.id}`} disabled={item.id in backingUp} style={styles.control} onPress={() => handleBackup(item)}>
+              <Pressable testID={`recording-backup-${item.id}`} disabled={item.id in backingUp} style={(s) => [styles.control, focusRingStyle(s)]} onPress={() => handleBackup(item)} accessibilityRole="button" accessibilityLabel="Back up to secure cloud" accessibilityState={{ disabled: item.id in backingUp, busy: item.id in backingUp }}>
                 <Text style={styles.label}>{item.id in backingUp ? `Backing up… ${Math.round((backingUp[item.id] || 0) * 100)}%` : 'Back up to secure cloud'}</Text>
               </Pressable>
             )}
             {!!manifestMap[item.id]?.anchor && (
-              <Pressable testID={`recording-certificate-${item.id}`} style={styles.control} onPress={() => handleCertificate(item)}>
+              <Pressable testID={`recording-certificate-${item.id}`} style={(s) => [styles.control, focusRingStyle(s)]} onPress={() => handleCertificate(item)} accessibilityRole="button" accessibilityLabel="Export certificate draft">
                 <Text style={styles.label}>Export certificate (draft)</Text>
               </Pressable>
             )}
           </View>
           <Pressable
             testID={`recording-delete-${item.id}`}
-            style={styles.control}
+            style={(s) => [styles.control, focusRingStyle(s)]}
             onPress={() => { setDeleteError(''); setDeleting(item.id); }}
             accessibilityRole="button"
             accessibilityLabel="Delete this recording"
@@ -1056,18 +1388,22 @@ export default function EvidenceLocker() {
               ) : (
                 <Pressable
                   testID={`recording-note-${item.id}`}
-                  style={styles.control}
+                  style={(s) => [styles.control, focusRingStyle(s)]}
                   onPress={() => setEditingNoteId(item.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={notesMap[item.id] ? `Edit note: ${notesMap[item.id].slice(0, 60)}` : 'Add note'}
                 >
                   <Text style={styles.label}>
-                    {notesMap[item.id] ? `📝 Note: ${notesMap[item.id].slice(0, 60)}${notesMap[item.id].length > 60 ? '…' : ''}` : '📝 Add note'}
+                    {notesMap[item.id] ? `Note: ${notesMap[item.id].slice(0, 60)}${notesMap[item.id].length > 60 ? '…' : ''}` : 'Add note'}
                   </Text>
                 </Pressable>
               )}
               <Pressable
                 testID={`recording-fir-${item.id}`}
-                style={styles.control}
+                style={(s) => [styles.control, focusRingStyle(s)]}
                 onPress={() => router.push({ pathname: '/fir-draft', params: { evidence_id: item.id, evidence_date: new Date(item.createdAt).toISOString(), evidence_type: item.type, evidence_note: notesMap[item.id] || '' } })}
+                accessibilityRole="button"
+                accessibilityLabel="Start FIR draft from this recording"
               >
                 <Text style={[styles.label, { color: c.darkGold }]}>⚖️ Start FIR draft from this recording</Text>
               </Pressable>
@@ -1104,7 +1440,7 @@ export default function EvidenceLocker() {
             </Text>
             {!!deleteTarget && manifestMap[deleteTarget.id]?.backup && (
               <Text style={styles.modalBody} testID="recording-delete-cloud-note">
-                A copy you backed up to secure cloud storage stays in the cloud — this removes the copy on this device only.
+                This item was backed up to secure cloud storage — deleting it also deletes that cloud copy.
               </Text>
             )}
             {!!deleteError && (
@@ -1112,10 +1448,12 @@ export default function EvidenceLocker() {
             )}
             <Pressable
               testID={deleteTarget ? `recording-delete-confirm-${deleteTarget.id}` : 'recording-delete-confirm'}
-              style={[styles.modalDanger, deleteBusy && { opacity: 0.6 }]}
+              style={(s) => [styles.modalDanger, deleteBusy && { opacity: 0.6 }, focusRingStyle(s)]}
               disabled={deleteBusy}
               onPress={() => { if (deleteTarget) void remove(deleteTarget); }}
               accessibilityRole="button"
+              accessibilityLabel="Delete"
+              accessibilityState={{ disabled: deleteBusy, busy: deleteBusy }}
             >
               {deleteBusy
                 ? <ActivityIndicator color={c.onBrandPrimary} />
@@ -1123,12 +1461,55 @@ export default function EvidenceLocker() {
             </Pressable>
             <Pressable
               testID={deleteTarget ? `recording-keep-${deleteTarget.id}` : 'recording-keep'}
-              style={styles.modalKeep}
+              style={(s) => [styles.modalKeep, focusRingStyle(s)]}
               disabled={deleteBusy}
               onPress={() => { setDeleting(null); setDeleteError(''); }}
               accessibilityRole="button"
+              accessibilityLabel="Keep recording"
             >
               <Text style={styles.modalKeepTxt}>Keep</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+      {/* B5 (Phase 0.5): Change PIN modal — requires current PIN */}
+      <Modal visible={changePinVisible} transparent animationType="fade" onRequestClose={() => { if (!cpBusy) setChangePinVisible(false); }}>
+        <Pressable style={styles.modalBackdrop} onPress={() => !cpBusy && setChangePinVisible(false)}>
+          <Pressable style={styles.modalCard} onPress={e => e.stopPropagation()}>
+            <Text style={styles.modalTitle}>Change PIN</Text>
+            <Text style={styles.modalBody}>{changePinLabel}</Text>
+            <TextInput
+              testID="cp-input"
+              {...PIN_NO_AUTOFILL}
+              style={styles.cpInput}
+              value={changePinInput}
+              onChangeText={t => { setCpError(''); setChangePinInput(t.replace(/\D/g, '').slice(0, 6)); }}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={6}
+              editable={!cpBusy}
+              autoFocus
+            />
+            {cpError ? <Text style={styles.modalError}>{cpError}</Text> : null}
+            <Pressable
+              testID="cp-next"
+              style={(s) => [styles.button, focusRingStyle(s)]}
+              disabled={cpBusy || changePinInput.length < 4}
+              onPress={handleChangePinStep}
+              accessibilityRole="button"
+              accessibilityLabel="Next step"
+            >
+              {cpBusy ? <ActivityIndicator color={c.onBrandPrimary} /> : <Text style={styles.buttonText}>{cpStep === 'confirm' ? 'Save new PIN' : 'Next'}</Text>}
+            </Pressable>
+            <Pressable
+              testID="cp-cancel"
+              style={(s) => [styles.modalKeep, focusRingStyle(s)]}
+              disabled={cpBusy}
+              onPress={() => { setChangePinVisible(false); setCpCurrentInput(''); setCpNewInput(''); setCpConfirmInput(''); setCpStep('current'); setCpError(''); }}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+            >
+              <Text style={styles.modalKeepTxt}>Cancel</Text>
             </Pressable>
           </Pressable>
         </Pressable>
@@ -1137,37 +1518,49 @@ export default function EvidenceLocker() {
   );
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: c.background }, content: { padding: 20, gap: 18 },
-  note: { fontFamily: theme.fonts.body, fontSize: 15, lineHeight: 23, color: c.muted },
-  timer: { fontFamily: theme.fonts.bodyBold, fontSize: 22, color: c.emergencyRed },
-  heading: { fontFamily: theme.fonts.displayBold, fontSize: 23, color: c.ink, marginTop: 10 },
-  button: { minHeight: 56, backgroundColor: c.navy, borderRadius: 14, padding: 16, alignItems: 'center' },
-  buttonText: { fontFamily: theme.fonts.bodyBold, fontSize: 17, color: c.onBrandPrimary },
-  secondary: { borderRadius: 14, borderWidth: 1, borderColor: c.lines, padding: 16, backgroundColor: c.surface },
-  label: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: c.navy },
-  control: { minHeight: 44, justifyContent: 'center', marginTop: 8 },
+  root: { flex: 1, backgroundColor: c.background }, content: { padding: 16, gap: 18 },
+  disabledBlock: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16 },
+  disabledTitle: { fontFamily: theme.fonts.displayBold, fontSize: 17, color: c.ink, textAlign: 'center' },
+  disabledBody: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 20, color: c.muted, textAlign: 'center' },
+  note: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 20, color: c.muted },
+  timer: { fontFamily: theme.fonts.bodyBold, fontSize: 19, color: c.emergencyRed },
+  heading: { fontFamily: theme.fonts.displayBold, fontSize: 20, color: c.ink, marginTop: 10 },
+  button: { minHeight: 48, backgroundColor: c.navy, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.onBrandPrimary },
+  secondary: { borderRadius: 17, borderWidth: 1, borderColor: c.lines, padding: 15, backgroundColor: c.paper },
+  label: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.navy },
+  control: { minHeight: UI_REVISION_V1 ? 48 : 44, justifyContent: 'center', marginTop: 8 },
   toast: {
     position: 'absolute', left: 20, right: 20, backgroundColor: c.navy, borderRadius: 12,
     paddingVertical: 14, paddingHorizontal: 16,
   },
-  toastTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.onBrandPrimary, textAlign: 'center' },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(14,39,64,0.45)', justifyContent: 'center', padding: 20 },
-  modalCard: { backgroundColor: c.surface, borderRadius: 16, padding: 20, gap: 12 },
-  modalTitle: { fontFamily: theme.fonts.displayBold, fontSize: 21, color: c.ink },
-  modalBody: { fontFamily: theme.fonts.body, fontSize: 15, lineHeight: 23, color: c.muted },
-  modalError: { fontFamily: theme.fonts.bodyBold, fontSize: 15, lineHeight: 22, color: c.emergencyRed },
-  modalDanger: { minHeight: 52, borderRadius: 12, backgroundColor: c.emergencyRed, alignItems: 'center', justifyContent: 'center' },
-  modalDangerTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 17, color: c.onBrandPrimary },
-  modalKeep: { minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: c.lines, alignItems: 'center', justifyContent: 'center' },
-  modalKeepTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 17, color: c.navy },
-  controlDanger: { borderRadius: 8, backgroundColor: '#fff0f0', paddingHorizontal: 8, borderWidth: 1, borderColor: '#fecaca' },
+  toastTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.onBrandPrimary, textAlign: 'center' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(14,39,64,0.45)', justifyContent: 'center', padding: 16 },
+  modalCard: { backgroundColor: c.paper, borderRadius: 17, padding: 16, gap: 12 },
+  modalTitle: { fontFamily: theme.fonts.displayBold, fontSize: 18, color: c.ink },
+  modalBody: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 20, color: c.muted },
+  modalError: { fontFamily: theme.fonts.bodyBold, fontSize: 13, lineHeight: 19, color: c.emergencyRed },
+  modalDanger: { minHeight: 48, borderRadius: 12, backgroundColor: c.emergencyRed, alignItems: 'center', justifyContent: 'center' },
+  modalDangerTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.onBrandPrimary },
+  modalKeep: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: c.outlineBorder, alignItems: 'center', justifyContent: 'center' },
+  modalKeepTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.navy },
+  controlDanger: { borderRadius: 11, backgroundColor: c.dangerBg, paddingHorizontal: 10, borderWidth: 1, borderColor: c.dangerBorder },
   vaultRow: { marginTop: 4, gap: 6, borderTopWidth: 1, borderTopColor: c.lines, paddingTop: 8 },
-  captureRow: { flexDirection: 'row', gap: 12 },
-  captureBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 56 },
+  captureRow: { flexDirection: 'row', gap: 9 },
+  captureBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 50 },
   thumb: { width: '100%', height: 160, borderRadius: 10, marginTop: 8, backgroundColor: c.lines },
   videoPlaceholder: { width: '100%', height: 100, borderRadius: 10, marginTop: 8, backgroundColor: c.lines, alignItems: 'center', justifyContent: 'center' },
   videoPreview: { width: '100%', height: 200, borderRadius: 10, marginTop: 8, backgroundColor: '#000' },
-  heading2: { fontFamily: theme.fonts.displayBold, fontSize: 22, color: c.ink },
-  note2: { fontFamily: theme.fonts.body, fontSize: 14, lineHeight: 20, color: c.muted, textAlign: 'center', marginTop: 8, marginBottom: 20 },
-  pinInput: { fontFamily: theme.fonts.bodyBold, fontSize: 28, letterSpacing: 8, textAlign: 'center', borderWidth: 1, borderColor: c.lines, borderRadius: 12, padding: 14, width: 180, marginBottom: 12, color: c.ink },
+  heading2: { fontFamily: theme.fonts.displayBold, fontSize: 19, color: c.ink },
+  note2: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 18, color: c.muted, textAlign: 'center', marginTop: 8, marginBottom: 20 },
+  pinInput: { fontFamily: theme.fonts.bodyBold, fontSize: 24, letterSpacing: 8, textAlign: 'center', borderWidth: 1, borderColor: c.lines, borderRadius: 12, padding: 14, width: 180, marginBottom: 12, color: c.ink },
+  // B5 (Phase 0.5)
+  // v2.2 phase 7 notice card (v2.2 tokens from phase 1).
+  noticeCard: { backgroundColor: c.redBg, borderColor: c.redDeep, borderWidth: 1, borderRadius: theme.radius.cardLg, padding: 14, marginTop: 10, gap: 6 },
+  noticeTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.redDeep },
+  noticeBody: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 18, color: c.ink },
+  noticeDetail: { fontFamily: theme.fonts.body, fontSize: 12, lineHeight: 16, color: c.muted },
+  changePinBtn: { alignSelf: 'flex-end', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: c.lines, minHeight: 48, justifyContent: 'center' },
+  changePinText: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted },
+  cpInput: { fontFamily: theme.fonts.bodyBold, fontSize: 22, letterSpacing: 8, textAlign: 'center', borderWidth: 1, borderColor: c.lines, borderRadius: 12, padding: 14, width: 180, marginVertical: 10, color: c.ink },
 });

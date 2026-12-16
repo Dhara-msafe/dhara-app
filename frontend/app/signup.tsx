@@ -1,17 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLightStatusBar } from '@/src/ui/kit';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Modal, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter, Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { SosPill112 } from '@/src/ui/kit';
+import { passwordMeetsRule, PASSWORD_RULE_MSG } from '@/src/passwordRule';
+import { PasswordLabelWithRules } from '@/src/components/PasswordLabelWithRules';
+import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
+import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, dobProblem, UNDER_18_DOB_MSG } from '@/src/profileCompletion';
 
 export default function Signup() {
+  useLightStatusBar(); // redesign v3: white status-bar icons over the dark header
   const { register } = useAuth();
   const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [dob, setDob] = useState('');
+  const [gender, setGender] = useState<Gender | null>(null);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -20,6 +29,9 @@ export default function Signup() {
   const [showTerms, setShowTerms] = useState(false);
   const [termsText, setTermsText] = useState('');
   const [termsVersion, setTermsVersion] = useState('1.0');
+  // W1-J02: a second tap before the first request returns must not send a
+  // second registration (state updates are async, so `disabled` is too late).
+  const submitting = useRef(false);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/legal/terms`).then(r => r.json()).then(d => {
@@ -28,19 +40,35 @@ export default function Signup() {
     }).catch(() => {});
   }, []);
 
+  const liveDobMsg = dob.replace(/\D/g, '').length >= 8 ? dobProblem(dob) : null;
+
   const onSubmit = async () => {
+    if (submitting.current) return;
     setError(null);
     if (!name.trim()) { setError('Please enter your name'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter a valid email address'); return; }
     if (!phone.trim() || phone.replace(/\D/g, '').length < 6) { setError('Please enter a valid phone number'); return; }
-    if (password.length < 6) { setError('Password must be at least 6 characters'); return; }
+    // 12 Dec (Callistus): date of birth + gender asked here too.
+    const dobMsg = dobProblem(dob);
+    if (dobMsg) { setError(dobMsg); return; }
+    const dobIso = dobToIso(dob) as string;
+    if (!gender) { setError('Please choose your gender'); return; }
+    if (!passwordMeetsRule(password)) { setError(PASSWORD_RULE_MSG); return; }
     if (!terms) { setError('You must accept the Terms & Conditions to continue'); return; }
+    submitting.current = true;
     setLoading(true);
     try {
-      await register(email.trim(), password, name.trim(), phone.trim(), true, termsVersion);
+      await register(email.trim(), password, name.trim(), phone.trim(), true, termsVersion, { dob: dobIso, gender });
       router.replace('/state?onboarding=1');
     } catch (e: any) {
+      // 12 Dec: new accounts confirm their email with a 6-digit code first.
+      if (e?.code === EMAIL_CODE_REQUIRED) {
+        router.push({ pathname: '/verify-email', params: { next: 'onboarding' } } as any);
+        return;
+      }
       setError(e?.message || 'Registration failed');
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
@@ -55,7 +83,16 @@ export default function Signup() {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-        <Text style={styles.brand}>Dhara</Text>
+        {/* 27 Nov: SOS 112 at the top, like every other screen (was the floating SOS). */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          {/* 27 Nov: a way back at the top (there was only a link at the bottom). */}
+          <Pressable testID="signup-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 }} accessibilityRole="button" accessibilityLabel="Go back">
+            <Ionicons name="chevron-back" size={20} color={theme.colors.onBrandPrimary} />
+            <Text style={{ color: theme.colors.onBrandPrimary, fontSize: 12, fontFamily: 'InterSemiBold' }}>Back to sign in</Text>
+          </Pressable>
+          <SosPill112 testID="signup-sos" />
+        </View>
+        <Text style={styles.brand}>DHARA</Text>
           <Text style={styles.tag}>Empowerment through knowledge</Text>
 
           <View style={styles.card}>
@@ -71,14 +108,62 @@ export default function Signup() {
             <Text style={styles.label}>Phone number</Text>
             <TextInput testID="signup-phone-input" style={styles.input} value={phone} onChangeText={setPhone} placeholder="+91 98xxxxxxxx" placeholderTextColor={theme.colors.onSurfaceTertiary} keyboardType="phone-pad" />
 
-            <Text style={styles.label}>Password</Text>
+            <Text style={styles.label}>Date of birth</Text>
+            <TextInput
+              testID="signup-dob-input"
+              style={styles.input}
+              value={dob}
+              onChangeText={(t) => setDob(formatDobInput(t))}
+              placeholder="DD/MM/YYYY"
+              placeholderTextColor={theme.colors.onSurfaceTertiary}
+              keyboardType="number-pad"
+              maxLength={10}
+              accessibilityLabel="Date of birth, day month year"
+            />
+            {/* 14 Dec 2026: say what is wrong as soon as the full date is typed. */}
+            {liveDobMsg && <Text testID="signup-dob-hint" style={styles.dobHint}>{liveDobMsg}</Text>}
+            {/* 14 Dec 2026 (Callistus): someone who picked "18 or older" but is
+                under 18 gets a way forward right here. No under-18 account with a
+                guardian exists yet, so this opens the Under 18 page. */}
+            {liveDobMsg === UNDER_18_DOB_MSG && (
+              <Pressable
+                testID="signup-under18-button"
+                onPress={() => router.push('/under-18' as any)}
+                style={styles.under18Btn}
+                accessibilityRole="button"
+                accessibilityLabel="I'm under 18. See what you can use"
+              >
+                <Text style={styles.under18BtnText}>I'm under 18</Text>
+                <Text style={styles.under18BtnSub}>See what you can use without an account</Text>
+              </Pressable>
+            )}
+
+            <Text style={styles.label}>Gender</Text>
+            <View style={styles.chips}>
+              {GENDER_OPTIONS.map((o) => {
+                const on = gender === o.value;
+                return (
+                  <Pressable
+                    key={o.value}
+                    testID={`signup-gender-${o.value}`}
+                    style={[styles.chip, on && styles.chipOn]}
+                    onPress={() => setGender(o.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                  >
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{o.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <PasswordLabelWithRules label="Password" password={password} labelStyle={styles.label} />
             <View style={styles.pwWrap}>
               <TextInput
                 testID="signup-password-input"
                 style={styles.pwInput}
                 value={password}
                 onChangeText={setPassword}
-                placeholder="At least 6 characters"
                 placeholderTextColor={theme.colors.onSurfaceTertiary}
                 secureTextEntry={!showPassword}
               />
@@ -114,9 +199,9 @@ export default function Signup() {
             </Pressable>
 
             <View style={styles.row}>
-              <Text style={styles.sub}>Already registered? </Text>
+              <Text style={styles.rowLead}>Already registered? </Text>
               <Link href="/login" asChild>
-                <Pressable testID="go-to-login"><Text style={styles.link}>Sign in</Text></Pressable>
+                <Pressable testID="go-to-login" accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}><Text style={[styles.link, styles.linkUnderline]}>Sign in</Text></Pressable>
               </Link>
             </View>
           </View>
@@ -148,31 +233,45 @@ export default function Signup() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.brand },
-  scroll: { flexGrow: 1, padding: theme.spacing.xl, justifyContent: 'center' },
-  brand: { fontFamily: theme.fonts.display, fontSize: 44, color: theme.colors.onBrandPrimary, textAlign: 'center', fontWeight: '700' },
-  tag: { color: theme.colors.brandSecondary, textAlign: 'center', marginTop: 8, fontSize: 15 },
-  card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, padding: theme.spacing.xl, marginTop: theme.spacing.xxl },
-  heading: { fontFamily: theme.fonts.display, fontSize: 24, color: theme.colors.onSurface, fontWeight: '700' },
-  sub: { color: theme.colors.onSurfaceSecondary, marginTop: 4 },
-  label: { color: theme.colors.onSurfaceSecondary, marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm, fontWeight: '600' },
-  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, padding: theme.spacing.md, fontSize: 16, color: theme.colors.onSurface, backgroundColor: theme.colors.surfaceSecondary },
-  pwWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, backgroundColor: theme.colors.surfaceSecondary },
-  pwInput: { flex: 1, padding: theme.spacing.md, fontSize: 16, color: theme.colors.onSurface },
-  eyeBtn: { paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.md, justifyContent: 'center', alignItems: 'center' },
-  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm, marginTop: theme.spacing.lg, padding: theme.spacing.md, backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.border },
-  checkbox: { width: 22, height: 22, borderRadius: 4, borderWidth: 2, borderColor: theme.colors.brand, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
+  // 11 Dec (Callistus): compact, starts at the top, less empty space.
+  scroll: { flexGrow: 1, paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, paddingBottom: theme.spacing.lg },
+  brand: { fontFamily: theme.fonts.brand, letterSpacing: 1.2, fontSize: 22, color: theme.colors.onBrandPrimary, textAlign: 'center', marginTop: 2 },
+  tag: { color: theme.colors.headerTagline, textAlign: 'center', marginTop: 2, fontFamily: 'Inter', fontSize: 11 },
+  card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.lg, marginTop: theme.spacing.md },
+  heading: { fontFamily: theme.fonts.display, fontSize: 18, color: theme.colors.onSurface, fontWeight: '700' },
+  sub: { color: theme.colors.onSurfaceSecondary, marginTop: 2, fontSize: 12 },
+  label: { color: theme.colors.onSurfaceSecondary, marginTop: theme.spacing.md, marginBottom: 6, fontSize: 12, fontFamily: 'InterSemiBold'},
+  under18Btn: { marginTop: 10, borderWidth: 1, borderColor: theme.colors.primary, borderRadius: theme.radius.md, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center' },
+  under18BtnText: { color: theme.colors.primary, fontSize: 14, fontFamily: 'InterSemiBold' },
+  under18BtnSub: { color: theme.colors.onSurfaceSecondary, fontSize: 11.5, marginTop: 2, textAlign: 'center', fontFamily: 'Inter' },
+  dobHint: { color: theme.colors.error, fontSize: 12, lineHeight: 17, marginTop: 6, fontFamily: 'Inter' },
+  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface, backgroundColor: theme.colors.paper },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.paper },
+  chipOn: { backgroundColor: theme.colors.brand, borderColor: theme.colors.brand },
+  chipText: { fontSize: 12.5, color: theme.colors.onSurface, fontFamily: 'Inter' },
+  chipTextOn: { color: theme.colors.onBrandPrimary, fontFamily: 'InterSemiBold' },
+  // overflow + minWidth 0 (below) keep the eye button inside the box on small phones.
+  pwWrap: { flexDirection: 'row', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, backgroundColor: theme.colors.paper },
+  pwInput: { flex: 1, minWidth: 0, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface },
+  eyeBtn: { paddingHorizontal: theme.spacing.md, paddingVertical: 10, justifyContent: 'center', alignItems: 'center' },
+  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm, marginTop: theme.spacing.md, padding: 10, backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.border },
+  checkbox: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, borderColor: theme.colors.brand, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   checkboxOn: { backgroundColor: theme.colors.brand },
-  termsText: { flex: 1, color: theme.colors.onSurface, fontSize: 12, lineHeight: 18 },
-  termsLink: { color: theme.colors.brandSecondary, fontWeight: '700', textDecorationLine: 'underline' },
-  btn: { backgroundColor: theme.colors.brand, padding: theme.spacing.lg, borderRadius: theme.radius.md, alignItems: 'center', marginTop: theme.spacing.xl, minHeight: 52 },
-  btnText: { color: theme.colors.onBrandPrimary, fontWeight: '700', fontSize: 16 },
-  row: { flexDirection: 'row', justifyContent: 'center', marginTop: theme.spacing.lg },
-  link: { color: theme.colors.brandSecondary, fontWeight: '700' },
+  termsText: { flex: 1, color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 11.5, lineHeight: 15 },
+  termsLink: { color: theme.colors.brandSecondary, fontFamily: 'InterBold', textDecorationLine: 'underline' },
+  btn: { backgroundColor: theme.colors.brand, paddingVertical: theme.spacing.md, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing.lg, minHeight: 46 },
+  btnText: { color: theme.colors.onBrandPrimary, fontFamily: 'InterBold', fontSize: 14 },
+  // 22 Nov: same as sign-in and reset: text and link on one line, link underlined.
+  row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: theme.spacing.xs },
+  rowLead: { color: theme.colors.onSurfaceSecondary, fontSize: 13 },
+  linkUnderline: { textDecorationLine: 'underline' },
+  link: { color: theme.colors.brandSecondary, fontFamily: 'InterBold'},
   error: { color: theme.colors.error, marginTop: theme.spacing.md },
-  copyright: { textAlign: 'center', color: '#8A93A6', marginTop: theme.spacing.xl, fontSize: 11, letterSpacing: 0.5 },
+  copyright: { textAlign: 'center', color: '#64788A', marginTop: theme.spacing.md, fontFamily: 'Inter', fontSize: 12, letterSpacing: 0.5 },
   termsSafe: { flex: 1, backgroundColor: theme.colors.surface },
   termsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: theme.spacing.lg, backgroundColor: theme.colors.brand },
-  termsHeaderTitle: { color: theme.colors.onBrandPrimary, fontFamily: theme.fonts.display, fontSize: 20, fontWeight: '700' },
-  termsBody: { color: theme.colors.onSurface, fontSize: 13, lineHeight: 20 },
+  termsHeaderTitle: { color: theme.colors.onBrandPrimary, fontFamily: theme.fonts.display, fontSize: 17, fontWeight: '700' },
+  termsBody: { color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 12, lineHeight: 18 },
   termsFooter: { padding: theme.spacing.lg, borderTopWidth: 1, borderTopColor: theme.colors.divider },
 });

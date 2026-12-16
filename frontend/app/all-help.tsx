@@ -6,7 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { tr } from '@/src/ui18n';
-import { SosPill } from '@/src/components/dhara/SosPill';
+import { UI_REVISION_V1 } from '@/src/designRevision';
+import { UI_V22_P8, UI_V22_S6 } from '@/src/uiV22Flags';
+import { focusRingStyle } from '@/src/a11yFocus';
 
 const c = theme.colors;
 
@@ -33,7 +35,7 @@ export default function AllHelp() {
       { icon: 'heart-outline', title: tr('all.children', lang), sub: tr('all.children.sub', lang), route: '/action-plan' },
     ] },
     { id: 'police', label: tr('all.sec.police', lang), cards: [
-      { icon: 'ribbon-outline', title: tr('j.police', lang), sub: tr('all.shield.sub', lang), route: '/fir-draft' },
+      { icon: 'ribbon-outline', title: tr('j.police', lang), sub: tr(UI_V22_P8 ? 'all.police.sub' : 'all.shield.sub', lang), route: '/fir-draft' },
       { icon: 'search-outline', title: tr('all.checkcase', lang), sub: tr('all.checkcase.sub', lang), route: '/(tabs)/lookup' },
       { icon: 'library-outline', title: tr('all.bail', lang), sub: tr('all.bail.sub', lang), route: '/action-plan' },
     ] },
@@ -61,10 +63,13 @@ export default function AllHelp() {
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
-        <View style={styles.headRow}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+        <View style={[styles.headRow, { justifyContent: 'flex-start' }]}>
+          {/* 27 Nov: this screen had no way back. */}
+          <Pressable testID="all-help-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))} style={(st) => [{ width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }, focusRingStyle(st)]} accessibilityRole="button" accessibilityLabel="Go back">
+            <Ionicons name="chevron-back" size={24} color={c.navy} />
+          </Pressable>
           <Text style={styles.title}>{tr('all.title', lang)} <Text style={styles.titleHi}>सारी मदद</Text></Text>
-          <SosPill />
         </View>
 
         <View style={styles.searchWrap}>
@@ -77,17 +82,34 @@ export default function AllHelp() {
             style={styles.search}
             returnKeyType="search"
           />
-          <Pressable testID="all-help-mic" style={styles.searchMic} onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })}>
+          <Pressable
+            testID="all-help-mic"
+            style={(s) => [styles.searchMic, focusRingStyle(s)]}
+            onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })}
+            accessibilityRole="button"
+            accessibilityLabel="Search by voice"
+          >
             <Ionicons name="mic" size={18} color={c.navy} />
           </Pressable>
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-          {[['all', 'all.f.all'], ['safety', 'all.f.safety'], ['police', 'all.f.police'], ['everyday', 'all.f.everyday']].map(([id, key]) => (
-            <Pressable key={id} style={[styles.filterChip, filter === id && styles.filterChipActive]} onPress={() => setFilter(id)}>
-              <Text style={[styles.filterTxt, filter === id && styles.filterTxtActive]}>{tr(key, lang)}</Text>
-            </Pressable>
-          ))}
+          {[['all', 'all.f.all'], ['safety', 'all.f.safety'], ['police', 'all.f.police'], ['everyday', 'all.f.everyday']].map(([id, key]) => {
+            const active = filter === id;
+            return (
+              <Pressable
+                key={id}
+                style={(s) => [styles.filterChip, active && styles.filterChipActive, focusRingStyle(s)]}
+                onPress={() => setFilter(id)}
+                accessibilityRole="button"
+                accessibilityLabel={tr(key, lang)}
+                accessibilityState={{ selected: active }}
+              >
+                {UI_REVISION_V1 && active && <Ionicons name="checkmark" size={14} color="#fff" style={{ marginRight: 4 }} />}
+                <Text style={[styles.filterTxt, active && styles.filterTxtActive]}>{tr(key, lang)}</Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
 
         {noResults && (
@@ -119,11 +141,18 @@ export default function AllHelp() {
             <Text style={styles.secLabel}>{g.label}</Text>
             <View style={styles.grid}>
               {g.cards.map(card => (
-                <Pressable key={card.title} style={styles.card} onPress={() => router.push(card.route as any)}>
+                <Pressable key={card.title} style={(s) => [styles.card, focusRingStyle(s)]} onPress={() => router.push(card.route as any)} accessibilityRole="button" accessibilityLabel={`${card.title}. ${card.sub}`}>
                   {card.isNew && <View style={styles.newBadge}><Text style={styles.newTxt}>{tr('common.new', lang)}</Text></View>}
                   <Ionicons name={card.icon} size={24} color={c.navy} />
-                  <Text style={styles.cardTitle} numberOfLines={2}>{card.title}</Text>
-                  <Text style={styles.cardSub} numberOfLines={2}>{card.sub}</Text>
+                  {/* v2.2 step S6 (manifest id20, All help): A11Y_CHECK_REPORT.md
+                      flagged text clipping at 1.5x font scale — the fixed
+                      numberOfLines={2} clamp cut off the title/sub with an
+                      ellipsis once the system font is scaled up. With the flag
+                      on, the text wraps fully instead of being clipped; the
+                      card's minHeight below is a floor, not a cap, so it grows
+                      to fit. */}
+                  <Text style={styles.cardTitle} numberOfLines={UI_V22_S6 ? undefined : 2}>{card.title}</Text>
+                  <Text style={styles.cardSub} numberOfLines={UI_V22_S6 ? undefined : 2}>{card.sub}</Text>
                 </Pressable>
               ))}
             </View>
@@ -150,29 +179,32 @@ export default function AllHelp() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: c.background, paddingHorizontal: 20 },
+  root: { flex: 1, backgroundColor: c.background, paddingHorizontal: 16 },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontFamily: theme.fonts.displayBold, fontSize: 28, color: c.ink },
-  titleHi: { color: c.darkGold, fontSize: 20 },
+  title: { fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.ink },
+  titleHi: { color: c.darkGold, fontFamily: 'Inter', fontSize: 17 },
   searchWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 14, paddingHorizontal: 14, height: 52, marginTop: 16 },
-  search: { flex: 1, fontFamily: theme.fonts.body, fontSize: 15, color: c.ink },
-  searchMic: { width: 36, height: 36, borderRadius: 10, backgroundColor: c.goldMuted, alignItems: 'center', justifyContent: 'center' },
+  search: { flex: 1, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink },
+  // UI-revision pilot: 36x36 was below the 48px minimum touch target.
+  searchMic: { width: UI_REVISION_V1 ? 48 : 36, height: UI_REVISION_V1 ? 48 : 36, borderRadius: UI_REVISION_V1 ? 14 : 10, backgroundColor: c.goldMuted, alignItems: 'center', justifyContent: 'center' },
   filters: { gap: 10, paddingVertical: 16 },
-  filterChip: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 9 },
+  // UI-revision pilot: paddingVertical 9 (~38px) was below 48px; flexDirection/alignItems
+  // added so the active-state checkmark icon sits beside the label, not above it.
+  filterChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 999, paddingHorizontal: 18, paddingVertical: UI_REVISION_V1 ? 14 : 9 },
   filterChipActive: { backgroundColor: c.navy, borderColor: c.navy },
-  filterTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 14, color: c.ink },
+  filterTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.ink },
   filterTxtActive: { color: '#fff' },
   section: { marginTop: 10 },
   secLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.onSurfaceTertiary, letterSpacing: 1.2, marginBottom: 12, marginTop: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 },
   card: { width: '47.5%', backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, gap: 6, minHeight: 120 },
   cardSoon: { borderStyle: 'dashed', backgroundColor: 'transparent' },
-  cardTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.ink, marginTop: 4 },
+  cardTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink, marginTop: 4 },
   cardSub: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
   newBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: c.goldSoft, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
-  newTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 9, color: c.darkGold, letterSpacing: 0.5 },
-  noResults: { alignItems: 'center', gap: 10, paddingVertical: 24 },
-  noResultsTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, textAlign: 'center', paddingHorizontal: 20 },
+  newTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 11, color: c.darkGold, letterSpacing: 0.5 },
+  noResults: { alignItems: 'center', gap: 10, paddingVertical: 18 },
+  noResultsTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, textAlign: 'center', paddingHorizontal: 16 },
   askDharaBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.navy, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12, marginTop: 4 },
-  askDharaTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: '#fff' },
+  askDharaTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: '#fff' },
 });

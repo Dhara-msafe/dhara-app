@@ -37,6 +37,25 @@ export async function editProfileName(token: string, name: string) {
   if (!r.ok) throw new Error('Could not update name');
   return r.json();
 }
+
+/** Extended profile patch — name, phone, gender, dob.
+ * Undefined fields are not sent (keeps existing stored value).
+ * dob must be YYYY-MM-DD and make the user ≥ 18; enforced both client and server. */
+export async function editProfileFull(
+  token: string,
+  patch: { name?: string; phone?: string; gender?: string; dob?: string },
+) {
+  const body: Record<string, string> = {};
+  if (patch.name   != null) body.name   = patch.name;
+  if (patch.phone  != null) body.phone  = patch.phone;
+  if (patch.gender != null) body.gender = patch.gender;
+  if (patch.dob    != null) body.dob    = patch.dob;
+  const r = await fetch(`${base}/profile/me`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', ...authHeaders(token) }, body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.detail || 'Could not update profile');
+  return r.json();
+}
 export async function getPhotoViewToken(token: string): Promise<string | null> {
   try {
     const r = await fetch(`${base}/profile/photo-token`, { headers: authHeaders(token) });
@@ -52,9 +71,24 @@ export type InviteLink = {
   relationship: string | null;
   invitee_user_id: string | null; permissions: Permissions; status: string; muted: boolean;
   created_at: string; responded_at: string | null;
+  /** 'family' when added from Family Journey (16 Dec 2026). */
+  kind?: string | null;
 };
 
-export async function inviteContact(token: string, body: { name: string; phone: string; permissions?: Partial<Permissions>; relationship?: string }): Promise<{ ok: boolean; id: string; matched_existing_user: boolean }> {
+// Email is now mandatory in the invite API (profile-fields-email-invites PR).
+// The guardian must register with this exact phone + email to auto-link the invite.
+export async function inviteContact(
+  token: string,
+  body: {
+    name: string;
+    phone: string;
+    email: string;           // mandatory
+    permissions?: Partial<Permissions>;
+    relationship?: string;
+    /** 16 Dec 2026: 'family' = added from Family Journey (family wording + one-tap OK). */
+    kind?: 'family';
+  },
+): Promise<{ ok: boolean; id: string; matched_existing_user: boolean; invited_by_email?: boolean; email_pending?: boolean; invited_by_whatsapp?: boolean; invited_by_push?: boolean }> {
   const r = await fetch(`${base}/trusted-circle/invite`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders(token) }, body: JSON.stringify(body),
   });
@@ -146,4 +180,24 @@ export async function unreadCount(token: string): Promise<number> {
     const r = await fetch(`${base}/alerts/unread-count`, { headers: authHeaders(token) });
     return r.ok ? (await r.json()).count : 0;
   } catch { return 0; }
+}
+// ── Family Journey one-tap OK (16 Dec 2026) ─────────────────────────────────
+/** Owner: "Send again" to someone who has not tapped OK yet. */
+export async function resendInvitation(token: string, id: string): Promise<void> {
+  const r = await fetch(`${base}/trusted-circle/invitations/${id}/resend`, { method: 'POST', headers: authHeaders(token) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.detail || 'Could not send it again');
+}
+export type FamilyOkState = 'open' | 'accepted' | 'declined' | 'closed' | 'expired';
+export async function familyOkInfo(okToken: string): Promise<{ state: FamilyOkState; owner_name: string; contact_name: string } | null> {
+  try {
+    const r = await fetch(`${base}/family/ok/${encodeURIComponent(okToken)}/info`);
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+export async function familyOkAnswer(okToken: string, action: 'ok' | 'not_now', authToken: string | null): Promise<FamilyOkState> {
+  const r = await fetch(`${base}/family/ok/${encodeURIComponent(okToken)}/answer`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders(authToken) }, body: JSON.stringify({ action }),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.detail || 'Could not save your answer');
+  return (await r.json()).state;
 }

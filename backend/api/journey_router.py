@@ -16,16 +16,18 @@ DPDP-compliance:
 """
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import string
 from datetime import datetime, timezone, timedelta
 from enum import Enum
-from typing import Optional
+from typing import Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Body
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from html import escape as html_escape
+from pydantic import BaseModel, Field, field_validator
 
 import logging
 logger = logging.getLogger("journey_router")
@@ -38,7 +40,48 @@ router = APIRouter()
 # ── Config ────────────────────────────────────────────────────────────────────
 _TOKEN_CHARS = string.ascii_letters + string.digits
 _TOKEN_LEN   = 10
-_TTL_HOURS   = 24          # records expire after 24 h
+_TTL_HOURS   = 24          # the share link stops working after 24 h
+
+# ── A12: how long a journey is kept ──────────────────────────────────────────
+#
+# Three different things, three different lifetimes, following what safety
+# apps of this kind do (Life360 keeps precise movement ~30 days and coarse
+# data far longer; Google moved Timeline on-device with auto-delete on):
+#
+#   the live trail        deleted the moment she marks safe or stops sharing
+#                         (already the behaviour — mark_safe / revoke_sharing)
+#   an ordinary journey   JOURNEY_RETENTION_DAYS after its deadline
+#   a journey where her   INCIDENT_RETENTION_DAYS instead: this is the record
+#   circle was alerted    that matters if something happened to her
+#   anonymous counts      kept, because they name nobody (see _record_journey_stat)
+#
+# She can also delete a journey, or all of them, at any time — that is
+# immediate and does not wait for any of these (DELETE endpoints below).
+#
+# Both numbers are settings, not constants in code, because the owner is
+# taking them to the client for approval.
+def _retention_days(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.environ.get(name, default)))
+    except (TypeError, ValueError):
+        logger.warning("[journey] %s is not a number; using %d days.", name, default)
+        return default
+
+
+JOURNEY_RETENTION_DAYS  = _retention_days("JOURNEY_RETENTION_DAYS", 30)
+INCIDENT_RETENTION_DAYS = _retention_days("INCIDENT_RETENTION_DAYS", 90)
+# A migration floor: a record that already exists keeps at least this long
+# after the change lands, so turning deletion on never wipes history the same
+# minute. Only applies to the one-off backfill.
+BACKFILL_MIN_DAYS = 7
+
+
+def _purge_moment(journey_end: datetime, incident: bool = False, now: datetime | None = None) -> datetime:
+    """When this journey should disappear. Measured from the journey's end,
+    never from a moment already past."""
+    now = now or datetime.now(timezone.utc)
+    days = INCIDENT_RETENTION_DAYS if incident else JOURNEY_RETENTION_DAYS
+    return max(journey_end, now) + timedelta(days=days)
 _MAX_LABEL   = 120         # destination label max chars
 
 def _new_token() -> str:
@@ -152,25 +195,313 @@ async def _guardian_access_check(
     return rec, GuardianAccessLevel.HISTORICAL_ONLY, link
 
 
+# ── A45/A46: telling a trusted person who has no app ────────────────────────
+#
+# The app fan-out below reaches people with a DHARA account. These links have
+# none: they accepted from an email and are reached the same way. The alert
+# record is created either way; this only decides how it leaves the building.
+
+_EMAIL_ALERT_TYPES = {"journey_started", "missed_checkin", "journey_completed", "arrival_confirmed"}
+
+
+def _email_recipient(link: dict) -> Optional[str]:
+    """The address to write to, or None when this link is not an email one."""
+    if link.get("invitee_user_id"):
+        return None                      # reachable in the app
+    if link.get("status") != "accepted":
+        return None                      # never write to someone who has not agreed
+    if link.get("muted"):
+        return None
+    from services.guardian_email import normalise_email
+    return normalise_email(link.get("contact_email"))
+
+
+async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_: str) -> bool:
+    """Send one guardian email. Never raises: a mail failure must not break
+    the journey action that triggered it."""
+    address = _email_recipient(link)
+    family = rec.get("kind") == "family"
+    if not address or (type_ not in _EMAIL_ALERT_TYPES and not (family and type_ == "help_requested")):
+        return False
+    try:
+        from services import guardian_email as ge
+        from services.outbound_guard import EMAIL
+        from mailer import (
+            email_configured, send_email,
+            guardian_journey_started_email, guardian_missed_checkin_email,
+            guardian_journey_safe_email,
+        )
+        if not email_configured() or not ge.may_email(address):
+            return False
+
+        perms = link.get("permissions") or {}
+        if type_ == "journey_started" and not perms.get("journey_updates", True):
+            return False
+
+        if family:
+            from mailer import family_alert_email
+            kind = {"arrival_confirmed": "arrived"}.get(type_, type_)
+            when = (_local_clock(rec.get("expected_checkin_at")) if type_ == "missed_checkin"
+                    else _local_clock(datetime.now(timezone.utc).isoformat()))
+            subject, html = family_alert_email(
+                kind=kind, owner_name=owner_name, contact_name=link.get("contact_name") or "",
+                place=rec.get("destination") or "her place", when=when,
+            )
+            await send_email(to=address, subject=subject, html=html, channel=EMAIL)
+            logger.info("[journey] family email sent (%s)", type_)
+            return True
+
+        # A46 (option 2): the link shows her last known AREA and nothing more,
+        # and only while the journey is open. Sent only to someone she allowed
+        # to see her location.
+        view_url = None
+        if perms.get("temp_location"):
+            token = ge.view_token_for(link["id"])
+            view_url = ge.guardian_view_url(token) if token else None
+
+        contact_name = link.get("contact_name") or ""
+        if type_ == "journey_started":
+            subject, html = guardian_journey_started_email(
+                owner_name=owner_name, contact_name=contact_name,
+                destination=rec.get("destination") or "her destination",
+                expected_time=_local_clock(rec.get("expected_checkin_at")),
+                view_url=view_url,
+            )
+        elif type_ == "missed_checkin":
+            last = rec.get("last_location") if perms.get("temp_location") else None
+            subject, html = guardian_missed_checkin_email(
+                owner_name=owner_name, contact_name=contact_name,
+                expected_time=_local_clock(rec.get("expected_checkin_at")),
+                last_area=(last or {}).get("area"),
+                last_seen_mins=_age_seconds((last or {}).get("updated_at"), datetime.now(timezone.utc)) // 60
+                if last and (last or {}).get("updated_at") else None,
+                view_url=view_url,
+            )
+        else:
+            subject, html = guardian_journey_safe_email(
+                owner_name=owner_name, contact_name=contact_name,
+            )
+        await send_email(to=address, subject=subject, html=html, channel=EMAIL)
+        logger.info("[journey] guardian email sent (%s)", type_)
+        return True
+    except Exception as e:
+        logger.warning("[journey] guardian email failed (%s): %s", type_, e)
+        return False
+
+
+def _whatsapp_recipient(link: dict, type_: str) -> Optional[str]:
+    """The +91 number to message, or None when this link must not get
+    WhatsApp for this alert type. Fails closed on every check."""
+    from api.alerts_router import _type_permission_granted, _ALWAYS_PUSH_TYPES
+    from services import whatsapp as wa
+    if type_ not in wa.ALERT_TEMPLATES:
+        return None
+    if link.get("invitee_user_id"):
+        return None                      # has the app: gets a push instead
+    if link.get("status") != "accepted" or not link.get("whatsapp_consent_at"):
+        return None                      # never message someone who has not agreed
+    if link.get("muted") and type_ not in _ALWAYS_PUSH_TYPES:
+        return None
+    if not _type_permission_granted(type_, link):
+        return None
+    return wa.to_e164(link.get("contact_phone_e164") or link.get("contact_phone"))
+
+
+async def _live_view_token(link: dict, rec: dict) -> Optional[str]:
+    """Token for the live journey page, registered on the journey so the page
+    can find it. None when this person may not see her location."""
+    from services import guardian_email as ge
+    if not (link.get("permissions") or {}).get("temp_location"):
+        return None
+    token = ge.live_token_for(link.get("id"), rec.get("token"))
+    if not token:
+        return None
+    try:
+        await db.safety_journeys.update_one(
+            {"token": rec["token"]},
+            {"$addToSet": {"live_view": {"h": ge.hash_token(token), "link_id": link["id"]}}},
+        )
+    except Exception as e:
+        logger.warning("[journey] live link not registered: %s", type(e).__name__)
+        return None
+    return token
+
+
+async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, type_: str) -> bool:
+    """Send one WhatsApp alert. Never raises."""
+    try:
+        number = _whatsapp_recipient(link, type_)
+        if not number:
+            return False
+        from services import whatsapp as wa
+        from services import guardian_email as ge
+        perms = link.get("permissions") or {}
+        # Dec 2026 (Callistus): the trusted person follows the whole journey
+        # live: map, route, moving dot, destination, ETA, status. Only for a
+        # person she allowed to see her location, only while it is open.
+        live_token = None
+        if type_ in ("journey_started", "missed_checkin", "help_requested"):
+            live_token = await _live_view_token(link, rec)
+        view_url = ge.guardian_live_url(live_token) if live_token else None
+        last = (rec.get("last_location") or {}) if perms.get("temp_location") else {}
+        area = last.get("area")
+
+        def details(urgent: bool) -> str:
+            parts = []
+            if area:
+                parts.append(f"Last known area: {area}.")
+            if view_url:
+                parts.append(f"Follow it live: {view_url}")
+            if not parts:
+                parts.append("No location is shared with you for this journey.")
+            if urgent:
+                parts.append("If you cannot reach them and are worried, call 112.")
+            return " ".join(parts)
+
+        hi = wa.greeting_name(link)
+        if rec.get("kind") == "family":
+            place = rec.get("destination") or "her place"
+            now_txt = _local_clock(datetime.now(timezone.utc).isoformat())
+            if type_ == "missed_checkin":
+                due = _local_clock(rec.get("expected_checkin_at"))
+                choices = [("dhara_family_missed_checkin", [hi, owner_name, place, due], None),
+                           ("dhara_missed_checkin_v2", [hi, owner_name, due,
+                            "No location is shared with you for this trip. If you cannot reach them and are worried, call 112."], None)]
+            elif type_ == "help_requested":
+                choices = [("dhara_family_help", [hi, owner_name, place, now_txt], None),
+                           ("dhara_help_requested_v2", [hi, owner_name, now_txt,
+                            "No location is shared with you for this trip. If you cannot reach them and are worried, call 112."], None)]
+            else:
+                choices = [("dhara_family_arrived", [hi, owner_name, place, now_txt], None),
+                           ("dhara_arrived_safe_v2", [hi, owner_name], None)]
+            res = await wa.send_first(to_phone=number, choices=choices,
+                                      link_id=link.get("id"), alert_type=type_)
+            return res.get("status") in ("sent", "simulated")
+        # Area line for the spaced-out (v2) wording: never empty, never a
+        # variable at the very end (the template ends with fixed text).
+        if not perms.get("temp_location"):
+            area_line = "Not shared with you"
+        else:
+            area_line = area or "Not known yet"
+        choices: list = []
+        if type_ == "journey_started":
+            params = [hi, owner_name, rec.get("destination") or "their destination",
+                      _local_clock(rec.get("expected_checkin_at"))]
+            if live_token:
+                choices += [(t, params, [live_token]) for t in wa.JOURNEY_LIVE_TEMPLATES]
+            choices.append(("dhara_journey_started_v2", params, None))
+            choices.append(("dhara_journey_started", params, None))
+        elif type_ == "missed_checkin":
+            expected = _local_clock(rec.get("expected_checkin_at"))
+            if live_token:
+                choices.append(("dhara_missed_checkin_v3",
+                                [hi, owner_name, expected, area_line], [live_token]))
+            v1 = [hi, owner_name, expected, details(True)]
+            choices.append(("dhara_missed_checkin_v2", v1, None))
+            choices.append((wa.ALERT_TEMPLATES[type_], v1, None))
+        elif type_ == "help_requested":
+            asked = _local_clock(datetime.now(timezone.utc).isoformat())
+            if live_token:
+                choices.append(("dhara_help_requested_v3",
+                                [hi, owner_name, asked, area_line], [live_token]))
+            v1 = [hi, owner_name, asked, details(True)]
+            choices.append(("dhara_help_requested_v2", v1, None))
+            choices.append((wa.ALERT_TEMPLATES[type_], v1, None))
+        else:  # journey_completed / arrival_confirmed
+            arrived = _local_clock(datetime.now(timezone.utc).isoformat())
+            choices.append(("dhara_arrived_safe_v3",
+                            [hi, owner_name, rec.get("destination") or "their destination", arrived],
+                            None))
+            choices.append(("dhara_arrived_safe_v2", [hi, owner_name], None))
+            choices.append((wa.ALERT_TEMPLATES[type_], [hi, owner_name], None))
+        res = await wa.send_first(
+            to_phone=number, choices=choices, link_id=link.get("id"), alert_type=type_,
+        )
+        return res.get("status") in ("sent", "simulated")
+    except Exception as e:
+        logger.warning("[journey] guardian WhatsApp failed (%s): %s", type_, type(e).__name__)
+        return False
+
+
+def _local_clock(iso: Optional[str]) -> str:
+    """A time a person can read. IST, because that is where the pilot is."""
+    if not iso:
+        return "the time she set"
+    try:
+        when = datetime.fromisoformat(iso)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        ist = when.astimezone(timezone(timedelta(hours=5, minutes=30)))
+        return ist.strftime("%-I:%M %p on %-d %B")
+    except Exception:
+        return "the time she set"
+
+
+HELP_DEDUPE_WINDOW_S = 120
+
+
+def missed_checkin_episode(rec: dict) -> Optional[str]:
+    """Identifies one missed check-in: the deadline that was missed."""
+    return rec.get("expected_checkin_at") or None
+
+
+async def _claim_once(key: str) -> bool:
+    """True the first time `key` is seen (7-day memory, shared with push)."""
+    try:
+        from push import _claim_idempotency, _ensure_indexes  # noqa: PLC0415
+        await _ensure_indexes(db)
+        return await _claim_idempotency(db, key)
+    except Exception:
+        return True   # never lose a safety message over a bookkeeping hiccup
+
+
+# ── Family Journey alerts (16 Dec 2026) ─────────────────────────────────────
+FAMILY_MODES = ("arrival", "missedCheckin", "helpRequest")
+FAMILY_TYPE_MODE = {
+    "arrival_confirmed": "arrival",
+    "missed_checkin":    "missedCheckin",
+    "help_requested":    "helpRequest",
+}
+
+
+def _family_push_text(type_: str, rec: dict, user: dict) -> tuple[str, str]:
+    """Lock-screen wording from the design. Place name only, never location."""
+    who = (rec.get("user_display") or (user.get("name") or "").split(" ")[0] or "Your family member")
+    place = rec.get("destination") or "her place"
+    if type_ == "help_requested":
+        return f"🆘 {who} asked for help", f"{who} needs you now. Trip to {place}. Please call her."
+    if type_ == "missed_checkin":
+        return (f"⏰ {who} missed a check-in",
+                f"No check-in from {who} by {_local_clock(rec.get('expected_checkin_at'))} on her trip to {place}.")
+    when = _local_clock(datetime.now(timezone.utc).isoformat())
+    return f"✅ {who} reached {place}", f"She arrived at {when}."
+
+
 async def _notify_linked_recipients(
     user: dict, rec: dict, type_: str, extra_payload: Optional[dict] = None,
     idempotency_suffix: Optional[str] = None,
-) -> None:
+) -> list[str]:
     """Fan out a safety alert to every ACCEPTED trusted-circle link selected
     for this journey (rec['recipient_link_ids']). Best-effort — a push/alert
     failure must never break the journey action that triggered it.
 
     idempotency_suffix: for alert types that can legitimately fire more than
-    once in the same journey (e.g. "route_deviation" — a traveller could
-    deviate, course-correct, then deviate again), the default per-journey
+    once in the same journey, the default per-journey
     idempotency key (token:type:link_id) would wrongly dedupe the SECOND
     episode as "already sent". Callers of such types pass something that
     uniquely identifies the episode (e.g. when it started) so each episode
     gets its own key, while retries of the SAME episode's call still dedupe.
+
+    A31: returns the ids of the links an alert record now exists for (newly
+    created or already there from an earlier identical call). A link is left
+    out when it is missing, not accepted, lacks the permission this alert type
+    needs, or its alert failed to save. This says an alert was RAISED on the
+    server; it does not say a push reached the person or that they saw it.
     """
     link_ids = rec.get("recipient_link_ids") or []
+    alerted: list[str] = []
     if not link_ids:
-        return
+        return alerted
     payload = {
         "destination": rec.get("destination"),
         "journey_status": rec.get("status"),
@@ -197,20 +528,54 @@ async def _notify_linked_recipients(
         }
     if extra_payload:
         payload.update(extra_payload)
+    family = rec.get("kind") == "family"
+    push_title = push_message = None
+    if family:
+        mode = FAMILY_TYPE_MODE.get(type_)
+        if not mode:
+            return alerted          # e.g. journey_started: not part of Family Journey
+        push_title, push_message = _family_push_text(type_, rec, user)
     for link_id in link_ids:
         try:
+            if family and mode not in ((rec.get("recipient_alerts") or {}).get(link_id) or []):
+                continue            # she did not choose this alert for this person
             link = await db.trusted_circle_links.find_one({"id": link_id, "owner_id": user["id"]})
             if not link:
                 continue
             base_key = f"{rec['token']}:{type_}:{link_id}" if type_ != "journey_status" else None
             idempotency_key = f"{base_key}:{idempotency_suffix}" if base_key and idempotency_suffix else base_key
-            await create_alert_and_notify(
+            doc = await create_alert_and_notify(
                 type_=type_, owner_id=user["id"], owner_name=user.get("name") or "A DHARA user",
                 link=link, payload=payload, journey_token=rec["token"],
                 idempotency_key=idempotency_key,
+                push_title=push_title, push_message=push_message,
+            )
+            if doc:
+                alerted.append(link_id)
+            # A45: the same news by email, for a trusted person with no app.
+            # Independent of `doc`: an alert record is for the app's own
+            # Alerts screen, which an email guardian will never open.
+            # Push-only (7 Dec 2026): sent at most once per alert key, so a
+            # retry or a second trigger never emails the same news twice.
+            if doc and doc.get("deduplicated"):
+                continue
+            # WhatsApp (Dec 2026): the same news on WhatsApp for a trusted
+            # person with no app who agreed to it. Claimed separately from
+            # email so one channel's retry never silences the other, and each
+            # still goes at most once per alert key.
+            if (idempotency_key and _whatsapp_recipient(link, type_)
+                    and await _claim_once(f"wa:{idempotency_key}")):
+                await _whatsapp_linked_recipient(
+                    link, rec, user.get("name") or "A DHARA user", type_,
+                )
+            if idempotency_key and not await _claim_once(f"email:{idempotency_key}"):
+                continue
+            await _email_linked_recipient(
+                link, rec, user.get("name") or "A DHARA user", type_,
             )
         except Exception as e:
             logger.warning("[journey] alert fan-out failed for link %s: %s", link_id, e)
+    return alerted
 
 
 # ── Models ────────────────────────────────────────────────────────────────────
@@ -227,6 +592,33 @@ class JourneyIn(BaseModel):
     # (pre-existing) automatic missed-checkin behaviour; False lets the owner opt
     # out of automatic escalation for this journey while the deadline is still tracked.
     auto_notify_on_no_response: bool = True
+    # Planned arrival area — stored for the record; not shown on the public page.
+    destination_lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    destination_lng: Optional[float] = Field(default=None, ge=-180, le=180)
+    radius_meters: Optional[int] = Field(default=None, ge=50, le=2000)   # matches safety_router RADIUS_MIN_M/MAX_M
+    # A30: a reference the app makes once per journey and sends with every
+    # create attempt. If an attempt reached the server but its reply was lost,
+    # the retry carries the same reference and gets the SAME journey back
+    # instead of a second one (a second one would run its own deadline and
+    # alert the circle after the owner had already checked in safe).
+    client_ref: Optional[str] = Field(default=None, min_length=8, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
+    # 16 Dec 2026 — Family Journey. kind="family": family wording, no
+    # "journey started" message, and each person hears only what she chose
+    # for them: recipient_alerts = {link_id: ["arrival","missedCheckin","helpRequest"]}.
+    kind: Optional[str] = Field(default=None, pattern=r"^family$")
+    recipient_alerts: Optional[Dict[str, List[str]]] = None
+
+    @field_validator("recipient_alerts")
+    @classmethod
+    def _valid_alerts(cls, v):
+        if v is None:
+            return v
+        if len(v) > 10:
+            raise ValueError("too many people")
+        for modes in v.values():
+            if len(modes) > 3 or any(m not in FAMILY_MODES for m in modes):
+                raise ValueError("unknown alert choice")
+        return v
 
 
 class LocationIn(BaseModel):
@@ -234,10 +626,51 @@ class LocationIn(BaseModel):
     lng: float = Field(..., ge=-180, le=180)
     accuracy: float = Field(default=0, ge=0)
     area: str  = Field(default="", max_length=200)   # reverse-geocoded by device
+    # A07: how long ago the device took this fix, measured on the device at the
+    # moment it sent the request. An AGE rather than a clock time, so a wrong
+    # phone clock or time zone cannot distort it: the server subtracts it from
+    # its own clock. Absent on older app builds (the fix is then treated as
+    # taken on arrival, as before). Capped at 24 h, the life of a journey.
+    age_seconds: Optional[float] = Field(default=None, ge=0, le=86_400)
+    # A07: where the fix came from. Only a real device fix ("gps") may be
+    # stored. Absent on older app builds (accepted, recorded as "unknown").
+    source: Optional[str] = Field(default=None, max_length=20, pattern=r"^[a-z_]+$")
+
+
+# Live tracking (7 Dec 2026): the phone sends a position every 10 s while a
+# journey is active; anything arriving sooner than this after the last one is
+# answered "throttled" and held on the phone (A10).
+LOCATION_MIN_INTERVAL_S = 8
+# A route line is at most this many points; the app thins longer lines.
+ROUTE_MAX_POINTS = 1500
+
+
+class RouteIn(BaseModel):
+    """The route the traveller's phone fetched (GET /api/geo/directions),
+    saved on the journey so the trusted person's live map can draw the same
+    line and arrival time WITHOUT a second paid route request."""
+    points: List[List[float]] = Field(..., min_length=2, max_length=ROUTE_MAX_POINTS)
+    distance_m: Optional[float] = Field(default=None, ge=0, le=2_000_000)
+    duration_s: Optional[float] = Field(default=None, ge=0, le=7 * 86_400)
+    # How far the phone was from the destination when this route was fetched,
+    # in a straight line; the guardian page scales the arrival time by it.
+    from_lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    from_lng: Optional[float] = Field(default=None, ge=-180, le=180)
+
+    @field_validator("points")
+    @classmethod
+    def _valid_points(cls, v: List[List[float]]) -> List[List[float]]:
+        for p in v:
+            if len(p) != 2 or not (-90 <= p[0] <= 90) or not (-180 <= p[1] <= 180):
+                raise ValueError("each point must be [lat, lng]")
+        return v
 
 
 class ExtendIn(BaseModel):
     additional_mins: int = Field(..., ge=1, le=360)
+    # Family Journey "I'm OK": the next check-in is counted from NOW, not
+    # added on top of the old deadline.
+    from_now: bool = False
 
 
 class ChangeDestinationIn(BaseModel):
@@ -246,20 +679,38 @@ class ChangeDestinationIn(BaseModel):
     lng: Optional[float] = Field(default=None, ge=-180, le=180)
 
 
-class RouteDeviationIn(BaseModel):
-    # ISO timestamp of when THIS deviation episode began, per the client's own
-    # tracking (head-out.tsx) — used only as an idempotency-key ingredient, see
-    # _notify_linked_recipients' idempotency_suffix. Not otherwise validated
-    # against server time since clock skew doesn't matter for that purpose.
-    started_at: str = Field(..., min_length=1, max_length=40)
-
-
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.post("/journey/status", status_code=201)
 async def create_journey(body: JourneyIn, user: dict = Depends(current_user)):
-    """Create a journey record and return a public status URL."""
+    """Create a journey record and return a public status URL.
+
+    A30: when the app sends a client_ref and this user already has an
+    in-progress, unexpired journey with the same reference, that journey is
+    returned unchanged: no second record and no second "journey started"
+    notification. The reply also carries the server's own clock and the
+    deadline it is holding, so the app can show that the alarm is armed.
+    """
     now   = datetime.now(timezone.utc)
+    if body.client_ref:
+        existing = await db.safety_journeys.find_one(
+            {"user_id": user["id"], "client_ref": body.client_ref, "status": "in_progress"}
+        )
+        if existing:
+            still_open = True
+            try:
+                still_open = now <= datetime.fromisoformat(existing["expires_at"])
+            except (KeyError, TypeError, ValueError):
+                pass
+            if still_open:
+                return {
+                    "token":               existing["token"],
+                    "status_url":          f"/api/journey/status/{existing['token']}",
+                    "expires_at":          existing.get("expires_at"),
+                    "expected_checkin_at": existing.get("expected_checkin_at"),
+                    "server_time":         now.isoformat(),
+                    "created":             False,
+                }
     token = _new_token()
     display_name = (user.get("name") or "").split()[0] or "User"   # first name only
 
@@ -275,22 +726,55 @@ async def create_journey(body: JourneyIn, user: dict = Depends(current_user)):
         "sharing_revoked_at":  None,   # set by POST .../revoke — owner withdraws sharing without claiming arrival
         "created_at":          now.isoformat(),
         "expires_at":          (now + timedelta(hours=_TTL_HOURS)).isoformat(),
+        # A12: when this record disappears, as a real BSON date — Mongo's TTL
+        # monitor cannot act on the ISO strings this module stores. Pushed out
+        # later if her circle is ever alerted for this journey.
+        "purge_at":            _purge_moment(now + timedelta(minutes=body.duration_mins), now=now),
+        "incident":            False,
         "recipient_link_ids":  body.recipient_link_ids,
         "remind_before_mins":  body.remind_before_mins,
         "reminder_sent_at":    None,
         "auto_notify_on_no_response": body.auto_notify_on_no_response,
+        "destination_lat":     body.destination_lat,
+        "destination_lng":     body.destination_lng,
+        "radius_meters":       body.radius_meters,
+        "client_ref":          body.client_ref,
+        "kind":                body.kind or None,
+        "recipient_alerts":    body.recipient_alerts if body.kind == "family" else None,
     }
+    if body.kind == "family":
+        # First names of who hears about a missed check-in, for her own
+        # "Check in now or Amma will be told" reminder.
+        names = []
+        for lid, modes in (body.recipient_alerts or {}).items():
+            if "missedCheckin" in modes and lid in body.recipient_link_ids:
+                l = await db.trusted_circle_links.find_one(
+                    {"id": lid, "owner_id": user["id"], "status": "accepted"}, {"contact_name": 1})
+                if l and l.get("contact_name"):
+                    names.append(l["contact_name"].split()[0])
+        doc["missed_names"] = names
     await db.safety_journeys.insert_one(doc)
     await _notify_linked_recipients(user, doc, "journey_started")
     return {
-        "token":      token,
-        "status_url": f"/api/journey/status/{token}",
-        "expires_at": doc["expires_at"],
+        "token":               token,
+        "status_url":          f"/api/journey/status/{token}",
+        "expires_at":          doc["expires_at"],
+        "expected_checkin_at": doc["expected_checkin_at"],
+        "server_time":         now.isoformat(),
+        "created":             True,
     }
 
 
+class SafeIn(BaseModel):
+    # 12 Dec 2026: which button closed the journey. "arrived" = "I arrived"
+    # (in the app or on the arrival notification): her circle is told she
+    # ARRIVED SAFELY. Anything else / no body = "I'm safe" (journey completed).
+    reason: Optional[str] = Field(default=None, max_length=20)
+
+
 @router.patch("/journey/status/{token}/safe", status_code=200)
-async def mark_safe(token: str, user: dict = Depends(current_user)):
+async def mark_safe(token: str, user: dict = Depends(current_user),
+                    body: Optional[SafeIn] = Body(default=None)):
     """User marks their own journey as completed safely.
 
     Deliberately INDEPENDENT of `sharing_revoked_at`: a traveller who
@@ -330,7 +814,14 @@ async def mark_safe(token: str, user: dict = Depends(current_user)):
     )
     rec["status"] = "safe"
     rec["safe_at"] = now.isoformat()
-    await _notify_linked_recipients(user, rec, "journey_completed")
+    arrived = bool(body and (body.reason or "").lower() == "arrived")
+    alert_type = "arrival_confirmed" if arrived else "journey_completed"
+    alerted = await _notify_linked_recipients(user, rec, alert_type)
+    logger.info("[journey] closed safe (%s): %d of %d circle links alerted",
+                alert_type, len(alerted), len(rec.get("recipient_link_ids") or []))
+    # A12: the live trail is already gone (above). One anonymous line stays,
+    # so the product can be counted after the journey itself is deleted.
+    await _record_journey_stat(rec, "safe")
     return {"ok": True, "safe_at": now.isoformat()}
 
 
@@ -384,11 +875,60 @@ async def revoke_sharing(token: str, user: dict = Depends(current_user)):
     # now also treats sharing_revoked_at as closed, so no stale location
     # leaks through this notification either.
     await _notify_linked_recipients(user, rec, "sharing_ended")
+    # A12: the trail is gone (above); the anonymous line stays.
+    await _record_journey_stat(rec, "sharing_withdrawn")
     return {"ok": True, "revoked_at": rec["sharing_revoked_at"]}
 
 
+# ── A12: her own control over her history ────────────────────────────────────
+#
+# Immediate, not on any timer. Google Play requires an app with accounts to
+# offer deletion of the data tied to them, and the DPDP Act requires erasure
+# when she withdraws consent. The anonymous counts in journey_stats are not
+# touched: they hold no identifier and cannot be traced back to her.
+
+@router.delete("/journey/status/{token}", status_code=200)
+async def delete_journey(token: str, user: dict = Depends(current_user)):
+    """Delete one of her journeys, now. Also stops any alert for it."""
+    rec = await db.safety_journeys.find_one({"token": token})
+    if not rec:
+        return {"ok": True, "deleted": 0}          # already gone: nothing to say
+    if rec["user_id"] != user["id"]:
+        raise HTTPException(403, "Not your journey")
+    res = await db.safety_journeys.delete_one({"token": token, "user_id": user["id"]})
+    logger.info("[journey] user deleted 1 journey")
+    return {"ok": True, "deleted": res.deleted_count}
+
+
+@router.delete("/journey/history", status_code=200)
+async def delete_journey_history(user: dict = Depends(current_user)):
+    """Delete every journey of hers that is over.
+
+    A journey still in progress is left alone on purpose: deleting it would
+    silently switch off the alarm her circle is relying on. She ends it with
+    "I'm safe" or "Stop sharing" first, then deletes.
+    """
+    res = await db.safety_journeys.delete_many({
+        "user_id": user["id"],
+        "status": {"$ne": "in_progress"},
+    })
+    still_running = await db.safety_journeys.count_documents({
+        "user_id": user["id"], "status": "in_progress",
+    })
+    logger.info("[journey] user deleted %d past journeys", res.deleted_count)
+    return {"ok": True, "deleted": res.deleted_count, "still_running": still_running}
+
+
+class MissedCheckinIn(BaseModel):
+    # A31: why the app is reporting. "auto" = its own timer ran out;
+    # "manual" = the owner tapped "Raise alert now". Older builds send no body.
+    trigger: Optional[str] = Field(default=None, pattern=r"^(auto|manual)$")
+
+
 @router.post("/journey/status/{token}/missed-checkin", status_code=200)
-async def report_missed_checkin(token: str, user: dict = Depends(current_user)):
+async def report_missed_checkin(
+    token: str, body: Optional[MissedCheckinIn] = None, user: dict = Depends(current_user),
+):
     """Client calls this when its own local check-in timer expires with no
     response, for the case where the app is in the foreground to notice.
     deadline_worker.py independently watches expected_checkin_at server-side
@@ -417,10 +957,38 @@ async def report_missed_checkin(token: str, user: dict = Depends(current_user)):
         raise HTTPException(404, "Journey not found")
     if rec["user_id"] != user["id"]:
         raise HTTPException(403, "Not your journey")
+    # A31: the reply now says what actually happened, so the app can stop
+    # telling the owner her circle "has been notified" on its own timer.
+    selected = len(rec.get("recipient_link_ids") or [])
     if _sharing_closed(rec):
-        return {"ok": True, "skipped": "journey already completed or sharing withdrawn"}
-    await _notify_linked_recipients(user, rec, "missed_checkin")
-    return {"ok": True}
+        return {
+            "ok": True, "skipped": "journey already completed or sharing withdrawn",
+            "skipped_reason": "journey_completed" if rec.get("status") == "safe" else "sharing_withdrawn",
+            "alerted_link_ids": [], "selected": selected,
+        }
+    # The owner chose "Do nothing" for missed check-ins on this journey. An
+    # automatic report must respect that (deadline_worker already does). A
+    # deliberate "Raise alert now" still goes through.
+    if body and body.trigger == "auto" and not rec.get("auto_notify_on_no_response", True):
+        return {
+            "ok": True, "skipped": "owner chose not to notify automatically",
+            "skipped_reason": "auto_notify_off",
+            "alerted_link_ids": [], "selected": selected,
+        }
+    # Push-only (7 Dec 2026): one missed check-in alert per DEADLINE. The
+    # phone's report, "Raise alert now" and the server's own deadline check
+    # all share this key, so they never alert twice for the same deadline,
+    # while a later deadline (after "Extend time") still gets its own alert.
+    alerted = await _notify_linked_recipients(
+        user, rec, "missed_checkin",
+        idempotency_suffix=missed_checkin_episode(rec),
+    )
+    # A12: her circle was alerted, so this journey is kept for
+    # INCIDENT_RETENTION_DAYS instead of the ordinary window, and counted.
+    await mark_journey_incident(token)
+    if not rec.get("incident"):
+        await _record_journey_stat(rec, "missed_checkin")
+    return {"ok": True, "alerted_link_ids": alerted, "selected": selected}
 
 
 @router.post("/journey/status/{token}/heartbeat", status_code=200)
@@ -462,7 +1030,24 @@ async def report_help_requested(token: str, user: dict = Depends(current_user)):
         raise HTTPException(404, "Journey not found")
     if rec["user_id"] != user["id"]:
         raise HTTPException(403, "Not your journey")
-    await _notify_linked_recipients(user, rec, "help_requested")
+    # Push-only (7 Dec 2026): a double tap, or a retry of the same press,
+    # must not alert her circle twice. The first press claims a short window
+    # atomically; presses inside it reuse the same alert. A press after the
+    # window is a new request for help and alerts again.
+    now = datetime.now(timezone.utc)
+    window_start = (now - timedelta(seconds=HELP_DEDUPE_WINDOW_S)).isoformat()
+    claim = await db.safety_journeys.update_one(
+        {"token": token, "$or": [
+            {"help_alert_at": None},
+            {"help_alert_at": {"$lt": window_start}},
+        ]},
+        {"$set": {"help_alert_at": now.isoformat()}},
+    )
+    if claim.modified_count == 0:
+        return {"ok": True, "deduplicated": True}
+    await _notify_linked_recipients(
+        user, rec, "help_requested", idempotency_suffix=now.isoformat(),
+    )
     return {"ok": True}
 
 
@@ -472,7 +1057,8 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
 
     Only lat/lng/accuracy are stored server-side; the human-readable area name
     is reverse-geocoded on the device (privacy-friendly — no third-party geocoding API).
-    Throttle: backend silently ignores updates received within 25 s of the last one.
+    Throttle: backend silently ignores updates received within
+    LOCATION_MIN_INTERVAL_S (8 s) of the last one.
     """
     rec = await db.safety_journeys.find_one({"token": token})
     if not rec:
@@ -482,23 +1068,54 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
     if _sharing_closed(rec):
         return {"ok": True, "skipped": "journey already completed or sharing withdrawn"}
 
+    # A07: only a real fix taken by the device may be stored. A made-up point
+    # (the app's "demo" fallback) or one re-sent from the server's own copy
+    # would put a false or stale place in front of the trusted circle.
+    if body.source is not None and body.source != "gps":
+        return {"ok": True, "skipped": "not_a_device_fix"}
+
     now = datetime.now(timezone.utc)
-    # Server-side throttle — ignore if last update < 25 s ago
+    # Server-side throttle — ignore if the last update ARRIVED less than
+    # LOCATION_MIN_INTERVAL_S ago. (Measured on arrival time; records written
+    # before A07 only have updated_at.) 8 s since live tracking (7 Dec 2026):
+    # the phone sends every 10 s so the trusted person sees her move.
     last = rec.get("last_location")
     if last:
         try:
-            last_ts = datetime.fromisoformat(last["updated_at"])
-            if (now - last_ts).total_seconds() < 25:
+            last_ts = datetime.fromisoformat(last.get("received_at") or last["updated_at"])
+            if (now - last_ts).total_seconds() < LOCATION_MIN_INTERVAL_S:
                 return {"ok": True, "skipped": "throttled"}
         except Exception:
             pass
 
+    # A07: store when the fix was really TAKEN, separately from when it arrived.
+    # Before this, every upload was stamped with its arrival time, so a delayed
+    # or retried fix looked brand new on the trusted person's screen.
+    captured = now - timedelta(seconds=body.age_seconds) if body.age_seconds else now
+
+    # A07: never let an older fix replace a newer one (a delayed upload
+    # arriving after a fresher fix has already been stored).
+    if last:
+        try:
+            last_captured = datetime.fromisoformat(last.get("captured_at") or last["updated_at"])
+            if captured <= last_captured:
+                return {"ok": True, "skipped": "older_than_current"}
+        except Exception:
+            pass
+
     location_doc = {
-        "lat":        body.lat,
-        "lng":        body.lng,
-        "accuracy":   body.accuracy,
-        "area":       body.area.strip() or "Unknown area",
-        "updated_at": now.isoformat(),
+        "lat":         body.lat,
+        "lng":         body.lng,
+        "accuracy":    body.accuracy,
+        "area":        body.area.strip() or "Unknown area",
+        # updated_at is what every reader (guardian view, public page, alert
+        # payloads, age_minutes) already uses as "when was she here". It now
+        # carries the true capture time, so those readers show the real age
+        # without each needing a change.
+        "updated_at":  captured.isoformat(),
+        "captured_at": captured.isoformat(),
+        "received_at": now.isoformat(),
+        "source":      body.source or "unknown",
     }
     # PR-2A atomic closure guard: filter conditions mirror _sharing_closed() so
     # that if safe/revoke completes between the read-time check above and this
@@ -513,7 +1130,38 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
         {"$set":  {"last_location": location_doc},
          "$push": {"location_log": {"$each": [location_doc], "$slice": -20}}},
     )
-    return {"ok": True, "updated_at": location_doc["updated_at"]}
+    return {
+        "ok": True,
+        "updated_at":  location_doc["updated_at"],
+        "captured_at": location_doc["captured_at"],
+        "received_at": location_doc["received_at"],
+    }
+
+
+@router.patch("/journey/status/{token}/route", status_code=200)
+async def save_route(token: str, body: RouteIn, user: dict = Depends(current_user)):
+    """Save the route the traveller's phone fetched, so the trusted person's
+    live map reuses it (no second paid route request per viewer).
+
+    Owner only; ignored once the journey is closed. Replaces any earlier route.
+    """
+    rec = await db.safety_journeys.find_one({"token": token})
+    if not rec:
+        raise HTTPException(404, "Journey not found")
+    if rec["user_id"] != user["id"]:
+        raise HTTPException(403, "Not your journey")
+    if _sharing_closed(rec):
+        return {"ok": True, "skipped": "journey already completed or sharing withdrawn"}
+    route_doc = {
+        "points":      [[round(p[0], 6), round(p[1], 6)] for p in body.points],
+        "distance_m":  body.distance_m,
+        "duration_s":  body.duration_s,
+        "from_lat":    body.from_lat,
+        "from_lng":    body.from_lng,
+        "computed_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.safety_journeys.update_one({"token": token}, {"$set": {"route": route_doc}})
+    return {"ok": True}
 
 
 @router.patch("/journey/status/{token}/extend", status_code=200)
@@ -539,16 +1187,31 @@ async def extend_checkin(token: str, body: ExtendIn, user: dict = Depends(curren
         current_deadline = datetime.fromisoformat(rec["expected_checkin_at"])
     except Exception:
         current_deadline = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    if body.from_now:
+        current_deadline = now
     new_deadline = current_deadline + timedelta(minutes=body.additional_mins)
+    # A12: the retention window runs from the journey's end, so a later
+    # deadline moves the delete date with it. An incident keeps its longer
+    # window.
+    purge_at = _purge_moment(new_deadline, incident=bool(rec.get("incident")), now=now)
     await db.safety_journeys.update_one(
         {"token": token},
         {"$set": {
             "expected_checkin_at":        new_deadline.isoformat(),
             "missed_checkin_notified_at": None,
             "reminder_sent_at":           None,
+            "purge_at":                   purge_at,
         }},
     )
-    return {"ok": True, "expected_checkin_at": new_deadline.isoformat()}
+    # A28: server_time rides along so the phone can re-measure how far its own
+    # clock is from the server's and keep the countdown on the server's
+    # deadline, not the phone's idea of the time.
+    return {
+        "ok": True,
+        "expected_checkin_at": new_deadline.isoformat(),
+        "server_time": now.isoformat(),
+    }
 
 
 @router.patch("/journey/status/{token}/destination", status_code=200)
@@ -579,33 +1242,154 @@ async def change_destination(token: str, body: ChangeDestinationIn, user: dict =
     return {"ok": True, "destination": update["destination"]}
 
 
-@router.post("/journey/status/{token}/route-deviation", status_code=200)
-async def report_route_deviation(token: str, body: RouteDeviationIn, user: dict = Depends(current_user)):
-    """Client calls this ONCE per deviation episode — after its own
-    client-side check (head-out.tsx) confirms the traveller has been off
-    their planned route or moving away from the destination for a sustained
-    window (15+ minutes, per product decision) with no sign of heading back,
-    AND the traveller hasn't dismissed the in-app prompt ("I'm okay" /
-    "Change destination" both cancel this before it fires).
+# Row 25 (removed 21 Nov 2026, owner decision): POST
+# /journey/status/{token}/route-deviation and its RouteDeviationIn model were
+# deleted. Route deviation no longer auto-notifies the trusted circle; it is
+# an in-app prompt only (head-out/index.tsx). "route_deviation" stays in
+# alerts_router's DISPLAY maps only, so alerts of that type already in the
+# database keep rendering for recipients.
 
-    Gated by the SAME `missed_checkin` permission as the existing "Late
-    arrival alert" toggle — deliberately not a new permission type, since a
-    sustained unexplained deviation is the same category of "something may be
-    off" signal as a missed check-in, just detected earlier. Respects the
-    owner's existing auto_notify_on_no_response choice the same way
-    deadline_worker.py's missed-checkin escalation does — if they chose
-    "Do nothing" there, the frontend skips calling this endpoint at all
-    (enforced client-side; this endpoint itself has no separate opt-out field).
+
+async def mark_journey_incident(token: str) -> None:
+    """A12: her circle was alerted for this journey, so keep it longer.
+
+    Called from both alert paths — the deadline worker and the app's own
+    missed-check-in report. Idempotent: the second call finds `incident`
+    already true and changes nothing. Never raises: an alert must go out
+    even if this bookkeeping fails.
     """
-    rec = await db.safety_journeys.find_one({"token": token})
-    if not rec:
-        raise HTTPException(404, "Journey not found")
-    if rec["user_id"] != user["id"]:
-        raise HTTPException(403, "Not your journey")
-    if _sharing_closed(rec):
-        return {"ok": True, "skipped": "journey already completed or sharing withdrawn"}
-    await _notify_linked_recipients(user, rec, "route_deviation", idempotency_suffix=body.started_at)
-    return {"ok": True}
+    try:
+        rec = await db.safety_journeys.find_one({"token": token})
+        if not rec or rec.get("incident"):
+            return
+        try:
+            journey_end = datetime.fromisoformat(rec["expected_checkin_at"])
+        except Exception:
+            journey_end = datetime.now(timezone.utc)
+        await db.safety_journeys.update_one(
+            {"token": token},
+            {"$set": {
+                "incident": True,
+                "purge_at": _purge_moment(journey_end, incident=True),
+            }},
+        )
+    except Exception as e:
+        logger.warning("[journey] could not extend retention for %s: %s", token, e)
+
+
+async def _record_journey_stat(rec: dict, outcome: str) -> None:
+    """A12: one anonymous line for the product's own counting, written when a
+    journey ends.
+
+    It names nobody and locates nobody: no user id, no token, no coordinates,
+    no destination, no recipient. Only how long the journey was planned for,
+    how long it actually ran, and how it ended. That is what makes it safe to
+    keep after the journey itself is deleted.
+
+    Never raises: counting must not be able to break a journey ending.
+    """
+    try:
+        now = datetime.now(timezone.utc)
+        started = rec.get("started_at")
+        planned = rec.get("expected_checkin_at")
+        def _mins(a, b):
+            try:
+                return int((datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds() // 60)
+            except Exception:
+                return None
+        await db.journey_stats.insert_one({
+            "outcome":          outcome,            # safe | missed_checkin | sharing_withdrawn
+            "planned_mins":     _mins(started, planned) if started and planned else None,
+            "actual_mins":      _mins(started, now.isoformat()) if started else None,
+            "had_alert":        bool(rec.get("incident")) or outcome == "missed_checkin",
+            "recipient_count":  len(rec.get("recipient_link_ids") or []),
+            "had_live_location": bool(rec.get("last_location")),
+            "ended_at":         now,
+        })
+    except Exception as e:
+        logger.warning("[journey] stat not recorded (%s): %s", outcome, e)
+
+
+async def ensure_journey_ttl_index(database) -> None:
+    """A12: let Mongo delete journey records once `purge_at` has passed.
+
+    A journey holds her destination and her last known coordinates. Nothing
+    deleted them: an expired journey was refused with 410 but stayed in the
+    database for ever. With `expireAfterSeconds=0` Mongo removes each record
+    at the moment stored in `purge_at` (a real BSON date — the TTL monitor
+    ignores the ISO strings this module stores for its own use).
+
+    Same shape as ensure_error_event_ttl_index in server.py: called once at
+    startup, takes the database explicitly so a test can pass a fake, and
+    never stops the app from booting.
+
+    Records written before this change have no `purge_at`, so Mongo would
+    keep them for ever. backfill_journey_purge_at below gives them one,
+    without deleting anything that already exists for at least
+    BACKFILL_MIN_DAYS.
+    """
+    try:
+        await database.safety_journeys.create_index(
+            "purge_at", expireAfterSeconds=0, name="safety_journeys_ttl",
+        )
+    except Exception as e:
+        logger.warning(f"[startup] safety_journeys TTL index warning: {e}")
+
+
+async def backfill_journey_purge_at(database) -> int:
+    """A12: give older journey records a delete time, once.
+
+    The window runs from each record's own `created_at` (an ISO string, so
+    the date is built in the database itself), with a floor of
+    BACKFILL_MIN_DAYS from now so nothing already stored disappears the
+    moment this is switched on. A record already marked as an incident gets
+    the longer window.
+    """
+    try:
+        # The window runs from each record's own creation, plus a floor of
+        # BACKFILL_MIN_DAYS from now: turning deletion on must never wipe
+        # existing history the same minute, even for records already older
+        # than the retention window.
+        floor_ms = BACKFILL_MIN_DAYS * 24 * 3600 * 1000
+        window_ms = JOURNEY_RETENTION_DAYS * 24 * 3600 * 1000
+        incident_ms = INCIDENT_RETENTION_DAYS * 24 * 3600 * 1000
+        res = await database.safety_journeys.update_many(
+            {"purge_at": {"$exists": False}},
+            [{"$set": {"purge_at": {"$max": [
+                {"$add": ["$$NOW", floor_ms]},
+                {"$add": [
+                    {"$ifNull": [
+                        {"$dateFromString": {"dateString": "$created_at", "onError": None, "onNull": None}},
+                        "$$NOW",
+                    ]},
+                    {"$cond": [{"$eq": [{"$ifNull": ["$incident", False]}, True]}, incident_ms, window_ms]},
+                ]},
+            ]}}}],
+        )
+        if res.modified_count:
+            logger.warning("[startup] A12: gave %d older journey record(s) a delete time.", res.modified_count)
+        return res.modified_count
+    except Exception as e:
+        logger.warning(f"[startup] safety_journeys purge_at backfill warning: {e}")
+        return 0
+
+
+def _age_seconds(iso: str | None, now: datetime) -> int | None:
+    """A28: seconds between a stored timestamp and the server's own clock.
+
+    None when there is no timestamp or it cannot be read; never negative, so a
+    reading stamped slightly in the future reads as "just now" rather than as
+    a negative age.
+    """
+    if not iso:
+        return None
+    try:
+        taken = datetime.fromisoformat(iso)
+    except Exception:
+        return None
+    if taken.tzinfo is None:
+        taken = taken.replace(tzinfo=timezone.utc)
+    return max(0, int((now - taken).total_seconds()))
 
 
 @router.get("/journey/{token}/guardian", status_code=200)
@@ -629,6 +1413,7 @@ async def get_guardian_view(token: str, user: dict = Depends(current_user)):
     response — just the closed state and when it closed — no full data dump.
     """
     rec, access_level, link = await _guardian_access_check(token, user)
+    now = datetime.now(timezone.utc)
 
     # Destination is location data: disclose only when temp_location is True.
     # This is an application-level check on the link record returned by the DB.
@@ -647,6 +1432,7 @@ async def get_guardian_view(token: str, user: dict = Depends(current_user)):
             "status":            rec.get("status"),
             "closed_at":         closed_at,
             "traveller_display": rec.get("user_display"),
+            "server_time":       now.isoformat(),
         }
 
     # Active journey: gate level determined by temp_location permission.
@@ -662,6 +1448,9 @@ async def get_guardian_view(token: str, user: dict = Depends(current_user)):
         "expected_checkin_at": rec.get("expected_checkin_at"),
         "status":              rec.get("status"),
         "safe_at":             rec.get("safe_at"),
+        # A28: the recipient's own phone clock may be wrong too, so the server
+        # states its own time. The age below is worked out here, from it.
+        "server_time":         now.isoformat(),
     }
     if show_destination:
         body["destination"] = rec.get("destination")
@@ -678,7 +1467,30 @@ async def get_guardian_view(token: str, user: dict = Depends(current_user)):
                     "accuracy":   last_loc.get("accuracy"),
                     "area":       last_loc.get("area"),
                     "updated_at": last_loc.get("updated_at"),
+                    # A28: how old this reading is, worked out by the server
+                    # from the true capture time (A07). Never negative; absent
+                    # when the stored time cannot be read.
+                    "age_seconds": _age_seconds(last_loc.get("updated_at"), now),
                 }
+        # Live tracking (7 Dec 2026): the destination point, arrival area and
+        # the traveller's saved route, so the trusted person's live map can
+        # draw them. Same permission as the destination itself.
+        if rec.get("destination_lat") is not None and rec.get("destination_lng") is not None:
+            body["destination_point"] = {
+                "lat": rec["destination_lat"],
+                "lng": rec["destination_lng"],
+                "radius_m": rec.get("radius_meters"),
+            }
+        route = rec.get("route")
+        if route and route.get("points"):
+            body["route"] = {
+                "points":      route["points"],
+                "distance_m":  route.get("distance_m"),
+                "duration_s":  route.get("duration_s"),
+                "from_lat":    route.get("from_lat"),
+                "from_lng":    route.get("from_lng"),
+                "age_seconds": _age_seconds(route.get("computed_at"), now),
+            }
     return body
 
 
@@ -692,6 +1504,324 @@ def _public_details_enabled() -> bool:
     released through the signed-in, per-recipient route above.
     """
     return os.environ.get("GUARDIAN_PUBLIC_PAGE_DETAILS", "").strip().lower() in ("1", "true", "yes")
+
+
+# ── A46 (option 2): what an email guardian can see ──────────────────────────
+#
+# Deliberately the least that is still useful: her name, that she is on a
+# journey or has not checked in, the AREA she was last in, and how long ago.
+# No coordinates, no map, no destination, no history, no account.
+#
+# The address is a capability — anyone holding the link can open it — so it
+# is narrow by design: it shows nothing once the journey is over, nothing if
+# she never allowed location, and nothing at all for an unknown token. The
+# owner can end it by removing that person from her circle, and the whole
+# estate can be ended by rotating GUARDIAN_LINK_SECRET.
+
+def _guardian_email_page(title: str, body: str, refresh_seconds: int | None = None) -> HTMLResponse:
+    # D-42: while a journey is live the page refreshes itself, so a trusted
+    # person who leaves it open sees the area move without pressing anything.
+    # Only the active-journey pages pass refresh_seconds; the "nothing to
+    # show" page never refreshes (no amplification of dead-token polling).
+    refresh = (
+        f"<meta http-equiv=\"refresh\" content=\"{int(refresh_seconds)}\">"
+        if refresh_seconds else ""
+    )
+    html = (
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        "<meta name=\"robots\" content=\"noindex,nofollow\">"
+        f"{refresh}"
+        f"<title>{html_escape(title)} · Dhara</title>"
+        "<style>body{margin:0;background:#FDFBF7;font-family:system-ui,-apple-system,"
+        "Segoe UI,Roboto,Arial,sans-serif;color:#12203A}main{max-width:520px;margin:0 auto;"
+        "padding:28px 20px}.card{background:#fff;border-radius:14px;padding:24px;"
+        "box-shadow:0 1px 3px rgba(0,0,0,.06)}h1{font-size:20px;margin:0 0 12px}"
+        "p{font-size:16px;line-height:24px;margin:0 0 12px}.area{font-size:26px;"
+        "font-weight:800;margin:10px 0 2px}.muted{color:#4A5568;font-size:14px;line-height:21px}"
+        "</style></head><body><main><div class=\"card\">"
+        f"<h1>{html_escape(title)}</h1>{body}</div>"
+        "<p class=\"muted\" style=\"padding:16px 4px\">Dhara · MSafe Solutions. This page "
+        "shows an area only, never an exact position, and only while her journey is open."
+        "</p></main></body></html>"
+    )
+    return HTMLResponse(html, headers={"X-Robots-Tag": "noindex, nofollow",
+                                       "Cache-Control": "no-store"})
+
+
+@router.get("/guardian/email/{token}", response_class=HTMLResponse, include_in_schema=False)
+async def guardian_email_view(token: str):
+    """A46: her last known area, for a trusted person reading an email."""
+    from services.guardian_email import hash_token
+
+    nothing = _guardian_email_page(
+        "Nothing to show",
+        "<p>This link is not active. It may have been for a journey that has ended, or "
+        "the person may have changed who she shares with.</p>"
+        "<p class=\"muted\">If you were expecting to see something, contact her directly.</p>",
+    )
+
+    link = await db.trusted_circle_links.find_one({"view_token_hash": hash_token(token)})
+    if not link or link.get("status") != "accepted":
+        return nothing
+    if not (link.get("permissions") or {}).get("temp_location"):
+        return nothing
+
+    rec = await db.safety_journeys.find_one({
+        "user_id":            link["owner_id"],
+        "status":             "in_progress",
+        "sharing_revoked_at": None,
+        "recipient_link_ids": link["id"],
+    })
+    if not rec:
+        return nothing
+
+    owner = html_escape(rec.get("user_display") or link.get("owner_name") or "She")
+    now = datetime.now(timezone.utc)
+    missed = bool(rec.get("missed_checkin_notified_at"))
+    last = rec.get("last_location") or {}
+    area = last.get("area")
+    age_s = _age_seconds(last.get("updated_at"), now) if last.get("updated_at") else None
+
+    if area:
+        if age_s is None or age_s < 120:
+            when = "just now"
+        elif age_s < 3600:
+            when = f"about {age_s // 60} minutes ago"
+        else:
+            when = f"about {age_s // 3600} hours ago"
+        where = (f"<p>Last known area</p><p class=\"area\">{html_escape(area)}</p>"
+                 f"<p class=\"muted\">Updated {html_escape(when)}. "
+                 "An area, not an exact place.</p>")
+    else:
+        where = ("<p>Dhara has no recent location for her. Her phone may be off, out of "
+                 "signal, or the app may be closed.</p>")
+
+    if missed:
+        return _guardian_email_page(
+            f"{owner} has not checked in",
+            f"{where}<p>Please try to contact her. If you cannot reach her and you are "
+            "worried, call the police on 112.</p>"
+            "<p class=\"muted\">Dhara cannot tell whether she is safe, only that she has "
+            "not said so.</p>",
+            refresh_seconds=30,
+        )
+    return _guardian_email_page(
+        f"{owner} is on a journey",
+        f"{where}<p class=\"muted\">She is expected to check in by "
+        f"{html_escape(_local_clock(rec.get('expected_checkin_at')))}. If she does not, "
+        "you will get an email.</p><p class=\"muted\">This page refreshes itself while "
+        "her journey is open.</p>",
+        refresh_seconds=30,
+    )
+
+
+# ── Dec 2026: "follow her journey live" page for a WhatsApp guardian ────────
+#
+# Callistus (12 Dec 2026): a trusted person who gets the journey-started
+# WhatsApp should be able to follow the WHOLE journey live: the planned route,
+# the destination and arrival area, the moving position, the ETA and whether
+# she has checked in, asked for help or arrived. This is more than the
+# area-only email page (A46) on purpose, and it is fenced in:
+#   * only for a person she allowed to see her location (temp_location),
+#     whose link is accepted and who she picked for THIS journey;
+#   * the token is per person AND per journey (an old link never shows a new
+#     journey) and only its hash is stored;
+#   * the moment the journey ends (arrived, sharing stopped, expired) the page
+#     shows that it ended and no location at all;
+#   * an unknown token gets the same "nothing to show" answer as an ended one.
+
+async def _live_journey_for(token: str) -> tuple[Optional[dict], Optional[dict]]:
+    from services.guardian_email import hash_token
+    if not token or len(token) > 100:
+        return None, None
+    rec = await db.safety_journeys.find_one({"live_view.h": hash_token(token)})
+    if not rec:
+        return None, None
+    link_id = next((v.get("link_id") for v in rec.get("live_view") or []
+                    if v.get("h") == hash_token(token)), None)
+    if not link_id or link_id not in (rec.get("recipient_link_ids") or []):
+        return None, None
+    link = await db.trusted_circle_links.find_one({"id": link_id, "owner_id": rec.get("user_id")})
+    if (not link or link.get("status") != "accepted"
+            or not (link.get("permissions") or {}).get("temp_location")):
+        return None, None
+    return rec, link
+
+
+def _live_phase(rec: dict, now: datetime) -> str:
+    if rec.get("status") == "safe" or rec.get("safe_at"):
+        return "arrived"
+    if rec.get("sharing_revoked_at") or rec.get("status") != "in_progress":
+        return "ended"
+    exp = rec.get("expires_at")
+    try:
+        if exp and now > datetime.fromisoformat(exp):
+            return "ended"
+    except Exception:
+        pass
+    if rec.get("help_alert_at"):
+        return "help"
+    if rec.get("missed_checkin_notified_at"):
+        return "missed"
+    return "on_the_way"
+
+
+_LIVE_HEADERS = {
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store, no-cache, max-age=0, must-revalidate",
+    "X-Content-Type-Options": "nosniff",
+    "X-Robots-Tag": "noindex, nofollow",
+}
+
+
+@router.get("/guardian/live/{token}/data", include_in_schema=False)
+async def guardian_live_data(token: str):
+    from fastapi.responses import JSONResponse
+    now = datetime.now(timezone.utc)
+    rec, link = await _live_journey_for(token)
+    if not rec:
+        return JSONResponse({"phase": "none", "server_time": now.isoformat()}, headers=_LIVE_HEADERS)
+    phase = _live_phase(rec, now)
+    body: dict = {
+        "phase": phase,
+        "name": rec.get("user_display") or link.get("owner_name") or "She",
+        "server_time": now.isoformat(),
+    }
+    if phase in ("arrived", "ended"):
+        # Over: say so, show nothing about where she is or was.
+        body["closed_at"] = rec.get("safe_at") or rec.get("sharing_revoked_at") or rec.get("expires_at")
+        return JSONResponse(body, headers=_LIVE_HEADERS)
+    body.update({
+        "destination": rec.get("destination"),
+        "started_at": rec.get("started_at"),
+        "expected_at": rec.get("expected_checkin_at"),
+        "help_at": rec.get("help_alert_at"),
+    })
+    if rec.get("destination_lat") is not None and rec.get("destination_lng") is not None:
+        body["destination_point"] = {"lat": rec["destination_lat"], "lng": rec["destination_lng"],
+                                     "radius_m": rec.get("radius_meters")}
+    route = rec.get("route") or {}
+    if route.get("points"):
+        body["route"] = {"points": route["points"], "distance_m": route.get("distance_m"),
+                         "duration_s": route.get("duration_s")}
+    last = rec.get("last_location") or {}
+    if last.get("lat") is not None and last.get("lng") is not None:
+        body["position"] = {
+            "lat": last["lat"], "lng": last["lng"], "accuracy": last.get("accuracy"),
+            "area": last.get("area"),
+            "age_seconds": _age_seconds(last.get("updated_at"), now) if last.get("updated_at") else None,
+        }
+    return JSONResponse(body, headers=_LIVE_HEADERS)
+
+
+@router.get("/guardian/live/{token}", response_class=HTMLResponse, include_in_schema=False)
+async def guardian_live_page(token: str):
+    """The page itself is the same for every token: it reads .../data."""
+    key = (os.environ.get("GOOGLE_MAPS_WEB_API_KEY") or "").strip()
+    return HTMLResponse(_LIVE_PAGE.replace("__MAPS_KEY__", json.dumps(key)),
+                        headers={**_LIVE_HEADERS, "X-Frame-Options": "DENY"})
+
+
+_LIVE_PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0E1A33">
+<title>Live journey · Dhara</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,Arial,sans-serif;color:#0E1A33;
+ background:radial-gradient(120% 80% at 10% 0%,#CFE3FF 0%,transparent 55%),radial-gradient(90% 70% at 100% 30%,#FFD9E4 0%,transparent 55%),radial-gradient(100% 80% at 30% 100%,#D6F5E8 0%,transparent 60%),#EEF2F8;overflow:hidden}
+#map{position:fixed;inset:0;z-index:0}
+.glass{background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.42));-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
+ border:1px solid rgba(255,255,255,.75);box-shadow:0 8px 24px rgba(14,26,51,.16),inset 0 1px 0 rgba(255,255,255,.9)}
+.top{position:fixed;z-index:2;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.pill{display:flex;align-items:center;gap:10px;padding:9px 10px 9px 14px;border-radius:999px}
+.who{flex:1;min-width:0}.who b{display:block;font-size:15px;line-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who span{display:block;font-size:12px;color:#3F4C63;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:rgba(30,86,49,.12);color:#1E5631}
+.chip i{width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(30,86,49,.45)}70%{box-shadow:0 0 0 7px rgba(30,86,49,0)}100%{box-shadow:0 0 0 0 rgba(30,86,49,0)}}
+.chip.warn{background:rgba(180,95,0,.15);color:#8A4B00}.chip.bad{background:rgba(198,40,40,.15);color:#B71C1C}
+.banner{align-self:flex-start;max-width:100%;padding:7px 12px;border-radius:14px;font-weight:700;font-size:13px;line-height:17px}
+.banner.ok{display:none}.warn.banner{background:rgba(255,236,200,.86);color:#7A4200}.bad.banner{background:rgba(255,226,226,.9);color:#9B1C1C}
+.bar{position:fixed;z-index:2;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);border-radius:22px;padding:10px}
+.stats{display:flex;gap:6px}
+.st{flex:1;min-width:0;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);border-radius:14px;padding:6px 8px;text-align:center}
+.k{font-size:10px;color:#56627A;text-transform:uppercase;letter-spacing:.05em;font-weight:700}.v{font-size:14px;font-weight:800;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btns{display:flex;gap:6px;margin-top:8px}.btns:empty{display:none}
+a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decoration:none;font-weight:800;font-size:14px}
+.call{background:linear-gradient(180deg,#E53935,#C62828);color:#fff;box-shadow:0 6px 16px rgba(198,40,40,.32)}
+.gm{background:linear-gradient(180deg,#1F3260,#0E1A33);color:#fff;box-shadow:0 6px 16px rgba(14,26,51,.28)}
+.info{display:block;margin:8px auto 0;background:none;border:0;color:#3F4C63;font-size:12px;font-weight:600;text-decoration:underline;cursor:pointer}
+.more{font-size:12px;line-height:17px;color:#3F4C63;margin:6px 4px 2px}
+.center{position:fixed;z-index:2;left:10px;right:10px;top:50%;transform:translateY(-50%);border-radius:24px;padding:22px;text-align:center}
+.center h1{font-size:20px;margin:0 0 6px}.center p{margin:0;color:#3F4C63;font-size:14px;line-height:20px}
+.hide{display:none!important}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(255,255,255,.93)}}
+</style></head><body>
+<div id="map"></div>
+<div class="top" id="top">
+ <div class="glass pill"><div class="who"><b id="title">Loading…</b><span id="sub"></span></div><span class="chip" id="chip"><i></i><span id="chiptxt">Live</span></span></div>
+ <div id="banner" class="glass banner ok"></div>
+</div>
+<div class="glass bar" id="sheet">
+ <div class="stats">
+  <div class="st"><div class="k" id="etak">Arriving in</div><div class="v" id="eta">–</div></div>
+  <div class="st"><div class="k">Expected by</div><div class="v" id="exp">–</div></div>
+  <div class="st"><div class="k">Updated</div><div class="v" id="age">–</div></div>
+ </div>
+ <div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Directions to her</a><a class="btn call hide" id="call" href="tel:112">Call 112</a></div>
+ <button class="info" id="infobtn" type="button">About this page</button>
+ <div class="more hide" id="more"><p class="hide" id="gmnote" style="margin:0 0 6px"><b>Directions to her</b> appears only when she may need help (Help pressed, check-in missed, or off her route). It opens Google Maps to where she is <b>right now</b>. Google Maps will not follow her: keep this page open for her live position.</p>
+ <p style="margin:0">Going to <b id="dest">–</b>. Shared with you as her trusted contact, only while her journey is open. Please do not forward this link. Dhara · MSafe Solutions</p></div>
+</div>
+<div class="glass center hide" id="closed"><h1 id="ctitle"></h1><p id="csub"></p></div>
+<script>
+var KEY=__MAPS_KEY__;var TOKEN=location.pathname.split('/').filter(Boolean).pop();
+var map,me,acc,dest,ring,line,fitted=false,mapsReady=false,last=null;
+function $(i){return document.getElementById(i)}
+function clock(iso){if(!iso)return'–';try{return new Date(iso).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})}catch(e){return'–'}}
+function ago(s){if(s==null)return'–';if(s<60)return'just now';if(s<3600)return Math.round(s/60)+' min ago';return Math.round(s/3600)+' hr ago'}
+function dist(a,b){var R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r;var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)*Math.sin(dn/2);return 2*R*Math.asin(Math.sqrt(x))}
+function segDist(p,a,b){var r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;var ax=(a.lng-p.lng)*k,ay=(a.lat-p.lat)*m,bx=(b.lng-p.lng)*k,by=(b.lat-p.lat)*m,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0;var x=ax+t*dx,y=ay+t*dy;return Math.sqrt(x*x+y*y)}
+function offRoute(d){if(!d.position||!d.route||!d.route.points||d.route.points.length<2)return false;var p=d.position,best=1e12,pts=d.route.points;for(var i=1;i<pts.length;i++){best=Math.min(best,segDist(p,{lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]}))}
+ if(d.destination_point&&dist(p,d.destination_point)<=Math.max(300,d.destination_point.radius_m||0))return false;return best>Math.max(500,2*(p.accuracy||0))}
+function dur(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return m+' min';return Math.floor(m/60)+' hr '+(m%60)+' min'}
+function banner(cls,txt){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=cls==='bad'?'Needs help':cls==='warn'?'Check on her':'Live'}
+function loadMaps(){if(!KEY){return}
+ window.__dharaMap=function(){mapsReady=true;map=new google.maps.Map($('map'),{zoom:13,center:{lat:20.59,lng:78.96},disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});if(last)draw(last)};
+ var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){};document.head.appendChild(s)}
+function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=false;
+ if(d.route&&d.route.points){var path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});if(!line)line=new google.maps.Polyline({map:map,strokeColor:'#3A6FD8',strokeOpacity:.85,strokeWeight:5});line.setPath(path);path.forEach(function(p){b.extend(p)});any=true}
+ if(d.destination_point){var p={lat:d.destination_point.lat,lng:d.destination_point.lng};if(!dest)dest=new google.maps.Marker({map:map,title:'Destination'});dest.setPosition(p);
+  if(d.destination_point.radius_m){if(!ring)ring=new google.maps.Circle({map:map,strokeColor:'#1E5631',strokeOpacity:.6,strokeWeight:1,fillColor:'#1E5631',fillOpacity:.08});ring.setCenter(p);ring.setRadius(d.destination_point.radius_m)}b.extend(p);any=true}
+ if(d.position){var q={lat:d.position.lat,lng:d.position.lng};if(!me)me=new google.maps.Marker({map:map,zIndex:9,icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:'#C62828',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});me.setPosition(q);
+  if(d.position.accuracy){if(!acc)acc=new google.maps.Circle({map:map,strokeOpacity:0,fillColor:'#C62828',fillOpacity:.12});acc.setCenter(q);acc.setRadius(Math.min(d.position.accuracy,2000))}b.extend(q);any=true;
+  if(fitted&&!map.getBounds().contains(q))map.panTo(q)}
+ if(any&&!fitted){map.fitBounds(b,{top:130,bottom:190,left:30,right:30});fitted=true}}
+function closed(t,sub){['map','top','sheet'].forEach(function(i){$(i).classList.add('hide')});$('ctitle').textContent=t;$('csub').textContent=sub;$('closed').classList.remove('hide');return false}
+function render(d){last=d;var name=d.name||'She';var off=offRoute(d);
+ if(d.phase==='none')return closed('Nothing to show','This link is not active. The journey may have ended, or she may have changed who she shares with.');
+ if(d.phase==='arrived')return closed(name+' has arrived safely',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
+ if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
+ $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');$('sub').textContent='Started '+clock(d.started_at)+' · updates by itself';
+ $('dest').textContent=d.destination||'her destination';$('exp').textContent=clock(d.expected_at);
+ var danger=(d.phase==='help'||d.phase==='missed'||off);
+ if(d.phase==='help')banner('bad','Asked for help at '+clock(d.help_at)+'. Call her now; if no answer, call 112.');
+ else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach her.');
+ else if(off)banner('warn','Off her planned route. Maybe a detour; you may want to call her.');
+ else banner('ok','');
+ $('call').classList.toggle('hide',!(d.phase==='help'||d.phase==='missed'));
+ if(d.position){$('age').textContent=ago(d.position.age_seconds)+(d.position.age_seconds>300?' ⚠︎':'');var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
+  if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
+   var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);$('eta').textContent=near?'Nearly there':dur(m*1.3/sp);$('etak').textContent=near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left'}}
+ else{$('age').textContent='Waiting';$('eta').textContent=d.route&&d.route.duration_s?'~'+dur(d.route.duration_s):'–'}
+ $('gmaps').classList.toggle('hide',!(danger&&d.position));$('gmnote').classList.toggle('hide',!danger);
+ draw(d);return true}
+$('infobtn').onclick=function(){var m=$('more');m.classList.toggle('hide');this.textContent=m.classList.contains('hide')?'About this page':'Hide'};
+function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(render(d))setTimeout(tick,10000)}).catch(function(){$('age').textContent='Reconnecting…';setTimeout(tick,15000)})}
+loadMaps();tick();
+</script></body></html>"""
 
 
 @router.get("/journey/status/{token}", response_class=HTMLResponse, include_in_schema=False)

@@ -27,6 +27,13 @@ export type Msg = {
   saved?: boolean;
   /** The user's own message text matched FIR/police-complaint drafting intent */
   firIntent?: boolean;
+  /** Non-criminal complaint: the matching notice / steps (see civilComplaintAction). */
+  civilAction?: { label: string; route: string; icon: string } | null;
   /** 2-3 contextual follow-up questions generated after the answer */
   followUpQuestions?: string[];
+  /** The person tapped Stop while this answer was loading. */
+  stopped?: boolean;
 };
+
+/** Shown in the answer bubble when the person stops it before any text came. */
+export const STOPPED_ANSWER_TEXT = 'You stopped this answer. Ask again any time.';

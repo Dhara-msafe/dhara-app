@@ -3,31 +3,47 @@
  * Calm styling only: no red urgency, no countdown pressure, no danger badges.
  */
 import React from 'react';
+import { useLightStatusBar, SosPill112 } from '@/src/ui/kit';
+import { useAutoHeaderShown } from '../ui/AutoHeader';
+import { PageTitleRow } from '../ui/PageTitleRow';
 import { View, Text, Pressable, StyleSheet, Modal, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme';
-import { SosPill } from '../components/dhara/SosPill';
 import { PREVIEW_LABEL, SEND_LABEL } from './previewCopy';
 import { FJ_SEND_ENABLED } from './flags';
+// NF-UI-REV-07 (Group G, DHARA UI Revision v2.2.1): presentation-only
+// rollback flag + visible keyboard-focus ring + missing a11y labels. This
+// file is shared by all Family Journey screens; no logic/copy changes.
+import { UI_REVISION_V1 } from '../designRevision';
+import { UI_V22_SWEEP } from '../uiV22Flags';
+import { focusRingStyle } from '../a11yFocus';
 
 const c = theme.colors;
 
 /** Header with back + title + always-visible SOS (help is never more than a tap away). */
 export function JourneyHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+  useLightStatusBar(); // redesign v3: white status-bar icons over the dark header
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  // 26 Nov: under the shared DHARA header this becomes a light title row
+  // (back + title); the header above has the SOS.
+  // 26 Nov: under the shared DHARA header: the shared light title row.
+  if (useAutoHeaderShown()) {
+    return <PageTitleRow title={title} subtitle={subtitle} backTestID="fj-back" testID="fj-title-row" />;
+  }
   return (
     <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
-      <Pressable onPress={() => router.back()} hitSlop={8} style={styles.back} testID="fj-back" accessibilityRole="button" accessibilityLabel="Go back">
+      <Pressable onPress={() => router.back()} hitSlop={8} style={(s) => [styles.back, focusRingStyle(s)]} testID="fj-back" accessibilityRole="button" accessibilityLabel="Go back">
         <Ionicons name="chevron-back" size={24} color="#fff" />
       </Pressable>
       <View style={{ flex: 1 }}>
-        <Text style={styles.hTitle} numberOfLines={1}>{title}</Text>
+        {/* UI_V22_SWEEP: the title wraps instead of being cut off at 390px. */}
+        <Text style={styles.hTitle} numberOfLines={UI_V22_SWEEP ? 2 : 1}>{title}</Text>
         {subtitle ? <Text style={styles.hSub} numberOfLines={2}>{subtitle}</Text> : null}
       </View>
-      <SosPill />
+      <SosPill112 testID="fj-sos" />
     </View>
   );
 }
@@ -37,11 +53,11 @@ export function JourneyHelpRow() {
   const router = useRouter();
   return (
     <View style={styles.helpRow} testID="fj-help-row">
-      <Pressable style={styles.helpBtn} onPress={() => router.push('/emergency')} testID="fj-help-emergency">
+      <Pressable style={(s) => [styles.helpBtn, focusRingStyle(s)]} onPress={() => router.push('/emergency')} testID="fj-help-emergency" accessibilityRole="button" accessibilityLabel="Emergency help">
         <Ionicons name="alert-circle-outline" size={16} color={c.navy} />
         <Text style={styles.helpTxt}>Emergency help</Text>
       </Pressable>
-      <Pressable style={styles.helpBtn} onPress={() => router.push('/all-help')} testID="fj-help-all">
+      <Pressable style={(s) => [styles.helpBtn, focusRingStyle(s)]} onPress={() => router.push('/all-help')} testID="fj-help-all" accessibilityRole="button" accessibilityLabel="Legal help">
         <Ionicons name="help-buoy-outline" size={16} color={c.navy} />
         <Text style={styles.helpTxt}>Legal help</Text>
       </Pressable>
@@ -69,9 +85,22 @@ export function SendBadge({ testID }: { testID?: string }) {
   );
 }
 
-/** The badge that is truthful for the current phase. */
+/** 16 Dec 2026: family hear by app notification, WhatsApp or email, sent by
+ *  DHARA, and only people who tapped OK. No SMS, no location. */
+export const ALERTS_LABEL = 'Sent by DHARA by app, WhatsApp or email, only to people who said OK.';
+
+export function AlertsBadge({ testID }: { testID?: string }) {
+  return (
+    <View style={styles.badge} testID={testID ?? 'fj-alerts-badge'}>
+      <Ionicons name="notifications-outline" size={14} color={c.darkGold} />
+      <Text style={styles.badgeTxt}>{ALERTS_LABEL}</Text>
+    </View>
+  );
+}
+
+/** The badge that is truthful now: real alerts through DHARA (16 Dec 2026). */
 export function PhaseBadge({ testID }: { testID?: string }) {
-  return FJ_SEND_ENABLED ? <SendBadge testID={testID} /> : <PreviewBadge testID={testID} />;
+  return <AlertsBadge testID={testID} />;
 }
 
 /** Marker for the read-only preview screen: with Phase 2 on, messages CAN be
@@ -89,6 +118,21 @@ export function PreviewScreenBadge({ testID }: { testID?: string }) {
 
 /** Scope notice shown at the top of the feature. */
 export function PhaseNotice() {
+  // 16 Dec 2026 (Callistus): app notification, WhatsApp and email only.
+  return (
+    <View style={styles.phase} testID="fj-phase-notice">
+      <Text style={styles.phaseTitle}>How your family hears</Text>
+      <Text style={styles.phaseBody}>
+        DHARA tells the people you choose by app notification, WhatsApp or email: when you arrive, if you
+        miss a check-in, or when you ask for help. Each person first taps OK once. No SMS and no location
+        is shared.
+      </Text>
+    </View>
+  );
+}
+
+/** Earlier phases' notice, kept for reference. */
+export function LegacyPhaseNotice() {
   if (FJ_SEND_ENABLED) {
     return (
       <View style={styles.phase} testID="fj-phase-notice">
@@ -141,11 +185,11 @@ export function ConfirmSheet({
               ? <PreviewBadge testID="fj-confirm-preview-badge" />
               : <PhaseBadge testID="fj-confirm-preview-badge" />}
           </ScrollView>
-          <Pressable style={styles.primaryBtn} onPress={onConfirm} testID="fj-confirm-yes">
+          <Pressable style={(s) => [styles.primaryBtn, focusRingStyle(s)]} onPress={onConfirm} testID="fj-confirm-yes" accessibilityRole="button" accessibilityLabel={confirmLabel}>
             <Text style={styles.primaryBtnTxt}>{confirmLabel}</Text>
           </Pressable>
           {hideCancel ? null : (
-            <Pressable style={styles.ghostBtn} onPress={onCancel} testID="fj-confirm-cancel">
+            <Pressable style={(s) => [styles.ghostBtn, focusRingStyle(s)]} onPress={onCancel} testID="fj-confirm-cancel" accessibilityRole="button" accessibilityLabel="Cancel">
               <Text style={styles.ghostBtnTxt}>Cancel</Text>
             </Pressable>
           )}
@@ -169,7 +213,7 @@ export function FamilyJourneyOff() {
             You turned this feature off. No new message will be prepared for anyone. You can switch it
             back on in Family Journey or in Settings → Data &amp; Privacy.
           </Text>
-          <Pressable style={fjStyles.primary} onPress={() => router.replace('/family-journey')} testID="fj-off-hub">
+          <Pressable style={(s) => [fjStyles.primary, focusRingStyle(s)]} onPress={() => router.replace('/family-journey')} testID="fj-off-hub" accessibilityRole="button" accessibilityLabel="Open Family Journey">
             <Text style={fjStyles.primaryTxt}>Open Family Journey</Text>
           </Pressable>
         </View>
@@ -183,37 +227,37 @@ export const fjStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.background },
   body: { padding: 16, paddingBottom: 220, gap: 14 },
   card: { backgroundColor: c.surface, borderRadius: theme.radius.md, borderWidth: 1, borderColor: c.border, padding: 16, gap: 8 },
-  cardTitle: { fontFamily: theme.fonts.displayBold, fontSize: 17, color: c.ink },
-  cardSub: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 19 },
-  label: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.ink, marginTop: 6 },
+  cardTitle: { fontFamily: theme.fonts.displayBold, fontSize: 15, color: c.ink },
+  cardSub: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, lineHeight: 17 },
+  label: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.ink, marginTop: 6 },
   input: {
-    backgroundColor: c.surfaceSecondary, borderRadius: theme.radius.sm, borderWidth: 1, borderColor: c.border,
-    paddingHorizontal: 12, paddingVertical: 10, fontFamily: theme.fonts.body, fontSize: 15, color: c.ink, minHeight: 44,
+    backgroundColor: c.paper, borderRadius: theme.radius.sm, borderWidth: 1, borderColor: c.border,
+    paddingHorizontal: 12, paddingVertical: 10, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink, minHeight: 44,
   },
-  primary: { backgroundColor: c.navy, borderRadius: theme.radius.pill, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
-  primaryTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 15 },
+  primary: { backgroundColor: c.navy, borderRadius: 14, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  primaryTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
   secondary: {
-    backgroundColor: c.surface, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.borderStrong,
-    minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, flexDirection: 'row', gap: 8,
+    backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.borderStrong,
+    minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, flexDirection: 'row', gap: 8,
   },
-  secondaryTxt: { color: c.navy, fontFamily: theme.fonts.bodyBold, fontSize: 15 },
+  secondaryTxt: { color: c.navy, fontFamily: theme.fonts.bodyBold, fontSize: 13 },
   pill: { alignSelf: 'flex-start', backgroundColor: c.surfaceSecondary, borderRadius: theme.radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
-  pillTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 11, color: c.muted, letterSpacing: 0.2 },
-  empty: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 19 },
+  pillTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.muted, letterSpacing: 0.2 },
+  empty: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, lineHeight: 17 },
 });
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.navy, paddingHorizontal: 12, paddingBottom: 14 },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  hTitle: { color: '#fff', fontFamily: theme.fonts.displayBold, fontSize: 21 },
+  back: { width: UI_REVISION_V1 ? 48 : 44, height: UI_REVISION_V1 ? 48 : 44, alignItems: 'center', justifyContent: 'center' },
+  hTitle: { color: '#fff', fontFamily: theme.fonts.displayBold, fontSize: 18 },
   hSub: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 },
 
   helpRow: { flexDirection: 'row', gap: 10 },
   helpBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44,
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: UI_REVISION_V1 ? 48 : 44,
     backgroundColor: c.surface, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.borderStrong, paddingHorizontal: 12,
   },
-  helpTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.navy },
+  helpTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.navy },
 
   badge: {
     flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 8,
@@ -223,18 +267,18 @@ const styles = StyleSheet.create({
   badgeTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.darkGold, letterSpacing: 0.2 },
 
   phase: { backgroundColor: c.navySoft, borderRadius: theme.radius.md, borderWidth: 1, borderColor: c.border, padding: 14, gap: 6 },
-  phaseTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.navy },
-  phaseBody: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 19 },
+  phaseTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy },
+  phaseBody: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, lineHeight: 17 },
 
   backdrop: { flex: 1, backgroundColor: 'rgba(14,39,64,0.45)', justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: c.surface, borderTopLeftRadius: theme.radius.lg, borderTopRightRadius: theme.radius.lg,
-    padding: 20, paddingBottom: 28, gap: 12, maxHeight: '80%',
+    padding: 16, paddingBottom: 28, gap: 12, maxHeight: '80%',
   },
-  sheetTitle: { fontFamily: theme.fonts.displayBold, fontSize: 19, color: c.ink },
-  sheetBody: { fontFamily: theme.fonts.body, fontSize: 14, color: c.muted, lineHeight: 20, marginTop: 6 },
+  sheetTitle: { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
+  sheetBody: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 18, marginTop: 6 },
   primaryBtn: { backgroundColor: c.navy, borderRadius: theme.radius.pill, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  primaryBtnTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 15 },
-  ghostBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  ghostBtnTxt: { color: c.muted, fontFamily: theme.fonts.bodySemiBold, fontSize: 14 },
+  primaryBtnTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
+  ghostBtn: { minHeight: UI_REVISION_V1 ? 48 : 44, alignItems: 'center', justifyContent: 'center' },
+  ghostBtnTxt: { color: c.muted, fontFamily: theme.fonts.bodySemiBold, fontSize: 13 },
 });

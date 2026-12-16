@@ -2091,6 +2091,26 @@ NON_LEGAL_ADVICE_KEYWORDS = [
     "moral advice", "religious advice",
 ]
 
+# N-11 (B-49): c57b48a added a check against the user's RAW message (not
+# just the LLM-normalised retrieval_text) so "should I forgive my husband"
+# couldn't slip past this gate via the query normaliser rephrasing it into
+# neutral legal-sounding prose. The side effect: several of the phrases
+# above are also genuine substrings of ordinary, in-scope LEGAL questions —
+# "should I marry under the Special Marriage Act or the Hindu Marriage
+# Act?", "should I quit without serving my notice period — what are my
+# rights?", "should I divorce my husband under the Hindu Marriage Act, who
+# gets custody?" — and a raw user message is far more likely to embed one of
+# these phrases incidentally inside an otherwise clearly statutory question
+# than a normalised query is. A message that ALSO carries a clear
+# legal/statutory marker is the legal question it reads as, not a request
+# for personal/moral advice, and must not be refused.
+LEGAL_CONTEXT_OVERRIDE_KEYWORDS = [
+    "act", "section", "u/s", "ipc", "bns", "crpc", "bnss", "custody",
+    "alimony", "maintenance", "notice period", "rights", "legal", "law",
+    "court", "petition", "grounds for divorce", "procedure for divorce",
+    "marriage act", "divorce act", "labour commissioner",
+]
+
 
 # Retrieval scoring + the ≥2-word corroboration rule are defined once in
 # retrieval_logic and shared with corpus_db.py — never duplicated here.
@@ -2239,7 +2259,15 @@ def is_non_indian_jurisdiction(question: str) -> bool:
 
 def is_non_legal_advice(question: str) -> bool:
     q = _norm(question)
-    return any(_norm(k) in q for k in NON_LEGAL_ADVICE_KEYWORDS)
+    if not any(_norm(k) in q for k in NON_LEGAL_ADVICE_KEYWORDS):
+        return False
+    # N-11 (B-49): a clear statutory/procedural marker alongside the phrase
+    # means this reads as a legal question that happens to share the
+    # surface wording with the personal-advice phrase list above — not a
+    # request for personal/moral advice. Do not refuse it.
+    if any(_norm(k) in q for k in LEGAL_CONTEXT_OVERRIDE_KEYWORDS):
+        return False
+    return True
 
 
 def public_citation(item: dict) -> dict:
@@ -2309,12 +2337,25 @@ def retrieve_state(question: str, state: str, limit: int = 2) -> list[dict]:
 def state_sensitive_topic(question: str):
     """If the question is on a subject where STATE law decides the answer,
     return {"topic", "label", "authority"}. Used to tell the user honestly that
-    the local rule matters — never to invent a local rule."""
+    the local rule matters — never to invent a local rule.
+
+    B-120 fix: match whole words/phrases only (via \\b...\\b), not a bare
+    substring. The old `keyword in question` check let short keywords
+    collide with ordinary, unrelated words -- most visibly "lease" (meant
+    for lease / leave-and-licence tenancies) matching inside the common word
+    "please", so any distress message such as "please help me" wrongly
+    surfaced an unrelated "Rent and tenancy are decided by state law" card
+    alongside the danger response. "rent" similarly collided with "parent"
+    and "different". Word-boundary matching keeps every existing true match
+    (all current keywords already sit on word boundaries) while dropping
+    these false ones.
+    """
+    import re as _re_topic
     q = _norm(question)
     for topic, meta in STATE_SENSITIVE_TOPICS.items():
         for kw in meta["keywords"]:
             k = _norm(kw)
-            if k and k in q:
+            if k and _re_topic.search(r"\b" + _re_topic.escape(k) + r"\b", q):
                 return {"topic": topic, "label": meta["label"], "authority": meta["authority"]}
     return None
 

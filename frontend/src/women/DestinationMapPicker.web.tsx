@@ -3,9 +3,9 @@
  *
  * Primary renderer is Google Maps (JavaScript API), matching native. When
  * EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY isn't configured, this falls back to a
- * free OpenStreetMap/Leaflet map — see ActiveJourneyMap.web.tsx's file header
- * for the full rationale (same pattern, same already-installed dependency,
- * same production-scale tile-provider caveat).
+ * simple static placeholder (no map drawn) rather than silently showing a
+ * broken screen — a real Leaflet/OpenStreetMap fallback is a reasonable
+ * future enhancement but isn't built yet, so it's not referenced here.
  *
  * Features:
  *  • Draggable destination pin
@@ -30,12 +30,14 @@ import React, { useCallback, useEffect, useRef, useState, Suspense, lazy } from 
 import { View, Text, StyleSheet } from 'react-native';
 import {
   GoogleMap,
-  LoadScript,
+  useJsApiLoader,
   Marker,
   Circle,
 } from '@react-google-maps/api';
 import { theme } from '@/src/theme';
+import { GOOGLE_MAPS_WEB_API_KEY } from '@/src/webRuntimeConfig';
 import { isValidCoord, isValidRadius } from '@/src/utils/mapValidation';
+import { LocateMeButton } from '@/src/women/LocateMeButton';
 
 // Lazy + Suspense, NOT a static import — see LeafletActiveJourneyMap.web.tsx's
 // file header for why (leaflet/react-leaflet crash Expo's web SSR pass if
@@ -48,7 +50,9 @@ const c = theme.colors;
 const DEMO_LAT = 28.6139;
 const DEMO_LNG = 77.209;
 
-const WEB_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY ?? '';
+// Build-time EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY, else the key the backend
+// serves at runtime (see src/webRuntimeConfig.ts).
+const WEB_API_KEY = GOOGLE_MAPS_WEB_API_KEY;
 
 function mapContainerStyle(heightPx: number) {
   return { width: '100%', height: `${heightPx}px`, borderRadius: '14px' };
@@ -61,9 +65,9 @@ const MAP_OPTIONS: google.maps.MapOptions = {
 };
 
 const CIRCLE_OPTIONS: google.maps.CircleOptions = {
-  fillColor: '#1A3F74',
+  fillColor: '#082B4F',
   fillOpacity: 0.12,
-  strokeColor: '#1A3F74',
+  strokeColor: '#082B4F',
   strokeOpacity: 0.55,
   strokeWeight: 1.5,
   clickable: false,
@@ -79,13 +83,17 @@ export interface Props {
   userLocation?: { latitude: number; longitude: number; accuracy: number | null } | null;
   /** Bump to recentre the map on the live position. */
   followUserKey?: number;
+  /** 14 Dec 2026: shows the round "my location" button on the map. */
+  onLocateMe?: () => void;
+  /** See the native picker: shows "Finding your location…" instead of a default spot. */
+  waitingForLocation?: boolean;
   testID?: string;
   /** Map height in px. Defaults to 220 (the original embedded-preview size). */
   mapHeight?: number;
 }
 
 const USER_DOT_OPTIONS: google.maps.CircleOptions = {
-  fillColor: '#1A73E8',
+  fillColor: '#1E5BD0',
   fillOpacity: 1,
   strokeColor: '#FFFFFF',
   strokeOpacity: 1,
@@ -95,9 +103,9 @@ const USER_DOT_OPTIONS: google.maps.CircleOptions = {
 };
 
 const USER_ACCURACY_OPTIONS: google.maps.CircleOptions = {
-  fillColor: '#1A73E8',
+  fillColor: '#1E5BD0',
   fillOpacity: 0.12,
-  strokeColor: '#1A73E8',
+  strokeColor: '#1E5BD0',
   strokeOpacity: 0.3,
   strokeWeight: 1,
   clickable: false,
@@ -112,8 +120,10 @@ export function DestinationMapPicker({
   recenterKey,
   userLocation,
   followUserKey,
+  onLocateMe,
   testID,
   mapHeight = 220,
+  waitingForLocation = false,
 }: Props) {
   const hasPin = isValidCoord(latitude, longitude);
   // With no destination chosen yet, start where the user is (if they have
@@ -143,8 +153,10 @@ export function DestinationMapPicker({
 
   // Re-centre map when recenterKey changes (saved place selected by parent)
   useEffect(() => {
-    const lat = isValidCoord(latitude, longitude) ? latitude! : DEMO_LAT;
-    const lng = isValidCoord(latitude, longitude) ? longitude! : DEMO_LNG;
+    // Fix 8: with no pin, centre on the user's own position when we have it —
+    // the generic Delhi fallback is only for no-pin AND no-location.
+    const lat = isValidCoord(latitude, longitude) ? latitude! : fallbackLat;
+    const lng = isValidCoord(latitude, longitude) ? longitude! : fallbackLng;
     setMarkerPos({ lat, lng });
     mapRef.current?.panTo({ lat, lng });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -174,78 +186,109 @@ export function DestinationMapPicker({
     [onPositionChange],
   );
 
-  const handleLeafletPositionChange = useCallback((lat: number, lng: number) => {
-    if (!isValidCoord(lat, lng)) return;
-    setMarkerPos({ lat, lng });
-    onPositionChange(lat, lng);
-  }, [onPositionChange]);
+  // No `id` passed — this intentionally shares the SAME default loader
+  // singleton ("__googleMapsScriptId") as ActiveJourneyMap.web.tsx's own
+  // useJsApiLoader call. @react-google-maps/api's <LoadScript> only supports
+  // ONE mounted instance across the whole page; the Head Out wizard (this
+  // component) and the active-journey screen (ActiveJourneyMap) can both be
+  // reached in the same session, so both now load the script through this
+  // shared hook instead of each wrapping their own <LoadScript> — that
+  // caused a hard crash ("google api is already presented") when both tried
+  // to mount their own instance back to back.
+  const { isLoaded } = useJsApiLoader({ googleMapsApiKey: WEB_API_KEY });
+
+  // 12 Dec 2026: once her position (or a pin) is known, start there rather
+  // than at the default the marker was first seeded with.
+  const locatingNow = waitingForLocation && !hasPin && !userLocation;
+  useEffect(() => {
+    if (locatingNow) return;
+    setMarkerPos({ lat: initLat, lng: initLng });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locatingNow]);
 
   if (!WEB_API_KEY) {
     return (
       <View style={styles.wrap} testID={testID ?? 'destination-map-picker'}>
-        <Suspense fallback={<View style={[styles.fallback, { height: mapHeight }]} />}>
-          <LeafletDestinationMapPicker
-            markerPos={markerPos} radiusMeters={radiusMeters}
-            onPositionChange={handleLeafletPositionChange} recenterKey={recenterKey} mapHeight={mapHeight}
-          />
-        </Suspense>
+        <View style={[styles.fallback, { height: mapHeight }]}>
+          <Text style={styles.hint}>Map preview isn&apos;t available right now.</Text>
+        </View>
         <Text style={styles.hint} testID="destination-map-picker-hint">
-          {hasPin
-            ? 'Drag the pin or click the map to adjust your planned arrival area.'
-            : 'Demo view — click the map or drag the pin to set your planned arrival area. No device location is used.'}
+          You can still set a planned arrival area without the map — pick a saved place above, or continue;
+          a pin isn&apos;t required to head out.
         </Text>
+      </View>
+    );
+  }
+
+  if (!isLoaded || (waitingForLocation && !hasPin && !userLocation)) {
+    const locating = waitingForLocation && !hasPin && !userLocation;
+    return (
+      <View style={styles.wrap} testID={testID ?? 'destination-map-picker'}>
+        <View style={[styles.fallback, { height: mapHeight }]}>
+          <Text style={styles.hint} testID={locating ? 'destination-map-picker-locating' : undefined}>{locating ? 'Finding your location…' : 'Loading map…'}</Text>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.wrap} testID={testID ?? 'destination-map-picker'}>
-      <LoadScript googleMapsApiKey={WEB_API_KEY} loadingElement={
-        <View style={[styles.fallback, { height: mapHeight }]}><Text style={styles.hint}>Loading map…</Text></View>
-      }>
-        <GoogleMap
-          mapContainerStyle={mapContainerStyle(mapHeight)}
-          center={markerPos}
-          zoom={15}
-          options={MAP_OPTIONS}
-          onClick={handleMapClick}
-          onLoad={(map) => { mapRef.current = map; }}
-        >
-          <Marker
-            position={markerPos}
-            draggable
-            onDragEnd={handleDragEnd}
-            title="Planned destination"
-          />
-          {/* Live position: a blue dot with its accuracy ring, updated as the
-              position changes. Display only — nothing is uploaded. */}
-          {userLocation && (
-            <>
-              <Circle
-                center={{ lat: userLocation.latitude, lng: userLocation.longitude }}
-                radius={Math.max(8, userLocation.accuracy ?? 30)}
-                options={USER_ACCURACY_OPTIONS}
-              />
-              <Circle
-                center={{ lat: userLocation.latitude, lng: userLocation.longitude }}
-                radius={20}
-                options={USER_DOT_OPTIONS}
-              />
-            </>
-          )}
-          {isValidRadius(radiusMeters) && (
+      <View style={{ position: 'relative' }}>
+      <GoogleMap
+        mapContainerStyle={mapContainerStyle(mapHeight)}
+        center={markerPos}
+        zoom={15}
+        options={MAP_OPTIONS}
+        onClick={handleMapClick}
+        onLoad={(map) => { mapRef.current = map; }}
+      >
+        <Marker
+          position={markerPos}
+          draggable
+          onDragEnd={handleDragEnd}
+          title="Planned destination"
+        />
+        {/* Live position: a blue dot with its accuracy ring, updated as the
+            position changes. Display only — nothing is uploaded. */}
+        {userLocation && (
+          <>
             <Circle
-              center={markerPos}
-              radius={radiusMeters}
-              options={CIRCLE_OPTIONS}
+              center={{ lat: userLocation.latitude, lng: userLocation.longitude }}
+              radius={Math.max(8, userLocation.accuracy ?? 30)}
+              options={USER_ACCURACY_OPTIONS}
             />
-          )}
-        </GoogleMap>
-      </LoadScript>
+            <Circle
+              center={{ lat: userLocation.latitude, lng: userLocation.longitude }}
+              radius={20}
+              options={USER_DOT_OPTIONS}
+            />
+          </>
+        )}
+        {isValidRadius(radiusMeters) && (
+          <Circle
+            center={markerPos}
+            radius={radiusMeters}
+            options={CIRCLE_OPTIONS}
+          />
+        )}
+      </GoogleMap>
+      {onLocateMe && (
+        <LocateMeButton
+          hasFix={!!userLocation}
+          onPress={() => {
+            if (userLocation) {
+              const at = { lat: userLocation.latitude, lng: userLocation.longitude };
+              mapRef.current?.panTo(at);
+            }
+            onLocateMe();
+          }}
+        />
+      )}
+      </View>
       <Text style={styles.hint} testID="destination-map-picker-hint">
         {hasPin
           ? 'Drag the pin or click the map to adjust your planned arrival area.'
-          : 'Demo view — click the map or drag the pin to set your planned arrival area. No device location is used.'}
+          : 'Click the map or drag the pin to set your planned arrival area.'}
       </Text>
     </View>
   );
@@ -262,7 +305,7 @@ const styles = StyleSheet.create({
   },
   hint: {
     fontFamily: theme.fonts.body,
-    fontSize: 11,
+    fontSize: 12,
     color: c.muted,
     marginTop: 6,
     lineHeight: 15,

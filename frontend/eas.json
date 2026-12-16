@@ -1,0 +1,203 @@
+{
+  "cli": {
+    "version": ">= 15.0.0",
+    "appVersionSource": "remote",
+    "promptToConfigurePushNotifications": false
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_OUTBOUND_MODE": "simulate",
+        "EXPO_PUBLIC_OUTBOUND_PROFILE": "internal_qa",
+        "EXPO_PUBLIC_ALERT_SIMULATION_MODE": "true",
+        "EXPO_PUBLIC_SAFETY_SESSION_V1": "true",
+        "EXPO_PUBLIC_GO1B_GPS": "true",
+        "EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT": "true",
+        "EXPO_PUBLIC_TRUSTED_CIRCLE_V2": "true",
+        "EXPO_PUBLIC_GUARDIAN_SHARE": "true",
+        "EXPO_PUBLIC_PLACES_AUTOCOMPLETE_V1": "true",
+        "EXPO_PUBLIC_GO1C_LIVE_ROUTE": "true",
+        "EXPO_PUBLIC_UI_V22_P2": "true",
+        "EXPO_PUBLIC_UI_V22_P3": "true",
+        "EXPO_PUBLIC_UI_V22_P4": "true",
+        "EXPO_PUBLIC_UI_V22_P5_HOME": "true",
+        "EXPO_PUBLIC_UI_V22_P6": "true",
+        "EXPO_PUBLIC_UI_V22_P7": "true",
+        "EXPO_PUBLIC_UI_V22_P8": "true",
+        "EXPO_PUBLIC_UI_V22_P9": "true",
+        "EXPO_PUBLIC_UI_V22_P10": "true",
+        "EXPO_PUBLIC_UI_V22_ONE_SOS": "true",
+        "EXPO_PUBLIC_UI_V22_MYDATA": "true",
+        "EXPO_PUBLIC_UI_V22_SWEEP": "true",
+        "EXPO_PUBLIC_UI_V22_S6": "true",
+        "EXPO_PUBLIC_UI_V22_S7": "true",
+        "EXPO_PUBLIC_UI_V22_S10": "true",
+        "EXPO_PUBLIC_UI_V22_S12": "true",
+        "EXPO_PUBLIC_UI_V22_S2": "true",
+        "EXPO_PUBLIC_UI_V22_S3": "true",
+        "EXPO_PUBLIC_UI_V22_TYPE": "true",
+        "EXPO_PUBLIC_UI_INPUT_INSET": "true",
+        "EXPO_PUBLIC_UI_V22_HOME_SIMPLE": "true",
+        "EXPO_PUBLIC_COMING_SOON_V1": "true",
+        "EXPO_PUBLIC_ENABLE_ISSUE_REPORTER": "true",
+        "EXPO_PUBLIC_HEADOUT_DEMO": "false",
+        "EXPO_PUBLIC_HEADOUT_BG_TRACKING": "true",
+        "EXPO_PUBLIC_AUDIO_ARBITER_ENABLED": "true"
+      },
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleDebug"
+      }
+    },
+    "internal_qa": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_OUTBOUND_MODE": "simulate",
+        "EXPO_PUBLIC_OUTBOUND_PROFILE": "internal_qa",
+        "EXPO_PUBLIC_ALERT_SIMULATION_MODE": "true",
+        "EXPO_PUBLIC_SAFETY_SESSION_V1": "true",
+        "EXPO_PUBLIC_GO1B_GPS": "true",
+        "EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT": "true",
+        "EXPO_PUBLIC_TRUSTED_CIRCLE_V2": "true",
+        "EXPO_PUBLIC_GUARDIAN_SHARE": "true",
+        "EXPO_PUBLIC_PLACES_AUTOCOMPLETE_V1": "true",
+        "EXPO_PUBLIC_GO1C_LIVE_ROUTE": "true",
+        "EXPO_PUBLIC_UI_V22_P2": "true",
+        "EXPO_PUBLIC_UI_V22_P3": "true",
+        "EXPO_PUBLIC_UI_V22_P4": "true",
+        "EXPO_PUBLIC_UI_V22_P5_HOME": "true",
+        "EXPO_PUBLIC_UI_V22_P6": "true",
+        "EXPO_PUBLIC_UI_V22_P7": "true",
+        "EXPO_PUBLIC_UI_V22_P8": "true",
+        "EXPO_PUBLIC_UI_V22_P9": "true",
+        "EXPO_PUBLIC_UI_V22_P10": "true",
+        "EXPO_PUBLIC_UI_V22_ONE_SOS": "true",
+        "EXPO_PUBLIC_UI_V22_MYDATA": "true",
+        "EXPO_PUBLIC_UI_V22_SWEEP": "true",
+        "EXPO_PUBLIC_UI_V22_S6": "true",
+        "EXPO_PUBLIC_UI_V22_S7": "true",
+        "EXPO_PUBLIC_UI_V22_S10": "true",
+        "EXPO_PUBLIC_UI_V22_S12": "true",
+        "EXPO_PUBLIC_UI_V22_S2": "true",
+        "EXPO_PUBLIC_UI_V22_S3": "true",
+        "EXPO_PUBLIC_UI_V22_TYPE": "true",
+        "EXPO_PUBLIC_UI_INPUT_INSET": "true",
+        "EXPO_PUBLIC_UI_V22_HOME_SIMPLE": "true",
+        "EXPO_PUBLIC_COMING_SOON_V1": "true",
+        "EXPO_PUBLIC_ENABLE_ISSUE_REPORTER": "true",
+        "EXPO_PUBLIC_HEADOUT_DEMO": "false",
+        "EXPO_PUBLIC_HEADOUT_BG_TRACKING": "true",
+        "EXPO_PUBLIC_AUDIO_ARBITER_ENABLED": "true"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "closed_testing": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_SAFETY_SESSION_V1": "true",
+        "EXPO_PUBLIC_GO1B_GPS": "true",
+        "EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT": "true",
+        "EXPO_PUBLIC_TRUSTED_CIRCLE_V2": "true",
+        "EXPO_PUBLIC_GUARDIAN_SHARE": "true",
+        "EXPO_PUBLIC_PLACES_AUTOCOMPLETE_V1": "true",
+        "EXPO_PUBLIC_GO1C_LIVE_ROUTE": "true",
+        "EXPO_PUBLIC_UI_V22_P2": "true",
+        "EXPO_PUBLIC_UI_V22_P3": "true",
+        "EXPO_PUBLIC_UI_V22_P4": "true",
+        "EXPO_PUBLIC_UI_V22_P5_HOME": "true",
+        "EXPO_PUBLIC_UI_V22_P6": "true",
+        "EXPO_PUBLIC_UI_V22_P7": "true",
+        "EXPO_PUBLIC_UI_V22_P8": "true",
+        "EXPO_PUBLIC_UI_V22_P9": "true",
+        "EXPO_PUBLIC_UI_V22_P10": "true",
+        "EXPO_PUBLIC_UI_V22_ONE_SOS": "true",
+        "EXPO_PUBLIC_UI_V22_MYDATA": "true",
+        "EXPO_PUBLIC_UI_V22_SWEEP": "true",
+        "EXPO_PUBLIC_UI_V22_S6": "true",
+        "EXPO_PUBLIC_UI_V22_S7": "true",
+        "EXPO_PUBLIC_UI_V22_S10": "true",
+        "EXPO_PUBLIC_UI_V22_S12": "true",
+        "EXPO_PUBLIC_UI_V22_S2": "true",
+        "EXPO_PUBLIC_UI_V22_S3": "true",
+        "EXPO_PUBLIC_UI_V22_TYPE": "true",
+        "EXPO_PUBLIC_UI_INPUT_INSET": "true",
+        "EXPO_PUBLIC_UI_V22_HOME_SIMPLE": "true",
+        "EXPO_PUBLIC_COMING_SOON_V1": "true",
+        "EXPO_PUBLIC_ENABLE_ISSUE_REPORTER": "true",
+        "EXPO_PUBLIC_HEADOUT_DEMO": "false",
+        "EXPO_PUBLIC_HEADOUT_BG_TRACKING": "true",
+        "EXPO_PUBLIC_AUDIO_ARBITER_ENABLED": "true"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "production": {
+      "distribution": "store",
+      "env": {
+        "EXPO_PUBLIC_SAFETY_SESSION_V1": "true",
+        "EXPO_PUBLIC_GO1B_GPS": "true",
+        "EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT": "true",
+        "EXPO_PUBLIC_TRUSTED_CIRCLE_V2": "true",
+        "EXPO_PUBLIC_GUARDIAN_SHARE": "true",
+        "EXPO_PUBLIC_PLACES_AUTOCOMPLETE_V1": "true",
+        "EXPO_PUBLIC_GO1C_LIVE_ROUTE": "true",
+        "EXPO_PUBLIC_UI_V22_P2": "true",
+        "EXPO_PUBLIC_UI_V22_P3": "true",
+        "EXPO_PUBLIC_UI_V22_P4": "true",
+        "EXPO_PUBLIC_UI_V22_P5_HOME": "true",
+        "EXPO_PUBLIC_UI_V22_P6": "true",
+        "EXPO_PUBLIC_UI_V22_P7": "true",
+        "EXPO_PUBLIC_UI_V22_P8": "true",
+        "EXPO_PUBLIC_UI_V22_P9": "true",
+        "EXPO_PUBLIC_UI_V22_P10": "true",
+        "EXPO_PUBLIC_UI_V22_ONE_SOS": "true",
+        "EXPO_PUBLIC_UI_V22_MYDATA": "true",
+        "EXPO_PUBLIC_UI_V22_SWEEP": "true",
+        "EXPO_PUBLIC_UI_V22_S6": "true",
+        "EXPO_PUBLIC_UI_V22_S7": "true",
+        "EXPO_PUBLIC_UI_V22_S10": "true",
+        "EXPO_PUBLIC_UI_V22_S12": "true",
+        "EXPO_PUBLIC_UI_V22_S2": "true",
+        "EXPO_PUBLIC_UI_V22_S3": "true",
+        "EXPO_PUBLIC_UI_V22_TYPE": "true",
+        "EXPO_PUBLIC_UI_INPUT_INSET": "true",
+        "EXPO_PUBLIC_UI_V22_HOME_SIMPLE": "true",
+        "EXPO_PUBLIC_ENABLE_ISSUE_REPORTER": "false",
+        "EXPO_PUBLIC_HEADOUT_DEMO": "false",
+        "EXPO_PUBLIC_HEADOUT_BG_TRACKING": "true",
+        "EXPO_PUBLIC_OUTBOUND_MODE": "live",
+        "EXPO_PUBLIC_OUTBOUND_PROFILE": "push_only",
+        "EXPO_PUBLIC_ALERT_SIMULATION_MODE": "true",
+        "EXPO_PUBLIC_RELEASE_TARGET": "production",
+        "EXPO_PUBLIC_AUDIO_ARBITER_ENABLED": "true",
+        "EXPO_PUBLIC_COMING_SOON_V1": "true"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "production_apk": {
+      "extends": "production",
+      "distribution": "internal",
+      "environment": "production",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "https://api.askdhara.in"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal"
+      }
+    }
+  }
+}

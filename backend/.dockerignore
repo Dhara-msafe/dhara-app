@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+**/__pycache__
+*.pyc
+tests/
+test_*.py
+*.bak.*
+.pytest_cache
