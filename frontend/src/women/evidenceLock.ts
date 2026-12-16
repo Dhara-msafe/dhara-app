@@ -30,6 +30,12 @@ const PIN_HASH_BASE      = 'dhara_evidence_pin_hash_v2';
 const PIN_SALT_BASE      = 'dhara_evidence_pin_salt_v2';
 const PIN_ATTEMPTS_BASE  = 'dhara_evidence_pin_attempts_v2';
 const PIN_LOCKOUT_BASE   = 'dhara_evidence_pin_lockout_until_v2';
+// 16 Dec 2026: how the PIN was chosen, so the number pad shows the right
+// number of dots. len = 4 or 6 (missing for PINs set before this, 4-6 any);
+// mode = 'own' (a separate locker PIN) or 'shield' (same digits as the
+// Women's Shield PIN, still checked here on the phone so it works offline).
+const PIN_LEN_BASE       = 'dhara_evidence_pin_len_v2';
+const PIN_MODE_BASE      = 'dhara_evidence_pin_mode_v2';
 
 // Pre-account-scoping (pre-17 Nov) flat keys -- read only by the one-time
 // quarantine below, never by hasPin()/verifyPin()/etc.
@@ -131,13 +137,36 @@ export async function hasPin(): Promise<boolean> {
   try { return !!(await store_get(keys.hash)); } catch { return false; }
 }
 
-export async function setPin(pin: string): Promise<void> {
+export type PinMode = 'own' | 'shield';
+export type PinInfo = { len: number | null; mode: PinMode };
+
+async function _uidOrNull(): Promise<string | null> {
+  await whenAuthHydrated();
+  return getActiveUserIdSync() || null;
+}
+
+/** Length (4 or 6; null for an older 4-6 digit PIN) and kind of the PIN. */
+export async function getPinInfo(): Promise<PinInfo> {
+  const uid = await _uidOrNull();
+  if (!uid) return { len: null, mode: 'own' };
+  const rawLen = await store_get(`${PIN_LEN_BASE}_${uid}`).catch(() => null);
+  const rawMode = await store_get(`${PIN_MODE_BASE}_${uid}`).catch(() => null);
+  const len = rawLen ? parseInt(rawLen, 10) : NaN;
+  return { len: len >= 4 && len <= 6 ? len : null, mode: rawMode === 'shield' ? 'shield' : 'own' };
+}
+
+export async function setPin(pin: string, mode: PinMode = 'own'): Promise<void> {
   await _quarantineLegacyOnce();
   const keys = await _scopedKeysOrNull();
   if (!keys) return; // fail closed -- no signed-in account to scope the PIN to
+  const uid = await _uidOrNull();
   const salt = await randomSalt();
   await store_set(keys.salt, salt);
   await store_set(keys.hash, await hashPin(pin, salt));
+  if (uid) {
+    await store_set(`${PIN_LEN_BASE}_${uid}`, String(pin.length)).catch(() => {});
+    await store_set(`${PIN_MODE_BASE}_${uid}`, mode).catch(() => {});
+  }
   await store_delete(keys.attempts).catch(() => {});
   await store_delete(keys.lockout).catch(() => {});
 }
@@ -213,6 +242,11 @@ export async function clearPin(): Promise<void> {
   await store_delete(keys.salt);
   await store_delete(keys.attempts);
   await store_delete(keys.lockout);
+  const uid = await _uidOrNull();
+  if (uid) {
+    await store_delete(`${PIN_LEN_BASE}_${uid}`).catch(() => {});
+    await store_delete(`${PIN_MODE_BASE}_${uid}`).catch(() => {});
+  }
 }
 
 // ── Phase 0.5 B5: changing or clearing the PIN requires the current PIN ──────
