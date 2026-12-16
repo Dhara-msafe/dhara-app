@@ -533,3 +533,58 @@ def guardian_journey_safe_email(*, owner_name: str, contact_name: str) -> tuple[
         "location is no longer being shared.</td></tr>"
     )
     return subject, _shell(inner)
+
+
+# ── Family Journey (16 Dec 2026, Callistus) ──────────────────────────────────
+# Family wording: "Asha added you as family for her trips", one OK button.
+# Trip alerts name only what the user chose for this person; no location.
+
+
+def family_invite_email(*, owner_name: str, contact_name: str, ok_url: str,
+                        expire_days: int = 30) -> tuple[str, str]:
+    subject = f"{owner_name} added you as family for her trips on Dhara"
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
+        '<tr><td style="font-size:17px;line-height:24px;padding-top:12px;font-weight:700">'
+        f"{escape(owner_name)} added you as family for her trips.</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:10px">'
+        f"Tap OK and you will get a message when {escape(owner_name)} reaches her place, "
+        "misses a check-in, or asks for help. You do not need the Dhara app.</td></tr>"
+        '<tr><td align="center" style="padding:22px 0 6px">'
+        f'<a href="{escape(ok_url)}" style="background:#12203A;color:#FFFFFF;'
+        'text-decoration:none;font-size:17px;font-weight:700;border-radius:12px;'
+        'padding:14px 44px;display:inline-block">OK</a></td></tr>'
+        '<tr><td style="font-size:13px;line-height:20px;color:#8A93A6;padding-top:12px">'
+        f"The button works for {escape(str(expire_days))} days. If you do nothing, you will "
+        "not be contacted.</td></tr>"
+    )
+    return subject, _shell(inner)
+
+
+def family_alert_email(*, kind: str, owner_name: str, contact_name: str,
+                       place: str, when: str) -> tuple[str, str]:
+    """kind: arrived | missed_checkin | help_requested."""
+    if kind == "help_requested":
+        subject = f"{owner_name} asked for help"
+        head = f"🆘 {escape(owner_name)} asked for help"
+        body = (f"She asked at {escape(when)} on her trip to {escape(place)}. "
+                "Please call her now. If you cannot reach her and you are worried, call 112.")
+    elif kind == "missed_checkin":
+        subject = f"{owner_name} missed a check-in"
+        head = f"⏰ {escape(owner_name)} missed a check-in"
+        body = (f"She was due to check in by {escape(when)} on her trip to {escape(place)}. "
+                "This does not mean something is wrong. Please try to call her.")
+    else:
+        subject = f"{owner_name} reached {place}"
+        head = f"✅ {escape(owner_name)} reached {escape(place)}"
+        body = f"She arrived at {escape(when)}."
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
+        f'<tr><td style="font-size:18px;line-height:25px;padding-top:12px;font-weight:700">{head}</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px;padding-top:8px">{body}</td></tr>'
+        '<tr><td style="font-size:13px;line-height:20px;color:#8A93A6;padding-top:16px">'
+        f"You get this because {escape(owner_name)} added you as family for her trips on Dhara.</td></tr>"
+    )
+    return subject, _shell(inner)
