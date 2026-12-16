@@ -601,6 +601,25 @@ async def _notify_owner_accepted(link: dict, who: str) -> None:
         )
     except Exception as e:
         logger.warning("[trusted_circle] accepted push failed (non-fatal): %s", e)
+    # 16 Dec 2026: the same news by email to her own account address, once.
+    try:
+        from mailer import owner_accepted_email, send_email, email_configured
+        from services.outbound_guard import EMAIL
+        claim = await db.trusted_circle_links.update_one(
+            {"id": link["id"], "owner_accepted_emailed_at": None},
+            {"$set": {"owner_accepted_emailed_at": ge.utc_now_iso()}})
+        if not email_configured() or claim.modified_count == 0:
+            return
+        owner = await db.users.find_one({"id": owner_id}, {"email": 1, "name": 1})
+        address = ge.normalise_email((owner or {}).get("email"))
+        if not address:
+            return
+        subject, html = owner_accepted_email(
+            owner_name=(owner or {}).get("name") or "", who=name,
+            family=link.get("kind") == "family")
+        await send_email(to=address, subject=subject, html=html, channel=EMAIL)
+    except Exception as e:
+        logger.warning("[trusted_circle] accepted email failed (non-fatal): %s", type(e).__name__)
 
 
 @router.post("/trusted-circle/invitations/{link_id}/respond")
