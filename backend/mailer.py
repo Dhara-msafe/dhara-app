@@ -259,7 +259,9 @@ def _email_type(subject: str) -> str:
         ("not checked in", "Head Out: not checked in"),
         ("arrived safely", "Head Out: arrived safely"),
         ("added you as family", "Family Journey: invite"),
-        ("asked for help", "Family Journey: asked for help"),
+        ("asked for help", "Asked for help"),
+        ("accepted your", "Invite accepted"),
+        ("said ok to your", "Invite accepted"),
         ("missed a check-in", "Family Journey: missed check-in"),
         (" reached ", "Family Journey: arrived"),
     ):
@@ -544,6 +546,51 @@ def guardian_journey_safe_email(*, owner_name: str, contact_name: str) -> tuple[
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
         f"<b>{escape(owner_name)}</b> has marked herself safe. Her journey is over and her "
         "location is no longer being shared.</td></tr>"
+    )
+    return subject, _shell(inner, notice=True)
+
+
+def guardian_help_email(*, owner_name: str, contact_name: str, asked_at: str,
+                        last_area: str | None, view_url: str | None) -> tuple[str, str]:
+    """16 Dec 2026: Head Out Help button, by email too."""
+    subject = f"{owner_name} asked for help on Dhara"
+    where = (f"She was last in <b>{escape(last_area)}</b>." if last_area
+             else "No recent location is shared with you.")
+    link = (
+        f'<tr><td align="center" style="padding:18px 0 6px"><a href="{escape(view_url)}" '
+        'style="background:#B3261E;color:#FFFFFF;text-decoration:none;font-size:16px;'
+        'font-weight:700;border-radius:10px;padding:14px 28px;display:inline-block">'
+        'See where she is</a></td></tr>'
+    ) if view_url else ""
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
+        '<tr><td style="font-size:18px;line-height:25px;padding-top:12px;font-weight:700">'
+        f"🆘 {escape(owner_name)} asked for help</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:8px">'
+        f"She pressed Help at {escape(asked_at)} during her journey. {where}</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:8px">'
+        "Please call her now. If you cannot reach her and you are worried, call the police on 112.</td></tr>"
+        f"{link}"
+    )
+    return subject, _shell(inner, notice=True)
+
+
+def owner_accepted_email(*, owner_name: str, who: str, family: bool) -> tuple[str, str]:
+    """16 Dec 2026: tells the DHARA user that the person they invited said yes."""
+    first = (who or "").split()[0] if (who or "").strip() else "Your contact"
+    if family:
+        subject = f"{first} said OK to your Family Journey invite"
+        body = f"{escape(first)} will now get your trip updates on Dhara."
+    else:
+        subject = f"{first} accepted your Dhara invitation"
+        body = f"{escape(who or first)} is now in your trusted circle and will get your Head Out alerts."
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(owner_name or "there")},</td></tr>'
+        f'<tr><td style="font-size:17px;line-height:24px;padding-top:12px;font-weight:700">✅ {body}</td></tr>'
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:8px">'
+        "You can see everyone you have added in the Dhara app.</td></tr>"
     )
     return subject, _shell(inner, notice=True)
 
