@@ -630,3 +630,17 @@ def test_admin_register_needs_key(monkeypatch):
     page = c.get("/api/admin/whatsapp-number")
     assert page.status_code == 200 and "Register a WhatsApp number" in page.text
     assert page.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.asyncio
+async def test_token_info_never_returns_the_token(monkeypatch):
+    monkeypatch.setenv("WHATSAPP_ACCESS_TOKEN", "SECRET-TOKEN-123")
+
+    async def fake_graph(method, path, **kw):
+        assert path == "debug_token"
+        return 200, {"data": {"is_valid": True, "app_id": "1", "type": "SYSTEM_USER",
+                              "scopes": ["whatsapp_business_messaging"]}}
+    monkeypatch.setattr(wa, "_graph", fake_graph)
+    res = await wa.token_info()
+    assert res["ok"] and res["type"] == "SYSTEM_USER" and res["token_length"] == 16
+    assert "SECRET-TOKEN-123" not in str(res)
