@@ -75,7 +75,11 @@ export async function startServerJourney(token: string, j: Journey): Promise<{ t
 
 async function call(token: string, path: string, method: string, body?: unknown) {
   const r = await fetch(`${base}/${path}`, { method, headers: headers(token), body: body ? JSON.stringify(body) : undefined });
-  if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.detail || 'Could not reach DHARA');
+  if (!r.ok) {
+    const e: Error & { status?: number } = new Error((await r.json().catch(() => ({})))?.detail || 'Could not reach DHARA');
+    e.status = r.status;
+    throw e;
+  }
   return r.json().catch(() => ({}));
 }
 
@@ -88,3 +92,6 @@ export const serverArrived = (token: string, jt: string) => call(token, `${jt}/s
 export const serverHelp = (token: string, jt: string) => call(token, `${jt}/help`, 'POST');
 /** Stop: closes the journey; family are NOT messaged about a stop. */
 export const serverStop = (token: string, jt: string) => call(token, `${jt}/safe`, 'PATCH', { reason: 'stopped' });
+
+/** The trip is already closed on the server (ended, expired or gone). */
+export const alreadyClosed = (e: unknown) => [404, 409, 410].includes(Number((e as any)?.status));

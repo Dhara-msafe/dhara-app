@@ -76,7 +76,7 @@ export default function NewJourney() {
 
   return (
     <View style={fjStyles.root} testID="fj-new-screen">
-      <JourneyHeader title={j.status === 'active' ? 'Change the plan' : 'Plan a journey'} subtitle="Saved on this phone only" />
+      <JourneyHeader title={j.status === 'active' ? 'Change the plan' : 'Plan a journey'} subtitle="Your family hears only what you choose" />
       <KeyboardAwareScrollView
         contentContainerStyle={fjStyles.body}
         bottomOffset={24}
@@ -174,8 +174,9 @@ export default function NewJourney() {
         <View style={fjStyles.card}>
           <Text style={fjStyles.cardTitle}>Check-in reminder</Text>
           <Text style={fjStyles.cardSub}>
-            A gentle reminder for you, shown inside this screen while the journey is on. It is not a deadline
-            and nothing happens if you skip it.
+            How often you tap Check in during the trip. If you miss one, the people you chose for missed
+            check-ins are told. You get a reminder 5 minutes before. With No reminders, DHARA only checks that
+            you arrive by your arrival time.
           </Text>
           <View style={styles.chips}>
             {CHECKIN_OPTIONS.map(opt => {

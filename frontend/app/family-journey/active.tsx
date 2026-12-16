@@ -16,9 +16,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { JourneyHeader, JourneyHelpRow, PhaseBadge, ConfirmSheet, FamilyJourneyOff, fjStyles } from '@/src/familyJourney/ui';
-import { isLocalOnly, loadJourney, saveJourney, clearJourney, nextCheckinDueAt, useFamilyJourneyEnabled, type Journey } from '@/src/familyJourney/store';
+import { isLocalOnly, loadJourney, saveJourney, nextCheckinDueAt, withEvent, endedJourney, useFamilyJourneyEnabled, type Journey } from '@/src/familyJourney/store';
 import { modeNote, type PreviewMode } from '@/src/familyJourney/previewCopy';
-import { serverArrived, serverCheckIn, serverHelp, serverStop } from '@/src/familyJourney/server';
+import { alreadyClosed, serverArrived, serverCheckIn, serverHelp, serverStop } from '@/src/familyJourney/server';
 import { clearOngoing, ctxFromJourney, showOngoing } from '@/src/familyJourney/ongoing';
 // NF-UI-REV-07 (Group G, DHARA UI Revision v2.2.1): visible keyboard-focus
 // ring + missing a11y labels only.
@@ -70,14 +70,42 @@ export default function ActiveJourney() {
     return () => clearInterval(t);
   }, []);
 
-  const persist = async (patch: Partial<Journey>) => {
+  const persist = async (patch: Partial<Journey>, event?: Parameters<typeof withEvent>[1]) => {
     if (!journey) return;
-    const next = { ...journey, ...patch };
+    let next = { ...journey, ...patch };
+    if (event) next = withEvent(next, event);
     setJourney(next);
     await saveJourney(next);
   };
 
+  // A finished trip (here, or from the pinned notification) shows its summary.
+  const finished = !!journey && (journey.status === 'ended' || (journey.status === 'active' && !!journey.arrivedAt));
+  useEffect(() => {
+    if (finished) router.replace('/family-journey/finished');
+  }, [finished, router]);
+
+  // Note a missed check-in once, for the trip summary.
+  useEffect(() => {
+    if (!journey || journey.status !== 'active' || journey.arrivedAt || !journey.serverToken) return;
+    const due = journey.serverDeadline ? Date.parse(journey.serverDeadline) : NaN;
+    if (Number.isNaN(due) || now <= due) return;
+    if ((journey.events ?? []).some(e => e.kind === 'missed' && e.t === due)) return;
+    const next = withEvent(journey, 'missed', due);
+    setJourney(next);
+    saveJourney(next).catch(() => {});
+  }, [journey, now]);
+
+  const finishTrip = async (reason: 'arrived' | 'stopped') => {
+    if (!journey) return;
+    const next = endedJourney(journey, reason);
+    setJourney(next);
+    await saveJourney(next);
+    clearOngoing().catch(() => {});
+  };
+
   if (switchLoaded && !enabled) return <FamilyJourneyOff />;
+
+  if (finished) return <View style={fjStyles.root} testID="fj-active-screen" />;
 
   if (!journey || journey.status !== 'active') {
     return (
@@ -112,26 +140,26 @@ export default function ActiveJourney() {
   const checkIn = () => run('checkin', async () => {
     if (live) {
       const r: any = await serverCheckIn(token!, journey.serverToken!, journey);
-      await persist({ lastCheckinAt: Date.now(), serverDeadline: r?.expected_checkin_at ?? journey.serverDeadline });
+      await persist({ lastCheckinAt: Date.now(), serverDeadline: r?.expected_checkin_at ?? journey.serverDeadline }, 'checkin');
       const ctx = ctxFromJourney(user?.id, { ...journey, serverDeadline: r?.expected_checkin_at ?? journey.serverDeadline });
       if (ctx) showOngoing(ctx, '\u2713 Checked in').catch(() => {});
     } else {
-      await persist({ lastCheckinAt: Date.now() });
+      await persist({ lastCheckinAt: Date.now() }, 'checkin');
     }
     setNote('Checked in. Thank you.');
   });
 
   const arrived = () => run('arrived', async () => {
-    if (live) await serverArrived(token!, journey.serverToken!);
-    clearOngoing().catch(() => {});
-    await persist({ arrivedAt: Date.now() });
-    const told = contactsFor('arrival');
-    setNote(live && told.length ? `${names(told)} will be told you arrived.` : 'Marked as arrived.');
+    if (live) {
+      try { await serverArrived(token!, journey.serverToken!); }
+      catch (e) { if (!alreadyClosed(e)) throw e; }   // already closed: just finish here
+    }
+    await finishTrip('arrived');   // the Trip finished screen opens next
   });
 
   const help = () => run('help', async () => {
     if (live) await serverHelp(token!, journey.serverToken!);
-    await persist({ helpRequestedAt: Date.now() });
+    await persist({ helpRequestedAt: Date.now() }, 'help');
     const told = contactsFor('helpRequest');
     setNote(live && told.length ? `${names(told)} ${told.length > 1 ? 'are' : 'is'} being told now that you asked for help.` : 'Nobody has help requests switched on. For an emergency use Emergency help below.');
   });
@@ -245,16 +273,13 @@ export default function ActiveJourney() {
       <ConfirmSheet
         visible={askStop}
         title="Stop this journey?"
-        body="The journey ends and the plan is removed. Nobody is messaged about this."
+        body="The trip ends now. Nobody is messaged about this, and no more check-ins or alerts are sent."
         confirmLabel="Stop journey"
         badge="none"
         onConfirm={async () => {
           setAskStop(false);
           if (live) { try { await serverStop(token!, journey.serverToken!); } catch { /* the server closes it on its own later */ } }
-          clearOngoing().catch(() => {});
-          await clearJourney();
-          setJourney(null);
-          try { router.dismissTo('/family-journey'); } catch { router.replace('/family-journey'); }
+          await finishTrip('stopped');   // the Trip finished screen opens next
         }}
         onCancel={() => setAskStop(false)}
         testID="fj-stop-confirm"

@@ -136,13 +136,14 @@ async function readCtx(): Promise<OngoingCtx | null> {
 }
 
 /** Patch the journey saved on the phone (same key as store.ts). */
-async function patchJourney(uid: string, patch: Record<string, unknown> | null): Promise<void> {
+async function patchJourney(uid: string, patch: Record<string, unknown>, event?: string): Promise<void> {
   const key = `fj_journey_v1_${uid}`;
   try {
-    if (patch === null) { await AsyncStorage.removeItem(key); return; }
     const raw = await AsyncStorage.getItem(key);
     if (!raw) return;
-    await AsyncStorage.setItem(key, JSON.stringify({ ...JSON.parse(raw), ...patch }));
+    const j = JSON.parse(raw);
+    const events = event ? [...(j.events ?? []), { t: Date.now(), kind: event }].slice(-40) : j.events;
+    await AsyncStorage.setItem(key, JSON.stringify({ ...j, ...patch, events }));
   } catch { /* ignore */ }
 }
 
@@ -174,21 +175,23 @@ export async function handleOngoingResponse(resp: Notifications.NotificationResp
       const mins = Math.min(360, ctx.checkinMins || 60);
       const r = await server(`${ctx.serverToken}/extend`, 'PATCH', { additional_mins: mins, from_now: true });
       const next = { ...ctx, deadline: r?.expected_checkin_at ?? ctx.deadline };
-      await patchJourney(ctx.uid, { lastCheckinAt: Date.now(), serverDeadline: next.deadline });
+      await patchJourney(ctx.uid, { lastCheckinAt: Date.now(), serverDeadline: next.deadline }, 'checkin');
       await showOngoing(next, `✓ Checked in at ${clock(Date.now())}`);
     } else if (action === ACT_ARRIVED) {
       await server(`${ctx.serverToken}/safe`, 'PATCH', { reason: 'arrived' });
-      await patchJourney(ctx.uid, { arrivedAt: Date.now() });
+      const t = Date.now();
+      await patchJourney(ctx.uid, { arrivedAt: t, status: 'ended', endedAt: t, endReason: 'arrived' }, 'arrived');
       await AsyncStorage.removeItem(K_CTX);
       const told = ctx.arrivalNames.length ? `${joinNames(ctx.arrivalNames)} ${ctx.arrivalNames.length > 1 ? 'have' : 'has'} been told.` : 'Nobody needed to be told.';
-      await post('✅ Arrived', `${told} Trip finished.`, null, false);
+      await post('✅ Arrived', `${told} Tap to see your trip summary.`, null, false);
     } else if (action === ACT_STOP) {
       await post('Stop this journey?', 'Nobody is messaged. Tap Stop again to confirm.', CAT_STOP, true);
     } else if (action === ACT_KEEP) {
       await showOngoing(ctx);
     } else if (action === ACT_STOP_YES) {
       await server(`${ctx.serverToken}/safe`, 'PATCH', { reason: 'stopped' }).catch(() => {});
-      await patchJourney(ctx.uid, null);
+      const t = Date.now();
+      await patchJourney(ctx.uid, { status: 'ended', endedAt: t, endReason: 'stopped' }, 'stopped');
       await clearOngoing();
     }
   } catch {

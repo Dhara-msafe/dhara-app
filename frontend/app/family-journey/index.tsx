@@ -68,7 +68,8 @@ export default function FamilyJourneyHub() {
     }, [reloadFamily]),
   );
 
-  const active = journey && journey.status === 'active';
+  const finished = journey && (journey.status === 'ended' || (journey.status === 'active' && !!journey.arrivedAt));
+  const active = journey && journey.status === 'active' && !finished;
   const draft = journey && journey.status === 'draft';
   const circleFull = circleCount >= CIRCLE_MAX;
 
@@ -100,7 +101,17 @@ export default function FamilyJourneyHub() {
           </Text>
         ) : (
           <>
-            {active ? (
+            {finished ? (
+              <Pressable style={(s) => [styles.hero, focusRingStyle(s)]} onPress={() => router.navigate('/family-journey/finished')} testID="fj-open-finished" accessibilityRole="button" accessibilityLabel="See your trip summary">
+                <View style={[styles.heroIcon, { backgroundColor: 'rgba(52,199,123,0.22)' }]}><Ionicons name={journey!.endReason === 'stopped' ? 'stop' : 'checkmark'} size={24} color="#7FE0A8" /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.heroEyebrow}>{journey!.endReason === 'stopped' ? 'TRIP STOPPED' : 'TRIP FINISHED'}</Text>
+                  <Text style={styles.heroTitle} numberOfLines={1}>{journey!.destination || 'Your trip'}</Text>
+                  <Text style={styles.heroSub}>See your trip summary</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={22} color="#fff" />
+              </Pressable>
+            ) : active ? (
               <Pressable style={(s) => [styles.hero, focusRingStyle(s)]} onPress={() => router.navigate('/family-journey/active')} testID="fj-resume-active" accessibilityRole="button" accessibilityLabel={`Open journey: ${journey!.destination || 'Your journey'}, in progress`}>
                 <View style={[styles.heroIcon, { backgroundColor: 'rgba(52,199,123,0.22)' }]}><View style={styles.liveDot} /></View>
                 <View style={{ flex: 1 }}>

@@ -28,7 +28,7 @@ export const MODE_META: Record<PreviewMode, { title: string; short: string; note
     note: 'Fixed, neutral wording only. It never says whether you are safe or at risk.',
   },
   helpRequest: {
-    title: 'Student-initiated help request',
+    title: 'Help request',
     short: 'Help request',
     note: 'Only ever sent when you choose to send it. Never automatic.',
   },

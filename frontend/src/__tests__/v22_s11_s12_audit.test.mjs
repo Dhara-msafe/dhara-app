@@ -12,9 +12,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => readFileSync(join(root, ...p.split('/')), 'utf8');
 
 // ── Family journey (manifest id39, "Renamed 'Support a family member'") ────
-test('Family journey hub is already titled "Support a family member"', () => {
+// 16 Dec 2026 (Callistus approved the new home): titled "Family Journey".
+test('Family journey hub is titled "Family Journey"', () => {
   const hub = read('app/family-journey/index.tsx');
-  assert.match(hub, /<JourneyHeader title="Support a family member"/);
+  assert.match(hub, /<JourneyHeader title="Family Journey"/);
 });
 
 test('Family journey has no court-update / legal-case-tracking content', () => {
