@@ -717,6 +717,13 @@ async def admin_whatsapp_number(phone_number_id: str, request: Request,
     return await wa.phone_number_info(phone_number_id.strip())
 
 
+@router.get("/admin/dash/whatsapp/token")
+async def admin_whatsapp_token(request: Request, x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    from services import whatsapp as wa
+    return await wa.token_info()
+
+
 @router.post("/admin/dash/whatsapp/register")
 async def admin_whatsapp_register(body: _WaRegisterIn, request: Request,
                                   x_admin_key: Optional[str] = Header(None)):
@@ -753,11 +760,12 @@ Nothing you type here is stored.</p>
 <label for="k">Admin key</label><input id="k" type="password" autocomplete="off">
 <label for="id">Phone number ID</label><input id="id" inputmode="numeric" autocomplete="off">
 <label for="pin">6-digit PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
-<button class="alt" id="chk" type="button">Check status</button><button id="reg" type="button">Register</button>
+<button class="alt" id="tok" type="button">Check token</button><button class="alt" id="chk" type="button">Check status</button><button id="reg" type="button">Register</button>
 <pre id="out"></pre></main><script>
 const $=i=>document.getElementById(i);const out=$("out");
 async function call(url,opt){out.textContent="Working...";try{const r=await fetch(url,Object.assign({headers:{"X-Admin-Key":$("k").value,"Content-Type":"application/json"}},opt||{}));
 const j=await r.json().catch(()=>({}));out.textContent=JSON.stringify(j,null,2);}catch(e){out.textContent="Could not reach the server."}}
+$("tok").onclick=()=>call("/api/admin/dash/whatsapp/token");
 $("chk").onclick=()=>call("/api/admin/dash/whatsapp/number/"+encodeURIComponent($("id").value.trim()));
 $("reg").onclick=()=>{if(!/^\\d{6}$/.test($("pin").value)){out.textContent="The PIN must be exactly 6 digits.";return}
 call("/api/admin/dash/whatsapp/register",{method:"POST",body:JSON.stringify({phone_number_id:$("id").value.trim(),pin:$("pin").value})}).then(()=>{$("pin").value=""})};
