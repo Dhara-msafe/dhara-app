@@ -79,6 +79,11 @@ TEMPLATES: dict[str, int] = {
     "dhara_missed_checkin_v3": 4,  # contact, owner, expected time, last area (+ live button)
     "dhara_help_requested_v3": 4,  # contact, owner, time asked, last area (+ live button)
     "dhara_arrived_safe_v3": 4,    # contact, owner, destination, arrival time
+    # 16 Dec 2026 — Family Journey (family wording, no location, no live map).
+    "dhara_family_invite": 2,          # contact, owner (+ "Open and tap OK" button)
+    "dhara_family_missed_checkin": 4,  # contact, owner, place, due time
+    "dhara_family_help": 4,            # contact, owner, place, time asked
+    "dhara_family_arrived": 4,         # contact, owner, place, arrival time
 }
 
 # Templates that end with one URL button whose address takes a variable
@@ -91,6 +96,8 @@ URL_BUTTON_TEMPLATES: dict[str, int] = {
     # Button base: <PUBLIC_BASE_URL>/api/guardian/live/{{1}}
     "dhara_missed_checkin_v3": 1,
     "dhara_help_requested_v3": 1,
+    # Button base: <PUBLIC_BASE_URL>/api/family/ok/{{1}}
+    "dhara_family_invite": 1,
 }
 
 # Journey started with the live link: newest wording first. A template Meta

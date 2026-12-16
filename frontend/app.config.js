@@ -175,7 +175,12 @@ module.exports = ({ config, platform }) => {
     ? [{
         action: "VIEW",
         autoVerify: true,
-        data: [{ scheme: "https", host: appLinkHost, pathPrefix: "/guardian" }],
+        data: [
+          { scheme: "https", host: appLinkHost, pathPrefix: "/guardian" },
+          // 16 Dec 2026: Family Journey one-tap OK (WhatsApp/email button) opens
+          // the app when installed; app/+native-intent.tsx maps it to /family-ok.
+          { scheme: "https", host: appLinkHost, pathPrefix: "/api/family/ok" },
+        ],
         category: ["BROWSABLE", "DEFAULT"],
       }]
     : [];
