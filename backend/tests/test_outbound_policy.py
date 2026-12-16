@@ -44,8 +44,9 @@ EXPECTED = {
         og.WHATSAPP: "simulate", og.SIGNUP_CODE_EMAIL: "live",
     },
     "push_only": {
-        og.DIALLER: "simulate", og.SMS: "simulate", og.RESET_EMAIL: "simulate",
-        og.EMAIL: "simulate", og.EXTERNAL_SHARE: "simulate", og.OPS_ALERT: "simulate",
+        # 16 Dec 2026: invites, trip alerts and account codes by email too.
+        og.DIALLER: "simulate", og.SMS: "simulate", og.RESET_EMAIL: "live",
+        og.EMAIL: "live", og.EXTERNAL_SHARE: "simulate", og.OPS_ALERT: "simulate",
         og.PUSH: "live", og.REMINDER: "disabled", og.GUARDIAN: "disabled",
         # Dec 2026: WhatsApp safety alerts to trusted people without the app.
         og.WHATSAPP: "live",
@@ -154,7 +155,7 @@ def test_policy_snapshot_shape(monkeypatch):
 def test_push_only_live_sends_only_push_and_whatsapp(monkeypatch):
     _env(monkeypatch, mode="live", profile="push_only")
     # Dec 2026: + WhatsApp alerts, + the sign-up email code (to the person themselves)
-    assert {c for c in ALL if og.should_send(c)} == {og.PUSH, og.WHATSAPP, og.SIGNUP_CODE_EMAIL}
+    assert {c for c in ALL if og.should_send(c)} == {og.PUSH, og.WHATSAPP, og.SIGNUP_CODE_EMAIL, og.RESET_EMAIL, og.EMAIL}
 
 
 def test_push_only_without_live_master_sends_nothing(monkeypatch):
