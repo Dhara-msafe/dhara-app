@@ -210,6 +210,7 @@ async def create_alert_and_notify(
     *, type_: str, owner_id: str, owner_name: str, link: dict,
     payload: dict, journey_token: Optional[str] = None,
     idempotency_key: Optional[str] = None,
+    push_title: Optional[str] = None, push_message: Optional[str] = None,
 ) -> Optional[dict]:
     """Shared helper used by journey_router.py and trusted_circle_router.py.
     Only ever creates an alert for an ACCEPTED link that has ALSO granted the
@@ -261,9 +262,10 @@ async def create_alert_and_notify(
             await send_push(
                 recipients=[link["invitee_user_id"]],
                 data={
-                    "title": _TITLES.get(type_, "Safety alert"),
-                    # Deliberately generic on a locked screen — no destination/location text here.
-                    "message": f"{owner_name} has an update for you in DHARA.",
+                    "title": push_title or _TITLES.get(type_, "Safety alert"),
+                    # Deliberately generic on a locked screen — no location text here.
+                    # Family Journey (16 Dec 2026) names the place she chose, never where she is.
+                    "message": push_message or f"{owner_name} has an update for you in DHARA.",
                     "action_url": f"/alerts/{doc['id']}",
                 },
                 idempotency_key=idempotency_key or doc["id"],

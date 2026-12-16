@@ -58,7 +58,8 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.WRITE_CONTACTS"
       ]
     },
     "web": {
@@ -81,6 +82,12 @@
       "expo-secure-store",
       "expo-sharing",
       "expo-document-picker",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Pick a person from your contacts to add to your Trusted Circle. DHARA only reads the one contact you choose."
+        }
+      ],
       [
         "expo-location",
         {

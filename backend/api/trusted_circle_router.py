@@ -74,6 +74,9 @@ class InviteIn(BaseModel):
     email: str = Field(..., max_length=254)
     permissions: PermissionsIn = PermissionsIn()
     relationship: Optional[str] = Field(default=None, max_length=30)
+    # 16 Dec 2026: "family" = added from Family Journey. Same link, family
+    # wording everywhere (WhatsApp, email, push) and a one-tap OK page.
+    kind: Optional[str] = Field(default=None, pattern=r"^family$")
 
 
 class RespondIn(BaseModel):
@@ -117,6 +120,7 @@ def _public_link(link: dict) -> dict:
         "created_at": link["created_at"],
         "responded_at": link.get("responded_at"),
         "invite_token_expires_at": link.get("invite_token_expires_at"),
+        "kind": link.get("kind"),
     }
 
 
@@ -210,6 +214,76 @@ async def _send_invite_whatsapp(link: dict, invite_token: str) -> bool:
     except Exception as e:
         logger.warning("[trusted_circle] WhatsApp invitation failed: %s", type(e).__name__)
         return False
+
+
+# ── Family Journey invite (16 Dec 2026, Callistus) ───────────────────────────
+# Family is not a stranger: the message says "<owner> added you as family for
+# her trips" and asks for ONE tap on OK. The tap is still needed: WhatsApp only
+# allows messages to people who agreed, and a push needs their app linked.
+
+def family_ok_url(token: str) -> Optional[str]:
+    base = ge.public_base_url()
+    return f"{base}/api/family/ok/{token}" if base else None
+
+
+async def send_family_invite(link: dict, invite_token: str,
+                             invitee_user_id: Optional[str] = None) -> dict:
+    """Email + WhatsApp + app push, each best-effort. Never raises."""
+    out = {"email": False, "whatsapp": False, "push": False}
+    owner = link.get("owner_name") or "A DHARA user"
+    ok_url = family_ok_url(invite_token)
+    # Email
+    try:
+        address = link.get("contact_email")
+        if ok_url and ge.may_email(address):
+            from mailer import family_invite_email, send_email, email_configured
+            from services.outbound_guard import EMAIL
+            if email_configured():
+                subject, html = family_invite_email(
+                    owner_name=owner, contact_name=link.get("contact_name") or "",
+                    ok_url=ok_url, expire_days=INVITE_TOKEN_DAYS,
+                )
+                await send_email(to=address, subject=subject, html=html, channel=EMAIL)
+                out["email"] = True
+    except Exception as e:
+        logger.warning("[family] invite email failed: %s", type(e).__name__)
+    # WhatsApp — to everyone with a readable number, app or not (his ask).
+    try:
+        if ok_url and link.get("contact_phone_e164"):
+            from services.whatsapp import send_first, greeting_name
+            hi = greeting_name(link)
+            res = await send_first(
+                to_phone=link["contact_phone_e164"],
+                choices=[
+                    ("dhara_family_invite", [hi, owner], [invite_token]),
+                    # Until Meta approves the family wording: the trusted-contact
+                    # invite. Its button opens the old page, which accepts too.
+                    ("dhara_safety_invite_v3", [hi, owner], [invite_token]),
+                ],
+                link_id=link["id"], alert_type="invitation",
+            )
+            if res.get("status") == "sent":
+                out["whatsapp"] = True
+                await db.trusted_circle_links.update_one(
+                    {"id": link["id"]}, {"$set": {"whatsapp_invited_at": ge.utc_now_iso()}})
+    except Exception as e:
+        logger.warning("[family] invite WhatsApp failed: %s", type(e).__name__)
+    # App push — only to someone who already has a DHARA account.
+    if invitee_user_id:
+        try:
+            await send_push(
+                recipients=[invitee_user_id],
+                data={
+                    "title": f"{owner} added you as family 👨‍👩‍👧",
+                    "message": "Tap OK to get her trip updates: arrived, missed check-in, help.",
+                    "action_url": f"/family-ok/{invite_token}",
+                },
+                idempotency_key=f"fam_invite:{link['id']}:{ge.hash_token(invite_token)[:12]}",
+            )
+            out["push"] = True
+        except Exception as e:
+            logger.warning("[family] invite push failed (non-fatal): %s", e)
+    return out
 
 
 async def _link_by_invite_token(token: str) -> Optional[dict]:
@@ -343,6 +417,20 @@ async def email_invitation_respond(token: str = Form(...), action: str = Form(..
     )
 
 
+MAX_CIRCLE = 3
+ACTIVE_STATUSES = ("pending", "accepted")
+
+
+def circle_has_duplicate(active: list, norm_phone: str, email: str) -> bool:
+    """True when an active link already has this phone (normalised) or email."""
+    for l in active:
+        if norm_phone and _normalize_phone(l.get("contact_phone", "")) == norm_phone:
+            return True
+        if email and (l.get("contact_email") or "").lower() == email.lower():
+            return True
+    return False
+
+
 @router.post("/trusted-circle/invite")
 async def invite(body: InviteIn, user: dict = Depends(current_user)):
     # ── 1. Validate & normalise the mandatory email ───────────────────────────
@@ -350,8 +438,22 @@ async def invite(body: InviteIn, user: dict = Depends(current_user)):
     if not email:
         raise HTTPException(400, "A valid email address is required")
 
-    # ── 2. Find an existing DHARA account: try phone first, then email ────────
     norm = _normalize_phone(body.phone)
+
+    # ── 1b. One list for Trusted circle + Head Out (15 Dec 2026) ─────────────
+    # The server list is the only list now, so every phone sees the same
+    # people: max 3 active people, and no second active invite for the same
+    # number or email. Revoked / declined / left links don't count.
+    active = [l async for l in db.trusted_circle_links.find(
+        {"owner_id": user["id"], "status": {"$in": list(ACTIVE_STATUSES)}},
+        {"contact_phone": 1, "contact_email": 1},
+    )]
+    if circle_has_duplicate(active, norm, email):
+        raise HTTPException(409, "This person is already in your trusted circle")
+    if len(active) >= MAX_CIRCLE:
+        raise HTTPException(409, f"Your trusted circle is full ({MAX_CIRCLE} people). Remove someone first.")
+
+    # ── 2. Find an existing DHARA account: try phone first, then email ────────
     invitee = None
     if norm:
         async for u in db.users.find({}, {"id": 1, "phone": 1, "email": 1}):
@@ -397,9 +499,22 @@ async def invite(body: InviteIn, user: dict = Depends(current_user)):
         "view_token_hash":       ge.hash_token(view_token) if view_token else None,
         "email_invited_at":      now,
         "invite_token_expires_at": expires_at,
+        "kind":            body.kind or None,
     }
 
     await db.trusted_circle_links.insert_one(doc)
+
+    if body.kind == "family":
+        sent = await send_family_invite(doc, invite_token, invitee_user_id=doc["invitee_user_id"])
+        return {
+            "ok": True,
+            "id": link_id,
+            "matched_existing_user": invitee is not None,
+            "invited_by_email": sent["email"],
+            "email_pending": not sent["email"],
+            "invited_by_whatsapp": sent["whatsapp"],
+            "invited_by_push": sent["push"],
+        }
 
     # ── 4. Send the email invite (always when email is given) ─────────────────
     emailed = await _send_invite_email(doc, invite_token)
@@ -465,14 +580,23 @@ async def _notify_owner_accepted(link: dict, who: str) -> None:
     if not owner_id:
         return
     name = (who or "").strip() or "Your trusted contact"
+    if link.get("kind") == "family":
+        first = name.split()[0]
+        data = {
+            "title": f"{first} said OK ✅",
+            "message": f"{first} will now get your trip updates.",
+            "action_url": "/family-journey/contacts",
+        }
+    else:
+        data = {
+            "title": "Invitation accepted",
+            "message": f"{name} accepted your invitation. They will now get your Head Out alerts.",
+            "action_url": "/women/trusted-circle",
+        }
     try:
         await send_push(
             recipients=[owner_id],
-            data={
-                "title": "Invitation accepted",
-                "message": f"{name} accepted your invitation. They will now get your Head Out alerts.",
-                "action_url": "/women/trusted-circle",
-            },
+            data=data,
             idempotency_key=f"tc_accepted:{link['id']}",
         )
     except Exception as e:
@@ -498,6 +622,40 @@ async def respond(link_id: str, body: RespondIn, user: dict = Depends(current_us
     if new_status == "accepted":
         await _notify_owner_accepted(link, link.get("contact_name") or user.get("name") or "")
     return {"ok": True, "status": new_status}
+
+
+@router.post("/trusted-circle/invitations/{link_id}/resend")
+async def resend(link_id: str, user: dict = Depends(current_user)):
+    """Owner: "Send again" for someone who has not tapped OK yet. A fresh
+    link (the old one stops working) and the same family message."""
+    link = await db.trusted_circle_links.find_one({"id": link_id})
+    if not link:
+        raise HTTPException(404, "Invitation not found")
+    if link["owner_id"] != user["id"]:
+        raise HTTPException(403, "Not your trusted circle")
+    if link["status"] != "pending":
+        raise HTTPException(400, f"Already {link['status']}")
+    last = link.get("resent_at")
+    if last:
+        try:
+            if datetime.now(timezone.utc) - datetime.fromisoformat(last) < timedelta(minutes=2):
+                raise HTTPException(429, "Sent a moment ago. Please wait a couple of minutes.")
+        except ValueError:
+            pass
+    invite_token, token_hash = ge.new_token()
+    now = datetime.now(timezone.utc)
+    await db.trusted_circle_links.update_one({"id": link_id}, {"$set": {
+        "invite_token_hash": token_hash, "resent_at": now.isoformat(),
+        "invite_token_expires_at": (now + timedelta(days=INVITE_TOKEN_DAYS)).isoformat(),
+    }})
+    link["invite_token_hash"] = token_hash
+    if link.get("kind") == "family":
+        sent = await send_family_invite(link, invite_token, invitee_user_id=link.get("invitee_user_id"))
+    else:
+        sent = {"email": await _send_invite_email(link, invite_token), "whatsapp": False, "push": False}
+        if not link.get("invitee_user_id") and link.get("contact_phone_e164"):
+            sent["whatsapp"] = await _send_invite_whatsapp(link, invite_token)
+    return {"ok": True, **{f"by_{k}": v for k, v in sent.items()}}
 
 
 @router.post("/trusted-circle/invitations/{link_id}/revoke")

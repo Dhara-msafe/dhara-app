@@ -269,16 +269,55 @@ function matches(label: string, query: string): boolean {
   return !q || label.toLowerCase().includes(q);
 }
 
+/** Head Out's Step 1 (route /women/head-out/destination). The screen body
+ * is DestinationChooser below, which Family Journey reuses for its own place
+ * search (15 Dec 2026, Callistus: same map pick + search as Head Out). */
 export default function ChooseDestination() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const draft = useHeadOutWizard(s => s.destination);
+  const setDraft = useHeadOutWizard(s => s.setDestination);
+  const onProceed = useCallback(async (final: DestinationValue) => {
+    setDraft(final);
+    router.push('/women/head-out/radius');
+  }, [setDraft, router]);
+  return (
+    <DestinationChooser
+      initial={draft}
+      onProceed={onProceed}
+      title={UI_V22_P9 ? 'Head out safely' : 'Head Out'}
+      subtitle="Step 1 of 3 — Where are you going?"
+      step={{ step: 1, total: 3 }}
+      nextA11yLabel="Next — set arrival radius"
+    />
+  );
+}
+
+export type DestinationChooserProps = {
+  /** Place to start from (label, pin, saved place). */
+  initial: DestinationValue;
+  /** Called with the final choice once she taps Next / confirms the pin.
+   * The chooser already recorded it under Recent destinations. */
+  onProceed: (final: DestinationValue) => void | Promise<void>;
+  title: string;
+  subtitle: string;
+  /** Gold step bar; leave out to hide it. */
+  step?: { step: number; total: number };
+  /** Location / "all the time" / notifications check card (Head Out needs it
+   * for live tracking). Default true. */
+  showReadinessCard?: boolean;
+  nextLabel?: string;
+  nextA11yLabel?: string;
+};
+
+export function DestinationChooser({
+  initial, onProceed, title, subtitle, step, showReadinessCard = true,
+  nextLabel = 'Next', nextA11yLabel = 'Next',
+}: DestinationChooserProps) {
+  const insets = useSafeAreaInsets();
   const { token: authToken } = useAuth();
   const base = API_BASE;
 
-  const draft = useHeadOutWizard(s => s.destination);
-  const setDraft = useHeadOutWizard(s => s.setDestination);
-
-  const [value, setValue] = useState<DestinationValue>(draft);
+  const [value, setValue] = useState<DestinationValue>(initial);
   // A36: the map sits inside this scrolling page. While her finger is on
   // the map the page must not scroll, or the drag moves the page instead
   // of the pin (tester bug T1).
@@ -604,10 +643,9 @@ export default function ChooseDestination() {
 
   const proceed = useCallback(async (final: DestinationValue) => {
     setPendingConfirm(null);
-    setDraft(final);
     await recordRecentDestination(final);
-    router.push('/women/head-out/radius');
-  }, [setDraft, router]);
+    await onProceed(final);
+  }, [onProceed]);
 
   const handleNext = useCallback(async () => {
     const final: DestinationValue = { ...value, label: value.label.trim() };
@@ -660,13 +698,13 @@ export default function ChooseDestination() {
 
   return (
     <View style={styles.root}>
-      <ScreenHeader title={UI_V22_P9 ? 'Head out safely' : 'Head Out'} subtitle="Step 1 of 3 — Where are you going?" />
+      <ScreenHeader title={title} subtitle={subtitle} />
       {/* Redesign v3, stage 6: gold step bar, as in the prototype. */}
-      <StepStrip step={1} total={3} />
+      {step && <StepStrip step={step.step} total={step.total} />}
       <ScrollView scrollEnabled={!mapActive} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]} keyboardShouldPersistTaps="handled">
 
         {/* 12 Dec 2026: location / "all the time" / notifications check, with fixes. */}
-        <LocationReadinessCard />
+        {showReadinessCard && <LocationReadinessCard />}
 
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>Where are you going?</Text>
         <View style={styles.searchRow}>
@@ -991,11 +1029,11 @@ export default function ChooseDestination() {
             disabled={!canContinue || geocoding}
             onPress={handleNext}
             accessibilityRole="button"
-            accessibilityLabel="Next — set arrival radius"
+            accessibilityLabel={nextA11yLabel}
           >
             {geocoding
               ? <ActivityIndicator size="small" color="#FFFFFF" />
-              : <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.nextBtnTxt, (!canContinue || geocoding) && styles.nextBtnTxtDisabled]}>Next</Text>}
+              : <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.nextBtnTxt, (!canContinue || geocoding) && styles.nextBtnTxtDisabled]}>{nextLabel}</Text>}
           </Pressable>
         )}
       </View>
