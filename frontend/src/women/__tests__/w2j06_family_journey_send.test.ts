@@ -190,14 +190,15 @@ test('W2-J06: send.ts routes every SMS dispatch through composeSms/openExternal 
   assert.match(src, /Every dispatch goes through the Outbound Guard/);
 });
 
-test('W2-J06: FJ_SEND_ENABLED (the register\'s "send flag off") gates Phase 2 send UI in every family-journey screen', () => {
-  const flagsSrc = read('src/familyJourney/flags.ts');
-  assert.match(flagsSrc, /export const FJ_SEND_ENABLED = process\.env\.EXPO_PUBLIC_FAMILY_JOURNEY_SEND_V1 === 'true';/);
-  assert.match(flagsSrc, /When false the feature behaves exactly as Phase 1[\s\S]*?did: everything is a local preview and nothing can leave the phone/);
-
+test('16 Dec 2026 (Callistus): Family Journey screens never use the SMS send path; alerts go through DHARA (app, WhatsApp, email)', () => {
+  // The old Phase 2 SMS module and its flag still exist (send.ts, flags.ts),
+  // but no Family Journey screen may reach them any more.
   for (const screen of ['app/family-journey/index.tsx', 'app/family-journey/active.tsx', 'app/family-journey/preview.tsx', 'app/family-journey/contacts.tsx']) {
     const src = read(screen);
-    assert.match(src, /import \{ FJ_SEND_ENABLED \} from '@\/src\/familyJourney\/flags';/, `${screen}: expected to import and gate on FJ_SEND_ENABLED`);
-    assert.match(src, /FJ_SEND_ENABLED/);
+    assert.doesNotMatch(src, /FJ_SEND_ENABLED|SendSheet|sendToContact|composeSms/, `${screen}: must not use the SMS path`);
   }
+  const active = read('app/family-journey/active.tsx');
+  assert.match(active, /serverArrived|serverHelp|serverCheckIn/);
+  const preview = read('app/family-journey/preview.tsx');
+  assert.match(preview, /startServerJourney/);
 });
