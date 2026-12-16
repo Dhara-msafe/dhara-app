@@ -38,9 +38,17 @@ test('storage notice uses the corrected opening wording', () => {
   assert.doesNotMatch(screen, /Saved to this phone\./);
 });
 
-test('no Pause / "make the screen dark, keep recording" control exists', () => {
+test('no "make the screen dark, keep recording" control exists', () => {
   assert.doesNotMatch(screen, /make the screen dark/i);
-  assert.doesNotMatch(screen, /\bPause\b/);
+});
+
+// 17 Dec 2026: the owner asked for a real Pause (recorder style A). It must
+// pause the actual recorder, not just hide the screen, and is not offered in
+// segmented mode.
+test('Pause / Resume drive the real recorder', () => {
+  assert.match(screen, /recorder\.pause\(\)/);
+  assert.match(screen, /testID="evidence-pause"/);
+  assert.match(screen, /recOn && !segmentedEnabled\.current && \(/);
 });
 
 test('the locker PIN stays local: hasPin/setPin/verifyPin from evidenceLock only', () => {

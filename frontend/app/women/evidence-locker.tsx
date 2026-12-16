@@ -25,6 +25,10 @@ import {
   pendingTempFileExists,
 } from '@/src/women/evidenceStore';
 import { LockerPin } from '@/src/women/LockerPinGate';
+import { LevelBars, Waveform, meterToLevel, bucketLevels } from '@/src/women/LevelBars';
+import { loadWaves, saveWave, removeWave, formatLen, type WaveInfo } from '@/src/women/evidenceWaves';
+import { glassSurface } from '@/src/ui/glass';
+import { LinearGradient } from 'expo-linear-gradient';
 import { shouldRelockOnReturn } from '@/src/women/evidenceRelock';
 import { getManifestEntry, markManifestDeleted, clearBackupInfo, type ManifestEntry, type GpsPoint } from '@/src/women/evidenceManifest';
 import { anchorItem, backupItem, deleteBackupCloud } from '@/src/women/evidenceBackup';
@@ -107,6 +111,16 @@ export default function EvidenceLocker() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [toast, setToast] = useState('');
+  // 17 Dec 2026 recorder style A: live bars, Pause, big timer, sound pictures.
+  const [paused, setPaused] = useState(false);
+  const [levels, setLevels] = useState<number[]>([]);
+  const levelHistory = useRef<number[]>([]);
+  const pausedAtRef = useRef(0);
+  const pausedTotalRef = useRef(0);
+  const [, setTick] = useState(0);
+  const [waves, setWaves] = useState<Record<string, WaveInfo>>({});
+  const [savedNote, setSavedNote] = useState('');
+  const [playStart, setPlayStart] = useState(0);
   const [photoUris, setPhotoUris] = useState<Record<string, string>>({});
   const [previewLoading, setPreviewLoading] = useState<string | null>(null);
   const [videoPreview, setVideoPreview] = useState<{ id: string; uri: string; wasDecrypted: boolean } | null>(null);
@@ -180,6 +194,16 @@ export default function EvidenceLocker() {
   const segCountRef = useRef(0);
   const segStartTimeRef = useRef(0);
   const sessionStartTimeRef = useRef(0); // Fix (S1-4): session-level start time, for the on-screen timer
+  // Recorded time so far, leaving out any paused time (17 Dec 2026).
+  const activeElapsedMs = () => {
+    if (!sessionStartTimeRef.current) return 0;
+    const pausedNow = pausedAtRef.current ? Date.now() - pausedAtRef.current : 0;
+    return Math.max(0, Date.now() - sessionStartTimeRef.current - pausedTotalRef.current - pausedNow);
+  };
+  const resetMeter = () => {
+    levelHistory.current = []; setLevels([]);
+    pausedAtRef.current = 0; pausedTotalRef.current = 0; setPaused(false);
+  };
   const segDurationsRef = useRef<number[]>([]); // Fix (S1-3): measured per-segment durations, summed for the total
   const commitPromiseRef = useRef<Promise<void>>(Promise.resolve()); // FIX (a): tracks the in-flight segment-commit so save() can await it before stopping
   const lastCommittedUriRef = useRef<string | null>(null); // FIX (RC4): URI of segment most recently committed by commitCurrentSegment — save() skips it to avoid double-save
@@ -237,6 +261,7 @@ export default function EvidenceLocker() {
   // wired to navigation or AppState any more — see exitPreserving below.
   const cancel = useCallback(() => {
     epoch.current++;
+    pausedAtRef.current = 0; setPaused(false);
     stopPlayer();
     // Always clear the segment timer first so no new commit can start.
     if (segTimerRef.current) { clearTimeout(segTimerRef.current); segTimerRef.current = null; }
@@ -515,6 +540,7 @@ export default function EvidenceLocker() {
       }
       claimForLocker(); // claim provider ownership before recording starts
       recorder.record(); active.current = true;
+      resetMeter();
       lastCommittedUriRef.current = null;          // FIX (RC4): fresh session
       commitPromiseRef.current = Promise.resolve(); // FIX (a): no in-flight commit yet
       sessionStartTimeRef.current = Date.now(); // Fix (S1-4): session-level start, used by the timer display
@@ -537,6 +563,26 @@ export default function EvidenceLocker() {
     }
     finally { working.current = false; setBusy(false); }
   }, [recorder, stopPlayer, scope, commitCurrentSegment, claimForLocker, releaseLockerClaim, stopTriggerRecording]);
+  // Live sound bars: turn each mic reading into a 0..1 level.
+  useEffect(() => {
+    if (!state.isRecording || !active.current) return;
+    const lv = meterToLevel((state as any).metering);
+    levelHistory.current.push(lv);
+    if (levelHistory.current.length > 20000) levelHistory.current = bucketLevels(levelHistory.current, 10000);
+    setLevels(prev => (prev.length >= 40 ? [...prev.slice(-39), lv] : [...prev, lv]));
+  }, [state]);
+  useEffect(() => { void loadWaves(scope).then(setWaves); }, [scope]);
+  useEffect(() => {
+    if (!savedNote) return;
+    const t = setTimeout(() => setSavedNote(''), 6000);
+    return () => clearTimeout(t);
+  }, [savedNote]);
+  useEffect(() => {
+    if (!playing) return;
+    setPlayStart(Date.now());
+    const t = setInterval(() => setTick(n => n + 1), 200);
+    return () => clearInterval(t);
+  }, [playing]);
   const started = useRef(false);
   const [autoPhoto, setAutoPhoto] = useState(false);
   const navigation = useNavigation();
@@ -559,6 +605,27 @@ export default function EvidenceLocker() {
   // A "record now" request that was never used (PIN gate left without
   // unlocking) must not start the mic on a later, unrelated visit.
   useEffect(() => () => { consumeEvidenceAutoRecord(); }, []);
+  const rememberWave = async (id: string, l: number[], d: number) => {
+    const info = { l, d };
+    setWaves(prev => ({ ...prev, [id]: info }));
+    setSavedNote(`Voice note saved and locked (${formatLen(d)})`);
+    await saveWave(scope, id, info);
+  };
+  // Pause / Resume (17 Dec 2026). Not offered in segmented mode, where the
+  // recorder restarts itself every few seconds.
+  const pauseRec = () => {
+    if (!active.current || paused || segmentedEnabled.current) return;
+    try { recorder.pause(); } catch { return; }
+    pausedAtRef.current = Date.now(); setPaused(true);
+    setStatus('Paused. Nothing is lost. Tap Resume to carry on.');
+  };
+  const resumeRec = () => {
+    if (!active.current || !paused) return;
+    try { recorder.record(); } catch { setStatus('Could not resume. Tap Stop & save to keep what you have.'); return; }
+    if (pausedAtRef.current) pausedTotalRef.current += Date.now() - pausedAtRef.current;
+    pausedAtRef.current = 0; setPaused(false);
+    setStatus('Recording on this device. Tap Stop & save before leaving this screen.');
+  };
   const save = async () => {
     // FIX (c): never silently no-op — show feedback when already saving
     if (working.current) { setStatus('Saving… please wait.'); return; }
@@ -611,6 +678,9 @@ export default function EvidenceLocker() {
     // in-flight commit before calling recorder.stop() — this guarantees the
     // two never run recorder.stop() concurrently and recorder.uri is never
     // read/deleted twice (RC4).
+    const lenMs = activeElapsedMs();
+    const wave = bucketLevels(levelHistory.current, 48);
+    pausedAtRef.current = 0; setPaused(false);
     active.current = false;
     if (segTimerRef.current) { clearTimeout(segTimerRef.current); segTimerRef.current = null; }
     working.current = true; setBusy(true);
@@ -642,6 +712,7 @@ export default function EvidenceLocker() {
         const totalDuration = segDurationsRef.current.reduce((sum, d) => sum + d, 0);
         const parent = await createSegmentedParent(scope, session.sessionId, segCountRef.current, totalDuration);
         await finalizeSession(scope, session.sessionId, parent.id);
+        await rememberWave(parent.id, wave, lenMs);
         // Refresh the list
         const visible = await loadVisibleRecordings(scope);
         owned.current = visible; setItems(visible);
@@ -655,6 +726,7 @@ export default function EvidenceLocker() {
         const item = await saveRecording(scope, tempUri);
         await persistThenDiscard(item, tempUri); // A2: delete only after read-back
         owned.current = [item, ...owned.current]; setItems(owned.current);
+        await rememberWave(item.id, wave, lenMs);
         setStatus('Saved on this device. Nothing was uploaded or sent.');
       }
     } catch (error: any) {
@@ -734,6 +806,7 @@ export default function EvidenceLocker() {
       }
       // This item's own metadata only — never another item's.
       await markManifestDeleted(scope, item.id).catch(() => {});
+      await removeWave(scope, item.id);
       // N-09: also delete the cloud copy, not just the local file — a
       // network failure here must NOT block the local delete the user
       // asked for (they may be offline), so it never throws; it reports
@@ -1030,6 +1103,7 @@ export default function EvidenceLocker() {
   }
 
   if (!unlocked) return <LockerPin mode="gate" onUnlock={() => setUnlocked(true)} />;
+  const recOn = state.isRecording || paused;
 
   return (
     <View style={styles.root} testID="evidence-locker-screen">
@@ -1055,34 +1129,76 @@ export default function EvidenceLocker() {
           <Ionicons name="shield-checkmark-outline" size={20} color={c.darkGold} />
           <Text testID="evidence-storage-notice" style={styles.safeTxt}>Saved on this phone. Sharing is your choice. Nobody else gets it unless you choose to share it, anchor it, or back it up. Recording in the background is not promised — keep the screen on while recording. Clearing app data or uninstalling can erase it.</Text>
         </View>
-        <View style={styles.readyRow}>
-          <View style={styles.readyDot} />
-          <Text testID="evidence-recording-timer" style={styles.timer}>
-            {state.isRecording
-              ? segmentedEnabled.current
-                ? `Recording · ${Math.floor(computeSessionElapsedMs(Date.now(), sessionStartTimeRef.current) / 1000)}s · ${segmentCount} segment(s) saved`
-                : `Recording · ${Math.floor(state.durationMillis / 1000)}s`
-              : 'Ready to record'}
-          </Text>
+        {/* 17 Dec 2026 (Callistus picked style A): frosted glass recording
+            card with live sound bars, a big timer, Pause and Discard. */}
+        <View style={styles.recWrap}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(247,185,168,0.55)', 'rgba(242,212,138,0.40)', 'rgba(255,249,240,0)']}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={styles.recGlow}
+          />
+          <View testID="evidence-rec-card" style={[styles.recCard, glassSurface(0.55, 18)]}>
+            <View style={styles.readyRow}>
+              <View style={[styles.readyDot, !recOn && { backgroundColor: '#9AA6B2' }, paused && { backgroundColor: '#E0A020' }]} />
+              <Text testID="evidence-recording-timer" style={[styles.timer, !recOn && { color: c.navy }]}>
+                {paused
+                  ? 'Paused'
+                  : state.isRecording
+                    ? segmentedEnabled.current
+                      ? `Recording · ${segmentCount} segment(s) saved`
+                      : 'Recording'
+                    : 'Ready to record'}
+              </Text>
+            </View>
+            <LevelBars testID="evidence-level-bars" levels={levels} idle={!recOn} dim={paused} color={recOn ? '#C62828' : c.navy} />
+            <Text testID="evidence-big-timer" style={[styles.bigTimer, !recOn && { color: '#9AA6B2' }]}>
+              {formatLen(recOn ? (segmentedEnabled.current ? computeSessionElapsedMs(Date.now(), sessionStartTimeRef.current) : activeElapsedMs()) : 0).padStart(5, '0')}
+            </Text>
+            <Text style={styles.recHint}>
+              {paused ? 'Nothing is lost while paused' : recOn ? 'Keep the screen on while recording' : 'Saved locked on this phone'}
+            </Text>
+            <View style={styles.recBtnRow}>
+              {recOn && !segmentedEnabled.current && (
+                <Pressable
+                  testID="evidence-pause"
+                  disabled={busy}
+                  style={(st) => [styles.recSmallBtn, paused ? styles.recResume : glassSurface(0.75, 8), focusRingStyle(st)]}
+                  onPress={paused ? resumeRec : pauseRec}
+                  accessibilityRole="button"
+                  accessibilityLabel={paused ? 'Resume recording' : 'Pause recording'}
+                >
+                  <Ionicons name={paused ? 'radio-button-on' : 'pause'} size={18} color={paused ? '#fff' : c.navy} />
+                  <Text style={[styles.label, paused && { color: '#fff' }]}>{paused ? 'Resume' : 'Pause'}</Text>
+                </Pressable>
+              )}
+              <Pressable testID="evidence-record-toggle" disabled={busy} style={(st) => [styles.button, styles.recordBtn, { flex: 1 }, recOn && styles.recordBtnOn, focusRingStyle(st)]} onPress={recOn ? save : start} accessibilityRole="button" accessibilityLabel={recOn ? 'Stop and save recording' : 'Start voice recording'} accessibilityState={{ disabled: busy, busy }}>
+                {busy
+                  ? recOn
+                    ? <Text style={styles.buttonText}>Saving…</Text>
+                    : <ActivityIndicator color={c.onBrandPrimary} />
+                  : <>
+                      <Ionicons name={recOn ? 'stop' : 'mic-outline'} size={20} color="#fff" />
+                      <Text style={styles.buttonText}>{recOn ? 'Stop & save' : 'Start voice recording'}</Text>
+                    </>}
+              </Pressable>
+            </View>
+            {recOn && <Pressable testID="evidence-discard" style={(st) => [styles.discardLink, focusRingStyle(st)]} accessibilityRole="button" accessibilityLabel="Discard recording" onPress={() => crossAlert(
+              'Discard this recording?',
+              'This permanently deletes the audio captured since you tapped record. It cannot be undone.',
+              [
+                { text: 'Keep recording', style: 'cancel' },
+                { text: 'Discard recording', style: 'destructive', onPress: () => { cancel(); setStatus(segmentedEnabled.current ? `Discarded. ${segCountRef.current} committed segment(s) can still be recovered.` : 'Unfinished recording discarded.'); } },
+              ],
+            )}><Text style={[styles.label, { color: c.emergencyRed }]}>Discard</Text></Pressable>}
+          </View>
         </View>
-        <Pressable testID="evidence-record-toggle" disabled={busy} style={(s) => [styles.button, styles.recordBtn, state.isRecording && styles.recordBtnOn, focusRingStyle(s)]} onPress={state.isRecording ? save : start} accessibilityRole="button" accessibilityLabel={state.isRecording ? 'Stop and save recording' : 'Start voice recording'} accessibilityState={{ disabled: busy, busy }}>
-          {busy
-            ? state.isRecording
-              ? <Text style={styles.buttonText}>Saving…</Text>
-              : <ActivityIndicator color={c.onBrandPrimary} />
-            : <>
-                <Ionicons name={state.isRecording ? 'stop' : 'mic-outline'} size={20} color="#fff" />
-                <Text style={styles.buttonText}>{state.isRecording ? 'Stop & save' : 'Start voice recording'}</Text>
-              </>}
-        </Pressable>
-        {state.isRecording && <Pressable testID="evidence-discard" style={(s) => [styles.secondary, focusRingStyle(s)]} accessibilityRole="button" accessibilityLabel="Discard recording" onPress={() => crossAlert(
-          'Discard this recording?',
-          'This permanently deletes the audio captured since you tapped record. It cannot be undone.',
-          [
-            { text: 'Keep recording', style: 'cancel' },
-            { text: 'Discard recording', style: 'destructive', onPress: () => { cancel(); setStatus(segmentedEnabled.current ? `Discarded. ${segCountRef.current} committed segment(s) can still be recovered.` : 'Unfinished recording discarded.'); } },
-          ],
-        )}><Text style={styles.label}>Discard recording</Text></Pressable>}
+        {!!savedNote && (
+          <View testID="evidence-saved-note" style={styles.savedNote} accessibilityLiveRegion="polite">
+            <Ionicons name="checkmark-circle" size={18} color="#fff" />
+            <Text style={styles.savedNoteTxt}>{savedNote}</Text>
+          </View>
+        )}
         {/* P0-B: Recovery banner for interrupted sessions */}
         {recoverable.length > 0 && recoverable.map(ses => (
           <View key={ses.sessionId} style={[styles.secondary, { borderColor: c.gold }]} testID={`recovery-${ses.sessionId}`}>
@@ -1099,11 +1215,11 @@ export default function EvidenceLocker() {
           </View>
         ))}
         <View style={styles.captureRow}>
-          <Pressable testID="evidence-take-photo" disabled={busy || state.isRecording} style={(s) => [styles.secondary, styles.captureBtn, focusRingStyle(s)]} onPress={() => capture('photo')} accessibilityRole="button" accessibilityLabel="Take photo">
+          <Pressable testID="evidence-take-photo" disabled={busy || recOn} style={(s) => [styles.secondary, styles.captureBtn, glassSurface(0.6, 10), focusRingStyle(s)]} onPress={() => capture('photo')} accessibilityRole="button" accessibilityLabel="Take photo">
             <Ionicons name="camera-outline" size={22} color={c.navy} />
             <View style={{ flex: 1 }}><Text style={styles.label}>Take photo</Text><Text style={styles.tileSub}>Saved locked</Text></View>
           </Pressable>
-          <Pressable testID="evidence-record-video" disabled={busy || state.isRecording} style={(s) => [styles.secondary, styles.captureBtn, focusRingStyle(s)]} onPress={() => capture('video')} accessibilityRole="button" accessibilityLabel="Record video, max 2 minutes">
+          <Pressable testID="evidence-record-video" disabled={busy || recOn} style={(s) => [styles.secondary, styles.captureBtn, glassSurface(0.6, 10), focusRingStyle(s)]} onPress={() => capture('video')} accessibilityRole="button" accessibilityLabel="Record video, max 2 minutes">
             <Ionicons name="videocam-outline" size={22} color={c.navy} />
             <View style={{ flex: 1 }}><Text style={styles.label}>Record video</Text><Text style={styles.tileSub}>Up to 2 min</Text></View>
           </Pressable>
@@ -1131,10 +1247,24 @@ export default function EvidenceLocker() {
                 {item.type === 'photo' ? 'Photo' : item.type === 'video' ? 'Video' : 'Voice note'}
                 {item.recording_format_version === 2 ? ` (${item.segment_count ?? 0} segments)` : ''}
               </Text>
-              <Text style={styles.itemDate}>{new Date(item.createdAt).toLocaleString()}</Text>
+              <Text style={styles.itemDate}>
+                {new Date(item.createdAt).toLocaleString()}
+                {item.type === 'audio' && (waves[item.id]?.d || item.total_duration_ms) ? ` · ${formatLen(waves[item.id]?.d || item.total_duration_ms || 0)}` : ''}
+              </Text>
             </View>
             <Ionicons name="lock-closed" size={14} color={c.muted} />
           </View>
+          {item.type === 'audio' && (
+            <View style={styles.waveBox}>
+              <Waveform
+                testID={`recording-wave-${item.id}`}
+                levels={waves[item.id]?.l || []}
+                progress={playing === item.id && waves[item.id]?.d ? Math.min(1, (Date.now() - playStart) / waves[item.id].d) : 0}
+                color={c.navy}
+                rest="#C4CCD6"
+              />
+            </View>
+          )}
           {item.type === 'photo' && (
             photoUris[item.id]
               ? <Image source={{ uri: photoUris[item.id] }} style={styles.thumb} resizeMode="cover" />
@@ -1159,7 +1289,7 @@ export default function EvidenceLocker() {
           )}
           <View style={styles.chipRow}>
           {item.type === 'audio' && (
-            <Pressable testID={`recording-play-${item.id}`} disabled={state.isRecording || busy} style={(s) => [styles.chip, focusRingStyle(s)]} onPress={() => play(item)} accessibilityRole="button" accessibilityLabel={playing === item.id ? 'Stop playback' : 'Play recording'}><Text style={styles.label}>{playing === item.id ? '■ Stop' : '▶ Play'}</Text></Pressable>
+            <Pressable testID={`recording-play-${item.id}`} disabled={recOn || busy} style={(s) => [styles.chip, focusRingStyle(s)]} onPress={() => play(item)} accessibilityRole="button" accessibilityLabel={playing === item.id ? 'Stop playback' : 'Play recording'}><Text style={styles.label}>{playing === item.id ? '■ Stop' : '▶ Play'}</Text></Pressable>
           )}
           {item.type === 'video' && videoPreview?.id === item.id && (
             <Pressable testID={`recording-close-preview-${item.id}`} style={(s) => [styles.chip, focusRingStyle(s)]} onPress={closeVideoPreview} accessibilityRole="button" accessibilityLabel="Close preview"><Text style={styles.label}>Close preview</Text></Pressable>
@@ -1306,7 +1436,7 @@ const styles = StyleSheet.create({
   disabledTitle: { fontFamily: theme.fonts.displayBold, fontSize: 17, color: c.ink, textAlign: 'center' },
   disabledBody: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 20, color: c.muted, textAlign: 'center' },
   note: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 20, color: c.muted },
-  timer: { fontFamily: theme.fonts.bodyBold, fontSize: 19, color: c.emergencyRed },
+  timer: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: c.emergencyRed },
   heading: { fontFamily: theme.fonts.displayBold, fontSize: 20, color: c.ink, marginTop: 10 },
   button: { minHeight: 48, backgroundColor: c.navy, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.onBrandPrimary },
@@ -1344,6 +1474,18 @@ const styles = StyleSheet.create({
   recordBtnOn: { backgroundColor: '#C62828' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.lines, backgroundColor: '#FFFCF6', justifyContent: 'center' },
+  recWrap: { position: 'relative' },
+  recGlow: { position: 'absolute', left: -6, right: -6, top: -6, bottom: -6, borderRadius: 28, ...Platform.select({ web: { filter: 'blur(18px)' } as any, default: {} }) },
+  recCard: { borderRadius: 22, padding: 16, gap: 6 },
+  bigTimer: { fontFamily: theme.fonts.bodyBold, fontSize: 36, color: c.navy, textAlign: 'center', letterSpacing: 1, fontVariant: ['tabular-nums'] },
+  recHint: { fontFamily: theme.fonts.body, fontSize: 12.5, color: c.muted, textAlign: 'center', marginBottom: 6 },
+  recBtnRow: { flexDirection: 'row', gap: 8 },
+  recSmallBtn: { flex: 1, minHeight: 54, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  recResume: { backgroundColor: c.navy },
+  discardLink: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
+  savedNote: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#1E6B3A', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
+  savedNoteTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13.5, color: '#fff', flex: 1 },
+  waveBox: { marginTop: 10, marginBottom: 2 },
   itemCard: { borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 13, backgroundColor: '#fff' },
   itemHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
   itemIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#EEF3F8', alignItems: 'center', justifyContent: 'center' },
