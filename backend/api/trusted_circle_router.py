@@ -2,14 +2,13 @@
 
 This is a NEW, additive layer. It does NOT touch or replace the existing
 local-device Trusted Circle contact list (src/women/api.ts getCircle/
-saveCircle, AsyncStorage-only) — that remains exactly as-is for simple
-SMS-based sharing. This router only governs the optional, explicit
+saveCircle, AsyncStorage-only) — kept as the phone's own mirror of the
+circle. This router only governs the optional, explicit
 in-app linking of a contact who is ALSO a registered DHARA account, so
 they can receive authorized Safety Alerts in their own app.
 
-Uses its own invitation id + accept/decline flow — intentionally separate
-from journey_router.py's anonymous guardian share token (per spec: do not
-introduce a conflicting token design).
+Uses its own invitation id + accept/decline flow, separate from the
+journey tokens in journey_router.py.
 
 Collection: trusted_circle_links
   id, owner_id, owner_name, contact_name, contact_phone,

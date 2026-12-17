@@ -38,7 +38,7 @@ export function isShieldPinRoute(pathname: string | null | undefined): boolean {
   if (p.startsWith('/women/')) {
     const rest = p.slice('/women/'.length);
     if (OPEN_WOMEN_PATHS.has(rest)) return false;
-    return true; // trusted-circle, code-phrase, safety-plan, guardian-share, head-out/destination|radius|circle
+    return true; // trusted-circle, code-phrase, safety-plan, head-out/destination|radius|circle
   }
   return false;
 }
