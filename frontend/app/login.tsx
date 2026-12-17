@@ -25,7 +25,7 @@ export default function Login() {
   // returnTo: deep-link callers (e.g. GuardianScreen) pass the screen the user
   // should land on after signing in.  router.replace() removes the login screen
   // from the back-stack so pressing Back doesn't loop through the login screen.
-  const { returnTo, accountDeleted } = useLocalSearchParams<{ returnTo?: string; accountDeleted?: string }>();
+  const { returnTo, accountDeleted, deleteOn } = useLocalSearchParams<{ returnTo?: string; accountDeleted?: string; deleteOn?: string }>();
   const _postLoginNav = () => router.replace((returnTo as any) || '/(tabs)/home');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -150,7 +150,7 @@ export default function Login() {
               <View style={styles.accountDeletedBanner} testID="account-deleted-banner">
                 <Ionicons name="checkmark-circle-outline" size={18} color={theme.colors.brand} />
                 <Text style={styles.accountDeletedText}>
-                  Your account has been deleted.
+                  {`Your account will be deleted on ${typeof deleteOn === 'string' && deleteOn ? deleteOn : 'the 30th day from today'}. Changed your mind? Sign in before then to keep it.`}
                 </Text>
               </View>
             ) : sessionExpired && (
