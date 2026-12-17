@@ -57,6 +57,12 @@ def _refuse_if_phone_only() -> None:
         raise HTTPException(403, "Evidence stays on your phone only. Cloud backup is turned off.")
 
 
+async def _locker_or_503() -> None:
+    flags = await get_flags()
+    if not flags.get("evidence_locker_enabled"):
+        raise HTTPException(503, "Evidence Locker is not enabled on this server.")
+
+
 async def _flags_or_503() -> None:
     flags = await get_flags()
     if not flags.get("evidence_locker_enabled"):
@@ -100,12 +106,24 @@ class AnchorIn(BaseModel):
 
 @router.post("/evidence/anchor")
 async def anchor_evidence(body: AnchorIn, user: dict = Depends(current_user)):
-    """Stores ONLY hashes + capture metadata — never file content.
+    """Stores ONLY hashes + the phone's capture time — never file content.
     E1 hardening: scope is always the authenticated user's id; any
-    client-supplied body.scope is accepted for parsing but ignored."""
-    _refuse_if_phone_only()
-    await _flags_or_503()
+    client-supplied body.scope is accepted for parsing but ignored.
+
+    17 Dec 2026 (Callistus, card "Fingerprint + time, location sealed"):
+    files stay on the phone; only this fingerprint goes to the server, which
+    stamps its OWN time so the capture time can't be faked by changing the
+    phone's clock. Allowed even with EVIDENCE_PHONE_ONLY (uploads stay
+    refused). The location is sealed inside manifest_hash on the phone and is
+    NEVER stored here: any gps sent is dropped. Re-sending the same item
+    (offline queue retry) returns the first receipt."""
+    await _locker_or_503()
     scope = user["id"]
+    existing = await db.evidence_anchors.find_one(
+        {"item_id": body.item_id, **_owner_filter(user["id"])}, {"_id": 0},
+    )
+    if existing and existing.get("manifest_hash") == body.manifest_hash:
+        return {k: existing.get(k) for k in ("receipt_id", "server_time", "signature", "item_id", "manifest_hash", "chain_hash")}
     server_time = datetime.now(timezone.utc).isoformat()
     receipt_id = str(uuid.uuid4())
     msg = f"{body.item_id}|{body.manifest_hash}|{body.chain_hash}|{server_time}"
@@ -121,12 +139,12 @@ async def anchor_evidence(body: AnchorIn, user: dict = Depends(current_user)):
         "prev_hash": body.prev_hash,
         "device_time": body.device_time,
         "server_time": server_time,
-        "gps": body.gps.model_dump() if body.gps else None,
+        "gps": None,  # never stored (location stays sealed on the phone)
         "signature": signature,
         "created_at": server_time,
     }
     await db.evidence_anchors.insert_one(doc)
-    logger.info("[evidence_vault] anchored item scope=%s gps=%s", scope, bool(body.gps))
+    logger.info("[evidence_vault] fingerprint confirmed type=%s", body.type)
     return {
         "receipt_id": receipt_id,
         "server_time": server_time,
@@ -141,7 +159,7 @@ async def anchor_evidence(body: AnchorIn, user: dict = Depends(current_user)):
 async def get_anchor(item_id: str, scope: str = "", user: dict = Depends(current_user)):
     # E1 hardening: `scope` query param kept for frontend backward-compat but
     # ignored — only the authenticated user's own id is trusted server-side.
-    await _flags_or_503()
+    await _locker_or_503()
     doc = await db.evidence_anchors.find_one({"item_id": item_id, **_owner_filter(user["id"])}, {"_id": 0})
     if not doc:
         raise HTTPException(404, "No anchor receipt found for this item.")

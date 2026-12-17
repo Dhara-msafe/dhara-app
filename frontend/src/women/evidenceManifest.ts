@@ -27,6 +27,11 @@ export type ManifestEntry = {
   gps?: GpsPoint | null; anchor?: AnchorReceipt | null; backup?: BackupInfo | null;
   /** Set when the local copy was deleted from this device (see markManifestDeleted). */
   deletedAt?: string | null;
+  /** 17 Dec 2026: SHA-256 of "file hash | phone time | location". This is the
+   * ONLY thing sent to the server (with the phone time); the server stamps its
+   * own time on it. The location stays on the phone but can't be changed
+   * later without breaking this seal. */
+  sealHash?: string | null;
 };
 
 function toHex(bytes: Uint8Array): string { return aesjs.utils.hex.fromBytes(bytes); }
@@ -151,4 +156,15 @@ export async function markManifestDeleted(scope: string, id: string): Promise<vo
     scope,
     entries.map(e => (e.id === id ? { ...e, gps: null, deletedAt: new Date().toISOString() } : e)),
   );
+}
+
+/** All live entries of this scope's chain (local read only). */
+export async function listManifestEntries(scope: string): Promise<ManifestEntry[]> {
+  return (await readManifest(scope)).filter(e => !e.deletedAt);
+}
+
+/** Records the seal (see ManifestEntry.sealHash) on an already-chained entry. */
+export async function saveSealHash(scope: string, id: string, sealHash: string): Promise<void> {
+  const entries = await readManifest(scope);
+  await writeManifest(scope, entries.map(e => (e.id === id ? { ...e, sealHash } : e)));
 }
