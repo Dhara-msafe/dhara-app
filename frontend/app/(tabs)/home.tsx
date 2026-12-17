@@ -19,7 +19,6 @@ import { useComplaints, isDraftReady, complaintTitle, complaintProgress } from '
 import { useUserProfile } from '@/src/userProfile';
 import { unreadCount } from '@/src/trustedCircle/api';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
-import { FJ_SEND_ENABLED } from '@/src/familyJourney/flags';
 import { UI_V22_P5_HOME, UI_V22_P8, UI_V22_HOME_SIMPLE } from '@/src/uiV22Flags';
 import { COMING_SOON_ENABLED, LIVE_SWITCHES, comingSoonFeatures, isComingSoon } from '@/src/comingSoon/catalog';
 
@@ -380,13 +379,11 @@ export default function Home() {
             >
               <View style={styles.forYouTag}>
                 <Ionicons name="people-outline" size={13} color={c.darkGold} />
-                <Text style={[styles.forYouTagTxt, { color: c.darkGold }]}>{FJ_SEND_ENABLED ? 'YOU PRESS SEND' : 'PREVIEW'}</Text>
+                <Text style={[styles.forYouTagTxt, { color: c.darkGold }]}>NEW</Text>
               </View>
               <Text style={[styles.forYouTitle, { color: c.ink }]}>Family Journey</Text>
               <Text style={[styles.forYouBody, { color: c.muted }]} numberOfLines={3}>
-                {FJ_SEND_ENABLED
-                  ? 'Plan a trip and choose who can be told. Your SMS app opens with the text ready — you press Send.'
-                  : 'Plan a trip and see exactly what a trusted contact would be told. Nothing is sent in this version.'}
+                Plan a trip and choose who in your family is told when you arrive, miss a check-in or ask for help.
               </Text>
               <View style={styles.navyBtn}>
                 <Text style={styles.navyBtnTxt}>Open</Text>
