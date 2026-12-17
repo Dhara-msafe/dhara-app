@@ -1787,6 +1787,14 @@ a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decorati
 .center h1{font-size:20px;margin:0 0 6px}.center p{margin:0;color:#3F4C63;font-size:14px;line-height:20px}
 .hide{display:none!important}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(255,255,255,.93)}}
+/* 18 Dec 2026 (Callistus): the top and bottom bars must stand out on any
+   map. Deep navy tinted glass with white text; status colours stay readable. */
+.pill.glass,.bar.glass{background:linear-gradient(135deg,rgba(14,26,51,.82),rgba(31,50,96,.66));border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 28px rgba(14,26,51,.38),inset 0 1px 0 rgba(255,255,255,.18);color:#fff}
+.pill .who span{color:rgba(255,255,255,.78)}
+.pill .chip{background:rgba(124,240,176,.16);color:#8EF3BE}.pill .chip.warn{background:rgba(255,196,110,.2);color:#FFD28F}.pill .chip.bad{background:rgba(255,130,130,.24);color:#FFC0C0}
+.bar .st{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.16)}.bar .k{color:rgba(255,255,255,.72)}.bar .v{color:#fff}
+.bar .info,.bar .more{color:rgba(255,255,255,.82)}.bar .more b{color:#fff}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.pill.glass,.bar.glass{background:rgba(14,26,51,.94)}}
 </style></head><body>
 <div id="mapwrap"><div id="map"></div></div>
 <div class="top" id="top">
