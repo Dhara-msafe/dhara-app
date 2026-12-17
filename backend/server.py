@@ -1956,6 +1956,13 @@ app.add_middleware(RequestLoggerMiddleware)
 
 @app.on_event("startup")
 async def _startup():
+    # RAG: verify the vector index matches the query model, then warm up —
+    # in the background, per worker, never blocking or failing startup.
+    try:
+        import rag_retrieval as _rag
+        asyncio.create_task(_rag.startup(corpus_db))
+    except Exception as _e:  # noqa: BLE001
+        logger.warning("[startup] rag startup skipped: %s", type(_e).__name__)
     # Google Places (New) pilot — one-line startup confirmation so flipping
     # FEATURE_GOOGLE_PLACES_V1 + GOOGLE_PLACES_SERVER_KEY on redeploy is
     # immediately visible in server logs, with no separate script needed.

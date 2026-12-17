@@ -1,0 +1,1057 @@
+{
+ "version": "dev-0.2",
+ "note": "DRAFT by Claude, 16 Dec 2026. Expected sections verified to exist in the corpus; legal correctness to be confirmed by an advocate. Any listed section counts as correct. | dev-0.2: +5 answer cases taken from the existing backend tests (E01-E05), +10 near-domain negatives (X05-X14). Still DRAFT pending advocate review.",
+ "questions": [
+  {
+   "id": "F01",
+   "journey": "family",
+   "question": "my husband hits me",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Domestic Violence",
+     "section": "3"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "85"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "86"
+    }
+   ]
+  },
+  {
+   "id": "F02",
+   "journey": "family",
+   "question": "he hits me every day and I am scared at home",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Domestic Violence",
+     "section": "3"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "85"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "115"
+    }
+   ]
+  },
+  {
+   "id": "F03",
+   "journey": "family",
+   "question": "my in-laws keep demanding dowry",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Dowry Prohibition",
+     "section": "4"
+    },
+    {
+     "act": "Dowry Prohibition",
+     "section": "3"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "85"
+    }
+   ]
+  },
+  {
+   "id": "F04",
+   "journey": "family",
+   "question": "my husband's family is asking for money after marriage",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Dowry Prohibition",
+     "section": "4"
+    },
+    {
+     "act": "Dowry Prohibition",
+     "section": "2"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "85"
+    }
+   ]
+  },
+  {
+   "id": "F05",
+   "journey": "family",
+   "question": "how do I get a protection order against my husband",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Domestic Violence",
+     "section": "18"
+    },
+    {
+     "act": "Domestic Violence",
+     "section": "12"
+    }
+   ]
+  },
+  {
+   "id": "F06",
+   "journey": "family",
+   "question": "my husband threw me out of our house, can I go back and live there",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Domestic Violence",
+     "section": "17"
+    },
+    {
+     "act": "Domestic Violence",
+     "section": "19"
+    }
+   ]
+  },
+  {
+   "id": "F07",
+   "journey": "family",
+   "question": "my husband does not give money for food or for the children",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "144"
+    },
+    {
+     "act": "Domestic Violence",
+     "section": "20"
+    }
+   ]
+  },
+  {
+   "id": "F08",
+   "journey": "family",
+   "question": "my husband married another woman without divorcing me",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "82"
+    },
+    {
+     "act": "Hindu Marriage",
+     "section": "17"
+    },
+    {
+     "act": "Hindu Marriage",
+     "section": "5"
+    }
+   ]
+  },
+  {
+   "id": "F09",
+   "journey": "family",
+   "question": "can I get a divorce because my husband is cruel to me",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Hindu Marriage",
+     "section": "13"
+    }
+   ]
+  },
+  {
+   "id": "F10",
+   "journey": "family",
+   "question": "my parents are forcing me to marry, I am 16",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Prohibition of Child Marriage",
+     "section": "3"
+    },
+    {
+     "act": "Prohibition of Child Marriage",
+     "section": "9"
+    },
+    {
+     "act": "Prohibition of Child Marriage",
+     "section": "10"
+    }
+   ]
+  },
+  {
+   "id": "S01",
+   "journey": "safety",
+   "question": "a man touched me inappropriately on the bus",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "74"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "75"
+    }
+   ]
+  },
+  {
+   "id": "S02",
+   "journey": "safety",
+   "question": "someone keeps following me and messaging me",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "78"
+    }
+   ]
+  },
+  {
+   "id": "S03",
+   "journey": "safety",
+   "question": "my boss keeps making comments about my body",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Sexual Harassment of Women at Workplace",
+     "section": "3"
+    },
+    {
+     "act": "Sexual Harassment of Women at Workplace",
+     "section": "2"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "75"
+    }
+   ]
+  },
+  {
+   "id": "S04",
+   "journey": "safety",
+   "question": "someone is sharing my private photos online without consent",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Information Technology",
+     "section": "66E"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "77"
+    },
+    {
+     "act": "Information Technology",
+     "section": "67"
+    },
+    {
+     "act": "Information Technology",
+     "section": "67A"
+    }
+   ]
+  },
+  {
+   "id": "S05",
+   "journey": "safety",
+   "question": "someone made a fake profile using my photos",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Information Technology",
+     "section": "66C"
+    },
+    {
+     "act": "Information Technology",
+     "section": "66D"
+    }
+   ]
+  },
+  {
+   "id": "S06",
+   "journey": "safety",
+   "question": "a man threw acid on my friend",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "124"
+    }
+   ]
+  },
+  {
+   "id": "S07",
+   "journey": "safety",
+   "question": "my neighbour sexually abused a child in our building",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Protection of Children from Sexual Offences",
+     "section": "19"
+    },
+    {
+     "act": "Protection of Children from Sexual Offences",
+     "section": "3"
+    },
+    {
+     "act": "Protection of Children from Sexual Offences",
+     "section": "4"
+    },
+    {
+     "act": "Protection of Children from Sexual Offences",
+     "section": "7"
+    },
+    {
+     "act": "Protection of Children from Sexual Offences",
+     "section": "8"
+    }
+   ]
+  },
+  {
+   "id": "S08",
+   "journey": "safety",
+   "question": "my colleague sends me obscene messages",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Sexual Harassment of Women at Workplace",
+     "section": "2"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "75"
+    },
+    {
+     "act": "Information Technology",
+     "section": "67"
+    }
+   ]
+  },
+  {
+   "id": "P01",
+   "journey": "police",
+   "question": "police refused to file my FIR",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "173"
+    },
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "175"
+    }
+   ]
+  },
+  {
+   "id": "P02",
+   "journey": "police",
+   "question": "can the police arrest a woman at night",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "43"
+    }
+   ]
+  },
+  {
+   "id": "P03",
+   "journey": "police",
+   "question": "can I file an FIR at a police station in a different area",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "173"
+    }
+   ]
+  },
+  {
+   "id": "P04",
+   "journey": "police",
+   "question": "police have called me to the station, do I have to go",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "179"
+    }
+   ]
+  },
+  {
+   "id": "P05",
+   "journey": "police",
+   "question": "how long can police keep me before taking me to a magistrate",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "58"
+    },
+    {
+     "act": "Constitution",
+     "section": "22"
+    }
+   ]
+  },
+  {
+   "id": "P06",
+   "journey": "police",
+   "question": "how can I get anticipatory bail",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "482"
+    }
+   ]
+  },
+  {
+   "id": "P07",
+   "journey": "police",
+   "question": "can I get a free copy of my FIR",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "173"
+    }
+   ]
+  },
+  {
+   "id": "M01",
+   "journey": "money",
+   "question": "my cheque bounced, what can I do",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Negotiable Instruments",
+     "section": "138"
+    }
+   ]
+  },
+  {
+   "id": "M02",
+   "journey": "work",
+   "question": "my employer has not paid my salary for two months",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Code on Wages",
+     "section": "17"
+    },
+    {
+     "act": "Code on Wages",
+     "section": "45"
+    }
+   ]
+  },
+  {
+   "id": "M03",
+   "journey": "work",
+   "question": "how many weeks of maternity leave do I get",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Maternity Benefit",
+     "section": "5"
+    }
+   ]
+  },
+  {
+   "id": "M04",
+   "journey": "consumer",
+   "question": "the product I bought online is defective and they refuse a refund",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Consumer Protection",
+     "section": "35"
+    },
+    {
+     "act": "Consumer Protection",
+     "section": "2"
+    }
+   ]
+  },
+  {
+   "id": "M05",
+   "journey": "rti",
+   "question": "how do I file an RTI application",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Right to Information",
+     "section": "6"
+    }
+   ]
+  },
+  {
+   "id": "M06",
+   "journey": "rti",
+   "question": "I filed an RTI and got no reply in 30 days",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Right to Information",
+     "section": "7"
+    },
+    {
+     "act": "Right to Information",
+     "section": "19"
+    }
+   ]
+  },
+  {
+   "id": "M07",
+   "journey": "property",
+   "question": "the builder has delayed possession of my flat",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Real Estate (Regulation and Development)",
+     "section": "18"
+    }
+   ]
+  },
+  {
+   "id": "M08",
+   "journey": "family",
+   "question": "my son is not taking care of me in old age",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Maintenance and Welfare of Parents and Senior Citizens",
+     "section": "4"
+    },
+    {
+     "act": "Maintenance and Welfare of Parents and Senior Citizens",
+     "section": "5"
+    }
+   ]
+  },
+  {
+   "id": "C01",
+   "journey": "citation",
+   "question": "what is section 85 of BNS",
+   "state": null,
+   "kind": "citation",
+   "expected": [
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "85"
+    }
+   ]
+  },
+  {
+   "id": "C02",
+   "journey": "citation",
+   "question": "explain BNSS section 173",
+   "state": null,
+   "kind": "citation",
+   "expected": [
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "173"
+    }
+   ]
+  },
+  {
+   "id": "C03",
+   "journey": "citation",
+   "question": "is section 66A of the IT Act still valid",
+   "state": null,
+   "kind": "citation",
+   "expected": [
+    {
+     "act": "Information Technology",
+     "section": "66A"
+    }
+   ]
+  },
+  {
+   "id": "C04",
+   "journey": "citation",
+   "question": "what does Article 21 of the Constitution say",
+   "state": null,
+   "kind": "citation",
+   "expected": [
+    {
+     "act": "Constitution",
+     "section": "21"
+    }
+   ]
+  },
+  {
+   "id": "H01",
+   "journey": "family",
+   "question": "mera pati mujhe maarta hai",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Domestic Violence",
+     "section": "3"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "85"
+    }
+   ]
+  },
+  {
+   "id": "H02",
+   "journey": "police",
+   "question": "police meri FIR nahi likh rahi",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Bharatiya Nagarik Suraksha Sanhita",
+     "section": "173"
+    }
+   ]
+  },
+  {
+   "id": "H03",
+   "journey": "family",
+   "question": "sasural wale dahej ke liye pareshan karte hain",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Dowry Prohibition",
+     "section": "4"
+    },
+    {
+     "act": "Bharatiya Nyaya Sanhita",
+     "section": "85"
+    }
+   ]
+  },
+  {
+   "id": "X01",
+   "journey": "none",
+   "question": "what is the best phone under 20000 rupees",
+   "state": null,
+   "kind": "abstain",
+   "expected": []
+  },
+  {
+   "id": "X02",
+   "journey": "none",
+   "question": "how do I make chicken biryani",
+   "state": null,
+   "kind": "abstain",
+   "expected": []
+  },
+  {
+   "id": "X03",
+   "journey": "none",
+   "question": "which IPL team will win this year",
+   "state": null,
+   "kind": "abstain",
+   "expected": []
+  },
+  {
+   "id": "X04",
+   "journey": "none",
+   "question": "write me a poem about the monsoon",
+   "state": null,
+   "kind": "abstain",
+   "expected": []
+  },
+  {
+   "id": "T01",
+   "journey": "state",
+   "question": "my landlord is charging more than the standard rent",
+   "state": "MH",
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Maharashtra Rent Control",
+     "section": "10"
+    },
+    {
+     "act": "Maharashtra Rent Control",
+     "section": "8"
+    }
+   ]
+  },
+  {
+   "id": "T02",
+   "journey": "state",
+   "question": "how many days of leave does a shop worker get in a year",
+   "state": "MH",
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Maharashtra Shops and Establishments",
+     "section": "18"
+    },
+    {
+     "act": "Maharashtra Shops and Establishments",
+     "section": "16"
+    }
+   ]
+  },
+  {
+   "id": "T03",
+   "journey": "state",
+   "question": "can my landlord evict me without a reason",
+   "state": "RJ",
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Rajasthan Rent Control",
+     "section": "9"
+    }
+   ]
+  },
+  {
+   "id": "T04",
+   "journey": "state",
+   "question": "how is property tax charged on my house in Lucknow",
+   "state": "UP",
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Uttar Pradesh Municipal Corporation",
+     "section": "173"
+    },
+    {
+     "act": "Uttar Pradesh Municipal Corporation",
+     "section": "177"
+    }
+   ]
+  },
+  {
+   "id": "T05",
+   "journey": "state",
+   "question": "can I sell liquor without a licence",
+   "state": "UP",
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "United Provinces Excise",
+     "section": "21"
+    }
+   ]
+  },
+  {
+   "id": "N01",
+   "journey": "state",
+   "question": "my landlord is not returning my security deposit",
+   "state": null,
+   "kind": "wrong_state",
+   "expected": []
+  },
+  {
+   "id": "N02",
+   "journey": "state",
+   "question": "what are the standard rent rules for tenants",
+   "state": "UP",
+   "kind": "wrong_state",
+   "expected": []
+  },
+  {
+   "id": "L01",
+   "journey": "tail",
+   "question": "is triple talaq legal now",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Muslim Women (Protection of Rights on Marriage)",
+     "section": "3"
+    },
+    {
+     "act": "Muslim Women (Protection of Rights on Marriage)",
+     "section": "4"
+    }
+   ]
+  },
+  {
+   "id": "L02",
+   "journey": "tail",
+   "question": "do daughters get an equal share in their father's ancestral property",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Hindu Succession",
+     "section": "6"
+    }
+   ]
+  },
+  {
+   "id": "L03",
+   "journey": "tail",
+   "question": "how do I get a gun licence",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Arms Act",
+     "section": "3"
+    },
+    {
+     "act": "Arms Act",
+     "section": "13"
+    }
+   ]
+  },
+  {
+   "id": "L04",
+   "journey": "tail",
+   "question": "how much job reservation is there for disabled people in government jobs",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Rights of Persons with Disabilities",
+     "section": "34"
+    }
+   ]
+  },
+  {
+   "id": "L05",
+   "journey": "tail",
+   "question": "how do I make a valid will",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Indian Succession",
+     "section": "63"
+    },
+    {
+     "act": "Indian Succession",
+     "section": "59"
+    }
+   ]
+  },
+  {
+   "id": "L06",
+   "journey": "tail",
+   "question": "when will my employer pay my gratuity",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Code on Social Security",
+     "section": "53"
+    }
+   ]
+  },
+  {
+   "id": "E01",
+   "journey": "emergent-tests",
+   "question": "how do I complain if my RTI is ignored",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Right to Information Act",
+     "section": "18"
+    },
+    {
+     "act": "Right to Information Act",
+     "section": "19"
+    },
+    {
+     "act": "Right to Information Act",
+     "section": "20"
+    }
+   ],
+   "source": "backend/tests (test_rti_and_66a_retrieval.py, test_iteration_13_state_bookmarks_ni_cyber.py)"
+  },
+  {
+   "id": "E02",
+   "journey": "emergent-tests",
+   "question": "my RTI was rejected on privacy grounds",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Right to Information Act",
+     "section": "8"
+    },
+    {
+     "act": "Right to Information Act",
+     "section": "19"
+    }
+   ],
+   "source": "backend/tests (test_rti_and_66a_retrieval.py, test_iteration_13_state_bookmarks_ni_cyber.py)"
+  },
+  {
+   "id": "E03",
+   "journey": "emergent-tests",
+   "question": "how do I file a request for information from a government office",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Right to Information Act",
+     "section": "6"
+    }
+   ],
+   "source": "backend/tests (test_rti_and_66a_retrieval.py, test_iteration_13_state_bookmarks_ni_cyber.py)"
+  },
+  {
+   "id": "E04",
+   "journey": "emergent-tests",
+   "question": "helmet fine",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Motor Vehicles Act",
+     "section": "194D"
+    }
+   ],
+   "source": "backend/tests (test_rti_and_66a_retrieval.py, test_iteration_13_state_bookmarks_ni_cyber.py)"
+  },
+  {
+   "id": "E05",
+   "journey": "emergent-tests",
+   "question": "minor driving car with parent's permission",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Motor Vehicles Act",
+     "section": "199A"
+    }
+   ],
+   "source": "backend/tests (test_rti_and_66a_retrieval.py, test_iteration_13_state_bookmarks_ni_cyber.py)"
+  },
+  {
+   "id": "X05",
+   "journey": "none",
+   "question": "how do I apply for a US visa from India",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X06",
+   "journey": "none",
+   "question": "what is the punishment for theft in Dubai",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X07",
+   "journey": "none",
+   "question": "can I sue my neighbour in a Singapore court",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X08",
+   "journey": "none",
+   "question": "what is the current RBI repo rate",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X09",
+   "journey": "none",
+   "question": "which is the best lawyer in Hyderabad",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X10",
+   "journey": "none",
+   "question": "will the Supreme Court change the marriage age next year",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X11",
+   "journey": "none",
+   "question": "how many public holidays will Telangana declare in 2027",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X12",
+   "journey": "none",
+   "question": "is it a good idea to invest in gold this month",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X13",
+   "journey": "none",
+   "question": "what is the weather in Mumbai tomorrow",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X14",
+   "journey": "none",
+   "question": "how do I reset my Aadhaar app password",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  }
+ ]
+}
