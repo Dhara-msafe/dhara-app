@@ -311,6 +311,7 @@ from api.journey_router  import (  # S3 Phase 2 — guardian status
     backfill_journey_purge_at as _backfill_journey_purge_at,
 )
 from api.profile_router  import router as profile_router         # P1 — profile photo
+from api.referral_router import router as referral_router        # Dec 2026 — referrals by Dhara ID
 from api.trusted_circle_router import router as trusted_circle_router  # P3 — recipient invitations
 from api.locker_pin_router import router as locker_pin_router
 from api.silent_alert_router import router as silent_alert_router  # 17 Dec 2026: Silent alert by push + WhatsApp  # Evidence locker: forgot-PIN code
@@ -337,6 +338,7 @@ api.include_router(evidence_vault_router)
 api.include_router(scan_router)
 api.include_router(issues_router)   # In-app issue reporter (testers + users)
 api.include_router(profile_router)
+api.include_router(referral_router)
 api.include_router(trusted_circle_router)
 api.include_router(locker_pin_router)
 api.include_router(silent_alert_router)
@@ -2028,6 +2030,16 @@ async def _startup():
     except Exception as e:
         logger.warning(f"[startup] users.email unique index NOT created: {e}")
 
+    # Dhara ID: unique short account ID, then give one to every account
+    # that was created before IDs existed (services/dhara_id.py).
+    try:
+        from services.dhara_id import ensure_index as _dh_index, backfill as _dh_backfill
+        await _dh_index(db)
+        _n = await _dh_backfill(db)
+        logger.info(f"[startup] Dhara IDs OK ({_n} accounts given a new ID)")
+    except Exception as e:
+        logger.warning(f"[startup] Dhara ID index/backfill warning: {e}")
+
     # Advocate Door — ensure indexes exist (idempotent)
     try:
         await db.advocate_profiles.create_index("user_id", unique=True)
@@ -2786,6 +2798,15 @@ async def run_retention_purge_loop():
                 for _uid in _uids:
                     if _uid and not await db.users.find_one({"id": _uid}, {"_id": 1}):
                         _n = await _del_prefix(f"dhara-legal-aid/uploads/{_uid}/")
+                        if _n and _n > 0:
+                            logger.info(f"[retention] deleted {_n} stored files of a deleted account")
+                # Dhara ID folders (users/<Dhara ID>/) of those deleted accounts.
+                from services.dhara_id import folder_for as _dh_folder, is_valid as _dh_valid
+                _dids = set(await db.fir_sessions.distinct("account_dhara_id", {"account_deleted_at": {"$lt": cutoff_30d}}))
+                _dids |= set(await db.fir_drafts.distinct("account_dhara_id", {"account_deleted_at": {"$lt": cutoff_30d}}))
+                for _did in _dids:
+                    if _dh_valid(_did) and not await db.users.find_one({"dhara_id": _did}, {"_id": 1}):
+                        _n = await _del_prefix(f"{_dh_folder(_did)}/")
                         if _n and _n > 0:
                             logger.info(f"[retention] deleted {_n} stored files of a deleted account")
             except Exception as _e:
