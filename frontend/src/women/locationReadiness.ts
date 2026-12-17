@@ -19,9 +19,12 @@ export interface ReadinessSnapshot {
   notifications: Perm;
   /** "Allow all the time" matters only where background tracking runs. */
   wantsBackground: boolean;
+  /** 17 Dec 2026: true = the phone may pause DHARA in the background to save
+   * battery (Android). null/undefined = unknown or not asked. */
+  batteryOptimized?: boolean | null;
 }
 
-export type ReadinessKey = 'location_on' | 'location_allowed' | 'precise' | 'always' | 'notifications';
+export type ReadinessKey = 'location_on' | 'location_allowed' | 'precise' | 'always' | 'battery' | 'notifications';
 
 export interface ReadinessItem {
   key: ReadinessKey;
@@ -73,6 +76,14 @@ export function readinessItems(s: ReadinessSnapshot): ReadinessItem[] {
         : 'Now "Only this time" or "While using the app". Tracking stops when your phone locks.',
       fixLabel: 'Fix',
     });
+    if (s.batteryOptimized === true) {
+      items.push({
+        key: 'battery', ok: false, required: false,
+        title: 'Battery: Unrestricted',
+        detail: 'Your phone may pause DHARA in the background, which freezes your live location',
+        fixLabel: 'Fix',
+      });
+    }
   }
   const nOk = s.notifications === 'granted';
   items.push({
@@ -139,9 +150,16 @@ export function popupCopy(item: ReadinessItem, s: ReadinessSnapshot, os: string)
     case 'always':
       return {
         title: 'Allow location all the time',
-        body: 'This keeps your journey shared when your phone is locked or in your bag. DHARA only uses it during a journey and stops when you tap "I\'m safe".',
+        body: 'So your trusted circle keeps seeing you move when you close DHARA or lock your phone. Without it, your live location freezes until you open the app again. DHARA uses it only during a Head Out journey, shows a notification the whole time, and stops when you tap "I\'m safe" or the journey ends.',
         primary: 'Open settings',
         hint: 'On the next screen, tap "Allow all the time".',
+      };
+    case 'battery':
+      return {
+        title: "Don't let your phone pause DHARA",
+        body: 'Some phones stop apps in the background to save battery, which would freeze your live location during a journey. Set DHARA\'s battery use to "Unrestricted".',
+        primary: 'Open settings',
+        hint: 'In Settings, tap Battery (or App battery usage) and choose "Unrestricted" (or "Don\'t optimise").',
       };
     case 'notifications':
     default:
