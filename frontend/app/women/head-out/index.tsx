@@ -14,6 +14,7 @@ import {
   reconcileBgTracking,
 } from '@/src/women/headOutBgTracking';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
+import { KeepSharingCard } from '@/src/women/KeepSharingCard';
 import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION } from '@/src/women/headOutJourneyAlerts';
 import { thinRoute } from '@/src/women/journeyAlertRules';
 import { updateDwell, shouldPromptDwell, acknowledgeDwell, dwellMinutes, type DwellState } from '@/src/women/headOutDwell';
@@ -2018,17 +2019,16 @@ export default function HeadOut() {
                       </Text>
                     </View>
                   )}
-                  {/* D-42: say plainly whether tracking survives the app closing. */}
-                  {bgTrackingOffered && locationConsentGiven && bgTracking !== 'off' && (
-                    <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.bgTrackingNote} testID="headout-bg-tracking-note">
-                      {bgTracking === 'on'
-                        ? 'Live sharing stays on even if you close the app or lock the screen — a notification shows the whole time.'
-                        : bgTracking === 'bg_denied'
-                          ? '"Allow all the time" was not given, so sharing works only while the app is open.'
-                          : bgTracking === 'fg_denied'
-                            ? 'Location permission was not given — your circle will not see your location.'
-                            : 'Could not start background sharing — sharing works only while the app is open.'}
-                    </Text>
+                  {/* 17 Dec 2026 (Callistus): live sharing must keep going with the
+                      app closed or the phone locked. Asks for "Allow all the
+                      time" (and battery "Unrestricted") with plain reasons,
+                      and starts background sharing by itself once allowed. */}
+                  {bgTrackingOffered && locationConsentGiven && (
+                    <KeepSharingCard
+                      journeyActive={!!session && !expired && !session.pendingSafe && !!journeyToken}
+                      journeyToken={journeyToken ?? null}
+                      expectedCheckinAt={session?.serverDeadlineAt ?? null}
+                    />
                   )}
 
                   {/* Step 3: permanent denial — canAskAgain=false — show Settings path */}
