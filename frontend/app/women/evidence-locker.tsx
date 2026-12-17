@@ -5,6 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AudioModule, setAudioModeAsync } from 'expo-audio';
+import { PLAYBACK_AUDIO_MODE } from '@/src/media/playbackAudioMode';
+import { traceEvent } from '@/src/activityTrace';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
@@ -277,7 +279,7 @@ export default function EvidenceLocker() {
       releaseLockerClaim(); // release provider ownership
       void recorder.stop().then(() => discardTemporaryRecording(recorder.uri)).catch(() => {});
       // Only reset audio mode if WE started recording (not a trigger recording).
-      if (Platform.OS !== 'web') void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      if (Platform.OS !== 'web') void setAudioModeAsync(PLAYBACK_AUDIO_MODE).catch(() => {});
     } else {
       // FIX (d): use stable getOwner() instead of recordingOwner React state so
       // that ownership transitions never re-create this callback and never
@@ -294,7 +296,7 @@ export default function EvidenceLocker() {
           if (recorder.uri) discardTemporaryRecording(recorder.uri);
         }).catch(() => {});
         releaseLockerClaim();
-        if (Platform.OS !== 'web') void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+        if (Platform.OS !== 'web') void setAudioModeAsync(PLAYBACK_AUDIO_MODE).catch(() => {});
       }
       // owner === null: nothing to clean up (screen unmount after a completed save)
     }
@@ -524,7 +526,12 @@ export default function EvidenceLocker() {
             {
               text: 'Stop and save',
               onPress: () => {
-                void stopTriggerRecording().then(() => setStatus('Stopped. You can start recording again.'));
+                void stopTriggerRecording().then(async ({ saved }) => {
+                  traceEvent('evidence_trigger_stopped_in_locker');
+                  const visible = await loadVisibleRecordings(scope).catch(() => null);
+                  if (visible) { owned.current = visible; setItems(visible); }
+                  setStatus(saved ? 'Recording saved. You can start a new one.' : 'Stopped. You can start recording again.');
+                });
               },
             },
           ],
@@ -632,6 +639,26 @@ export default function EvidenceLocker() {
     if (working.current) { setStatus('Saving… please wait.'); return; }
 
     if (!active.current) {
+      // 17 Dec 2026: a code-phrase (trigger) recording runs on the SAME shared
+      // recorder, so state.isRecording is true for it too. It used to fall into
+      // the branch below, which stopped the recorder without saving and never
+      // released the trigger's hold on the mic (Ask then said the mic was in
+      // use). Stop it through the provider: it saves into the locker and frees
+      // the mic.
+      if (getOwner() === 'trigger') {
+        working.current = true; setBusy(true);
+        try {
+          const { saved } = await stopTriggerRecording();
+          traceEvent('evidence_trigger_stopped_in_locker');
+          traceEvent(saved ? 'evidence_trigger_recording_saved' : 'evidence_trigger_recording_save_failed');
+          const visible = await loadVisibleRecordings(scope).catch(() => null);
+          if (visible) { owned.current = visible; setItems(visible); }
+          setStatus(saved
+            ? 'Recording saved on this device. Nothing was uploaded or sent.'
+            : 'Recording stopped, but it could not be saved. It will be recovered next time you open the locker.');
+        } finally { working.current = false; setBusy(false); }
+        return;
+      }
       // FIX (c): native recorder is still running but active.current is false —
       // this is the RC2 race where commitCurrentSegment re-armed the recorder
       // after save()/cancel() already cleared active.current.  Force-stop and
@@ -659,7 +686,7 @@ export default function EvidenceLocker() {
         } finally {
           working.current = false; setBusy(false);
           releaseLockerClaim();
-          if (Platform.OS !== 'web') void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+          if (Platform.OS !== 'web') void setAudioModeAsync(PLAYBACK_AUDIO_MODE).catch(() => {});
         }
         return;
       }
@@ -737,7 +764,7 @@ export default function EvidenceLocker() {
     finally {
       working.current = false; setBusy(false);
       releaseLockerClaim(); // release provider ownership after save
-      if (Platform.OS !== 'web') void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      if (Platform.OS !== 'web') void setAudioModeAsync(PLAYBACK_AUDIO_MODE).catch(() => {});
     }
   };
   // A2: expose the latest save() to the navigation/background exit paths.
@@ -746,6 +773,11 @@ export default function EvidenceLocker() {
     const wasPlaying = playing === item.id;
     stopPlayer(); if (wasPlaying) return;
     try {
+      // 17 Dec 2026: play out loud even with the phone on silent/vibrate.
+      // Skipped while a recording runs (the mode is shared and must keep the mic).
+      if (Platform.OS !== 'web' && getOwner() === null) {
+        try { await setAudioModeAsync(PLAYBACK_AUDIO_MODE); } catch {}
+      }
       // P0-B: v2 segmented items — play segments in sequence
       if (item.recording_format_version === 2 && item.session_id) {
         const segs = await loadSegments(scope, item.session_id);
@@ -777,18 +809,21 @@ export default function EvidenceLocker() {
       sound.onFinish(stopPlayer);
       await sound.play();
     } catch { stopPlayer(); setStatus('Playback could not start. Tap Play again or check device audio.'); }
-  }, [playing, stopPlayer, scope]);
+  }, [playing, stopPlayer, scope, getOwner]);
   const previewVideo = useCallback(async (item: RecordingItem) => {
     if (videoPreview?.id === item.id) { closeVideoPreview(); return; }
     if (videoPreview) closeVideoPreview();
     setPreviewLoading(item.id);
     try {
+      if (Platform.OS !== 'web' && getOwner() === null) {
+        try { await setAudioModeAsync(PLAYBACK_AUDIO_MODE); } catch {}
+      }
       const uri = await getDecryptedTempUri(scope, item);
       setVideoPreview({ id: item.id, uri, wasDecrypted: !!item.iv });
     } catch {
       setStatus('Could not open this video. Please try again.');
     } finally { setPreviewLoading(null); }
-  }, [videoPreview, scope, closeVideoPreview]);
+  }, [videoPreview, scope, closeVideoPreview, getOwner]);
   const remove = useCallback(async (item: RecordingItem) => {
     setDeleteError('');
     setDeleteBusy(true);

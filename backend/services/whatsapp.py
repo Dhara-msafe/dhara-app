@@ -114,6 +114,30 @@ URL_BUTTON_TEMPLATES: dict[str, int] = {
 JOURNEY_LIVE_TEMPLATES: tuple[str, ...] = ("dhara_journey_live_v2", "dhara_journey_live")
 
 
+# 17 Dec 2026: the "_v3" templates (with buttons) were never created in
+# WhatsApp Manager, so every alert first got a Meta "template does not exist"
+# refusal and only then the working v2 went out (2-3 s slower, one failed call
+# each). v3 is skipped unless WHATSAPP_TRY_V3=true, and any template Meta says
+# does not exist is skipped for the rest of this server run.
+_MISSING_TEMPLATES: set[str] = set()
+_TEMPLATE_MISSING_CODES = {132001}
+
+
+def _worth_trying(template: str) -> bool:
+    if template in _MISSING_TEMPLATES:
+        return False
+    if template.endswith("_v3") and os.environ.get("WHATSAPP_TRY_V3", "").strip().lower() not in ("1", "true", "yes", "on"):
+        return False
+    return True
+
+
+def _template_missing(res: dict) -> bool:
+    try:
+        return int(res.get("error_code") or 0) in _TEMPLATE_MISSING_CODES
+    except (TypeError, ValueError):
+        return False
+
+
 async def send_first(
     *, to_phone: str, choices: list[tuple[str, list[str], list[str] | None]],
     link_id: str | None = None, alert_type: str | None = None,
@@ -125,12 +149,16 @@ async def send_first(
     not allowed...): the older wording would be skipped too."""
     res: dict = {"status": "failed", "reason": "no_template"}
     for template, params, button_params in choices:
+        if not _worth_trying(template):
+            continue
         res = await send_template(
             to_phone=to_phone, template=template, params=params,
             link_id=link_id, alert_type=alert_type, button_params=button_params,
         )
         if res.get("status") in ("sent", "simulated", "skipped"):
             return res
+        if _template_missing(res):
+            _MISSING_TEMPLATES.add(template)
         logger.info("[whatsapp] %s not sent (%s); trying the next wording",
                     template, res.get("error_code") or res.get("reason"))
     return res

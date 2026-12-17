@@ -138,10 +138,16 @@ test('W2-J04: app/(tabs)/index.tsx checks the SOS code phrase before trackEvent/
 
   // The SOS check must run, and its match branch must return before any
   // send-to-backend/analytics code further down in the same function.
+  // 17 Dec 2026 (Callistus): after a match Ask stays as it is (no jump to the
+  // Silent alert screen); all listening is shut first, then the locker records.
   const sosBlockMatch = src.match(
-    /if \(stored && isCodePhraseMatch\(q, stored\)\) \{[\s\S]*?await triggerSafetySequence\(\{[\s\S]*?startEvidenceRecording: startTriggerRecording,[\s\S]*?navigateToSilentAlert: \(\) => router\.push\('\/women\/silent-alert'\),[\s\S]*?\}\);[\s\S]*?setInput\(''\);[\s\S]*?return; \/\/ DO NOT send to LLM, analytics, or chat history/,
+    /if \(stored && isCodePhraseMatch\(q, stored\)\) \{[\s\S]*?quietAllListening\(\);[\s\S]*?setInput\(''\);[\s\S]*?await triggerSafetySequence\(\{[\s\S]*?startEvidenceRecording: startTriggerRecording,[\s\S]*?\}\);[\s\S]*?return true; \/\/ DO NOT send to LLM, analytics, or chat history/,
   );
-  assert.ok(sosBlockMatch, 'SOS code-phrase match block must call triggerSafetySequence with startEvidenceRecording + navigateToSilentAlert, then return before any send/analytics');
+  assert.ok(sosBlockMatch, 'SOS code-phrase match block must quiet listening, call triggerSafetySequence with startEvidenceRecording, then return before any send/analytics');
+  const sosBlock = sosBlockMatch![0];
+  assert.doesNotMatch(sosBlock, /navigateToSilentAlert/, 'Ask must stay on screen after a code phrase');
+  // send() runs the intercept before anything else is sent.
+  assert.match(src, /if \(await interceptCodePhrase\(q\)\) return;/);
 });
 
 test('W2-J04: triggerSafetySequence always attempts recording then navigation, with every recorder step wrapped against failure', () => {
