@@ -2180,6 +2180,13 @@ async def _startup():
     #
     # Gated by RETENTION_PURGE_ENABLED (default "false" — OPT-IN).
     # Set RETENTION_PURGE_ENABLED=true in the environment to turn this on.
+    # 30-day cool-off for Delete account (17 Dec 2026): hourly sweep that
+    # erases accounts whose 30 days are over. Always on, separate from the
+    # opt-in retention purge below, because the app promises the date.
+    # ACCOUNT_DELETION_SWEEP=false turns it off (tests / emergencies).
+    if os.getenv("ACCOUNT_DELETION_SWEEP", "true").strip().lower() not in ("false", "0", "no", "off"):
+        from account_deletion import run_due_deletions_loop
+        asyncio.create_task(run_due_deletions_loop(db))
     if os.getenv("RETENTION_PURGE_ENABLED", "false").strip().lower() in ("true", "1", "yes"):
         asyncio.create_task(run_retention_purge_loop())
     else:

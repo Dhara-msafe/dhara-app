@@ -253,6 +253,9 @@ def _email_type(subject: str) -> str:
     for needle, label in (
         ("verification code", "Sign-up code"),
         ("password reset", "Password reset code"),
+        ("will be deleted on", "Delete account: 30-day notice"),
+        ("is active again", "Delete account: cancelled by sign-in"),
+        ("has been deleted", "Delete account: done"),
         ("deletion", "Delete-account code"),
         ("invited you", "Safety contact invite"),
         ("started a journey", "Head Out: trip started"),
@@ -388,7 +391,9 @@ def account_deletion_otp_email(*, name: str, code: str, minutes: int) -> tuple[s
     inner = (
         '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
-        "use this code to permanently delete your Dhara account and all its data.</td></tr>"
+        "use this code to confirm deleting your Dhara account. Your account and all its data "
+        "will be permanently deleted 30 days after you confirm. Signing in before then "
+        "cancels the deletion.</td></tr>"
         '<tr><td align="center" style="padding:24px 0">'
         '<div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#12203A;'
         'background:#F3EFE7;border-radius:10px;padding:16px 8px">'
@@ -398,6 +403,54 @@ def account_deletion_otp_email(*, name: str, code: str, minutes: int) -> tuple[s
         "email — your account will not be deleted without it.</td></tr>"
     )
     return subject, _shell(inner)
+
+
+def account_deletion_scheduled_email(*, name: str, delete_on: str, days: int = 30) -> tuple[str, str]:
+    """17 Dec 2026: sent when Delete account starts the 30-day cool-off."""
+    subject = f"Your Dhara account will be deleted on {delete_on}"
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
+        "we received your request to delete your Dhara account.</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
+        f"Your account and all its data will be <b>permanently deleted on {escape(delete_on)}</b>, "
+        f"{days} days from today. Until then you are signed out on every device.</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
+        "<b>Changed your mind?</b> Just sign in to the Dhara app before that date. "
+        "The deletion will be cancelled and your account will be active again.</td></tr>"
+        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
+        "If you did not ask for this, sign in now to keep your account, then change your password.</td></tr>"
+    )
+    return subject, _shell(inner, notice=True)
+
+
+def account_deletion_cancelled_email(*, name: str) -> tuple[str, str]:
+    """17 Dec 2026: a sign-in during the cool-off cancelled the deletion."""
+    subject = "Welcome back: your Dhara account is active again"
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
+        "you signed in to Dhara, so we have cancelled the deletion of your account.</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
+        "Your account and your data are safe and active again. Nothing was deleted.</td></tr>"
+        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
+        "If this was not you, change your password in the app now.</td></tr>"
+    )
+    return subject, _shell(inner, notice=True)
+
+
+def account_deleted_email(*, name: str) -> tuple[str, str]:
+    """17 Dec 2026: the 30 days are over and everything has been erased."""
+    subject = "Your Dhara account has been deleted"
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
+        "the 30 days have passed, so your Dhara account and all its data have now been "
+        "permanently deleted, including your sign-in.</td></tr>"
+        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
+        "You are welcome to create a new account at any time. Thank you for using Dhara.</td></tr>"
+    )
+    return subject, _shell(inner, notice=True)
 
 
 def upi_status_email(*, name: str, status: str, message: str) -> tuple[str, str]:
