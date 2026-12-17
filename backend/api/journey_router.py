@@ -328,9 +328,9 @@ def _whatsapp_recipient(link: dict, type_: str) -> Optional[str]:
     from services import whatsapp as wa
     if type_ not in wa.ALERT_TEMPLATES:
         return None
-    if link.get("invitee_user_id"):
-        return None                      # has the app: gets a push instead
-    if link.get("status") != "accepted" or not link.get("whatsapp_consent_at"):
+    # 17 Dec 2026 (Callistus): app users get WhatsApp TOO, on top of the
+    # push, always. Accepting the invitation is the yes; STOP is respected.
+    if not wa.circle_member_agreed(link):
         return None                      # never message someone who has not agreed
     if link.get("muted") and type_ not in _ALWAYS_PUSH_TYPES:
         return None
@@ -591,8 +591,8 @@ async def _notify_linked_recipients(
             # retry or a second trigger never emails the same news twice.
             if doc and doc.get("deduplicated"):
                 continue
-            # WhatsApp (Dec 2026): the same news on WhatsApp for a trusted
-            # person with no app who agreed to it. Claimed separately from
+            # WhatsApp (Dec 2026): the same news on WhatsApp for every
+            # trusted person who agreed to it, app users included (17 Dec). Claimed separately from
             # email so one channel's retry never silences the other, and each
             # still goes at most once per alert key.
             if (idempotency_key and _whatsapp_recipient(link, type_)

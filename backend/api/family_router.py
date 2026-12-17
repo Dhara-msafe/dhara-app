@@ -63,6 +63,7 @@ async def _accept(link: dict, user: Optional[dict] = None) -> None:
         "status": "accepted", "responded_at": now, "email_consent_at": now,
         "contact_phone_e164": wa_e164,
         "whatsapp_consent_at": now if wa_e164 else None,
+        "whatsapp_stopped_at": None,
     }
     # Tapped OK inside the DHARA app while signed in: link their account, so
     # trip alerts reach them as app notifications.
@@ -114,10 +115,12 @@ def _html(title: str, inner: str) -> HTMLResponse:
     return HTMLResponse(page, headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store"})
 
 
-def _closed_page(state: str, owner: str) -> HTMLResponse:
+def _closed_page(state: str, owner: str, already: bool = False) -> HTMLResponse:
     if state == "accepted":
-        return _html("You said OK", f"<div class=\"done\">✅</div><h1>You're all set</h1>"
-                     f"<p>You'll get a message when {escape(owner)} reaches her place, misses a "
+        head = "Already done, you're all set" if already else "You're all set"
+        lead = "You already said OK. " if already else ""
+        return _html("You said OK", f"<div class=\"done\">✅</div><h1>{head}</h1>"
+                     f"<p>{lead}You'll get a message in the DHARA app and on WhatsApp when {escape(owner)} reaches her place, misses a "
                      "check-in, or asks for help.</p>")
     if state == "declined":
         return _html("Not now", "<h1>Okay, no messages</h1><p>You will not be contacted about "
@@ -135,7 +138,7 @@ async def family_ok_page(token: str):
     owner = _first((link or {}).get("owner_name"), "She")
     state = _state(link)
     if state != "open":
-        return _closed_page(state, owner)
+        return _closed_page(state, owner, already=True)
     o = escape(owner)
     t = escape(token)
     return _html(
@@ -160,7 +163,7 @@ async def family_ok_respond(token: str = Form(...), action: str = Form(...)):
     owner = _first((link or {}).get("owner_name"), "She")
     state = _state(link)
     if state != "open":
-        return _closed_page(state, owner)
+        return _closed_page(state, owner, already=True)
     if action == "ok":
         await _accept(link)
         return _closed_page("accepted", owner)

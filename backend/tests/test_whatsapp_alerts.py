@@ -224,9 +224,9 @@ async def env(monkeypatch):
     links = {
         # no app, agreed: gets WhatsApp
         "wa": {"id": f"LWA-{tok}", "contact_phone": "98765 43210", "whatsapp_consent_at": now},
-        # has the app: push only
+        # has the app but replied STOP on WhatsApp: push only
         "app": {"id": f"LAPP-{tok}", "invitee_user_id": "guard-app", "contact_phone": "9123456780",
-                "whatsapp_consent_at": now},
+                "whatsapp_stopped_at": now},
         # no app, never agreed to WhatsApp (accepted before Dec 2026)
         "old": {"id": f"LOLD-{tok}", "contact_phone": "9000000001"},
         # no app, agreed, but muted routine updates
@@ -345,14 +345,15 @@ async def test_invite_on_whatsapp_and_accept_records_consent(env):
 
 
 @pytest.mark.asyncio
-async def test_app_user_invite_gets_push_not_whatsapp(env):
+async def test_app_user_invite_gets_push_and_whatsapp(env):
     db, rec, links, pushes, jr, tc = env
     await db.users.insert_one({"id": "guard-x", "phone": "9811122299", "email": "x@example.com"})
     body = tc.InviteIn(name="Ravi", phone="9811122299", email="x@example.com")
     with patch.object(tc, "_send_invite_email", AsyncMock(return_value=False)):
         res = await tc.invite(body, user={"id": "owner-new", "name": "Priya"})
-    assert res["matched_existing_user"] and not res["invited_by_whatsapp"]
-    assert not FakeMeta.calls and pushes.await_count == 1
+    # 17 Dec 2026 (Callistus): app users get the WhatsApp invite too.
+    assert res["matched_existing_user"] and res["invited_by_whatsapp"]
+    assert _sent_to() == ["919811122299"] and pushes.await_count == 1
 
 
 # ── Delivery reports (webhook) ───────────────────────────────────────────────
@@ -644,3 +645,18 @@ async def test_token_info_never_returns_the_token(monkeypatch):
     res = await wa.token_info()
     assert res["ok"] and res["type"] == "SYSTEM_USER" and res["token_length"] == 16
     assert "SECRET-TOKEN-123" not in str(res)
+
+
+@pytest.mark.asyncio
+async def test_app_user_who_said_yes_gets_push_and_whatsapp(env):
+    """17 Dec 2026 (Callistus): everyone gets both, always, no switches."""
+    db, rec, links, pushes, jr, _ = env
+    # Accepted in the app before 17 Dec: no consent recorded, never said STOP.
+    await db.trusted_circle_links.update_one(
+        {"id": links["app"]["id"]}, {"$set": {"whatsapp_stopped_at": None}})
+    sfx = rec["expected_checkin_at"]
+    await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix=sfx)
+    await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix=sfx)
+    assert "919123456780" in _sent_to()
+    assert _sent_to().count("919123456780") == 1                         # once, even on retry
+    assert pushes.await_count == 1                                       # and the push, once
