@@ -9,6 +9,10 @@ services:
     env_file: /opt/dhara/.env
     environment:
       PORT: "8080"
+      # 18 Dec 2026 (Callistus): Ask DHARA meaning-based law search (RAG,
+      # rag_retrieval.py) ON for everyone on this server. To switch it off,
+      # change "on" to "off" here (or "qa" + RAG_QA_USERS in /opt/dhara/.env).
+      RAG_ENABLED: "on"
     restart: unless-stopped
     # Exactly ONE copy: background jobs and upload chunks live inside the process.
     deploy:
