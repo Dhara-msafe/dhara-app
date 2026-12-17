@@ -292,7 +292,7 @@ async def send_family_invite(link: dict, invite_token: str,
                 recipients=[invitee_user_id],
                 data={
                     "title": f"{owner} added you as family 👨‍👩‍👧",
-                    "message": "Tap OK to get her trip updates: arrived, missed check-in, help.",
+                    "message": f"Tap OK to get {owner}'s trip updates: arrived, missed check-in, help.",
                     "action_url": f"/family-ok/{invite_token}",
                 },
                 idempotency_key=f"fam_invite:{link['id']}:{ge.hash_token(invite_token)[:12]}",
@@ -328,8 +328,8 @@ async def email_invitation_page(token: str, r: Optional[str] = None):
                 return _page(
                     "This invitation has expired",
                     "<p>The link in the email was only valid for "
-                    f"{INVITE_TOKEN_DAYS} days. If you still want to be her safety "
-                    "contact, ask her to send a fresh invitation.</p>"
+                    f"{INVITE_TOKEN_DAYS} days. If you still want to be a safety "
+                    "contact, ask the person who invited you to send a fresh invitation.</p>"
                     "<p class=\"muted\">Nothing has been shared with you.</p>",
                 )
         except ValueError:
@@ -341,9 +341,9 @@ async def email_invitation_page(token: str, r: Optional[str] = None):
         return _page(
             "Already accepted ✅",
             f"<p>You are already {owner}&rsquo;s safety contact. Nothing more to do.</p>"
-            "<p>You will get her alerts in the DHARA app (if you use it) and on WhatsApp: "
-            "when she starts a journey, if she misses a check-in, if she asks for help, "
-            "and when she arrives.</p>"
+            f"<p>You will get {owner}&rsquo;s alerts in the DHARA app (if you use it) and on WhatsApp: "
+            "when a journey starts, if a check-in is missed, if they ask for help, "
+            "and when they arrive.</p>"
             f"<form method=\"post\" action=\"respond\"><input type=\"hidden\" name=\"token\" "
             f"value=\"{escape(token)}\"><button class=\"btn ghost\" name=\"action\" "
             "value=\"decline\">Stop contacting me</button></form>",
@@ -356,9 +356,9 @@ async def email_invitation_page(token: str, r: Optional[str] = None):
         )
 
     seeing = (
-        "the area she is in while a journey is running, and when she expects to arrive"
+        f"the area {owner} is in while a journey is running, and the expected arrival time"
         if shares else
-        "when she starts a journey and whether she arrives safely"
+        "when a journey starts and whether it ends safely"
     )
     wa_number = ""
     wa_e164 = link.get("contact_phone_e164") or to_e164(link.get("contact_phone"))
@@ -370,16 +370,16 @@ async def email_invitation_page(token: str, r: Optional[str] = None):
         pre = ("<p class=\"muted\">Confirm your answer below — one tap, so a link opened "
                "by accident cannot answer for you.</p>")
     return _page(
-        f"{owner} has asked you to be her safety contact",
-        f"<p>Dhara is an app that watches over her when she travels. If you agree, you "
-        f"will get a WhatsApp message{wa_number} or an email when she starts a journey, "
-        f"if she does not check in on time, and if she asks for help. "
-        f"You would see {escape(seeing)}.</p>"
+        f"{owner} has asked you to be a safety contact",
+        f"<p>Dhara is an app that helps people stay safe when they travel. If you agree, you "
+        f"will get a WhatsApp message{wa_number} or an email when {owner} starts a journey, "
+        f"does not check in on time, or asks for help. "
+        f"You would see {seeing}.</p>"
         "<p>You do not need the app, an account or a password.</p>"
         f"{pre}"
         f"<form method=\"post\" action=\"respond\">"
         f"<input type=\"hidden\" name=\"token\" value=\"{escape(token)}\">"
-        "<button class=\"btn\" name=\"action\" value=\"accept\">Yes, I will be her contact</button>"
+        "<button class=\"btn\" name=\"action\" value=\"accept\">Yes, I will be a safety contact</button>"
         "<button class=\"btn ghost\" name=\"action\" value=\"decline\">No, do not contact me</button>"
         "</form>"
         "<p class=\"muted\">You can stop at any time by opening this same link again, or "
@@ -414,10 +414,10 @@ async def email_invitation_respond(token: str = Form(...), action: str = Form(..
         logger.info("[trusted_circle] an email invitation was accepted")
         await _notify_owner_accepted(link, link.get("contact_name") or "")
         return _page(
-            "Thank you — you are now her safety contact",
-            f"<p>{escape(link.get('owner_name') or 'She')} will be told that you agreed.</p>"
-            "<p>You will get a WhatsApp message or an email when she starts a journey, "
-            "if she does not check in on time, if she asks for help, and when she arrives. "
+            "Thank you — you are now a safety contact",
+            f"<p>{escape(link.get('owner_name') or 'They')} will be told that you agreed.</p>"
+            "<p>You will get a WhatsApp message or an email when a journey starts, "
+            "if a check-in is missed, if they ask for help, and when they arrive. "
             "Nothing else.</p>"
             "<p class=\"muted\">To stop, open the invitation link again and choose "
             "&ldquo;Stop contacting me&rdquo;.</p>",
@@ -431,7 +431,7 @@ async def email_invitation_respond(token: str = Form(...), action: str = Form(..
     logger.info("[trusted_circle] an email invitation was declined")
     return _page(
         "Done — you will not be contacted",
-        "<p>We have removed you from her safety contacts. She is told that you declined, "
+        "<p>We have removed you from their safety contacts. They are told that you declined, "
         "but not why.</p><p class=\"muted\">Your address is kept only so that the same "
         "invitation cannot be sent to you again.</p>",
     )
