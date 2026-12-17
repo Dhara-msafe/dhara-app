@@ -37,6 +37,7 @@ import {
   type InviteLink, type Permissions,
 } from '@/src/trustedCircle/api';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
+import { DurationWheelSheet, formatDuration } from '@/src/familyJourney/TimeWheelPicker';
 
 const c = theme.colors;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -110,7 +111,13 @@ export default function TrustedCircleAndRules() {
   const [pending, setPending] = useState<InviteLink[]>([]);
   const [loadingCircle, setLoadingCircle] = useState(false);
   const [durationMins, setDurationMins] = useState(60);
+  // 17 Dec 2026 (Callistus): a 5th chip, "Custom", opens the same wheel as
+  // Family Journey's times, for any length (5-minute steps, at least 10 min and
+  // always longer than the reminder, so the reminder comes first).
+  const [customOpen, setCustomOpen] = useState(false);
+  const isCustom = !DURATIONS.some(d => d.mins === durationMins);
   const [remindBeforeMins, setRemindBeforeMins] = useState<number | null>(5);
+  const customMin = Math.max(10, (remindBeforeMins ?? 0) + 5);
   const [autoNotifyOnNoResponse, setAutoNotifyOnNoResponse] = useState(true);
   const [openPicker, setOpenPicker] = useState<'remind' | 'response' | null>(null);
   const [starting, setStarting] = useState(false);
@@ -381,7 +388,28 @@ export default function TrustedCircleAndRules() {
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.durTxt, durationMins === d.mins && styles.durTxtActive]}>{d.label}</Text>
             </Pressable>
           ))}
+          <Pressable
+            testID="headout-circle-dur-custom"
+            style={(s) => [styles.durChip, isCustom && styles.durChipActive, focusRingStyle(s)]}
+            onPress={() => setCustomOpen(true)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: isCustom }}
+            accessibilityLabel={isCustom ? `Custom: ${formatDuration(durationMins)}. Change` : 'Custom time'}
+          >
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.durTxt, isCustom && styles.durTxtActive]}>
+              {isCustom ? formatDuration(durationMins) : 'Custom'}
+            </Text>
+          </Pressable>
         </View>
+        <DurationWheelSheet
+          visible={customOpen}
+          title="Check-in time"
+          initialMinutes={isCustom ? durationMins : 90}
+          minMinutes={customMin}
+          onSet={(m) => { setDurationMins(m); setCustomOpen(false); }}
+          onCancel={() => setCustomOpen(false)}
+          testID="headout-custom-dur"
+        />
 
         <Pressable
           testID="headout-circle-remind-picker"
@@ -481,7 +509,7 @@ export default function TrustedCircleAndRules() {
               <RecapRow
                 icon="time-outline"
                 label="Check-in time"
-                value={DURATIONS.find(d => d.mins === durationMins)?.label ?? `${durationMins} min`}
+                value={DURATIONS.find(d => d.mins === durationMins)?.label ?? formatDuration(durationMins)}
                 editLabel="Change check-in time"
                 onEdit={() => setShowRecap(false)}
               />

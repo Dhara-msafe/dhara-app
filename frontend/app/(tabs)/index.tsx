@@ -56,6 +56,7 @@ import { verifiedLabel, isStale, STALE_WARNING_TEXT } from '@/src/citationStalen
 import { getStoredPhrase, getHidePhrase } from '@/src/women/codePhraseStore';
 import { isCodePhraseMatch } from '@/src/women/codePhraseMatcher';
 import { triggerSafetySequence } from '@/src/women/safetyTriggerCoordinator';
+import { proveCapture, confirmPendingProofs } from '@/src/women/evidenceProof';
 import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import { activateCover } from '@/src/women/coverState';
 import { traceEvent } from '@/src/activityTrace';
@@ -616,6 +617,11 @@ export default function ChatScreen() {
     }
     return false;
   }, [quietAllListening, user, startTriggerRecording]);
+  // Seals of evidence saved while offline are sent when Ask opens with signal
+  // (fingerprint + time only; never the file or the place).
+  useEffect(() => {
+    if (token) void confirmPendingProofs(user?.id || 'device', token);
+  }, [token, user?.id]);
   const interceptCodePhraseRef = useRef(interceptCodePhrase);
   interceptCodePhraseRef.current = interceptCodePhrase;
 
@@ -1888,8 +1894,10 @@ export default function ChatScreen() {
       // runs in the background stops it, SAVES it to the Evidence Locker and
       // frees the mic, then listens for the question as normal.
       const freeMic: Promise<unknown> = getEvidenceOwner() === 'trigger'
-        ? stopTriggerRecording().then(({ saved }) => {
+        ? stopTriggerRecording().then(({ saved, item, scope }) => {
             traceEvent('evidence_trigger_stopped_by_mic');
+            // Seal it (fingerprint + DHARA time). Never asks for location here.
+            if (saved && item && scope) void proveCapture(scope, item, { mayAskLocation: false, token: token ?? null });
             traceEvent(saved ? 'evidence_trigger_recording_saved' : 'evidence_trigger_recording_save_failed');
             traceEvent('mic_released');
           }).catch(() => {})
@@ -1902,7 +1910,7 @@ export default function ChatScreen() {
       setRecording(false);
       notify('Mic unavailable', err?.message || 'Could not start recording.');
     }
-  }, [startRecording, slideX, slideY, micPulse, notify, getEvidenceOwner, stopTriggerRecording]);
+  }, [startRecording, slideX, slideY, micPulse, notify, getEvidenceOwner, stopTriggerRecording, token]);
 
   const onMicPressOut = useCallback(() => {
     // Synchronously drop the held flag so any in-flight startRecording aborts.
