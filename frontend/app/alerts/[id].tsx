@@ -109,6 +109,24 @@ export default function AlertDetail() {
           <Text style={styles.bannerBody}>{msgFn(alert.owner_name)}</Text>
         </View>
 
+        {/* 17 Dec 2026 (Callistus): the live map must be one tap away on
+            EVERY journey alert, not only when the alert itself carried a
+            location (journey_started has none yet). The server only sends
+            journey_token while this person may see live location on an open
+            journey, so its presence is the gate. */}
+        {!!alert.journey_token && !revoked && (
+          <Pressable
+            onPress={() => router.push(`/guardian/${alert.journey_token}` as any)}
+            style={(s) => [styles.liveBtn, { marginTop: 0, marginBottom: 12 }, focusRingStyle(s)]}
+            testID="alert-see-live"
+            accessibilityRole="button"
+            accessibilityLabel={`See ${alert.owner_name}'s live location`}
+          >
+            <Ionicons name="navigate" size={16} color="#fff" />
+            <Text style={styles.liveBtnTxt}>See live location on the map</Text>
+          </Pressable>
+        )}
+
         {alert.type === 'missed_checkin' && (
           <View style={styles.noteBox}>
             <Ionicons name="information-circle-outline" size={16} color={c.navy} />
@@ -144,20 +162,6 @@ export default function AlertDetail() {
                 <Pressable onPress={onOpenMaps} style={(s) => [styles.linkRow, focusRingStyle(s)]} testID="alert-open-maps" hitSlop={10} accessibilityRole="button" accessibilityLabel="Open in Maps">
                   <Ionicons name="map-outline" size={16} color={c.navy} />
                   <Text style={styles.linkTxt}>Open in Maps</Text>
-                </Pressable>
-              )}
-              {/* The server only sends journey_token while this person may see
-                  live location on an open journey, so its presence is the gate. */}
-              {!!alert.journey_token && (
-                <Pressable
-                  onPress={() => router.push(`/guardian/${alert.journey_token}` as any)}
-                  style={(s) => [styles.liveBtn, focusRingStyle(s)]}
-                  testID="alert-see-live"
-                  accessibilityRole="button"
-                  accessibilityLabel={`See ${alert.owner_name}'s live location`}
-                >
-                  <Ionicons name="navigate" size={16} color="#fff" />
-                  <Text style={styles.liveBtnTxt}>See live location</Text>
                 </Pressable>
               )}
             </>
