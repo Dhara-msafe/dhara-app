@@ -7,8 +7,8 @@
  *    is already granted, to bias address suggestions.
  *  • Foreground only: no background task, no geofence, no persistence. The
  *    watcher stops on unmount and whenever the app leaves the foreground.
- *  • Separate from the journey GPS upload flow (EXPO_PUBLIC_GO1B_GPS) and
- *    from guardian-share — this hook touches neither.
+ *  • Separate from the journey GPS upload flow (EXPO_PUBLIC_GO1B_GPS) —
+ *    this hook does not touch it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';

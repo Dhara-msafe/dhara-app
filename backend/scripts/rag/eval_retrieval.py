@@ -22,6 +22,15 @@ Sources, each scored against devset.json:
   vec_core   Gemini vector search, 29 core Acts only  (Monday's filter)
   vec_all    Gemini vector search, ALL Acts that apply: central + user's state
   today_vec  today + vec_all, no rule between them   (upper bound for hybrid)
+  hybrid     what the chat does with RAG switched ON: the REAL rag_retrieval
+             code (citation lane, floor, core boost, merge) + curated + text
+
+  --sweep    after the run, re-scores hybrid for a grid of floor / core boost /
+             max hits from ONE vector search per question (no extra calls)
+  --parser   use the chat parser's rewritten question (one extra LLM call per
+             question; reports how often it fell back). Alone: every source uses it.
+  --vector-raw  with --parser: curated + text use the rewrite, RAG uses the
+             user's own words (what chat_router does from 17 Dec)
 
 Scoring
   answer / citation  hit@1 and hit@k: is an expected section ranked 1st / in top k
@@ -51,7 +60,7 @@ import providers as P  # noqa: E402  (also loads backend/.env)
 
 DEVSET    = HERE / "devset.json"
 CORE_ACTS = HERE / "core_acts.json"
-ALL_SOURCES = ["curated", "text", "today", "vec_core", "vec_all", "today_vec"]
+ALL_SOURCES = ["curated", "text", "today", "vec_core", "vec_all", "today_vec", "hybrid"]
 _SEC = re.compile(r"(?:Section|Article)\s+([0-9]+[A-Za-z]*)")
 
 
@@ -154,6 +163,77 @@ def apply_today_rule(curated: list[dict], text: list[dict]) -> list[dict]:
     return curated + text
 
 
+# --------------------------------------------------------------------------
+# hybrid: the backend's real rag_retrieval module
+# --------------------------------------------------------------------------
+def load_rag():
+    """Import backend/rag_retrieval.py and switch it on for this process only.
+
+    The backend's Vertex client reads GOOGLE_SERVICE_ACCOUNT_JSON (the JSON
+    text). On a laptop the key is a file (GOOGLE_APPLICATION_CREDENTIALS), so
+    its text is loaded into this process's environment — never printed or saved.
+    """
+    if not os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON"):
+        path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
+        if path and Path(path).is_file():
+            os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"] = Path(path).read_text(encoding="utf-8")
+    os.environ["RAG_ENABLED"] = "on"
+    import rag_retrieval as rag
+    return rag
+
+
+def hybrid_context(rag, curated_raw: list[dict], text_raw: list[dict], vec_hits: list[dict],
+                   status: str, max_hits: int) -> list[dict]:
+    """Same steps as chat_router.py: merge when RAG is ok, else today's rule."""
+    if status == "ok":
+        db = rag.merge_db_hits(list(text_raw), list(vec_hits), max_hits)
+    elif text_raw and (curated_raw or any(h.get("is_anchored") for h in text_raw)):
+        db = [h for h in text_raw if h.get("is_anchored")]
+    else:
+        db = list(text_raw)
+    return dedupe([norm_curated(h) for h in curated_raw] +
+                  [norm_db(h, "vector" if h.get("source") == "vector" else "text") for h in db])
+
+
+def sweep(rows: list[dict], codes: dict, rag) -> None:
+    floors = [0.76, 0.77, 0.78, 0.79, 0.80, 0.81, 0.82, 0.83, 0.84, 0.86]
+    boosts = [0.0, 0.005, 0.01, 0.02]
+    caps = [1, 2, 3, 5]
+    print("\n  SWEEP (hybrid, whole context)  floor / boost / max hits")
+    print(f"  {'floor':>6} {'boost':>6} {'max':>4} {'answer ok':>10} {'hit@1':>7} {'abstain ok':>11} "
+          f"{'wrong-state ok':>15} {'avg noise':>10}")
+    best = None
+    for f in floors:
+        for b in boosts:
+            for c in caps:
+                ans = ab = ws = h1 = noise = n_ans = n_ab = n_ws = 0
+                for r in rows:
+                    ranked, verdict = rag.rank_sections([dict(x) for x in r["cands"]], f, b)
+                    vec = [x["hit"] for x in ranked[:c]] if verdict == "ok" else []
+                    ctx = hybrid_context(rag, r["cur_raw"], r["txt_raw"], vec,
+                                         "ok" if (verdict == "ok" and not r["citation"]) else "skip", c)
+                    sc = score(r["q"], ctx, 99, codes)
+                    k = r["q"]["kind"]
+                    if k in ("answer", "citation"):
+                        n_ans += 1; ans += sc["pass"]; h1 += sc["hit1"]; noise += sc.get("noise", 0)
+                    elif k == "abstain":
+                        n_ab += 1; ab += sc["pass"]
+                    elif k == "wrong_state":
+                        n_ws += 1; ws += sc["pass"]
+                pct = lambda a, n: 100 * a / n if n else 0.0
+                line = (pct(ans, n_ans), pct(h1, n_ans), pct(ab, n_ab), pct(ws, n_ws), noise / max(1, n_ans))
+                print(f"  {f:6.2f} {b:6.3f} {c:4d} {line[0]:9.1f}% {line[1]:6.1f}% {line[2]:10.1f}% "
+                      f"{line[3]:14.1f}% {line[4]:10.1f}")
+                key = (line[0] + line[2] + line[3], line[1], -line[4])
+                if best is None or key > best[0]:
+                    best = (key, f, b, c, line)
+    _, f, b, c, line = best
+    print(f"\n  best by (answer ok + abstain ok + wrong-state ok), then hit@1, then less noise:")
+    print(f"    RAG_FLOOR={f}  RAG_CORE_BOOST={b}  RAG_MAX_HITS={c}  ->  answer {line[0]:.1f}%  "
+          f"hit@1 {line[1]:.1f}%  abstain {line[2]:.1f}%  wrong-state {line[3]:.1f}%  noise {line[4]:.1f}")
+    print("    (a choice for the owner, not applied anywhere)")
+
+
 def dedupe(hits: list[dict]) -> list[dict]:
     seen, out = set(), []
     for h in hits:
@@ -210,6 +290,10 @@ def provenance() -> str:
 async def run(args) -> int:
     dev = json.loads(DEVSET.read_text(encoding="utf-8"))
     qs = [q for q in dev["questions"] if not args.only or q["id"] in args.only]
+    # Load the service account and the rag module BEFORE the backend modules,
+    # so the backend's settings see Vertex AI (as on the server) and the parser
+    # uses the same Gemini model as production.
+    rag = load_rag() if ("hybrid" in args.sources or args.sweep or args.parser) else None
     src = Sources(args.k)
     curated_items = max(
         (v for v in vars(src.corpus).values()
@@ -221,24 +305,78 @@ async def run(args) -> int:
     print(f"  sources         : {', '.join(args.sources)}\n")
 
     need_vec = any(s.startswith("vec") or s == "today_vec" for s in args.sources)
+    if rag is not None:
+        if not await rag.verify_index(src.adb):
+            sys.exit(f"FAIL  rag not ready: {rag._ready_reason}")
+        cfg = rag.settings()
+        print(f"  rag             : floor {cfg['floor']}  boost {cfg['core_boost']}  max hits {cfg['max_hits']}"
+              f"  ({len(rag.CORE_ACTS)} core Acts)  embed text: {'raw question (text search: parser)' if args.vector_raw else ('parser' if args.parser else 'raw question')}\n")
+    parse_query = None
+    parser_fallbacks = 0
+    if args.parser:
+        # The backend's settings module insists on these two app settings at
+        # import time; the parser uses neither. In-process placeholders only:
+        # this script never touches the app database or signs anything.
+        os.environ.setdefault("DB_NAME", "eval-not-used")
+        os.environ.setdefault("JWT_SECRET", "eval-not-used")
+        from engine.query_parser import parse_query
+        from services.llm_client import light_model
+        print(f"  parser model    : {' / '.join(light_model())}  (same call the chat makes; "
+              f"'today' and 'hybrid' both use its rewrite, as the chat does)\n")
+    sweep_rows: list[dict] = []
     results, timing = [], {s: [] for s in args.sources}
     for q in qs:
         st, text_q = q.get("state"), q["question"]
         row = {"id": q["id"], "kind": q["kind"], "question": text_q, "state": st}
         hits: dict = {}
 
-        t = time.time(); cur = src.curated(text_q, st); timing.setdefault("curated", []).append(time.time() - t)
+        retr_q = text_q
+        if parse_query is not None:
+            lq = await parse_query(text_q, "en")
+            retr_q = getattr(lq, "normalized_query", None) or text_q
+            if retr_q.strip().lower() == text_q.strip().lower():
+                parser_fallbacks += 1
+            row["retrieval_text"] = retr_q
+        t = time.time(); cur = src.curated(retr_q, st); timing.setdefault("curated", []).append(time.time() - t)
         hits["curated"] = cur
-        if any(s in args.sources for s in ("text", "today", "today_vec")):
+        cur_raw = src.corpus.retrieve(retr_q, limit=3) + (src.corpus.retrieve_state(retr_q, st, limit=2) if st else [])
+        txt_raw: list = []
+        if any(s in args.sources for s in ("text", "today", "today_vec", "hybrid")) or args.sweep:
             t = time.time()
             try:
-                txt = await src.text(text_q, st)
+                txt_raw = await src.corpus_db.retrieve_db(src.adb, retr_q, state_code=st, limit=3)
             except Exception as e:
                 print(f"  {q['id']}: text search failed: {type(e).__name__}: {str(e)[:120]}")
-                txt = []
+                txt_raw = []
+            txt = [norm_db(h, "text") for h in txt_raw]
             timing.setdefault("text", []).append(time.time() - t)
             hits["text"] = txt
             hits["today"] = dedupe(apply_today_rule(cur, txt))
+        if rag is not None:
+            t = time.time()
+            vec_q = text_q if args.vector_raw else retr_q
+            vh, meta = await rag.retrieve_vector(src.adb, vec_q, state_code=st, user_id="eval")
+            hits["hybrid"] = hybrid_context(rag, cur_raw, txt_raw, vh, meta["status"], rag.settings()["max_hits"])
+            timing.setdefault("hybrid", []).append(time.time() - t)
+            row["rag"] = {k: meta.get(k) for k in ("status", "top_score", "ms", "hits")}
+            if args.sweep:
+                citation = rag.is_citation_query(vec_q)
+                cands = []
+                if not citation:
+                    vec, _ = await rag.embed_query(vec_q)           # cached: no new call
+                    if vec is not None:
+                        cfg = dict(rag.settings(), chunk_limit=40, num_candidates=150)
+                        secs = rag._collapse(await rag._search_chunks(src.adb, vec, rag._jurisdictions(st), cfg))
+                        docs = {str(d["_id"]): d for d in await src.adb.legal_sections.find(
+                            {"_id": {"$in": [x["section_id"] for x in secs]}}, rag._PROJ).to_list(None)}
+                        for x in secs:
+                            d = docs.get(x["section_id"])
+                            if d:
+                                h = src.corpus_db._shape(d, x["score"], None, is_anchored=False)
+                                h["source"] = "vector"
+                                cands.append({**x, "hit": h})
+                sweep_rows.append({"q": q, "cur_raw": cur_raw, "txt_raw": txt_raw,
+                                   "cands": cands, "citation": citation})
         if need_vec:
             t = time.time(); qvec = P.embed_query("gemini", text_q); emb = time.time() - t
             if "vec_core" in args.sources:
@@ -252,7 +390,7 @@ async def run(args) -> int:
 
         for s in args.sources:
             h = hits.get(s, [])
-            row[s] = score(q, h, args.k if s not in ("today", "today_vec") else 99, src.codes)
+            row[s] = score(q, h, args.k if s not in ("today", "today_vec", "hybrid") else 99, src.codes)
         results.append(row)
 
         marks = "  ".join(f"{s}:{'✓' if row[s].get('pass') else '✗'}" for s in args.sources)
@@ -286,6 +424,17 @@ async def run(args) -> int:
             print(f"\n  calibration ({s} top score): answerable {min(a):.3f}-{max(a):.3f} "
                   f"(median {sorted(a)[len(a)//2]:.3f}) | should-abstain {min(x):.3f}-{max(x):.3f}")
 
+    if "hybrid" in args.sources:
+        st_count: dict = {}
+        for r in results:
+            s_ = (r.get("rag") or {}).get("status", "-")
+            st_count[s_] = st_count.get(s_, 0) + 1
+        print(f"\n  hybrid RAG outcomes: {st_count}")
+    if args.parser:
+        print(f"  parser: kept the raw question (fallback or no change) on {parser_fallbacks}/{len(results)}")
+    if args.sweep and rag is not None:
+        sweep(sweep_rows, src.codes, rag)
+
     out = HERE / f"eval_{time.strftime('%Y%m%d_%H%M%S')}.jsonl"
     with out.open("w", encoding="utf-8") as fh:
         for r in results:
@@ -300,7 +449,13 @@ def main() -> int:
     ap.add_argument("--sources", nargs="*", default=ALL_SOURCES, choices=ALL_SOURCES)
     ap.add_argument("-k", "--k", type=int, default=3)
     ap.add_argument("-v", "--verbose", action="store_true", help="print the hits per source")
+    ap.add_argument("--sweep", action="store_true", help="grid of floor/boost/max hits for hybrid")
+    ap.add_argument("--parser", action="store_true", help="use the parser's rewrite, as the chat does")
+    ap.add_argument("--vector-raw", action="store_true",
+                    help="with --parser: RAG searches with the user's own words, text search with the rewrite")
     args = ap.parse_args()
+    if args.vector_raw and not args.parser:
+        ap.error("--vector-raw only makes sense with --parser")
     return asyncio.run(run(args))
 
 
