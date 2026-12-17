@@ -52,17 +52,19 @@ def _is_guest(user: dict) -> bool:
     return bool(user.get("is_guest")) or str(user.get("id", "")).startswith("guest_")
 
 
-def _whatsapp_number(link: dict) -> Optional[str]:
-    """+91 number for anyone in the circle who agreed to WhatsApp (app users
-    too, 17 Dec 2026), else None.
-    Fails closed on every check."""
+async def _whatsapp_number(link: dict) -> tuple[Optional[str], Optional[str]]:
+    """(+91 number, None) for anyone in the circle who agreed to WhatsApp
+    (app users too, 17 Dec 2026; their own account phone first, 18 Dec),
+    else (None, reason). Fails closed on every check."""
     from api.alerts_router import _type_permission_granted
     from services import whatsapp as wa
-    if not wa.circle_member_agreed(link):
-        return None
+    why = wa.skip_reason(link)
+    if why:
+        return None, why
     if not _type_permission_granted(ALERT_TYPE, link):
-        return None
-    return wa.to_e164(link.get("contact_phone_e164") or link.get("contact_phone"))
+        return None, "this alert type is off for them"
+    number = await wa.member_number(link)
+    return (number, None) if number else (None, "no phone number")
 
 
 @router.post("/send")
@@ -113,15 +115,16 @@ async def send_silent_alert(body: SilentAlertIn, user: dict = Depends(current_us
                 doc = await create_alert_and_notify(
                     type_=ALERT_TYPE, owner_id=user["id"], owner_name=owner_name,
                     link=link, payload=payload, idempotency_key=f"{key_base}:{link['id']}",
-                    push_title="Silent alert",
-                    push_message=f"{owner_name} sent you a silent alert. Open DHARA now.",
+                    push_title=None, push_message=None,   # 18 Dec 2026: circle_push_text wording
                 )
                 if doc:
                     pushed += 1
                     got = True
             # 17 Dec 2026 (Callistus): WhatsApp as well, for everyone who
             # accepted, app users included. No switches (his call).
-            number = _whatsapp_number(link)
+            number, why = await _whatsapp_number(link)
+            if not number and why:
+                await wa.log_skipped(link, ALERT_TYPE, why)
             if number:
                 sees_location = (link.get("permissions") or {}).get("temp_location") is True
                 loc_text = _maps_link(body.lat, body.lng) if (has_loc and sees_location) else "Not shared"

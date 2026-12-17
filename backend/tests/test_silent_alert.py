@@ -77,7 +77,8 @@ async def test_push_to_app_user_whatsapp_to_no_app_contact(env):
     out = await sa.send_silent_alert(sa.SilentAlertIn(lat=18.52, lng=73.85, accuracy=10), OWNER)
     assert out["push"] == 1 and out["whatsapp"] == 2 and out["not_reached"] == 2 and out["people"] == 5
     assert sent["push"][0]["recipients"] == ["u-app"]
-    assert sent["push"][0]["data"]["title"] == "Silent alert"
+    assert sent["push"][0]["data"]["title"].startswith("🆘 Silent alert from")  # 18 Dec 2026 clearer wording
+    assert sent["push"][0]["data"]["urgent"] == "1"
     tmpl = [w for w in sent["wa"] if w["template"] == "dhara_silent_alert"]
     assert len(tmpl) == 2
     locs = sorted(w["params"][3] for w in tmpl)
