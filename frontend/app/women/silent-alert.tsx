@@ -111,7 +111,7 @@ export default function SilentAlert() {
       setSentNote(r.sent > 0
         ? `Alert sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'} (${parts.join(', ')}).`
         : 'Nobody could be reached. Call 112 if you are in danger.');
-      const miss = r.not_reached > 0 ? ` ${r.not_reached} could not be reached (no DHARA app, and they haven't agreed to WhatsApp).` : '';
+      const miss = r.not_reached > 0 ? ` ${r.not_reached} could not be reached (no DHARA app and no WhatsApp number, or they replied STOP).` : '';
       setStatus(`${evidenceNotice}${miss}`.trim());
     } catch (e: any) {
       setStatus(`${evidenceNotice}${e?.message || 'The alert could not be sent. Try again, or call 112.'}`);
@@ -138,7 +138,7 @@ export default function SilentAlert() {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.infoBox}>
           <Ionicons name="logo-whatsapp" size={20} color="#1E6B3A" />
-          <Text testID="silent-alert-disclosure" style={styles.infoTxt}>Sends an alert to everyone in your trusted circle who accepted: in the DHARA app and on WhatsApp (WhatsApp for those who agreed to it). Nothing is sent until you tap Send. Their phone may make a sound.</Text>
+          <Text testID="silent-alert-disclosure" style={styles.infoTxt}>Sends an alert to everyone in your trusted circle who accepted: in the DHARA app and on WhatsApp. Nothing is sent until you tap Send. Their phone may make a sound.</Text>
         </View>
         <Text style={styles.small}>What they get</Text>
         <Text testID="silent-alert-message" selectable style={styles.message}>{`${user?.name || 'You'} has sent you a silent alert from DHARA and may need help.${coords ? '\nLocation: shared with people allowed to see it.' : ''}\nPlease try to reach them now. If you cannot reach them and are worried, call 112.`}</Text>

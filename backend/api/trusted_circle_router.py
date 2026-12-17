@@ -81,13 +81,6 @@ class InviteIn(BaseModel):
 
 class RespondIn(BaseModel):
     action: str   # "accept" | "decline"
-    # 17 Dec 2026 (Callistus): app users get WhatsApp too, on every alert,
-    # once they say yes. The accept screen shows the line switched on.
-    whatsapp: bool = True
-
-
-class WhatsAppIn(BaseModel):
-    on: bool
 
 
 class MuteIn(BaseModel):
@@ -129,8 +122,14 @@ def _public_link(link: dict) -> dict:
         "invite_token_expires_at": link.get("invite_token_expires_at"),
         "kind": link.get("kind"),
         # 17 Dec 2026: WhatsApp alerts on top of app notifications.
-        "whatsapp_on": bool(link.get("whatsapp_consent_at")),
+        "whatsapp_on": _wa_on(link),
     }
+
+
+def _wa_on(link: dict) -> bool:
+    from services.whatsapp import circle_member_agreed
+    return circle_member_agreed(link) and bool(
+        link.get("contact_phone_e164") or to_e164(link.get("contact_phone")))
 
 
 async def _member_whatsapp_number(link: dict, user: dict) -> Optional[str]:
@@ -341,9 +340,11 @@ async def email_invitation_page(token: str, r: Optional[str] = None):
 
     if link.get("status") == "accepted":
         return _page(
-            "You are already her safety contact",
-            f"<p>You agreed to be {owner}&rsquo;s safety contact. You will get a WhatsApp "
-            "message or an email when she starts a journey and if she misses her check-in.</p>"
+            "Already accepted ✅",
+            f"<p>You are already {owner}&rsquo;s safety contact. Nothing more to do.</p>"
+            "<p>You will get her alerts in the DHARA app (if you use it) and on WhatsApp: "
+            "when she starts a journey, if she misses a check-in, if she asks for help, "
+            "and when she arrives.</p>"
             f"<form method=\"post\" action=\"respond\"><input type=\"hidden\" name=\"token\" "
             f"value=\"{escape(token)}\"><button class=\"btn ghost\" name=\"action\" "
             "value=\"decline\">Stop contacting me</button></form>",
@@ -408,7 +409,8 @@ async def email_invitation_respond(token: str = Form(...), action: str = Form(..
                       # The page they agreed on says WhatsApp messages will
                       # come (Dec 2026); only a number we could read counts.
                       "contact_phone_e164": wa_e164,
-                      "whatsapp_consent_at": now if wa_e164 else None}},
+                      "whatsapp_consent_at": now if wa_e164 else None,
+                      "whatsapp_stopped_at": None}},
         )
         logger.info("[trusted_circle] an email invitation was accepted")
         await _notify_owner_accepted(link, link.get("contact_name") or "")
@@ -538,9 +540,11 @@ async def invite(body: InviteIn, user: dict = Depends(current_user)):
     # ── 4. Send the email invite (always when email is given) ─────────────────
     emailed = await _send_invite_email(doc, invite_token)
 
-    # ── 4b. WhatsApp invite for someone with no DHARA account (Dec 2026) ──────
+    # ── 4b. WhatsApp invite to everyone with a number (17 Dec 2026, Callistus:
+    # app users get it too; if they already accepted in the app, the link
+    # just says "Already accepted").
     whatsapped = False
-    if not invitee and doc["contact_phone_e164"]:
+    if doc["contact_phone_e164"]:
         whatsapped = await _send_invite_whatsapp(doc, invite_token)
 
     # ── 5. If we found an existing DHARA user, also push them in-app ─────────
@@ -656,42 +660,21 @@ async def respond(link_id: str, body: RespondIn, user: dict = Depends(current_us
     now = datetime.now(timezone.utc).isoformat()
     sets: dict = {"status": new_status, "responded_at": now}
     wa_on = False
-    if new_status == "accepted" and body.whatsapp:
+    if new_status == "accepted":
+        # 17 Dec 2026 (Callistus): accepting means alerts in the app AND on
+        # WhatsApp, always. No switch.
         number = await _member_whatsapp_number(link, user)
         if number:
             sets["contact_phone_e164"] = number
             sets["whatsapp_consent_at"] = now
+            sets["whatsapp_stopped_at"] = None
             wa_on = True
-    if new_status == "declined":
+    else:
         sets["whatsapp_consent_at"] = None
     await db.trusted_circle_links.update_one({"id": link_id}, {"$set": sets})
     if new_status == "accepted":
         await _notify_owner_accepted(link, link.get("contact_name") or user.get("name") or "")
     return {"ok": True, "status": new_status, "whatsapp_on": wa_on}
-
-
-@router.patch("/trusted-circle/invitations/{link_id}/whatsapp")
-async def set_whatsapp(link_id: str, body: WhatsAppIn, user: dict = Depends(current_user)):
-    """The trusted person (app user) turns WhatsApp alerts on or off for this
-    circle. App notifications keep coming either way."""
-    link = await db.trusted_circle_links.find_one({"id": link_id})
-    if not link:
-        raise HTTPException(404, "Invitation not found")
-    if link.get("invitee_user_id") != user["id"]:
-        raise HTTPException(403, "Not your membership")
-    if link.get("status") != "accepted":
-        raise HTTPException(400, "Accept the invitation first")
-    if not body.on:
-        await db.trusted_circle_links.update_one(
-            {"id": link_id}, {"$set": {"whatsapp_consent_at": None}})
-        return {"ok": True, "whatsapp_on": False}
-    number = await _member_whatsapp_number(link, user)
-    if not number:
-        raise HTTPException(400, "Add your mobile number in Me > Edit profile to get WhatsApp alerts.")
-    await db.trusted_circle_links.update_one(
-        {"id": link_id}, {"$set": {"contact_phone_e164": number,
-                                   "whatsapp_consent_at": datetime.now(timezone.utc).isoformat()}})
-    return {"ok": True, "whatsapp_on": True}
 
 
 @router.post("/trusted-circle/invitations/{link_id}/resend")
@@ -723,7 +706,7 @@ async def resend(link_id: str, user: dict = Depends(current_user)):
         sent = await send_family_invite(link, invite_token, invitee_user_id=link.get("invitee_user_id"))
     else:
         sent = {"email": await _send_invite_email(link, invite_token), "whatsapp": False, "push": False}
-        if not link.get("invitee_user_id") and link.get("contact_phone_e164"):
+        if link.get("contact_phone_e164"):
             sent["whatsapp"] = await _send_invite_whatsapp(link, invite_token)
     return {"ok": True, **{f"by_{k}": v for k, v in sent.items()}}
 

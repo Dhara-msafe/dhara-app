@@ -73,7 +73,7 @@ export type InviteLink = {
   created_at: string; responded_at: string | null;
   /** 'family' when added from Family Journey (16 Dec 2026). */
   kind?: string | null;
-  /** 17 Dec 2026: this person also gets alerts on WhatsApp (they said yes). */
+  /** 17 Dec 2026: this person also gets alerts on WhatsApp (accepted + number known). */
   whatsapp_on?: boolean;
 };
 
@@ -109,9 +109,9 @@ export async function getInvitation(token: string, id: string): Promise<InviteLi
     return r.ok ? await r.json() : null;
   } catch { return null; }
 }
-export async function respondInvitation(token: string, id: string, action: 'accept' | 'decline', whatsapp = true) {
+export async function respondInvitation(token: string, id: string, action: 'accept' | 'decline') {
   const r = await fetch(`${base}/trusted-circle/invitations/${id}/respond`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders(token) }, body: JSON.stringify({ action, whatsapp }),
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders(token) }, body: JSON.stringify({ action }),
   });
   if (!r.ok) throw new Error('Could not respond to invitation');
   return r.json();
@@ -123,17 +123,6 @@ export async function revokeInvitation(token: string, id: string) {
 export async function leaveCircle(token: string, id: string) {
   const r = await fetch(`${base}/trusted-circle/invitations/${id}/leave`, { method: 'POST', headers: authHeaders(token) });
   return r.ok;
-}
-/** 17 Dec 2026: the trusted person turns WhatsApp alerts on/off (app alerts stay). */
-export async function setCircleWhatsApp(token: string, id: string, on: boolean): Promise<boolean> {
-  const r = await fetch(`${base}/trusted-circle/invitations/${id}/whatsapp`, {
-    method: 'PATCH', headers: { 'Content-Type': 'application/json', ...authHeaders(token) }, body: JSON.stringify({ on }),
-  });
-  if (!r.ok) {
-    const d = (await r.json().catch(() => ({})))?.detail;
-    throw new Error(typeof d === 'string' ? d : 'Could not change WhatsApp alerts');
-  }
-  return !!(await r.json()).whatsapp_on;
 }
 export async function muteCircle(token: string, id: string, muted: boolean) {
   const r = await fetch(`${base}/trusted-circle/invitations/${id}/mute`, {

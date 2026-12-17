@@ -361,7 +361,7 @@ export default function TrustedCircle() {
       <ScreenHeader title="Trusted circle" subtitle={`${list.length} of 3 people`} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}>
         <Text testID="circle-disclosure" style={styles.intro}>
-          The people who get your Head Out alerts once they accept your invitation: in the DHARA app and on WhatsApp (app users choose WhatsApp when they accept).
+          The people who get your Head Out alerts once they accept your invitation: in the DHARA app and on WhatsApp.
         </Text>
 
         {/* Add a person: a button at the top that opens the form right here. */}

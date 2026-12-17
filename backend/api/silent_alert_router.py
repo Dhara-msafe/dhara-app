@@ -58,7 +58,7 @@ def _whatsapp_number(link: dict) -> Optional[str]:
     Fails closed on every check."""
     from api.alerts_router import _type_permission_granted
     from services import whatsapp as wa
-    if link.get("status") != "accepted" or not link.get("whatsapp_consent_at"):
+    if not wa.circle_member_agreed(link):
         return None
     if not _type_permission_granted(ALERT_TYPE, link):
         return None
@@ -120,7 +120,7 @@ async def send_silent_alert(body: SilentAlertIn, user: dict = Depends(current_us
                     pushed += 1
                     got = True
             # 17 Dec 2026 (Callistus): WhatsApp as well, for everyone who
-            # agreed to it, app users included.
+            # accepted, app users included. No switches (his call).
             number = _whatsapp_number(link)
             if number:
                 sees_location = (link.get("permissions") or {}).get("temp_location") is True
