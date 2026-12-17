@@ -85,11 +85,11 @@ export function buildPreview(
   const who = (ownerName?.trim() || 'Your contact').split(/\s+/)[0];
   switch (mode) {
     case 'arrival':
-      return { heading: `✅ ${who} reached ${place(j)}`, body: `She arrived at ${j.arriveAt || 'the time you tap I\'ve arrived'}.` };
+      return { heading: `✅ ${who} reached ${place(j)}`, body: `${who} arrived at ${j.arriveAt || 'the time you tap I\'ve arrived'}.` };
     case 'missedCheckin':
-      return { heading: `⏰ ${who} missed a check-in`, body: `No check-in from ${who} by the check-in time on her trip to ${place(j)}.` };
+      return { heading: `⏰ ${who} missed a check-in`, body: `No check-in from ${who} by the check-in time on the trip to ${place(j)}.` };
     case 'helpRequest':
-      return { heading: `🆘 ${who} asked for help`, body: `${who} needs you now. Trip to ${place(j)}. Please call her.` };
+      return { heading: `🆘 ${who} asked for help`, body: `${who} needs you now. Trip to ${place(j)}. Please call ${who}.` };
   }
 }
 
