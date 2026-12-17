@@ -47,6 +47,10 @@ async def hard_delete_user(db, user_id: str) -> dict:
     for verification/audit logging by the caller — never sent to the client.
     """
     counts: dict[str, int] = {}
+    # Dhara ID folder on the bucket (users/<Dhara ID>/...) — read it now,
+    # before the account record is deleted below.
+    _acct = await db.users.find_one({"id": user_id}, {"_id": 0, "dhara_id": 1}) or {}
+    dhara_id = _acct.get("dhara_id")
 
     for name in _SIMPLE_USER_ID_COLLECTIONS:
         result = await db[name].delete_many({"user_id": user_id})
@@ -89,12 +93,13 @@ async def hard_delete_user(db, user_id: str) -> dict:
     # purge job (server.py: run_retention_purge_loop) can find and remove
     # them exactly 30 days from now — see that job for the matching read side.
     now_iso = datetime.now(timezone.utc).isoformat()
+    tomb = {"account_deleted_at": now_iso, **({"account_dhara_id": dhara_id} if dhara_id else {})}
     fir_result = await db.fir_sessions.update_many(
-        {"user_id": user_id}, {"$set": {"account_deleted_at": now_iso}}
+        {"user_id": user_id}, {"$set": tomb}
     )
     counts["fir_sessions_tombstoned"] = fir_result.modified_count
     drafts_result = await db.fir_drafts.update_many(
-        {"user_id": user_id}, {"$set": {"account_deleted_at": now_iso}}
+        {"user_id": user_id}, {"$set": tomb}
     )
     counts["fir_drafts_tombstoned"] = drafts_result.modified_count
 
@@ -144,6 +149,19 @@ async def hard_delete_user(db, user_id: str) -> dict:
         # No FIR drafts to keep for the grace period -> remove the rest now.
         if not counts.get("fir_sessions_tombstoned") and not counts.get("fir_drafts_tombstoned"):
             counts["other_upload_files"] = await delete_user_prefix(f"dhara-legal-aid/uploads/{user_id}/")
+        if dhara_id:
+            # Dhara ID folder: profile photos + scan photos go now; FIR files
+            # (users/<id>/fir/) wait for the same 30-day grace period when
+            # FIR drafts were kept, otherwise the whole folder goes now.
+            from services.dhara_id import folder_for
+            base = folder_for(dhara_id)
+            if not counts.get("fir_sessions_tombstoned") and not counts.get("fir_drafts_tombstoned"):
+                counts["dhara_id_folder_files"] = await delete_user_prefix(f"{base}/")
+            else:
+                counts["dhara_id_folder_files"] = (
+                    await delete_user_prefix(f"{base}/profile/")
+                    + await delete_user_prefix(f"{base}/scans/")
+                )
     except Exception as _photo_err:
         logger.warning("[account_deletion] profile photo delete failed for user %s: %s",
                        user_id, type(_photo_err).__name__)
