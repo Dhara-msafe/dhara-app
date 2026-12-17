@@ -10,6 +10,8 @@ import { getCircle, saveCircle, type Contact } from '@/src/women/api';
 import { openPhone } from '@/src/women/helpActions';
 import { useAuth } from '@/src/auth';
 import { inviteContact, listInvitations, revokeInvitation, type InviteLink, type Permissions } from '@/src/trustedCircle/api';
+import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
+import { fullPhoneProblem, toE164 } from '@/src/phoneCountry';
 import { mergeCircle, samePhone } from '@/src/women/circleSync';
 import { pickContact, CONTACT_PICKER_AVAILABLE } from '@/src/women/pickContact';
 // NF-UI-REV-07 (Group G, DHARA UI Revision v2.2.1): presentation-only
@@ -149,11 +151,13 @@ export default function TrustedCircle() {
   };
 
   const add = async () => {
-    const number = phone.replace(/[\s()-]/g, '');
-    if (!name.trim() || !/^\+?\d{10,15}$/.test(number)) {
-      setStatus('Enter a name and a valid phone number (10–15 digits).');
+    // 17 Dec 2026: +91 filled in; saved as E.164 (+919876543210).
+    const phoneMsg = fullPhoneProblem(phone);
+    if (!name.trim() || phoneMsg) {
+      setStatus(!name.trim() ? 'Enter a name for this person.' : phoneMsg!);
       return;
     }
+    const number = toE164(phone);
     // Email is now mandatory — it links the invitation when the guardian registers.
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setStatus('Enter a valid email address for this person. They need it to receive the invitation and to link their account.');
@@ -403,7 +407,7 @@ export default function TrustedCircle() {
               </Pressable>
             )}
             <TextInput testID="circle-name" autoFocus returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => phoneRef.current?.focus()} value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Name" />
-            <TextInput ref={phoneRef} testID="circle-phone" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => emailRef.current?.focus()} value={phone} onChangeText={setPhone} placeholder="WhatsApp number" placeholderTextColor={c.muted} keyboardType="phone-pad" style={styles.input} accessibilityLabel="Phone number" />
+            <PhoneNumberInput inputRef={phoneRef} testID="circle-phone" returnKeyType="next" onSubmitEditing={() => emailRef.current?.focus()} value={phone} onChangeText={setPhone} placeholder="WhatsApp number" placeholderTextColor={c.muted} boxStyle={styles.input} />
             {/* Email is mandatory — it links the invitation when the guardian registers. */}
             <TextInput
               ref={emailRef}

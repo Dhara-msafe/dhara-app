@@ -20,6 +20,10 @@ type Props = {
   placeholderTextColor?: string;
   hasError?: boolean;
   onSubmitEditing?: () => void;
+  /** Ref to the number box (so a previous field can move focus here). */
+  inputRef?: React.Ref<any>;
+  placeholder?: string;
+  returnKeyType?: 'next' | 'done';
 };
 
 function emit(country: Country, national: string): string {
@@ -35,7 +39,7 @@ function boxOnly(style: Props['boxStyle']): ViewStyle {
   return out;
 }
 
-export function PhoneNumberInput({ value, onChangeText, testID = 'phone', boxStyle, placeholderTextColor, hasError, onSubmitEditing }: Props) {
+export function PhoneNumberInput({ value, onChangeText, testID = 'phone', boxStyle, placeholderTextColor, hasError, onSubmitEditing, inputRef, placeholder, returnKeyType }: Props) {
   const first = useMemo(() => splitPhone(value), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [country, setCountry] = useState<Country>(first.country);
   const [national, setNational] = useState(first.national);
@@ -80,8 +84,11 @@ export function PhoneNumberInput({ value, onChangeText, testID = 'phone', boxSty
         </Pressable>
         <View style={styles.divider} />
         <TextInput
+          ref={inputRef}
           testID={testID}
           style={styles.input}
+          returnKeyType={returnKeyType}
+          blurOnSubmit={!onSubmitEditing}
           value={national}
           onChangeText={(t) => {
             // Someone pasted a whole "+44 ..." number: switch the code for them.
@@ -92,7 +99,7 @@ export function PhoneNumberInput({ value, onChangeText, testID = 'phone', boxSty
             }
             setNational(t); send(country, t);
           }}
-          placeholder={country.iso === 'IN' ? '98765 43210' : 'Phone number'}
+          placeholder={placeholder || (country.iso === 'IN' ? '98765 43210' : 'Phone number')}
           placeholderTextColor={placeholderTextColor || theme.colors.onSurfaceTertiary}
           keyboardType="phone-pad"
           autoComplete="tel-national"

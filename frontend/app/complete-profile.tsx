@@ -13,7 +13,7 @@ import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { SosPill112, useLightStatusBar } from '@/src/ui/kit';
 import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
-import { fullPhoneProblem, splitPhone, joinPhone } from '@/src/phoneCountry';
+import { fullPhoneProblem, splitPhone, toE164 } from '@/src/phoneCountry';
 import {
   GENDER_OPTIONS, Gender, missingProfileFields, phoneLooksValid, formatDobInput, dobToIso, ageOn, dobProblem, UNDER_18_DOB_MSG,
 } from '@/src/profileCompletion';
@@ -59,7 +59,7 @@ export default function CompleteProfile() {
     setError(null);
     try {
       const body: Record<string, string> = {};
-      if (askPhone) { const sp = splitPhone(phone); body.phone = joinPhone(sp.country, sp.national); }
+      if (askPhone) body.phone = toE164(phone);
       if (askDob && dobIso) body.dob = dobIso;
       if (askGender && gender) body.gender = gender;
       const r = await fetch(`${API_BASE}/api/profile/me`, {

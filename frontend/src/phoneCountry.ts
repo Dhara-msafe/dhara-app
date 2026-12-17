@@ -143,6 +143,14 @@ export function joinPhone(country: Country, national: string): string {
   return `+${country.dial} ${local}`;
 }
 
+/** Whole saved value -> E.164 ("+919876543210"), '' when nothing typed.
+ *  Same shape the server's to_e164 makes for WhatsApp. */
+export function toE164(value: string, preferIso?: string): string {
+  const { country, national } = splitPhone(value, preferIso);
+  const d = nationalDigits(national);
+  return d ? `+${country.dial}${d}` : '';
+}
+
 /** Problem text, or null when the number looks right. */
 export function phoneProblem(country: Country, national: string): string | null {
   const d = nationalDigits(national);

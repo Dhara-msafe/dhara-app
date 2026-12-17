@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { splitPhone, joinPhone, phoneProblem, fullPhoneProblem, searchCountries, countryByIso, flagOf, COUNTRIES } from '../phoneCountry.ts';
+import { splitPhone, joinPhone, phoneProblem, fullPhoneProblem, searchCountries, countryByIso, flagOf, COUNTRIES, toE164 } from '../phoneCountry.ts';
 
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 
@@ -55,9 +55,23 @@ test('screens use the new phone box', () => {
   for (const [f, id] of [['app/signup.tsx', 'signup-phone-input'], ['app/complete-profile.tsx', 'complete-profile-phone'], ['app/edit-profile.tsx', 'edit-profile-phone-input']]) {
     const s = read(f);
     assert.match(s, new RegExp(`<PhoneNumberInput testID="${id}"`), f);
-    assert.match(s, /joinPhone\(/, f);
+    assert.match(s, /toE164\(phone\)/, f);
+  }
+  for (const [f, id] of [['app/women/trusted-circle.tsx', 'circle-phone'], ['src/familyJourney/AddPersonSheet.tsx', 'fj-add-phone']]) {
+    const s = read(f);
+    assert.match(s, new RegExp(`<PhoneNumberInput inputRef=\\{phoneRef\\} testID="${id}"`), f);
+    assert.match(s, /const number = toE164\(phone\)/, f);
   }
   const c = read('src/ui/PhoneNumberInput.tsx');
   assert.match(c, /Country code/);
   assert.match(c, /Search country or code/);
+});
+
+test('saves E.164, same as the server', () => {
+  assert.equal(toE164('+91 98765 43210'), '+919876543210');
+  assert.equal(toE164('9876543210'), '+919876543210');
+  assert.equal(toE164('09876543210'), '+919876543210');
+  assert.equal(toE164('+91 098765 43210'), '+919876543210');
+  assert.equal(toE164('+971 50 123 4567'), '+971501234567');
+  assert.equal(toE164('+91 '), '');
 });

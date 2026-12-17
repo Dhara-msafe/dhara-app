@@ -10,7 +10,7 @@ import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { PhotoPicker } from '@/src/components/PhotoPicker';
 import { theme } from '@/src/theme';
 import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
-import { fullPhoneProblem, splitPhone, joinPhone } from '@/src/phoneCountry';
+import { fullPhoneProblem, toE164 } from '@/src/phoneCountry';
 import { useAuth } from '@/src/auth';
 import { editProfileName, getPhotoViewToken } from '@/src/trustedCircle/api';
 import { API_BASE } from '@/src/apiBase';
@@ -108,7 +108,7 @@ export default function EditProfileScreen() {
     try {
       await editProfile(token, {
         name:   name.trim(),
-        phone:  phone.trim() ? (() => { const sp = splitPhone(phone); return joinPhone(sp.country, sp.national); })() : undefined,
+        phone:  phone.trim() ? toE164(phone) : undefined,
         gender: gender ?? undefined,
         dob:    dob.trim()   || undefined,
       } as any);

@@ -12,7 +12,7 @@ import { PasswordLabelWithRules } from '@/src/components/PasswordLabelWithRules'
 import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
 import { normalizeReferral, getSavedReferral, clearSavedReferral } from '@/src/referral';
 import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
-import { fullPhoneProblem, splitPhone, joinPhone } from '@/src/phoneCountry';
+import { fullPhoneProblem, toE164 } from '@/src/phoneCountry';
 import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, dobProblem, UNDER_18_DOB_MSG } from '@/src/profileCompletion';
 
 export default function Signup() {
@@ -61,7 +61,7 @@ export default function Signup() {
     // 17 Dec 2026: +91 is filled in; the country code can be changed.
     const phoneMsg = fullPhoneProblem(phone);
     if (phoneMsg) { setError(phoneMsg); return; }
-    const phoneFull = (() => { const s = splitPhone(phone); return joinPhone(s.country, s.national); })();
+    const phoneFull = toE164(phone);
     // 12 Dec (Callistus): date of birth + gender asked here too.
     const dobMsg = dobProblem(dob);
     if (dobMsg) { setError(dobMsg); return; }
