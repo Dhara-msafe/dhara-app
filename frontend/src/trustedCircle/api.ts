@@ -73,6 +73,8 @@ export type InviteLink = {
   created_at: string; responded_at: string | null;
   /** 'family' when added from Family Journey (16 Dec 2026). */
   kind?: string | null;
+  /** 17 Dec 2026: this person also gets alerts on WhatsApp (accepted + number known). */
+  whatsapp_on?: boolean;
 };
 
 // Email is now mandatory in the invite API (profile-fields-email-invites PR).
