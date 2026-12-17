@@ -312,6 +312,11 @@ async def run(args) -> int:
     parse_query = None
     parser_fallbacks = 0
     if args.parser:
+        # The backend's settings module insists on these two app settings at
+        # import time; the parser uses neither. In-process placeholders only:
+        # this script never touches the app database or signs anything.
+        os.environ.setdefault("DB_NAME", "eval-not-used")
+        os.environ.setdefault("JWT_SECRET", "eval-not-used")
         from engine.query_parser import parse_query
         from services.llm_client import light_model
         print(f"  parser model    : {' / '.join(light_model())}  (same call the chat makes; "
