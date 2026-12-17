@@ -390,6 +390,14 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
             return " ".join(parts)
 
         hi = wa.greeting_name(link)
+        # 17 Dec 2026: Stop sharing / sharing ended, same words for Head Out
+        # and Family Journey. No location, no live link (it has just ended).
+        if type_ == "sharing_ended":
+            res = await wa.send_first(
+                to_phone=number, choices=[("dhara_sharing_ended", [hi, owner_name], None)],
+                link_id=link.get("id"), alert_type=type_,
+            )
+            return res.get("status") in ("sent", "simulated")
         if rec.get("kind") == "family":
             place = rec.get("destination") or "the place"
             now_txt = _local_clock(datetime.now(timezone.utc).isoformat())

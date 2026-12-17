@@ -31,6 +31,7 @@ import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
 import { AuthProvider, useAuth } from "@/src/auth";
 import { needsProfileCompletion, PROFILE_GUARD_SKIP } from "@/src/profileCompletion";
+import { needsStateStep, STATE_ASKED_KEY } from "@/src/stateStep";
 import { consentVersionKey, isCurrentConsent } from "@/src/consentStorage";
 // GC DISABLED (user instruction, Jun 2026): import removed — runDeferredGuestGC
 // must NOT be called automatically. Guest evidence persists until an explicit
@@ -134,6 +135,35 @@ function ProfileGuard() {
       const stored = await AsyncStorage.getItem(consentVersionKey(user.id)).catch(() => null);
       if (!active || !isCurrentConsent(stored, user.terms_version)) return; // consent comes first
       router.replace('/complete-profile');
+    })();
+    return () => { active = false; };
+  }, [loading, user, segments, router]);
+
+  return null;
+}
+
+/**
+ * 17 Dec 2026 (Callistus): Google sign-in skipped "Where do you live?" (Step 4
+ * of 4). Any account with no state saved is sent there once on this phone,
+ * after the privacy notice and "A few more details" (src/stateStep.ts).
+ */
+function StateGuard() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const segments = useSegments();
+
+  useEffect(() => {
+    if (loading || !user?.id || user.is_guest || user.state || !segments.length) return;
+    if (PROFILE_GUARD_SKIP.has(String(segments[0]))) return;
+    if (needsProfileCompletion(user)) return;            // "A few more details" first
+    let active = true;
+    void (async () => {
+      const stored = await AsyncStorage.getItem(consentVersionKey(user.id)).catch(() => null);
+      if (!active || !isCurrentConsent(stored, user.terms_version)) return; // consent comes first
+      const asked = (await AsyncStorage.getItem(STATE_ASKED_KEY(user.id)).catch(() => null)) === '1';
+      if (!active || !needsStateStep(user, asked)) return;
+      await AsyncStorage.setItem(STATE_ASKED_KEY(user.id), '1').catch(() => {});
+      router.replace('/state?onboarding=1' as any);
     })();
     return () => { active = false; };
   }, [loading, user, segments, router]);
@@ -560,6 +590,7 @@ export default function RootLayout() {
               <AnalyticsScreenTracker />
               <ConsentGuard />
               <ProfileGuard />
+              <StateGuard />
               <ShakeGuard />
               <PrivacyCoverGate />
               <ScreenCaptureLock />
