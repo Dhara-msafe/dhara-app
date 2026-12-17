@@ -16,7 +16,7 @@ import uuid
 import pytest
 import requests
 
-from _guardian_contract import assert_private_page, direct_origin
+from _journey_contract import assert_no_public_link, direct_origin
 import motor.motor_asyncio
 import asyncio
 from datetime import datetime, timezone, timedelta
@@ -215,8 +215,8 @@ class TestExpiredGuardianAccess:
                         json={"lat": SYN_LAT, "lng": SYN_LNG, "accuracy": 12, "area": "QA Area"}, headers=h_o)
         asyncio.run(_force_expire(token))
 
-        # PR-1B1: expiry is not disclosed publicly (no 410 oracle) — identical static page.
-        assert_private_page(BASE_URL, token, str(SYN_LAT), str(SYN_LNG), "QA Area")
+        # Expired or not, a journey token opens no public page.
+        assert_no_public_link(BASE_URL, token, str(SYN_LAT), str(SYN_LNG), "QA Area")
 
 
 class TestForwardedGuardianLink:
@@ -246,13 +246,13 @@ class TestForwardedGuardianLink:
         page_base = direct_origin(BASE_URL)
         resp1 = session_person_1.get(f"{page_base}/api/journey/status/{token}")
         resp2 = session_person_2.get(f"{page_base}/api/journey/status/{token}")
-        assert resp1.status_code == 200 and resp2.status_code == 200
+        assert resp1.status_code in (404, 405) and resp2.status_code in (404, 405)
         # Compare the meaningful content, not raw byte-equality - a relative
         # "updated Xs/Xm ago" timestamp string can legitimately tick over
         # between two near-simultaneous requests without that being an
         # authorization difference.
         assert resp1.text == resp2.text   # forwarding grants nothing extra
-        assert_private_page(BASE_URL, token, "QA Forwarded Area", str(SYN_LAT), str(SYN_LNG))
+        assert_no_public_link(BASE_URL, token, "QA Forwarded Area", str(SYN_LAT), str(SYN_LNG))
 
     def test_guardian_page_location_and_map_removed_after_marked_safe(self, owner_token):
         """UPDATED per the P1 follow-up GO: once 'safe', exact coordinates
@@ -266,7 +266,7 @@ class TestForwardedGuardianLink:
         requests.patch(f"{BASE_URL}/api/journey/status/{token}/location",
                         json={"lat": SYN_LAT, "lng": SYN_LNG, "accuracy": 12, "area": "QA Safe Area"}, headers=h_o)
         requests.patch(f"{BASE_URL}/api/journey/status/{token}/safe", headers=h_o)
-        assert_private_page(BASE_URL, token, "QA Safe Test", "QA Safe Area", str(SYN_LAT), str(SYN_LNG))
+        assert_no_public_link(BASE_URL, token, "QA Safe Test", "QA Safe Area", str(SYN_LAT), str(SYN_LNG))
 
     def test_existing_forwarded_link_loses_location_after_safe(self, owner_token):
         """An 'existing forwarded link' scenario: a second viewer opens the
@@ -286,16 +286,13 @@ class TestForwardedGuardianLink:
         # script per request, which would break this before/after comparison.
         page_base = direct_origin(BASE_URL)
         before = forwarded_viewer.get(f"{page_base}/api/journey/status/{token}")
-        assert str(SYN_LAT) not in before.text   # PR-1B1: never shown, even before safe
+        assert str(SYN_LAT) not in before.text   # no public page, before or after safe
 
         requests.patch(f"{BASE_URL}/api/journey/status/{token}/safe", headers=h_o)
 
         after = forwarded_viewer.get(f"{page_base}/api/journey/status/{token}")
-        # With GUARDIAN_PUBLIC_PAGE_DETAILS on, the status label legitimately
-        # changes to "Arrived safely"; what must not change is that location
-        # is absent both before and after.
         assert str(SYN_LAT) not in after.text and "QA Forward Area" not in after.text
-        assert_private_page(BASE_URL, token, "QA Forward Area", str(SYN_LAT), str(SYN_LNG))
+        assert_no_public_link(BASE_URL, token, "QA Forward Area", str(SYN_LAT), str(SYN_LNG))
 
     def test_expiry_behaviour_unaffected_by_safe_change(self, owner_token):
         """Preserve existing expiry behaviour for the rest of the page -
@@ -308,4 +305,4 @@ class TestForwardedGuardianLink:
         requests.patch(f"{BASE_URL}/api/journey/status/{token}/location",
                         json={"lat": SYN_LAT, "lng": SYN_LNG, "accuracy": 12, "area": "QA Area"}, headers=h_o)
         asyncio.run(_force_expire(token))
-        assert_private_page(BASE_URL, token)
+        assert_no_public_link(BASE_URL, token)

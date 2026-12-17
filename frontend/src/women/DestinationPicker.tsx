@@ -17,7 +17,7 @@
  * - The live-position dot is DISPLAY ONLY: with the user's permission the
  *   current position is drawn on this map on this device and used to bias
  *   suggestions. It is never uploaded, stored or tracked in the background,
- *   and it is independent of the journey GPS / guardian-share flags.
+ *   and it is independent of the journey GPS flag.
  *
  * Props:
  *   value         Current destination state
