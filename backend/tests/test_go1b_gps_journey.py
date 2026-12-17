@@ -11,7 +11,7 @@ import os
 import pytest
 import requests
 
-from _guardian_contract import assert_private_page
+from _journey_contract import assert_no_public_link
 
 BASE_URL = (os.environ.get("EXPO_BACKEND_URL") or os.environ.get("EXPO_PUBLIC_BACKEND_URL") or "").rstrip("/")
 API = f"{BASE_URL}/api"
@@ -55,7 +55,6 @@ def journey_token_a(session, token_a):
     assert r.status_code == 201, f"Create journey failed: {r.text}"
     data = r.json()
     assert "token" in data
-    assert "status_url" in data
     return data["token"]
 
 
@@ -71,8 +70,6 @@ class TestCreateJourney:
         assert r.status_code == 201, r.text
         data = r.json()
         assert "token" in data
-        assert "status_url" in data
-        assert data["status_url"].startswith("/api/journey/status/")
 
     def test_create_journey_requires_auth(self, session):
         r = session.post(f"{API}/journey/status", json={"destination": "Home", "duration_mins": 30})
@@ -138,17 +135,10 @@ class TestLocationUpdate:
         assert r.status_code == 403, f"Expected 403 IDOR protection, got {r.status_code}: {r.text}"
 
 
-class TestHTMLStatusPage:
-    def test_html_page_shows_last_known_area(self, session, token_a, journey_token_a):
-        """After location update, GET HTML page must contain 'Last known area' and area name."""
-        # Verify the location was saved (first update in test above)
-        # PR-1B1: area/location is never shown on the anonymous page.
-        assert_private_page(API[:-4], journey_token_a, "MG Road, Bengaluru")
+class TestNoPublicPage:
+    def test_no_public_page_for_a_journey(self, session, token_a, journey_token_a):
+        """A journey has no public web link: nothing is shown to anyone."""
+        assert_no_public_link(API[:-4], journey_token_a, "MG Road, Bengaluru")
 
-    def test_html_page_not_found(self, session):
-        # PR-1B1: identical 200 page for unknown tokens (no existence oracle).
-        assert_private_page(API[:-4], "BADTOKEN9999")
-
-    def test_html_page_is_html(self, session, journey_token_a):
-        r = session.get(f"{API}/journey/status/{journey_token_a}")
-        assert "text/html" in r.headers.get("content-type", ""), r.headers
+    def test_no_public_page_for_unknown_token(self, session):
+        assert_no_public_link(API[:-4], "BADTOKEN9999")
