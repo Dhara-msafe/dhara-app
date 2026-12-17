@@ -24,6 +24,7 @@ import { lockShield, requestManagePin } from '@/src/women/shieldPin';
 // ring only — no contrast/touch-target gaps found on this screen. No logic
 // changes.
 import { focusRingStyle } from '@/src/a11yFocus';
+import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 import { UI_V22_P6, UI_V22_P8, UI_V22_S4 } from '@/src/uiV22Flags';
 import { dialLabel, dialHint, DIAL_LIST_NOTE } from '@/src/emergencyCopy';
 import { openPhone } from '@/src/women/helpActions';
@@ -66,6 +67,7 @@ const HELPLINES = [
 export default function WomenShield() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { enabled: familyJourneyOn } = useFamilyJourneyEnabled();
   const { language, user, token: authToken } = useAuth();
   const lang = language.code;
   const [checkin, setCheckin] = useState(true);
@@ -278,6 +280,10 @@ export default function WomenShield() {
               <Divider />
               <ToolRow icon="navigate-outline" title="Head out safely" sub="Set a check-in timer before you leave" action="Set timer" onPress={() => router.push('/women/head-out')} />
             </>}
+            {familyJourneyOn && <>
+              <Divider />
+              <ToolRow icon="people-circle-outline" title="Family Journey" sub="Plan a trip; your family hears what you choose" action="Plan" onPress={() => router.push('/family-journey')} />
+            </>}
           </ToolGrid>
           <Pressable style={(s) => [styles.lessonRow, focusRingStyle(s)]} onPress={() => router.push('/women/panic-lesson')} accessibilityRole="button" accessibilityLabel="Learn the 20-second panic trigger for 112">
             <Ionicons name="school-outline" size={18} color={UI_V22_S4 ? shieldColors.gold : c.darkGold} />
@@ -335,6 +341,10 @@ export default function WomenShield() {
             {HEAD_OUT_ENABLED && <>
               <Divider />
               <ToolRow icon="navigate-outline" title="Head out safely" sub="Set a check-in timer before you leave" action="Set timer" onPress={() => router.push('/women/head-out')} />
+            </>}
+            {familyJourneyOn && <>
+              <Divider />
+              <ToolRow icon="people-circle-outline" title="Family Journey" sub="Plan a trip; your family hears what you choose" action="Plan" onPress={() => router.push('/family-journey')} />
             </>}
           </ToolGrid>
           <Pressable style={(s) => [styles.lessonRow, focusRingStyle(s)]} onPress={() => router.push('/women/panic-lesson')} accessibilityRole="button" accessibilityLabel="Learn the 20-second panic trigger for 112">

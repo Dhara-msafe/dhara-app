@@ -11,7 +11,6 @@ import { SOSButton } from '@/src/components/SOSButton';
 import { INTERESTS, useUserProfile, type ProfileInterest } from '@/src/userProfile';
 import { getPhotoViewToken } from '@/src/trustedCircle/api';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
-import { FJ_SEND_ENABLED } from '@/src/familyJourney/flags';
 import { ADVOCATE_MODE_ENABLED } from '@/src/advocateMode/flags';
 import { API_BASE } from '@/src/apiBase';
 // NF-UI-REV-06 (Group F, DHARA UI Revision v2.2.1): visible keyboard-focus
@@ -70,7 +69,7 @@ export default function Me() {
       ? [{ icon: 'gift-outline' as any, key: 'me.invite', label: 'Invite friends', value: inviteNote ?? `${invite.joined ?? 0} joined`, action: shareInvite }]
       : []),
     ...(familyJourneyEnabled
-      ? [{ icon: 'navigate-outline' as any, key: 'me.familyJourney', value: FJ_SEND_ENABLED ? undefined : tr('common.preview', lang), route: '/family-journey?from=me' }]
+      ? [{ icon: 'navigate-outline' as any, key: 'me.familyJourney', value: undefined, route: '/family-journey?from=me' }]
       : []),
     { icon: 'notifications-outline', key: 'me.notifications', route: '/alerts?from=me' },
     { icon: 'shield-checkmark-outline', key: 'me.privacy', route: '/settings/data-privacy?from=me' },
