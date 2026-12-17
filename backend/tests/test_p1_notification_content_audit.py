@@ -2,10 +2,9 @@
 P1 follow-up — NOTIFICATION CONTENT AUDIT.
 
 Traces every notification-construction call site reachable from
-_notify_linked_recipients (via create_alert_and_notify in alerts_router.py)
-and the Guardian Share SMS composer (guardian-share.tsx), asserting NONE of
-them place raw coordinates, a coordinate-bearing map link, or a Guardian
-access token directly as literal text in a push/SMS payload that, once
+_notify_linked_recipients (via create_alert_and_notify in alerts_router.py),
+asserting NONE of them place raw coordinates, a coordinate-bearing map link,
+or an access token directly as literal text in a push payload that, once
 delivered, cannot be recalled.
 
 Distinguishes:
@@ -82,49 +81,3 @@ class TestAppInternalDeepLinkRequiresLiveReauth:
         # just the action_url path string without a valid session.
         r = requests.get(f"{BASE_URL}/api/alerts/some-fake-id")
         assert r.status_code in (401, 403)
-
-
-class TestGuardianSmsContentAudit:
-    """Static source audit of guardian-share.tsx's SMS body composer -
-    confirms the SMS text itself never contains raw lat/lng or a
-    coordinate-bearing maps.* link; only a destination name (free text the
-    owner typed) and the Guardian status URL (a token-bearing reference
-    that is, per test_p1_safe_transition_followup.py /
-    test_p1_map_authorization_boundaries.py, re-evaluated LIVE on every
-    open - so even though the SMS text itself cannot be recalled, what it
-    *displays* when clicked after a safe-transition or past its 24h expiry
-    is already correctly withdrawn by the backend)."""
-
-    def test_sms_body_template_has_no_raw_coordinates_or_maps_link(self):
-        src = open(os.path.join(os.path.dirname(__file__), "..", "..", "frontend",
-                                 "app", "women", "guardian-share.tsx")).read()
-        m = re.search(r"const buildMessage[\s\S]{0,600}?return \(([\s\S]{0,400}?)\);", src)
-        assert m, "could not locate buildMessage() for inspection"
-        template = m.group(1)
-        assert "lat" not in template.lower() and "lng" not in template.lower()
-        assert "maps.google" not in template and "maps.apple" not in template
-        assert "statusUrl" in src or "pageUrl" in template, \
-            "expected the Guardian status URL reference to be present (the only location-adjacent link)"
-
-
-class TestWhatCannotBeWithdrawn:
-    """Documents, via an explicit live round-trip, exactly what DOES remain
-    permanently outside backend control once a message is delivered -
-    distinguishing it from what IS already correctly re-evaluated live."""
-
-    def test_guardian_link_text_itself_is_permanent_but_its_content_is_not(self, ):
-        # This is a documentation-style assertion, not a new behavior check
-        # (the actual safe-transition stripping is already covered by
-        # test_p1_safe_transition_followup.py). It exists so this specific
-        # finding has a named, discoverable test of its own.
-        known_limitations = (
-            "The literal SMS text (destination name, check-in time, and the "
-            "Guardian URL) cannot be unsent, edited, or deleted from the "
-            "recipient's phone by DHARA once the owner's SMS app has sent it. "
-            "A screenshot taken of the Guardian page BEFORE a safe-transition "
-            "or revocation is also permanently outside backend control. "
-            "Neither of these is addressable by API-side sanitization - only "
-            "by not including sensitive content in a message in the first "
-            "place, which this audit confirms is already the case here."
-        )
-        assert "cannot be unsent" in known_limitations  # documentation anchor

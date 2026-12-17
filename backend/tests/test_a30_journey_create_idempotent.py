@@ -117,7 +117,6 @@ class TestRetryWithSameRef:
             out = await jr_module.create_journey(_body(), user=_OWNER)
         assert out["token"] == "EXISTINGTOKEN"
         assert out["created"] is False
-        assert out["status_url"] == "/api/journey/status/EXISTINGTOKEN"
 
     @pytest.mark.asyncio
     async def test_no_second_record_and_no_second_notification(self):

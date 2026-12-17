@@ -1,18 +1,17 @@
 """
-S3 Phase 2 — Guardian Journey Status Page
-==========================================
+Journeys (Head Out and Family Journey)
+======================================
 
-Three endpoints:
-
-  POST /api/journey/status           (authenticated)  → create journey record
-  GET  /api/journey/status/{token}   (public)         → HTML status page for guardian
-  PATCH /api/journey/status/{token}/safe (authenticated) → user marks themselves safe
+  POST  /api/journey/status                 (authenticated) → create a journey
+  PATCH /api/journey/status/{token}/...     (authenticated) → safe, location,
+        route, extend, destination, help, revoke, missed check-in
+  The trusted circle follows a journey through app alerts, WhatsApp and the
+  live page (/api/guardian/live/{token}), never through a public link.
 
 DPDP-compliance:
   - Only user's first name is stored (no surname, no phone, no email).
-  - No GPS coordinates are stored or displayed in the public HTML page (only area name)
   - Records auto-expire 24 h after creation.
-  - The share token is a cryptographically random 10-char string — not guessable.
+  - The journey token is a cryptographically random 10-char string — not guessable.
 """
 from __future__ import annotations
 
@@ -737,7 +736,6 @@ async def create_journey(body: JourneyIn, user: dict = Depends(current_user)):
             if still_open:
                 return {
                     "token":               existing["token"],
-                    "status_url":          f"/api/journey/status/{existing['token']}",
                     "expires_at":          existing.get("expires_at"),
                     "expected_checkin_at": existing.get("expected_checkin_at"),
                     "server_time":         now.isoformat(),
@@ -789,7 +787,6 @@ async def create_journey(body: JourneyIn, user: dict = Depends(current_user)):
     await _notify_linked_recipients(user, doc, "journey_started")
     return {
         "token":               token,
-        "status_url":          f"/api/journey/status/{token}",
         "expires_at":          doc["expires_at"],
         "expected_checkin_at": doc["expected_checkin_at"],
         "server_time":         now.isoformat(),
@@ -978,7 +975,7 @@ async def report_missed_checkin(
     show nothing further also withdraws the passive missed-check-in
     safety net tied to that same link), not an oversight. The frontend
     MUST surface this consequence to the user before they tap "Withdraw
-    sharing" (see guardian-share.tsx's inline warning next to that
+    sharing" (see the Head Out stop-sharing warning next to that
     button) — silently turning off an active safety escalation without
     telling the traveller would itself be a safety regression.
     `report_help_requested` (above) is explicitly NOT gated the same way:
@@ -1526,18 +1523,6 @@ async def get_guardian_view(token: str, user: dict = Depends(current_user)):
     return body
 
 
-def _public_details_enabled() -> bool:
-    """Owner's decision (read at request time so it can be flipped without a
-    code change): show the traveller's name and journey details on the public
-    Guardian link, or serve the static privacy notice.
-
-    Even when enabled, live location — coordinates, area name, accuracy and
-    any map — stays withheld from this anonymous page. Location is only ever
-    released through the signed-in, per-recipient route above.
-    """
-    return os.environ.get("GUARDIAN_PUBLIC_PAGE_DETAILS", "").strip().lower() in ("1", "true", "yes")
-
-
 # ── A46 (option 2): what an email guardian can see ──────────────────────────
 #
 # Deliberately the least that is still useful: her name, that she is on a
@@ -1854,319 +1839,3 @@ $('infobtn').onclick=function(){var m=$('more');m.classList.toggle('hide');this.
 function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(render(d))setTimeout(tick,10000)}).catch(function(){$('age').textContent='Reconnecting…';setTimeout(tick,15000)})}
 loadMaps();tick();
 </script></body></html>"""
-
-
-@router.get("/journey/status/{token}", response_class=HTMLResponse, include_in_schema=False)
-async def journey_status_page(token: str):
-    """Public HTML status page — PR-1B1 static privacy notice.
-
-    Returns an identical static response for ALL token values (valid, revoked,
-    expired, or random). No database query is performed. No journey metadata,
-    traveller name, destination, timestamps, status label, location, or
-    auto-refresh behaviour is disclosed to anonymous visitors.
-
-    Intentional semantic changes from pre-PR-1B1 behaviour
-    -------------------------------------------------------
-    * Previously HTTP 404 for an unknown token → now HTTP 200.
-      Rationale: a 404 confirms that the token is not valid, which leaks the
-      existence (or non-existence) of a journey. Both valid and invalid tokens
-      must receive an identical response.
-    * Previously HTTP 410 for an expired journey → now HTTP 200.
-      Rationale: a 410 discloses expiry state, which requires a DB lookup and
-      confirms the token's validity. No DB query is made here any longer.
-    * Previously disclosed: traveller name, a generic destination label
-      ("Destination on file"), started-at / check-in / safe-at timestamps,
-      status labels (e.g. "Journey in progress", "Arrived safely") and a
-      30-second meta-refresh tag. None of these are disclosed after PR-1B1.
-    * The PR-1A "Location is unavailable through this shared link." notice
-      is superseded by the generic privacy notice below.
-
-    The helper functions _status_html, _expired_html, and _not_found_html are
-    retained — they remain valid pure functions tested in
-    test_pr1a_guardian_containment.py — but are no longer called from this route.
-    Per-recipient, sign-in-gated access to journey metadata is deferred to a
-    later batch (PR-1B full) which will bind the signed-in viewer to a selected,
-    accepted recipient link with current permissions.
-
-    When GUARDIAN_PUBLIC_PAGE_DETAILS is enabled the owner has chosen to
-    disclose the traveller's name, destination and journey timestamps to
-    anyone holding the link. Live location, area name and maps remain
-    withheld on this anonymous page in every journey state.
-    """
-    body = _private_html()
-    if _public_details_enabled():
-        body = await _details_html_for(token)
-    # Phase 1 hardening — S3-H1 / S4-H1,2,3,4 (see token_url_exposure_report.md)
-    return HTMLResponse(
-        content=body,
-        headers={
-            "Referrer-Policy":        "no-referrer",
-            "Cache-Control":          "no-store, no-cache, max-age=0, must-revalidate",
-            "X-Content-Type-Options": "nosniff",
-            "X-Frame-Options":        "DENY",
-        },
-    )
-
-
-# ── HTML templates ─────────────────────────────────────────────────────────────
-# _status_html / _expired_html / _not_found_html are retained as tested helper
-# functions (see test_pr1a_guardian_containment.py) but are no longer invoked
-# by journey_status_page after PR-1B1.  _private_html() is the only template
-# currently called from the route.
-
-async def _details_html_for(token: str) -> str:
-    """Render the journey page for a holder of the link.
-
-    Unknown token → the neutral "link not found" page. Past expiry → the
-    expired page. Otherwise the status page with name, destination and
-    timestamps. HTTP 200 in every case: the status code itself must not
-    confirm whether a token exists.
-    """
-    rec = await db.safety_journeys.find_one({"token": token})
-    if not rec:
-        return _not_found_html()
-
-    expires_at = rec.get("expires_at")
-    if expires_at:
-        try:
-            if datetime.now(timezone.utc) > datetime.fromisoformat(expires_at):
-                return _expired_html(rec)
-        except Exception:
-            pass   # malformed date — show the journey rather than block
-
-    if rec.get("sharing_revoked_at"):
-        # The traveller withdrew sharing: disclose nothing further, not even
-        # the name or destination that were visible a moment ago.
-        return _private_html()
-
-    if rec.get("status") == "safe":
-        label, colour, icon = "Arrived safely", "#15803d", "&#9989;"
-    else:
-        label, colour, icon = "Journey in progress", "#1A3F74", "&#128694;"
-    return _status_html(rec, label, colour, icon)
-
-
-def _private_html() -> str:
-    """PR-1B1: Static generic privacy notice served for every Guardian URL.
-
-    PR-1B full: Client-side JavaScript reads the token from
-    window.location.pathname and builds the dhara://guardian/{token}
-    deep-link at runtime — the token is NEVER echoed in the server-rendered
-    HTML (preserves the test_r11 no-echo contract).
-
-    Discloses nothing: no name, no destination, no status, no timestamps, no
-    location, and no auto-refresh. The page is identical for valid, expired,
-    revoked, and completely unknown tokens — no existence confirmation of any
-    kind is embedded in the response.
-    """
-    return (
-        "<!DOCTYPE html>\n"
-        '<html lang="en">\n'
-        "<head>\n"
-        '  <meta charset="UTF-8"/>\n'
-        '  <meta name="viewport" content="width=device-width,initial-scale=1"/>\n'
-        '  <meta name="referrer" content="no-referrer"/>\n'
-        "  <title>DHARA</title>\n"
-        "  <style>\n"
-        "    *{box-sizing:border-box;margin:0;padding:0}\n"
-        "    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;\n"
-        "         background:#f9fafb;color:#111;min-height:100vh;\n"
-        "         display:flex;align-items:center;justify-content:center;padding:24px}\n"
-        "    .card{background:#fff;border-radius:16px;padding:32px 24px;\n"
-        "          max-width:400px;width:100%;text-align:center;\n"
-        "          box-shadow:0 1px 6px rgba(0,0,0,.08)}\n"
-        "    .icon{font-size:40px;margin-bottom:16px}\n"
-        "    h1{font-size:18px;font-weight:700;color:#111;margin-bottom:12px;line-height:1.4}\n"
-        "    p{font-size:15px;color:#555;line-height:1.5;margin-bottom:12px}\n"
-        "    #open-btn{display:none;margin-top:8px;padding:14px 28px;\n"
-        "             background:#1A3F74;color:#fff;font-size:15px;font-weight:600;\n"
-        "             border-radius:12px;text-decoration:none;letter-spacing:.2px}\n"
-        "    #open-btn:active{opacity:.8}\n"
-        "    .footer{font-size:12px;color:#aaa;margin-top:24px}\n"
-        "  </style>\n"
-        "</head>\n"
-        "<body>\n"
-        '  <div class="card">\n'
-        '    <div class="icon">&#128274;</div>\n'
-        "    <h1>Journey details are private.</h1>\n"
-        "    <p>Open DHARA and sign in to view information shared with you.</p>\n"
-        '    <a id="open-btn" href="#">Open in DHARA app \u2192</a>\n'
-        '    <div class="footer">DHARA legal aid app</div>\n'
-        "  </div>\n"
-        "  <script>\n"
-        "    (function(){\n"
-        "      var parts=window.location.pathname.split('/');\n"
-        "      var tok=parts[parts.length-1]||'';\n"
-        "      if(!tok)return;\n"
-        "      var btn=document.getElementById('open-btn');\n"
-        "      // Universal Link (primary): uses HTTPS + window.location.origin so the\n"
-        "      // correct domain is built at runtime without server-side interpolation.\n"
-        "      // On iOS/Android with the app installed the OS intercepts this before\n"
-        "      // the browser loads the URL.  On desktop / no app: the web guardian\n"
-        "      // screen is served instead.\n"
-        "      var httpsUrl=window.location.origin+'/guardian/'+encodeURIComponent(tok);\n"
-        "      var dharaUrl='dhara://guardian/'+encodeURIComponent(tok);\n"
-        "      btn.href=httpsUrl;\n"
-        "      btn.onclick=function(e){\n"
-        "        e.preventDefault();\n"
-        "        window.location=httpsUrl;\n"
-        "        // Fallback: if the page is still visible 800ms later (app not\n"
-        "        // installed or Universal Links not yet configured), try the\n"
-        "        // custom dhara:// scheme so older builds still work.\n"
-        "        setTimeout(function(){window.location=dharaUrl;},800);\n"
-        "        return false;\n"
-        "      };\n"
-        "      btn.style.display='inline-block';\n"
-        "    })();\n"
-        "  </script>\n"
-        "</body>\n"
-        "</html>"
-    )
-
-
-# ── HTML templates ─────────────────────────────────────────────────────────────
-
-def _status_html(rec: dict, label: str, colour: str, icon: str) -> str:
-    name   = _escape(rec.get("user_display", "User"))
-    # The owner has chosen (GUARDIAN_PUBLIC_PAGE_DETAILS) to show the
-    # destination the traveller typed when starting the journey. Live
-    # location — coordinates, area name, accuracy, maps — stays withheld
-    # below in every journey state.
-    dest   = _escape(rec.get("destination") or "") or "Destination on file"
-    start  = _fmt_dt(rec.get("started_at"))
-    checkin = _fmt_dt(rec.get("expected_checkin_at"))
-    safe_at = _fmt_dt(rec.get("safe_at")) if rec.get("safe_at") else ""
-    # PR-1A — Anonymous Guardian page: location withheld unconditionally.
-    # The public HTML route carries no authentication mechanism. A journey
-    # token, a recipient_link_id query parameter, or a browser-supplied
-    # identity does not establish recipient authorization and must not
-    # unlock location data. Coordinates, area, accuracy, location
-    # timestamp, map markers, tile requests and embedded Leaflet scripts
-    # are suppressed here in all journey states (in_progress, safe,
-    # revoked). The in-app alert path (alerts_router.py) applies
-    # per-recipient permission checks separately and is unaffected.
-    loc_block = """
-      <hr class="divider"/>
-      <div>
-        <div class="field-label">Location</div>
-        <div class="field-value" style="color:#888">Location is unavailable through this shared link.</div>
-      </div>"""
-    map_block = ""
-    status_extra = f"<p style='margin:0 0 4px;font-size:15px;color:#555;'>Arrived: {safe_at}</p>" if safe_at else ""
-
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8"/>
-  <meta name="referrer" content="no-referrer"/>
-  <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <meta http-equiv="refresh" content="30"/>
-  <title>DHARA — {name}'s journey</title>
-  <style>
-    *{{box-sizing:border-box;margin:0;padding:0}}
-    body{{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
-          background:#f9fafb;color:#111;min-height:100vh;padding:0}}
-    .banner{{background:{colour};color:#fff;padding:18px 20px;text-align:center}}
-    .banner-icon{{font-size:32px;margin-bottom:6px}}
-    .banner-label{{font-size:20px;font-weight:700;letter-spacing:.2px}}
-    .card{{background:#fff;border-radius:16px;margin:20px 16px;padding:20px;
-           box-shadow:0 1px 6px rgba(0,0,0,.08)}}
-    .card-row{{display:flex;flex-direction:column;gap:12px}}
-    .field-label{{font-size:12px;font-weight:600;color:#888;text-transform:uppercase;
-                  letter-spacing:.5px;margin-bottom:2px}}
-    .field-value{{font-size:17px;font-weight:500;color:#111}}
-    .divider{{border:none;border-top:1px solid #eee;margin:16px 0}}
-    .footer{{text-align:center;font-size:12px;color:#aaa;padding:20px;}}
-    .refresh{{font-size:12px;color:#aaa;text-align:center;margin-top:8px}}
-    @media(min-width:480px){{.card{{max-width:420px;margin:20px auto}}}}
-  </style>
-</head>
-<body>
-  <div class="banner">
-    <div class="banner-icon">{icon}</div>
-    <div class="banner-label">{label}</div>
-  </div>
-
-  <div class="card">
-    <div class="card-row">
-      <div>
-        <div class="field-label">Traveller</div>
-        <div class="field-value">{name}</div>
-      </div>
-      <hr class="divider"/>
-      <div>
-        <div class="field-label">Destination</div>
-        <div class="field-value">{dest}</div>
-      </div>
-      <hr class="divider"/>
-      <div>
-        <div class="field-label">Journey started</div>
-        <div class="field-value">{start}</div>
-      </div>
-      <hr class="divider"/>
-      <div>
-        <div class="field-label">Expected check-in by</div>
-        <div class="field-value">{checkin}</div>
-      </div>
-      {f'<hr class="divider"/><div><div class="field-label">Marked safe at</div><div class="field-value">{safe_at}</div></div>' if safe_at else ""}
-      {loc_block}
-      {map_block}
-    </div>
-  </div>
-
-  <div class="refresh">Page refreshes every 30 seconds</div>
-  <div class="footer">
-    Shared via <strong>DHARA</strong> legal aid app · For emergencies call 112
-  </div>
-</body>
-</html>"""
-
-
-def _not_found_html() -> str:
-    return """<!DOCTYPE html><html><head><meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>DHARA — Page not found</title>
-<style>body{font-family:sans-serif;text-align:center;padding:40px;color:#555}
-h1{color:#dc2626;margin-bottom:12px}</style></head>
-<body><h1>Link not found</h1>
-<p>This journey link may have expired or been removed.</p>
-<p style="margin-top:16px;font-size:13px;color:#aaa">For emergencies call 112</p>
-</body></html>"""
-
-
-def _expired_html(rec: dict) -> str:
-    name = _escape(rec.get("user_display", "User"))
-    return f"""<!DOCTYPE html><html><head><meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>DHARA — Link expired</title>
-<style>body{{font-family:sans-serif;text-align:center;padding:40px;color:#555}}
-h1{{color:#d97706;margin-bottom:12px}}</style></head>
-<body><h1>Link expired</h1>
-<p>{name}'s journey link has expired (links are valid for 24 hours).</p>
-<p style="margin-top:16px;font-size:13px;color:#aaa">For emergencies call 112</p>
-</body></html>"""
-
-
-# ── Helpers ────────────────────────────────────────────────────────────────────
-
-def _escape(s: str) -> str:
-    return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def _fmt_dt(iso: Optional[str]) -> str:
-    """Render a stored UTC timestamp in India Standard Time, labelled.
-
-    Guardians read this page in India; an unlabelled UTC time is read as local
-    time and misleads by five and a half hours.
-    """
-    if not iso:
-        return "—"
-    try:
-        dt = datetime.fromisoformat(iso)
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        dt = dt.astimezone(timezone(timedelta(hours=5, minutes=30)))
-        # Format: "15 Jan 2024, 10:30 AM IST"
-        return dt.strftime("%-d %b %Y, %I:%M %p IST")
-    except Exception:
-        return iso[:16]

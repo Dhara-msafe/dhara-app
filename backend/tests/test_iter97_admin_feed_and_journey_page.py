@@ -1,5 +1,5 @@
-"""Iteration 97 — admin error-events feed, issues admin endpoints, and the
-Guardian public page in GUARDIAN_PUBLIC_PAGE_DETAILS mode. Runs against the
+"""Iteration 97 — admin error-events feed, issues admin endpoints, and
+that a journey has no public page. Runs against the
 PUBLIC preview URL (frontend/.env EXPO_PUBLIC_BACKEND_URL). Cleans up only the
 records it created (by id / token).
 """
@@ -157,39 +157,11 @@ def _assert_no_location(html: str):
     assert "maps.google" not in low and "google.com/maps" not in low
 
 
-class TestGuardianDetails:
-    def test_full_journey_lifecycle(self, token):
-        dest = f"{MARK} Library Gate"
-        r = requests.post(f"{API}/journey/status", headers=H(token), json={"destination": dest, "duration_mins": 30}, timeout=30)
+class TestNoPublicJourneyPage:
+    def test_journey_has_no_public_page(self, token):
+        r = requests.post(f"{API}/journey/status", headers=H(token), json={"destination": f"{MARK} Library Gate", "duration_mins": 30}, timeout=30)
         assert r.status_code == 201, r.text
         tok = r.json()["token"]; created_tokens.append(tok)
-        # push a location so we can prove it is withheld
-        lr = requests.patch(f"{API}/journey/status/{tok}/location", headers=H(token),
-                            json={"lat": 28.6139, "lng": 77.2090, "accuracy": 12, "area": "Connaught Place"}, timeout=20)
-        print("location push:", lr.status_code)
         page = requests.get(f"{API}/journey/status/{tok}", timeout=20)
-        assert page.status_code == 200
-        html = page.text
-        me = requests.get(f"{API}/auth/me", headers=H(token), timeout=20).json()
-        first = ((me.get("user") or me).get("name") or "").split()[0] if (me.get("user") or me).get("name") else "User"
-        assert first in html, "traveller name missing"
-        assert dest in html, "destination missing"
-        assert "Journey started" in html and "Expected check-in by" in html
-        assert "Journey in progress" in html
-        assert tok not in html, "token echoed in HTML"
-        _assert_no_location(html)
-        assert page.headers.get("Cache-Control", "").startswith("no-store")
-        # mark safe
-        s = requests.patch(f"{API}/journey/status/{tok}/safe", headers=H(token), timeout=20)
-        assert s.status_code == 200
-        html2 = requests.get(f"{API}/journey/status/{tok}", timeout=20).text
-        assert "Arrived safely" in html2 and "Marked safe at" in html2
-        _assert_no_location(html2)
-
-    def test_unknown_token_neutral(self):
-        r = requests.get(f"{API}/journey/status/{uuid.uuid4().hex}", timeout=20)
-        assert r.status_code == 200
-        assert "Link not found" in r.text
-        for w in ("Traveller", "Destination", "Journey started", "Expected check-in"):
-            assert w not in r.text
-        _assert_no_location(r.text)
+        assert page.status_code in (404, 405)
+        assert "Library Gate" not in page.text

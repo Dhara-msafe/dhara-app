@@ -10,7 +10,7 @@
  * "tap to show" recording view — but COPY_AND_CAPABILITY_AUDIT.csv confirms
  * that control was removed from the design and was never in the app, so it
  * is explicitly out of scope here (same treatment as Silent alert/Safety
- * phrases/Guardian share: the manifest's narrow change_summary overrides the
+ * phrases: the manifest's narrow change_summary overrides the
  * fuller mockup). The screen's styles already use the current v2.2 design
  * tokens throughout (c.background/c.navy/c.ink/c.surface/c.redBg/c.redDeep),
  * so no broader re-theme was needed — just the one copy fix below.
