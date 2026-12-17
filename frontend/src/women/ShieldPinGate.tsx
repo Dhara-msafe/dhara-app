@@ -1,18 +1,20 @@
 /**
  * ShieldPinGate — the Women's Shield PIN screens (16 Dec 2026).
  *
- * Mounted once in app/_layout.tsx. When the current screen belongs to the
- * Shield (isShieldPinRoute) and the PIN hasn't been entered in the last 5
- * minutes, a full-screen PIN page covers it, whatever way she came in. The
- * covered screen's content never shows first: the cover is drawn in the same
- * render as the route change.
+ * Mounted once in app/_layout.tsx. 17 Dec 2026 (Callistus): the PIN page
+ * covers a Shield screen (isShieldPinRoute) only (a) the first time, to set
+ * the PIN, and (b) while Discreet mode (Hide) is on, to come back out of it,
+ * once. The right PIN turns Discreet mode off; after that no Shield screen
+ * asks again until Hide is tapped again (shieldNeedsPin). The covered
+ * screen's content never shows first: the cover is drawn in the same render
+ * as the route change.
  *
  * The pages only say "DHARA" (never "Women's Shield") and keep SOS 112.
  * Steps: set (twice) · enter · Your PIN (change / reset) · current PIN ·
  * send code · enter code · new PIN (twice).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,10 +23,11 @@ import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { focusRingStyle } from '@/src/a11yFocus';
 import {
-  isShieldPinRoute, isShieldUnlocked, unlockShield, touchShieldUnlock, lockShield,
+  isShieldPinRoute, unlockShield,
   onShieldLockChange, takeManageRequest, pinApi, rememberPinLocally, checkPinLocally,
-  hasLocalPin, type PinError, type PinStatus,
+  hasLocalPin, markPinKnown, isPinKnown, shieldNeedsPin, type PinError, type PinStatus,
 } from './shieldPin';
+import { isShieldHiddenOnHome, loadShieldHidden, onShieldHiddenChange, setShieldHiddenOnHome } from './discreetHome';
 
 const c = theme.colors;
 const PIN_LEN = 4;
@@ -46,40 +49,51 @@ export function ShieldPinGate() {
     force((n) => n + 1);
   }), []);
 
-  // Leaving the app locks the Shield.
+  // Read this account's saved Discreet mode and whether this phone already
+  // knows its PIN (so a PIN set earlier is never asked for again).
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'background') lockShield();
-    });
-    return () => sub.remove();
-  }, []);
+    loadShieldHidden(uid).then(() => force((n) => n + 1));
+    if (uid) hasLocalPin(uid).then((has) => { if (has) { markPinKnown(uid); force((n) => n + 1); } });
+  }, [uid]);
+  useEffect(() => onShieldHiddenChange(() => force((n) => n + 1)), []);
 
   const onShield = isShieldPinRoute(pathname);
-  useEffect(() => { if (onShield) touchShieldUnlock(uid); }, [onShield, pathname, uid]);
   useEffect(() => { if (!onShield) setManage(false); }, [onShield]);
 
   if (!uid || !token) return null;                     // guests: no account to reset a PIN with
-  const locked = onShield && !isShieldUnlocked(uid);
+  const discreetOn = isShieldHiddenOnHome();
+  const locked = shieldNeedsPin({ onShieldScreen: onShield, discreetOn, pinKnown: isPinKnown(uid) });
   if (!locked && !manage) return null;
+  const mode: FlowMode = manage && !locked ? 'manage' : discreetOn ? 'discreet' : 'setup';
   return (
     <PinFlow
-      key={manage && !locked ? 'manage' : `lock-${uid}`}
+      key={`${mode}-${uid}`}
       uid={uid}
       token={token}
       name={user?.name || ''}
-      startManage={manage && !locked}
-      onDone={() => { unlockShield(uid); setManage(false); }}
+      mode={mode}
+      onDone={() => {
+        markPinKnown(uid);
+        unlockShield(uid);
+        setShieldHiddenOnHome(false);   // the right PIN ends Discreet mode
+        setManage(false);
+      }}
       onCloseManage={() => setManage(false)}
     />
   );
 }
 
-function PinFlow({ uid, token, startManage, onDone, onCloseManage }: {
-  uid: string; token: string; name: string; startManage: boolean;
+/** setup = first time (set a PIN, or pass straight through if one exists);
+ *  discreet = coming back out of Discreet mode; manage = Change / Reset. */
+type FlowMode = 'setup' | 'discreet' | 'manage';
+
+function PinFlow({ uid, token, mode, onDone, onCloseManage }: {
+  uid: string; token: string; name: string; mode: FlowMode;
   onDone: () => void; onCloseManage: () => void;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const startManage = mode === 'manage';
   const [step, setStep] = useState<Step>(startManage ? 'manage' : 'loading');
   const [status, setStatus] = useState<PinStatus | null>(null);
   const [digits, setDigits] = useState('');
@@ -97,6 +111,9 @@ function PinFlow({ uid, token, startManage, onDone, onCloseManage }: {
     pinApi.status(token).then((st) => {
       if (!alive) return;
       setStatus(st);
+      if (st.has_pin) markPinKnown(uid);
+      // A PIN set earlier is only asked for to leave Discreet mode.
+      if (mode === 'setup' && st.has_pin) { onDone(); return; }
       if (!startManage) setStep(st.has_pin ? 'enter' : 'set1');
       if (st.wait_seconds) setMsg(`Too many tries. Wait ${st.wait_seconds} seconds.`);
     }).catch(async () => {
@@ -107,7 +124,7 @@ function PinFlow({ uid, token, startManage, onDone, onCloseManage }: {
       if (await hasLocalPin(uid)) setStep('enter'); else onDone();
     });
     return () => { alive = false; };
-  }, [token, uid, startManage, onDone]);
+  }, [token, uid, startManage, mode, onDone]);
 
   // "Send again" countdown.
   useEffect(() => {
@@ -215,10 +232,10 @@ function PinFlow({ uid, token, startManage, onDone, onCloseManage }: {
 
   const text: Record<Step, { title: string; sub?: string; icon?: 'lock' | 'ok' }> = {
     loading: { title: '' },
-    set1: { title: 'Set a 4-digit PIN', sub: "You'll enter it to open your safety tools. If you forget it, we'll send a code to your email and WhatsApp.", icon: 'lock' },
+    set1: { title: 'Set a 4-digit PIN', sub: "You'll only need it after you tap Hide (Discreet mode), to bring your safety tools back. If you forget it, we'll send a code to your email and WhatsApp.", icon: 'lock' },
     set2: { title: 'Type the PIN again', sub: "To make sure it's right.", icon: 'lock' },
     enter: { title: 'Enter your PIN', icon: 'lock' },
-    manage: { title: 'Your PIN', sub: 'Your PIN is asked when you open your safety tools. SOS 112 and Emergency never ask for it.' },
+    manage: { title: 'Your PIN', sub: 'Your PIN is asked only after you tap Hide (Discreet mode), once, to bring your safety tools back. SOS 112 and Emergency never ask for it.' },
     cur: { title: 'Enter your current PIN', sub: "Then you'll choose a new one.", icon: 'lock' },
     new1: { title: 'Choose a new PIN', sub: 'Type it, then type it again.', icon: 'lock' },
     new2: { title: 'Type the new PIN again', sub: "To make sure it's right.", icon: 'lock' },

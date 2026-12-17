@@ -134,16 +134,18 @@ export default function WomenShield() {
 
   const onCheckin = async (v: boolean) => { setCheckin(v); await persistCheckin(v); };
 
-  // Discreet mode (16 Dec 2026): opening the hub always shows everything.
-  // The old switch blanked the page and was remembered per account, so the
-  // hub kept opening blank; clear that old saved value once.
+  // Discreet mode (16 Dec 2026): the old switch blanked the page and was
+  // remembered per account, so the hub kept opening blank; clear that old
+  // saved value once. (17 Dec 2026: Discreet mode itself is now ended only by
+  // the right PIN, in ShieldPinGate, not by opening this page.)
   useEffect(() => {
-    setShieldHiddenOnHome(false);
     if (user?.id) AsyncStorage.removeItem(`ws_discreet_${user.id}`).catch(() => {});
-  }, [user?.id]);
+    // Guests have no PIN, so for them opening this page ends Discreet mode.
+    if (!user?.id || user?.is_guest) setShieldHiddenOnHome(false);
+  }, [user?.id, user?.is_guest]);
 
   // Hide: leave at once for Home, with the Women's Shield block taken off
-  // Home until the app is opened again. Like Quick exit, Back does not return
+  // Home until the right PIN is entered (17 Dec). Like Quick exit, Back does not return
   // here and nothing speaks. Recordings, journeys, Head Out timers and SOS
   // sessions are not touched.
   const hideAndGoHome = () => {
