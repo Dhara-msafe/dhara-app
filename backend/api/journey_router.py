@@ -268,7 +268,7 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
                     else _local_clock(datetime.now(timezone.utc).isoformat()))
             subject, html = family_alert_email(
                 kind=kind, owner_name=owner_name, contact_name=link.get("contact_name") or "",
-                place=rec.get("destination") or "her place", when=when,
+                place=rec.get("destination") or "the place", when=when,
             )
             await send_email(to=address, subject=subject, html=html, channel=EMAIL)
             logger.info("[journey] family email sent (%s)", type_)
@@ -286,7 +286,7 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
         if type_ == "journey_started":
             subject, html = guardian_journey_started_email(
                 owner_name=owner_name, contact_name=contact_name,
-                destination=rec.get("destination") or "her destination",
+                destination=rec.get("destination") or "the destination",
                 expected_time=_local_clock(rec.get("expected_checkin_at")),
                 view_url=view_url,
             )
@@ -391,7 +391,7 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
 
         hi = wa.greeting_name(link)
         if rec.get("kind") == "family":
-            place = rec.get("destination") or "her place"
+            place = rec.get("destination") or "the place"
             now_txt = _local_clock(datetime.now(timezone.utc).isoformat())
             if type_ == "missed_checkin":
                 due = _local_clock(rec.get("expected_checkin_at"))
@@ -457,7 +457,7 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
 def _local_clock(iso: Optional[str]) -> str:
     """A time a person can read. IST, because that is where the pilot is."""
     if not iso:
-        return "the time she set"
+        return "the set time"
     try:
         when = datetime.fromisoformat(iso)
         if when.tzinfo is None:
@@ -465,7 +465,7 @@ def _local_clock(iso: Optional[str]) -> str:
         ist = when.astimezone(timezone(timedelta(hours=5, minutes=30)))
         return ist.strftime("%-I:%M %p on %-d %B")
     except Exception:
-        return "the time she set"
+        return "the set time"
 
 
 HELP_DEDUPE_WINDOW_S = 120
@@ -498,14 +498,14 @@ FAMILY_TYPE_MODE = {
 def _family_push_text(type_: str, rec: dict, user: dict) -> tuple[str, str]:
     """Lock-screen wording from the design. Place name only, never location."""
     who = (rec.get("user_display") or (user.get("name") or "").split(" ")[0] or "Your family member")
-    place = rec.get("destination") or "her place"
+    place = rec.get("destination") or "the place"
     if type_ == "help_requested":
-        return f"🆘 {who} asked for help", f"{who} needs you now. Trip to {place}. Please call her."
+        return f"🆘 {who} asked for help", f"{who} needs you now. Trip to {place}. Please call {who}."
     if type_ == "missed_checkin":
         return (f"⏰ {who} missed a check-in",
-                f"No check-in from {who} by {_local_clock(rec.get('expected_checkin_at'))} on her trip to {place}.")
+                f"No check-in from {who} by {_local_clock(rec.get('expected_checkin_at'))} on the trip to {place}.")
     when = _local_clock(datetime.now(timezone.utc).isoformat())
-    return f"✅ {who} reached {place}", f"She arrived at {when}."
+    return f"✅ {who} reached {place}", f"{who} arrived at {when}."
 
 
 async def _notify_linked_recipients(
@@ -1559,7 +1559,7 @@ def _guardian_email_page(title: str, body: str, refresh_seconds: int | None = No
         "</style></head><body><main><div class=\"card\">"
         f"<h1>{html_escape(title)}</h1>{body}</div>"
         "<p class=\"muted\" style=\"padding:16px 4px\">Dhara · MSafe Solutions. This page "
-        "shows an area only, never an exact position, and only while her journey is open."
+        "shows an area only, never an exact position, and only while the journey is open."
         "</p></main></body></html>"
     )
     return HTMLResponse(html, headers={"X-Robots-Tag": "noindex, nofollow",
@@ -1574,8 +1574,8 @@ async def guardian_email_view(token: str):
     nothing = _guardian_email_page(
         "Nothing to show",
         "<p>This link is not active. It may have been for a journey that has ended, or "
-        "the person may have changed who she shares with.</p>"
-        "<p class=\"muted\">If you were expecting to see something, contact her directly.</p>",
+        "the person may have changed who they share with.</p>"
+        "<p class=\"muted\">If you were expecting to see something, contact the person directly.</p>",
     )
 
     link = await db.trusted_circle_links.find_one({"view_token_hash": hash_token(token)})
@@ -1593,7 +1593,7 @@ async def guardian_email_view(token: str):
     if not rec:
         return nothing
 
-    owner = html_escape(rec.get("user_display") or link.get("owner_name") or "She")
+    owner = html_escape(rec.get("user_display") or link.get("owner_name") or "Your contact")
     now = datetime.now(timezone.utc)
     missed = bool(rec.get("missed_checkin_notified_at"))
     last = rec.get("last_location") or {}
@@ -1611,24 +1611,24 @@ async def guardian_email_view(token: str):
                  f"<p class=\"muted\">Updated {html_escape(when)}. "
                  "An area, not an exact place.</p>")
     else:
-        where = ("<p>Dhara has no recent location for her. Her phone may be off, out of "
+        where = (f"<p>Dhara has no recent location for {owner}. The phone may be off, out of "
                  "signal, or the app may be closed.</p>")
 
     if missed:
         return _guardian_email_page(
             f"{owner} has not checked in",
-            f"{where}<p>Please try to contact her. If you cannot reach her and you are "
+            f"{where}<p>Please try to contact {owner}. If you cannot get through and you are "
             "worried, call the police on 112.</p>"
-            "<p class=\"muted\">Dhara cannot tell whether she is safe, only that she has "
-            "not said so.</p>",
+            f"<p class=\"muted\">Dhara cannot tell whether {owner} is safe, only that no "
+            "check-in came.</p>",
             refresh_seconds=30,
         )
     return _guardian_email_page(
         f"{owner} is on a journey",
-        f"{where}<p class=\"muted\">She is expected to check in by "
-        f"{html_escape(_local_clock(rec.get('expected_checkin_at')))}. If she does not, "
+        f"{where}<p class=\"muted\">{owner} is expected to check in by "
+        f"{html_escape(_local_clock(rec.get('expected_checkin_at')))}. If not, "
         "you will get an email.</p><p class=\"muted\">This page refreshes itself while "
-        "her journey is open.</p>",
+        "the journey is open.</p>",
         refresh_seconds=30,
     )
 
@@ -1702,7 +1702,7 @@ async def guardian_live_data(token: str):
     phase = _live_phase(rec, now)
     body: dict = {
         "phase": phase,
-        "name": rec.get("user_display") or link.get("owner_name") or "She",
+        "name": rec.get("user_display") or link.get("owner_name") or "Your contact",
         "server_time": now.isoformat(),
     }
     if phase in ("arrived", "ended"):
@@ -1787,10 +1787,10 @@ a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decorati
   <div class="st"><div class="k">Expected by</div><div class="v" id="exp">–</div></div>
   <div class="st"><div class="k">Updated</div><div class="v" id="age">–</div></div>
  </div>
- <div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Directions to her</a><a class="btn call hide" id="call" href="tel:112">Call 112</a></div>
+ <div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Directions</a><a class="btn call hide" id="call" href="tel:112">Call 112</a></div>
  <button class="info" id="infobtn" type="button">About this page</button>
- <div class="more hide" id="more"><p class="hide" id="gmnote" style="margin:0 0 6px"><b>Directions to her</b> appears only when she may need help (Help pressed, check-in missed, or off her route). It opens Google Maps to where she is <b>right now</b>. Google Maps will not follow her: keep this page open for her live position.</p>
- <p style="margin:0">Going to <b id="dest">–</b>. Shared with you as her trusted contact, only while her journey is open. Please do not forward this link. Dhara · MSafe Solutions</p></div>
+ <div class="more hide" id="more"><p class="hide" id="gmnote" style="margin:0 0 6px"><b>Directions</b> appears only when help may be needed (Help pressed, check-in missed, or off the planned route). It opens Google Maps to their position <b>right now</b>. Google Maps will not follow it: keep this page open for the live position.</p>
+ <p style="margin:0">Going to <b id="dest">–</b>. Shared with you as a trusted contact, only while the journey is open. Please do not forward this link. Dhara · MSafe Solutions</p></div>
 </div>
 <div class="glass center hide" id="closed"><h1 id="ctitle"></h1><p id="csub"></p></div>
 <script>
@@ -1804,7 +1804,7 @@ function segDist(p,a,b){var r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;va
 function offRoute(d){if(!d.position||!d.route||!d.route.points||d.route.points.length<2)return false;var p=d.position,best=1e12,pts=d.route.points;for(var i=1;i<pts.length;i++){best=Math.min(best,segDist(p,{lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]}))}
  if(d.destination_point&&dist(p,d.destination_point)<=Math.max(300,d.destination_point.radius_m||0))return false;return best>Math.max(500,2*(p.accuracy||0))}
 function dur(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return m+' min';return Math.floor(m/60)+' hr '+(m%60)+' min'}
-function banner(cls,txt){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=cls==='bad'?'Needs help':cls==='warn'?'Check on her':'Live'}
+function banner(cls,txt){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=cls==='bad'?'Needs help':cls==='warn'?'Check in with them':'Live'}
 function loadMaps(){if(!KEY){return}
  window.__dharaMap=function(){mapsReady=true;map=new google.maps.Map($('map'),{zoom:13,center:{lat:20.59,lng:78.96},disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});if(last)draw(last)};
  var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){};document.head.appendChild(s)}
@@ -1817,16 +1817,16 @@ function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=f
   if(fitted&&!map.getBounds().contains(q))map.panTo(q)}
  if(any&&!fitted){map.fitBounds(b,{top:130,bottom:190,left:30,right:30});fitted=true}}
 function closed(t,sub){['map','top','sheet'].forEach(function(i){$(i).classList.add('hide')});$('ctitle').textContent=t;$('csub').textContent=sub;$('closed').classList.remove('hide');return false}
-function render(d){last=d;var name=d.name||'She';var off=offRoute(d);
- if(d.phase==='none')return closed('Nothing to show','This link is not active. The journey may have ended, or she may have changed who she shares with.');
+function render(d){last=d;var name=d.name||'Your contact';var off=offRoute(d);
+ if(d.phase==='none')return closed('Nothing to show','This link is not active. The journey may have ended, or the person may have changed who they share with.');
  if(d.phase==='arrived')return closed(name+' has arrived safely',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
  if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
  $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');$('sub').textContent='Started '+clock(d.started_at)+' · updates by itself';
- $('dest').textContent=d.destination||'her destination';$('exp').textContent=clock(d.expected_at);
+ $('dest').textContent=d.destination||'the destination';$('exp').textContent=clock(d.expected_at);
  var danger=(d.phase==='help'||d.phase==='missed'||off);
- if(d.phase==='help')banner('bad','Asked for help at '+clock(d.help_at)+'. Call her now; if no answer, call 112.');
- else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach her.');
- else if(off)banner('warn','Off her planned route. Maybe a detour; you may want to call her.');
+ if(d.phase==='help')banner('bad','Asked for help at '+clock(d.help_at)+'. Call '+name+' now; if no answer, call 112.');
+ else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach '+name+'.');
+ else if(off)banner('warn','Off the planned route. Maybe a detour; you may want to call '+name+'.');
  else banner('ok','');
  $('call').classList.toggle('hide',!(d.phase==='help'||d.phase==='missed'));
  if(d.position){$('age').textContent=ago(d.position.age_seconds)+(d.position.age_seconds>300?' ⚠︎':'');var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
