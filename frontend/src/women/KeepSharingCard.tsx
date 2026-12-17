@@ -19,6 +19,7 @@ import { theme } from '@/src/theme';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { HEADOUT_BG_TRACKING, isBgTrackingRunning, startJourneyBgTracking } from '@/src/women/headOutBgTracking';
+import { FadeIn } from '@/src/ui/FadeIn';
 import { keepSharingState, KEEP_SHARING_COPY as T, type KeepSharingInput } from '@/src/women/keepSharing';
 
 const c = theme.colors;
@@ -95,16 +96,16 @@ export function KeepSharingCard({ journeyActive, journeyToken, expectedCheckinAt
 
   if (state === 'on' || (state === 'start' && !startFailed)) {
     return (
-      <View style={styles.okLine} testID={`${testID}-on`}>
+      <FadeIn animKey="on"><View style={styles.okLine} testID={`${testID}-on`}>
         <Ionicons name="lock-closed" size={14} color={c.verifiedGreen} />
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.okText}>{T.on}</Text>
-      </View>
+      </View></FadeIn>
     );
   }
 
   if (state === 'start' && startFailed) {
     return (
-      <View style={[styles.card, styles.cardWarn]} testID={`${testID}-failed`}>
+      <FadeIn animKey="failed"><View style={[styles.card, styles.cardWarn]} testID={`${testID}-failed`}>
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.title}>Background sharing did not start</Text>
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.body}>{T.onlyOpen}</Text>
         <Pressable
@@ -115,14 +116,14 @@ export function KeepSharingCard({ journeyActive, journeyToken, expectedCheckinAt
         >
           <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.btnText}>Try again</Text>
         </Pressable>
-      </View>
+      </View></FadeIn>
     );
   }
 
   if (state === 'ask_always') {
     const blocked = input?.background === 'blocked';
     return (
-      <View style={[styles.card, styles.cardBad]} testID={`${testID}-always`}>
+      <FadeIn animKey="always"><View style={[styles.card, styles.cardBad]} testID={`${testID}-always`}>
         <View style={styles.head}>
           <Ionicons name="location" size={18} color={c.emergencyRed} />
           <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.title}>{T.alwaysTitle}</Text>
@@ -141,13 +142,13 @@ export function KeepSharingCard({ journeyActive, journeyToken, expectedCheckinAt
         >
           <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.btnText}>{blocked ? 'Open settings' : T.alwaysButton}</Text>
         </Pressable>
-      </View>
+      </View></FadeIn>
     );
   }
 
   // ask_battery
   return (
-    <View style={[styles.card, styles.cardWarn]} testID={`${testID}-battery`}>
+    <FadeIn animKey="battery"><View style={[styles.card, styles.cardWarn]} testID={`${testID}-battery`}>
       <View style={styles.head}>
         <Ionicons name="battery-half" size={18} color="#8A6A1E" />
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.title}>{T.batteryTitle}</Text>
@@ -173,7 +174,7 @@ export function KeepSharingCard({ journeyActive, journeyToken, expectedCheckinAt
       >
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.notNowText}>Not now</Text>
       </Pressable>
-    </View>
+    </View></FadeIn>
   );
 }
 
