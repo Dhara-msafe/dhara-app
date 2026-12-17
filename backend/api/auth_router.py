@@ -29,6 +29,8 @@ from services.login_guard import (
 )
 from services.send_limit import check_and_record_send, clear_sends
 from services.invite_linker import link_pending_invites
+from services.dhara_id import ensure_dhara_id
+from services.referrals import attach_referral
 
 router = APIRouter()
 
@@ -48,6 +50,7 @@ class RegisterIn(BaseModel):
     gender: Optional[str] = None
     dob: Optional[str] = None      # YYYY-MM-DD, must be 18+
     terms_accepted: bool
+    referral_code: Optional[str] = Field(None, max_length=24)  # someone's Dhara ID
     terms_version: str = TERMS_VERSION
 
 class LoginIn(BaseModel):
@@ -156,6 +159,7 @@ async def register(body: RegisterIn):
         doc["gender"] = gender
     if dob:
         doc["dob"] = dob
+    await attach_referral(db, doc, body.referral_code)
     try:
         await db.users.insert_one(doc)
     except DuplicateKeyError:
@@ -174,6 +178,7 @@ async def register(body: RegisterIn):
         "accepted_at": now,
         "source": "register",
     })
+    await ensure_dhara_id(db, doc)
     # Link any pending Trusted Circle invites whose phone/email match the new account.
     await link_pending_invites(db, uid, body.phone, body.email.lower())
     return {"token": make_token(uid), "user": public_user(doc), "is_new": True}

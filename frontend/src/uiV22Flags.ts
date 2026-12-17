@@ -212,10 +212,9 @@ export const UI_V22_S6 = process.env.EXPO_PUBLIC_UI_V22_S6 === 'true';
  * Record proof + its PIN gate (id 26), to the authoritative v2.2 design
  * package (memory/dhara_redesign/v2_2/editable_screens/). No new
  * functionality: the real 112 dialler wiring and any app-wide PIN system
- * stay out of scope per the v2.2 screen manifest (ids 15, 25). Three
+ * stay out of scope per the v2.2 screen manifest (ids 15, 25). Two
  * screens originally scoped into this group by the generic handover doc
- * — Silent alert (id 34), Safety phrases (id 35) and Guardian share
- * (id 38) — turned out to be "Copy correction" only per screen-manifest.csv
+ * — Silent alert (id 34) and Safety phrases (id 35) — turned out to be "Copy correction" only per screen-manifest.csv
  * (the authoritative scope document); they were fixed directly with no
  * flag, so they are not behind UI_V22_S3/S4 at all. Presentation-only,
  * reversible.

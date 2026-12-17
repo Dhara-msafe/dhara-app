@@ -42,7 +42,7 @@ test('the Ask flow citation card carries a real verified-at label, staleness and
 
 // -- id28/29 (Rights library / One right): the mockup's search box doesn't
 // exist in the app — building it would be new functionality, out of scope
-// (same call as Guardian share in Batch 1). The accordion (id29) is already
+// (same call as in Batch 1). The accordion (id29) is already
 // the inline expand/collapse in rights.tsx.
 test('Rights screen has no search input to label (confirms it is out of scope, not missed)', () => {
   const rights = read('app/(tabs)/rights.tsx');

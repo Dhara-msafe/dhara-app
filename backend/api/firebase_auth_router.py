@@ -34,6 +34,8 @@ from corpus_db import STATE_CODE_TO_JURISDICTION
 from legal import TERMS_VERSION
 from services.invite_linker import link_pending_invites
 from services import email_code
+from services.dhara_id import ensure_dhara_id
+from services.referrals import attach_referral
 from services.profile_fields import clean_dob, clean_gender
 
 logger = logging.getLogger("dhara.firebase_auth")
@@ -56,6 +58,7 @@ class FirebaseSignInIn(BaseModel):
     dob: Optional[str] = None      # YYYY-MM-DD, must be 18+
     state: Optional[str] = None
     terms_accepted: bool = False
+    referral_code: Optional[str] = Field(None, max_length=24)  # someone's Dhara ID
     terms_version: str = TERMS_VERSION
 
 
@@ -256,6 +259,7 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
     elif claims.get("email_verified") is True:
         doc["email_verified"] = True
         doc["email_verified_at"] = now
+    await attach_referral(db, doc, getattr(body, "referral_code", None))
     from pymongo.errors import DuplicateKeyError
     try:
         await db.users.insert_one(doc)
@@ -272,6 +276,7 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
         "source": source,
     })
     doc.pop("_id", None)
+    await ensure_dhara_id(db, doc)
     if code_step:
         # Trusted-circle invites are linked only after the code proves the
         # email, so nobody can collect invites meant for someone else's address.

@@ -6,7 +6,7 @@ Tests for:
 import pytest
 import requests
 
-from _guardian_contract import assert_private_page
+from _journey_contract import assert_no_public_link
 import os
 
 BASE_URL = os.environ.get("EXPO_PUBLIC_BACKEND_URL", "https://dhara-shield-2.preview.emergentagent.com")
@@ -72,10 +72,10 @@ class TestAQFPhase2:
 # ── Journey Status APIs ────────────────────────────────────────────────────────
 
 class TestJourneyStatus:
-    """S3 Phase 2 — Guardian Journey Status Page"""
+    """Journey create / mark safe, and no public page"""
 
     journey_token = None
-    status_url    = None
+    created       = False
 
     def test_create_journey(self, primary_token):
         r = requests.post(
@@ -86,18 +86,15 @@ class TestJourneyStatus:
         assert r.status_code == 201, f"Create journey failed: {r.text}"
         data = r.json()
         assert "token" in data
-        assert "status_url" in data
         assert "expires_at" in data
-        assert data["status_url"].startswith("/api/journey/status/")
         TestJourneyStatus.journey_token = data["token"]
-        TestJourneyStatus.status_url    = data["status_url"]
-        print(f"Journey created: token={data['token']}, url={data['status_url']}")
+        TestJourneyStatus.created       = True
+        print(f"Journey created: token={data['token']}")
 
-    def test_html_page_in_progress(self):
-        if not TestJourneyStatus.status_url:
+    def test_no_public_page_in_progress(self):
+        if not TestJourneyStatus.created:
             pytest.skip("No journey token from create step")
-        # PR-1B1 privacy contract: static notice, no status / destination.
-        assert_private_page(BASE_URL, TestJourneyStatus.journey_token, "Test Office")
+        assert_no_public_link(BASE_URL, TestJourneyStatus.journey_token, "Test Office")
 
     def test_mark_safe(self, primary_token):
         if not TestJourneyStatus.journey_token:
@@ -111,11 +108,10 @@ class TestJourneyStatus:
         assert data.get("ok") is True
         print(f"Marked safe: {data}")
 
-    def test_html_page_shows_arrived_safely(self):
-        if not TestJourneyStatus.status_url:
+    def test_no_public_page_after_safe(self):
+        if not TestJourneyStatus.created:
             pytest.skip("No journey token from create step")
-        # PR-1B1: safe state is NOT disclosed publicly (verified via owner API in test_mark_safe).
-        assert_private_page(BASE_URL, TestJourneyStatus.journey_token, "Test Office")
+        assert_no_public_link(BASE_URL, TestJourneyStatus.journey_token, "Test Office")
 
     def test_idor_protection(self, primary_token, secondary_token):
         """Create journey as primary, try to mark safe as secondary → expect 403"""
@@ -145,8 +141,5 @@ class TestJourneyStatus:
         )
         assert r.status_code == 422, f"Expected 422, got {r.status_code}"
 
-    def test_html_page_not_found(self):
-        # PR-1B1: unknown token → identical 200 page (no existence oracle).
-        assert_private_page(BASE_URL, "invalidtoken000")
-        r = requests.get(f"{BASE_URL}/api/journey/status/invalidtoken000")
-        assert "text/html" in r.headers.get("content-type", "")
+    def test_no_public_page_unknown_token(self):
+        assert_no_public_link(BASE_URL, "invalidtoken000")
