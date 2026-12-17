@@ -133,6 +133,19 @@ async def send_first(
     return res
 
 
+def circle_member_agreed(link: dict | None) -> bool:
+    """17 Dec 2026 (Callistus): everyone in the circle gets WhatsApp AND the
+    app notification, always, no switches. Accepting the invitation (in the
+    app, on the WhatsApp/email page, or the family OK) is the yes. An app user
+    who accepted before WhatsApp was recorded counts too. A STOP reply on
+    WhatsApp is always respected."""
+    if not link or link.get("status") != "accepted":
+        return False
+    if link.get("whatsapp_consent_at"):
+        return True
+    return bool(link.get("invitee_user_id")) and not link.get("whatsapp_stopped_at")
+
+
 def greeting_name(link: dict | None) -> str:
     """The trusted person's first name for "Hi {{1}},", or "there"."""
     name = ((link or {}).get("contact_name") or "").strip()
