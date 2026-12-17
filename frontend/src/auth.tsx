@@ -519,7 +519,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const refreshUser = async () => {
+  // Stable identity (17 Dec 2026): refreshUser used to be a new function on
+  // every render. Screens that list it in an effect's deps (Me/Settings) then
+  // re-ran the effect after every setUser, calling /auth/me, /legal/terms and
+  // /reference/languages about twice a second, forever. The latest body lives
+  // in a ref; the function handed to screens never changes.
+  const refreshUserImpl = useRef<() => Promise<void>>(async () => {});
+  const refreshUser = useCallback(() => refreshUserImpl.current(), []);
+  refreshUserImpl.current = async () => {
     if (!token) return;
     try {
       const r = await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });

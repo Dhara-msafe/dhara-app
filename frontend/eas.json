@@ -185,7 +185,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_BACKEND_URL": "https://api.askdhara.in"
+        "EXPO_PUBLIC_BACKEND_URL": "https://api.askdhara.in",
+        "EXPO_PUBLIC_TRACE_SAFETY_EVENTS": "true"
       }
     }
   },

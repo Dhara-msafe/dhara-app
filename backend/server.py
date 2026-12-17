@@ -314,6 +314,7 @@ from api.profile_router  import router as profile_router         # P1 — profil
 from api.referral_router import router as referral_router        # Dec 2026 — referrals by Dhara ID
 from api.trusted_circle_router import router as trusted_circle_router  # P3 — recipient invitations
 from api.locker_pin_router import router as locker_pin_router
+from api.trace_event_router import router as trace_event_router
 from api.silent_alert_router import router as silent_alert_router  # 17 Dec 2026: Silent alert by push + WhatsApp  # Evidence locker: forgot-PIN code
 from api.family_router import router as family_router  # 16 Dec 2026 — Family Journey one-tap OK
 from api.age_verification_router import router as age_verification_router  # age-verification stub
@@ -341,6 +342,7 @@ api.include_router(profile_router)
 api.include_router(referral_router)
 api.include_router(trusted_circle_router)
 api.include_router(locker_pin_router)
+api.include_router(trace_event_router)
 api.include_router(silent_alert_router)
 api.include_router(family_router)
 api.include_router(age_verification_router)

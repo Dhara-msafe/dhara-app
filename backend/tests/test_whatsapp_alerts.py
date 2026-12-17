@@ -77,6 +77,11 @@ def fake_meta(monkeypatch):
     FakeMeta.calls = []
     FakeMeta.status = 200
     monkeypatch.setattr(httpx, "AsyncClient", FakeMeta)
+    # These tests cover the button (v3) wording, which production skips
+    # unless WHATSAPP_TRY_V3 is on (17 Dec 2026).
+    monkeypatch.setenv("WHATSAPP_TRY_V3", "true")
+    from services import whatsapp as _wa
+    _wa._MISSING_TEMPLATES.clear()
     yield FakeMeta
 
 
