@@ -1756,7 +1756,10 @@ _LIVE_PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,Arial,sans-serif;color:#0E1A33;
  background:radial-gradient(120% 80% at 10% 0%,#CFE3FF 0%,transparent 55%),radial-gradient(90% 70% at 100% 30%,#FFD9E4 0%,transparent 55%),radial-gradient(100% 80% at 30% 100%,#D6F5E8 0%,transparent 60%),#EEF2F8;overflow:hidden}
-#map{position:fixed;inset:0;z-index:0}
+/* 17 Dec 2026: Google Maps sets position:relative on the map div itself,
+   which made a fixed full-screen #map 0 px tall (blank page). The wrapper is
+   the fixed layer; the map fills it. */
+#mapwrap{position:fixed;inset:0;z-index:0}#map{width:100%;height:100%}
 .glass{background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.42));-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
  border:1px solid rgba(255,255,255,.75);box-shadow:0 8px 24px rgba(14,26,51,.16),inset 0 1px 0 rgba(255,255,255,.9)}
 .top{position:fixed;z-index:2;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);display:flex;flex-direction:column;gap:6px;align-items:stretch}
@@ -1784,7 +1787,7 @@ a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decorati
 .hide{display:none!important}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(255,255,255,.93)}}
 </style></head><body>
-<div id="map"></div>
+<div id="mapwrap"><div id="map"></div></div>
 <div class="top" id="top">
  <div class="glass pill"><div class="who"><b id="title">Loading…</b><span id="sub"></span></div><span class="chip" id="chip"><i></i><span id="chiptxt">Live</span></span></div>
  <div id="banner" class="glass banner ok"></div>
