@@ -265,3 +265,8 @@ def test_merge_cap_never_drops_anchored():
     vec = [_h("D", "4", src="vector")]
     out = rag.merge_db_hits(text, vec, 2)
     assert [h["act_id"] for h in out] == ["A", "B", "C"]
+
+
+def test_defaults_from_evaluation():
+    cfg = rag.settings()
+    assert (cfg["floor"], cfg["core_boost"], cfg["max_hits"]) == (0.80, 0.02, 3)

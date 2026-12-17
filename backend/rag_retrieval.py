@@ -73,12 +73,25 @@ COLLECTION = _env("RAG_COLLECTION", "legal_chunks_gemini")
 INDEX = _env("RAG_INDEX", "legal_chunks_gemini_vec_idx")
 
 
+# Defaults chosen from the 17 Dec 2026 evaluation (dev set dev-0.2, 72 questions,
+# eval_retrieval.py --sweep over floor 0.76-0.86 x boost 0-0.02 x max hits 1-5):
+#   RAG_FLOOR 0.80   - finds the right section as often as 0.79 (94.6%) but says
+#                      "nothing found" more often on off-topic questions (42.9% vs
+#                      35.7%); at 0.81 and above correct answers start to drop
+#                      (87.5% at 0.81, 82.1% at 0.82).
+#   RAG_CORE_BOOST 0.02 - with the floor at 0.80, all Acts equal (0) gives 91.1%,
+#                      0.02 gives 94.6%: the nudge fixes near-ties without ever
+#                      lifting a weak match over the floor (the floor uses the raw score).
+#   RAG_MAX_HITS 3   - 5 adds ~2 points but almost doubles the unrelated sections
+#                      the answer sees (noise 3.4 vs 1.9); 3 matches today's DB limit.
+# The floor cannot separate every off-topic question (their best scores reach
+# 0.822, correct answers start at 0.806): that job belongs to the early gates.
 def settings() -> dict:
     """Tunables, read on every call so an env change + restart is all it takes."""
     return {
-        "floor": _fenv("RAG_FLOOR", 0.79),               # raw cosine below this = not confident
+        "floor": _fenv("RAG_FLOOR", 0.80),               # raw cosine below this = not confident
         "max_hits": _ienv("RAG_MAX_HITS", 3),            # sections RAG hands to the answer
-        "core_boost": _fenv("RAG_CORE_BOOST", 0.01),     # 0 = every Act treated equally
+        "core_boost": _fenv("RAG_CORE_BOOST", 0.02),     # 0 = every Act treated equally
         "num_candidates": _ienv("RAG_NUM_CANDIDATES", 150),
         "chunk_limit": _ienv("RAG_CHUNK_LIMIT", 40),
         "timeout_s": _fenv("RAG_TIMEOUT_S", 2.5),        # whole embed budget, retry included

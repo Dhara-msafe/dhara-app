@@ -288,6 +288,10 @@ def provenance() -> str:
 async def run(args) -> int:
     dev = json.loads(DEVSET.read_text(encoding="utf-8"))
     qs = [q for q in dev["questions"] if not args.only or q["id"] in args.only]
+    # Load the service account and the rag module BEFORE the backend modules,
+    # so the backend's settings see Vertex AI (as on the server) and the parser
+    # uses the same Gemini model as production.
+    rag = load_rag() if ("hybrid" in args.sources or args.sweep or args.parser) else None
     src = Sources(args.k)
     curated_items = max(
         (v for v in vars(src.corpus).values()
@@ -299,7 +303,6 @@ async def run(args) -> int:
     print(f"  sources         : {', '.join(args.sources)}\n")
 
     need_vec = any(s.startswith("vec") or s == "today_vec" for s in args.sources)
-    rag = load_rag() if ("hybrid" in args.sources or args.sweep) else None
     if rag is not None:
         if not await rag.verify_index(src.adb):
             sys.exit(f"FAIL  rag not ready: {rag._ready_reason}")
@@ -310,6 +313,9 @@ async def run(args) -> int:
     parser_fallbacks = 0
     if args.parser:
         from engine.query_parser import parse_query
+        from services.llm_client import light_model
+        print(f"  parser model    : {' / '.join(light_model())}  (same call the chat makes; "
+              f"'today' and 'hybrid' both use its rewrite, as the chat does)\n")
     sweep_rows: list[dict] = []
     results, timing = [], {s: [] for s in args.sources}
     for q in qs:
