@@ -96,3 +96,28 @@ async def backfill(db, limit: int = 100000) -> int:
         if await ensure_dhara_id(db, u):
             done += 1
     return done
+
+
+# ── Bucket folders ───────────────────────────────────────────────────────────
+# Every file a person uploads goes under ONE folder named by their Dhara ID:
+#   users/DH-7K4M-92QX/profile/   profile photos
+#   users/DH-7K4M-92QX/fir/       FIR evidence + missing-person photos
+#   users/DH-7K4M-92QX/scans/     document scan photos
+# The folder name holds no name, email or phone. The bucket stays private and
+# files are only ever served through the backend, never by a public link.
+# Accounts without an ID (guests, anonymous calls) keep the old layout.
+
+FOLDER_ROOT = "users"
+
+
+def folder_for(dhara_id: str) -> str:
+    return f"{FOLDER_ROOT}/{dhara_id}"
+
+
+async def user_folder(db, user_id: Optional[str]) -> Optional[str]:
+    """``users/<Dhara ID>`` for a real account, else None (use old layout)."""
+    if not user_id:
+        return None
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "id": 1, "dhara_id": 1, "is_guest": 1})
+    did = await ensure_dhara_id(db, user)
+    return folder_for(did) if did and is_valid(did) else None

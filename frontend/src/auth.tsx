@@ -63,7 +63,7 @@ type AuthCtx = {
   setTtsVoiceMode: (v: TtsVoiceMode) => Promise<void>;
   setUserState: (code: string) => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string, extra?: { dob?: string; gender?: string }) => Promise<void>;
+  register: (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string, extra?: { dob?: string; gender?: string; referral_code?: string }) => Promise<void>;
   /** 12 Dec: check the 6-digit email code of a new account and sign it in. */
   verifyEmailCode: (code: string) => Promise<void>;
   /** 12 Dec: email a new code. Resolves to a message for the screen. */
@@ -470,7 +470,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch { /* ignore */ }
   };
 
-  const register = async (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string, extra: { dob?: string; gender?: string } = {}) => {
+  const register = async (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string, extra: { dob?: string; gender?: string; referral_code?: string } = {}) => {
     if (!firebaseEnabled()) {
       const r = await _fetchAuth(`${API}/api/auth/register`, {
         method: 'POST',

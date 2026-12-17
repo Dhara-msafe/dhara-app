@@ -88,3 +88,57 @@ def test_clash_is_retried(monkeypatch):
         monkeypatch.setattr(dh, "new_dhara_id", lambda: next(picks))
         assert await dh.ensure_dhara_id(db, {"id": "b"}) == "DH-3333-3333"
     run(go())
+
+
+# ── Bucket folders by Dhara ID ───────────────────────────────────────────────
+
+def test_user_folder_is_named_by_dhara_id_only():
+    async def go():
+        db = _db()
+        await dh.ensure_index(db)
+        await db.users.insert_one({"id": "u1", "email": "sai@x.in", "name": "Sai", "phone": "9999999999"})
+        folder = await dh.user_folder(db, "u1")
+        did = (await db.users.find_one({"id": "u1"}))["dhara_id"]
+        assert folder == f"users/{did}"
+        for secret in ("sai", "Sai", "9999", "u1"):
+            assert secret not in folder.split("/", 1)[1]
+        await db.users.insert_one({"id": "g1", "is_guest": True})
+        assert await dh.user_folder(db, "g1") is None
+        assert await dh.user_folder(db, None) is None
+        assert await dh.user_folder(db, "missing") is None
+    run(go())
+
+
+# ── Referrals ────────────────────────────────────────────────────────────────
+
+from services import referrals as rf  # noqa: E402
+
+
+def test_referral_code_normalising():
+    assert rf.normalize_code("dh 7k4m 92qx") == "DH-7K4M-92QX"
+    assert rf.normalize_code("DH7K4M92QX") == "DH-7K4M-92QX"
+    assert rf.normalize_code("7K4M-92QX") == "DH-7K4M-92QX"
+    assert rf.normalize_code("DH-0000-1111") is None  # look-alike chars not used
+    assert rf.normalize_code("") is None and rf.normalize_code(None) is None
+    assert rf.normalize_code("DH-7K4M") is None
+
+
+def test_referral_links_new_account_and_counts_only():
+    async def go():
+        db = _db()
+        await db.users.insert_one({"id": "ref", "dhara_id": "DH-7K4M-92QX"})
+        await db.users.insert_one({"id": "guestref", "dhara_id": "DH-2222-3333", "is_guest": True})
+        new = {"id": "new1"}
+        await rf.attach_referral(db, new, "dh-7k4m-92qx")
+        assert new["referred_by"] == "ref"
+        await db.users.insert_one(new)
+        # wrong / unknown / guest / own code: silently ignored
+        for code in ("DH-9999-9999", "nonsense", "DH-2222-3333"):
+            d = {"id": "x"}
+            await rf.attach_referral(db, d, code)
+            assert "referred_by" not in d
+        me = {"id": "ref"}
+        await rf.attach_referral(db, me, "DH-7K4M-92QX")
+        assert "referred_by" not in me
+        assert await rf.joined_count(db, "ref") == 1
+    run(go())

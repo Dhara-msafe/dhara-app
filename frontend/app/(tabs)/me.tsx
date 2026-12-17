@@ -1,6 +1,6 @@
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Image } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Image, Share } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +19,7 @@ import { API_BASE } from '@/src/apiBase';
 // compliant. No logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
 import * as Clipboard from 'expo-clipboard';
+import { inviteMessage } from '@/src/referral';
 
 const c = theme.colors;
 
@@ -42,11 +43,32 @@ export default function Me() {
     setIdCopied(true);
     setTimeout(() => setIdCopied(false), 2000);
   };
+  // Referrals (Dec 2026): invite link with your Dhara ID + how many joined.
+  const [invite, setInvite] = useState<{ invite_link?: string | null; joined?: number } | null>(null);
+  const [inviteNote, setInviteNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!token || !user?.dhara_id || user?.is_guest) return;
+    fetch(`${API_BASE}/api/referrals/me`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : null)).then(setInvite).catch(() => {});
+  }, [token, user?.dhara_id, user?.is_guest]);
+  const shareInvite = async () => {
+    if (!user?.dhara_id || !invite?.invite_link) return;
+    const message = inviteMessage(user.dhara_id, invite.invite_link);
+    try {
+      await Share.share({ message });
+    } catch {
+      // Browsers without a share sheet: copy the invite instead.
+      try { await Clipboard.setStringAsync(message); setInviteNote('Invite copied'); setTimeout(() => setInviteNote(null), 2500); } catch {}
+    }
+  };
   const photoSrc = user?.photo_url && viewToken ? `${API_BASE}${user.photo_url}&token=${viewToken}` : null;
 
   const rows: { icon: any; key: string; label?: string; value?: string; route?: string; action?: () => void }[] = [
     { icon: 'person-outline', key: 'me.editProfile', route: '/edit-profile?from=me' },
     { icon: 'people-outline', key: 'me.trustedCircle', route: '/women/trusted-circle?from=me' },
+    ...(invite?.invite_link
+      ? [{ icon: 'gift-outline' as any, key: 'me.invite', label: 'Invite friends', value: inviteNote ?? `${invite.joined ?? 0} joined`, action: shareInvite }]
+      : []),
     ...(familyJourneyEnabled
       ? [{ icon: 'navigate-outline' as any, key: 'me.familyJourney', value: FJ_SEND_ENABLED ? undefined : tr('common.preview', lang), route: '/family-journey?from=me' }]
       : []),
@@ -124,7 +146,7 @@ export default function Me() {
             <Pressable
               key={r.key}
               style={(s) => [styles.row, i < rows.length - 1 && styles.rowBorder, focusRingStyle(s)]}
-              onPress={() => r.route && router.push(r.route as any)}
+              onPress={() => (r.action ? r.action() : r.route && router.push(r.route as any))}
               testID={`me-${r.key}`}
               accessibilityRole="button"
               accessibilityLabel={r.value ? `${r.label ?? tr(r.key, lang)}, ${r.value}` : (r.label ?? tr(r.key, lang))}
