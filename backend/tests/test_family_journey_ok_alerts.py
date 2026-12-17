@@ -80,7 +80,7 @@ async def test_family_invite_ok_page_and_owner_told(env):
     ok_token = invite_push["action_url"].split("/family-ok/")[1]
 
     page = await fr.family_ok_page(ok_token)
-    assert b"added you as family for her trips" in page.body
+    assert b"added you as family for trips" in page.body
     info = await fr.family_ok_info(ok_token)
     assert info == {"state": "open", "owner_name": "Asha", "contact_name": "Amma"}
 

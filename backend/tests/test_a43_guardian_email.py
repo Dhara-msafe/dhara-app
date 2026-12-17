@@ -240,7 +240,7 @@ class TestAcceptFromTheEmail:
         with patch.object(tc, "db", db):
             page = await tc.email_invitation_page("tok", r="accept")
         db.trusted_circle_links.update_one.assert_not_awaited(), "a mail scanner must not accept for him"
-        assert "Yes, I will be her contact" in page.body.decode()
+        assert "Yes, I will be a safety contact" in page.body.decode()
 
     @pytest.mark.asyncio
     async def test_accepting_records_his_own_consent(self, env):

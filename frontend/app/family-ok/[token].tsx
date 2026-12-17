@@ -26,7 +26,7 @@ export default function FamilyOk() {
   const router = useRouter();
   const { token: authToken } = useAuth();
   const [state, setState] = useState<FamilyOkState | 'loading' | 'error'>('loading');
-  const [owner, setOwner] = useState('She');
+  const [owner, setOwner] = useState('Your family member');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const a = useRef(new Animated.Value(0)).current;
@@ -36,7 +36,7 @@ export default function FamilyOk() {
     familyOkInfo(okToken).then(info => {
       if (!alive) return;
       if (!info) { setState('error'); return; }
-      setOwner(info.owner_name || 'She');
+      setOwner(info.owner_name || 'Your family member');
       setState(info.state);
     });
     return () => { alive = false; };
@@ -83,10 +83,10 @@ export default function FamilyOk() {
             {state === 'open' ? (
               <>
                 <View style={styles.av}><Text style={styles.avTxt}>{owner.slice(0, 1).toUpperCase()}</Text></View>
-                <Text style={styles.title}>{owner} added you as family for her trips</Text>
+                <Text style={styles.title}>{owner} added you as family for trips</Text>
                 <Text style={styles.sub}>Tap OK and you&rsquo;ll get a message when {owner}:</Text>
                 <View style={styles.list}>
-                  <Text style={styles.li}>✅  reaches her place</Text>
+                  <Text style={styles.li}>✅  reaches the place</Text>
                   <Text style={styles.li}>⏰  misses a check-in</Text>
                   <Text style={styles.li}>🆘  asks for help</Text>
                 </View>
@@ -96,7 +96,7 @@ export default function FamilyOk() {
                   disabled={busy}
                   testID="family-ok-yes"
                   accessibilityRole="button"
-                  accessibilityLabel="OK, send me her trip updates"
+                  accessibilityLabel={`OK, send me ${owner}'s trip updates`}
                 >
                   {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.okTxt}>OK</Text>}
                 </Pressable>
@@ -106,7 +106,7 @@ export default function FamilyOk() {
                 {err ? <Text style={styles.err}>{err}</Text> : null}
                 <Text style={styles.small}>
                   {authToken
-                    ? 'Updates come as DHARA notifications. She can remove you at any time.'
+                    ? `Updates come as DHARA notifications. ${owner} can remove you at any time.`
                     : 'Updates come on WhatsApp or email. To stop, reply STOP on WhatsApp.'}
                 </Text>
               </>
@@ -115,18 +115,18 @@ export default function FamilyOk() {
                 <Text style={styles.big}>✅</Text>
                 <Text style={styles.title}>You&rsquo;re all set</Text>
                 <Text style={styles.sub}>
-                  You&rsquo;ll get a message when {owner} reaches her place, misses a check-in, or asks for help.
+                  You&rsquo;ll get a message when {owner} reaches the place, misses a check-in, or asks for help.
                 </Text>
               </>
             ) : state === 'declined' ? (
               <>
                 <Text style={styles.title}>Okay, no messages</Text>
-                <Text style={styles.sub}>You will not be contacted about her trips. She can send you a new link any time.</Text>
+                <Text style={styles.sub}>You will not be contacted about {owner}&rsquo;s trips. {owner} can send you a new link any time.</Text>
               </>
             ) : state === 'expired' ? (
               <>
                 <Text style={styles.title}>This link has expired</Text>
-                <Text style={styles.sub}>Ask her to tap &ldquo;Send again&rdquo; in DHARA for a fresh one.</Text>
+                <Text style={styles.sub}>Ask {owner} to tap &ldquo;Send again&rdquo; in DHARA for a fresh one.</Text>
               </>
             ) : (
               <>

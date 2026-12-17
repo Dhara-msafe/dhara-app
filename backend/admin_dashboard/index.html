@@ -331,7 +331,7 @@ function accountRow(r){
 VIEWS.accounts = async ()=>{
   const p = new URLSearchParams({q:accountsQuery.q, show:accountsQuery.show, limit:"500"});
   const d = await api("accounts?"+p);
-  const q = el("input",{type:"search",placeholder:"Find: full email, account id, or last 4 phone digits",value:accountsQuery.q});
+  const q = el("input",{type:"search",placeholder:"Find: full email, Dhara ID, account id, or last 4 phone digits",value:accountsQuery.q});
   const show = el("select",null, ["all","real","guests"].map(v=>el("option",{value:v,selected:v===accountsQuery.show,text:{all:"All accounts",real:"Real accounts",guests:"Guests only"}[v]})));
   const go = ()=>{ accountsQuery = {q:q.value.trim(), show:show.value}; render(); };
   q.addEventListener("keydown", e=>{ if (e.key==="Enter") go(); });
@@ -348,7 +348,7 @@ function openAccount(r){
   const close = ()=>bg.remove();
   const bg = el("div",{class:"sheet-bg",onclick:(e)=>{ if (e.target===bg) close(); }});
   const pairs = [
-    ["Account id", r.id], ["Created", fmtT(r.created_at,true)], ["Email", r.is_guest?"Guest (no email)":(r.email||"–")],
+    ["Dhara ID", r.dhara_id||"–"], ["Account id", r.id], ["Created", fmtT(r.created_at,true)], ["Email", r.is_guest?"Guest (no email)":(r.email||"–")],
     ["Name", r.name||"–"], ["Phone", r.phone||"none"], ["Signed up with", r.how],
     ["State", r.state||"–"], ["Pro", r.is_pro?"Yes":"No"], ["Email confirmed", r.email_confirmed?"Yes":"No"],
     ["Last active", r.last_active||"never"], ["Sign-in locked", r.locked?"Yes (too many wrong passwords)":"No"]];
