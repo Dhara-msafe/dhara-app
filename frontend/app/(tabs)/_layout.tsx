@@ -1,4 +1,4 @@
-import { Tabs, useRouter, usePathname } from 'expo-router';
+import { Tabs, useRouter, usePathname, useNavigation } from 'expo-router';
 import { View, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
@@ -15,6 +15,7 @@ import { PageAwareHeader } from '@/src/ui/AutoHeader';
 import { HeaderBarContext } from '@/src/ui/headerTitle';
 import { addNotificationTapListener } from '@/src/push';
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
+import { hasScreensBelowHome, tabsIndex } from '@/src/navigation/homeIsRoot';
 
 /**
  * Redesigned 5-tab shell: Home · Rights · Ask (raised gold mic) · My files · Me.
@@ -32,6 +33,22 @@ export default function TabsLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const rootNav = useNavigation();
+
+  // 17 Dec 2026 (Callistus): Back must stop at Home, never go on to Sign in.
+  // Drop every screen left below the main app (sign-in, sign-up, email code,
+  // privacy notice, profile/state steps) whenever the main app shows.
+  useEffect(() => {
+    const clean = () => {
+      const st: any = rootNav.getState?.();
+      if (!st?.routes || !hasScreensBelowHome(st.routes)) return;
+      const routes = st.routes.slice(tabsIndex(st.routes));
+      rootNav.reset({ ...st, index: Math.max(0, st.index - (st.routes.length - routes.length)), routes } as any);
+    };
+    clean();
+    const unsub = rootNav.addListener?.('state' as any, clean);
+    return () => { if (typeof unsub === 'function') unsub(); };
+  }, [rootNav]);
   // Home has its own calm, uncluttered layout — SOS/Help live in the Me tab
   // instead of floating over Home. Still shown on every other tab.
   //
@@ -95,6 +112,9 @@ export default function TabsLayout() {
         <TabBlurTargetProvider>
         <Tabs
           tabBar={props => <AppTabBar {...props} />}
+          // 17 Dec 2026 (Callistus): Back retraces the screens you visited in
+          // the main app (e.g. Me -> Settings -> Back = Me), ending at Home.
+          backBehavior="history"
           // Android: each screen is a blur target, so the glass menu bar can
           // really blur what is behind it (src/ui/tabBlurTarget.tsx).
           screenLayout={({ route, children }) => <TabBlurScreen routeKey={route.key}>{children}</TabBlurScreen>}
