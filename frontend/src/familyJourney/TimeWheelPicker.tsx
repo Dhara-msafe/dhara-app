@@ -40,6 +40,12 @@ const c = theme.colors;
 const ITEM_H = 44;
 const VISIBLE = 5; // rows shown; the middle one is selected
 const PAD = ((VISIBLE - 1) / 2) * ITEM_H;
+// 17 Dec 2026: these sizes are applied INLINE, never through StyleSheet.create.
+// On phones appDensity.ts shrinks StyleSheet sizes to 82%, which made the rows
+// 36 px tall while the scrolling and snapping still used 44 px: the hour,
+// minute and AM/PM columns drifted out of the band on the APK.
+const ROW_SIZE = { height: ITEM_H } as const;
+const BAND_SIZE = { top: PAD, height: ITEM_H } as const;
 
 export type WheelTime = { hour: number; minute: number; pm: boolean };
 
@@ -188,7 +194,7 @@ function Wheel({ items, index, onChange, label, testID, width }: {
               accessibilityLabel={`${label} ${it}`}
               accessibilityState={{ selected: on }}
               // @ts-expect-error web-only snap point
-              style={[styles.item, Platform.OS === 'web' && { scrollSnapAlign: 'center' }]}
+              style={[styles.item, ROW_SIZE, Platform.OS === 'web' && { scrollSnapAlign: 'center' }]}
             >
               <Text
                 style={[
@@ -276,7 +282,7 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
 
           {mounted && (
             <View style={styles.wheels}>
-              <View pointerEvents="none" style={[styles.band, !GLASS_LITE && styles.bandGlass]} />
+              <View pointerEvents="none" style={[styles.band, BAND_SIZE, !GLASS_LITE && styles.bandGlass]} />
               {h24 ? (
                 <Wheel label="Hour" testID="fj-wheel-hour" width={80} items={HOURS_24} index={to24(t)}
                   onChange={(i) => setT(p => from24(i, p.minute))} />
@@ -310,6 +316,115 @@ export function TimeWheelSheet({ visible, title, initial, onSet, onCancel, onCle
               </Pressable>
             ) : <View />}
             <Pressable onPress={cancel} style={(s) => [styles.ghost, focusRingStyle(s)]} testID="fj-time-cancel" accessibilityRole="button" accessibilityLabel="Cancel">
+              <Text style={styles.ghostTxt}>Cancel</Text>
+            </Pressable>
+          </View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+// ── Length of time (17 Dec 2026, Head Out custom check-in) ─────────────────
+const DUR_HOURS = Array.from({ length: 13 }, (_, i) => String(i)); // 0–12 h
+const DUR_MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0')); // 00–55
+
+/** "1 h 45 min", "2 h", "45 min". */
+export function formatDuration(mins: number): string {
+  const h = Math.floor(mins / 60); const m = mins % 60;
+  if (h && m) return `${h} h ${m} min`;
+  if (h) return `${h} h`;
+  return `${m} min`;
+}
+
+/** Snaps any length to the wheels: 5-minute steps, min..12 h. */
+export function clampDuration(mins: number, min = 10): number {
+  const five = Math.round((Number.isFinite(mins) ? mins : min) / 5) * 5;
+  return Math.max(min, Math.min(12 * 60 + 55, five));
+}
+
+/** Same glass card and wheels as the clock picker, for a length of time
+ * (hours 0–12, minutes in 5-minute steps). Never goes below `minMinutes`. */
+export function DurationWheelSheet({ visible, title, initialMinutes, minMinutes = 10, onSet, onCancel, testID = 'dur' }: {
+  visible: boolean;
+  title: string;
+  initialMinutes: number;
+  minMinutes?: number;
+  onSet: (mins: number) => void;
+  onCancel: () => void;
+  testID?: string;
+}) {
+  const insets = useSafeAreaInsets();
+  const [mins, setMins] = useState(() => clampDuration(initialMinutes, minMinutes));
+  const [mounted, setMounted] = useState(visible);
+  const a = useRef(new Animated.Value(0)).current;
+  const nativeDriver = Platform.OS !== 'web';
+  useEffect(() => {
+    if (visible) {
+      setMins(clampDuration(initialMinutes, minMinutes));
+      setMounted(true);
+      a.setValue(0);
+      Animated.timing(a, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }).start();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+  useEffect(() => { if (!visible && mounted) setMounted(false); }, [visible, mounted]);
+  const leave = useCallback((then: () => void) => {
+    Animated.timing(a, { toValue: 0, duration: 170, easing: Easing.in(Easing.cubic), useNativeDriver: nativeDriver })
+      .start(() => then());
+  }, [a, nativeDriver]);
+  const cancel = () => leave(onCancel);
+  const cardAnim = {
+    opacity: a,
+    transform: [
+      { translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) },
+      { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+    ],
+  };
+  const h = Math.floor(mins / 60); const m = mins % 60;
+  const tooShort = mins < minMinutes;
+  const shown = formatDuration(mins);
+
+  return (
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={cancel}>
+      <View style={styles.backdropWrap}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: a }]}>
+          {!GLASS_LITE && <BlurView intensity={12} tint="light" style={StyleSheet.absoluteFill} />}
+          <View style={[StyleSheet.absoluteFill, styles.backdropTint]} />
+        </Animated.View>
+        <Pressable style={StyleSheet.absoluteFill} onPress={cancel} accessibilityLabel="Close time picker" />
+        <Animated.View style={[styles.card, GLASS_LITE ? glassSurface() : styles.clearGlass, { marginBottom: insets.bottom }, cardAnim]} testID={`${testID}-sheet`}>
+          {!GLASS_LITE && <View pointerEvents="none" style={styles.sheen} />}
+          <View style={styles.headRow}>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.preview} testID={`${testID}-preview`}>{shown}</Text>
+          </View>
+          {mounted && (
+            <View style={styles.wheels}>
+              <View pointerEvents="none" style={[styles.band, BAND_SIZE, !GLASS_LITE && styles.bandGlass]} />
+              <Wheel label="Hours" testID={`${testID}-wheel-hours`} width={70} items={DUR_HOURS} index={h}
+                onChange={(i) => setMins(p => i * 60 + (p % 60))} />
+              <Text style={styles.unit}>h</Text>
+              <Wheel label="Minutes" testID={`${testID}-wheel-minutes`} width={70} items={DUR_MINUTES} index={Math.round(m / 5)}
+                onChange={(i) => setMins(p => Math.floor(p / 60) * 60 + i * 5)} />
+              <Text style={styles.unit}>min</Text>
+            </View>
+          )}
+          {tooShort && <Text style={styles.hint} testID={`${testID}-too-short`}>At least {formatDuration(minMinutes)}.</Text>}
+          <Pressable
+            style={(s) => [styles.setBtn, tooShort && { opacity: 0.45 }, focusRingStyle(s)]}
+            disabled={tooShort}
+            onPress={() => { const v = mins; leave(() => onSet(v)); }}
+            testID={`${testID}-set`}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: tooShort }}
+            accessibilityLabel={`Set ${shown}`}
+          >
+            <Text style={styles.setTxt}>Set {shown}</Text>
+          </Pressable>
+          <View style={styles.footRow}>
+            <View />
+            <Pressable onPress={cancel} style={(s) => [styles.ghost, focusRingStyle(s)]} testID={`${testID}-cancel`} accessibilityRole="button" accessibilityLabel="Cancel">
               <Text style={styles.ghostTxt}>Cancel</Text>
             </Pressable>
           </View>
@@ -410,7 +525,7 @@ const styles = StyleSheet.create({
   preview: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.darkGold },
   wheels: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, position: 'relative' },
   band: {
-    position: 'absolute', left: 4, right: 4, top: PAD, height: ITEM_H,
+    position: 'absolute', left: 4, right: 4,
     borderRadius: 14, backgroundColor: '#F3EBDD',
   },
   // Clear glass strip for the chosen row.
@@ -422,7 +537,9 @@ const styles = StyleSheet.create({
     }),
   },
   colon: { fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.ink, marginTop: -4 },
-  item: { height: ITEM_H, alignItems: 'center', justifyContent: 'center' },
+  unit: { fontFamily: theme.fonts.bodySemiBold, fontSize: 15, color: c.muted },
+  hint: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, textAlign: 'center' },
+  item: { alignItems: 'center', justifyContent: 'center' },
   itemTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 20, color: c.ink },
   itemTxtOn: { fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.navy },
   setBtn: { backgroundColor: c.navy, borderRadius: 14, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
