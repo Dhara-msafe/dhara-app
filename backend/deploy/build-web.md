@@ -33,8 +33,8 @@ calls, SMS and sharing stay simulated, because a real dispatch needs
 Since 7 Dec 2026 the owner's rule is that alerts reach the trusted circle only
 as app push notifications. Build the preview with
 `EXPO_PUBLIC_OUTBOUND_PROFILE=push_only` instead: the strip stays hidden and
-Head Out no longer offers its SMS buttons ("Notify your guardian", "Text my
-emergency contacts", Women's Shield "Guardian Journey"). The Android
+Head Out no longer offers its SMS buttons ("Text my emergency contacts").
+The Android
 `production` and `production_apk` profiles in `frontend/eas.json` are
 push-only too (SOS still dials 112 in those live builds).
 

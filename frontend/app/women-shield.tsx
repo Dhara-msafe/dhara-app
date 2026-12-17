@@ -1,4 +1,3 @@
-import { ALERTS_PUSH_ONLY } from '@/src/outbound';
 import React from 'react';
 import { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Switch } from 'react-native';
@@ -10,18 +9,22 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBarCap, SosPill112, Panel, Body, Button } from '@/src/ui/kit';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
+import { listInvitations } from '@/src/trustedCircle/api';
 import { tr } from '@/src/ui18n';
 import { Divider } from '@/src/components/dhara/SosPill';
 import { fetchFlags, fetchHelplines, safetyRoute, setCheckin as persistCheckin, getCheckin, getCircle, type Helpline } from '@/src/women/api';
 import { loadVisibleRecordings, releaseRecordings } from '@/src/women/evidenceStore'; // Fix (S1-2): count only visible (non-segment) items
 import { noteQuickExit } from '@/src/voice/speechGate';
 import { activateCover } from '@/src/women/coverState';
+import { setShieldHiddenOnHome } from '@/src/women/discreetHome';
+import { lockShield, requestManagePin } from '@/src/women/shieldPin';
 
 // openPhone is reserved for when tap-to-call is activated on helpline rows
 // NF-UI-REV-09 (Group H, DHARA UI Revision v2.2.1): visible keyboard-focus
 // ring only — no contrast/touch-target gaps found on this screen. No logic
 // changes.
 import { focusRingStyle } from '@/src/a11yFocus';
+import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 import { UI_V22_P6, UI_V22_P8, UI_V22_S4 } from '@/src/uiV22Flags';
 import { dialLabel, dialHint, DIAL_LIST_NOTE } from '@/src/emergencyCopy';
 import { openPhone } from '@/src/women/helpActions';
@@ -64,12 +67,9 @@ const HELPLINES = [
 export default function WomenShield() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { language, user } = useAuth();
+  const { enabled: familyJourneyOn } = useFamilyJourneyEnabled();
+  const { language, user, token: authToken } = useAuth();
   const lang = language.code;
-  // D1 — prefsLoading=true until AsyncStorage resolves; prevents sensitive-content
-  // flash on mount and ensures cross-account state is wiped before new pref loads.
-  const [prefsLoading, setPrefsLoading] = useState(true);
-  const [discreet, setDiscreet] = useState(false);
   const [checkin, setCheckin] = useState(true);
   const [helplines, setHelplines] = useState<Helpline[]>([]);
   // v2.2 phase 6: status from openPhone() (same line as on Emergency).
@@ -118,36 +118,39 @@ export default function WomenShield() {
         const [circle, items] = await Promise.all([getCircle(), loadVisibleRecordings(scope)]);
         if (!alive) { releaseRecordings(items); return; }
         setCircleCount(circle.length);
+        // 17 Dec 2026: the server list is the Trusted circle (same as the
+        // circle screen), so a new phone shows the right number too.
+        if (authToken) {
+          listInvitations(authToken, 'sent')
+            .then(links => { if (alive) setCircleCount(links.filter(l => l.status === 'accepted' || l.status === 'pending').length); })
+            .catch(() => {});
+        }
         setLockerCount(items.length);
         releaseRecordings(items);
       })();
       return () => { alive = false; };
-    }, [user?.id])
+    }, [authToken, user?.id])
   );
 
   const onCheckin = async (v: boolean) => { setCheckin(v); await persistCheckin(v); };
 
-  // D1 — account-scoped discreet preference.
-  // Key is per-user so logout/account-switch wipes the value automatically.
-  // Guests (no user.id) get session-only behaviour — pref resets on mount.
+  // Discreet mode (16 Dec 2026): opening the hub always shows everything.
+  // The old switch blanked the page and was remembered per account, so the
+  // hub kept opening blank; clear that old saved value once.
   useEffect(() => {
-    let alive = true;
-    setPrefsLoading(true);
-    setDiscreet(false); // safe default; cleared immediately before new pref loads
-    const key = user?.id ? `ws_discreet_${user.id}` : null;
-    (async () => {
-      const saved = key ? await AsyncStorage.getItem(key).catch(() => null) : null;
-      if (alive) { setDiscreet(saved === '1'); setPrefsLoading(false); }
-    })();
-    return () => { alive = false; };
+    setShieldHiddenOnHome(false);
+    if (user?.id) AsyncStorage.removeItem(`ws_discreet_${user.id}`).catch(() => {});
   }, [user?.id]);
 
-  const handleDiscreet = async (v: boolean) => {
-    setDiscreet(v);
-    const key = user?.id ? `ws_discreet_${user.id}` : null;
-    if (key) await AsyncStorage.setItem(key, v ? '1' : '0').catch(() => {});
-    // Masking does NOT touch any active recording, journey, Head Out timer or
-    // SOS session. Those lifecycle owners are fully independent of this flag.
+  // Hide: leave at once for Home, with the Women's Shield block taken off
+  // Home until the app is opened again. Like Quick exit, Back does not return
+  // here and nothing speaks. Recordings, journeys, Head Out timers and SOS
+  // sessions are not touched.
+  const hideAndGoHome = () => {
+    setShieldHiddenOnHome(true);
+    lockShield();
+    noteQuickExit();
+    router.replace('/(tabs)/home');
   };
 
   const openScenario = async (scenarioKey: string) => {
@@ -210,42 +213,42 @@ export default function WomenShield() {
               <Text style={styles.subtitle}>{tr('ws.subtitle', lang)}</Text>
             </View>
           </View>
-          <View style={styles.discreet}>
+          <View style={styles.discreet} testID="ws-discreet-row">
             <Ionicons name="eye-off-outline" size={22} color="#fff" />
             <View style={{ flex: 1 }}>
-              <Text style={styles.discreetTitle}>{discreet ? tr('ws.discreet', lang) : tr('ws.discreet.off', lang)}</Text>
+              <Text style={styles.discreetTitle}>{tr('ws.discreet.off', lang)}</Text>
               <Text style={styles.discreetSub}>{tr('ws.discreet.sub', lang)}</Text>
             </View>
-            <Switch testID="ws-discreet-switch" accessibilityLabel={tr(UI_V22_P8 ? 'ws.discreet.off' : 'ws.discreet', lang)}
-              {...(UI_V22_P8 ? { accessibilityRole: 'switch' as const, accessibilityState: { checked: discreet } } : {})}
-              value={discreet} onValueChange={handleDiscreet} trackColor={{ true: c.gold, false: '#334' }} thumbColor="#fff" />
-          </View>
-        </View>
-
-        {/* D1 — neutral cover while prefs loading or discreet is active.
-            Sensitive headings, contacts, tools and evidence are absent from
-            the render tree (not merely hidden) when discreet=true.           */}
-        {(!prefsLoading && discreet) && (
-          <View testID="ws-discreet-cover" style={styles.discreetCover}>
-            <Ionicons name="lock-closed" size={44} color={UI_V22_S4 ? shieldColors.textFaint : c.muted} style={{ marginBottom: 14 }} />
-            <Text style={styles.discreetCoverTitle}>Sensitive screen hidden.</Text>
-            <Text style={styles.discreetCoverNote}>
-              {'This hides this screen. It does not change phone notifications or erase browsing history.'}
-            </Text>
             <Pressable
-              style={(s) => [styles.revealBtn, focusRingStyle(s)]}
-              onPress={() => handleDiscreet(false)}
+              onPress={hideAndGoHome}
+              style={(s) => [styles.discreetHideBtn, focusRingStyle(s)]}
+              testID="ws-discreet-hide"
               accessibilityRole="button"
-              accessibilityLabel="Show sensitive content again"
-              testID="ws-show-again"
+              accessibilityLabel={tr('ws.discreet.hideA11y', lang)}
             >
-              <Text style={styles.revealBtnTxt}>Show again</Text>
+              <Text style={styles.discreetHideTxt}>{tr('ws.discreet.hide', lang)}</Text>
             </Pressable>
           </View>
-        )}
+          {!!user?.id && !user?.is_guest && (
+            <View style={styles.pinLine} testID="ws-pin-line">
+              <Ionicons name="lock-closed" size={13} color="rgba(255,255,255,0.75)" />
+              <Text style={styles.pinLineTxt}>PIN lock on</Text>
+              <Text style={styles.pinLineDot}>·</Text>
+              <Pressable
+                onPress={requestManagePin}
+                hitSlop={10}
+                style={(s) => [focusRingStyle(s)]}
+                testID="ws-change-pin"
+                accessibilityRole="button"
+                accessibilityLabel="Change your Women's Shield PIN"
+              >
+                <Text style={styles.pinLineLink}>Change PIN ›</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
 
-        {/* Sensitive content — removed from the tree while discreet is on */}
-        {(!prefsLoading && !discreet) && <>
+        <>
 
         {/* v2.2 phase 8: safety tools first, rights below (flag ON). */}
         {UI_V22_P8 && <>
@@ -277,9 +280,9 @@ export default function WomenShield() {
               <Divider />
               <ToolRow icon="navigate-outline" title="Head out safely" sub="Set a check-in timer before you leave" action="Set timer" onPress={() => router.push('/women/head-out')} />
             </>}
-            {HEAD_OUT_ENABLED && (process.env.EXPO_PUBLIC_GUARDIAN_SHARE === 'true') && !ALERTS_PUSH_ONLY && <>
+            {familyJourneyOn && <>
               <Divider />
-              <ToolRow icon="people-circle-outline" title="Guardian Journey" sub="Share where you're going with someone you trust" action="Share" onPress={() => router.push('/women/guardian-share')} />
+              <ToolRow icon="people-circle-outline" title="Family Journey" sub="Plan a trip; your family hears what you choose" action="Plan" onPress={() => router.push('/family-journey')} />
             </>}
           </ToolGrid>
           <Pressable style={(s) => [styles.lessonRow, focusRingStyle(s)]} onPress={() => router.push('/women/panic-lesson')} accessibilityRole="button" accessibilityLabel="Learn the 20-second panic trigger for 112">
@@ -339,9 +342,9 @@ export default function WomenShield() {
               <Divider />
               <ToolRow icon="navigate-outline" title="Head out safely" sub="Set a check-in timer before you leave" action="Set timer" onPress={() => router.push('/women/head-out')} />
             </>}
-            {HEAD_OUT_ENABLED && (process.env.EXPO_PUBLIC_GUARDIAN_SHARE === 'true') && !ALERTS_PUSH_ONLY && <>
+            {familyJourneyOn && <>
               <Divider />
-              <ToolRow icon="people-circle-outline" title="Guardian Journey" sub="Share where you're going with someone you trust" action="Share" onPress={() => router.push('/women/guardian-share')} />
+              <ToolRow icon="people-circle-outline" title="Family Journey" sub="Plan a trip; your family hears what you choose" action="Plan" onPress={() => router.push('/family-journey')} />
             </>}
           </ToolGrid>
           <Pressable style={(s) => [styles.lessonRow, focusRingStyle(s)]} onPress={() => router.push('/women/panic-lesson')} accessibilityRole="button" accessibilityLabel="Learn the 20-second panic trigger for 112">
@@ -421,7 +424,7 @@ export default function WomenShield() {
             </Pressable>
           </View>
         </View>
-        </>}
+        </>
       </ScrollView>
     </>
   );
@@ -514,7 +517,13 @@ const styles = StyleSheet.create({
   subtitle: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 },
   discreet: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 14, marginTop: 18 },
   discreetTitle: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
-  discreetSub: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, marginTop: 2 },
+  discreetSub: { color: c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 12, lineHeight: 16, marginTop: 2 },
+  discreetHideBtn: { backgroundColor: c.gold, borderRadius: 12, minHeight: 40, minWidth: 64, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  pinLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, paddingHorizontal: 4 },
+  pinLineTxt: { color: 'rgba(255,255,255,0.75)', fontFamily: theme.fonts.body, fontSize: 12.5 },
+  pinLineDot: { color: 'rgba(255,255,255,0.5)', fontSize: 12.5 },
+  pinLineLink: { color: c.gold, fontFamily: theme.fonts.bodyBold, fontSize: 12.5 },
+  discreetHideTxt: { color: c.navy, fontFamily: theme.fonts.bodyBold, fontSize: 14 },
 
   section: { paddingHorizontal: 16, marginTop: 18 },
   h2: { fontFamily: theme.fonts.displayBold, fontSize: 17, color: UI_V22_S4 ? shieldColors.text : c.ink },
@@ -559,10 +568,4 @@ const styles = StyleSheet.create({
   planBtn: { backgroundColor: UI_V22_S4 ? shieldColors.lavenderBgDeep : c.navy, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18 },
   planBtnTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
 
-  // D1 — discreet cover styles
-  discreetCover: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 36, paddingVertical: 60 },
-  discreetCoverTitle: { fontFamily: theme.fonts.displayBold, fontSize: 19, color: UI_V22_S4 ? shieldColors.text : c.ink, textAlign: 'center', marginBottom: 12 },
-  discreetCoverNote: { fontFamily: theme.fonts.body, fontSize: 13, color: UI_V22_S4 ? shieldColors.textMuted : c.muted, textAlign: 'center', lineHeight: 18, marginBottom: 24 },
-  revealBtn: { backgroundColor: UI_V22_S4 ? shieldColors.lavenderBgDeep : c.navy, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 36 },
-  revealBtnTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 14 },
 });

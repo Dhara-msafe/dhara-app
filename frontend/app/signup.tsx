@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLightStatusBar } from '@/src/ui/kit';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Modal, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
-import { useRouter, Link } from 'expo-router';
+import { useRouter, Link, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
@@ -10,6 +10,7 @@ import { SosPill112 } from '@/src/ui/kit';
 import { passwordMeetsRule, PASSWORD_RULE_MSG } from '@/src/passwordRule';
 import { PasswordLabelWithRules } from '@/src/components/PasswordLabelWithRules';
 import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
+import { normalizeReferral, getSavedReferral, clearSavedReferral } from '@/src/referral';
 import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, dobProblem, UNDER_18_DOB_MSG } from '@/src/profileCompletion';
 
 export default function Signup() {
@@ -32,6 +33,14 @@ export default function Signup() {
   // W1-J02: a second tap before the first request returns must not send a
   // second registration (state updates are async, so `disabled` is too late).
   const submitting = useRef(false);
+  // Referral (Dec 2026): someone's Dhara ID, from an invite link or typed.
+  const params = useLocalSearchParams<{ ref?: string }>();
+  const [referral, setReferral] = useState('');
+  useEffect(() => {
+    const fromLink = normalizeReferral(typeof params.ref === 'string' ? params.ref : null);
+    if (fromLink) { setReferral(fromLink); return; }
+    getSavedReferral().then((c) => { if (c) setReferral((cur) => cur || c); });
+  }, [params.ref]);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/legal/terms`).then(r => r.json()).then(d => {
@@ -55,10 +64,13 @@ export default function Signup() {
     if (!gender) { setError('Please choose your gender'); return; }
     if (!passwordMeetsRule(password)) { setError(PASSWORD_RULE_MSG); return; }
     if (!terms) { setError('You must accept the Terms & Conditions to continue'); return; }
+    const refCode = referral.trim() ? normalizeReferral(referral) : null;
+    if (referral.trim() && !refCode) { setError('That Dhara ID does not look right. It looks like DH-7K4M-92QX, or leave it empty.'); return; }
     submitting.current = true;
     setLoading(true);
     try {
-      await register(email.trim(), password, name.trim(), phone.trim(), true, termsVersion, { dob: dobIso, gender });
+      await register(email.trim(), password, name.trim(), phone.trim(), true, termsVersion, { dob: dobIso, gender, ...(refCode ? { referral_code: refCode } : {}) });
+      void clearSavedReferral();
       router.replace('/state?onboarding=1');
     } catch (e: any) {
       // 12 Dec: new accounts confirm their email with a 6-digit code first.
@@ -157,6 +169,20 @@ export default function Signup() {
               })}
             </View>
 
+            <Text style={styles.label}>Invited by someone? <Text style={styles.optional}>(optional)</Text></Text>
+            <TextInput
+              testID="signup-referral-input"
+              style={styles.input}
+              value={referral}
+              onChangeText={setReferral}
+              onBlur={() => { const n = normalizeReferral(referral); if (n) setReferral(n); }}
+              placeholder="Their Dhara ID, e.g. DH-7K4M-92QX"
+              placeholderTextColor={theme.colors.onSurfaceTertiary}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={16}
+            />
+
             <PasswordLabelWithRules label="Password" password={password} labelStyle={styles.label} />
             <View style={styles.pwWrap}>
               <TextInput
@@ -244,6 +270,7 @@ const styles = StyleSheet.create({
   under18Btn: { marginTop: 10, borderWidth: 1, borderColor: theme.colors.primary, borderRadius: theme.radius.md, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center' },
   under18BtnText: { color: theme.colors.primary, fontSize: 14, fontFamily: 'InterSemiBold' },
   under18BtnSub: { color: theme.colors.onSurfaceSecondary, fontSize: 11.5, marginTop: 2, textAlign: 'center', fontFamily: 'Inter' },
+  optional: { fontFamily: 'Inter', fontWeight: '400', color: theme.colors.onSurfaceTertiary },
   dobHint: { color: theme.colors.error, fontSize: 12, lineHeight: 17, marginTop: 6, fontFamily: 'Inter' },
   input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing.md, paddingVertical: 10, minHeight: 44, fontFamily: 'Inter', fontSize: 14, color: theme.colors.onSurface, backgroundColor: theme.colors.paper },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

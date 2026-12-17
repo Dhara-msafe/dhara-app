@@ -30,9 +30,9 @@ services:
     ports:
       - "80:80"
       - "443:443"
-    environment:
-      # Empty until the DNS record exists: then Caddy answers plain http on the IP.
-      DHARA_DOMAIN: ${DHARA_DOMAIN:-:80}
+    # The web address (DHARA_DOMAIN) is read straight from deploy.conf, so every
+    # restart keeps HTTPS on, however compose is started (sudo drops shell vars).
+    env_file: /opt/dhara/deploy.conf
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

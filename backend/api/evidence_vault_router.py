@@ -44,6 +44,19 @@ MAX_CHUNK_B64_BYTES = 1 * 1024 * 1024  # generous headroom over a 256KB raw chun
 MAX_TOTAL_CHUNKS = 4000  # generous ceiling for a 2-min video at low quality
 
 
+# 17 Dec 2026 (Callistus): the Evidence locker is PHONE-ONLY. Recordings,
+# photos, videos and their proofs never leave the phone. This hard lock wins
+# over the evidence_vault_enabled switch: anchor + backup uploads are always
+# refused. Reading/deleting older cloud rows stays possible so any old copy
+# can still be removed.
+EVIDENCE_PHONE_ONLY = True
+
+
+def _refuse_if_phone_only() -> None:
+    if EVIDENCE_PHONE_ONLY:
+        raise HTTPException(403, "Evidence stays on your phone only. Cloud backup is turned off.")
+
+
 async def _flags_or_503() -> None:
     flags = await get_flags()
     if not flags.get("evidence_locker_enabled"):
@@ -90,6 +103,7 @@ async def anchor_evidence(body: AnchorIn, user: dict = Depends(current_user)):
     """Stores ONLY hashes + capture metadata — never file content.
     E1 hardening: scope is always the authenticated user's id; any
     client-supplied body.scope is accepted for parsing but ignored."""
+    _refuse_if_phone_only()
     await _flags_or_503()
     scope = user["id"]
     server_time = datetime.now(timezone.utc).isoformat()
@@ -157,6 +171,7 @@ class UploadInitIn(BaseModel):
 
 @router.post("/evidence/upload/init")
 async def upload_init(body: UploadInitIn, user: dict = Depends(current_user)):
+    _refuse_if_phone_only()
     await _flags_or_503()
     session_id = str(uuid.uuid4())
     (TMP_ROOT / session_id).mkdir(parents=True, exist_ok=True)
@@ -189,6 +204,7 @@ async def upload_chunk(body: UploadChunkIn, user: dict = Depends(current_user)):
     session = await db.evidence_upload_sessions.find_one({"session_id": body.session_id, **_owner_filter(user["id"])})
     if not session:
         raise HTTPException(404, "Upload session not found or expired. Please retry the backup.")
+    _refuse_if_phone_only()
     await _flags_or_503()  # Owner confirmed above; gate vault writes on the feature flag.
     if body.index >= session["total_chunks"]:
         raise HTTPException(400, "Chunk index out of range.")
@@ -213,6 +229,7 @@ async def upload_complete(body: UploadCompleteIn, user: dict = Depends(current_u
     session = await db.evidence_upload_sessions.find_one({"session_id": body.session_id, **_owner_filter(user["id"])})
     if not session:
         raise HTTPException(404, "Upload session not found or expired. Please retry the backup.")
+    _refuse_if_phone_only()
     await _flags_or_503()  # Owner confirmed above; gate vault writes on the feature flag.
     session_dir = TMP_ROOT / body.session_id
     total = session["total_chunks"]

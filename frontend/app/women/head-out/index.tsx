@@ -50,8 +50,7 @@ import { formatTravelTime, formatTravelTimeSpoken } from '@/src/women/formatTrav
 import { thinPolyline, useLiveEta, useSmoothPosition } from '@/src/women/liveTracking';
 import { ALERTS_PUSH_ONLY } from '@/src/outbound';
 const c = theme.colors;
-const GUARDIAN_SHARE_ENABLED   = process.env.EXPO_PUBLIC_GUARDIAN_SHARE === 'true';
-// GO1B: Live GPS tracking — default OFF; guardian status page shows last known area
+// GO1B: Live GPS tracking — default OFF
 const GO1B_GPS_ENABLED = process.env.EXPO_PUBLIC_GO1B_GPS === 'true';
 const TRUSTED_CIRCLE_RECIPIENT = process.env.EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT === 'true';
 // Pilot simulation environment: when ON, "Prepare alert" shows an in-app
@@ -685,10 +684,8 @@ export default function HeadOut() {
   }, [authToken, journeyToken, reportMissedCheckin]);
 
   // "Stop sharing" — withdraws location/status sharing without claiming
-  // arrival (distinct from endSession/"I'm home safely"). Reuses the same
-  // /revoke endpoint guardian-share.tsx already calls; this is just the first
-  // time it's exposed from the main Head Out screen itself rather than only
-  // the separate guardian-link flow. The check-in timer keeps running —
+  // arrival (distinct from endSession/"I'm home safely"), via the journey's
+  // /revoke endpoint. The check-in timer keeps running —
   // revoking sharing stops what your circle can see, it doesn't end the journey.
   const [sharingRevoked, setSharingRevoked] = useState(false);
   const [revokingShare, setRevokingShare] = useState(false);
@@ -1760,7 +1757,7 @@ export default function HeadOut() {
               </Pressable>
               <Pressable
                 testID="headout-change-destination"
-                style={(s) => [styles.button, styles.guardianBtn, focusRingStyle(s)]}
+                style={(s) => [styles.button, styles.outlineBtn, focusRingStyle(s)]}
                 onPress={handleOpenChangeDestination}
                 accessibilityRole="button"
                 accessibilityLabel="Change destination"
@@ -1966,29 +1963,6 @@ export default function HeadOut() {
                     Your trusted circle gets a DHARA app notification if you miss your check-in or ask for help.
                   </Text>
                 </View>
-              )}
-              {GUARDIAN_SHARE_ENABLED && hasCircleRecipients && !ALERTS_PUSH_ONLY && (
-                <Pressable
-                  testID="headout-notify-guardian"
-                  style={(s) => [styles.button, styles.guardianBtn, focusRingStyle(s)]}
-                  onPress={() => router.push({
-                    pathname: '/women/guardian-share',
-                    params: {
-                      destination: session.destination,
-                      startTime: String(session.startTime),
-                      durationMins: String(session.durationMins),
-                      journeyToken: journeyToken ?? '',
-                      // Truthfulness: only claim live tracking when GPS is
-                      // actually running (flag on + user consented + session).
-                      gpsLive: GO1B_GPS_ENABLED && locationConsentGiven && gps.granted ? '1' : '0',
-                    },
-                  })}
-                  accessibilityRole="button"
-                  accessibilityLabel="Notify your guardian about this journey"
-                >
-                  <Ionicons name="people-outline" size={18} color={c.navy} />
-                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={[styles.buttonText, { color: c.navy }]}>Notify your guardian</Text>
-                </Pressable>
               )}
               {/* GO1B: GPS permission-contract UI (handle_permissions_contract) */}
               {GO1B_GPS_ENABLED && !!session && !expired && (
@@ -2347,7 +2321,7 @@ const styles = StyleSheet.create({
   sharingOnTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: '#fff' },
   sharingOnBody: { fontFamily: theme.fonts.body, fontSize: 12, color: 'rgba(255,255,255,0.92)', marginTop: 1 },
   alertButton: { backgroundColor: c.emergencyRed },
-  guardianBtn: { backgroundColor: c.navySoft, borderWidth: 1.5, borderColor: c.navy },
+  outlineBtn: { backgroundColor: c.navySoft, borderWidth: 1.5, borderColor: c.navy },
   activeCard: {
     backgroundColor: c.surface, borderRadius: 18, borderWidth: 1,
     borderColor: c.lines, padding: 16, gap: 8, alignItems: 'center', marginBottom: 4,

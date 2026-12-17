@@ -72,17 +72,19 @@ test('the old PIN is dropped, not migrated forward -- no cross-account inheritan
 
 test('exported function signatures are unchanged (no new required params) -- call sites need no changes', () => {
   assert.ok(LOCK_SRC.includes('export async function hasPin(): Promise<boolean>'));
-  assert.ok(LOCK_SRC.includes('export async function setPin(pin: string): Promise<void>'));
+  assert.ok(LOCK_SRC.includes("export async function setPin(pin: string, mode: PinMode = 'own'): Promise<void>"));
   assert.ok(LOCK_SRC.includes('export async function verifyPin(pin: string): Promise<PinCheckResult>'));
   assert.ok(LOCK_SRC.includes('export async function clearPin(): Promise<void>'));
   assert.ok(LOCK_SRC.includes('export async function getLockoutRemainingMs(): Promise<number>'));
 });
 
 test('evidence-locker.tsx calls these functions with no account/user argument (resolved internally now)', () => {
-  assert.ok(/hasPin\(\)/.test(SCREEN_SRC));
-  assert.ok(/setPin\(pin\)/.test(SCREEN_SRC));
-  assert.ok(/verifyPin\(pin\)/.test(SCREEN_SRC));
-  assert.ok(/getLockoutRemainingMs\(\)/.test(SCREEN_SRC));
+  // 16 Dec 2026: the PIN screens moved to src/women/LockerPinGate.tsx.
+  const GATE_SRC = readFileSync(join(__dirname, '..', 'LockerPinGate.tsx'), 'utf8');
+  assert.ok(/hasPin\(\)/.test(GATE_SRC));
+  assert.ok(/setPin\(pin, m\)/.test(GATE_SRC));
+  assert.ok(/verifyPin\(value\)/.test(GATE_SRC));
+  assert.ok(/getLockoutRemainingMs\(\)/.test(GATE_SRC));
 });
 
 test('lockout/backoff math is unchanged by the account-scoping fix', () => {
