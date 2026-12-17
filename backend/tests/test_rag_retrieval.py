@@ -270,3 +270,11 @@ def test_merge_cap_never_drops_anchored():
 def test_defaults_from_evaluation():
     cfg = rag.settings()
     assert (cfg["floor"], cfg["core_boost"], cfg["max_hits"]) == (0.80, 0.02, 3)
+
+
+def test_vector_uses_users_own_words():
+    assert rag.vector_query_text("is it a good idea to invest in gold", "financial investment advice", False) \
+        == "is it a good idea to invest in gold"
+    # non-Latin script: use the existing English translation
+    assert rag.vector_query_text("\u0c28\u0c3e \u0c2d\u0c30\u0c4d\u0c24", "my husband hits me", True) == "my husband hits me"
+    assert rag.vector_query_text("   ", "fallback text", False) == "fallback text"

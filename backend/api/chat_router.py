@@ -971,7 +971,14 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     if not early_refusal:
         _db_res, _rag_res = await asyncio.gather(
             db_retrieve(corpus_db, retrieval_text, state_code=user_state or None, limit=3),
-            rag.retrieve_vector(corpus_db, retrieval_text, state_code=user_state or None, user_id=user["id"]),
+            rag.retrieve_vector(
+                corpus_db,
+                # The user's own words; a non-Latin-script question uses the
+                # existing English version (retrieval_text), as the law is in English.
+                rag.vector_query_text(body.message, retrieval_text,
+                                      needs_retrieval_translation(body.message)),
+                state_code=user_state or None, user_id=user["id"],
+            ),
             return_exceptions=True,
         )
         if isinstance(_db_res, Exception):

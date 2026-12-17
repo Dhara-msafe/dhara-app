@@ -476,6 +476,23 @@ async def retrieve_vector(db, question: str, state_code: Optional[str] = None,
     return hits, meta
 
 
+# ── Which words RAG searches with ─────────────────────────────────────────────
+
+def vector_query_text(message: str, retrieval_text: str, needs_translation: bool) -> str:
+    """RAG searches with the user's OWN words; the text search keeps the parser rewrite.
+
+    17 Dec 2026 evaluation: with the parser's rewrite, off-topic questions turn
+    legal-sounding ("US visa" -> "visa application, immigration procedure") and
+    RAG then cites something for them (14.3% correct "no law" vs 42.9% on the
+    user's own words; right law ranked first 60.7% vs 64.3%; found 94.6% both).
+    Exception: a question in a non-Latin script (Telugu, Devanagari, ...) uses
+    the existing English translation, because the law text is in English.
+    """
+    if needs_translation and retrieval_text:
+        return retrieval_text
+    return (message or "").strip() or retrieval_text
+
+
 # ── Hybrid merge (replaces the anchored-preference rule when RAG is ok) ──────
 
 def _key(h: dict) -> str:

@@ -27,8 +27,10 @@ Sources, each scored against devset.json:
 
   --sweep    after the run, re-scores hybrid for a grid of floor / core boost /
              max hits from ONE vector search per question (no extra calls)
-  --parser   embed the chat parser's rewritten question instead of the raw one
-             (one extra LLM call per question; reports how often it fell back)
+  --parser   use the chat parser's rewritten question (one extra LLM call per
+             question; reports how often it fell back). Alone: every source uses it.
+  --vector-raw  with --parser: curated + text use the rewrite, RAG uses the
+             user's own words (what chat_router does from 17 Dec)
 
 Scoring
   answer / citation  hit@1 and hit@k: is an expected section ranked 1st / in top k
@@ -308,7 +310,7 @@ async def run(args) -> int:
             sys.exit(f"FAIL  rag not ready: {rag._ready_reason}")
         cfg = rag.settings()
         print(f"  rag             : floor {cfg['floor']}  boost {cfg['core_boost']}  max hits {cfg['max_hits']}"
-              f"  ({len(rag.CORE_ACTS)} core Acts)  embed text: {'parser' if args.parser else 'raw question'}\n")
+              f"  ({len(rag.CORE_ACTS)} core Acts)  embed text: {'raw question (text search: parser)' if args.vector_raw else ('parser' if args.parser else 'raw question')}\n")
     parse_query = None
     parser_fallbacks = 0
     if args.parser:
@@ -352,15 +354,16 @@ async def run(args) -> int:
             hits["today"] = dedupe(apply_today_rule(cur, txt))
         if rag is not None:
             t = time.time()
-            vh, meta = await rag.retrieve_vector(src.adb, retr_q, state_code=st, user_id="eval")
+            vec_q = text_q if args.vector_raw else retr_q
+            vh, meta = await rag.retrieve_vector(src.adb, vec_q, state_code=st, user_id="eval")
             hits["hybrid"] = hybrid_context(rag, cur_raw, txt_raw, vh, meta["status"], rag.settings()["max_hits"])
             timing.setdefault("hybrid", []).append(time.time() - t)
             row["rag"] = {k: meta.get(k) for k in ("status", "top_score", "ms", "hits")}
             if args.sweep:
-                citation = rag.is_citation_query(retr_q)
+                citation = rag.is_citation_query(vec_q)
                 cands = []
                 if not citation:
-                    vec, _ = await rag.embed_query(retr_q)          # cached: no new call
+                    vec, _ = await rag.embed_query(vec_q)           # cached: no new call
                     if vec is not None:
                         cfg = dict(rag.settings(), chunk_limit=40, num_candidates=150)
                         secs = rag._collapse(await rag._search_chunks(src.adb, vec, rag._jurisdictions(st), cfg))
@@ -447,8 +450,12 @@ def main() -> int:
     ap.add_argument("-k", "--k", type=int, default=3)
     ap.add_argument("-v", "--verbose", action="store_true", help="print the hits per source")
     ap.add_argument("--sweep", action="store_true", help="grid of floor/boost/max hits for hybrid")
-    ap.add_argument("--parser", action="store_true", help="embed the parser's rewrite, not the raw question")
+    ap.add_argument("--parser", action="store_true", help="use the parser's rewrite, as the chat does")
+    ap.add_argument("--vector-raw", action="store_true",
+                    help="with --parser: RAG searches with the user's own words, text search with the rewrite")
     args = ap.parse_args()
+    if args.vector_raw and not args.parser:
+        ap.error("--vector-raw only makes sense with --parser")
     return asyncio.run(run(args))
 
 
