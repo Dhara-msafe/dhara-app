@@ -145,7 +145,8 @@ export default function EvidenceLocker() {
         const f = await fetchFlags();
         if (!alive) return;
         const locker = !!(f as any)?.evidence_locker_enabled;
-        const vault  = !!(f as any)?.evidence_vault_enabled;
+        // 17 Dec 2026: locker is phone-only. Cloud anchor/backup buttons never show.
+        const vault  = false && !!(f as any)?.evidence_vault_enabled;
         setLockerEnabled(locker);
         setVaultEnabled(vault);
         // Cache the authoritative values for future offline sessions.
@@ -161,7 +162,7 @@ export default function EvidenceLocker() {
           const [[, lRaw], [, vRaw]] = await AsyncStorage.multiGet([lockerFlagKey, vaultFlagKey]);
           const cachedLocker = lRaw !== null ? (JSON.parse(lRaw) as boolean) : true;
           const cachedVault  = vRaw !== null ? (JSON.parse(vRaw) as boolean) : false;
-          if (alive) { setLockerEnabled(cachedLocker); setVaultEnabled(cachedVault); }
+          if (alive) { setLockerEnabled(cachedLocker); setVaultEnabled(false && cachedVault); }
         } catch {
           // Cache read also failed — allow access; do not lock users out for infra issues.
           if (alive) { setLockerEnabled(true); setVaultEnabled(false); }
