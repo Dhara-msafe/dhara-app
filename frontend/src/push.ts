@@ -151,6 +151,19 @@ async function registerThisDevice(token: string, userId: string): Promise<boolea
         sound: 'default',
         vibrationPattern: [0, 250, 250, 250],
       });
+      // 18 Dec 2026 (Callistus): Help, silent alert and missed check-in must be
+      // loud and clear: top priority, long vibration, full text on the lock
+      // screen (the text never holds a location). backend/push.py targets it.
+      await Notifications.setNotificationChannelAsync('safety-urgent', {
+        name: 'Urgent safety alerts',
+        description: 'Help, silent alert and missed check-in from your trusted circle',
+        importance: Notifications.AndroidImportance.MAX,
+        sound: 'default',
+        vibrationPattern: [0, 600, 250, 600, 250, 900],
+        enableVibrate: true,
+        lightColor: '#C62828',
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      });
     }
     const devicePushToken = await Notifications.getDevicePushTokenAsync();
     await fetch(`${API_BASE}/api/register-push`, {

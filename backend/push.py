@@ -50,6 +50,7 @@ logger = logging.getLogger("push")
 
 FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 FCM_SEND_URL = "https://fcm.googleapis.com/v1/projects/{project}/messages:send"
+ANDROID_URGENT_CHANNEL_ID = "safety-urgent"   # 18 Dec 2026: loud, top priority (src/push.ts)
 ANDROID_CHANNEL_ID = "default"   # created by the app (src/push.ts) and expo-notifications plugin
 SENDABLE_PLATFORMS = ("android",)
 MAX_TOKENS_PER_USER = 5          # newest kept; older phones drop off
@@ -178,15 +179,24 @@ def _build_message(token: str, data: dict) -> dict:
         str(k): (v if isinstance(v, str) else json.dumps(v))
         for k, v in data.items() if v is not None
     }
+    urgent = str(data.get("urgent") or "") == "1"
+    note: dict = {
+        "channel_id": ANDROID_URGENT_CHANNEL_ID if urgent else ANDROID_CHANNEL_ID,
+        "sound": "default",
+        # 18 Dec 2026 (Callistus): clear and loud. Heads-up banner, shown
+        # in full on the lock screen (the text never holds a location).
+        "notification_priority": "PRIORITY_MAX" if urgent else "PRIORITY_HIGH",
+        "visibility": "PUBLIC",
+    }
+    colour = str(data.get("color") or "")
+    if colour.startswith("#") and len(colour) == 7:
+        note["color"] = colour
     return {
         "message": {
             "token": token,
             "notification": {"title": str(data["title"]), "body": str(data["message"])},
             "data": str_data,
-            "android": {
-                "priority": "HIGH",
-                "notification": {"channel_id": ANDROID_CHANNEL_ID, "sound": "default"},
-            },
+            "android": {"priority": "HIGH", "notification": note},
         }
     }
 

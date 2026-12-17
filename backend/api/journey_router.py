@@ -320,22 +320,26 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
         return False
 
 
-def _whatsapp_recipient(link: dict, type_: str) -> Optional[str]:
-    """The +91 number to message, or None when this link must not get
-    WhatsApp for this alert type. Fails closed on every check."""
+async def _whatsapp_recipient(link: dict, type_: str) -> tuple[Optional[str], Optional[str]]:
+    """(+91 number, None) to message, or (None, reason) when this link must
+    not / cannot get WhatsApp for this alert type. Fails closed on every
+    check. reason None with no number = this alert type has no WhatsApp."""
     from api.alerts_router import _type_permission_granted, _ALWAYS_PUSH_TYPES
     from services import whatsapp as wa
     if type_ not in wa.ALERT_TEMPLATES:
-        return None
+        return None, None
     # 17 Dec 2026 (Callistus): app users get WhatsApp TOO, on top of the
     # push, always. Accepting the invitation is the yes; STOP is respected.
-    if not wa.circle_member_agreed(link):
-        return None                      # never message someone who has not agreed
+    why = wa.skip_reason(link)
+    if why:
+        return None, why                 # never message someone who has not agreed
     if link.get("muted") and type_ not in _ALWAYS_PUSH_TYPES:
-        return None
+        return None, "muted by the owner"
     if not _type_permission_granted(type_, link):
-        return None
-    return wa.to_e164(link.get("contact_phone_e164") or link.get("contact_phone"))
+        return None, "this alert type is off for them"
+    # 18 Dec 2026: app users -> the phone on their own DHARA account first.
+    number = await wa.member_number(link)
+    return (number, None) if number else (None, "no phone number")
 
 
 async def _live_view_token(link: dict, rec: dict) -> Optional[str]:
@@ -358,10 +362,12 @@ async def _live_view_token(link: dict, rec: dict) -> Optional[str]:
     return token
 
 
-async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, type_: str) -> bool:
+async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, type_: str,
+                                     number: Optional[str] = None) -> bool:
     """Send one WhatsApp alert. Never raises."""
     try:
-        number = _whatsapp_recipient(link, type_)
+        if not number:
+            number, _why = await _whatsapp_recipient(link, type_)
         if not number:
             return False
         from services import whatsapp as wa
@@ -602,11 +608,16 @@ async def _notify_linked_recipients(
             # trusted person who agreed to it, app users included (17 Dec). Claimed separately from
             # email so one channel's retry never silences the other, and each
             # still goes at most once per alert key.
-            if (idempotency_key and _whatsapp_recipient(link, type_)
+            wa_number, wa_why = await _whatsapp_recipient(link, type_)
+            if (idempotency_key and wa_number
                     and await _claim_once(f"wa:{idempotency_key}")):
                 await _whatsapp_linked_recipient(
-                    link, rec, user.get("name") or "A DHARA user", type_,
+                    link, rec, user.get("name") or "A DHARA user", type_, number=wa_number,
                 )
+            elif idempotency_key and wa_why and await _claim_once(f"waskip:{idempotency_key}"):
+                # 18 Dec 2026: say on the dashboard WHY no WhatsApp went out.
+                from services import whatsapp as wa
+                await wa.log_skipped(link, type_, wa_why)
             if idempotency_key and not await _claim_once(f"email:{idempotency_key}"):
                 continue
             await _email_linked_recipient(

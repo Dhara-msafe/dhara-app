@@ -48,6 +48,40 @@ _TITLES = {
     "sharing_ended":         "Location sharing has ended",
 }
 
+# 18 Dec 2026 (Callistus): app alerts must be loud and clear. Who, what,
+# what to do, in plain words. Never a place or a location on a lock screen.
+URGENT_ALERT_TYPES = frozenset({"help_requested", "missed_checkin", "silent_alert"})
+_ALERT_COLOURS = {
+    "help_requested": "#C62828", "silent_alert": "#C62828", "missed_checkin": "#E08A00",
+    "route_deviation": "#E08A00", "location_unavailable": "#E08A00",
+    "arrival_confirmed": "#1E8E4A", "journey_completed": "#1E8E4A",
+}
+
+
+def circle_push_text(type_: str, owner_name: str) -> tuple[str, str]:
+    """Clear title + body for an alert to someone in the circle."""
+    who = (owner_name or "").strip().split(" ")[0] or "Someone in your circle"
+    texts = {
+        "help_requested": (f"🆘 {who} needs help now",
+                           f"{who} tapped Help on their journey. Open DHARA to see where they are, then call {who}."),
+        "silent_alert": (f"🆘 Silent alert from {who}",
+                         f"{who} sent you a silent alert. Open DHARA now and try to reach {who}."),
+        "missed_checkin": (f"⏰ {who} missed a check-in",
+                           f"{who} did not check in on time. Open DHARA to see their live location and call {who}."),
+        "journey_started": (f"🚶 {who} started a journey",
+                            f"You can follow it live in DHARA until {who} arrives."),
+        "route_deviation": (f"↪️ {who} may be off route",
+                            f"{who}'s journey changed direction. Open DHARA to check on them."),
+        "location_unavailable": (f"📍 No location from {who}",
+                                 f"{who}'s phone has stopped sending its location. Open DHARA or call {who}."),
+        "arrival_confirmed": (f"✅ {who} arrived safely", f"{who} has reached. No action needed."),
+        "journey_completed": (f"✅ {who} is safe", f"{who} ended the journey safely. No action needed."),
+        "sharing_ended": (f"{who} stopped sharing", f"{who}'s live location is no longer shared with you."),
+        "journey_status": (f"{who}'s journey was updated", "Open DHARA to see what changed."),
+    }
+    return texts.get(type_, (_TITLES.get(type_, "Safety alert"), f"{who} has an update for you in DHARA."))
+
+
 # Maps each alert type to the specific granted permission (on
 # trusted_circle_links.permissions) required before an alert of that type
 # may be created for — or shown to — a given recipient. This is in addition
@@ -264,11 +298,15 @@ async def create_alert_and_notify(
             await send_push(
                 recipients=[link["invitee_user_id"]],
                 data={
-                    "title": push_title or _TITLES.get(type_, "Safety alert"),
-                    # Deliberately generic on a locked screen — no location text here.
-                    # Family Journey (16 Dec 2026) names the place she chose, never where she is.
-                    "message": push_message or f"{owner_name} has an update for you in DHARA.",
+                    # No location text on a locked screen. Family Journey
+                    # (16 Dec 2026) names the place chosen, never where they are.
+                    "title": push_title or circle_push_text(type_, owner_name)[0],
+                    "message": push_message or circle_push_text(type_, owner_name)[1],
                     "action_url": f"/alerts/{doc['id']}",
+                    "alert_type": type_,
+                    # 18 Dec 2026: Help / silent / missed check-in use the loud channel.
+                    "urgent": "1" if type_ in URGENT_ALERT_TYPES else "0",
+                    "color": _ALERT_COLOURS.get(type_, ""),
                 },
                 idempotency_key=idempotency_key or doc["id"],
             )
