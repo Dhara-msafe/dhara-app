@@ -233,7 +233,9 @@ export default function Settings() {
       // expected outcome, not an auth error, so clear the flag and tell the
       // login screen why we're here via the query param instead.
       clearSessionExpired();
-      router.replace({ pathname: '/login', params: { accountDeleted: '1' } } as any);
+      // 30-day cool-off (17 Dec 2026): the server only schedules the delete;
+      // the login screen shows the date and that signing in cancels it.
+      router.replace({ pathname: '/login', params: { accountDeleted: '1', deleteOn: String(data?.delete_on_text || '') } } as any);
     } catch (e: any) {
       setDeleteError(e?.message || DELETE_NETWORK_MSG);
       setDeleteLoading(false);
@@ -673,7 +675,7 @@ export default function Settings() {
           <Text style={styles.logoutText}>Delete my account</Text>
         </Pressable>
         <Text style={styles.deleteHint}>
-          Permanently erases your account, chat history, bookmarks and drafts. This cannot be undone.
+          Your account and all its data are deleted after 30 days. Sign in again within 30 days to cancel.
         </Text>
       </ScrollView>
 
@@ -731,8 +733,9 @@ export default function Settings() {
               <Text style={[styles.sheetTitle, { color: theme.colors.error, marginBottom: 0 }]}>Delete account</Text>
             </View>
             <Text style={styles.deleteModalBody}>
-              This permanently deletes your account, chat history, bookmarks, drafts and usage
-              data. This cannot be undone. Enter your password to confirm.
+              You will be signed out now. Your account, chat history, bookmarks, drafts and usage
+              data will be permanently deleted after 30 days. Changed your mind? Just sign in
+              again within 30 days and your account comes back. Enter your password to confirm.
             </Text>
             <TextInput
               testID="delete-password-input"
@@ -756,7 +759,7 @@ export default function Settings() {
               {deleteLoading ? (
                 <ActivityIndicator color={theme.colors.onBrandPrimary} />
               ) : (
-                <Text style={styles.btnText}>Permanently delete my account</Text>
+                <Text style={styles.btnText}>Delete my account in 30 days</Text>
               )}
             </Pressable>
             <Pressable
