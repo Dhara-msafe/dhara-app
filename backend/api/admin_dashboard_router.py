@@ -629,9 +629,123 @@ async def _audit(action: str, account_id: Optional[str], result: dict) -> None:
         logger.warning("[admin_dash] audit write failed: %s", type(e).__name__)
 
 
+# Rows the in-app delete keeps on purpose (consent proof, limits) or never
+# links to a user, but which a TEST clean-up should remove too (17 Dec 2026).
+_TEST_EXTRA_BY_USER = (
+    ("usage_daily", "user_id"), ("consent_log", "user_id"),
+    ("push_devices", "user_id"), ("email_verification_codes", "user_id"),
+    ("journeys", "user_id"), ("qa_outbox", "target"),
+)
+# Collections emptied by "Fresh start" (logs and leftovers, never app content).
+_FRESH_START_LOGS = (
+    "usage_daily", "push_sent", "push_devices", "whatsapp_messages", "consent_log",
+    "email_log", "qa_outbox", "journey_stats", "safety_alerts", "shield_pins",
+    "shield_pin_codes", "otp_sends", "login_attempts", "sessions", "messages",
+    "terms_acknowledgements", "trusted_circle_links", "safety_journeys",
+    "email_verification_codes", "refusal_events", "safety_saved_places",
+    "bookmarks", "scan_history", "locker_pin_codes", "password_resets",
+    "draft_events", "client_error_logs", "account_deletion_otps",
+    "data_export_requests", "issue_reports", "women_audit", "journeys",
+)
+
+
+async def _delete_firebase_user(firebase_uid: Optional[str]) -> str:
+    """Best effort: delete the Firebase sign-in record too, with the server's
+    Firebase service account. Returns deleted | none | not_set_up | failed:<x>."""
+    if not firebase_uid:
+        return "none"
+    project_id = (os.environ.get("FIREBASE_PROJECT_ID") or "").strip()
+    try:
+        from push import _service_account_info
+        info = _service_account_info()
+        if not info or not project_id:
+            return "not_set_up"
+        from google.oauth2 import service_account
+        from google.auth.transport.requests import Request as _GReq
+        import asyncio
+        import httpx
+        creds = service_account.Credentials.from_service_account_info(
+            info, scopes=["https://www.googleapis.com/auth/identitytoolkit"])
+        await asyncio.to_thread(creds.refresh, _GReq())
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.post(
+                f"https://identitytoolkit.googleapis.com/v1/projects/{project_id}/accounts:delete",
+                headers={"Authorization": f"Bearer {creds.token}"},
+                json={"localId": firebase_uid},
+            )
+        if r.status_code < 400:
+            return "deleted"
+        if "USER_NOT_FOUND" in r.text:
+            return "none"
+        return f"failed:{r.status_code}"
+    except Exception as e:
+        return f"failed:{type(e).__name__}"
+
+
+async def _list_firebase_uids(project_id: str, creds_token: str) -> list:
+    import httpx
+    uids, page = [], None
+    async with httpx.AsyncClient(timeout=20) as client:
+        for _ in range(50):
+            params = {"maxResults": 1000}
+            if page:
+                params["nextPageToken"] = page
+            r = await client.get(
+                f"https://identitytoolkit.googleapis.com/v1/projects/{project_id}/accounts:batchGet",
+                headers={"Authorization": f"Bearer {creds_token}"}, params=params)
+            r.raise_for_status()
+            body = r.json()
+            uids += [u["localId"] for u in body.get("users", []) if u.get("localId")]
+            page = body.get("nextPageToken")
+            if not page:
+                break
+    return uids
+
+
+async def _delete_all_firebase_users() -> dict:
+    project_id = (os.environ.get("FIREBASE_PROJECT_ID") or "").strip()
+    try:
+        from push import _service_account_info
+        info = _service_account_info()
+        if not info or not project_id:
+            return {"firebase": "not_set_up"}
+        from google.oauth2 import service_account
+        from google.auth.transport.requests import Request as _GReq
+        import asyncio
+        import httpx
+        creds = service_account.Credentials.from_service_account_info(
+            info, scopes=["https://www.googleapis.com/auth/identitytoolkit",
+                          "https://www.googleapis.com/auth/cloud-platform"])
+        await asyncio.to_thread(creds.refresh, _GReq())
+        uids = await _list_firebase_uids(project_id, creds.token)
+        deleted = 0
+        async with httpx.AsyncClient(timeout=30) as client:
+            for i in range(0, len(uids), 1000):
+                r = await client.post(
+                    f"https://identitytoolkit.googleapis.com/v1/projects/{project_id}/accounts:batchDelete",
+                    headers={"Authorization": f"Bearer {creds.token}"},
+                    json={"localIds": uids[i:i + 1000], "force": True})
+                if r.status_code >= 400:
+                    return {"firebase": f"failed:{r.status_code}", "firebase_deleted": deleted}
+                errs = len(r.json().get("errors", []) or [])
+                deleted += len(uids[i:i + 1000]) - errs
+        return {"firebase": "ok", "firebase_deleted": deleted}
+    except Exception as e:
+        return {"firebase": f"failed:{type(e).__name__}"}
+
+
 async def _delete_account(user_id: str) -> dict:
     from account_deletion import hard_delete_user
+    acct = await db.users.find_one({"id": user_id}, {"_id": 0, "firebase_uid": 1}) or {}
     counts = await hard_delete_user(db, user_id)
+    for coll, field in _TEST_EXTRA_BY_USER:
+        try:
+            counts[coll + "_extra"] = (await db[coll].delete_many({field: user_id})).deleted_count
+        except Exception as e:
+            logger.warning("[admin_dash] extra clean %s failed: %s", coll, type(e).__name__)
+    fb = await _delete_firebase_user(acct.get("firebase_uid"))
+    if fb != "none":
+        counts["firebase_sign_in"] = fb
     try:
         from push import unregister_device
         await unregister_device(user_id)
@@ -699,6 +813,32 @@ async def dash_delete_guests(body: BulkIn, request: Request, x_admin_key: Option
         await _delete_account(uid)
     result = {"guests_deleted": len(ids)}
     await _audit("delete_all_guests", None, result)
+    return {"ok": True, "result": result}
+
+
+@router.post("/admin/dash/fresh-start")
+async def dash_fresh_start(body: BulkIn, request: Request, x_admin_key: Optional[str] = Header(None)):
+    """TEST ONLY: delete every account (and its files), every Firebase sign-in,
+    and empty the user/log collections. App content (laws, settings), the
+    admin action log and debug_logs are kept."""
+    _require_tools(request, x_admin_key)
+    if body.confirm != "FRESH START":
+        raise HTTPException(400, "Type FRESH START to confirm.")
+    ids = [u["id"] async for u in db.users.find({}, {"id": 1}) if u.get("id")]
+    for uid in ids:
+        await _delete_account(uid)
+    leftover_users = (await db.users.delete_many({})).deleted_count
+    emptied = {}
+    for name in _FRESH_START_LOGS:
+        try:
+            n = (await db[name].delete_many({})).deleted_count
+            if n:
+                emptied[name] = n
+        except Exception as e:
+            emptied[name] = f"failed:{type(e).__name__}"
+    result = {"accounts_deleted": len(ids) + leftover_users, "emptied": emptied}
+    result.update(await _delete_all_firebase_users())
+    await _audit("fresh_start", None, result)
     return {"ok": True, "result": result}
 
 
