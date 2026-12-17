@@ -99,3 +99,18 @@ export function installActivityTrace() {
     return orig(input, init);
   };
 }
+
+/**
+ * Step notes for flows that run only on the phone (17 Dec 2026: code phrase ->
+ * Evidence Locker). Sends just the step name to /api/trace/event/<name> so it
+ * appears in the admin Activity trace. Never sends audio, text or the phrase.
+ * Only in builds with EXPO_PUBLIC_TRACE_SAFETY_EVENTS=true (test APKs);
+ * switch it off before the public release.
+ */
+export function traceEvent(name: string) {
+  try {
+    if (process.env.EXPO_PUBLIC_TRACE_SAFETY_EVENTS !== 'true') return;
+    if (!API_BASE || !/^[a-z_]{3,60}$/.test(name)) return;
+    void (globalThis as any).fetch(`${API_BASE}/api/trace/event/${name}`, { method: 'POST' }).catch(() => {});
+  } catch {}
+}
