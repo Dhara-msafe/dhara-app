@@ -60,6 +60,7 @@ export default function Settings() {
     ]).start(() => setLangConfirm(null));
   };
 
+  // Load once when the screen mounts (17 Dec 2026: this used to loop).
   useEffect(() => {
     fetch(`${API_BASE}/api/reference/languages`).then(r => r.json()).then(setLangs);
     fetch(`${API_BASE}/api/legal/terms`).then(r => r.json()).then(d => setTermsText(d.text)).catch(() => {});
