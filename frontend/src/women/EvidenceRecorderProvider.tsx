@@ -37,6 +37,10 @@ import {
   useAudioRecorderState,
 } from 'expo-audio';
 import { claimMic, type MicLease } from '@/src/voice/micArbiterGuard';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PLAYBACK_AUDIO_MODE } from '../media/playbackAudioMode';
+import { saveRecording, discardTemporaryRecording } from './evidenceStore';
+import { markPendingTemp, clearPendingTemp } from './evidencePendingTemp';
 
 type RecordingOwner = 'locker' | 'trigger' | null;
 
@@ -68,8 +72,13 @@ export interface EvidenceRecorderContextValue {
    * always assuming a permission problem.
    */
   startTriggerRecording: (scope: string) => Promise<StartRecordingOutcome>;
-  /** Stop and discard a trigger-owned recording (coordinator cleanup). */
-  stopTriggerRecording: () => Promise<void>;
+  /**
+   * Stop a trigger-owned (code phrase) recording, SAVE it into the Evidence
+   * Locker and free the mic. Resolves { saved } (false if nothing was
+   * running or the save failed; a failed save stays pending and is
+   * recovered the next time the locker opens).
+   */
+  stopTriggerRecording: () => Promise<{ saved: boolean }>;
   /**
    * EvidenceLocker claims recorder ownership before it starts recording.
    * Returns false when the trigger already owns the session — locker should
@@ -115,6 +124,8 @@ export function EvidenceRecorderProvider({ children }: { children: React.ReactNo
   }, []);
 
   // ── Safety Trigger path ────────────────────────────────────────────────────
+  // Scope (account) the running code-phrase recording belongs to.
+  const triggerScopeRef = useRef<string>('device');
   const startTriggerRecording = useCallback(async (_scope: string): Promise<StartRecordingOutcome> => {
     // Never interrupt an in-progress session (locker or trigger).
     if (ownerRef.current !== null) return { started: false, reason: 'already_recording' };
@@ -135,7 +146,11 @@ export function EvidenceRecorderProvider({ children }: { children: React.ReactNo
       await recorder.prepareToRecordAsync();
       claimArbiter(); // Evidence Locker takes the shared mic (preempts any other owner)
       await recorder.record();
+      triggerScopeRef.current = _scope || 'device';
       setOwner('trigger');
+      // Crash safety: if the app is killed mid-recording, the locker recovers
+      // this file the next time it opens.
+      if (recorder.uri) void markPendingTemp(AsyncStorage, triggerScopeRef.current, recorder.uri).catch(() => {});
       return { started: true };
     } catch {
       releaseArbiter();
@@ -143,17 +158,31 @@ export function EvidenceRecorderProvider({ children }: { children: React.ReactNo
     }
   }, [recorder, setOwner, claimArbiter, releaseArbiter]);
 
-  const stopTriggerRecording = useCallback(async () => {
-    if (ownerRef.current !== 'trigger') return;
+  const stopTriggerRecording = useCallback(async (): Promise<{ saved: boolean }> => {
+    if (ownerRef.current !== 'trigger') return { saved: false };
     setOwner(null);
     try { await recorder.stop(); } catch {}
+    // 17 Dec 2026: this used to only stop, so every code-phrase recording was
+    // lost. Save it into the locker, then free the mic.
+    const uri = recorder.uri;
+    const scope = triggerScopeRef.current;
+    let saved = false;
+    if (uri) {
+      try {
+        await saveRecording(scope, uri);
+        saved = true;
+        await clearPendingTemp(AsyncStorage, scope, uri).catch(() => {});
+        discardTemporaryRecording(uri);
+      } catch { /* stays pending; the locker recovers it on next open */ }
+    }
     releaseArbiter();
     if (Platform.OS !== 'web') {
-      try { await setAudioModeAsync({ allowsRecording: false }); } catch {}
+      try { await setAudioModeAsync(PLAYBACK_AUDIO_MODE); } catch {}
     }
     // Async audit log — import lazily to avoid circular deps
     import('./privacyAuditLog').then(m => m.appendAuditEntry('EVIDENCE_STOPPED')).catch(() => {});
-  }, [recorder, setOwner]);
+    return { saved };
+  }, [recorder, setOwner, releaseArbiter]);
 
   // ── EvidenceLocker path ────────────────────────────────────────────────────
   const claimForLocker = useCallback((): boolean => {
