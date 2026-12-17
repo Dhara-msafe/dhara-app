@@ -88,6 +88,9 @@ TEMPLATES: dict[str, int] = {
     # Meta "Authentication" template (16 Dec 2026): body {{1}} = 6-digit code,
     # Copy code button that takes the same code as its one parameter.
     "dhara_pin_code": 1,
+    # 17 Dec 2026 (Callistus: "every notification on both app and WhatsApp").
+    "dhara_sharing_ended": 2,          # contact, owner  (Stop sharing / journey closed by her)
+    "dhara_invite_accepted": 2,        # owner first name, the person who accepted
 }
 
 # Templates that end with one URL button whose address takes a variable
@@ -158,6 +161,8 @@ ALERT_TEMPLATES: dict[str, str] = {
     "help_requested": "dhara_help_requested",
     "journey_completed": "dhara_arrived_safe",
     "arrival_confirmed": "dhara_arrived_safe",
+    # 17 Dec 2026: Stop sharing went to the circle as an app notification only.
+    "sharing_ended": "dhara_sharing_ended",
 }
 
 _PARAM_MAX = 300   # well under Meta's limit; a guardian reads this on a phone

@@ -594,6 +594,32 @@ async def get_invitation(link_id: str, user: dict = Depends(current_user)):
 
 
 
+async def _whatsapp_owner_accepted(link: dict, owner_id: str, who: str) -> None:
+    """WhatsApp "<name> accepted your invitation" to the inviter's own
+    account number. Once per link; never to a number that replied STOP.
+    Never raises."""
+    try:
+        from services import whatsapp as wa
+        owner = await db.users.find_one({"id": owner_id}, {"phone": 1, "name": 1})
+        number = wa.to_e164((owner or {}).get("phone"))
+        if not number:
+            return
+        if await db.trusted_circle_links.find_one(
+                {"contact_phone_e164": number, "whatsapp_stopped_at": {"$ne": None}}, {"_id": 1}):
+            return
+        claim = await db.trusted_circle_links.update_one(
+            {"id": link["id"], "owner_accepted_whatsapp_at": None},
+            {"$set": {"owner_accepted_whatsapp_at": ge.utc_now_iso()}})
+        if claim.modified_count == 0:
+            return
+        first = ((owner or {}).get("name") or "").strip().split(" ")[0][:40] or "there"
+        await wa.send_template(to_phone=number, template="dhara_invite_accepted",
+                               params=[first, who[:60]], link_id=link.get("id"),
+                               alert_type="accepted")
+    except Exception as e:
+        logger.warning("[trusted_circle] accepted WhatsApp failed (non-fatal): %s", type(e).__name__)
+
+
 async def _notify_owner_accepted(link: dict, who: str) -> None:
     """14 Dec 2026 (owner's ask): when her trusted person accepts, she gets a
     push "<name> accepted your invitation"; tapping it opens Trusted circle,
@@ -623,6 +649,9 @@ async def _notify_owner_accepted(link: dict, who: str) -> None:
         )
     except Exception as e:
         logger.warning("[trusted_circle] accepted push failed (non-fatal): %s", e)
+    # 17 Dec 2026 (Callistus: every notification on the app AND WhatsApp):
+    # the same news on WhatsApp to her own account number, once per link.
+    await _whatsapp_owner_accepted(link, owner_id, name)
     # 16 Dec 2026: the same news by email to her own account address, once.
     try:
         from mailer import owner_accepted_email, send_email, email_configured

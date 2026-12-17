@@ -318,3 +318,31 @@ Please try to reach them now. If you cannot reach them and are worried, call 112
 - Footer: `You get this because you are in their DHARA trusted circle.`
 - Variables: contact first name, her name, time (IST), Google Maps link or "Not shared".
 - Sent from `backend/api/silent_alert_router.py` (`POST /api/silent-alert/send`) to accepted no-app contacts who agreed to WhatsApp and allow emergency requests. Until it is approved, `dhara_help_requested_v2` goes out instead. App users get a push (alert type `silent_alert`).
+
+## 9. Stop sharing + Invitation accepted (17 Dec 2026, 2 Utility templates)
+
+Callistus: "every notification on both the app and WhatsApp". These two were app-only.
+
+**`dhara_sharing_ended`** · Category **Utility** · English (`en`) · no header, no buttons · 2 variables
+
+```
+Hi {{1}}, {{2}} has stopped sharing their journey with you on DHARA.
+
+You can no longer see their location. Nothing else is needed from you.
+```
+
+- Footer: `You get this because you are in their DHARA trusted circle.`
+- Variables: contact first name, her name. Sent from `api/journey_router.py` (alert type `sharing_ended`) to every accepted person in the journey's circle, Head Out and Family Journey.
+
+**`dhara_invite_accepted`** · Category **Utility** · English (`en`) · no header, no buttons · 2 variables
+
+```
+Hi {{1}}, {{2}} accepted your DHARA invitation.
+
+They will now get your alerts. You can see them in Trusted circle in the DHARA app.
+```
+
+- Footer: `DHARA · Your legal rights. Always with you.`
+- Variables: her first name, the name of the person who accepted. Sent once per invitation to her own account phone (`api/trusted_circle_router.py` `_whatsapp_owner_accepted`), never to a number that replied STOP.
+
+Until Meta approves each one, the send fails quietly and is logged in `whatsapp_messages`; the app notification still goes.
