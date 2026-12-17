@@ -337,10 +337,17 @@ export default function GuardianScreen() {
             <View style={styles.cardHeaderRow}>
               <Ionicons name="navigate-circle-outline" size={28} color={c.navy} />
               <Text style={styles.cardStatusLabel}>Journey in progress</Text>
-              <View style={styles.liveBadge}>
-                <View style={styles.liveDot} />
-                <Text style={styles.liveTxt}>LIVE</Text>
-              </View>
+              {(() => {
+                // 17 Dec 2026: an old position must never look live.
+                const quietAge = _ageMinutes(data.last_location ?? undefined);
+                const quiet = quietAge !== null && quietAge >= LOCATION_QUIET_MIN;
+                return (
+                  <View style={[styles.liveBadge, quiet && styles.liveBadgeQuiet]} testID={quiet ? 'guardian-badge-quiet' : 'guardian-badge-live'}>
+                    <View style={[styles.liveDot, quiet && styles.liveDotQuiet]} />
+                    <Text style={[styles.liveTxt, quiet && styles.liveTxtQuiet]}>{quiet ? 'NO NEW UPDATE' : 'LIVE'}</Text>
+                  </View>
+                );
+              })()}
             </View>
 
             <View style={styles.fieldRow}>
@@ -369,7 +376,7 @@ export default function GuardianScreen() {
                     {(() => {
                       const age = _ageMinutes(data.last_location);
                       return age !== null && (
-                        <Text style={[styles.locationAge, age > 5 && styles.locationAgeStale]}>
+                        <Text style={[styles.locationAge, age >= LOCATION_QUIET_MIN && styles.locationAgeStale]}>
                           {age === 0 ? 'just now' : `${age} min ago`}
                         </Text>
                       );
@@ -399,7 +406,7 @@ export default function GuardianScreen() {
                     if (age !== null && age >= LOCATION_QUIET_MIN) {
                       return (
                         <Text style={styles.quietTxt} testID="guardian-location-quiet">
-                          No new location for {age} min. Her phone may be offline or the app may be closed. This is the last place we know.
+                          No new location for {age} min. {data.traveller_display || 'Their'}{data.traveller_display ? "'s" : ''} phone may be offline, out of battery or have location paused. This is the last place we know.
                         </Text>
                       );
                     }
@@ -590,7 +597,10 @@ const styles = StyleSheet.create({
     marginLeft: 'auto', fontFamily: theme.fonts.body, fontSize: 12,
     color: c.verifiedGreen,
   },
-  locationAgeStale: { color: c.muted },
+  locationAgeStale: { color: '#8A5A00', fontFamily: theme.fonts.bodyBold },
+  liveBadgeQuiet: { backgroundColor: '#FFF4DC' },
+  liveDotQuiet: { backgroundColor: '#C08A1E' },
+  liveTxtQuiet: { color: '#8A5A00' },
   quietTxt: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 18, color: '#8A5A00', backgroundColor: '#FFF4DC', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, marginTop: 8 },
   locationArea: {
     fontFamily: theme.fonts.bodyMedium, fontSize: 13, color: c.ink,

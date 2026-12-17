@@ -1756,7 +1756,10 @@ _LIVE_PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,Segoe UI,Roboto,Arial,sans-serif;color:#0E1A33;
  background:radial-gradient(120% 80% at 10% 0%,#CFE3FF 0%,transparent 55%),radial-gradient(90% 70% at 100% 30%,#FFD9E4 0%,transparent 55%),radial-gradient(100% 80% at 30% 100%,#D6F5E8 0%,transparent 60%),#EEF2F8;overflow:hidden}
-#map{position:fixed;inset:0;z-index:0}
+/* 17 Dec 2026: Google Maps sets position:relative on the map div itself,
+   which made a fixed full-screen #map 0 px tall (blank page). The wrapper is
+   the fixed layer; the map fills it. */
+#mapwrap{position:fixed;inset:0;z-index:0}#map{width:100%;height:100%}
 .glass{background:linear-gradient(135deg,rgba(255,255,255,.66),rgba(255,255,255,.42));-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
  border:1px solid rgba(255,255,255,.75);box-shadow:0 8px 24px rgba(14,26,51,.16),inset 0 1px 0 rgba(255,255,255,.9)}
 .top{position:fixed;z-index:2;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);display:flex;flex-direction:column;gap:6px;align-items:stretch}
@@ -1772,6 +1775,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-
 .bar{position:fixed;z-index:2;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);border-radius:22px;padding:10px}
 .stats{display:flex;gap:6px}
 .st{flex:1;min-width:0;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);border-radius:14px;padding:6px 8px;text-align:center}
+.v,.k{transition:opacity .16s ease}.banner{transition:background-color .3s ease,color .3s ease}.chip{transition:background-color .3s ease,color .3s ease}
 .k{font-size:10px;color:#56627A;text-transform:uppercase;letter-spacing:.05em;font-weight:700}.v{font-size:14px;font-weight:800;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btns{display:flex;gap:6px;margin-top:8px}.btns:empty{display:none}
 a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decoration:none;font-weight:800;font-size:14px}
@@ -1783,8 +1787,16 @@ a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decorati
 .center h1{font-size:20px;margin:0 0 6px}.center p{margin:0;color:#3F4C63;font-size:14px;line-height:20px}
 .hide{display:none!important}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(255,255,255,.93)}}
+/* 18 Dec 2026 (Callistus): the top and bottom bars must stand out on any
+   map. Deep navy tinted glass with white text; status colours stay readable. */
+.pill.glass,.bar.glass{background:linear-gradient(135deg,rgba(14,26,51,.82),rgba(31,50,96,.66));border:1px solid rgba(255,255,255,.22);box-shadow:0 10px 28px rgba(14,26,51,.38),inset 0 1px 0 rgba(255,255,255,.18);color:#fff}
+.pill .who span{color:rgba(255,255,255,.78)}
+.pill .chip{background:rgba(124,240,176,.16);color:#8EF3BE}.pill .chip.warn{background:rgba(255,196,110,.2);color:#FFD28F}.pill .chip.bad{background:rgba(255,130,130,.24);color:#FFC0C0}
+.bar .st{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.16)}.bar .k{color:rgba(255,255,255,.72)}.bar .v{color:#fff}
+.bar .info,.bar .more{color:rgba(255,255,255,.82)}.bar .more b{color:#fff}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.pill.glass,.bar.glass{background:rgba(14,26,51,.94)}}
 </style></head><body>
-<div id="map"></div>
+<div id="mapwrap"><div id="map"></div></div>
 <div class="top" id="top">
  <div class="glass pill"><div class="who"><b id="title">Loading…</b><span id="sub"></span></div><span class="chip" id="chip"><i></i><span id="chiptxt">Live</span></span></div>
  <div id="banner" class="glass banner ok"></div>
@@ -1812,17 +1824,27 @@ function segDist(p,a,b){var r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;va
 function offRoute(d){if(!d.position||!d.route||!d.route.points||d.route.points.length<2)return false;var p=d.position,best=1e12,pts=d.route.points;for(var i=1;i<pts.length;i++){best=Math.min(best,segDist(p,{lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]}))}
  if(d.destination_point&&dist(p,d.destination_point)<=Math.max(300,d.destination_point.radius_m||0))return false;return best>Math.max(500,2*(p.accuracy||0))}
 function dur(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return m+' min';return Math.floor(m/60)+' hr '+(m%60)+' min'}
-function banner(cls,txt){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=cls==='bad'?'Needs help':cls==='warn'?'Check in with them':'Live'}
+function banner(cls,txt){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=cls==='bad'?'Needs help':cls.indexOf('quiet')>=0?'No new update':cls==='warn'?'Check in with them':'Live'}
 function loadMaps(){if(!KEY){return}
  window.__dharaMap=function(){mapsReady=true;map=new google.maps.Map($('map'),{zoom:13,center:{lat:20.59,lng:78.96},disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});if(last)draw(last)};
  var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){};document.head.appendChild(s)}
+// 17 Dec 2026 (Callistus: "buttery smooth"): the dot glides to each new
+// position along a short eased path instead of jumping every 10 s.
+var shown=null,anim=null;
+function place(p){me.setPosition(p);if(acc)acc.setCenter(p)}
+function glideTo(q){if(!shown||dist(shown,q)>2000||document.hidden){shown=q;place(q);return}
+ if(anim)cancelAnimationFrame(anim);var from=shown,t0=performance.now(),D=1400;
+ function step(now){var t=Math.min(1,(now-t0)/D),e=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;shown={lat:from.lat+(q.lat-from.lat)*e,lng:from.lng+(q.lng-from.lng)*e};place(shown);if(t<1)anim=requestAnimationFrame(step);else anim=null}
+ anim=requestAnimationFrame(step)}
+function setTxt(id,txt){var el=$(id);if(el.textContent===txt)return;el.style.opacity=0;setTimeout(function(){el.textContent=txt;el.style.opacity=1},160)}
 function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=false;
  if(d.route&&d.route.points){var path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});if(!line)line=new google.maps.Polyline({map:map,strokeColor:'#3A6FD8',strokeOpacity:.85,strokeWeight:5});line.setPath(path);path.forEach(function(p){b.extend(p)});any=true}
  if(d.destination_point){var p={lat:d.destination_point.lat,lng:d.destination_point.lng};if(!dest)dest=new google.maps.Marker({map:map,title:'Destination'});dest.setPosition(p);
   if(d.destination_point.radius_m){if(!ring)ring=new google.maps.Circle({map:map,strokeColor:'#1E5631',strokeOpacity:.6,strokeWeight:1,fillColor:'#1E5631',fillOpacity:.08});ring.setCenter(p);ring.setRadius(d.destination_point.radius_m)}b.extend(p);any=true}
- if(d.position){var q={lat:d.position.lat,lng:d.position.lng};if(!me)me=new google.maps.Marker({map:map,zIndex:9,icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:'#C62828',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});me.setPosition(q);
-  if(d.position.accuracy){if(!acc)acc=new google.maps.Circle({map:map,strokeOpacity:0,fillColor:'#C62828',fillOpacity:.12});acc.setCenter(q);acc.setRadius(Math.min(d.position.accuracy,2000))}b.extend(q);any=true;
-  if(fitted&&!map.getBounds().contains(q))map.panTo(q)}
+ if(d.position){var q={lat:d.position.lat,lng:d.position.lng};if(!me)me=new google.maps.Marker({map:map,zIndex:9,icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:'#C62828',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
+  if(d.position.accuracy){if(!acc)acc=new google.maps.Circle({map:map,strokeOpacity:0,fillColor:'#C62828',fillOpacity:.12});acc.setRadius(Math.min(d.position.accuracy,2000))}
+  glideTo(q);b.extend(q);any=true;
+  if(fitted){var bd=map.getBounds();if(bd&&!bd.contains(q))map.panTo(q)}}
  if(any&&!fitted){map.fitBounds(b,{top:130,bottom:190,left:30,right:30});fitted=true}}
 function closed(t,sub){['map','top','sheet'].forEach(function(i){$(i).classList.add('hide')});$('ctitle').textContent=t;$('csub').textContent=sub;$('closed').classList.remove('hide');return false}
 function render(d){last=d;var name=d.name||'Your contact';var off=offRoute(d);
@@ -1830,16 +1852,17 @@ function render(d){last=d;var name=d.name||'Your contact';var off=offRoute(d);
  if(d.phase==='arrived')return closed(name+' has arrived safely',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
  if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
  $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');$('sub').textContent='Started '+clock(d.started_at)+' · updates by itself';
- $('dest').textContent=d.destination||'the destination';$('exp').textContent=clock(d.expected_at);
+ $('dest').textContent=d.destination||'the destination';setTxt('exp',clock(d.expected_at));
  var danger=(d.phase==='help'||d.phase==='missed'||off);
  if(d.phase==='help')banner('bad','Asked for help at '+clock(d.help_at)+'. Call '+name+' now; if no answer, call 112.');
  else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach '+name+'.');
  else if(off)banner('warn','Off the planned route. Maybe a detour; you may want to call '+name+'.');
+ else if(d.position&&d.position.age_seconds>=120)banner('warn quiet','No new location for '+Math.round(d.position.age_seconds/60)+' min. Their phone may be offline or out of battery. This is the last place we know.');
  else banner('ok','');
  $('call').classList.toggle('hide',!(d.phase==='help'||d.phase==='missed'));
- if(d.position){$('age').textContent=ago(d.position.age_seconds)+(d.position.age_seconds>300?' ⚠︎':'');var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
+ if(d.position){setTxt('age',ago(d.position.age_seconds)+(d.position.age_seconds>=120?' ⚠︎':''));var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
   if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
-   var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);$('eta').textContent=near?'Nearly there':dur(m*1.3/sp);$('etak').textContent=near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left'}}
+   var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);setTxt('eta',near?'Nearly there':dur(m*1.3/sp));setTxt('etak',near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left')}}
  else{$('age').textContent='Waiting';$('eta').textContent=d.route&&d.route.duration_s?'~'+dur(d.route.duration_s):'–'}
  $('gmaps').classList.toggle('hide',!(danger&&d.position));$('gmnote').classList.toggle('hide',!danger);
  draw(d);return true}
