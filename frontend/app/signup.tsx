@@ -11,6 +11,8 @@ import { passwordMeetsRule, PASSWORD_RULE_MSG } from '@/src/passwordRule';
 import { PasswordLabelWithRules } from '@/src/components/PasswordLabelWithRules';
 import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
 import { normalizeReferral, getSavedReferral, clearSavedReferral } from '@/src/referral';
+import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
+import { fullPhoneProblem, toE164 } from '@/src/phoneCountry';
 import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, dobProblem, UNDER_18_DOB_MSG } from '@/src/profileCompletion';
 
 export default function Signup() {
@@ -56,7 +58,10 @@ export default function Signup() {
     setError(null);
     if (!name.trim()) { setError('Please enter your name'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter a valid email address'); return; }
-    if (!phone.trim() || phone.replace(/\D/g, '').length < 6) { setError('Please enter a valid phone number'); return; }
+    // 17 Dec 2026: +91 is filled in; the country code can be changed.
+    const phoneMsg = fullPhoneProblem(phone);
+    if (phoneMsg) { setError(phoneMsg); return; }
+    const phoneFull = toE164(phone);
     // 12 Dec (Callistus): date of birth + gender asked here too.
     const dobMsg = dobProblem(dob);
     if (dobMsg) { setError(dobMsg); return; }
@@ -69,7 +74,7 @@ export default function Signup() {
     submitting.current = true;
     setLoading(true);
     try {
-      await register(email.trim(), password, name.trim(), phone.trim(), true, termsVersion, { dob: dobIso, gender, ...(refCode ? { referral_code: refCode } : {}) });
+      await register(email.trim(), password, name.trim(), phoneFull, true, termsVersion, { dob: dobIso, gender, ...(refCode ? { referral_code: refCode } : {}) });
       void clearSavedReferral();
       router.replace('/state?onboarding=1');
     } catch (e: any) {
@@ -118,7 +123,7 @@ export default function Signup() {
             <TextInput testID="signup-email-input" style={styles.input} value={email} onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={theme.colors.onSurfaceTertiary} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" />
 
             <Text style={styles.label}>Phone number</Text>
-            <TextInput testID="signup-phone-input" style={styles.input} value={phone} onChangeText={setPhone} placeholder="+91 98xxxxxxxx" placeholderTextColor={theme.colors.onSurfaceTertiary} keyboardType="phone-pad" />
+            <PhoneNumberInput testID="signup-phone-input" boxStyle={styles.input} value={phone} onChangeText={setPhone} />
 
             <Text style={styles.label}>Date of birth</Text>
             <TextInput
