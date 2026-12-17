@@ -82,7 +82,7 @@ export const ISSUE_CATEGORIES = [
   'Navigation & UI',
   'Forms & Profile',
   'SOS & Alert Delivery',
-  'Guardian Journey & Check-in',
+  'Head Out & Check-in',
   'Trusted Circle & Guardian Access',
   'Location & Permissions',
   'Audio, Camera & Notifications',

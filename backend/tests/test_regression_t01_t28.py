@@ -130,8 +130,8 @@ class TestT11Download:
 
 
 # ── T18: /api/journey/status/{token} and revoke endpoint ─────────────────────
-class TestT18GuardianShare:
-    """T18: Guardian share endpoints exist and work"""
+class TestT18JourneyEndpoints:
+    """T18: journey endpoints exist and work; no public page"""
 
     @pytest.fixture(scope="class")
     def journey_token(self, authed):
@@ -142,7 +142,7 @@ class TestT18GuardianShare:
         if r.status_code not in (200, 201):
             pytest.skip(f"Could not create journey: {r.status_code} {r.text[:300]}")
         data = r.json()
-        token = data.get("token") or data.get("status_url", "").split("/")[-1]
+        token = data.get("token")
         yield token
         # Cleanup: revoke the journey
         try:
@@ -150,10 +150,9 @@ class TestT18GuardianShare:
         except Exception:
             pass
 
-    def test_journey_status_returns_valid_json(self, authed, journey_token):
+    def test_journey_has_no_public_page(self, authed, journey_token):
         r = requests.get(f"{BASE_URL}/api/journey/status/{journey_token}")
-        # Public endpoint - could return HTML or JSON
-        assert r.status_code in (200, 403, 404), f"Unexpected status: {r.status_code}"
+        assert r.status_code in (404, 405), f"Unexpected status: {r.status_code}"
         print(f"T18 PASS: GET /api/journey/status/{journey_token[:8]}... -> {r.status_code}")
 
     def test_revoke_endpoint_exists(self, authed, journey_token):

@@ -52,6 +52,7 @@ DEFAULT_LANG = "en"
 # Every body starts "Hi {{1}}," (the trusted person's name) and ends with
 # fixed text: Meta rejects a template that starts or ends with a variable.
 TEMPLATES: dict[str, int] = {
+    "dhara_silent_alert": 4,       # 17 Dec 2026: contact, owner, time, location link or "Not shared"
     "dhara_safety_invite": 3,      # contact, owner, accept link
     "dhara_journey_started": 4,    # contact, owner, destination, expected time
     "dhara_missed_checkin": 4,     # contact, owner, expected time, details
@@ -84,6 +85,9 @@ TEMPLATES: dict[str, int] = {
     "dhara_family_missed_checkin": 4,  # contact, owner, place, due time
     "dhara_family_help": 4,            # contact, owner, place, time asked
     "dhara_family_arrived": 4,         # contact, owner, place, arrival time
+    # Meta "Authentication" template (16 Dec 2026): body {{1}} = 6-digit code,
+    # Copy code button that takes the same code as its one parameter.
+    "dhara_pin_code": 1,
 }
 
 # Templates that end with one URL button whose address takes a variable
@@ -98,6 +102,8 @@ URL_BUTTON_TEMPLATES: dict[str, int] = {
     "dhara_help_requested_v3": 1,
     # Button base: <PUBLIC_BASE_URL>/api/family/ok/{{1}}
     "dhara_family_invite": 1,
+    # Copy code button of the authentication template: parameter = the code.
+    "dhara_pin_code": 1,
 }
 
 # Journey started with the live link: newest wording first. A template Meta
@@ -125,6 +131,19 @@ async def send_first(
         logger.info("[whatsapp] %s not sent (%s); trying the next wording",
                     template, res.get("error_code") or res.get("reason"))
     return res
+
+
+def circle_member_agreed(link: dict | None) -> bool:
+    """17 Dec 2026 (Callistus): everyone in the circle gets WhatsApp AND the
+    app notification, always, no switches. Accepting the invitation (in the
+    app, on the WhatsApp/email page, or the family OK) is the yes. An app user
+    who accepted before WhatsApp was recorded counts too. A STOP reply on
+    WhatsApp is always respected."""
+    if not link or link.get("status") != "accepted":
+        return False
+    if link.get("whatsapp_consent_at"):
+        return True
+    return bool(link.get("invitee_user_id")) and not link.get("whatsapp_stopped_at")
 
 
 def greeting_name(link: dict | None) -> str:
@@ -342,3 +361,90 @@ async def send_template(
         logger.warning("[whatsapp] send failed (%s): %s", template, type(e).__name__)
         await _log({**base, "status": "failed", "error": type(e).__name__})
         return {"status": "failed", "error": type(e).__name__}
+
+
+# ── Phone number setup (17 Dec 2026) ─────────────────────────────────────────
+# A number the business brings itself (not a Meta test number) shows
+# "Pending" in WhatsApp Manager until it is registered for the Cloud API with
+# a one-time call. That call needs the access token, so it runs here on the
+# server and is started from the admin page; the person types their own
+# 6-digit two-step PIN there. Neither the token nor the PIN is logged.
+
+_ID_RE = re.compile(r"^\d{6,25}$")
+_PIN_RE = re.compile(r"^\d{6}$")
+
+
+async def _graph(method: str, path: str, **kw) -> tuple[int, dict]:
+    import httpx
+    url = f"https://graph.facebook.com/{_graph_version()}/{path}"
+    async with httpx.AsyncClient(timeout=20) as client:
+        resp = await client.request(method, url, headers={"Authorization": f"Bearer {_token()}"}, **kw)
+    try:
+        body = resp.json()
+    except Exception:
+        body = {}
+    return resp.status_code, body if isinstance(body, dict) else {}
+
+
+def _meta_error(body: dict) -> dict:
+    err = body.get("error") or {}
+    return {"error_code": err.get("code"), "error": (err.get("error_user_msg") or err.get("message") or "")[:300]}
+
+
+async def phone_number_info(phone_number_id: str) -> dict:
+    """Status of one number as Meta sees it (no secrets)."""
+    if not _ID_RE.match(phone_number_id or ""):
+        return {"ok": False, "error": "That does not look like a phone number ID (digits only)."}
+    if not _token():
+        return {"ok": False, "error": "WHATSAPP_ACCESS_TOKEN is not set on this server."}
+    code, body = await _graph(
+        "GET", phone_number_id,
+        params={"fields": "display_phone_number,verified_name,name_status,new_name_status,"
+                          "status,code_verification_status,quality_rating,platform_type"},
+    )
+    if code >= 400:
+        return {"ok": False, "http": code, **_meta_error(body)}
+    return {"ok": True, "in_use": phone_number_id == _phone_number_id(), **body}
+
+
+async def register_number(phone_number_id: str, pin: str) -> dict:
+    """Register a business-owned number for the Cloud API (one time)."""
+    if not _ID_RE.match(phone_number_id or ""):
+        return {"ok": False, "error": "That does not look like a phone number ID (digits only)."}
+    if not _PIN_RE.match(pin or ""):
+        return {"ok": False, "error": "The PIN must be exactly 6 digits."}
+    if not _token():
+        return {"ok": False, "error": "WHATSAPP_ACCESS_TOKEN is not set on this server."}
+    code, body = await _graph("POST", f"{phone_number_id}/register",
+                              json={"messaging_product": "whatsapp", "pin": pin})
+    if code >= 400 or not body.get("success"):
+        logger.warning("[whatsapp] register %s refused: %s", phone_number_id, _meta_error(body).get("error_code"))
+        return {"ok": False, "http": code, **_meta_error(body)}
+    logger.info("[whatsapp] phone number %s registered", phone_number_id)
+    return {"ok": True}
+
+
+async def token_info() -> dict:
+    """What Meta says about the server's own token (never the token itself):
+    valid or not, which app, which type, which permissions and accounts."""
+    if not _token():
+        return {"ok": False, "error": "WHATSAPP_ACCESS_TOKEN is not set on this server."}
+    tok = _token()
+    code, body = await _graph("GET", "debug_token", params={"input_token": tok})
+    if code >= 400:
+        return {"ok": False, "http": code, **_meta_error(body)}
+    d = body.get("data") or {}
+    return {
+        "ok": True,
+        "is_valid": d.get("is_valid"),
+        "app_id": d.get("app_id"),
+        "application": d.get("application"),
+        "type": d.get("type"),
+        "expires_at": d.get("expires_at"),
+        "scopes": d.get("scopes"),
+        "granular_scopes": d.get("granular_scopes"),
+        "error": (d.get("error") or {}).get("message"),
+        "token_length": len(tok),
+        "token_has_spaces": any(ch.isspace() for ch in tok),
+        "phone_number_id_setting": _phone_number_id(),
+    }

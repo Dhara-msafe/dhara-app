@@ -1,8 +1,8 @@
 /**
  * "Shield mode" — the dark palette introduced by the v2.2 design package
  * (memory/dhara_redesign/v2_2/editable_screens/) for the Shield-tools
- * screen group: Women's Shield, Silent alert, Safety phrases, Safety plan,
- * Guardian share. Gated behind UI_V22_S3 / UI_V22_S4 (see uiV22Flags.ts);
+ * screen group: Women's Shield, Silent alert, Safety phrases, Safety plan.
+ * Gated behind UI_V22_S3 / UI_V22_S4 (see uiV22Flags.ts);
  * inert constants until a screen opts in. Values taken verbatim from the
  * design files' inline styles — not yet run through a contrast audit
  * beyond what the design package itself states.

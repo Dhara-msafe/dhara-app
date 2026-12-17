@@ -201,7 +201,7 @@ async def dash_check(request: Request, x_admin_key: Optional[str] = Header(None)
 
 
 _USER_FIELDS = {
-    "_id": 0, "id": 1, "email": 1, "name": 1, "phone": 1, "state": 1, "is_guest": 1,
+    "_id": 0, "id": 1, "dhara_id": 1, "email": 1, "name": 1, "phone": 1, "state": 1, "is_guest": 1,
     "is_pro": 1, "auth_provider": 1, "email_verified": 1, "created_at": 1,
     "guest_created_at": 1, "language": 1, "token_version": 1,
 }
@@ -225,6 +225,7 @@ def _how(u: dict) -> str:
 def _account_row(u: dict, last_active: Optional[str] = None, locked: bool = False) -> dict:
     return {
         "id": u.get("id"),
+        "dhara_id": u.get("dhara_id") or "",
         "created_at": iso(u.get("created_at") or u.get("guest_created_at")),
         "email": "" if u.get("is_guest") else mask_email(u.get("email")),
         "name": mask_name(u.get("name")),
@@ -334,7 +335,7 @@ async def dash_accounts(
     x_admin_key: Optional[str] = Header(None),
 ):
     """Newest first. `q` finds an account by its FULL email (exact match, any
-    case), its account id, or the last 4 digits of its phone. Results are
+    case), its account id, its Dhara ID (DH-XXXX-XXXX), or the last 4 digits of its phone. Results are
     still masked."""
     _require(request, x_admin_key)
     limit = max(1, min(limit, 1000))
@@ -343,6 +344,9 @@ async def dash_accounts(
     if q:
         if "@" in q:
             flt["email"] = {"$regex": f"^{re.escape(q)}$", "$options": "i"}
+        elif re.fullmatch(r"(?i)DH-?[0-9A-Z]{4}-?[0-9A-Z]{4}", q):
+            raw = re.sub(r"[^0-9A-Z]", "", q.upper())[2:]
+            flt["dhara_id"] = f"DH-{raw[:4]}-{raw[4:]}"
         elif re.fullmatch(r"\d{4}", q):
             flt["phone"] = {"$regex": f"{q}$"}
         else:
@@ -696,3 +700,83 @@ async def dash_delete_guests(body: BulkIn, request: Request, x_admin_key: Option
     result = {"guests_deleted": len(ids)}
     await _audit("delete_all_guests", None, result)
     return {"ok": True, "result": result}
+
+
+
+# ── WhatsApp number setup (17 Dec 2026) ──────────────────────────────────────
+# One-time registration of a business-owned number (status "Pending" in
+# WhatsApp Manager). The admin types the phone number ID and their own
+# 6-digit PIN on /api/admin/whatsapp-number; the server uses its own token.
+
+class _WaRegisterIn(BaseModel):
+    phone_number_id: str
+    pin: str
+
+
+@router.get("/admin/dash/whatsapp/number/{phone_number_id}")
+async def admin_whatsapp_number(phone_number_id: str, request: Request,
+                                x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    from services import whatsapp as wa
+    return await wa.phone_number_info(phone_number_id.strip())
+
+
+@router.get("/admin/dash/whatsapp/token")
+async def admin_whatsapp_token(request: Request, x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    from services import whatsapp as wa
+    return await wa.token_info()
+
+
+@router.post("/admin/dash/whatsapp/register")
+async def admin_whatsapp_register(body: _WaRegisterIn, request: Request,
+                                  x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    from services import whatsapp as wa
+    res = await wa.register_number(body.phone_number_id.strip(), body.pin.strip())
+    try:
+        await db.admin_audit.insert_one({
+            "id": str(uuid.uuid4()), "at": datetime.now(timezone.utc).isoformat(),
+            "action": "whatsapp_register", "target": body.phone_number_id.strip(),
+            "ok": bool(res.get("ok")), "ip": _ip(request),
+        })
+    except Exception:
+        pass
+    return res
+
+
+_WA_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Register WhatsApp number</title><style>
+body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f4f0;margin:0;padding:32px 16px;color:#1b1b1b}
+main{max-width:460px;margin:0 auto;background:#fff;border-radius:16px;padding:24px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+h1{font-size:20px;margin:0 0 6px}p{color:#555;font-size:14px;line-height:1.45}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 4px}
+input{width:100%;box-sizing:border-box;padding:10px 12px;font-size:16px;border:1px solid #ccc;border-radius:10px}
+button{margin-top:16px;padding:11px 16px;font-size:15px;border:0;border-radius:10px;background:#5b2bbf;color:#fff;cursor:pointer}
+button.alt{background:#eee;color:#222;margin-right:8px}
+pre{background:#f3f3f3;border-radius:10px;padding:12px;white-space:pre-wrap;font-size:13px;min-height:20px}
+</style></head><body><main>
+<h1>Register a WhatsApp number</h1>
+<p>For a number you added yourself that shows <b>Pending</b> in WhatsApp Manager. The server uses its own
+WhatsApp token. The PIN becomes the number's two-step PIN: choose 6 digits and keep them safe.
+Nothing you type here is stored.</p>
+<label for="k">Admin key</label><input id="k" type="password" autocomplete="off">
+<label for="id">Phone number ID</label><input id="id" inputmode="numeric" autocomplete="off">
+<label for="pin">6-digit PIN</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+<button class="alt" id="tok" type="button">Check token</button><button class="alt" id="chk" type="button">Check status</button><button id="reg" type="button">Register</button>
+<pre id="out"></pre></main><script>
+const $=i=>document.getElementById(i);const out=$("out");
+async function call(url,opt){out.textContent="Working...";try{const r=await fetch(url,Object.assign({headers:{"X-Admin-Key":$("k").value,"Content-Type":"application/json"}},opt||{}));
+const j=await r.json().catch(()=>({}));out.textContent=JSON.stringify(j,null,2);}catch(e){out.textContent="Could not reach the server."}}
+$("tok").onclick=()=>call("/api/admin/dash/whatsapp/token");
+$("chk").onclick=()=>call("/api/admin/dash/whatsapp/number/"+encodeURIComponent($("id").value.trim()));
+$("reg").onclick=()=>{if(!/^\\d{6}$/.test($("pin").value)){out.textContent="The PIN must be exactly 6 digits.";return}
+call("/api/admin/dash/whatsapp/register",{method:"POST",body:JSON.stringify({phone_number_id:$("id").value.trim(),pin:$("pin").value})}).then(()=>{$("pin").value=""})};
+</script></body></html>"""
+
+
+@router.get("/admin/whatsapp-number", response_class=HTMLResponse, include_in_schema=False)
+async def admin_whatsapp_number_page():
+    return HTMLResponse(_WA_PAGE, headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex",
+                                           "Referrer-Policy": "no-referrer"})

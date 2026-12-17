@@ -9,6 +9,7 @@ import { tr } from '@/src/ui18n';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { UI_V22_P8, UI_V22_S6 } from '@/src/uiV22Flags';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 
 const c = theme.colors;
 
@@ -26,10 +27,13 @@ export default function AllHelp() {
   // used to be discarded on navigation — this screen never read it. Now it
   // arrives as ?q=... and pre-fills + actually filters the local search too.
   const [query, setQuery] = useState(params.q || '');
+  // 17 Dec 2026 (Callistus): Family Journey is live, so it sits with Safety.
+  const { enabled: familyJourneyOn } = useFamilyJourneyEnabled();
 
   const groups: Group[] = useMemo(() => [
     { id: 'safety', label: tr('all.sec.safety', lang), cards: [
       { icon: 'shield-half', title: tr('j.shield', lang), sub: tr('all.shield.sub', lang), route: '/women-shield', isNew: true },
+      ...(familyJourneyOn ? [{ icon: 'people-circle-outline', title: 'Family Journey', sub: 'Plan a trip. Family hear if you arrive, miss a check-in or need help', route: '/family-journey', isNew: true }] : []),
       { icon: 'people-outline', title: tr('j.missing', lang), sub: tr('all.missing.sub', lang), route: '/missing' },
       { icon: 'warning-outline', title: tr('all.emergency', lang), sub: tr('all.emergency.sub', lang), route: '/emergency' },
       { icon: 'heart-outline', title: tr('all.children', lang), sub: tr('all.children.sub', lang), route: '/action-plan' },
@@ -49,7 +53,7 @@ export default function AllHelp() {
     { id: 'safety', label: tr('all.sec.visitor', lang), cards: [
       { icon: 'globe-outline', title: tr('all.intlvisitor', lang), sub: tr('all.intlvisitor.sub', lang), route: '/visitor' },
     ] },
-  ], [lang]);
+  ], [lang, familyJourneyOn]);
 
   const filtered = useMemo(() => {
     const byCategory = filter === 'all' ? groups : groups.filter(g => g.id === filter);

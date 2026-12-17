@@ -240,7 +240,7 @@ class TestAcceptFromTheEmail:
         with patch.object(tc, "db", db):
             page = await tc.email_invitation_page("tok", r="accept")
         db.trusted_circle_links.update_one.assert_not_awaited(), "a mail scanner must not accept for him"
-        assert "Yes, I will be her contact" in page.body.decode()
+        assert "Yes, I will be a safety contact" in page.body.decode()
 
     @pytest.mark.asyncio
     async def test_accepting_records_his_own_consent(self, env):
@@ -249,7 +249,9 @@ class TestAcceptFromTheEmail:
         db.trusted_circle_links.update_one = AsyncMock()
         with patch.object(tc, "db", db):
             page = await tc.email_invitation_respond(token="tok", action="accept")
-        setter = db.trusted_circle_links.update_one.await_args.args[1]["$set"]
+        # 16 Dec 2026: a later update_one claims the one "accepted" email to her.
+        setter = next(c.args[1]["$set"] for c in db.trusted_circle_links.update_one.await_args_list
+                      if "status" in c.args[1].get("$set", {}))
         assert setter["status"] == "accepted"
         assert setter["email_consent_at"], "his agreement is recorded, not assumed"
         assert "safety contact" in page.body.decode()
@@ -317,13 +319,18 @@ class TestAlertEmails:
         assert sent == []
 
     @pytest.mark.asyncio
-    async def test_an_app_user_is_not_emailed(self, env):
+    async def test_an_app_user_gets_only_the_urgent_emails(self, env):
+        # 16 Dec 2026: app users get the push, plus an email for missed
+        # check-in and help only; trip started / arrived stay push-only.
         sent = _Sent()
         with patch.object(mailer, "send_email", new=sent), \
              patch.object(mailer, "email_configured", lambda: True):
             ok = await jr._email_linked_recipient(
+                _link(invitee_user_id="u2"), _journey(), "Priya Sharma", "journey_started")
+            assert ok is False and sent == []
+            ok = await jr._email_linked_recipient(
                 _link(invitee_user_id="u2"), _journey(), "Priya Sharma", "missed_checkin")
-        assert ok is False and sent == []
+        assert ok is True and len(sent) == 1
 
     @pytest.mark.asyncio
     async def test_a_muted_contact_is_left_alone(self, env):
@@ -366,9 +373,18 @@ class TestAlertEmails:
                 _link(), _journey(), "Priya Sharma", "missed_checkin") is False
 
     @pytest.mark.asyncio
-    async def test_only_the_three_journey_events_are_emailed(self, env):
+    async def test_help_is_emailed_too(self, env):
         sent = _Sent()
-        for other in ["help_requested", "sharing_ended", "journey_status"]:
+        with patch.object(mailer, "send_email", new=sent), \
+             patch.object(mailer, "email_configured", lambda: True):
+            assert await jr._email_linked_recipient(
+                _link(), _journey(), "Priya Sharma", "help_requested") is True
+        assert "asked for help" in sent[0]["subject"]
+
+    @pytest.mark.asyncio
+    async def test_only_the_journey_events_are_emailed(self, env):
+        sent = _Sent()
+        for other in ["sharing_ended", "journey_status"]:
             with patch.object(mailer, "send_email", new=sent), \
                  patch.object(mailer, "email_configured", lambda: True):
                 assert await jr._email_linked_recipient(

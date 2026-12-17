@@ -30,8 +30,12 @@ test('no "police notified" style claim anywhere in the screen', () => {
   assert.doesNotMatch(screen, /police[^"']*(notif|alert|contact|inform)/i);
 });
 
-test('disclosure states DHARA never sends anything by itself', () => {
-  assert.match(screen, /DHARA never sends anything by itself, and delivery is not confirmed\./);
+// 17 Dec 2026 (owner): Silent alert now sends for real to the accepted
+// trusted circle (app push / WhatsApp), but only after she taps Send and
+// confirms. The disclosure must say exactly that.
+test('disclosure says who gets it and that nothing is sent until she taps Send', () => {
+  assert.match(screen, /Nothing is sent until you tap Send\./);
+  assert.match(screen, /'Send silent alert\?'/);
 });
 
 test('message body makes no automated-notification claim', () => {

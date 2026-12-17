@@ -285,3 +285,36 @@ on one journey = 9 messages ≈ ₹1.22 with GST.
 - Guardians who accepted before this change must be invited again to get
   WhatsApp.
 - Messages are English only.
+
+## 7. Women's Shield PIN reset code (Authentication template)
+
+Create in WhatsApp Manager > Message templates > Create template:
+
+- Category: **Authentication** (not Utility)
+- Name: `dhara_pin_code`
+- Language: English (`en`)
+- Code delivery: **Copy code** (button text "Copy code")
+- Tick "Add security recommendation" (adds: "For your security, do not share this code.")
+- Tick "Add expiry time for the code": **10 minutes**
+
+Meta writes the body itself: "*{{1}}* is your verification code. For your security, do not share this code." with footer "This code expires in 10 minutes."
+
+The server sends it from `backend/api/shield_pin_router.py` (`/api/shield-pin/reset/request`) with the code as body variable 1 and as the copy-code button parameter. Until the template is approved, the code still goes by email.
+
+## 8. Silent alert (17 Dec 2026, Utility template)
+
+- Category: **Utility**, Name: `dhara_silent_alert`, Language: English (`en`), no header, no buttons.
+- Body (4 variables):
+
+```
+Hi {{1}}, {{2}} has sent you a silent alert from DHARA and may need help.
+
+*Time:* {{3}}
+*Location:* {{4}}
+
+Please try to reach them now. If you cannot reach them and are worried, call 112.
+```
+
+- Footer: `You get this because you are in their DHARA trusted circle.`
+- Variables: contact first name, her name, time (IST), Google Maps link or "Not shared".
+- Sent from `backend/api/silent_alert_router.py` (`POST /api/silent-alert/send`) to accepted no-app contacts who agreed to WhatsApp and allow emergency requests. Until it is approved, `dhara_help_requested_v2` goes out instead. App users get a push (alert type `silent_alert`).
