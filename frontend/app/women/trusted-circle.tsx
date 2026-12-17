@@ -463,7 +463,8 @@ export default function TrustedCircle() {
         )}
 
         {list.map(ct => {
-          const st = TRUSTED_CIRCLE_RECIPIENT ? inviteFor(ct)?.status : undefined;
+          const inv = TRUSTED_CIRCLE_RECIPIENT ? inviteFor(ct) : undefined;
+          const st = inv?.status;
           return (
             <View key={ct.id} style={styles.card}>
               <View style={styles.cardTop}>
@@ -487,6 +488,14 @@ export default function TrustedCircle() {
                     {ct.relationship ? `${ct.relationship} · ` : ''}{ct.phone}
                   </Text>
                   {TC_V2 && !!ct.email && <Text style={styles.rowPhone} numberOfLines={1}>{ct.email}</Text>}
+                  {/* 18 Dec 2026 (Callistus): see at a glance who gets WhatsApp. */}
+                  {st === 'accepted' && (
+                    <Text testID={`circle-wa-${ct.id}`} style={[styles.waLine, !inv?.whatsapp_on && styles.waLineOff]} numberOfLines={1}>
+                      {inv?.whatsapp_on
+                        ? (inv?.invitee_user_id ? 'Alerts: DHARA app + WhatsApp' : 'Alerts: WhatsApp')
+                        : (inv?.invitee_user_id ? 'Alerts: DHARA app only (no WhatsApp number)' : 'No WhatsApp number')}
+                    </Text>
+                  )}
                 </View>
                 <Pressable
                   testID={`circle-call-${ct.id}`}
@@ -552,6 +561,8 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowName: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: c.ink, flexShrink: 1 },
   rowPhone: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 1 },
+  waLine: { fontFamily: theme.fonts.body, fontSize: 11.5, color: '#1E7A46', marginTop: 2 },
+  waLineOff: { color: '#A15C00' },
   acceptedBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: c.success, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
   acceptedBadgeTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 11, color: '#fff' },
   waitingBadge: { backgroundColor: c.navySoft, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
