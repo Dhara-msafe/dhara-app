@@ -7,7 +7,7 @@ import { setEvidenceAutoRecord, type EvidenceAutoAction } from '@/src/women/evid
 import { Ionicons } from '@expo/vector-icons';
 import { AppHeader, Panel, Body, Tile, TileGrid, Button, ButtonRow } from '@/src/ui/kit';
 import { isCoverActive } from '@/src/women/coverState';
-import { isShieldHiddenOnHome, onShieldHiddenChange, setShieldHiddenOnHome } from '@/src/women/discreetHome';
+import { isShieldHiddenOnHome, onShieldHiddenChange } from '@/src/women/discreetHome';
 import { useSizeClass } from '@/src/ui/useSizeClass';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { theme } from '@/src/theme';
@@ -58,7 +58,7 @@ export default function Home() {
   const lockerScope = user?.id || 'device';
   const [lockerCount, setLockerCount] = useState<number | null>(null);
   // Discreet mode "Hide" on the Women's Shield hub: every Shield entry point
-  // leaves Home until the app is opened again (src/women/discreetHome.ts).
+  // leaves Home until the right PIN is entered (src/women/discreetHome.ts).
   const [shieldHidden, setShieldHidden] = useState(isShieldHiddenOnHome());
   useEffect(() => onShieldHiddenChange(setShieldHidden), []);
   useFocusEffect(useCallback(() => {
@@ -280,7 +280,7 @@ export default function Home() {
           <View style={{ paddingHorizontal: size.margin }}>
             <Pressable
               style={(state) => [styles.showAllTools, focusRingStyle(state)]}
-              onPress={() => setShieldHiddenOnHome(false)}
+              onPress={() => router.push('/women-shield')}
               testID="home-show-all-tools"
               accessibilityRole="button"
               accessibilityLabel="Show all tools"

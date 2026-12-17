@@ -12,8 +12,10 @@
  * help), a Head Out journey already running, the panic lesson, and the
  * Evidence Locker (it has its own PIN, and Emergency "Record now" opens it).
  *
- * Unlock state is in memory only: it ends on Hide, when the app goes to the
- * background, or 5 minutes after the last Shield screen was shown.
+ * WHEN IT IS ASKED (17 Dec 2026, Callistus): the PIN is set once, the first
+ * time a Shield screen opens. After that it is asked ONLY to come back out of
+ * Discreet mode (Hide), once; the right PIN turns Discreet mode off and the
+ * Shield opens normally again with no more PINs. See shieldNeedsPin().
  */
 import * as Crypto from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -42,6 +44,15 @@ export function isShieldPinRoute(pathname: string | null | undefined): boolean {
   }
   return false;
 }
+
+// ── When the gate shows ─────────────────────────────────────────────────
+
+/** Accounts known to have a PIN already (memory; seeded from the phone's copy). */
+const _pinKnown = new Set<string>();
+export function markPinKnown(userId: string): void { _pinKnown.add(userId); }
+export function isPinKnown(userId: string): boolean { return _pinKnown.has(userId); }
+
+export { shieldNeedsPin } from './shieldPinRule';
 
 // ── Unlock state (memory only) ──────────────────────────────────────────
 

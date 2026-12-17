@@ -112,7 +112,7 @@ export const UI: Record<string, L> = {
   'ws.subtitle':     { en: 'महिला सुरक्षा · मेरे अधिकार', hi: 'महिला सुरक्षा · मेरे अधिकार' },
   'ws.discreet':     { en: 'Discreet mode is on', hi: 'गुप्त मोड चालू है', mr: 'गुप्त मोड सुरू आहे', ta: 'மறைவு பயன்முறை இயக்கம்' },
   'ws.discreet.off': { en: 'Discreet mode', hi: 'गुप्त मोड', mr: 'गुप्त मोड', ta: 'மறைவு பயன்முறை' },
-  'ws.discreet.sub': { en: 'Someone watching? Tap Hide. This page closes and Home opens.', hi: 'कोई देख रहा है? छिपाएँ दबाएँ। यह पेज बंद होगा और होम खुलेगा।', mr: 'कोणी पाहत आहे? लपवा दाबा. हे पान बंद होईल आणि होम उघडेल.', ta: 'யாராவது பார்க்கிறார்களா? மறை அழுத்தவும். இந்தப் பக்கம் மூடி முகப்பு திறக்கும்.' },
+  'ws.discreet.sub': { en: 'Someone watching? Tap Hide. This page closes and Home opens. Your PIN brings it back.', hi: 'कोई देख रहा है? छिपाएँ दबाएँ। यह पेज बंद होगा और होम खुलेगा।', mr: 'कोणी पाहत आहे? लपवा दाबा. हे पान बंद होईल आणि होम उघडेल.', ta: 'யாராவது பார்க்கிறார்களா? மறை அழுத்தவும். இந்தப் பக்கம் மூடி முகப்பு திறக்கும்.' },
   'ws.discreet.hide': { en: 'Hide', hi: 'छिपाएँ', mr: 'लपवा', ta: 'மறை' },
   'ws.discreet.hideA11y': { en: 'Hide this page and go to Home', hi: 'यह पेज छिपाएँ और होम पर जाएँ', mr: 'हे पान लपवा आणि होमवर जा', ta: 'இந்தப் பக்கத்தை மறைத்து முகப்புக்குச் செல்' },
   'ws.quickexit':    { en: 'Quick exit', hi: 'क्विक एग्ज़िट', mr: 'क्विक एक्झिट', ta: 'விரைவு வெளியேற்றம்' },
