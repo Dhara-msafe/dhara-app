@@ -12,6 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { SosPill112, useLightStatusBar } from '@/src/ui/kit';
+import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
+import { fullPhoneProblem, splitPhone, joinPhone } from '@/src/phoneCountry';
 import {
   GENDER_OPTIONS, Gender, missingProfileFields, phoneLooksValid, formatDobInput, dobToIso, ageOn, dobProblem, UNDER_18_DOB_MSG,
 } from '@/src/profileCompletion';
@@ -40,7 +42,9 @@ export default function CompleteProfile() {
     ? "The date you entered shows you're under 18. Please check the date and correct it. Accounts need you to be 18 or older."
     : dobProb;
 
-  const ready = (!askPhone || phoneLooksValid(phone))
+  const phoneMsg = askPhone ? fullPhoneProblem(phone) : null;
+  const phoneTyped = phone.replace(/\D/g, '').length > (splitPhone(phone).country.dial.length + 3);
+  const ready = (!askPhone || !phoneMsg)
     && (!askDob || (!!dobIso && ageOn(dobIso) >= 18))
     && (!askGender || !!gender);
 
@@ -55,7 +59,7 @@ export default function CompleteProfile() {
     setError(null);
     try {
       const body: Record<string, string> = {};
-      if (askPhone) body.phone = phone.trim();
+      if (askPhone) { const sp = splitPhone(phone); body.phone = joinPhone(sp.country, sp.national); }
       if (askDob && dobIso) body.dob = dobIso;
       if (askGender && gender) body.gender = gender;
       const r = await fetch(`${API_BASE}/api/profile/me`, {
@@ -98,18 +102,8 @@ export default function CompleteProfile() {
               {askPhone && (
                 <>
                   <Text style={styles.label}>Phone number</Text>
-                  <TextInput
-                    testID="complete-profile-phone"
-                    style={styles.input}
-                    value={phone}
-                    onChangeText={setPhone}
-                    placeholder="+91 98xxxxxxxx"
-                    placeholderTextColor={theme.colors.onSurfaceTertiary}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    textContentType="telephoneNumber"
-                  />
-                  <Text style={styles.hint}>Your trusted circle uses this to find you.</Text>
+                  <PhoneNumberInput testID="complete-profile-phone" boxStyle={styles.input} value={phone} onChangeText={setPhone} hasError={!!phoneMsg && phoneTyped} />
+                  <Text style={[styles.hint, !!phoneMsg && phoneTyped && styles.hintError]}>{phoneMsg && phoneTyped ? phoneMsg : 'Your trusted circle uses this to find you.'}</Text>
                 </>
               )}
 

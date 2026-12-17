@@ -9,6 +9,8 @@ import { useRouter } from 'expo-router';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { PhotoPicker } from '@/src/components/PhotoPicker';
 import { theme } from '@/src/theme';
+import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
+import { fullPhoneProblem, splitPhone, joinPhone } from '@/src/phoneCountry';
 import { useAuth } from '@/src/auth';
 import { editProfileName, getPhotoViewToken } from '@/src/trustedCircle/api';
 import { API_BASE } from '@/src/apiBase';
@@ -89,7 +91,7 @@ export default function EditProfileScreen() {
   const validate = useCallback((): string | null => {
     if (!name.trim()) return 'Display name cannot be empty.';
     const ph = phone.trim();
-    if (ph && (ph.length < 6 || ph.length > 20)) return 'Phone must be 6–20 characters.';
+    if (ph) { const m = fullPhoneProblem(ph); if (m) return m; }
     if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob))
       return 'Date of birth must be in YYYY-MM-DD format.';
     if (dob && !isAtLeast18(dob))
@@ -106,7 +108,7 @@ export default function EditProfileScreen() {
     try {
       await editProfile(token, {
         name:   name.trim(),
-        phone:  phone.trim() || undefined,
+        phone:  phone.trim() ? (() => { const sp = splitPhone(phone); return joinPhone(sp.country, sp.national); })() : undefined,
         gender: gender ?? undefined,
         dob:    dob.trim()   || undefined,
       } as any);
@@ -186,18 +188,8 @@ export default function EditProfileScreen() {
         {/* ── Phone (editable, 6-20 chars) ─────────────────────────────── */}
         <View style={styles.field}>
           <Text style={styles.label}>Phone number</Text>
-          <TextInput
-            value={phone}
-            onChangeText={setPhone}
-            style={styles.input}
-            placeholder="+91 98765 43210"
-            placeholderTextColor={c.muted}
-            keyboardType="phone-pad"
-            maxLength={20}
-            testID="edit-profile-phone-input"
-            accessibilityLabel="Phone number"
-          />
-          <Text style={styles.hint}>6–20 characters. Changing this links any pending Trusted Circle invitations sent to this number.</Text>
+          <PhoneNumberInput testID="edit-profile-phone-input" boxStyle={styles.input} value={phone} onChangeText={setPhone} placeholderTextColor={c.muted} />
+          <Text style={styles.hint}>+91 is filled in; tap it to pick another country. Changing this links any pending Trusted Circle invitations sent to this number.</Text>
         </View>
 
         {/* ── Gender (optional, pill picker) ───────────────────────────── */}
