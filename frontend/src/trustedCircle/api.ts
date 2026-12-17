@@ -201,3 +201,24 @@ export async function familyOkAnswer(okToken: string, action: 'ok' | 'not_now', 
   if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.detail || 'Could not save your answer');
   return (await r.json()).state;
 }
+
+// ── Silent alert (17 Dec 2026) ───────────────────────────────────────────
+// One tap sends to her accepted trusted circle: push for app users,
+// WhatsApp for people without the app who agreed to it.
+export type SilentAlertResult = { ok: boolean; sent: number; push: number; whatsapp: number; not_reached: number; people: number };
+export async function sendSilentAlert(
+  token: string,
+  loc?: { lat: number; lng: number; accuracy?: number | null } | null,
+): Promise<SilentAlertResult> {
+  const r = await fetch(`${base}/silent-alert/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify(loc ? { lat: loc.lat, lng: loc.lng, accuracy: loc.accuracy ?? null } : {}),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = (j as any)?.detail;
+    throw new Error((d && (d.message || d)) || 'The alert could not be sent. Check your signal and try again.');
+  }
+  return j as SilentAlertResult;
+}
