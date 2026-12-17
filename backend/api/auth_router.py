@@ -21,7 +21,7 @@ from corpus_db import STATE_CODE_TO_JURISDICTION
 from legal import TERMS_VERSION
 from states import is_valid_state, state_name
 from mailer import send_email, password_reset_otp_email, account_deletion_otp_email, email_configured
-from account_deletion import hard_delete_user
+from account_deletion import hard_delete_user, schedule_deletion, cancel_deletion_if_pending
 from push import unregister_device
 from services.login_guard import (
     check_lock, register_failure, clear_attempts, lock_detail,
@@ -211,7 +211,12 @@ async def login(body: LoginIn, request: Request):
         raise HTTPException(401, INVALID_LOGIN_MSG)
 
     await clear_attempts(db, email_key, ip)
-    return {"token": make_token(user["id"], user.get("token_version", 0)), "user": public_user(user)}
+    # 30-day cool-off: signing in cancels a pending account deletion.
+    user, restored = await cancel_deletion_if_pending(db, user)
+    out = public_user(user)
+    if restored:
+        out["account_restored"] = True
+    return {"token": make_token(user["id"], user.get("token_version", 0)), "user": out}
 
 
 # ---- Guest Mode: anonymous trial, no email/phone/password ----
@@ -397,7 +402,11 @@ async def reset_password(body: ResetPasswordIn, request: Request):
     # of the password they just set.
     await clear_attempts(db, normalize_email(email), client_ip(request))
     updated = await db.users.find_one({"id": user["id"]})
-    return {"token": make_token(user["id"], updated.get("token_version", 0)), "user": public_user(updated)}
+    updated, restored = await cancel_deletion_if_pending(db, updated)
+    out = public_user(updated)
+    if restored:
+        out["account_restored"] = True
+    return {"token": make_token(user["id"], updated.get("token_version", 0)), "user": out}
 
 # ---- Account deletion (Google Play "Account deletion" requirement) ----
 # Two paths, one shared underlying hard_delete_user() (see account_deletion.py)
@@ -406,19 +415,11 @@ async def reset_password(body: ResetPasswordIn, request: Request):
 #   2. Public web page, no login required (for users who already uninstalled
 #      the app) — proves identity via emailed OTP instead of a session, same
 #      pattern as /auth/forgot-password + /auth/reset-password.
-# Both permanently erase the account and every user-linked collection — there
-# is no soft-delete and no recovery window.
-
-
-async def _finish_deletion(user_id: str) -> None:
-    """Shared tail of both deletion paths: hard-delete every collection,
-    then best-effort tell the push relay to forget this user. A relay
-    hiccup must never stop the account from actually being deleted."""
-    await hard_delete_user(db, user_id)
-    try:
-        await unregister_device(user_id)
-    except Exception as e:
-        logger.warning(f"[account_deletion] push unregister failed for {user_id}: {type(e).__name__}: {e}")
+# 17 Dec 2026 (Callistus): both paths now START A 30-DAY COOL-OFF instead of
+# erasing at once (account_deletion.schedule_deletion). The person is signed
+# out everywhere and emailed the date; signing in within 30 days cancels the
+# deletion. After 30 days the hourly sweep (run_due_deletions) erases the
+# account, every user-linked collection, stored files and the Firebase sign-in.
 
 
 @router.post("/account/delete")
@@ -442,8 +443,7 @@ async def delete_account_in_app(body: DeleteAccountIn, user: dict = Depends(curr
             "message": "Your account has no password. "
                        "Please confirm deletion with a code sent to your email.",
         })
-    await _finish_deletion(user["id"])
-    return {"deleted": True}
+    return await schedule_deletion(db, user, source="app")
 
 
 @router.post("/account-deletion/request-otp")
@@ -522,8 +522,13 @@ async def verify_deletion_otp(body: VerifyDeletionOTPIn):
     user_id = rec["user_id"]
     await db.account_deletion_otps.delete_one({"email": email})
     await clear_sends(db, "delete", email)
-    await _finish_deletion(user_id)
-    return {"deleted": True, "message": "Your Dhara account and all associated data have been permanently deleted."}
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise invalid
+    out = await schedule_deletion(db, user, source="web")
+    out["message"] = (f"Your Dhara account will be permanently deleted on {out['delete_on_text']}. "
+                      "Sign in before then if you change your mind.")
+    return out
 
 # B-20: the server previously had no way to end a session it had already
 # issued -- a signed, unexpired JWT kept working for the rest of its 30-day

@@ -23,8 +23,9 @@ import { SosPill112 } from '@/src/ui/kit';
  *
  * Two steps, mirroring /forgot-password's OTP pattern:
  *   1. Enter the account email  → backend emails a 6-digit code
- *   2. Enter the code + confirm → backend verifies and permanently deletes
- *      the account and every row linked to it. No recovery window.
+ *   2. Enter the code + confirm → backend verifies and schedules the delete:
+ *      30-day cool-off (17 Dec 2026). Signing in within 30 days cancels it;
+ *      after 30 days the account and every row linked to it are erased.
  */
 // B-30 / W1-J11 (12 Nov 2026): every call on this public page goes through
 // postJson so a slow network times out (20 s) with a clear message, and an
@@ -71,6 +72,7 @@ export default function DeleteAccount() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [deleteOn, setDeleteOn] = useState('');
 
   const requestCode = async () => {
     setError(null);
@@ -101,7 +103,7 @@ export default function DeleteAccount() {
       return;
     }
     if (!confirmChecked) {
-      setError('Please confirm you understand this cannot be undone.');
+      setError('Please tick the box to confirm.');
       return;
     }
     setLoading(true);
@@ -111,6 +113,7 @@ export default function DeleteAccount() {
         setError(errorText(res, data, 'Deletion failed. Please try again.'));
         return;
       }
+      setDeleteOn(String(data?.delete_on_text || ''));
       setStep('done');
       // B-91: this screen stays open after deletion (no redirect to /login),
       // but if the user does navigate there afterwards, any other screen's
@@ -157,9 +160,10 @@ export default function DeleteAccount() {
             <>
               <Text style={styles.heading}>Delete your Dhara account</Text>
               <Text style={styles.sub}>
-                This permanently deletes your account, chat history, bookmarks, drafts and
-                usage data. This cannot be undone. Enter the email on your account and we
-                will send you a 6-digit code to confirm it is really you.
+                Your account, chat history, bookmarks, drafts and usage data will be
+                permanently deleted 30 days after you confirm. Sign in within those 30 days
+                to cancel. Enter the email on your account and we will send you a 6-digit
+                code to confirm it is really you.
               </Text>
 
               <Text style={styles.label}>Email</Text>
@@ -227,8 +231,8 @@ export default function DeleteAccount() {
                   {confirmChecked && <Ionicons name="checkmark" size={14} color={theme.colors.onBrandPrimary} />}
                 </View>
                 <Text style={styles.checkLabel}>
-                  I understand this permanently deletes my account and all my data, and
-                  cannot be undone.
+                  I understand my account and all my data will be permanently deleted
+                  after 30 days, unless I sign in again before then.
                 </Text>
               </Pressable>
 
@@ -247,7 +251,7 @@ export default function DeleteAccount() {
                 {loading ? (
                   <ActivityIndicator color={theme.colors.onBrandPrimary} />
                 ) : (
-                  <Text style={styles.btnText}>Permanently delete my account</Text>
+                  <Text style={styles.btnText}>Delete my account in 30 days</Text>
                 )}
               </Pressable>
 
@@ -267,10 +271,14 @@ export default function DeleteAccount() {
               <View style={styles.doneIcon}>
                 <Ionicons name="checkmark-circle" size={44} color={theme.colors.brand} />
               </View>
-              <Text style={styles.heading}>Account deleted</Text>
+              <Text style={styles.heading}>Deletion scheduled</Text>
+              <Text style={styles.sub} testID="da-done-text">
+                Your Dhara account and all its data will be permanently deleted on{' '}
+                {deleteOn || 'the 30th day from today'}. We have emailed you this date.
+              </Text>
               <Text style={styles.sub}>
-                Your Dhara account and all associated data have been permanently deleted.
-                You can close this page.
+                Changed your mind? Sign in to Dhara before then and your account will be
+                active again. You can close this page.
               </Text>
             </>
           )}
