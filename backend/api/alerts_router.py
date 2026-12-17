@@ -2,7 +2,7 @@
 
 Collection: safety_alerts
   id, type (invitation|journey_started|journey_status|missed_checkin|
-       help_requested|arrival_confirmed|journey_completed|
+       help_requested|silent_alert|arrival_confirmed|journey_completed|
        location_unavailable|sharing_ended),
   owner_id, owner_name, recipient_user_id, link_id (-> trusted_circle_links),
   journey_token (-> safety_journeys, optional),
@@ -41,6 +41,7 @@ _TITLES = {
     "missed_checkin":        "Missed check-in",
     "route_deviation":       "Possible route deviation",
     "help_requested":        "Help requested",
+    "silent_alert":          "Silent alert",
     "arrival_confirmed":     "Arrived safely",
     "journey_completed":     "Journey completed",
     "location_unavailable":  "Location temporarily unavailable",
@@ -67,6 +68,7 @@ _TYPE_PERMISSION_KEY = {
     # display title map and list filter above/below only so historical
     # alerts keep rendering.
     "help_requested":       "emergency_requests",
+    "silent_alert":         "emergency_requests",   # 17 Dec 2026: api/silent_alert_router.py
     "arrival_confirmed":    "expected_arrival",
     "journey_completed":    "expected_arrival",
 }
@@ -177,7 +179,7 @@ def _public_alert(a: dict, link: Optional[dict] = None, journey: Optional[dict] 
 # person's routine journey updates. Mute is labelled "Mute routine journey
 # updates" on the invite screen; it must never silence the alerts that mean
 # the traveller may need help.
-_ALWAYS_PUSH_TYPES = frozenset({"missed_checkin", "help_requested"})
+_ALWAYS_PUSH_TYPES = frozenset({"missed_checkin", "help_requested", "silent_alert"})
 
 
 _alert_key_index_ready = False
@@ -290,7 +292,7 @@ async def unread_count(user: dict = Depends(current_user)):
 async def list_alerts(filter: str = "all", user: dict = Depends(current_user)):
     q: dict = {"recipient_user_id": user["id"]}
     if filter == "active":
-        q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "location_unavailable"]}
+        q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "silent_alert", "location_unavailable"]}
     elif filter == "completed":
         q["type"] = {"$in": ["arrival_confirmed", "journey_completed", "sharing_ended"]}
     alerts = [a async for a in db.safety_alerts.find(q).sort("created_at", -1).limit(200)]
