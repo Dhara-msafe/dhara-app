@@ -2332,10 +2332,20 @@ async def get_consent_history(
 # Android app. ANDROID_CERT_SHA256 = comma-separated SHA-256 signing-cert
 # fingerprints (Play Console > App integrity > App signing). Unset → empty
 # list, so links just open the web page as before.
+_DHARA_ANDROID_CERT_SHA256: list[str] = [
+    # EAS keystore (expo.dev > dhara-new-build > Credentials > Android), public.
+    "AE:BA:08:E1:9A:4C:72:FC:5E:87:AB:78:47:09:05:E0:64:5B:81:E5:54:BA:CD:B0:C0:EC:AF:C9:7B:44:D3:A5",
+]
+
+
 @app.get("/.well-known/assetlinks.json", include_in_schema=False)
 async def _android_assetlinks():
     from fastapi.responses import JSONResponse as _JR
-    prints = [p.strip().upper() for p in os.environ.get("ANDROID_CERT_SHA256", "").split(",") if p.strip()]
+    # 18 Dec 2026: the app's PUBLIC signing fingerprints are kept here too, so
+    # WhatsApp "View live journey" opens the app without a server setting.
+    # ANDROID_CERT_SHA256 (if set) replaces this list.
+    raw = os.environ.get("ANDROID_CERT_SHA256", "") or ",".join(_DHARA_ANDROID_CERT_SHA256)
+    prints = [p.strip().upper() for p in raw.split(",") if p.strip()]
     if not prints:
         return _JR([])
     return _JR([{

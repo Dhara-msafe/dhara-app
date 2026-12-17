@@ -177,6 +177,47 @@ def circle_member_agreed(link: dict | None) -> bool:
     return bool(link.get("invitee_user_id")) and not link.get("whatsapp_stopped_at")
 
 
+async def member_number(link: dict | None) -> Optional[str]:
+    """18 Dec 2026 (Callistus): the WhatsApp number for someone in the circle.
+    A person with the DHARA app: the phone on THEIR OWN account first (the
+    number typed when they were added can be missing, mistyped or old), else
+    the typed one. Everyone else: the typed number."""
+    if not link:
+        return None
+    uid = link.get("invitee_user_id")
+    if uid:
+        try:
+            from dependencies import db
+            u = await db.users.find_one({"id": uid}, {"phone": 1}) or {}
+            n = to_e164(u.get("phone"))
+            if n:
+                return n
+        except Exception as e:   # never block a safety message on this lookup
+            logger.warning("[whatsapp] account phone lookup failed: %s", type(e).__name__)
+    return to_e164(link.get("contact_phone_e164") or link.get("contact_phone"))
+
+
+async def log_skipped(link: dict | None, alert_type: str, reason: str) -> None:
+    """One dashboard row saying WHY a WhatsApp was not sent (no number, STOP,
+    not accepted, alert type off) so a missing message is never silent."""
+    await _log({
+        "id": str(uuid.uuid4()), "link_id": (link or {}).get("id"), "alert_type": alert_type,
+        "template": None, "to": "", "status": "skipped", "reason": reason,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+
+
+def skip_reason(link: dict | None) -> Optional[str]:
+    """Plain reason the circle rules stop WhatsApp for this link, else None."""
+    if not link or link.get("status") != "accepted":
+        return "not accepted yet"
+    if link.get("whatsapp_stopped_at"):
+        return "they replied STOP"
+    if not circle_member_agreed(link):
+        return "not agreed to WhatsApp"
+    return None
+
+
 def greeting_name(link: dict | None) -> str:
     """The trusted person's first name for "Hi {{1}},", or "there"."""
     name = ((link or {}).get("contact_name") or "").strip()
