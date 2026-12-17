@@ -29,6 +29,7 @@ from services.login_guard import (
 )
 from services.send_limit import check_and_record_send, clear_sends
 from services.invite_linker import link_pending_invites
+from services.dhara_id import ensure_dhara_id
 
 router = APIRouter()
 
@@ -174,6 +175,7 @@ async def register(body: RegisterIn):
         "accepted_at": now,
         "source": "register",
     })
+    await ensure_dhara_id(db, doc)
     # Link any pending Trusted Circle invites whose phone/email match the new account.
     await link_pending_invites(db, uid, body.phone, body.email.lower())
     return {"token": make_token(uid), "user": public_user(doc), "is_new": True}

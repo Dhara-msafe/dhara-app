@@ -18,6 +18,7 @@ import { API_BASE } from '@/src/apiBase';
 // ring only — this screen's touch targets/contrast/a11y labels were already
 // compliant. No logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
+import * as Clipboard from 'expo-clipboard';
 
 const c = theme.colors;
 
@@ -34,6 +35,13 @@ export default function Me() {
   const [viewToken, setViewToken] = useState<string | null>(null);
   useEffect(() => { if (loaded) setSelected(interests); }, [loaded, interests]);
   useEffect(() => { if (token && user?.photo_url) getPhotoViewToken(token).then(setViewToken); }, [token, user?.photo_url]);
+  const [idCopied, setIdCopied] = useState(false);
+  const copyDharaId = async () => {
+    if (!user?.dhara_id) return;
+    try { await Clipboard.setStringAsync(user.dhara_id); } catch { return; }
+    setIdCopied(true);
+    setTimeout(() => setIdCopied(false), 2000);
+  };
   const photoSrc = user?.photo_url && viewToken ? `${API_BASE}${user.photo_url}&token=${viewToken}` : null;
 
   const rows: { icon: any; key: string; label?: string; value?: string; route?: string; action?: () => void }[] = [
@@ -69,6 +77,20 @@ export default function Me() {
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{name}</Text>
+            {user?.dhara_id ? (
+              <Pressable
+                onPress={copyDharaId}
+                style={(st) => [styles.idPill, focusRingStyle(st)]}
+                testID="me-dhara-id"
+                accessibilityRole="button"
+                accessibilityLabel={`Your Dhara ID is ${user.dhara_id.split('').join(' ')}. Tap to copy.`}
+              >
+                <Text style={styles.idLabel}>Dhara ID</Text>
+                <Text style={styles.idValue} selectable>{user.dhara_id}</Text>
+                <Ionicons name={idCopied ? 'checkmark' : 'copy-outline'} size={13} color={idCopied ? '#7FE0B0' : c.gold} />
+                {idCopied && <Text style={styles.idCopied}>Copied</Text>}
+              </Pressable>
+            ) : null}
             <Text style={styles.email}>{user?.email || tr('me.guest', lang)}</Text>
           </View>
           {user?.is_pro && <View style={styles.proPill}><Ionicons name="star" size={13} color={c.navy} /><Text style={styles.proTxt}>PRO</Text></View>}
@@ -198,6 +220,10 @@ const styles = StyleSheet.create({
   avatarTxt: { fontFamily: theme.fonts.displayBold, fontSize: 22, color: c.navy },
   name: { fontFamily: theme.fonts.displayBold, fontSize: 17, color: '#fff' },
   email: { fontFamily: theme.fonts.body, fontSize: 12, color: c.onNavyMuted, marginTop: 2 },
+  idPill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 5, marginBottom: 2, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  idLabel: { fontFamily: theme.fonts.body, fontSize: 11, color: c.onNavyMuted },
+  idValue: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: '#fff', letterSpacing: 0.6 },
+  idCopied: { fontFamily: theme.fonts.body, fontSize: 11, color: '#7FE0B0' },
   proPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.gold, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   proTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.navy },
   emergencyCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFF0F0', borderRadius: 16, borderWidth: 1, borderColor: c.error, padding: 14, marginTop: 14 },

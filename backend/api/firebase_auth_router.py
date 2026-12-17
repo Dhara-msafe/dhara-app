@@ -34,6 +34,7 @@ from corpus_db import STATE_CODE_TO_JURISDICTION
 from legal import TERMS_VERSION
 from services.invite_linker import link_pending_invites
 from services import email_code
+from services.dhara_id import ensure_dhara_id
 from services.profile_fields import clean_dob, clean_gender
 
 logger = logging.getLogger("dhara.firebase_auth")
@@ -272,6 +273,7 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
         "source": source,
     })
     doc.pop("_id", None)
+    await ensure_dhara_id(db, doc)
     if code_step:
         # Trusted-circle invites are linked only after the code proves the
         # email, so nobody can collect invites meant for someone else's address.

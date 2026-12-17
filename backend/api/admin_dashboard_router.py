@@ -201,7 +201,7 @@ async def dash_check(request: Request, x_admin_key: Optional[str] = Header(None)
 
 
 _USER_FIELDS = {
-    "_id": 0, "id": 1, "email": 1, "name": 1, "phone": 1, "state": 1, "is_guest": 1,
+    "_id": 0, "id": 1, "dhara_id": 1, "email": 1, "name": 1, "phone": 1, "state": 1, "is_guest": 1,
     "is_pro": 1, "auth_provider": 1, "email_verified": 1, "created_at": 1,
     "guest_created_at": 1, "language": 1, "token_version": 1,
 }
@@ -225,6 +225,7 @@ def _how(u: dict) -> str:
 def _account_row(u: dict, last_active: Optional[str] = None, locked: bool = False) -> dict:
     return {
         "id": u.get("id"),
+        "dhara_id": u.get("dhara_id") or "",
         "created_at": iso(u.get("created_at") or u.get("guest_created_at")),
         "email": "" if u.get("is_guest") else mask_email(u.get("email")),
         "name": mask_name(u.get("name")),
@@ -334,7 +335,7 @@ async def dash_accounts(
     x_admin_key: Optional[str] = Header(None),
 ):
     """Newest first. `q` finds an account by its FULL email (exact match, any
-    case), its account id, or the last 4 digits of its phone. Results are
+    case), its account id, its Dhara ID (DH-XXXX-XXXX), or the last 4 digits of its phone. Results are
     still masked."""
     _require(request, x_admin_key)
     limit = max(1, min(limit, 1000))
@@ -343,6 +344,9 @@ async def dash_accounts(
     if q:
         if "@" in q:
             flt["email"] = {"$regex": f"^{re.escape(q)}$", "$options": "i"}
+        elif re.fullmatch(r"(?i)DH-?[0-9A-Z]{4}-?[0-9A-Z]{4}", q):
+            raw = re.sub(r"[^0-9A-Z]", "", q.upper())[2:]
+            flt["dhara_id"] = f"DH-{raw[:4]}-{raw[4:]}"
         elif re.fullmatch(r"\d{4}", q):
             flt["phone"] = {"$regex": f"{q}$"}
         else:

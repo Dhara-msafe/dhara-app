@@ -2026,6 +2026,16 @@ async def _startup():
     except Exception as e:
         logger.warning(f"[startup] users.email unique index NOT created: {e}")
 
+    # Dhara ID: unique short account ID, then give one to every account
+    # that was created before IDs existed (services/dhara_id.py).
+    try:
+        from services.dhara_id import ensure_index as _dh_index, backfill as _dh_backfill
+        await _dh_index(db)
+        _n = await _dh_backfill(db)
+        logger.info(f"[startup] Dhara IDs OK ({_n} accounts given a new ID)")
+    except Exception as e:
+        logger.warning(f"[startup] Dhara ID index/backfill warning: {e}")
+
     # Advocate Door — ensure indexes exist (idempotent)
     try:
         await db.advocate_profiles.create_index("user_id", unique=True)
