@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StatusBarCap, SosPill112, Panel, Body, Button } from '@/src/ui/kit';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
+import { listInvitations } from '@/src/trustedCircle/api';
 import { tr } from '@/src/ui18n';
 import { Divider } from '@/src/components/dhara/SosPill';
 import { fetchFlags, fetchHelplines, safetyRoute, setCheckin as persistCheckin, getCheckin, getCircle, type Helpline } from '@/src/women/api';
@@ -65,7 +66,7 @@ const HELPLINES = [
 export default function WomenShield() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { language, user } = useAuth();
+  const { language, user, token: authToken } = useAuth();
   const lang = language.code;
   const [checkin, setCheckin] = useState(true);
   const [helplines, setHelplines] = useState<Helpline[]>([]);
@@ -115,11 +116,18 @@ export default function WomenShield() {
         const [circle, items] = await Promise.all([getCircle(), loadVisibleRecordings(scope)]);
         if (!alive) { releaseRecordings(items); return; }
         setCircleCount(circle.length);
+        // 17 Dec 2026: the server list is the Trusted circle (same as the
+        // circle screen), so a new phone shows the right number too.
+        if (authToken) {
+          listInvitations(authToken, 'sent')
+            .then(links => { if (alive) setCircleCount(links.filter(l => l.status === 'accepted' || l.status === 'pending').length); })
+            .catch(() => {});
+        }
         setLockerCount(items.length);
         releaseRecordings(items);
       })();
       return () => { alive = false; };
-    }, [user?.id])
+    }, [authToken, user?.id])
   );
 
   const onCheckin = async (v: boolean) => { setCheckin(v); await persistCheckin(v); };
