@@ -39,7 +39,11 @@ import {
 import { claimMic, type MicLease } from '@/src/voice/micArbiterGuard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PLAYBACK_AUDIO_MODE } from '../media/playbackAudioMode';
-import { saveRecording, discardTemporaryRecording } from './evidenceStore';
+import { saveRecording, discardTemporaryRecording, type RecordingItem } from './evidenceStore';
+
+/** What stopping a code-phrase recording gives back: the saved item lets the
+ * screen seal it (fingerprint + server time) without network code here. */
+export type TriggerStopResult = { saved: boolean; item?: RecordingItem; scope?: string };
 import { markPendingTemp, clearPendingTemp } from './evidencePendingTemp';
 
 type RecordingOwner = 'locker' | 'trigger' | null;
@@ -78,7 +82,7 @@ export interface EvidenceRecorderContextValue {
    * running or the save failed; a failed save stays pending and is
    * recovered the next time the locker opens).
    */
-  stopTriggerRecording: () => Promise<{ saved: boolean }>;
+  stopTriggerRecording: () => Promise<TriggerStopResult>;
   /**
    * EvidenceLocker claims recorder ownership before it starts recording.
    * Returns false when the trigger already owns the session — locker should
@@ -158,7 +162,7 @@ export function EvidenceRecorderProvider({ children }: { children: React.ReactNo
     }
   }, [recorder, setOwner, claimArbiter, releaseArbiter]);
 
-  const stopTriggerRecording = useCallback(async (): Promise<{ saved: boolean }> => {
+  const stopTriggerRecording = useCallback(async (): Promise<TriggerStopResult> => {
     if (ownerRef.current !== 'trigger') return { saved: false };
     setOwner(null);
     try { await recorder.stop(); } catch {}
@@ -167,9 +171,10 @@ export function EvidenceRecorderProvider({ children }: { children: React.ReactNo
     const uri = recorder.uri;
     const scope = triggerScopeRef.current;
     let saved = false;
+    let item: RecordingItem | undefined;
     if (uri) {
       try {
-        await saveRecording(scope, uri);
+        item = await saveRecording(scope, uri);
         saved = true;
         await clearPendingTemp(AsyncStorage, scope, uri).catch(() => {});
         discardTemporaryRecording(uri);
@@ -181,7 +186,8 @@ export function EvidenceRecorderProvider({ children }: { children: React.ReactNo
     }
     // Async audit log — import lazily to avoid circular deps
     import('./privacyAuditLog').then(m => m.appendAuditEntry('EVIDENCE_STOPPED')).catch(() => {});
-    return { saved };
+    // The caller seals it (fingerprint + time, evidenceProof.ts): no network here.
+    return { saved, item, scope };
   }, [recorder, setOwner, releaseArbiter]);
 
   // ── EvidenceLocker path ────────────────────────────────────────────────────

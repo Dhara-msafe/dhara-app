@@ -34,7 +34,7 @@ const root = join(here, '..', '..');
 const screen = readFileSync(join(root, 'app', 'women', 'evidence-locker.tsx'), 'utf8');
 
 test('storage notice uses the corrected opening wording', () => {
-  assert.match(screen, /Saved on this phone\. Sharing is your choice\. Nobody else gets it unless you choose to share it, anchor it, or back it up\./);
+  assert.match(screen, /Saved on this phone\. Only a fingerprint and the time go to DHARA, never the file or where you were\. Sharing is your choice\. Nobody else gets it unless you choose to share it\./);
   assert.doesNotMatch(screen, /Saved to this phone\./);
 });
 

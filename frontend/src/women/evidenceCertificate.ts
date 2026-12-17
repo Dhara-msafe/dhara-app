@@ -19,8 +19,11 @@ function buildHtml(item: RecordingItem, entry: ManifestEntry): string {
     ? `${entry.gps.lat.toFixed(6)}, ${entry.gps.lng.toFixed(6)} (accuracy ~${Math.round(entry.gps.accuracy || 0)}m)`
     : 'Not recorded — citizen did not attach a location to this item.';
   const anchorLine = entry.anchor
-    ? `Receipt ${entry.anchor.receiptId} — independent server time ${new Date(entry.anchor.serverTime).toLocaleString()}`
+    ? `Receipt ${entry.anchor.receiptId} — DHARA server time ${new Date(entry.anchor.serverTime).toLocaleString()}`
     : 'Not yet timestamped by the server.';
+  const sealLine = entry.sealHash
+    ? `${entry.sealHash} = SHA-256 of "file hash | phone time | location". Only this value and the phone time were sent to DHARA; the file and the location never left the phone.`
+    : 'Not sealed.';
   const backupLine = entry.backup
     ? `Encrypted copy stored at ${new Date(entry.backup.uploadedAt).toLocaleString()}`
     : 'Not backed up to cloud storage.';
@@ -43,8 +46,9 @@ td:first-child{font-weight:bold;width:200px;color:#082B4F;word-break:normal;}
 <tr><td>File hash (SHA-256)</td><td>${esc(entry.sha256)}</td></tr>
 <tr><td>Chain hash (links to the item recorded before it)</td><td>${esc(entry.chainHash)}</td></tr>
 <tr><td>Previous item's hash in this chain</td><td>${esc(entry.prevHash)}</td></tr>
-<tr><td>Independent timestamp</td><td>${esc(anchorLine)}</td></tr>
-<tr><td>Cloud backup</td><td>${esc(backupLine)}</td></tr>
+<tr><td>Sealed fingerprint (sent to DHARA)</td><td>${esc(sealLine)}</td></tr>
+<tr><td>Server timestamp</td><td>${esc(anchorLine)}</td></tr>
+${entry.backup ? `<tr><td>Cloud backup</td><td>${esc(backupLine)}</td></tr>` : ''}
 <tr><td>Prepared using</td><td>DHARA Evidence Locker (on-device AES-256 encryption)</td></tr>
 </table>
 <p style="font-size:13px;">I, <span class="blank"></span>, state that this electronic record was produced by the device described below, operated by me in the ordinary course of recording the item above, and that the hash values above accurately identify the file as it existed at the time stated.</p>

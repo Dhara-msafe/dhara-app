@@ -36,7 +36,7 @@ test('stopping a code phrase recording saves it into the locker and frees the mi
   const stop = provider.slice(provider.indexOf('const stopTriggerRecording'), provider.indexOf('// ── EvidenceLocker path'));
   assert.match(stop, /await saveRecording\(scope, uri\)/);
   assert.ok(stop.indexOf('saveRecording') < stop.indexOf('releaseArbiter()'));
-  assert.match(stop, /return \{ saved \};/);
+  assert.match(stop, /return \{ saved, item, scope \};/);
 });
 
 test('the locker Stop button handles a code phrase recording through the provider', () => {
