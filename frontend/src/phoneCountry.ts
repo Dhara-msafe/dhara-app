@@ -11,6 +11,9 @@ export type Country = { iso: string; name: string; dial: string };
 
 export const DEFAULT_COUNTRY_ISO = 'IN';
 
+/** How many of the first COUNTRIES show under "Suggested". */
+export const SUGGESTED_COUNT = 9;
+
 /** India first, then neighbours and places many Indians live or travel to,
  *  then the rest A to Z. Dial codes only (no area codes). */
 export const COUNTRIES: Country[] = [
