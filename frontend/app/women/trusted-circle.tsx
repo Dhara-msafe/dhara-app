@@ -203,14 +203,6 @@ export default function TrustedCircle() {
     catch { setStatus('Could not remove contact. Please try again.'); }
     finally { setBusy(false); }
   };
-  const toggleNotify = async (id: string) => {
-    if (busy) return;
-    const next = list.map(x => x.id === id ? { ...x, notify: x.notify === false } : x);
-    setBusy(true);
-    try { await saveCircle(next); setList(next); setStatus('Updated. This only changes what Silent alert suggests — nothing was sent.'); }
-    catch { setStatus('Could not update this contact. Please try again.'); }
-    finally { setBusy(false); }
-  };
 
   // 14 Dec 2026 (owner: "make it clean and clear"): one card per person with
   // its invitation state inside the card, and "Add a person" as a button at
@@ -509,18 +501,6 @@ export default function TrustedCircle() {
                 ><Ionicons name="trash-outline" size={19} color={c.error} /></Pressable>
               </View>
               {TRUSTED_CIRCLE_RECIPIENT && renderInvite(ct)}
-              <Pressable
-                testID={`circle-toggle-notify-${ct.id}`}
-                disabled={busy}
-                onPress={() => toggleNotify(ct.id)}
-                style={(s) => [styles.silentRow, focusRingStyle(s)]}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: ct.notify !== false }}
-                accessibilityLabel={`Include ${ct.name} in Silent alert`}
-              >
-                <Text style={styles.silentTxt}>Include in Silent alert (SMS you send)</Text>
-                <Ionicons name={ct.notify === false ? 'toggle-outline' : 'toggle'} size={30} color={ct.notify === false ? c.muted : c.navy} />
-              </Pressable>
             </View>
           );
         })}
@@ -531,10 +511,10 @@ export default function TrustedCircle() {
           style={(s) => [styles.secondaryBtn, focusRingStyle(s)]}
           onPress={() => router.dismissTo('/women/silent-alert')}
           accessibilityRole="button"
-          accessibilityLabel="Prepare silent alert"
+          accessibilityLabel="Send a silent alert"
         >
           <Ionicons name="chatbubble-ellipses-outline" size={17} color={c.navy} />
-          <Text style={styles.secondaryBtnTxt}>Prepare silent alert</Text>
+          <Text style={styles.secondaryBtnTxt}>Send a silent alert</Text>
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -588,8 +568,6 @@ const styles = StyleSheet.create({
   ghostBtnTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 14, color: c.muted },
   secondaryBtn: { flexDirection: 'row', gap: 8, marginTop: 8, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: c.navy, backgroundColor: 'transparent' },
   secondaryBtnTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.navy },
-  silentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, minHeight: 40, borderTopWidth: 1, borderTopColor: c.lines, backgroundColor: c.background },
-  silentTxt: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
   full: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, marginVertical: 8, textAlign: 'center' },
   permPanel: { paddingVertical: 4 },
   permPanelTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink, marginBottom: 6 },
