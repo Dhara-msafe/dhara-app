@@ -339,7 +339,8 @@ VIEWS.accounts = async ()=>{
   const bar = el("div",{class:"toolbar"}, q, show, el("button",{class:"btn",type:"button",onclick:go,text:"Search"}),
     accountsQuery.q?el("button",{class:"btn",type:"button",text:"Clear",onclick:()=>{accountsQuery={q:"",show:"all"};render();}}):null,
     el("span",{class:"sp"}),
-    info.test_tools?el("button",{class:"btn danger",type:"button",text:"Delete all guest accounts",onclick:deleteGuests}):null);
+    info.test_tools?el("button",{class:"btn danger",type:"button",text:"Delete all guest accounts",onclick:deleteGuests}):null,
+    info.test_tools?el("button",{class:"btn danger",type:"button",text:"Fresh start (delete everyone)",onclick:freshStart}):null);
   return card(`Accounts (${d.total})`, "newest first · masked · tap a row for details and testing tools",
     bar, table(["Created","Email","Name","Phone","How","State","Last active","Flags"], d.accounts.map(r=>accountRow(r).full), {empty:"No accounts match."}));
 };
@@ -377,6 +378,13 @@ async function runAction(r, action, confirm, close){
   } catch(err){ if (String(err.message)!=="401") toast("Failed: "+err.message); }
 }
 
+async function freshStart(){
+  const typed = prompt("Delete EVERY account (guests and real), every Firebase sign-in, and empty the usage, push, WhatsApp, email and consent logs?\n\nLaw content, settings, Admin actions and API-call logs are kept. This cannot be undone.\n\nType FRESH START to confirm.");
+  if (typed !== "FRESH START") { if (typed!==null) toast("Nothing deleted."); return; }
+  try { const d = await api("fresh-start",{method:"POST",body:{confirm:typed}}); const r=d.result;
+    toast(`Deleted ${r.accounts_deleted} accounts; Firebase: ${r.firebase}${r.firebase_deleted!=null?" ("+r.firebase_deleted+")":""}`); render(); }
+  catch(e){ toast(e.message||"Fresh start failed"); }
+}
 async function deleteGuests(){
   const typed = prompt("Delete EVERY guest account and its data? Real accounts are not touched.\n\nType DELETE GUESTS to confirm.");
   if (typed !== "DELETE GUESTS") { if (typed!==null) toast("Nothing deleted."); return; }

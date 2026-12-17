@@ -36,3 +36,18 @@ def test_email_log_never_keeps_the_subject():
 
 def test_delete_is_an_action():
     assert "delete" in ACTIONS
+
+
+def test_fresh_start_lists_never_include_app_content():
+    from api import admin_dashboard_router as r
+    keep = {"legal_sections", "legal_chunks", "legal_chunks_gemini", "acts", "review_queue",
+            "judicial_invalidations", "settings", "safety_meta", "_migration_status",
+            "admin_audit", "debug_logs", "users"}
+    assert not keep & set(r._FRESH_START_LOGS)
+    assert {c for c, _ in r._TEST_EXTRA_BY_USER} <= set(r._FRESH_START_LOGS)
+
+
+def test_firebase_delete_skips_when_no_uid():
+    import asyncio
+    from api import admin_dashboard_router as r
+    assert asyncio.run(r._delete_firebase_user(None)) == "none"
