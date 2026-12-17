@@ -53,13 +53,12 @@ def _is_guest(user: dict) -> bool:
 
 
 def _whatsapp_number(link: dict) -> Optional[str]:
-    """+91 number for a no-app person who agreed to WhatsApp, else None.
+    """+91 number for anyone in the circle who agreed to WhatsApp (app users
+    too, 17 Dec 2026), else None.
     Fails closed on every check."""
     from api.alerts_router import _type_permission_granted
     from services import whatsapp as wa
-    if link.get("invitee_user_id"):
-        return None                       # has the app: gets a push instead
-    if link.get("status") != "accepted" or not link.get("whatsapp_consent_at"):
+    if not wa.circle_member_agreed(link):
         return None
     if not _type_permission_granted(ALERT_TYPE, link):
         return None
@@ -102,8 +101,10 @@ async def send_silent_alert(body: SilentAlertIn, user: dict = Depends(current_us
     key_base = f"silent:{user['id']}:{now_iso[:16]}"
 
     pushed = whatsapped = 0
+    reached = 0        # people reached by at least one channel
     skipped = 0
     for link in links:
+        got = False
         try:
             if not _type_permission_granted(ALERT_TYPE, link):
                 skipped += 1
@@ -117,36 +118,38 @@ async def send_silent_alert(body: SilentAlertIn, user: dict = Depends(current_us
                 )
                 if doc:
                     pushed += 1
-                continue
+                    got = True
+            # 17 Dec 2026 (Callistus): WhatsApp as well, for everyone who
+            # accepted, app users included. No switches (his call).
             number = _whatsapp_number(link)
-            if not number:
-                skipped += 1
-                continue
-            sees_location = (link.get("permissions") or {}).get("temp_location") is True
-            loc_text = _maps_link(body.lat, body.lng) if (has_loc and sees_location) else "Not shared"
-            hi = wa.greeting_name(link)
-            details = (f"Location: {loc_text}. " if loc_text != "Not shared" else "") + \
-                "If you cannot reach them and are worried, call 112."
-            res = await wa.send_first(
-                to_phone=number,
-                choices=[
-                    ("dhara_silent_alert", [hi, owner_name, when, loc_text], None),
-                    ("dhara_help_requested_v2", [hi, owner_name, when, details], None),
-                ],
-                link_id=link.get("id"), alert_type=ALERT_TYPE,
-            )
-            if res.get("status") in ("sent", "simulated"):
-                whatsapped += 1
-            else:
-                skipped += 1
+            if number:
+                sees_location = (link.get("permissions") or {}).get("temp_location") is True
+                loc_text = _maps_link(body.lat, body.lng) if (has_loc and sees_location) else "Not shared"
+                hi = wa.greeting_name(link)
+                details = (f"Location: {loc_text}. " if loc_text != "Not shared" else "") + \
+                    "If you cannot reach them and are worried, call 112."
+                res = await wa.send_first(
+                    to_phone=number,
+                    choices=[
+                        ("dhara_silent_alert", [hi, owner_name, when, loc_text], None),
+                        ("dhara_help_requested_v2", [hi, owner_name, when, details], None),
+                    ],
+                    link_id=link.get("id"), alert_type=ALERT_TYPE,
+                )
+                if res.get("status") in ("sent", "simulated"):
+                    whatsapped += 1
+                    got = True
         except Exception as e:  # one person failing never stops the rest
             logger.warning("[silent_alert] send failed for one link: %s", type(e).__name__)
+        if got:
+            reached += 1
+        else:
             skipped += 1
 
     logger.info("[silent_alert] sent: push=%d whatsapp=%d skipped=%d", pushed, whatsapped, skipped)
     return {
         "ok": True,
-        "sent": pushed + whatsapped,
+        "sent": reached,
         "push": pushed,
         "whatsapp": whatsapped,
         "not_reached": skipped,
