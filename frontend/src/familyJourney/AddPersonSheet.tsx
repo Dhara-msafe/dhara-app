@@ -24,6 +24,8 @@ import { focusRingStyle } from '../a11yFocus';
 import { GLASS_LITE } from '../ui/glassGate';
 import { glassSurface } from '../ui/glass';
 import { getCircle, saveCircle, type Contact } from '../women/api';
+import { PhoneNumberInput } from '../ui/PhoneNumberInput';
+import { fullPhoneProblem, toE164 } from '../phoneCountry';
 import { mergeCircle, samePhone } from '../women/circleSync';
 import { pickContact, CONTACT_PICKER_AVAILABLE } from '../women/pickContact';
 import { inviteContact, listInvitations, type Permissions } from '../trustedCircle/api';
@@ -93,11 +95,13 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
   };
 
   const add = async () => {
-    const number = phone.replace(/[\s()-]/g, '');
-    if (!name.trim() || !/^\+?\d{10,15}$/.test(number)) {
-      setStatus('Enter a name and a valid phone number (10–15 digits).');
+    // 17 Dec 2026: +91 filled in; saved as E.164 (+919876543210).
+    const phoneMsg = fullPhoneProblem(phone);
+    if (!name.trim() || phoneMsg) {
+      setStatus(!name.trim() ? 'Enter a name for this person.' : phoneMsg!);
       return;
     }
+    const number = toE164(phone);
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setStatus('Enter a valid email address. We send them a message there to tap OK.');
       return;
@@ -180,8 +184,7 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
               )}
               <TextInput testID="fj-add-name" value={name} onChangeText={setName} placeholder="Name" placeholderTextColor={c.muted}
                 style={styles.input} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => phoneRef.current?.focus()} accessibilityLabel="Name" />
-              <TextInput ref={phoneRef} testID="fj-add-phone" value={phone} onChangeText={setPhone} placeholder="WhatsApp number" placeholderTextColor={c.muted}
-                keyboardType="phone-pad" style={styles.input} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => emailRef.current?.focus()} accessibilityLabel="Phone number" />
+              <PhoneNumberInput inputRef={phoneRef} testID="fj-add-phone" returnKeyType="next" onSubmitEditing={() => emailRef.current?.focus()} value={phone} onChangeText={setPhone} placeholder="WhatsApp number" placeholderTextColor={c.muted} boxStyle={styles.input} />
               <TextInput ref={emailRef} testID="fj-add-email" value={email} onChangeText={setEmail} placeholder="Email address" placeholderTextColor={c.muted}
                 keyboardType="email-address" autoCapitalize="none" style={styles.input} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => relRef.current?.focus()} accessibilityLabel="Email address, required" />
               <TextInput ref={relRef} testID="fj-add-relationship" value={relationship} onChangeText={setRelationship} placeholder="Relationship, e.g. Mother (optional)" placeholderTextColor={c.muted}

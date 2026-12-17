@@ -90,8 +90,11 @@ export function LockerPin({ mode, onUnlock, onClose }: {
   const [busy, setBusy] = useState(false);
   const [hints, setHints] = useState<{ email_hint?: string; whatsapp_hint?: string }>({});
   const [againIn, setAgainIn] = useState(0);
+  // 18 Dec 2026 (Callistus): Change PIN goes by a 6-digit code too.
+  const [why, setWhy] = useState<'change' | 'forgot'>('forgot');
   const [afterChoose, setAfterChoose] = useState<'gate' | 'manage'>(mode);
   const busyRef = useRef(false);
+  const shieldFromManage = useRef(false);
 
   // Is the Women's Shield PIN set up on the server? (Only then is it offered.)
   useEffect(() => {
@@ -178,7 +181,7 @@ export function LockerPin({ mode, onUnlock, onClose }: {
         try {
           await api(token, '/locker-pin/reset/verify', 'POST', { code: value });
           setAfterChoose('gate');
-          go('choose', 'Code accepted. Choose a new locker PIN. Nothing in your locker is deleted.');
+          go('choose', why === 'change' ? 'Code accepted. Choose your new locker PIN, or use your Women\'s Shield PIN. Nothing in your locker is deleted.' : 'Code accepted. Choose a new locker PIN. Nothing in your locker is deleted.');
         } catch (e: any) { setDigits(''); setMsg(e?.message || "That code isn't right."); }
         return;
       }
@@ -229,6 +232,7 @@ export function LockerPin({ mode, onUnlock, onClose }: {
 
   const back = () => {
     if (mode === 'manage' && (step === 'manage' || step === 'done')) { onClose?.(); return; }
+    if (step === 'shield' && shieldFromManage.current) { shieldFromManage.current = false; go('manage'); return; }
     if (step === 'set1' || step === 'set2' || step === 'shield') { go('choose'); return; }
     if (step === 'send' || step === 'code') { go(mode === 'manage' ? 'manage' : 'enter'); return; }
     if (step === 'cur' || step === 'choose') {
@@ -249,7 +253,7 @@ export function LockerPin({ mode, onUnlock, onClose }: {
     enter: { title: 'Enter your locker PIN', sub: 'Your evidence stays locked until then.', icon: 'lock' },
     manage: { title: 'Your locker PIN', sub: 'Asked every time you open the locker.' },
     cur: { title: 'Enter your current PIN', sub: 'Then choose the new one.', icon: 'lock' },
-    send: { title: 'Reset your locker PIN', sub: "We'll send a 6-digit code to the email and WhatsApp on your account." },
+    send: { title: why === 'change' ? 'Change your locker PIN' : 'Reset your locker PIN', sub: "We'll send a 6-digit code to the email and WhatsApp on your account." },
     code: { title: 'Enter the code', sub: "Sent to your email and WhatsApp. It works for 10 minutes. Check spam if you can't see it." },
   };
   const t = T[step];
@@ -290,8 +294,15 @@ export function LockerPin({ mode, onUnlock, onClose }: {
 
             {step === 'manage' && (
               <View style={{ gap: 10, marginTop: 4 }}>
-                <Option testID="evidence-pin-change" title="Change locker PIN" sub={pinMode === 'shield' ? "Now: same as your Women's Shield PIN" : "You'll need your current PIN"} onPress={() => go('cur')} />
-                <Option testID="evidence-pin-reset" title="Forgot PIN? Reset with a code" sub="Code sent to your email and WhatsApp" onPress={() => go('send')} />
+                <Option testID="evidence-pin-change" title="Change locker PIN" sub="We'll send a 6-digit code to your email and WhatsApp" onPress={() => { setWhy('change'); go('send'); }} />
+                <Option testID="evidence-pin-reset" title="Forgot PIN? Reset with a code" sub="Code sent to your email and WhatsApp" onPress={() => { setWhy('forgot'); go('send'); }} />
+                {pinMode === 'shield' ? (
+                  <Text style={styles.small} testID="evidence-pin-using-shield">Now using your Women's Shield PIN. To go back to a separate locker PIN, tap Change locker PIN.</Text>
+                ) : (
+                  <Option testID="evidence-pin-use-shield" title="Use my Women's Shield PIN"
+                    sub={shieldReady ? 'One PIN for both. Type your Shield PIN to switch.' : "Set up your Women's Shield PIN first (open Women's Shield)."}
+                    onPress={() => { if (shieldReady) { shieldFromManage.current = true; go('shield'); } }} />
+                )}
                 <Text style={styles.small}>Your saved recordings and photos are kept when you change or reset the PIN.</Text>
               </View>
             )}
@@ -337,7 +348,7 @@ export function LockerPin({ mode, onUnlock, onClose }: {
               </Pressable>
             )}
             {(step === 'enter' || step === 'cur') && (
-              <Pressable onPress={() => go('send')} style={(s) => [styles.link, focusRingStyle(s)]} testID="evidence-pin-forgot" accessibilityRole="button">
+              <Pressable onPress={() => { setWhy('forgot'); go('send'); }} style={(s) => [styles.link, focusRingStyle(s)]} testID="evidence-pin-forgot" accessibilityRole="button">
                 <Text style={styles.linkTxt}>Forgot PIN?</Text>
               </Pressable>
             )}

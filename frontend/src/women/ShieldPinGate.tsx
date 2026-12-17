@@ -103,6 +103,8 @@ function PinFlow({ uid, token, mode, onDone, onCloseManage }: {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [againIn, setAgainIn] = useState(0);
+  // 18 Dec 2026 (Callistus): Change PIN also goes by a 6-digit code (no current PIN).
+  const [why, setWhy] = useState<'change' | 'forgot'>('forgot');
   const offline = useRef(false);
 
   // First look: has she set a PIN?
@@ -239,7 +241,7 @@ function PinFlow({ uid, token, mode, onDone, onCloseManage }: {
     cur: { title: 'Enter your current PIN', sub: "Then you'll choose a new one.", icon: 'lock' },
     new1: { title: 'Choose a new PIN', sub: 'Type it, then type it again.', icon: 'lock' },
     new2: { title: 'Type the new PIN again', sub: "To make sure it's right.", icon: 'lock' },
-    send: { title: 'Reset your PIN', sub: "We'll send a 6-digit code to:" },
+    send: { title: why === 'change' ? 'Change your PIN' : 'Reset your PIN', sub: "We'll send a 6-digit code to:" },
     code: { title: 'Enter the code', sub: "Sent to your email and WhatsApp. It works for 10 minutes. Check spam if you can't see it." },
     rnew1: { title: 'Code accepted', sub: 'Now choose a new 4-digit PIN. Nothing is deleted.', icon: 'ok' },
     rnew2: { title: 'Type the new PIN again', sub: "To make sure it's right.", icon: 'lock' },
@@ -264,8 +266,8 @@ function PinFlow({ uid, token, mode, onDone, onCloseManage }: {
 
             {step === 'manage' && (
               <View style={{ gap: 10, marginTop: 6 }}>
-                <Option testID="shield-pin-change" title="Change PIN" sub="You'll need your current PIN" onPress={() => go('cur')} />
-                <Option testID="shield-pin-reset" title="Forgot PIN? Reset with a code" sub="Code sent to your email and WhatsApp" onPress={() => go('send')} />
+                <Option testID="shield-pin-change" title="Change PIN" sub="We'll send a 6-digit code to your email and WhatsApp" onPress={() => { setWhy('change'); go('send'); }} />
+                <Option testID="shield-pin-reset" title="Forgot PIN? Reset with a code" sub="Code sent to your email and WhatsApp" onPress={() => { setWhy('forgot'); go('send'); }} />
               </View>
             )}
 
@@ -297,7 +299,7 @@ function PinFlow({ uid, token, mode, onDone, onCloseManage }: {
             {!!msg && <Text style={[styles.msg, isError && styles.msgErr]} testID="shield-pin-msg">{msg}</Text>}
 
             {(step === 'enter' || step === 'cur') && (
-              <Pressable onPress={() => go('send')} style={(s) => [styles.link, focusRingStyle(s)]} testID="shield-pin-forgot" accessibilityRole="button">
+              <Pressable onPress={() => { setWhy('forgot'); go('send'); }} style={(s) => [styles.link, focusRingStyle(s)]} testID="shield-pin-forgot" accessibilityRole="button">
                 <Text style={styles.linkTxt}>Forgot PIN?</Text>
               </Pressable>
             )}
