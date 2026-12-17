@@ -285,3 +285,18 @@ on one journey = 9 messages ≈ ₹1.22 with GST.
 - Guardians who accepted before this change must be invited again to get
   WhatsApp.
 - Messages are English only.
+
+## 7. Women's Shield PIN reset code (Authentication template)
+
+Create in WhatsApp Manager > Message templates > Create template:
+
+- Category: **Authentication** (not Utility)
+- Name: `dhara_pin_code`
+- Language: English (`en`)
+- Code delivery: **Copy code** (button text "Copy code")
+- Tick "Add security recommendation" (adds: "For your security, do not share this code.")
+- Tick "Add expiry time for the code": **10 minutes**
+
+Meta writes the body itself: "*{{1}}* is your verification code. For your security, do not share this code." with footer "This code expires in 10 minutes."
+
+The server sends it from `backend/api/shield_pin_router.py` (`/api/shield-pin/reset/request`) with the code as body variable 1 and as the copy-code button parameter. Until the template is approved, the code still goes by email.
