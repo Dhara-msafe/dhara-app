@@ -38,16 +38,25 @@ test('storage notice uses the corrected opening wording', () => {
   assert.doesNotMatch(screen, /Saved to this phone\./);
 });
 
-test('no Pause / "make the screen dark, keep recording" control exists', () => {
+test('no "make the screen dark, keep recording" control exists', () => {
   assert.doesNotMatch(screen, /make the screen dark/i);
-  assert.doesNotMatch(screen, /\bPause\b/);
 });
 
-test('the local PIN gate (PinGate) is untouched and still has no app-wide counterpart: hasPin/setPin/verifyPin local API only', () => {
-  assert.match(screen, /function PinGate\(\{ onUnlock \}: \{ onUnlock: \(\) => void \}\)/);
-  assert.match(screen, /hasPin\(\)/);
-  assert.match(screen, /await setPin\(entered\); onUnlock\(\); return;/);
-  assert.match(screen, /const result = await verifyPin\(entered\);/);
+// 17 Dec 2026: the owner asked for a real Pause (recorder style A). It must
+// pause the actual recorder, not just hide the screen, and is not offered in
+// segmented mode.
+test('Pause / Resume drive the real recorder', () => {
+  assert.match(screen, /recorder\.pause\(\)/);
+  assert.match(screen, /testID="evidence-pause"/);
+  assert.match(screen, /recOn && !segmentedEnabled\.current && \(/);
+});
+
+test('the locker PIN stays local: hasPin/setPin/verifyPin from evidenceLock only', () => {
+  const gate = readFileSync(join(root, 'src', 'women', 'LockerPinGate.tsx'), 'utf8');
+  assert.match(screen, /<LockerPin mode="gate" onUnlock=\{\(\) => setUnlocked\(true\)\} \/>/);
+  assert.match(gate, /await hasPin\(\)/);
+  assert.match(gate, /await setPin\(pin, m\)/);
+  assert.match(gate, /let res = await verifyPin\(value\);/);
 });
 
 test('PIN gate shares the main screen\'s styles, which already use v2.2 tokens', () => {

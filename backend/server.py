@@ -312,6 +312,8 @@ from api.journey_router  import (  # S3 Phase 2 — guardian status
 )
 from api.profile_router  import router as profile_router         # P1 — profile photo
 from api.trusted_circle_router import router as trusted_circle_router  # P3 — recipient invitations
+from api.locker_pin_router import router as locker_pin_router
+from api.silent_alert_router import router as silent_alert_router  # 17 Dec 2026: Silent alert by push + WhatsApp  # Evidence locker: forgot-PIN code
 from api.family_router import router as family_router  # 16 Dec 2026 — Family Journey one-tap OK
 from api.age_verification_router import router as age_verification_router  # age-verification stub
 from api.debug_log_router import router as debug_log_router      # Debug log dashboard
@@ -336,6 +338,8 @@ api.include_router(scan_router)
 api.include_router(issues_router)   # In-app issue reporter (testers + users)
 api.include_router(profile_router)
 api.include_router(trusted_circle_router)
+api.include_router(locker_pin_router)
+api.include_router(silent_alert_router)
 api.include_router(family_router)
 api.include_router(age_verification_router)
 api.include_router(debug_log_router)

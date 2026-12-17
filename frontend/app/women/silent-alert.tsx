@@ -9,10 +9,10 @@ import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { getCircle, type Contact, getSilentAlertEvidencePref, setSilentAlertEvidencePref } from '@/src/women/api';
-import { composeAlert } from '@/src/women/helpActions';
+import { listAcceptedRecipients, sendSilentAlert, type InviteLink } from '@/src/trustedCircle/api';
+import { crossAlert } from '@/src/utils/crossAlert';
 import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import { triggerFromSilentAlert, describeEvidenceFailure } from '@/src/women/safetyTriggerCoordinator';
-import { OUTBOUND_LIVE, SIMULATED_TEXT } from '@/src/outbound';
 import { useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
 // NF-UI-REV-09 (Group H, DHARA UI Revision v2.2.1): presentation-only
@@ -29,11 +29,15 @@ const message = 'I need help. Please contact me and help me reach safety. If I a
 export default function SilentAlert() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const { startTriggerRecording, recorderState, recordingOwner } = useEvidenceRecorder();
 
   const [contacts, setContacts]       = useState<Contact[]>([]);
   const [location, setLocation]       = useState('');
+  const [coords, setCoords]           = useState<{ lat: number; lng: number; accuracy?: number | null } | null>(null);
+  const [people, setPeople]           = useState<InviteLink[]>([]);
+  const [sending, setSending]         = useState(false);
+  const [sentNote, setSentNote]       = useState('');
   const [status, setStatus]           = useState('');
   const [busy, setBusy]               = useState(false);
   // Toggle only matters when flag is true; default OFF per spec.
@@ -44,12 +48,13 @@ export default function SilentAlert() {
     let active = true;
     getCircle()
       .then(list => { if (active) setContacts(list); })
-      .catch(() => { if (active) setStatus('Could not load your circle. Open Manage circle to try again.'); });
+      .catch(() => {});
+    if (token) listAcceptedRecipients(token).then(list => { if (active) setPeople(list); }).catch(() => {});
     if (SILENT_EVIDENCE_ENABLED) {
       getSilentAlertEvidencePref().then(v => { if (active) setEvidenceEnabled(v); });
     }
     return () => { active = false; request.current++; setBusy(false); };
-  }, []));
+  }, [token]));
 
   const toggleEvidence = async (val: boolean) => {
     setEvidenceEnabled(val);
@@ -82,45 +87,62 @@ export default function SilentAlert() {
       if (!fix) throw new Error('Could not find your location in time. Try again outdoors, or send the alert without it.');
       const { point, stale } = fix;
       setLocation(`My ${stale ? 'last known ' : ''}location at ${new Date(point.timestamp).toLocaleString()}: https://maps.google.com/?q=${point.coords.latitude},${point.coords.longitude}`);
+      setCoords({ lat: point.coords.latitude, lng: point.coords.longitude, accuracy: point.coords.accuracy ?? null });
     } catch (e: any) { if (request.current === id) setStatus(e.message || 'Location unavailable. Continue without location.'); }
     finally { if (request.current === id) setBusy(false); }
   };
 
-  /** Route through SafetyTriggerCoordinator then open SMS composer. */
-  const handlePrepareAlert = async (phone: string) => {
+  /** 17 Dec 2026: one tap sends to the trusted circle (push / WhatsApp). */
+  const doSend = async () => {
+    if (!token || sending) return;
+    setSending(true); setStatus(''); setSentNote('');
     let evidenceNotice = '';
-    if (SILENT_EVIDENCE_ENABLED && evidenceEnabled) {
-      const scope = user?.id || 'device';
-      // Coordinator handles flag gate + audit logging
-      const result = await triggerFromSilentAlert({
-        scope,
-        startEvidenceRecording: startTriggerRecording,
-      });
-      if (!result.flagOff && !result.evidenceStarted) {
-        // Captured, not shown yet — composeAlert()'s own status below would
-        // otherwise silently overwrite this the moment it resolves.
-        evidenceNotice = describeEvidenceFailure(result.evidenceFailureReason) + ' ';
+    try {
+      if (SILENT_EVIDENCE_ENABLED && evidenceEnabled) {
+        const scope = user?.id || 'device';
+        const result = await triggerFromSilentAlert({ scope, startEvidenceRecording: startTriggerRecording });
+        if (!result.flagOff && !result.evidenceStarted) evidenceNotice = describeEvidenceFailure(result.evidenceFailureReason) + ' ';
       }
-    }
-    const composeStatus = await composeAlert(phone, body);
-    setStatus(evidenceNotice ? `${evidenceNotice}${composeStatus}` : composeStatus);
+      const r = await sendSilentAlert(token, coords);
+      const parts: string[] = [];
+      if (r.push) parts.push(`${r.push} in the DHARA app`);
+      if (r.whatsapp) parts.push(`${r.whatsapp} on WhatsApp`);
+      setSentNote(r.sent > 0
+        ? `Alert sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'} (${parts.join(', ')}).`
+        : 'Nobody could be reached. Call 112 if you are in danger.');
+      const miss = r.not_reached > 0 ? ` ${r.not_reached} could not be reached (no app, or they haven't agreed to WhatsApp).` : '';
+      setStatus(`${evidenceNotice}${miss}`.trim());
+    } catch (e: any) {
+      setStatus(`${evidenceNotice}${e?.message || 'The alert could not be sent. Try again, or call 112.'}`);
+    } finally { setSending(false); }
+  };
+  const confirmSend = () => {
+    const n = people.length;
+    crossAlert(
+      'Send silent alert?',
+      `Your trusted circle (${n} ${n === 1 ? 'person' : 'people'}) will get it now${coords ? ', with your location for people allowed to see it' : ''}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Send now', style: 'destructive', onPress: () => { void doSend(); } },
+      ],
+    );
   };
 
   const body = `${message}${location ? `\n${location}` : ''}`;
-  // Only contacts marked for notifications AND holding a usable number can be
-  // messaged — a row with no number would open an empty composer.
-  const notifyContacts = contacts.filter(ct => ct.notify !== false && !!ct.phone?.trim());
-  const notifyWithoutPhone = contacts.filter(ct => ct.notify !== false && !ct.phone?.trim()).length;
   const isRecordingActive = recorderState.isRecording && recordingOwner === 'trigger';
 
   return (
     <View style={styles.root} testID="silent-alert-screen">
-      <ScreenHeader title="Silent alert" subtitle="Prepare a message · you choose when to send" />
+      <ScreenHeader title="Silent alert" subtitle="One tap tells your trusted circle you need help" />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <Text testID="silent-alert-disclosure" style={styles.note}>{OUTBOUND_LIVE ? 'This opens your SMS app with the message ready — you read it and press Send yourself, one person at a time. DHARA never sends anything by itself, and delivery is not confirmed. SMS service may be required, and either phone may make a sound; DHARA cannot guarantee silence.' : `QA mode — ${SIMULATED_TEXT}. Your SMS app will not open and no alert will leave this device.`}</Text>
-        <Text testID="silent-alert-message" selectable style={styles.message}>{body}</Text>
-        <Pressable testID="alert-add-location" style={(s) => [styles.button, focusRingStyle(s)]} disabled={busy} onPress={addLocation} accessibilityRole="button" accessibilityLabel={location ? 'Update location, optional' : 'Add my location, optional'} accessibilityState={{ disabled: busy, busy }}>{busy ? <ActivityIndicator color={c.onBrandPrimary} /> : <Text style={styles.buttonText}>{location ? 'Update location (optional)' : 'Add my location (optional)'}</Text>}</Pressable>
-        {(!!location || busy) && <Pressable testID="alert-remove-location" style={(s) => [styles.secondary, focusRingStyle(s)]} onPress={() => { request.current++; setBusy(false); setLocation(''); }} accessibilityRole="button" accessibilityLabel={busy ? 'Continue without location' : 'Remove location'}><Text style={styles.label}>{busy ? 'Continue without location' : 'Remove location'}</Text></Pressable>}
+        <View style={styles.infoBox}>
+          <Ionicons name="logo-whatsapp" size={20} color="#1E6B3A" />
+          <Text testID="silent-alert-disclosure" style={styles.infoTxt}>Sends an alert to everyone in your trusted circle who accepted: in the DHARA app, or on WhatsApp for people without the app. Nothing is sent until you tap Send. Their phone may make a sound.</Text>
+        </View>
+        <Text style={styles.small}>What they get</Text>
+        <Text testID="silent-alert-message" selectable style={styles.message}>{`${user?.name || 'You'} has sent you a silent alert from DHARA and may need help.${coords ? '\nLocation: shared with people allowed to see it.' : ''}\nPlease try to reach them now. If you cannot reach them and are worried, call 112.`}</Text>
+        <Pressable testID="alert-add-location" style={(s) => [styles.secondary, styles.rowBtn, focusRingStyle(s)]} disabled={busy} onPress={addLocation} accessibilityRole="button" accessibilityLabel={location ? 'Update location, optional' : 'Add my location, optional'} accessibilityState={{ disabled: busy, busy }}>{busy ? <ActivityIndicator color={c.navy} /> : <><Ionicons name={coords ? 'location' : 'location-outline'} size={18} color={c.navy} /><Text style={styles.label}>{coords ? 'Location added · Update' : 'Add my location (optional)'}</Text></>}</Pressable>
+        {(!!location || busy) && <Pressable testID="alert-remove-location" style={(s) => [styles.linkBtn, focusRingStyle(s)]} onPress={() => { request.current++; setBusy(false); setLocation(''); setCoords(null); }} accessibilityRole="button" accessibilityLabel={busy ? 'Continue without location' : 'Remove location'}><Text style={styles.linkTxt}>{busy ? 'Continue without location' : 'Remove location'}</Text></Pressable>}
 
         {/* Evidence toggle — only shown when EXPO_PUBLIC_SILENT_ALERT_EVIDENCE_V1=true */}
         {SILENT_EVIDENCE_ENABLED && (
@@ -148,48 +170,40 @@ export default function SilentAlert() {
             {evidenceEnabled && !isRecordingActive && (
               <View style={styles.evidenceTip}>
                 <Ionicons name="shield-checkmark-outline" size={14} color={c.navy} />
-                <Text style={styles.evidenceTipText}>Recording starts when you tap Prepare SMS below</Text>
+                <Text style={styles.evidenceTipText}>Recording starts when you tap Send silent alert</Text>
               </View>
             )}
           </View>
         )}
 
-        {contacts.length === 0 && (
+        {people.length === 0 ? (
           <View style={styles.emptyCard} testID="alert-no-contacts">
-            <Text style={styles.note}>No trusted contacts saved yet. Add someone in your trusted circle, or copy this message and send it yourself.</Text>
+            <Text style={styles.note}>Nobody has accepted your trusted circle invitation yet, so an alert can't reach anyone. Add people in your trusted circle, or copy the message and send it yourself. In danger now? Call 112.</Text>
             <Pressable testID="alert-empty-manage-circle" style={(s) => [styles.button, focusRingStyle(s)]} onPress={() => router.push('/women/trusted-circle')} accessibilityRole="button" accessibilityLabel="Manage circle">
               <Text style={styles.buttonText}>Manage circle</Text>
             </Pressable>
           </View>
-        )}
-        {contacts.length > 0 && notifyContacts.length === 0 && (
-          <View style={styles.emptyCard} testID="alert-no-notify-contacts">
-            <Text style={styles.note}>
-              {notifyWithoutPhone > 0
-                ? 'Your contacts for Silent alert have no phone number saved. Add a number in your trusted circle so a message can be prepared.'
-                : 'All your contacts are set to "Call only". Open your trusted circle and tap the bell to enable one for Silent alert.'}
-            </Text>
-            <Pressable testID="alert-empty-manage-circle" style={(s) => [styles.button, focusRingStyle(s)]} onPress={() => router.push('/women/trusted-circle')} accessibilityRole="button" accessibilityLabel="Manage circle">
-              <Text style={styles.buttonText}>Manage circle</Text>
-            </Pressable>
-          </View>
-        )}
-        {notifyContacts.map(contact => (
-          <Pressable key={contact.id} testID={`alert-contact-${contact.id}`} style={(s) => [styles.secondary, focusRingStyle(s)]} onPress={() => handlePrepareAlert(contact.phone)} accessibilityRole="button" accessibilityLabel={`Prepare SMS to ${contact.name}, ${contact.phone}`}>
-            <View style={styles.contactRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Prepare SMS to {contact.name}</Text>
-                <Text style={styles.note}>{contact.phone}</Text>
+        ) : (
+          <View style={styles.peopleCard} testID="alert-people">
+            <Text style={styles.small}>Goes to</Text>
+            {people.map(p => (
+              <View key={p.id} style={styles.personRow} testID={`alert-person-${p.id}`}>
+                <Ionicons name={p.invitee_user_id ? 'phone-portrait-outline' : 'logo-whatsapp'} size={16} color={c.navy} />
+                <Text style={styles.personName}>{p.contact_name}</Text>
+                <Text style={styles.personVia}>{p.invitee_user_id ? 'DHARA app' : 'WhatsApp'}</Text>
               </View>
-              {SILENT_EVIDENCE_ENABLED && evidenceEnabled && (
-                <View style={styles.evidenceChip}>
-                  <Ionicons name="mic-outline" size={12} color={c.navy} />
-                  <Text style={styles.evidenceChipText}>+ Record</Text>
-                </View>
-              )}
-            </View>
-          </Pressable>
-        ))}
+            ))}
+          </View>
+        )}
+        <Pressable testID="alert-send" disabled={sending || people.length === 0 || !token} style={(s) => [styles.sendBtn, (sending || people.length === 0) && { opacity: 0.5 }, focusRingStyle(s)]} onPress={confirmSend} accessibilityRole="button" accessibilityLabel="Send silent alert" accessibilityState={{ disabled: sending || people.length === 0, busy: sending }}>
+          {sending ? <ActivityIndicator color="#fff" /> : <><Ionicons name="paper-plane" size={20} color="#fff" /><Text style={styles.sendTxt}>Send silent alert</Text></>}
+        </Pressable>
+        {!!sentNote && (
+          <View testID="alert-sent-note" style={styles.sentNote} accessibilityLiveRegion="polite">
+            <Ionicons name="checkmark-circle" size={18} color="#fff" />
+            <Text style={styles.sentTxt}>{sentNote}</Text>
+          </View>
+        )}
         <Pressable testID="alert-copy-message" style={(s) => [styles.secondary, focusRingStyle(s)]} onPress={async () => { try { await Clipboard.setStringAsync(body); setStatus('Message copied. No alert has been sent.'); } catch { setStatus('Copy unavailable. Select the message text to copy it.'); } }} accessibilityRole="button" accessibilityLabel="Copy message"><Text style={styles.label}>Copy message</Text></Pressable>
         <Pressable testID="alert-manage-circle" style={(s) => [styles.secondary, focusRingStyle(s)]} onPress={() => router.push('/women/trusted-circle')} accessibilityRole="button" accessibilityLabel="Manage trusted circle"><Text style={styles.label}>Manage trusted circle</Text></Pressable>
         {!!status && <Text testID="silent-alert-status" accessibilityLiveRegion="polite" style={styles.note}>{status}</Text>}
@@ -200,7 +214,21 @@ export default function SilentAlert() {
 
 const styles = StyleSheet.create({
   root:    { flex: 1, backgroundColor: c.background },
-  content: { padding: 16, gap: 18 },
+  content: { padding: 16, gap: 14 },
+  infoBox: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 14, backgroundColor: '#EEF7F0', borderWidth: 1, borderColor: '#CFE6D6' },
+  infoTxt: { flex: 1, fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 19, color: c.ink },
+  small: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: -6 },
+  rowBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  linkBtn: { alignSelf: 'center', paddingVertical: 4, paddingHorizontal: 12 },
+  linkTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.muted, textDecorationLine: 'underline' },
+  peopleCard: { gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  personName: { flex: 1, fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
+  personVia: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
+  sendBtn: { flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', minHeight: 56, borderRadius: 16, backgroundColor: '#C62828' },
+  sendTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: '#fff' },
+  sentNote: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#1E6B3A', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
+  sentTxt: { flex: 1, fontFamily: theme.fonts.bodyBold, fontSize: 13.5, color: '#fff' },
   note:    { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 20, color: c.muted },
   message: { padding: 18, backgroundColor: c.surface, borderRadius: 14, fontFamily: theme.fonts.body, fontSize: 14, lineHeight: 21, color: c.ink },
   button:  { padding: 16, minHeight: 52, borderRadius: 14, backgroundColor: c.navy, alignItems: 'center' },

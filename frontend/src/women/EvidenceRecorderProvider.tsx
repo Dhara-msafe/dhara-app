@@ -40,6 +40,8 @@ import { claimMic, type MicLease } from '@/src/voice/micArbiterGuard';
 
 type RecordingOwner = 'locker' | 'trigger' | null;
 
+const RECORDER_OPTIONS = { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true };
+
 /** Why startTriggerRecording() did not start a recording. Lets callers show
  * the correct message instead of always assuming a permission problem. */
 export type StartRecordingFailureReason = 'already_recording' | 'permission_denied' | 'error';
@@ -53,7 +55,7 @@ export interface StartRecordingOutcome {
 export interface EvidenceRecorderContextValue {
   /** The shared AudioRecorder instance (pass to recorder.* calls). */
   recorder: ReturnType<typeof useAudioRecorder>;
-  /** Live recorder state polled at 250 ms (isRecording, durationMillis, …). */
+  /** Live recorder state polled at 120 ms (isRecording, durationMillis, …). */
   recorderState: ReturnType<typeof useAudioRecorderState>;
   /** Who started the current recording session. */
   recordingOwner: RecordingOwner;
@@ -88,8 +90,10 @@ export interface EvidenceRecorderContextValue {
 const EvidenceRecorderContext = createContext<EvidenceRecorderContextValue | null>(null);
 
 export function EvidenceRecorderProvider({ children }: { children: React.ReactNode }) {
-  const recorder      = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const recorderState = useAudioRecorderState(recorder, 250);
+  // 17 Dec 2026: metering on so the locker can show live sound bars;
+  // state polled every 120 ms so the bars move smoothly.
+  const recorder      = useAudioRecorder(RECORDER_OPTIONS);
+  const recorderState = useAudioRecorderState(recorder, 120);
 
   const ownerRef = useRef<RecordingOwner>(null);
   const [recordingOwner, setRecordingOwner] = useState<RecordingOwner>(null);
