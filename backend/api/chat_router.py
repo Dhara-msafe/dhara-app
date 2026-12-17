@@ -58,6 +58,7 @@ from corpus_db import (
     check_bns_family_identifier as db_check_bns_family_identifier,  # P1 fix
     STATE_CODE_TO_JURISDICTION,
 )
+import rag_retrieval as rag  # vector retrieval (RAG) — off unless RAG_ENABLED says otherwise
 from langpolicy import needs_language_repair, repair_prompt, needs_retrieval_translation
 from personal_law import (
     classify_personal_law_topic,
@@ -960,12 +961,28 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     #   G2 — judicial_flag : user_warning from judicial_invalidations (status != UPHELD)
     #   G3 — badge         : verify_tier==1 + verified_by → "Advocate Reviewed"
     db_hits: list[dict] = []
+    # (b2-rag) Vector retrieval runs IN PARALLEL with the text search, so it
+    # adds no waiting time. It only returns hits when RAG is switched on for
+    # this account (RAG_ENABLED=on, or =qa + the account in RAG_QA_USERS);
+    # otherwise _rag_meta["status"] != "ok" and everything below behaves
+    # exactly as before.
+    _rag_hits: list[dict] = []
+    _rag_meta: dict = {"status": "disabled"}
     if not early_refusal:
-        try:
-            db_hits = await db_retrieve(corpus_db, retrieval_text, state_code=user_state or None, limit=3)
-        except Exception as e:
+        _db_res, _rag_res = await asyncio.gather(
+            db_retrieve(corpus_db, retrieval_text, state_code=user_state or None, limit=3),
+            rag.retrieve_vector(corpus_db, retrieval_text, state_code=user_state or None, user_id=user["id"]),
+            return_exceptions=True,
+        )
+        if isinstance(_db_res, Exception):
             db_hits = []   # MongoDB unavailable — Python corpus handles it
-            logger.warning("[chat] db_retrieve failed (falling back to Python corpus only): %s", e)
+            logger.warning("[chat] db_retrieve failed (falling back to Python corpus only): %s", _db_res)
+        else:
+            db_hits = _db_res
+        if isinstance(_rag_res, Exception):
+            logger.warning("[chat] rag failed (today's path kept): %s", type(_rag_res).__name__)
+        else:
+            _rag_hits, _rag_meta = _rag_res
 
     # (b3) Cross-corpus citation-conflict guard. Logged issue, now fixed:
     # querying "Information Technology Act section 66A" surfaced the hand-
@@ -1146,8 +1163,21 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     # is kept ONLY when it is the sole thing found for the query at all —
     # never leaving the user with a refusal just because the one hit we have
     # happens to be unanchored.
-    if db_hits and (retrieved or any(h.get("is_anchored") for h in db_hits)):
+    #
+    # (c0-rag) When vector retrieval returned confident hits, the merge below
+    # REPLACES this rule for the MongoDB hits: anchored text hits first, then
+    # vector hits (those text search also found move up), unanchored text hits
+    # only when vector search agrees. The curated corpus is untouched. Without
+    # confident vector hits (RAG off, abstain, timeout) the old rule applies.
+    if _rag_meta.get("status") == "ok":
+        db_hits = rag.merge_db_hits(db_hits, _rag_hits, rag.settings()["max_hits"])
+    elif db_hits and (retrieved or any(h.get("is_anchored") for h in db_hits)):
         db_hits = [h for h in db_hits if h.get("is_anchored")]
+    if _rag_meta.get("status") != "disabled":
+        # Numbers only — never the question text.
+        logger.info("[rag] status=%s top=%s ms=%s hits=%s curated=%d",
+                    _rag_meta.get("status"), _rag_meta.get("top_score"), _rag_meta.get("ms"),
+                    len(_rag_meta.get("hits") or []), len(retrieved))
 
     # (c0b) Cross-corpus deduplication — P1 dual-corpus fix.
     # When a section appears in BOTH the Python corpus (citizen-language) and
@@ -1579,6 +1609,21 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                 {"short_label": it.get("short_label", ""), "citation": it.get("citation", "")}
                 for it in retrieved
             ]
+        # QA accounts only: record how RAG chose the sections, so testers can
+        # compare with today's system. Numbers and section ids, no text.
+        if rag.is_qa_user(user["id"]) and _rag_meta.get("status") != "disabled":
+            doc["retrieval_meta"] = {
+                "rag_status": _rag_meta.get("status"),
+                "top_score": _rag_meta.get("top_score"),
+                "ms": _rag_meta.get("ms"),
+                "vector_hits": _rag_meta.get("hits") or [],
+                "sections_used": [
+                    {"act": h.get("act_name", ""), "section": h.get("section_number", ""),
+                     "source": h.get("source") or ("text-anchored" if h.get("is_anchored") else "text")}
+                    for h in db_hits
+                ],
+                "curated_used": [it.get("short_label", "") for it in retrieved],
+            }
         await db.messages.insert_one(doc)
         await db.sessions.update_one(
             {"id": session_id},

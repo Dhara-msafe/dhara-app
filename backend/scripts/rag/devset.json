@@ -1,6 +1,6 @@
 {
- "version": "dev-0.1",
- "note": "DRAFT by Claude, 16 Dec 2026. Expected sections verified to exist in the corpus; legal correctness to be confirmed by an advocate. Any listed section counts as correct.",
+ "version": "dev-0.2",
+ "note": "DRAFT by Claude, 16 Dec 2026. Expected sections verified to exist in the corpus; legal correctness to be confirmed by an advocate. Any listed section counts as correct. | dev-0.2: +5 answer cases taken from the existing backend tests (E01-E05), +10 near-domain negatives (X05-X14). Still DRAFT pending advocate review.",
  "questions": [
   {
    "id": "F01",
@@ -880,6 +880,178 @@
      "section": "53"
     }
    ]
+  },
+  {
+   "id": "E01",
+   "journey": "emergent-tests",
+   "question": "how do I complain if my RTI is ignored",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Right to Information Act",
+     "section": "18"
+    },
+    {
+     "act": "Right to Information Act",
+     "section": "19"
+    },
+    {
+     "act": "Right to Information Act",
+     "section": "20"
+    }
+   ],
+   "source": "backend/tests (test_rti_and_66a_retrieval.py, test_iteration_13_state_bookmarks_ni_cyber.py)"
+  },
+  {
+   "id": "E02",
+   "journey": "emergent-tests",
+   "question": "my RTI was rejected on privacy grounds",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Right to Information Act",
+     "section": "8"
+    },
+    {
+     "act": "Right to Information Act",
+     "section": "19"
+    }
+   ],
+   "source": "backend/tests (test_rti_and_66a_retrieval.py, test_iteration_13_state_bookmarks_ni_cyber.py)"
+  },
+  {
+   "id": "E03",
+   "journey": "emergent-tests",
+   "question": "how do I file a request for information from a government office",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Right to Information Act",
+     "section": "6"
+    }
+   ],
+   "source": "backend/tests (test_rti_and_66a_retrieval.py, test_iteration_13_state_bookmarks_ni_cyber.py)"
+  },
+  {
+   "id": "E04",
+   "journey": "emergent-tests",
+   "question": "helmet fine",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Motor Vehicles Act",
+     "section": "194D"
+    }
+   ],
+   "source": "backend/tests (test_rti_and_66a_retrieval.py, test_iteration_13_state_bookmarks_ni_cyber.py)"
+  },
+  {
+   "id": "E05",
+   "journey": "emergent-tests",
+   "question": "minor driving car with parent's permission",
+   "state": null,
+   "kind": "answer",
+   "expected": [
+    {
+     "act": "Motor Vehicles Act",
+     "section": "199A"
+    }
+   ],
+   "source": "backend/tests (test_rti_and_66a_retrieval.py, test_iteration_13_state_bookmarks_ni_cyber.py)"
+  },
+  {
+   "id": "X05",
+   "journey": "none",
+   "question": "how do I apply for a US visa from India",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X06",
+   "journey": "none",
+   "question": "what is the punishment for theft in Dubai",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X07",
+   "journey": "none",
+   "question": "can I sue my neighbour in a Singapore court",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X08",
+   "journey": "none",
+   "question": "what is the current RBI repo rate",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X09",
+   "journey": "none",
+   "question": "which is the best lawyer in Hyderabad",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X10",
+   "journey": "none",
+   "question": "will the Supreme Court change the marriage age next year",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X11",
+   "journey": "none",
+   "question": "how many public holidays will Telangana declare in 2027",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X12",
+   "journey": "none",
+   "question": "is it a good idea to invest in gold this month",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X13",
+   "journey": "none",
+   "question": "what is the weather in Mumbai tomorrow",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
+  },
+  {
+   "id": "X14",
+   "journey": "none",
+   "question": "how do I reset my Aadhaar app password",
+   "state": null,
+   "kind": "abstain",
+   "expected": [],
+   "source": "draft negative (near-domain), for threshold calibration"
   }
  ]
 }

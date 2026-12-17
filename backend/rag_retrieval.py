@@ -1,0 +1,505 @@
+"""Vector retrieval (RAG) for Ask DHARA — Atlas Vector Search over Gemini embeddings.
+
+What this adds
+--------------
+A third retrieval source beside the curated Python corpus (`corpus.py`) and the
+MongoDB full-text search (`corpus_db.retrieve_db`). It finds sections by meaning,
+not by shared words, across the WHOLE corpus (no Act is dropped).
+
+Its hits use the SAME dict shape as `corpus_db.retrieve_db` (built by
+`corpus_db._shape`), so they pass through every downstream guard unchanged:
+dead-law warning (G1), judicial flag (G2), badge (G3), the emergency DV filter,
+run_post_retrieval, and the citations box the app shows under the answer.
+
+Same model on both sides
+------------------------
+The corpus was embedded by `scripts/rag/embed.py` with gemini-embedding-001 on
+Vertex AI, 1536 dims, task RETRIEVAL_DOCUMENT, L2-normalised. Questions are
+embedded here with the SAME model and dims, task RETRIEVAL_QUERY, L2-normalised.
+`verify_index()` reads the model/dims stored on the vectors at startup and turns
+RAG off if they do not match this configuration.
+
+Switch (env)
+------------
+RAG_ENABLED   off (default) | qa | on
+              qa = only the account ids in RAG_QA_USERS get vector retrieval.
+Everything else falls back to today's behaviour: if RAG is off for this user,
+the embedding fails or times out, or the breaker is open, the caller simply gets
+`status != "ok"` and keeps today's path byte for byte.
+
+Privacy: the question text is never stored or logged here. The embedding cache
+is in-process only, keyed by a SHA-256 of (normalised text, model, dims).
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+import math
+import os
+import random
+import time
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any, Optional
+
+logger = logging.getLogger("rag")
+
+
+# ── Configuration ─────────────────────────────────────────────────────────────
+
+def _env(name: str, default: str = "") -> str:
+    return (os.getenv(name) or default).strip()
+
+
+def _fenv(name: str, default: float) -> float:
+    try:
+        return float(_env(name, str(default)))
+    except ValueError:
+        return default
+
+
+def _ienv(name: str, default: int) -> int:
+    try:
+        return int(_env(name, str(default)))
+    except ValueError:
+        return default
+
+
+MODEL = _env("RAG_EMBED_MODEL", "gemini-embedding-001")
+DIMS = _ienv("RAG_EMBED_DIMS", 1536)
+COLLECTION = _env("RAG_COLLECTION", "legal_chunks_gemini")
+INDEX = _env("RAG_INDEX", "legal_chunks_gemini_vec_idx")
+
+
+def settings() -> dict:
+    """Tunables, read on every call so an env change + restart is all it takes."""
+    return {
+        "floor": _fenv("RAG_FLOOR", 0.79),               # raw cosine below this = not confident
+        "max_hits": _ienv("RAG_MAX_HITS", 3),            # sections RAG hands to the answer
+        "core_boost": _fenv("RAG_CORE_BOOST", 0.01),     # 0 = every Act treated equally
+        "num_candidates": _ienv("RAG_NUM_CANDIDATES", 150),
+        "chunk_limit": _ienv("RAG_CHUNK_LIMIT", 40),
+        "timeout_s": _fenv("RAG_TIMEOUT_S", 2.5),        # whole embed budget, retry included
+    }
+
+
+def mode() -> str:
+    m = _env("RAG_ENABLED", "off").lower()
+    return m if m in ("off", "qa", "on") else "off"
+
+
+def _qa_users() -> set[str]:
+    return {u.strip() for u in _env("RAG_QA_USERS").split(",") if u.strip()}
+
+
+def enabled_for(user_id: Optional[str]) -> bool:
+    """Is vector retrieval switched on for this account?"""
+    m = mode()
+    if m == "on":
+        return _ready
+    if m == "qa":
+        return _ready and bool(user_id) and str(user_id) in _qa_users()
+    return False
+
+
+def is_qa_user(user_id: Optional[str]) -> bool:
+    return bool(user_id) and str(user_id) in _qa_users()
+
+
+# Readiness: set by verify_index(). Until verified, RAG stays off even if enabled.
+_ready = False
+_ready_reason = "not verified yet"
+
+
+def status() -> dict:
+    """Safe-to-expose health summary (no secrets, no question text)."""
+    return {
+        "mode": mode(), "ready": _ready, "reason": _ready_reason,
+        "model": MODEL, "dims": DIMS, "collection": COLLECTION,
+        "breaker_open": _breaker.is_open(), "cache_size": len(_cache),
+        "counters": dict(_counters),
+    }
+
+
+# ── Core Acts (boost only, never a filter) ────────────────────────────────────
+
+def _load_core_acts() -> frozenset[str]:
+    for p in (Path(__file__).parent / "data" / "core_acts.json",
+              Path(__file__).parent / "scripts" / "rag" / "core_acts.json"):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            ids = data.get("act_ids", data) if isinstance(data, dict) else data
+            return frozenset(str(x) for x in ids)
+        except (OSError, ValueError):
+            continue
+    logger.warning("[rag] core_acts.json not found — core boost has no effect")
+    return frozenset()
+
+
+CORE_ACTS = _load_core_acts()
+
+
+# ── Counters, breaker, cache ──────────────────────────────────────────────────
+
+_counters: dict[str, int] = {
+    "calls": 0, "ok": 0, "abstain": 0, "fallback_timeout": 0,
+    "fallback_error": 0, "fallback_breaker": 0, "skipped_citation": 0,
+    "cache_hits": 0,
+}
+
+
+class _Breaker:
+    """Open after N consecutive failures; stay open for `cooldown` seconds."""
+
+    def __init__(self, threshold: int = 5, cooldown: float = 60.0):
+        self.threshold, self.cooldown = threshold, cooldown
+        self.failures, self.opened_at = 0, 0.0
+
+    def is_open(self) -> bool:
+        if self.failures < self.threshold:
+            return False
+        if time.monotonic() - self.opened_at >= self.cooldown:
+            self.failures = self.threshold - 1   # half-open: one more try
+            return False
+        return True
+
+    def success(self) -> None:
+        self.failures = 0
+
+    def failure(self) -> None:
+        self.failures += 1
+        if self.failures >= self.threshold:
+            self.opened_at = time.monotonic()
+
+
+_breaker = _Breaker(_ienv("RAG_BREAKER_FAILS", 5), _fenv("RAG_BREAKER_COOLDOWN_S", 60.0))
+
+_CACHE_MAX = _ienv("RAG_CACHE_MAX", 5000)
+_CACHE_TTL = _fenv("RAG_CACHE_TTL_S", 7 * 24 * 3600)
+_cache: "OrderedDict[str, tuple[float, list[float]]]" = OrderedDict()
+
+
+def _norm_text(text: str) -> str:
+    return " ".join((text or "").lower().split())
+
+
+def _cache_key(text: str) -> str:
+    return hashlib.sha256(f"{MODEL}|{DIMS}|{_norm_text(text)}".encode("utf-8")).hexdigest()
+
+
+def _cache_get(key: str) -> Optional[list[float]]:
+    item = _cache.get(key)
+    if not item:
+        return None
+    ts, vec = item
+    if time.time() - ts > _CACHE_TTL:
+        _cache.pop(key, None)
+        return None
+    _cache.move_to_end(key)
+    return vec
+
+
+def _cache_put(key: str, vec: list[float]) -> None:
+    _cache[key] = (time.time(), vec)
+    _cache.move_to_end(key)
+    while len(_cache) > _CACHE_MAX:
+        _cache.popitem(last=False)
+
+
+# ── Embedding (same model as the corpus) ──────────────────────────────────────
+
+def _l2(vec: list[float]) -> list[float]:
+    n = math.sqrt(sum(x * x for x in vec)) or 1.0
+    return [x / n for x in vec]
+
+
+def _is_retryable(exc: BaseException) -> bool:
+    """Retry once only on a server error or a dropped connection.
+
+    Never on 429 (quota — retrying makes it worse), other 4xx, or timeout.
+    """
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    try:
+        code = int(code) if code is not None else None
+    except (TypeError, ValueError):
+        code = None
+    if code is not None:
+        return 500 <= code < 600
+    name = type(exc).__name__.lower()
+    return any(k in name for k in ("connection", "reset", "remotedisconnected"))
+
+
+async def _embed_raw(text: str) -> list[float]:
+    """One embedding call via the backend's own Vertex AI client."""
+    from google.genai import types
+    from services.llm_client import _gemini_client
+    client = _gemini_client()
+    resp = await client.aio.models.embed_content(
+        model=MODEL,
+        contents=[text],
+        config=types.EmbedContentConfig(task_type="RETRIEVAL_QUERY", output_dimensionality=DIMS),
+    )
+    values = list(resp.embeddings[0].values)
+    if len(values) != DIMS:
+        raise ValueError(f"embedding has {len(values)} dims, expected {DIMS}")
+    return _l2(values)
+
+
+# Seam for tests: replace with an async fn(text) -> list[float].
+_embedder = _embed_raw
+
+
+async def embed_query(text: str, timeout_s: Optional[float] = None) -> tuple[Optional[list[float]], str]:
+    """Return (vector, outcome). outcome: ok | cache | timeout | error | breaker."""
+    key = _cache_key(text)
+    cached = _cache_get(key)
+    if cached is not None:
+        _counters["cache_hits"] += 1
+        return cached, "cache"
+    if _breaker.is_open():
+        return None, "breaker"
+    budget = timeout_s if timeout_s is not None else settings()["timeout_s"]
+    deadline = time.monotonic() + budget
+
+    async def _attempt() -> list[float]:
+        return await asyncio.wait_for(_embedder(text), max(0.05, deadline - time.monotonic()))
+
+    try:
+        try:
+            vec = await _attempt()
+        except asyncio.TimeoutError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            if not _is_retryable(exc) or deadline - time.monotonic() < 0.4:
+                raise
+            await asyncio.sleep(0.2 + random.random() * 0.1)
+            vec = await _attempt()
+    except asyncio.TimeoutError:
+        _breaker.failure()
+        return None, "timeout"
+    except Exception as exc:  # noqa: BLE001
+        _breaker.failure()
+        logger.warning("[rag] embed failed: %s", type(exc).__name__)
+        return None, "error"
+    _breaker.success()
+    _cache_put(key, vec)
+    return vec, "ok"
+
+
+# ── Startup: verify the index matches this model, warm up ─────────────────────
+
+async def verify_index(db) -> bool:
+    """Check the stored vectors were made with MODEL/DIMS. Sets readiness."""
+    global _ready, _ready_reason
+    try:
+        doc = await db[COLLECTION].find_one({}, {"model": 1, "dims": 1, "provider": 1})
+    except Exception as exc:  # noqa: BLE001
+        _ready, _ready_reason = False, f"collection unreadable: {type(exc).__name__}"
+        return False
+    if not doc:
+        _ready, _ready_reason = False, f"collection {COLLECTION} is empty"
+    elif doc.get("model") != MODEL or int(doc.get("dims") or 0) != DIMS:
+        _ready = False
+        _ready_reason = (f"model mismatch: vectors are {doc.get('model')}/{doc.get('dims')}, "
+                         f"queries would be {MODEL}/{DIMS}")
+    else:
+        from services.llm_client import gemini_mode
+        if gemini_mode() != "vertex":
+            _ready, _ready_reason = False, "Gemini is not in Vertex AI mode"
+        else:
+            _ready, _ready_reason = True, "ok"
+    logger.info("[rag] mode=%s ready=%s (%s)", mode(), _ready, _ready_reason)
+    return _ready
+
+
+async def startup(db) -> None:
+    """Fire-and-forget from the app's startup hook. Never raises."""
+    try:
+        if mode() == "off":
+            return
+        if await verify_index(db):
+            await embed_query("warm up", timeout_s=10.0)   # opens the client + TLS once per worker
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[rag] startup check failed: %s", type(exc).__name__)
+
+
+# ── Search ────────────────────────────────────────────────────────────────────
+
+def _jurisdictions(state_code: Optional[str]) -> list[str]:
+    from corpus_db import STATE_CODE_TO_JURISDICTION
+    out = ["CENTRAL"]
+    j = STATE_CODE_TO_JURISDICTION.get((state_code or "").upper()) if state_code else None
+    if j:
+        out.append(j)
+    return out
+
+
+def is_citation_query(question: str) -> bool:
+    """A question that names an exact section goes to exact lookup, not vectors."""
+    from corpus_db import _SEC_RE, _classify_statute_reference_intent, _STATUTE_REF_VALID, _STATUTE_REF_INVALID
+    ref = _classify_statute_reference_intent(question or "")
+    if ref in (_STATUTE_REF_VALID, _STATUTE_REF_INVALID):
+        return True
+    return bool(_SEC_RE.search(question or ""))
+
+
+async def _search_chunks(db, vec: list[float], jurisdictions: list[str], cfg: dict) -> list[dict]:
+    pipeline = [
+        {"$vectorSearch": {
+            "index": INDEX,
+            "path": "embedding",
+            "queryVector": vec,
+            "numCandidates": cfg["num_candidates"],
+            "limit": cfg["chunk_limit"],
+            "filter": {"jurisdiction": {"$in": jurisdictions}, "is_dead_law": {"$ne": True}},
+        }},
+        {"$project": {"_id": 0, "section_id": 1, "act_id": 1, "score": {"$meta": "vectorSearchScore"}}},
+    ]
+    return await db[COLLECTION].aggregate(pipeline).to_list(cfg["chunk_limit"])
+
+
+def _collapse(chunks: list[dict]) -> list[dict]:
+    """Many chunks of one section → one entry with the section's best score."""
+    best: dict[str, dict] = {}
+    for c in chunks:
+        sid = c.get("section_id")
+        if not sid:
+            continue
+        if sid not in best or c["score"] > best[sid]["score"]:
+            best[sid] = {"section_id": sid, "act_id": c.get("act_id", ""), "score": float(c["score"])}
+    return sorted(best.values(), key=lambda h: h["score"], reverse=True)
+
+
+def rank_sections(sections: list[dict], floor: float, core_boost: float) -> tuple[list[dict], str]:
+    """Abstain check on the RAW score, then a small re-order nudge for core Acts.
+
+    The boost only re-orders sections the search already found; it can never
+    pull in a section, and never lifts a weak match over the floor.
+    """
+    if not sections or sections[0]["score"] < floor:
+        return [], "abstain"
+    for s in sections:
+        s["rank_score"] = s["score"] + (core_boost if s.get("act_id") in CORE_ACTS else 0.0)
+    kept = [s for s in sections if s["score"] >= floor]
+    kept.sort(key=lambda s: s["rank_score"], reverse=True)
+    return kept, "ok"
+
+
+_PROJ = {
+    "act_name": 1, "section_number": 1, "section_heading": 1, "section_text": 1,
+    "source_url": 1, "verify_tier": 1, "verified_by": 1, "is_dead_law": 1,
+    "dead_law_reason": 1, "serve_warning": 1, "jurisdiction": 1, "ministry": 1,
+    "act_year": 1, "act_id": 1, "successor_act": 1,
+}
+
+
+async def retrieve_vector(db, question: str, state_code: Optional[str] = None,
+                          user_id: Optional[str] = None) -> tuple[list[dict], dict]:
+    """Vector hits in corpus_db's hit shape, plus a meta dict for logging/eval.
+
+    meta["status"]:
+      disabled  – RAG off for this account (caller keeps today's path)
+      citation  – the question names a section: exact lookup handles it
+      ok        – hits returned (top raw score ≥ floor)
+      abstain   – searched, nothing confident enough
+      timeout / error / breaker – fell back (caller keeps today's path)
+    """
+    from corpus_db import _shape, _judicial_flag
+    t0 = time.monotonic()
+    cfg = settings()
+    meta: dict[str, Any] = {"status": "disabled", "top_score": None, "ms": 0, "hits": []}
+    if not enabled_for(user_id):
+        return [], meta
+    _counters["calls"] += 1
+    if is_citation_query(question):
+        _counters["skipped_citation"] += 1
+        meta["status"] = "citation"
+        return [], meta
+
+    vec, outcome = await embed_query(question, cfg["timeout_s"])
+    if vec is None:
+        meta["status"] = outcome
+        _counters[f"fallback_{outcome}"] = _counters.get(f"fallback_{outcome}", 0) + 1
+        meta["ms"] = int((time.monotonic() - t0) * 1000)
+        return [], meta
+    meta["cached"] = outcome == "cache"
+
+    try:
+        chunks = await _search_chunks(db, vec, _jurisdictions(state_code), cfg)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[rag] vector search failed: %s", type(exc).__name__)
+        _counters["fallback_error"] += 1
+        meta.update(status="error", ms=int((time.monotonic() - t0) * 1000))
+        return [], meta
+
+    sections = _collapse(chunks)
+    meta["top_score"] = round(sections[0]["score"], 4) if sections else None
+    ranked, verdict = rank_sections(sections, cfg["floor"], cfg["core_boost"])
+    if verdict == "abstain":
+        _counters["abstain"] += 1
+        meta.update(status="abstain", ms=int((time.monotonic() - t0) * 1000))
+        return [], meta
+
+    top = ranked[: cfg["max_hits"]]
+    ids = [s["section_id"] for s in top]
+    docs = await db.legal_sections.find({"_id": {"$in": ids}}, _PROJ).to_list(len(ids))
+    by_id = {str(d["_id"]): d for d in docs}
+    ordered = [(s, by_id[s["section_id"]]) for s in top if s["section_id"] in by_id]
+    flags = await asyncio.gather(*[
+        _judicial_flag(db, d.get("act_name", ""), d.get("section_number", "")) for _, d in ordered
+    ])
+    hits = []
+    for (s, d), jflag in zip(ordered, flags):
+        h = _shape(d, s["score"], jflag, is_anchored=False)
+        h["source"] = "vector"
+        h["vector_score"] = round(s["score"], 4)
+        hits.append(h)
+    _counters["ok"] += 1
+    meta.update(status="ok", ms=int((time.monotonic() - t0) * 1000),
+                hits=[{"act_id": h["act_id"], "section": h["section_number"], "score": h["vector_score"]}
+                      for h in hits])
+    return hits, meta
+
+
+# ── Hybrid merge (replaces the anchored-preference rule when RAG is ok) ──────
+
+def _key(h: dict) -> str:
+    return f"{h.get('act_id') or h.get('act_name', '')}|{(h.get('section_number') or '').upper()}"
+
+
+def merge_db_hits(text_hits: list[dict], vector_hits: list[dict], max_hits: int) -> list[dict]:
+    """Combine MongoDB text hits and vector hits into one db_hits list.
+
+    Order and trust:
+      1. Anchored text hits (exact section lookup / explicit Act label) — always kept, first.
+      2. Vector hits (already above the floor), best first. A vector hit that text
+         search also found is marked `corroborated` and moved ahead of the others.
+      3. Unanchored text hits are kept ONLY when the vector search also found them
+         (that agreement is what makes them trustworthy); alone they are dropped,
+         exactly as today's rule drops them when anything better exists.
+    Duplicates (same Act + section) appear once. Total capped at `max_hits`.
+    The curated Python corpus is untouched and still shown first by the caller.
+    """
+    text_keys = {_key(h) for h in text_hits}
+    out: list[dict] = []
+    seen: set[str] = set()
+
+    def add(h: dict) -> None:
+        k = _key(h)
+        if k not in seen:
+            seen.add(k)
+            out.append(h)
+
+    for h in text_hits:
+        if h.get("is_anchored"):
+            add(h)
+    agreed = [h for h in vector_hits if _key(h) in text_keys]
+    alone = [h for h in vector_hits if _key(h) not in text_keys]
+    for h in agreed:
+        h["corroborated"] = True
+        add(h)
+    for h in alone:
+        add(h)
+    return out[:max(max_hits, sum(1 for h in out if h.get("is_anchored")))]
