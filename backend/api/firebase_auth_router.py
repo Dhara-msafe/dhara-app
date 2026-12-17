@@ -215,9 +215,15 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
                 {"$set": {"firebase_uid": fb_uid, "firebase_linked_at": now}},
             )
             user = {**user, "firebase_uid": fb_uid}
+        # 30-day cool-off: signing in cancels a pending account deletion.
+        from account_deletion import cancel_deletion_if_pending
+        user, restored = await cancel_deletion_if_pending(db, user)
+        out = public_user(user)
+        if restored:
+            out["account_restored"] = True
         return {
             "token": make_token(user["id"], user.get("token_version", 0)),
-            "user": public_user(user),
+            "user": out,
             "is_new": False,
         }
 

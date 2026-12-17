@@ -314,6 +314,7 @@ from api.profile_router  import router as profile_router         # P1 — profil
 from api.referral_router import router as referral_router        # Dec 2026 — referrals by Dhara ID
 from api.trusted_circle_router import router as trusted_circle_router  # P3 — recipient invitations
 from api.locker_pin_router import router as locker_pin_router
+from api.trace_event_router import router as trace_event_router
 from api.silent_alert_router import router as silent_alert_router  # 17 Dec 2026: Silent alert by push + WhatsApp  # Evidence locker: forgot-PIN code
 from api.family_router import router as family_router  # 16 Dec 2026 — Family Journey one-tap OK
 from api.age_verification_router import router as age_verification_router  # age-verification stub
@@ -341,6 +342,7 @@ api.include_router(profile_router)
 api.include_router(referral_router)
 api.include_router(trusted_circle_router)
 api.include_router(locker_pin_router)
+api.include_router(trace_event_router)
 api.include_router(silent_alert_router)
 api.include_router(family_router)
 api.include_router(age_verification_router)
@@ -1954,6 +1956,13 @@ app.add_middleware(RequestLoggerMiddleware)
 
 @app.on_event("startup")
 async def _startup():
+    # RAG: verify the vector index matches the query model, then warm up —
+    # in the background, per worker, never blocking or failing startup.
+    try:
+        import rag_retrieval as _rag
+        asyncio.create_task(_rag.startup(corpus_db))
+    except Exception as _e:  # noqa: BLE001
+        logger.warning("[startup] rag startup skipped: %s", type(_e).__name__)
     # Google Places (New) pilot — one-line startup confirmation so flipping
     # FEATURE_GOOGLE_PLACES_V1 + GOOGLE_PLACES_SERVER_KEY on redeploy is
     # immediately visible in server logs, with no separate script needed.
@@ -2178,6 +2187,13 @@ async def _startup():
     #
     # Gated by RETENTION_PURGE_ENABLED (default "false" — OPT-IN).
     # Set RETENTION_PURGE_ENABLED=true in the environment to turn this on.
+    # 30-day cool-off for Delete account (17 Dec 2026): hourly sweep that
+    # erases accounts whose 30 days are over. Always on, separate from the
+    # opt-in retention purge below, because the app promises the date.
+    # ACCOUNT_DELETION_SWEEP=false turns it off (tests / emergencies).
+    if os.getenv("ACCOUNT_DELETION_SWEEP", "true").strip().lower() not in ("false", "0", "no", "off"):
+        from account_deletion import run_due_deletions_loop
+        asyncio.create_task(run_due_deletions_loop(db))
     if os.getenv("RETENTION_PURGE_ENABLED", "false").strip().lower() in ("true", "1", "yes"):
         asyncio.create_task(run_retention_purge_loop())
     else:
@@ -2330,10 +2346,20 @@ async def get_consent_history(
 # Android app. ANDROID_CERT_SHA256 = comma-separated SHA-256 signing-cert
 # fingerprints (Play Console > App integrity > App signing). Unset → empty
 # list, so links just open the web page as before.
+_DHARA_ANDROID_CERT_SHA256: list[str] = [
+    # EAS keystore (expo.dev > dhara-new-build > Credentials > Android), public.
+    "AE:BA:08:E1:9A:4C:72:FC:5E:87:AB:78:47:09:05:E0:64:5B:81:E5:54:BA:CD:B0:C0:EC:AF:C9:7B:44:D3:A5",
+]
+
+
 @app.get("/.well-known/assetlinks.json", include_in_schema=False)
 async def _android_assetlinks():
     from fastapi.responses import JSONResponse as _JR
-    prints = [p.strip().upper() for p in os.environ.get("ANDROID_CERT_SHA256", "").split(",") if p.strip()]
+    # 18 Dec 2026: the app's PUBLIC signing fingerprints are kept here too, so
+    # WhatsApp "View live journey" opens the app without a server setting.
+    # ANDROID_CERT_SHA256 (if set) replaces this list.
+    raw = os.environ.get("ANDROID_CERT_SHA256", "") or ",".join(_DHARA_ANDROID_CERT_SHA256)
+    prints = [p.strip().upper() for p in raw.split(",") if p.strip()]
     if not prints:
         return _JR([])
     return _JR([{

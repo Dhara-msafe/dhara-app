@@ -22,9 +22,19 @@ def test_phone_only_lock_is_on():
 
 def test_write_routes_call_the_lock_first():
     import inspect
-    for fn in (vault.anchor_evidence, vault.upload_init, vault.upload_chunk, vault.upload_complete):
+    for fn in (vault.upload_init, vault.upload_chunk, vault.upload_complete):
         src = inspect.getsource(fn)
         assert "_refuse_if_phone_only()" in src, fn.__name__
+
+
+def test_fingerprint_confirm_is_allowed_but_never_stores_location():
+    """17 Dec 2026 (Callistus, card): only a fingerprint + server time go to
+    the server; the location stays sealed on the phone."""
+    import inspect
+    src = inspect.getsource(vault.anchor_evidence)
+    assert "_refuse_if_phone_only()" not in src
+    assert '"gps": None' in src
+    assert "body.gps" not in src.split('"""')[-1]
 
 
 def test_flags_always_report_vault_off(monkeypatch):

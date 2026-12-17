@@ -132,13 +132,30 @@ def _wa_on(link: dict) -> bool:
 
 
 async def _member_whatsapp_number(link: dict, user: dict) -> Optional[str]:
-    """The number to use for an app user's WhatsApp alerts: the one the
-    owner typed, else the one on their own DHARA account."""
-    n = link.get("contact_phone_e164") or to_e164(link.get("contact_phone"))
-    if n:
-        return n
+    """The number to use for an app user's WhatsApp alerts: the one on their
+    own DHARA account (18 Dec 2026: first), else the one the owner typed."""
     me = await db.users.find_one({"id": user["id"]}, {"phone": 1}) or {}
-    return to_e164(me.get("phone") or user.get("phone"))
+    n = to_e164(me.get("phone") or user.get("phone"))
+    return n or link.get("contact_phone_e164") or to_e164(link.get("contact_phone"))
+
+
+async def _public_links(links: list[dict]) -> list[dict]:
+    """_public_link for many, with whatsapp_on also true for an app user
+    whose own account phone works (alerts use it first, 18 Dec 2026)."""
+    from services.whatsapp import circle_member_agreed
+    ids = [l["invitee_user_id"] for l in links
+           if l.get("invitee_user_id") and circle_member_agreed(l) and not _wa_on(l)]
+    phones: dict = {}
+    if ids:
+        async for u in db.users.find({"id": {"$in": ids}}, {"id": 1, "phone": 1}):
+            phones[u["id"]] = bool(to_e164(u.get("phone")))
+    out = []
+    for l in links:
+        d = _public_link(l)
+        if not d.get("whatsapp_on") and phones.get(l.get("invitee_user_id")):
+            d["whatsapp_on"] = True
+        out.append(d)
+    return out
 
 
 # ── A43/A44: invitation by email, acceptance without the app ────────────────
@@ -577,10 +594,8 @@ async def list_invitations(direction: str = "received", user: dict = Depends(cur
         q = {"owner_id": user["id"]}
     else:
         q = {"invitee_user_id": user["id"]}
-    out = []
-    async for link in db.trusted_circle_links.find(q).sort("created_at", -1):
-        out.append(_public_link(link))
-    return out
+    links = [l async for l in db.trusted_circle_links.find(q).sort("created_at", -1)]
+    return await _public_links(links)
 
 
 @router.get("/trusted-circle/invitations/{link_id}")
@@ -592,6 +607,32 @@ async def get_invitation(link_id: str, user: dict = Depends(current_user)):
         raise HTTPException(403, "Not your invitation")
     return _public_link(link)
 
+
+
+async def _whatsapp_owner_accepted(link: dict, owner_id: str, who: str) -> None:
+    """WhatsApp "<name> accepted your invitation" to the inviter's own
+    account number. Once per link; never to a number that replied STOP.
+    Never raises."""
+    try:
+        from services import whatsapp as wa
+        owner = await db.users.find_one({"id": owner_id}, {"phone": 1, "name": 1})
+        number = wa.to_e164((owner or {}).get("phone"))
+        if not number:
+            return
+        if await db.trusted_circle_links.find_one(
+                {"contact_phone_e164": number, "whatsapp_stopped_at": {"$ne": None}}, {"_id": 1}):
+            return
+        claim = await db.trusted_circle_links.update_one(
+            {"id": link["id"], "owner_accepted_whatsapp_at": None},
+            {"$set": {"owner_accepted_whatsapp_at": ge.utc_now_iso()}})
+        if claim.modified_count == 0:
+            return
+        first = ((owner or {}).get("name") or "").strip().split(" ")[0][:40] or "there"
+        await wa.send_template(to_phone=number, template="dhara_invite_accepted",
+                               params=[first, who[:60]], link_id=link.get("id"),
+                               alert_type="accepted")
+    except Exception as e:
+        logger.warning("[trusted_circle] accepted WhatsApp failed (non-fatal): %s", type(e).__name__)
 
 
 async def _notify_owner_accepted(link: dict, who: str) -> None:
@@ -623,6 +664,9 @@ async def _notify_owner_accepted(link: dict, who: str) -> None:
         )
     except Exception as e:
         logger.warning("[trusted_circle] accepted push failed (non-fatal): %s", e)
+    # 17 Dec 2026 (Callistus: every notification on the app AND WhatsApp):
+    # the same news on WhatsApp to her own account number, once per link.
+    await _whatsapp_owner_accepted(link, owner_id, name)
     # 16 Dec 2026: the same news by email to her own account address, once.
     try:
         from mailer import owner_accepted_email, send_email, email_configured
@@ -790,7 +834,5 @@ async def update_permissions(link_id: str, body: PermissionsPatchIn, user: dict 
 async def accepted_recipients(user: dict = Depends(current_user)):
     """For Head Out's recipient picker — only links the OWNER sent that the
     other side has ACCEPTED (i.e. real, consenting recipients)."""
-    out = []
-    async for link in db.trusted_circle_links.find({"owner_id": user["id"], "status": "accepted"}):
-        out.append(_public_link(link))
-    return out
+    links = [l async for l in db.trusted_circle_links.find({"owner_id": user["id"], "status": "accepted"})]
+    return await _public_links(links)

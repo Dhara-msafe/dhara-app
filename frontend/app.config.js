@@ -180,6 +180,8 @@ module.exports = ({ config, platform }) => {
           // 16 Dec 2026: Family Journey one-tap OK (WhatsApp/email button) opens
           // the app when installed; app/+native-intent.tsx maps it to /family-ok.
           { scheme: "https", host: appLinkHost, pathPrefix: "/api/family/ok" },
+          // 18 Dec 2026: WhatsApp "View live journey" opens the app's live map.
+          { scheme: "https", host: appLinkHost, pathPrefix: "/api/guardian/live" },
         ],
         category: ["BROWSABLE", "DEFAULT"],
       }]

@@ -5,6 +5,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AudioModule, setAudioModeAsync } from 'expo-audio';
+import { PLAYBACK_AUDIO_MODE } from '@/src/media/playbackAudioMode';
+import { traceEvent } from '@/src/activityTrace';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
@@ -35,6 +37,7 @@ import { anchorItem, backupItem, deleteBackupCloud } from '@/src/women/evidenceB
 import { fetchFlags } from '@/src/women/api';
 import { markPendingTemp, clearPendingTemp, listPendingTemps } from '@/src/women/evidencePendingTemp';
 import { exportCertificate } from '@/src/women/evidenceCertificate';
+import { proveCapture, catchUpProofs, proofLine, locationLine } from '@/src/women/evidenceProof';
 import { screenPlayer } from '@/src/media/screenPlayer';
 import type { TtsPlayer } from '@/src/voice/tts';
 import {
@@ -126,6 +129,15 @@ export default function EvidenceLocker() {
   const [videoPreview, setVideoPreview] = useState<{ id: string; uri: string; wasDecrypted: boolean } | null>(null);
   const [manifestMap, setManifestMap] = useState<Record<string, ManifestEntry | null>>({});
   const [anchoring, setAnchoring] = useState<string | null>(null);
+  // 17 Dec 2026 (Callistus, "Fingerprint + time, location sealed"): every new
+  // item gets its location (kept on the phone) and a seal; only the seal and
+  // the phone time go to DHARA, which answers with its own clock time.
+  const proveInBackground = useCallback((item: RecordingItem | undefined, mayAskLocation: boolean) => {
+    if (!item) return;
+    void proveCapture(scope, item, { mayAskLocation, token: token ?? null }).then(entry => {
+      if (entry) setManifestMap(prev => ({ ...prev, [item.id]: entry }));
+    });
+  }, [scope, token]);
   const [backingUp, setBackingUp] = useState<Record<string, number>>({});
   // E1: Anchor/Backup buttons only render when evidence_vault_enabled is on.
   // EL-055: Whole locker renders blocked when evidence_locker_enabled is off.
@@ -277,7 +289,7 @@ export default function EvidenceLocker() {
       releaseLockerClaim(); // release provider ownership
       void recorder.stop().then(() => discardTemporaryRecording(recorder.uri)).catch(() => {});
       // Only reset audio mode if WE started recording (not a trigger recording).
-      if (Platform.OS !== 'web') void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      if (Platform.OS !== 'web') void setAudioModeAsync(PLAYBACK_AUDIO_MODE).catch(() => {});
     } else {
       // FIX (d): use stable getOwner() instead of recordingOwner React state so
       // that ownership transitions never re-create this callback and never
@@ -294,7 +306,7 @@ export default function EvidenceLocker() {
           if (recorder.uri) discardTemporaryRecording(recorder.uri);
         }).catch(() => {});
         releaseLockerClaim();
-        if (Platform.OS !== 'web') void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+        if (Platform.OS !== 'web') void setAudioModeAsync(PLAYBACK_AUDIO_MODE).catch(() => {});
       }
       // owner === null: nothing to clean up (screen unmount after a completed save)
     }
@@ -354,6 +366,12 @@ export default function EvidenceLocker() {
       const mMap: Record<string, ManifestEntry | null> = {};
       rows.forEach((r, i) => { mMap[r.id] = manifestEntries[i]; });
       setManifestMap(mMap);
+      // Seal any unsealed voice note and send waiting seals (no file, no place).
+      void catchUpProofs(scope, rows, token ?? null).then(async () => {
+        const fresh = await Promise.all(rows.map(r => getManifestEntry(scope, r.id).catch(() => null)));
+        if (!alive) return;
+        setManifestMap(prev => { const m = { ...prev }; rows.forEach((r, i) => { m[r.id] = fresh[i]; }); return m; });
+      });
       // S-B5: decrypt photo thumbnails eagerly (small files, immediate visual
       // feedback) — audio/video stay decrypt-on-demand (Play / Preview tap).
       const photoRows = rows.filter(r => r.type === 'photo');
@@ -384,7 +402,7 @@ export default function EvidenceLocker() {
       closeVideoPreview();
       owned.current = [];
     };
-  }, [scope, exitPreserving, closeVideoPreview, persistThenDiscard]));
+  }, [scope, exitPreserving, closeVideoPreview, persistThenDiscard, token]));
   useEffect(() => {
     const sub = AppState.addEventListener('change', value => {
       if (value !== 'active') {
@@ -524,7 +542,13 @@ export default function EvidenceLocker() {
             {
               text: 'Stop and save',
               onPress: () => {
-                void stopTriggerRecording().then(() => setStatus('Stopped. You can start recording again.'));
+                void stopTriggerRecording().then(async ({ saved, item }) => {
+                  traceEvent('evidence_trigger_stopped_in_locker');
+                  if (saved) proveInBackground(item, false);
+                  const visible = await loadVisibleRecordings(scope).catch(() => null);
+                  if (visible) { owned.current = visible; setItems(visible); }
+                  setStatus(saved ? 'Recording saved. You can start a new one.' : 'Stopped. You can start recording again.');
+                });
               },
             },
           ],
@@ -563,7 +587,7 @@ export default function EvidenceLocker() {
       releaseLockerClaim(); // Fix C: never leak our own claim on a start failure
     }
     finally { working.current = false; setBusy(false); }
-  }, [recorder, stopPlayer, scope, commitCurrentSegment, claimForLocker, releaseLockerClaim, stopTriggerRecording]);
+  }, [recorder, stopPlayer, scope, commitCurrentSegment, claimForLocker, releaseLockerClaim, stopTriggerRecording, proveInBackground]);
   // Live sound bars: turn each mic reading into a 0..1 level.
   useEffect(() => {
     if (!state.isRecording || !active.current) return;
@@ -632,6 +656,27 @@ export default function EvidenceLocker() {
     if (working.current) { setStatus('Saving… please wait.'); return; }
 
     if (!active.current) {
+      // 17 Dec 2026: a code-phrase (trigger) recording runs on the SAME shared
+      // recorder, so state.isRecording is true for it too. It used to fall into
+      // the branch below, which stopped the recorder without saving and never
+      // released the trigger's hold on the mic (Ask then said the mic was in
+      // use). Stop it through the provider: it saves into the locker and frees
+      // the mic.
+      if (getOwner() === 'trigger') {
+        working.current = true; setBusy(true);
+        try {
+          const { saved, item: trigItem } = await stopTriggerRecording();
+          traceEvent('evidence_trigger_stopped_in_locker');
+          if (saved) proveInBackground(trigItem, false);
+          traceEvent(saved ? 'evidence_trigger_recording_saved' : 'evidence_trigger_recording_save_failed');
+          const visible = await loadVisibleRecordings(scope).catch(() => null);
+          if (visible) { owned.current = visible; setItems(visible); }
+          setStatus(saved
+            ? 'Recording saved on this phone. Only its fingerprint and time go to DHARA.'
+            : 'Recording stopped, but it could not be saved. It will be recovered next time you open the locker.');
+        } finally { working.current = false; setBusy(false); }
+        return;
+      }
       // FIX (c): native recorder is still running but active.current is false —
       // this is the RC2 race where commitCurrentSegment re-armed the recorder
       // after save()/cancel() already cleared active.current.  Force-stop and
@@ -649,9 +694,10 @@ export default function EvidenceLocker() {
               const totalDuration = segDurationsRef.current.reduce((sum, d) => sum + d, 0);
               const parent = await createSegmentedParent(scope, session.sessionId, segCountRef.current, totalDuration);
               await finalizeSession(scope, session.sessionId, parent.id);
+              proveInBackground(parent, false);
               const visible = await loadVisibleRecordings(scope);
               owned.current = visible; setItems(visible);
-              setStatus(`Saved ${segCountRef.current} segment(s) on this device. Nothing was uploaded or sent.`);
+              setStatus(`Saved ${segCountRef.current} segment(s) on this phone. Only the fingerprint and time go to DHARA.`);
             } catch { setStatus('Recording stopped. Committed segments may be recoverable.'); }
           } else {
             setStatus('Recording stopped.');
@@ -659,7 +705,7 @@ export default function EvidenceLocker() {
         } finally {
           working.current = false; setBusy(false);
           releaseLockerClaim();
-          if (Platform.OS !== 'web') void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+          if (Platform.OS !== 'web') void setAudioModeAsync(PLAYBACK_AUDIO_MODE).catch(() => {});
         }
         return;
       }
@@ -714,11 +760,12 @@ export default function EvidenceLocker() {
         const parent = await createSegmentedParent(scope, session.sessionId, segCountRef.current, totalDuration);
         await finalizeSession(scope, session.sessionId, parent.id);
         await rememberWave(parent.id, wave, lenMs);
+        proveInBackground(parent, true);
         // Refresh the list
         const visible = await loadVisibleRecordings(scope);
         owned.current = visible; setItems(visible);
         setSegmentCount(0);
-        setStatus(`Saved ${segCountRef.current} segment(s) on this device. Nothing was uploaded or sent.`);
+        setStatus(`Saved ${segCountRef.current} segment(s) on this phone. Only the fingerprint and time go to DHARA.`);
       } else {
         // ── V1: Legacy single-file save ───────────────────────────────────
         const tempUri = recorder.uri;
@@ -728,7 +775,8 @@ export default function EvidenceLocker() {
         await persistThenDiscard(item, tempUri); // A2: delete only after read-back
         owned.current = [item, ...owned.current]; setItems(owned.current);
         await rememberWave(item.id, wave, lenMs);
-        setStatus('Saved on this device. Nothing was uploaded or sent.');
+        proveInBackground(item, true);
+        setStatus('Saved on this phone. Only its fingerprint and time go to DHARA.');
       }
     } catch (error: any) {
       setStatus(error.message || 'Recording could not be saved.');
@@ -737,7 +785,7 @@ export default function EvidenceLocker() {
     finally {
       working.current = false; setBusy(false);
       releaseLockerClaim(); // release provider ownership after save
-      if (Platform.OS !== 'web') void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+      if (Platform.OS !== 'web') void setAudioModeAsync(PLAYBACK_AUDIO_MODE).catch(() => {});
     }
   };
   // A2: expose the latest save() to the navigation/background exit paths.
@@ -746,6 +794,11 @@ export default function EvidenceLocker() {
     const wasPlaying = playing === item.id;
     stopPlayer(); if (wasPlaying) return;
     try {
+      // 17 Dec 2026: play out loud even with the phone on silent/vibrate.
+      // Skipped while a recording runs (the mode is shared and must keep the mic).
+      if (Platform.OS !== 'web' && getOwner() === null) {
+        try { await setAudioModeAsync(PLAYBACK_AUDIO_MODE); } catch {}
+      }
       // P0-B: v2 segmented items — play segments in sequence
       if (item.recording_format_version === 2 && item.session_id) {
         const segs = await loadSegments(scope, item.session_id);
@@ -777,18 +830,21 @@ export default function EvidenceLocker() {
       sound.onFinish(stopPlayer);
       await sound.play();
     } catch { stopPlayer(); setStatus('Playback could not start. Tap Play again or check device audio.'); }
-  }, [playing, stopPlayer, scope]);
+  }, [playing, stopPlayer, scope, getOwner]);
   const previewVideo = useCallback(async (item: RecordingItem) => {
     if (videoPreview?.id === item.id) { closeVideoPreview(); return; }
     if (videoPreview) closeVideoPreview();
     setPreviewLoading(item.id);
     try {
+      if (Platform.OS !== 'web' && getOwner() === null) {
+        try { await setAudioModeAsync(PLAYBACK_AUDIO_MODE); } catch {}
+      }
       const uri = await getDecryptedTempUri(scope, item);
       setVideoPreview({ id: item.id, uri, wasDecrypted: !!item.iv });
     } catch {
       setStatus('Could not open this video. Please try again.');
     } finally { setPreviewLoading(null); }
-  }, [videoPreview, scope, closeVideoPreview]);
+  }, [videoPreview, scope, closeVideoPreview, getOwner]);
   const remove = useCallback(async (item: RecordingItem) => {
     setDeleteError('');
     setDeleteBusy(true);
@@ -912,7 +968,8 @@ export default function EvidenceLocker() {
         // Decrypt immediately so the new thumbnail shows up right away.
         try { const uri = await getDecryptedTempUri(scope, item); setPhotoUris(prev => ({ ...prev, [item.id]: uri })); } catch { /* thumbnail just won't render; item is still saved */ }
       }
-      setStatus(`${kind === 'photo' ? 'Photo' : 'Video'} saved on this device. Nothing was uploaded or sent.`);
+      proveInBackground(item, true);
+      setStatus(`${kind === 'photo' ? 'Photo' : 'Video'} saved on this phone. Only its fingerprint and time go to DHARA.`);
     } catch (error: any) {
       // B3 (Phase 0.5): distinguish out-of-memory / large-file errors from
       // general failures. The original file from the picker is NEVER deleted
@@ -932,7 +989,7 @@ export default function EvidenceLocker() {
         );
       }
     } finally { setBusy(false); systemOverlayRef.current = false; }
-  }, [busy, scope]);
+  }, [busy, scope, proveInBackground]);
   // Home "Take photo proof": open the camera once, right after the PIN.
   useEffect(() => {
     if (!autoPhoto || busy) return; // wait until the locker is idle, then run once
@@ -1128,7 +1185,7 @@ export default function EvidenceLocker() {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.safeBox}>
           <Ionicons name="shield-checkmark-outline" size={20} color={c.darkGold} />
-          <Text testID="evidence-storage-notice" style={styles.safeTxt}>Saved on this phone. Sharing is your choice. Nobody else gets it unless you choose to share it, anchor it, or back it up. Recording in the background is not promised — keep the screen on while recording. Clearing app data or uninstalling can erase it.</Text>
+          <Text testID="evidence-storage-notice" style={styles.safeTxt}>Saved on this phone. Only a fingerprint and the time go to DHARA, never the file or where you were. Sharing is your choice. Nobody else gets it unless you choose to share it. Recording in the background is not promised — keep the screen on while recording. Clearing app data or uninstalling can erase it.</Text>
         </View>
         {/* 17 Dec 2026 (Callistus picked style A): frosted glass recording
             card with live sound bars, a big timer, Pause and Discard. */}
@@ -1309,11 +1366,23 @@ export default function EvidenceLocker() {
           </View>
           <View style={styles.vaultRow}>
             <Text testID={`recording-vault-status-${item.id}`} style={styles.note}>
-              {manifestMap[item.id]?.anchor
-                ? `Anchored · ${new Date(manifestMap[item.id]!.anchor!.serverTime).toLocaleString()}`
-                : 'Not anchored yet · timestamp proof is optional'}
+              {proofLine(manifestMap[item.id])}
               {manifestMap[item.id]?.backup ? ' · ☁️ Backed up' : ''}
             </Text>
+            {!!manifestMap[item.id] && (
+              manifestMap[item.id]?.gps ? (
+                <Pressable
+                  testID={`recording-location-${item.id}`}
+                  onPress={() => { const g = manifestMap[item.id]!.gps!; void Linking.openURL(`https://maps.google.com/?q=${g.lat},${g.lng}`).catch(() => {}); }}
+                  accessibilityRole="link"
+                  accessibilityLabel="Where this was taken, open in Maps"
+                >
+                  <Text style={styles.note}>{locationLine(manifestMap[item.id])} · <Text style={{ textDecorationLine: 'underline' }}>Open in Maps</Text></Text>
+                </Pressable>
+              ) : (
+                <Text testID={`recording-location-${item.id}`} style={styles.note}>{locationLine(manifestMap[item.id])}</Text>
+              )
+            )}
             {vaultEnabled && !manifestMap[item.id]?.anchor && (
               <Pressable testID={`recording-anchor-${item.id}`} disabled={anchoring === item.id} style={(s) => [styles.control, focusRingStyle(s)]} onPress={() => handleAnchor(item)} accessibilityRole="button" accessibilityLabel="Anchor and verify, needs signal" accessibilityState={{ disabled: anchoring === item.id, busy: anchoring === item.id }}>
                 {anchoring === item.id ? <ActivityIndicator color={c.navy} /> : <Text style={styles.label}>Anchor & verify (needs signal)</Text>}
@@ -1326,7 +1395,7 @@ export default function EvidenceLocker() {
             )}
             {!!manifestMap[item.id]?.anchor && (
               <Pressable testID={`recording-certificate-${item.id}`} style={(s) => [styles.control, focusRingStyle(s)]} onPress={() => handleCertificate(item)} accessibilityRole="button" accessibilityLabel="Export certificate draft">
-                <Text style={styles.label}>Export certificate (draft)</Text>
+                <Text style={styles.label}>Export certificate</Text>
               </Pressable>
             )}
           </View>

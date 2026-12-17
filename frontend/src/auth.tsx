@@ -30,6 +30,7 @@ import { useLocationUploadQueue } from './safety/locationUploadQueue';
 import { registerGuestScope, touchGuestScope } from './women/guestScopeRegistry';
 import { clearLocationCache } from './safety/locationCache';
 import { languageForCode } from './languages';
+import { crossAlert } from './utils/crossAlert';
 
 // Required for iOS to properly complete the auth session
 WebBrowser.maybeCompleteAuthSession();
@@ -231,6 +232,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const persist = async (t: string, u: User, opts: { isNew?: boolean } = {}) => {
     // B-91: a new sign-in ends the "account deleted" notice.
     setAccountDeletedNotice(false);
+    // 30-day cool-off (17 Dec 2026): this sign-in cancelled a pending account
+    // deletion. Tell the person once; never keep the flag in the saved user.
+    if (u && (u as any).account_restored) {
+      const { account_restored: _r, ...rest } = u as any;
+      u = rest as User;
+      setTimeout(() => crossAlert(
+        'Welcome back',
+        'You signed in, so we have cancelled the deletion of your account. Your account is active again.',
+      ), 600);
+    }
     // B002 fix: clear the *previous* session's cover flag before switching
     // identity. Handles guest→auth, auth→guest, and auth-A→auth-B transitions.
     // Uses _activeUserIdCache (synchronous, always current) to avoid any
@@ -519,7 +530,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const refreshUser = async () => {
+  // Stable identity (17 Dec 2026): refreshUser used to be a new function on
+  // every render. Screens that list it in an effect's deps (Me/Settings) then
+  // re-ran the effect after every setUser, calling /auth/me, /legal/terms and
+  // /reference/languages about twice a second, forever. The latest body lives
+  // in a ref; the function handed to screens never changes.
+  const refreshUserImpl = useRef<() => Promise<void>>(async () => {});
+  const refreshUser = useCallback(() => refreshUserImpl.current(), []);
+  refreshUserImpl.current = async () => {
     if (!token) return;
     try {
       const r = await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });

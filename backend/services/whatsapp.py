@@ -88,6 +88,9 @@ TEMPLATES: dict[str, int] = {
     # Meta "Authentication" template (16 Dec 2026): body {{1}} = 6-digit code,
     # Copy code button that takes the same code as its one parameter.
     "dhara_pin_code": 1,
+    # 17 Dec 2026 (Callistus: "every notification on both app and WhatsApp").
+    "dhara_sharing_ended": 2,          # contact, owner  (Stop sharing / journey closed by her)
+    "dhara_invite_accepted": 2,        # owner first name, the person who accepted
 }
 
 # Templates that end with one URL button whose address takes a variable
@@ -111,6 +114,30 @@ URL_BUTTON_TEMPLATES: dict[str, int] = {
 JOURNEY_LIVE_TEMPLATES: tuple[str, ...] = ("dhara_journey_live_v2", "dhara_journey_live")
 
 
+# 17 Dec 2026: the "_v3" templates (with buttons) were never created in
+# WhatsApp Manager, so every alert first got a Meta "template does not exist"
+# refusal and only then the working v2 went out (2-3 s slower, one failed call
+# each). v3 is skipped unless WHATSAPP_TRY_V3=true, and any template Meta says
+# does not exist is skipped for the rest of this server run.
+_MISSING_TEMPLATES: set[str] = set()
+_TEMPLATE_MISSING_CODES = {132001}
+
+
+def _worth_trying(template: str) -> bool:
+    if template in _MISSING_TEMPLATES:
+        return False
+    if template.endswith("_v3") and os.environ.get("WHATSAPP_TRY_V3", "").strip().lower() not in ("1", "true", "yes", "on"):
+        return False
+    return True
+
+
+def _template_missing(res: dict) -> bool:
+    try:
+        return int(res.get("error_code") or 0) in _TEMPLATE_MISSING_CODES
+    except (TypeError, ValueError):
+        return False
+
+
 async def send_first(
     *, to_phone: str, choices: list[tuple[str, list[str], list[str] | None]],
     link_id: str | None = None, alert_type: str | None = None,
@@ -122,12 +149,16 @@ async def send_first(
     not allowed...): the older wording would be skipped too."""
     res: dict = {"status": "failed", "reason": "no_template"}
     for template, params, button_params in choices:
+        if not _worth_trying(template):
+            continue
         res = await send_template(
             to_phone=to_phone, template=template, params=params,
             link_id=link_id, alert_type=alert_type, button_params=button_params,
         )
         if res.get("status") in ("sent", "simulated", "skipped"):
             return res
+        if _template_missing(res):
+            _MISSING_TEMPLATES.add(template)
         logger.info("[whatsapp] %s not sent (%s); trying the next wording",
                     template, res.get("error_code") or res.get("reason"))
     return res
@@ -146,6 +177,47 @@ def circle_member_agreed(link: dict | None) -> bool:
     return bool(link.get("invitee_user_id")) and not link.get("whatsapp_stopped_at")
 
 
+async def member_number(link: dict | None) -> Optional[str]:
+    """18 Dec 2026 (Callistus): the WhatsApp number for someone in the circle.
+    A person with the DHARA app: the phone on THEIR OWN account first (the
+    number typed when they were added can be missing, mistyped or old), else
+    the typed one. Everyone else: the typed number."""
+    if not link:
+        return None
+    uid = link.get("invitee_user_id")
+    if uid:
+        try:
+            from dependencies import db
+            u = await db.users.find_one({"id": uid}, {"phone": 1}) or {}
+            n = to_e164(u.get("phone"))
+            if n:
+                return n
+        except Exception as e:   # never block a safety message on this lookup
+            logger.warning("[whatsapp] account phone lookup failed: %s", type(e).__name__)
+    return to_e164(link.get("contact_phone_e164") or link.get("contact_phone"))
+
+
+async def log_skipped(link: dict | None, alert_type: str, reason: str) -> None:
+    """One dashboard row saying WHY a WhatsApp was not sent (no number, STOP,
+    not accepted, alert type off) so a missing message is never silent."""
+    await _log({
+        "id": str(uuid.uuid4()), "link_id": (link or {}).get("id"), "alert_type": alert_type,
+        "template": None, "to": "", "status": "skipped", "reason": reason,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+
+
+def skip_reason(link: dict | None) -> Optional[str]:
+    """Plain reason the circle rules stop WhatsApp for this link, else None."""
+    if not link or link.get("status") != "accepted":
+        return "not accepted yet"
+    if link.get("whatsapp_stopped_at"):
+        return "they replied STOP"
+    if not circle_member_agreed(link):
+        return "not agreed to WhatsApp"
+    return None
+
+
 def greeting_name(link: dict | None) -> str:
     """The trusted person's first name for "Hi {{1}},", or "there"."""
     name = ((link or {}).get("contact_name") or "").strip()
@@ -158,6 +230,8 @@ ALERT_TEMPLATES: dict[str, str] = {
     "help_requested": "dhara_help_requested",
     "journey_completed": "dhara_arrived_safe",
     "arrival_confirmed": "dhara_arrived_safe",
+    # 17 Dec 2026: Stop sharing went to the circle as an app notification only.
+    "sharing_ended": "dhara_sharing_ended",
 }
 
 _PARAM_MAX = 300   # well under Meta's limit; a guardian reads this on a phone

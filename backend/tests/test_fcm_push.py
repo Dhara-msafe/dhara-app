@@ -123,3 +123,23 @@ async def test_unconfigured_raises_so_callers_log_it(monkeypatch):
     monkeypatch.delenv("FIREBASE_SERVICE_ACCOUNT_JSON", raising=False)
     with pytest.raises(RuntimeError):
         await push.send_push(["u1"], {"title": "t", "message": "m"})
+
+
+def test_urgent_alerts_use_the_loud_channel_18dec():
+    """18 Dec 2026 (Callistus): Help / missed check-in loud and clear."""
+    import push
+    m = push._build_message("tok", {"title": "t", "message": "m", "urgent": "1", "color": "#C62828"})["message"]
+    n = m["android"]["notification"]
+    assert n["channel_id"] == "safety-urgent" and n["notification_priority"] == "PRIORITY_MAX"
+    assert n["visibility"] == "PUBLIC" and n["color"] == "#C62828"
+    n2 = push._build_message("tok", {"title": "t", "message": "m"})["message"]["android"]["notification"]
+    assert n2["channel_id"] == "default" and "color" not in n2
+
+
+def test_clear_alert_wording_18dec():
+    from api.alerts_router import circle_push_text, URGENT_ALERT_TYPES
+    t, b = circle_push_text("help_requested", "Asha Rao")
+    assert t == "🆘 Asha needs help now" and "call Asha" in b
+    assert circle_push_text("missed_checkin", "Asha")[0] == "⏰ Asha missed a check-in"
+    assert circle_push_text("arrival_confirmed", "Asha")[0] == "✅ Asha arrived safely"
+    assert {"help_requested", "missed_checkin", "silent_alert"} == set(URGENT_ALERT_TYPES)

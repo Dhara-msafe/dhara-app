@@ -56,8 +56,10 @@ import { verifiedLabel, isStale, STALE_WARNING_TEXT } from '@/src/citationStalen
 import { getStoredPhrase, getHidePhrase } from '@/src/women/codePhraseStore';
 import { isCodePhraseMatch } from '@/src/women/codePhraseMatcher';
 import { triggerSafetySequence } from '@/src/women/safetyTriggerCoordinator';
+import { proveCapture, confirmPendingProofs } from '@/src/women/evidenceProof';
 import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import { activateCover } from '@/src/women/coverState';
+import { traceEvent } from '@/src/activityTrace';
 
 import { SosEmergencyBanner, EmergencyCallShortcut } from '@/src/chat/EmergencyBanners';
 import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS, ASK_TOPICS } from '@/src/chat/suggestions';
@@ -111,7 +113,7 @@ export default function ChatScreen() {
   autoSpeakRef.current = autoSpeak;
   const { primaryInterest } = useUserProfile();
   // Phase 1: shared evidence recorder from provider (needed for safety trigger)
-  const { startTriggerRecording } = useEvidenceRecorder();
+  const { startTriggerRecording, stopTriggerRecording, getOwner: getEvidenceOwner } = useEvidenceRecorder();
   const router = useRouter();
   const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string }>();
   const focused = useIsFocused();
@@ -546,6 +548,83 @@ export default function ChatScreen() {
     };
   }, []);
 
+  // ── Code phrase (17 Dec 2026) ─────────────────────────────────────────
+  // Fully shut every kind of Ask listening (phone recogniser, browser
+  // recogniser, recorder, mic lease, pop-up) BEFORE the Evidence Locker takes
+  // the mic. Before this, the phone's recogniser and the locker fought over
+  // the mic: repeated beeps and a broken recording.
+  const quietAllListening = useCallback(() => {
+    isMicHeldRef.current = false; lockedRef.current = false;
+    try { nativeLiveRef.current?.abort(); } catch {}
+    nativeLiveRef.current = null;
+    try { liveDictRef.current?.abort(); } catch {}
+    liveDictRef.current = null;
+    try { webRecorderRef.current?.stop(); } catch {}
+    webRecorderRef.current = null;
+    try { webStreamRef.current?.getTracks()?.forEach((t: any) => t.stop()); } catch {}
+    webStreamRef.current = null; webChunksRef.current = [];
+    if (Platform.OS !== 'web') { try { void recorder.stop().catch(() => {}); } catch {} }
+    stopCaptureMeter();
+    if (holdTimerRef.current) { clearInterval(holdTimerRef.current); holdTimerRef.current = null; }
+    micPulse.stopAnimation(); micPulse.setValue(1);
+    setHoldElapsed(0); setLiveText(''); setRecording(false); setLocked(false); setTranscribing(false);
+    setShowTranscriptModal(false); setTranscriptPreview('');
+    voiceSMRef.current?.tryTo('IDLE');
+    releaseMicLease();
+  }, [recorder, stopCaptureMeter, micPulse, releaseMicLease]);
+
+  /** True when the text was a code phrase and has been handled. Works the
+   * same for typed and spoken text. The phrase never reaches the chat, the AI,
+   * analytics or the screen. Ask stays as it is (no jump to another screen,
+   * Callistus 17 Dec); the locker records quietly in the background. */
+  const interceptCodePhrase = useCallback(async (raw: string): Promise<boolean> => {
+    const q = (raw || '').trim();
+    if (!q || process.env.EXPO_PUBLIC_SAFE_WORD_V1 === 'false') return false;
+    // SOS phrase is evaluated FIRST (amendment 1) so an SOS phrase cannot be
+    // accidentally consumed by the D1-V hide-phrase check.
+    try {
+      const stored = await getStoredPhrase();
+      if (stored && isCodePhraseMatch(q, stored)) {
+        traceEvent('code_phrase_matched');
+        quietAllListening();
+        setInput('');
+        traceEvent('code_phrase_listening_stopped');
+        // Give the phone's recogniser a moment to let go of the mic.
+        await new Promise((r) => setTimeout(r, 350));
+        const result = await triggerSafetySequence({
+          scope: user?.id || 'device',
+          startEvidenceRecording: startTriggerRecording,
+        });
+        traceEvent(result.evidenceStarted ? 'evidence_trigger_recording_started' : 'evidence_trigger_recording_failed');
+        return true; // DO NOT send to LLM, analytics, or chat history
+      }
+    } catch {
+      // Any error in the intercept must not block normal chat.
+    }
+    // ── D1-V: Discreet-screen phrase check (runs after SOS — amendment 1) ──
+    // activateCover() sets the in-memory flag IMMEDIATELY; PrivacyCoverGate in
+    // _layout.tsx only renders when EXPO_PUBLIC_PRIVACY_COVER_V1 === 'true'.
+    try {
+      const storedHide = await getHidePhrase();
+      if (storedHide && isCodePhraseMatch(q, storedHide)) {
+        quietAllListening();
+        await activateCover(user?.id || 'device');
+        setInput('');
+        return true; // DO NOT send to LLM, analytics, or chat history
+      }
+    } catch {
+      // Any error in the D1-V intercept must not block normal chat.
+    }
+    return false;
+  }, [quietAllListening, user, startTriggerRecording]);
+  // Seals of evidence saved while offline are sent when Ask opens with signal
+  // (fingerprint + time only; never the file or the place).
+  useEffect(() => {
+    if (token) void confirmPendingProofs(user?.id || 'device', token);
+  }, [token, user?.id]);
+  const interceptCodePhraseRef = useRef(interceptCodePhrase);
+  interceptCodePhraseRef.current = interceptCodePhrase;
+
   const send = useCallback(
     async (text: string) => {
       const q = text.trim();
@@ -562,54 +641,9 @@ export default function ChatScreen() {
       if (user?.is_guest && guestQuota.limitReached && !looksLikeDanger(q)) { setInput(''); return; }
 
       // ── Phase 1: Code-phrase safety intercept ────────────────────────────
-      // SOS phrase is evaluated FIRST (amendment 1) so an SOS phrase cannot be
-      // accidentally consumed by the D1-V hide-phrase check.
-      // This MUST run before trackEvent / setMessages so the phrase is never
-      // sent to analytics, the backend, or rendered in the chat history.
-      if (process.env.EXPO_PUBLIC_SAFE_WORD_V1 !== 'false') {
-        try {
-          const stored = await getStoredPhrase();
-          if (stored && isCodePhraseMatch(q, stored)) {
-            // Phrase matched — trigger safety sequence, swallow the message.
-            const scope = user?.id || 'device';
-            await triggerSafetySequence({
-              scope,
-              startEvidenceRecording: startTriggerRecording,
-              navigateToSilentAlert: () => router.push('/women/silent-alert'),
-            });
-            setInput('');
-            return; // DO NOT send to LLM, analytics, or chat history
-          }
-        } catch {
-          // Any error in the intercept must not block normal chat.
-        }
-      }
-
-      // ── D1-V: Discreet-screen phrase check (runs after SOS — amendment 1) ──
-      // Foreground voice-phrase => screen-privacy activation. Reads the hide
-      // phrase from codePhraseStore (SecureStore for auth users, in-memory
-      // for guests). Uses the same normalizePhrase() as the Safety phrases
-      // screen's conflict gate so matching is always consistent.
-      if (process.env.EXPO_PUBLIC_SAFE_WORD_V1 !== 'false') {
-        try {
-          const storedHide = await getHidePhrase();
-          if (storedHide && isCodePhraseMatch(q, storedHide)) {
-            const d1Scope = user?.id || 'device';
-            // activateCover() sets the in-memory flag IMMEDIATELY (synchronous
-            // _active = true + listener emit) then persists to AsyncStorage
-            // as a best-effort background write.  The cover UI reacts to the
-            // listener emit — no AppState round-trip required.
-            // GATE NOTE: PrivacyCoverGate in _layout.tsx only renders when
-            // EXPO_PUBLIC_PRIVACY_COVER_V1 === 'true'.  This call is always
-            // correct; if the flag is off the cover simply won't be visible.
-            await activateCover(d1Scope);
-            setInput('');
-            return; // DO NOT send to LLM, analytics, or chat history
-          }
-        } catch {
-          // Any error in the D1-V intercept must not block normal chat.
-        }
-      }
+      // MUST run before trackEvent / setMessages so the phrase is never sent
+      // to analytics, the backend, or rendered in the chat history.
+      if (await interceptCodePhrase(q)) return;
       // ── End code-phrase intercept ─────────────────────────────────────────
 
       const userId = Math.random().toString(36).slice(2);
@@ -993,7 +1027,7 @@ export default function ChatScreen() {
         if (!stopped()) setStreaming(false);
       }
     },
-    [streaming, token, sessionId, language, proMode, refreshUser, autoSpeak, forceLogout, user, guestQuota.limitReached, startTriggerRecording, router]
+    [streaming, token, sessionId, language, proMode, refreshUser, autoSpeak, forceLogout, user, guestQuota.limitReached, interceptCodePhrase, router]
   );
 
   // Leaving the Ask screen for good stops an answer still coming.
@@ -1581,6 +1615,8 @@ export default function ChatScreen() {
         if (heardText) {
           deleteRetryAudio(); // A2: transcription succeeded — the audio is no longer needed
           setTranscriptMismatch(data.script_mismatch ? { detected: data.detected_script ?? null } : null);
+          // 17 Dec 2026: a spoken code phrase is handled straight away, never shown.
+          if (await interceptCodePhraseRef.current(heardText)) { setTranscribing(false); return; }
           setTranscriptPreview(heardText);
           enterConfirming(heardText);
           setShowTranscriptModal(true);
@@ -1594,6 +1630,8 @@ export default function ChatScreen() {
         if (heardText) {
           deleteRetryAudio(); // A2: transcription succeeded — the audio is no longer needed
           setTranscriptMismatch(result.scriptMismatch ? { detected: result.detectedScript } : null);
+          // 17 Dec 2026: a spoken code phrase is handled straight away, never shown.
+          if (await interceptCodePhraseRef.current(heardText)) { setTranscribing(false); return; }
           setTranscriptPreview(heardText);
           enterConfirming(heardText);
           setShowTranscriptModal(true);
@@ -1644,6 +1682,8 @@ export default function ChatScreen() {
         if (heard) {
           setTranscribing(false);
           setTranscriptMismatch(null);
+          // 17 Dec 2026: a spoken code phrase is handled straight away, never shown.
+          if (await interceptCodePhraseRef.current(heard)) { setTranscribing(false); return; }
           setTranscriptPreview(heard);
           enterConfirming(heard);
           setShowTranscriptModal(true);
@@ -1658,6 +1698,8 @@ export default function ChatScreen() {
           if (heardText) {
             deleteRetryAudio();
             setTranscriptMismatch(result.scriptMismatch ? { detected: result.detectedScript } : null);
+            // 17 Dec 2026: a spoken code phrase is handled straight away, never shown.
+            if (await interceptCodePhraseRef.current(heardText)) { setTranscribing(false); return; }
             setTranscriptPreview(heardText);
             enterConfirming(heardText);
             setShowTranscriptModal(true);
@@ -1697,6 +1739,8 @@ export default function ChatScreen() {
         if (liveHeard) {
           setTranscribing(false);
           setTranscriptMismatch(null);
+          // 17 Dec 2026: a spoken code phrase is handled straight away, never shown.
+          if (await interceptCodePhraseRef.current(liveHeard)) { setTranscribing(false); return; }
           setTranscriptPreview(liveHeard);
           enterConfirming(liveHeard);
           setShowTranscriptModal(true);
@@ -1741,6 +1785,8 @@ export default function ChatScreen() {
         if (heardText) {
           deleteRetryAudio(); // A2: transcription succeeded — the audio is no longer needed
           setTranscriptMismatch(data.script_mismatch ? { detected: data.detected_script ?? null } : null);
+          // 17 Dec 2026: a spoken code phrase is handled straight away, never shown.
+          if (await interceptCodePhraseRef.current(heardText)) { setTranscribing(false); return; }
           setTranscriptPreview(heardText);
           enterConfirming(heardText);
           setShowTranscriptModal(true);
@@ -1797,6 +1843,8 @@ export default function ChatScreen() {
         if (heardText) {
           deleteRetryAudio(); // A2: transcription succeeded — the audio is no longer needed
           setTranscriptMismatch(result.scriptMismatch ? { detected: result.detectedScript } : null);
+          // 17 Dec 2026: a spoken code phrase is handled straight away, never shown.
+          if (await interceptCodePhraseRef.current(heardText)) { setTranscribing(false); return; }
           setTranscriptPreview(heardText);
           enterConfirming(heardText);
           setShowTranscriptModal(true);
@@ -1842,7 +1890,19 @@ export default function ChatScreen() {
     // On some Android ROMs a missing native module rejects here — an unhandled
     // rejection would crash the app, so swallow it and surface a message.
     try {
-      startRecording()?.catch((err: any) => {
+      // 17 Dec 2026 (Callistus): tapping the mic while a code-phrase recording
+      // runs in the background stops it, SAVES it to the Evidence Locker and
+      // frees the mic, then listens for the question as normal.
+      const freeMic: Promise<unknown> = getEvidenceOwner() === 'trigger'
+        ? stopTriggerRecording().then(({ saved, item, scope }) => {
+            traceEvent('evidence_trigger_stopped_by_mic');
+            // Seal it (fingerprint + DHARA time). Never asks for location here.
+            if (saved && item && scope) void proveCapture(scope, item, { mayAskLocation: false, token: token ?? null });
+            traceEvent(saved ? 'evidence_trigger_recording_saved' : 'evidence_trigger_recording_save_failed');
+            traceEvent('mic_released');
+          }).catch(() => {})
+        : Promise.resolve();
+      freeMic.then(() => startRecording()).catch((err: any) => {
         setRecording(false);
         notify('Mic unavailable', err?.message || 'Could not start recording.');
       });
@@ -1850,7 +1910,7 @@ export default function ChatScreen() {
       setRecording(false);
       notify('Mic unavailable', err?.message || 'Could not start recording.');
     }
-  }, [startRecording, slideX, slideY, micPulse, notify]);
+  }, [startRecording, slideX, slideY, micPulse, notify, getEvidenceOwner, stopTriggerRecording, token]);
 
   const onMicPressOut = useCallback(() => {
     // Synchronously drop the held flag so any in-flight startRecording aborts.
