@@ -1,0 +1,112 @@
+"""
+test_silent_alert.py
+Silent alert (17 Dec 2026): one tap sends to the accepted trusted circle:
+push for app users, WhatsApp (dhara_silent_alert) for no-app contacts who
+agreed. Location only to people allowed to see it. Guests refused, sends spaced.
+Runs against a real local MongoDB (skipped when none); sending is mocked.
+"""
+import os
+import sys
+import uuid
+from unittest.mock import AsyncMock, patch
+
+import pytest
+import pytest_asyncio
+from fastapi import HTTPException
+
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BACKEND_DIR)
+
+from motor.motor_asyncio import AsyncIOMotorClient
+
+import api.silent_alert_router as sa
+import api.alerts_router as ar
+
+MONGO = os.environ.get("TEST_MONGO_URL", "mongodb://localhost:27017")
+OWNER = {"id": "u-owner", "name": "Sai", "email": "sai@example.com"}
+
+PERMS_ALL = {"journey_status": True, "missed_checkin": True, "emergency_requests": True,
+             "expected_arrival": True, "temp_location": True}
+
+
+def _link(i, **kw):
+    base = {"id": f"l{i}", "owner_id": OWNER["id"], "owner_name": "Sai", "contact_name": f"Person {i}",
+            "contact_phone": "98765432%02d" % i, "status": "accepted", "permissions": dict(PERMS_ALL),
+            "invitee_user_id": None, "whatsapp_consent_at": "2026-12-17T00:00:00+00:00", "muted": False}
+    base.update(kw)
+    return base
+
+
+@pytest_asyncio.fixture
+async def env():
+    client = AsyncIOMotorClient(MONGO, serverSelectionTimeoutMS=1500)
+    try:
+        await client.admin.command("ping")
+    except Exception:
+        pytest.skip("no local MongoDB")
+    db = client[f"dhara_test_silent_{uuid.uuid4().hex[:8]}"]
+    sent = {"wa": [], "push": []}
+
+    async def fake_wa(**kw):
+        sent["wa"].append(kw)
+        return {"status": "sent"}
+
+    async def fake_push(**kw):
+        sent["push"].append(kw)
+
+    with patch.object(sa, "db", db), patch.object(ar, "db", db), \
+         patch.object(ar, "send_push", AsyncMock(side_effect=fake_push)), \
+         patch("services.whatsapp.send_template", AsyncMock(side_effect=fake_wa)):
+        yield db, sent
+    await client.drop_database(db.name)
+    client.close()
+
+
+@pytest.mark.asyncio
+async def test_push_to_app_user_whatsapp_to_no_app_contact(env):
+    db, sent = env
+    await db.trusted_circle_links.insert_many([
+        _link(1, invitee_user_id="u-app", whatsapp_consent_at=None,
+              whatsapp_stopped_at="2026-12-17T01:00:00+00:00"),            # app user who sent STOP -> push only
+        _link(2),                                                           # WhatsApp, sees location
+        _link(3, permissions={**PERMS_ALL, "temp_location": False}),        # WhatsApp, no location
+        _link(4, whatsapp_consent_at=None),                                 # not agreed -> skipped
+        _link(5, permissions={**PERMS_ALL, "emergency_requests": False}),   # opted out -> skipped
+        _link(6, status="pending"),                                         # not accepted -> ignored
+    ])
+    out = await sa.send_silent_alert(sa.SilentAlertIn(lat=18.52, lng=73.85, accuracy=10), OWNER)
+    assert out["push"] == 1 and out["whatsapp"] == 2 and out["not_reached"] == 2 and out["people"] == 5
+    assert sent["push"][0]["recipients"] == ["u-app"]
+    assert sent["push"][0]["data"]["title"] == "Silent alert"
+    tmpl = [w for w in sent["wa"] if w["template"] == "dhara_silent_alert"]
+    assert len(tmpl) == 2
+    locs = sorted(w["params"][3] for w in tmpl)
+    assert locs[0] == "Not shared" and locs[1].startswith("https://maps.google.com/?q=18.52000,73.85000")
+    assert all(w["params"][1] == "Sai" for w in tmpl)
+    alert = await db.safety_alerts.find_one({"recipient_user_id": "u-app"})
+    assert alert["type"] == "silent_alert"
+
+
+@pytest.mark.asyncio
+async def test_guest_refused_and_sends_spaced(env):
+    db, sent = env
+    with pytest.raises(HTTPException) as e:
+        await sa.send_silent_alert(sa.SilentAlertIn(), {"id": "guest_abc", "is_guest": True})
+    assert e.value.status_code == 400
+    await db.trusted_circle_links.insert_one(_link(1))
+    out = await sa.send_silent_alert(sa.SilentAlertIn(), OWNER)
+    assert out["whatsapp"] == 1
+    with pytest.raises(HTTPException) as e2:
+        await sa.send_silent_alert(sa.SilentAlertIn(), OWNER)
+    assert e2.value.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_app_user_who_said_yes_gets_both(env):
+    """17 Dec 2026 (Callistus): app users get the push AND WhatsApp, even
+    ones who accepted before WhatsApp consent was recorded."""
+    db, sent = env
+    await db.trusted_circle_links.insert_one(_link(1, invitee_user_id="u-app", whatsapp_consent_at=None))
+    out = await sa.send_silent_alert(sa.SilentAlertIn(), OWNER)
+    assert out["push"] == 1 and out["whatsapp"] == 1
+    assert out["sent"] == 1 and out["not_reached"] == 0      # one person, two channels

@@ -49,8 +49,10 @@ export const COMING_SOON: ComingSoonEntry[] = [
     icon: 'person-outline',
   },
   {
-    routes: ['/women/evidence-locker', '/myfiles'],
-    title: 'Evidence locker and My files',
+    // 16 Dec 2026: Evidence locker turned on for web. It keeps recordings
+    // encrypted on this device (IndexedDB on web) and needs no server storage.
+    routes: ['/myfiles'],
+    title: 'My files',
     reason: 'Secure file storage is being moved to our own servers.',
     icon: 'lock-closed-outline',
   },

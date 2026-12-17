@@ -28,7 +28,7 @@ import uuid
 import pytest
 import requests
 
-from _guardian_contract import assert_private_page
+from _journey_contract import assert_no_public_link
 
 BASE_URL = os.environ.get('EXPO_BACKEND_URL', '').rstrip('/')
 
@@ -87,15 +87,15 @@ class TestRevokeSharing:
         token = _create_journey(headers)
         _post_location(headers, token, lat=13.001, lng=80.001, area="QA Pre-Revoke Area")
 
-        # PR-1B1: the public page never shows location, before or after revoke.
-        assert_private_page(BASE_URL, token, "13.001", "80.001", "QA Pre-Revoke Area")
+        # There is no public page, before or after revoke.
+        assert_no_public_link(BASE_URL, token, "13.001", "80.001", "QA Pre-Revoke Area")
 
         rv = requests.post(f"{BASE_URL}/api/journey/status/{token}/revoke", headers=headers)
         assert rv.status_code == 200, rv.text
         assert rv.json()["ok"] is True
         assert "revoked_at" in rv.json()
 
-        assert_private_page(BASE_URL, token, "13.001", "80.001", "QA Pre-Revoke Area")
+        assert_no_public_link(BASE_URL, token, "13.001", "80.001", "QA Pre-Revoke Area")
         # Revoke is idempotent and closed: a 2nd call reports already_closed.
         assert requests.post(f"{BASE_URL}/api/journey/status/{token}/revoke", headers=headers).json().get("already_closed") is True
 
@@ -134,7 +134,7 @@ class TestRevokeSharing:
 
         requests.post(f"{BASE_URL}/api/journey/status/{token_a}/revoke", headers=headers)
 
-        assert_private_page(BASE_URL, token_b, "21.5", "85.5", "QA B Area")
+        assert_no_public_link(BASE_URL, token_b, "21.5", "85.5", "QA B Area")
         # B is still open: its owner can still post a location (not skipped).
         loc_b = requests.patch(f"{BASE_URL}/api/journey/status/{token_b}/location",
                                json={"lat": 21.6, "lng": 85.6, "accuracy": 20, "area": "QA B Area 2"}, headers=headers)
@@ -169,9 +169,8 @@ class TestRevokeSharing:
         safe = requests.patch(f"{BASE_URL}/api/journey/status/{token}/safe", headers=headers)
         assert safe.status_code == 200
         assert "safe_at" in safe.json()
-        assert_private_page(BASE_URL, token, "QA Safe Area")
-        # PR-1B1: unknown tokens get the identical 200 page (no existence oracle);
-        # assert_private_page already compares against a random token.
+        assert_no_public_link(BASE_URL, token, "QA Safe Area")
+        # There is no public journey page at all.
 
 
     def test_revoke_then_mark_safe_stays_independent_combined_state(self, owner_token):
@@ -190,7 +189,7 @@ class TestRevokeSharing:
         assert safe.json().get("skipped") is None   # no longer blocked — must actually succeed
         assert "safe_at" in safe.json()
 
-        assert_private_page(BASE_URL, token, "QA Pre-Revoke")
+        assert_no_public_link(BASE_URL, token, "QA Pre-Revoke")
 
     def test_mark_safe_is_idempotent(self, owner_token):
         headers = {"Authorization": f"Bearer {owner_token}"}
@@ -213,7 +212,7 @@ class TestRevokeSharing:
         rv = requests.post(f"{BASE_URL}/api/journey/status/{token}/revoke", headers=headers)
         assert rv.status_code == 200
         assert rv.json().get("already_closed") is True
-        assert_private_page(BASE_URL, token)
+        assert_no_public_link(BASE_URL, token)
 
     def test_help_requested_remains_available_after_revoke(self, owner_token):
         """Explicit safety requirement: 'Need help' must NEVER be blocked
@@ -254,7 +253,7 @@ class TestRevokeSharing:
         assert r_safe.status_code == 200
 
         assert "safe_at" in r_safe.json()   # mark_safe landed
-        assert_private_page(BASE_URL, token, "QA Concurrent Area")   # nothing disclosed regardless of race
+        assert_no_public_link(BASE_URL, token, "QA Concurrent Area")   # nothing disclosed regardless of race
         # sharing_revoked_at landing is confirmed indirectly: if it did, the
         # combined-state copy appears; if the revoke call happened to lose
         # the race entirely (extremely unlikely given both are independent

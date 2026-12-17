@@ -2,7 +2,7 @@
  * v2.2 copy correction — Safety phrases (screen-manifest id 35, "Copy corrected").
  * change_class: "Copy correction" only — NOT a visual reskin; the dark
  * "Shield mode" mockup (SafetyPhrases.dc.html) is out of scope for this batch,
- * same as Silent alert and Guardian share (manifest overrides the mockup).
+ * same as Silent alert (manifest overrides the mockup).
  *
  * COPY_AND_CAPABILITY_AUDIT.csv flags blanket "end-to-end encrypted" /
  * "everything stays on your device" claims: they must be removed unless they

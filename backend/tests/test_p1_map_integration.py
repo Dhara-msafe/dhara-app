@@ -7,9 +7,8 @@ P1 Map Integration — regression tests for the two backend-side changes:
    _sanitize_location) correctly includes/excludes this new field exactly
    like it already does for the rest of last_location — no new leak path.
 
-2. journey_router.py::_status_html now embeds an exact Leaflet/OpenStreetMap
-   marker + accuracy circle on the public Guardian Share page (explicit
-   user-approved privacy tradeoff), using NO Google Maps Platform API/key.
+2. A journey has no public page, so no map or coordinates are ever served
+   to someone holding only the journey token.
 
 Synthetic data only. Uses the real end-to-end flow (create journey ->
 PATCH location -> alert fan-out), not a direct DB insert, to exercise the
@@ -20,7 +19,7 @@ import time
 import pytest
 import requests
 
-from _guardian_contract import assert_private_page
+from _journey_contract import assert_no_public_link
 
 BASE_URL = os.environ.get('EXPO_BACKEND_URL', '').rstrip('/')
 
@@ -124,10 +123,9 @@ class TestRealEndToEndFlow_LocationInAlertPayload:
         assert "13.0" not in str(payload) and "78.0" not in str(payload)
 
 
-class TestGuardianPageMapRendering:
-    def test_guardian_page_renders_no_map_or_coordinates(self, owner_token):
-        """PR-1B1 (c8569ec): the anonymous page no longer renders any map or
-        coordinates, even after a location update."""
+class TestNoPublicJourneyPage:
+    def test_no_public_page_no_map_or_coordinates(self, owner_token):
+        """No public page, so no map or coordinates, even after a location update."""
         headers_o = {"Authorization": f"Bearer {owner_token}"}
         j = requests.post(f"{BASE_URL}/api/journey/status",
                            json={"destination": "QA Guardian Render", "duration_mins": 30, "recipient_link_ids": []},
@@ -136,26 +134,20 @@ class TestGuardianPageMapRendering:
         requests.patch(f"{BASE_URL}/api/journey/status/{token}/location",
                         json={"lat": 19.076, "lng": 72.8777, "accuracy": 25, "area": "QA Render Area"},
                         headers=headers_o)
-        assert_private_page(BASE_URL, token, "19.076", "72.8777", "QA Render Area", "QA Guardian Render")
+        assert_no_public_link(BASE_URL, token, "19.076", "72.8777", "QA Render Area", "QA Guardian Render")
 
-    def test_guardian_page_no_map_block_when_no_location_yet(self, owner_token):
+    def test_no_public_page_before_any_location(self, owner_token):
         headers_o = {"Authorization": f"Bearer {owner_token}"}
         j = requests.post(f"{BASE_URL}/api/journey/status",
                            json={"destination": "QA No Location Yet", "duration_mins": 30, "recipient_link_ids": []},
                            headers=headers_o)
         token = j.json()["token"]
-        page = requests.get(f"{BASE_URL}/api/journey/status/{token}")
-        assert page.status_code == 200
-        # No location ever posted -> no map script should be injected
-        assert "L.marker" not in page.text
+        assert_no_public_link(BASE_URL, token)
 
-    def test_guardian_page_sets_no_referrer_policy(self, owner_token):
-        """Security review: `no-referrer` (header + meta) is strictly stronger
-        than the earlier `strict-origin`; the page loads no third-party
-        resources, so no origin needs to be sent anywhere."""
+    def test_old_style_link_shows_nothing(self, owner_token):
         headers_o = {"Authorization": f"Bearer {owner_token}"}
         j = requests.post(f"{BASE_URL}/api/journey/status",
                            json={"destination": "QA Referrer Test", "duration_mins": 30, "recipient_link_ids": []},
                            headers=headers_o)
-        assert_private_page(BASE_URL, j.json()["token"])
+        assert_no_public_link(BASE_URL, j.json()["token"])
 

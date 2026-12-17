@@ -4,6 +4,7 @@ import { installActivityTrace, setTraceScreen } from "@/src/activityTrace";
 import { PhoneStatusBarSpace } from "@/src/ui/phoneStatusBarSpace";
 import { Stack, useRouter, useSegments, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { captureReferralFromUrl } from "@/src/referral";
 import React, { Component, ErrorInfo, ReactNode, useCallback, useEffect, useRef } from "react";
 import { LogBox, Pressable, Text, View, useWindowDimensions, Platform, Modal, AppState } from "react-native";
 import { activateCover, isCoverActive, subscribeCover, syncCoverFromStorage, deactivateCover, setGuestSessionId } from "@/src/women/coverState";
@@ -25,6 +26,7 @@ import { AutoHeaderFrame } from "@/src/ui/AutoHeader";
 import { IssueReporterButton } from "@/src/components/IssueReporterButton";
 import { DockedStack } from "@/src/components/dhara/FloatingDock";
 import { ComingSoonGate } from "@/src/preview/ComingSoonGate";
+import { ShieldPinGate } from "@/src/women/ShieldPinGate";
 import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
 import { AuthProvider, useAuth } from "@/src/auth";
@@ -54,6 +56,8 @@ import {
 
 LogBox.ignoreAllLogs(true);
 SplashScreen.preventAutoHideAsync();
+// Remember an invite code (?ref=DH-...) before any redirect drops it.
+captureReferralFromUrl();
 
 type BoundaryProps = { children: ReactNode };
 type BoundaryState = { hasError: boolean };
@@ -595,6 +599,8 @@ export default function RootLayout() {
               {isWideWeb && <IssueReporterButton />}
               {/* Web preview only: screens not yet off Emergent show "Coming soon". */}
               <ComingSoonGate />
+              {/* Women's Shield PIN: asked on every way into the Shield. */}
+              <ShieldPinGate />
               </EvidenceRecorderProvider>
             </AuthProvider>
           </PhoneStatusBarSpace>

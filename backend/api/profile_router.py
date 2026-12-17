@@ -146,7 +146,10 @@ async def upload_profile_photo(file: UploadFile = File(...), user: dict = Depend
     processed = _process_image(raw)
 
     version = uuid.uuid4().hex[:12]
-    path = f"{APP_NAME}/uploads/{user['id']}/profile_{version}.jpg"
+    from services.dhara_id import user_folder
+    folder = await user_folder(db, user["id"])
+    path = (f"{folder}/profile/photo_{version}.jpg" if folder
+            else f"{APP_NAME}/uploads/{user['id']}/profile_{version}.jpg")
     try:
         await put_object(path, processed, "image/jpeg")
     except Exception as e:
@@ -280,5 +283,5 @@ async def get_profile_photo(
 @router.get("/profile/photo-token")
 async def get_photo_view_token(user: dict = Depends(current_user)):
     """Short-lived token for web <img src> tags (which can't send an
-    Authorization header). Separate from the guardian journey token system."""
+    Authorization header). Separate from journey tokens."""
     return {"token": _make_photo_view_token(user["id"])}

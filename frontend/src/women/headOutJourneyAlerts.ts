@@ -242,7 +242,7 @@ async function handleAnyJourneyResponse(resp: Notifications.NotificationResponse
   if (journeyAlertsSupported()) await handleJourneyAlertResponse(resp);
 }
 
-if (Platform.OS === 'android') {
+if (Platform.OS === 'android' || Platform.OS === 'ios') {
   try {
     TaskManager.defineTask(NOTIFICATION_TASK, async ({ data }) => {
       const d = data as any;

@@ -63,6 +63,7 @@ async def _accept(link: dict, user: Optional[dict] = None) -> None:
         "status": "accepted", "responded_at": now, "email_consent_at": now,
         "contact_phone_e164": wa_e164,
         "whatsapp_consent_at": now if wa_e164 else None,
+        "whatsapp_stopped_at": None,
     }
     # Tapped OK inside the DHARA app while signed in: link their account, so
     # trip alerts reach them as app notifications.
@@ -114,16 +115,18 @@ def _html(title: str, inner: str) -> HTMLResponse:
     return HTMLResponse(page, headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store"})
 
 
-def _closed_page(state: str, owner: str) -> HTMLResponse:
+def _closed_page(state: str, owner: str, already: bool = False) -> HTMLResponse:
     if state == "accepted":
-        return _html("You said OK", f"<div class=\"done\">✅</div><h1>You're all set</h1>"
-                     f"<p>You'll get a message when {escape(owner)} reaches her place, misses a "
+        head = "Already done, you're all set" if already else "You're all set"
+        lead = "You already said OK. " if already else ""
+        return _html("You said OK", f"<div class=\"done\">✅</div><h1>{head}</h1>"
+                     f"<p>{lead}You'll get a message in the DHARA app and on WhatsApp when {escape(owner)} reaches the place, misses a "
                      "check-in, or asks for help.</p>")
     if state == "declined":
-        return _html("Not now", "<h1>Okay, no messages</h1><p>You will not be contacted about "
-                     "her trips. She can send you a new link any time.</p>")
+        return _html("Not now", f"<h1>Okay, no messages</h1><p>You will not be contacted about "
+                     f"{escape(owner)}'s trips. {escape(owner)} can send you a new link any time.</p>")
     if state == "expired":
-        return _html("Link expired", "<h1>This link has expired</h1><p>Ask her to tap "
+        return _html("Link expired", f"<h1>This link has expired</h1><p>Ask {escape(owner)} to tap "
                      "&ldquo;Send again&rdquo; in DHARA for a fresh one.</p>")
     return _html("Link closed", "<h1>This link is no longer open</h1>"
                  "<p>Nothing has been shared with you, and you do not need to do anything.</p>")
@@ -132,18 +135,18 @@ def _closed_page(state: str, owner: str) -> HTMLResponse:
 @router.get("/family/ok/{token}", response_class=HTMLResponse, include_in_schema=False)
 async def family_ok_page(token: str):
     link = await _link_by_invite_token(token)
-    owner = _first((link or {}).get("owner_name"), "She")
+    owner = _first((link or {}).get("owner_name"), "Your family member")
     state = _state(link)
     if state != "open":
-        return _closed_page(state, owner)
+        return _closed_page(state, owner, already=True)
     o = escape(owner)
     t = escape(token)
     return _html(
         f"{owner} added you as family",
         f"<div class=\"av\">{escape(owner[:1].upper())}</div>"
-        f"<h1>{o} added you as family for her trips</h1>"
+        f"<h1>{o} added you as family for trips</h1>"
         f"<p>Tap OK and you'll get a message when {o}:</p>"
-        "<ul><li>✅ reaches her place</li><li>⏰ misses a check-in</li><li>🆘 asks for help</li></ul>"
+        "<ul><li>✅ reaches the place</li><li>⏰ misses a check-in</li><li>🆘 asks for help</li></ul>"
         "<form method=\"post\" action=\"/api/family/ok/respond\">"
         f"<input type=\"hidden\" name=\"token\" value=\"{t}\">"
         "<button class=\"ok\" name=\"action\" value=\"ok\">OK</button>"
@@ -157,10 +160,10 @@ async def family_ok_page(token: str):
 async def family_ok_respond(token: str = Form(...), action: str = Form(...)):
     """A POST, so opening the link (or a mail scanner) can never answer."""
     link = await _link_by_invite_token(token)
-    owner = _first((link or {}).get("owner_name"), "She")
+    owner = _first((link or {}).get("owner_name"), "Your family member")
     state = _state(link)
     if state != "open":
-        return _closed_page(state, owner)
+        return _closed_page(state, owner, already=True)
     if action == "ok":
         await _accept(link)
         return _closed_page("accepted", owner)
@@ -175,7 +178,7 @@ async def family_ok_info(token: str):
     link = await _link_by_invite_token(token)
     return {
         "state": _state(link),
-        "owner_name": _first((link or {}).get("owner_name"), "She"),
+        "owner_name": _first((link or {}).get("owner_name"), "Your family member"),
         "contact_name": _first((link or {}).get("contact_name"), ""),
     }
 
