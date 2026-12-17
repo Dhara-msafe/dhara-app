@@ -1,6 +1,6 @@
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Image } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Image, Share } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,8 @@ import { API_BASE } from '@/src/apiBase';
 // ring only — this screen's touch targets/contrast/a11y labels were already
 // compliant. No logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
+import * as Clipboard from 'expo-clipboard';
+import { inviteMessage } from '@/src/referral';
 
 const c = theme.colors;
 
@@ -34,11 +36,39 @@ export default function Me() {
   const [viewToken, setViewToken] = useState<string | null>(null);
   useEffect(() => { if (loaded) setSelected(interests); }, [loaded, interests]);
   useEffect(() => { if (token && user?.photo_url) getPhotoViewToken(token).then(setViewToken); }, [token, user?.photo_url]);
+  const [idCopied, setIdCopied] = useState(false);
+  const copyDharaId = async () => {
+    if (!user?.dhara_id) return;
+    try { await Clipboard.setStringAsync(user.dhara_id); } catch { return; }
+    setIdCopied(true);
+    setTimeout(() => setIdCopied(false), 2000);
+  };
+  // Referrals (Dec 2026): invite link with your Dhara ID + how many joined.
+  const [invite, setInvite] = useState<{ invite_link?: string | null; joined?: number } | null>(null);
+  const [inviteNote, setInviteNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!token || !user?.dhara_id || user?.is_guest) return;
+    fetch(`${API_BASE}/api/referrals/me`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : null)).then(setInvite).catch(() => {});
+  }, [token, user?.dhara_id, user?.is_guest]);
+  const shareInvite = async () => {
+    if (!user?.dhara_id || !invite?.invite_link) return;
+    const message = inviteMessage(user.dhara_id, invite.invite_link);
+    try {
+      await Share.share({ message });
+    } catch {
+      // Browsers without a share sheet: copy the invite instead.
+      try { await Clipboard.setStringAsync(message); setInviteNote('Invite copied'); setTimeout(() => setInviteNote(null), 2500); } catch {}
+    }
+  };
   const photoSrc = user?.photo_url && viewToken ? `${API_BASE}${user.photo_url}&token=${viewToken}` : null;
 
   const rows: { icon: any; key: string; label?: string; value?: string; route?: string; action?: () => void }[] = [
     { icon: 'person-outline', key: 'me.editProfile', route: '/edit-profile?from=me' },
     { icon: 'people-outline', key: 'me.trustedCircle', route: '/women/trusted-circle?from=me' },
+    ...(invite?.invite_link
+      ? [{ icon: 'gift-outline' as any, key: 'me.invite', label: 'Invite friends', value: inviteNote ?? `${invite.joined ?? 0} joined`, action: shareInvite }]
+      : []),
     ...(familyJourneyEnabled
       ? [{ icon: 'navigate-outline' as any, key: 'me.familyJourney', value: FJ_SEND_ENABLED ? undefined : tr('common.preview', lang), route: '/family-journey?from=me' }]
       : []),
@@ -69,6 +99,20 @@ export default function Me() {
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{name}</Text>
+            {user?.dhara_id ? (
+              <Pressable
+                onPress={copyDharaId}
+                style={(st) => [styles.idPill, focusRingStyle(st)]}
+                testID="me-dhara-id"
+                accessibilityRole="button"
+                accessibilityLabel={`Your Dhara ID is ${user.dhara_id.split('').join(' ')}. Tap to copy.`}
+              >
+                <Text style={styles.idLabel}>Dhara ID</Text>
+                <Text style={styles.idValue} selectable>{user.dhara_id}</Text>
+                <Ionicons name={idCopied ? 'checkmark' : 'copy-outline'} size={13} color={idCopied ? '#7FE0B0' : c.gold} />
+                {idCopied && <Text style={styles.idCopied}>Copied</Text>}
+              </Pressable>
+            ) : null}
             <Text style={styles.email}>{user?.email || tr('me.guest', lang)}</Text>
           </View>
           {user?.is_pro && <View style={styles.proPill}><Ionicons name="star" size={13} color={c.navy} /><Text style={styles.proTxt}>PRO</Text></View>}
@@ -102,7 +146,7 @@ export default function Me() {
             <Pressable
               key={r.key}
               style={(s) => [styles.row, i < rows.length - 1 && styles.rowBorder, focusRingStyle(s)]}
-              onPress={() => r.route && router.push(r.route as any)}
+              onPress={() => (r.action ? r.action() : r.route && router.push(r.route as any))}
               testID={`me-${r.key}`}
               accessibilityRole="button"
               accessibilityLabel={r.value ? `${r.label ?? tr(r.key, lang)}, ${r.value}` : (r.label ?? tr(r.key, lang))}
@@ -198,6 +242,10 @@ const styles = StyleSheet.create({
   avatarTxt: { fontFamily: theme.fonts.displayBold, fontSize: 22, color: c.navy },
   name: { fontFamily: theme.fonts.displayBold, fontSize: 17, color: '#fff' },
   email: { fontFamily: theme.fonts.body, fontSize: 12, color: c.onNavyMuted, marginTop: 2 },
+  idPill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, marginTop: 5, marginBottom: 2, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  idLabel: { fontFamily: theme.fonts.body, fontSize: 11, color: c.onNavyMuted },
+  idValue: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: '#fff', letterSpacing: 0.6 },
+  idCopied: { fontFamily: theme.fonts.body, fontSize: 11, color: '#7FE0B0' },
   proPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: c.gold, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   proTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.navy },
   emergencyCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFF0F0', borderRadius: 16, borderWidth: 1, borderColor: c.error, padding: 14, marginTop: 14 },
