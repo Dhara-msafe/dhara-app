@@ -283,5 +283,5 @@ async def get_profile_photo(
 @router.get("/profile/photo-token")
 async def get_photo_view_token(user: dict = Depends(current_user)):
     """Short-lived token for web <img src> tags (which can't send an
-    Authorization header). Separate from the guardian journey token system."""
+    Authorization header). Separate from journey tokens."""
     return {"token": _make_photo_view_token(user["id"])}

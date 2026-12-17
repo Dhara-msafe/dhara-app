@@ -12,8 +12,8 @@ New scenarios not covered by prior test files:
   2. Revoked-link token reuse: calling /respond (accept) again on an
      already-revoked link must fail, not silently restore access.
   3. Duplicate accept/decline on an already-resolved invite -> 400.
-  4. Guardian Share HTML status page (journey_router) remains reachable
-     and never exposes raw lat/lng, independent of Trusted Circle state.
+  4. A journey token never opens a public page, so raw lat/lng can never
+     leak that way, whatever the Trusted Circle state.
 """
 import os
 import uuid
@@ -21,7 +21,7 @@ import asyncio
 import requests
 from datetime import datetime, timezone
 
-from _guardian_contract import assert_private_page
+from _journey_contract import assert_no_public_link
 import pytest
 import motor.motor_asyncio
 
@@ -177,11 +177,10 @@ class TestDuplicateRespond:
         assert r3.status_code == 400
 
 
-class TestGuardianShareArchitecturalSeparation:
-    """Guardian Share HTML page (journey_router) — separate token-based
-    mechanism, never gated by Trusted Circle. Must never show raw lat/lng."""
+class TestJourneyHasNoPublicPage:
+    """A journey token never opens a public page; location never leaks."""
 
-    def test_guardian_page_independent_of_trusted_circle(self, owner):
+    def test_journey_token_opens_nothing(self, owner):
         headers_o = {"Authorization": f"Bearer {owner['token']}"}
         j = requests.post(f"{BASE_URL}/api/journey/status",
                            json={"destination": "QA Guardian Dest", "duration_mins": 30, "recipient_link_ids": []},
@@ -194,6 +193,4 @@ class TestGuardianShareArchitecturalSeparation:
                               headers=headers_o)
         assert loc.status_code == 200, loc.text
 
-        # PR-1B1 (c8569ec) supersedes the earlier map/coordinates decision:
-        # the anonymous Guardian page is now an identical static notice.
-        assert_private_page(BASE_URL, token, "QA Guardian Area", "12.9716", "77.5946")
+        assert_no_public_link(BASE_URL, token, "QA Guardian Area", "12.9716", "77.5946")

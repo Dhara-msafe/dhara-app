@@ -49,8 +49,8 @@ test('head out screens cap how far the phone font setting enlarges text', () => 
   }
 });
 
-test('navy header stays fixed above the scroll on Head Out and both guardian screens', () => {
-  for (const f of ['app/women/head-out/index.tsx', 'app/women/guardian-share.tsx', 'app/guardian/[token].tsx']) {
+test('navy header stays fixed above the scroll on Head Out and the guardian screen', () => {
+  for (const f of ['app/women/head-out/index.tsx', 'app/guardian/[token].tsx']) {
     const s = read(f);
     assert.ok(s.indexOf('<ScreenHeader') < s.indexOf('<ScrollView'), `${f}: header before scroll`);
   }
