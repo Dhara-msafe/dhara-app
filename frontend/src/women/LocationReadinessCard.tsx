@@ -21,6 +21,7 @@ import { AppState, Linking, Modal, Platform, Pressable, StyleSheet, Text, View }
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
+import * as Battery from 'expo-battery';
 import { theme } from '@/src/theme';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { focusRingStyle } from '@/src/a11yFocus';
@@ -39,11 +40,12 @@ function perm(p: { granted?: boolean; canAskAgain?: boolean } | null | undefined
 
 export async function readReadiness(): Promise<ReadinessSnapshot> {
   const wantsBackground = HEADOUT_BG_TRACKING && Platform.OS === 'android';
-  const [servicesOn, fg, bg, notif] = await Promise.all([
+  const [servicesOn, fg, bg, notif, batteryOptimized] = await Promise.all([
     Location.hasServicesEnabledAsync().catch(() => true),
     Location.getForegroundPermissionsAsync().catch(() => null),
     wantsBackground ? Location.getBackgroundPermissionsAsync().catch(() => null) : Promise.resolve(null),
     Notifications.getPermissionsAsync().catch(() => null),
+    wantsBackground ? Battery.isBatteryOptimizationEnabledAsync().catch(() => null) : Promise.resolve(null),
   ]);
   const acc = (fg as any)?.android?.accuracy as string | undefined;
   return {
@@ -53,6 +55,7 @@ export async function readReadiness(): Promise<ReadinessSnapshot> {
     background: perm(bg),
     notifications: perm(notif),
     wantsBackground,
+    batteryOptimized,
   };
 }
 
@@ -110,6 +113,9 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
           if (!bg.granted && bg.canAskAgain === false) await Linking.openSettings();
           break;
         }
+        case 'battery':
+          await Linking.openSettings();
+          break;
         case 'notifications':
           if (snap.notifications === 'blocked') await Linking.openSettings();
           else await Notifications.requestPermissionsAsync();
@@ -189,7 +195,7 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
               )}
               <View style={[styles.popIcon, current.required ? styles.iconBad : styles.iconWarn]}>
                 <Ionicons
-                  name={current.key === 'notifications' ? 'notifications' : 'location'}
+                  name={current.key === 'notifications' ? 'notifications' : current.key === 'battery' ? 'battery-half' : 'location'}
                   size={26}
                   color={current.required ? c.emergencyRed : '#8A6A1E'}
                 />

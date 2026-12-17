@@ -32,6 +32,8 @@ import {
   evaluateFix, emptyAlertState, snoozeArrived, acknowledgeDeviation,
   type AlertState, type AlertTarget, type Fix,
 } from '@/src/women/journeyAlertRules';
+import { haversineMeters } from '@/src/utils/mapValidation';
+import { liveNotificationText, nextSpeed, sameText } from '@/src/women/headOutLiveText';
 
 const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
 // Same names as headOutBgTracking.ts / index.tsx (not imported, to keep this
@@ -55,6 +57,31 @@ export const ACT_NOT_YET = 'not_yet';
 export const ACT_SAFE = 'safe';
 export const ACT_HELP = 'help';
 export const NOTIFICATION_TASK = 'headout-journey-alert-actions';
+
+// 17 Dec 2026 (Callistus, "like Uber"): one pinned notification for the whole
+// journey that updates itself as she moves, with buttons. Its own quiet
+// channel (no sound, no vibration, so updates never buzz); the wrong-way
+// prompt gets a loud channel of its own.
+export const LIVE_CHANNEL_ID = 'journey-live';
+export const ALERT_CHANNEL_ID = 'journey-wrong-way';
+export const LIVE_NOTIF_ID = 'headout-live';
+export const CAT_LIVE = 'headout-live';
+export const CAT_HELP_CONFIRM = 'headout-help-confirm';
+export const ACT_LIVE_HELP = 'live_help';
+export const ACT_HELP_YES = 'help_yes';
+export const ACT_HELP_CANCEL = 'help_cancel';
+const K_LIVE = 'headout_live_notif_v1';
+/** Re-post at most this often, unless the text changed a lot (arrival). */
+const LIVE_MIN_GAP_MS = 12_000;
+
+interface LiveState {
+  journeyToken: string;
+  startDistM: number;
+  lastLat: number; lastLng: number; lastAt: number;
+  speedMps: number | null;
+  lastBody: string | null;
+  lastPostAt: number;
+}
 
 export function journeyAlertsSupported(): boolean {
   return HEADOUT_BG_TRACKING && Platform.OS === 'android';
@@ -80,6 +107,7 @@ export async function setJourneyAlertTarget(t: StoredTarget): Promise<void> {
 
 export async function clearJourneyAlertTarget(): Promise<void> {
   try { await AsyncStorage.multiRemove([K_TARGET, K_STATE]); } catch { /* ignore */ }
+  await clearLiveNotification();
 }
 
 // ── Channel + buttons ───────────────────────────────────────────────────────
@@ -94,6 +122,29 @@ export async function ensureJourneyAlertSetup(): Promise<void> {
       sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
     });
+    await Notifications.setNotificationChannelAsync(LIVE_CHANNEL_ID, {
+      name: 'Live journey (pinned)',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      sound: null,
+      enableVibrate: false,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    });
+    await Notifications.setNotificationChannelAsync(ALERT_CHANNEL_ID, {
+      name: 'Going a different way',
+      importance: Notifications.AndroidImportance.MAX,
+      sound: 'default',
+      enableVibrate: true,
+      vibrationPattern: [0, 500, 200, 500, 200, 700],
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    });
+    await Notifications.setNotificationCategoryAsync(CAT_LIVE, [
+      { identifier: ACT_ARRIVED, buttonTitle: "I've arrived", options: { opensAppToForeground: false } },
+      { identifier: ACT_LIVE_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: false } },
+    ]);
+    await Notifications.setNotificationCategoryAsync(CAT_HELP_CONFIRM, [
+      { identifier: ACT_HELP_YES, buttonTitle: 'Yes, send help', options: { opensAppToForeground: false } },
+      { identifier: ACT_HELP_CANCEL, buttonTitle: 'Cancel', options: { opensAppToForeground: false } },
+    ]);
     await Notifications.setNotificationCategoryAsync(CAT_ARRIVED, [
       { identifier: ACT_ARRIVED, buttonTitle: "I've arrived safely", options: { opensAppToForeground: false } },
       { identifier: ACT_NOT_YET, buttonTitle: 'Not yet', options: { opensAppToForeground: false } },
@@ -106,7 +157,7 @@ export async function ensureJourneyAlertSetup(): Promise<void> {
   } catch { /* try again next time */ }
 }
 
-async function show(title: string, body: string, categoryIdentifier?: string, extra?: Record<string, unknown>) {
+async function show(title: string, body: string, categoryIdentifier?: string, extra?: Record<string, unknown>, channelId = CHANNEL_ID) {
   await ensureJourneyAlertSetup();
   await Notifications.scheduleNotificationAsync({
     content: {
@@ -114,8 +165,59 @@ async function show(title: string, body: string, categoryIdentifier?: string, ex
       ...(categoryIdentifier ? { categoryIdentifier } : {}),
       data: { dharaJourney: true, ...(extra ?? {}) },
     },
-    trigger: { channelId: CHANNEL_ID } as any,
+    trigger: { channelId } as any,
   });
+}
+
+// ── Pinned live notification ────────────────────────────────────────────────
+
+async function postLive(journeyToken: string, title: string, body: string, category: string = CAT_LIVE): Promise<void> {
+  await ensureJourneyAlertSetup();
+  await Notifications.scheduleNotificationAsync({
+    identifier: LIVE_NOTIF_ID,
+    content: {
+      title, body, sticky: true, autoDismiss: false, sound: false,
+      categoryIdentifier: category,
+      // n: a fresh id per post, so a button on a later journey is never
+      // mistaken for one already handled.
+      data: { dharaJourney: true, journeyToken, live: true, n: Date.now() },
+    },
+    trigger: { channelId: LIVE_CHANNEL_ID } as any,
+  });
+}
+
+/** Updates the pinned notification from one fix. Quiet, never throws. */
+async function updateLive(journeyToken: string, target: StoredTarget, fix: Fix, nowMs: number): Promise<void> {
+  if (fix.lat == null || fix.lng == null) return;
+  const leftM = haversineMeters(fix.lat, fix.lng, target.destLat, target.destLng);
+  let st = await readJson<LiveState>(K_LIVE);
+  if (!st || st.journeyToken !== journeyToken) {
+    st = { journeyToken, startDistM: Math.max(leftM, target.radiusM + 1), lastLat: fix.lat, lastLng: fix.lng, lastAt: nowMs, speedMps: null, lastBody: null, lastPostAt: 0 };
+  } else {
+    const moved = haversineMeters(st.lastLat, st.lastLng, fix.lat, fix.lng);
+    const secs = (nowMs - st.lastAt) / 1000;
+    st = { ...st, speedMps: moved < 5 && secs > 0 ? (st.speedMps ?? 0) * 0.7 : nextSpeed(st.speedMps, moved, secs), lastLat: fix.lat, lastLng: fix.lng, lastAt: nowMs };
+    if (leftM > st.startDistM) st.startDistM = leftM;    // she went further away first
+  }
+  const text = liveNotificationText({ startDistM: st.startDistM, leftM, speedMps: st.speedMps, arrivalRadiusM: target.radiusM });
+  const due = !sameText(st.lastBody ? { body: st.lastBody } : null, text) && (nowMs - st.lastPostAt >= LIVE_MIN_GAP_MS || text.done >= 1);
+  if (due) {
+    await postLive(journeyToken, text.title, text.body);
+    st.lastBody = text.body; st.lastPostAt = nowMs;
+  }
+  await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
+}
+
+/** Removes the pinned notification (journey over). Never throws. */
+export async function clearLiveNotification(): Promise<void> {
+  try { await AsyncStorage.removeItem(K_LIVE); } catch { /* ignore */ }
+  try { await Notifications.dismissNotificationAsync(LIVE_NOTIF_ID); } catch { /* ignore */ }
+}
+
+async function restoreLive(journeyToken: string, note?: string): Promise<void> {
+  const st = await readJson<LiveState>(K_LIVE);
+  const body = st?.lastBody ?? 'Your trusted circle can see where you are.';
+  await postLive(journeyToken, note ?? 'Head Out · sharing your live location', body).catch(() => {});
 }
 
 // ── Called by the background location task on every fix ────────────────────
@@ -128,6 +230,7 @@ export async function onJourneyFix(journeyToken: string, fix: Fix, nowMs = Date.
     const state = (await readJson<AlertState>(K_STATE)) ?? emptyAlertState();
     const { state: next, prompt } = evaluateFix(target, state, fix, nowMs);
     await AsyncStorage.setItem(K_STATE, JSON.stringify(next));
+    await updateLive(journeyToken, target, fix, nowMs).catch(() => {});
     // With the Head Out screen open she already sees the same question there.
     if (!prompt || AppState.currentState === 'active') return;
     if (prompt === 'arrived') {
@@ -135,7 +238,7 @@ export async function onJourneyFix(journeyToken: string, fix: Fix, nowMs = Date.
         'Let your trusted circle know you arrived safely?', CAT_ARRIVED, { journeyToken });
     } else {
       await show('You seem to be going a different way',
-        "You're moving away from your destination. Is everything okay?", CAT_DEVIATED, { journeyToken });
+        "You're moving away from your destination. Is everything okay?", CAT_DEVIATED, { journeyToken }, ALERT_CHANNEL_ID);
     }
   } catch { /* never break location upload */ }
 }
@@ -150,9 +253,32 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   if (!data.dharaJourney) return;
   const id = resp.notification.request.identifier;
   const action = resp.actionIdentifier;
-  if (await alreadyHandled(`${id}:${action}`)) return;
+  if (await alreadyHandled(`${id}:${action}:${data.n ?? ''}`)) return;
   const journeyToken = typeof data.journeyToken === 'string' ? data.journeyToken : null;
-  try { await Notifications.dismissNotificationAsync(id); } catch { /* ignore */ }
+  const fromLive = !!data.live;
+  // The pinned live notification stays: only its buttons change below.
+  if (!fromLive || action === ACT_ARRIVED) { try { await Notifications.dismissNotificationAsync(id); } catch { /* ignore */ } }
+
+  // Live notification: "I need help" asks once more right there, so a
+  // pocket tap never alerts anyone; "Yes, send help" alerts her circle
+  // without opening the app (same server call as the Help button).
+  if (fromLive && journeyToken && action === ACT_LIVE_HELP) {
+    await postLive(journeyToken, 'Send a help alert to your trusted circle?',
+      'They get your live location. Tap "Yes, send help" to confirm.', CAT_HELP_CONFIRM).catch(() => {});
+    return;
+  }
+  if (fromLive && journeyToken && action === ACT_HELP_CANCEL) {
+    await restoreLive(journeyToken);
+    return;
+  }
+  if (fromLive && journeyToken && action === ACT_HELP_YES) {
+    const sent = await sendHelp(journeyToken);
+    await restoreLive(journeyToken, sent
+      ? '🆘 Help alert sent · your circle can see you live'
+      : "Couldn't send help. Open DHARA or call 112");
+    if (!sent) openHeadOut({ help: '1' });
+    return;
+  }
 
   const now = Date.now();
   if (action === ACT_NOT_YET || action === ACT_SAFE) {
@@ -180,6 +306,17 @@ function openHeadOut(params: Record<string, string>) {
   }, 800);
 }
 
+async function sendHelp(journeyToken: string): Promise<boolean> {
+  try {
+    const auth = await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null);
+    if (!auth) return false;
+    const r = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/help`, {
+      method: 'POST', headers: { Authorization: `Bearer ${auth}` },
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
 async function closeArrived(journeyToken: string): Promise<void> {
   let ok = false;
   try {
@@ -198,6 +335,7 @@ async function closeArrived(journeyToken: string): Promise<void> {
       "Your circle hasn't been told yet. Tap to open DHARA and confirm you arrived.").catch(() => {});
     return;
   }
+  await clearLiveNotification();
   // Same clean-up the app does after "I arrived": tracking off, journey gone
   // from this phone; the screen shows "You're marked safe" when next opened.
   try { await Location.stopLocationUpdatesAsync(BG_TASK); } catch { /* not running */ }
