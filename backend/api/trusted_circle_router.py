@@ -81,6 +81,13 @@ class InviteIn(BaseModel):
 
 class RespondIn(BaseModel):
     action: str   # "accept" | "decline"
+    # 17 Dec 2026 (Callistus): app users get WhatsApp too, on every alert,
+    # once they say yes. The accept screen shows the line switched on.
+    whatsapp: bool = True
+
+
+class WhatsAppIn(BaseModel):
+    on: bool
 
 
 class MuteIn(BaseModel):
@@ -121,7 +128,19 @@ def _public_link(link: dict) -> dict:
         "responded_at": link.get("responded_at"),
         "invite_token_expires_at": link.get("invite_token_expires_at"),
         "kind": link.get("kind"),
+        # 17 Dec 2026: WhatsApp alerts on top of app notifications.
+        "whatsapp_on": bool(link.get("whatsapp_consent_at")),
     }
+
+
+async def _member_whatsapp_number(link: dict, user: dict) -> Optional[str]:
+    """The number to use for an app user's WhatsApp alerts: the one the
+    owner typed, else the one on their own DHARA account."""
+    n = link.get("contact_phone_e164") or to_e164(link.get("contact_phone"))
+    if n:
+        return n
+    me = await db.users.find_one({"id": user["id"]}, {"phone": 1}) or {}
+    return to_e164(me.get("phone") or user.get("phone"))
 
 
 # ── A43/A44: invitation by email, acceptance without the app ────────────────
@@ -635,12 +654,44 @@ async def respond(link_id: str, body: RespondIn, user: dict = Depends(current_us
         raise HTTPException(400, "action must be accept or decline")
     new_status = "accepted" if body.action == "accept" else "declined"
     now = datetime.now(timezone.utc).isoformat()
-    await db.trusted_circle_links.update_one(
-        {"id": link_id}, {"$set": {"status": new_status, "responded_at": now}},
-    )
+    sets: dict = {"status": new_status, "responded_at": now}
+    wa_on = False
+    if new_status == "accepted" and body.whatsapp:
+        number = await _member_whatsapp_number(link, user)
+        if number:
+            sets["contact_phone_e164"] = number
+            sets["whatsapp_consent_at"] = now
+            wa_on = True
+    if new_status == "declined":
+        sets["whatsapp_consent_at"] = None
+    await db.trusted_circle_links.update_one({"id": link_id}, {"$set": sets})
     if new_status == "accepted":
         await _notify_owner_accepted(link, link.get("contact_name") or user.get("name") or "")
-    return {"ok": True, "status": new_status}
+    return {"ok": True, "status": new_status, "whatsapp_on": wa_on}
+
+
+@router.patch("/trusted-circle/invitations/{link_id}/whatsapp")
+async def set_whatsapp(link_id: str, body: WhatsAppIn, user: dict = Depends(current_user)):
+    """The trusted person (app user) turns WhatsApp alerts on or off for this
+    circle. App notifications keep coming either way."""
+    link = await db.trusted_circle_links.find_one({"id": link_id})
+    if not link:
+        raise HTTPException(404, "Invitation not found")
+    if link.get("invitee_user_id") != user["id"]:
+        raise HTTPException(403, "Not your membership")
+    if link.get("status") != "accepted":
+        raise HTTPException(400, "Accept the invitation first")
+    if not body.on:
+        await db.trusted_circle_links.update_one(
+            {"id": link_id}, {"$set": {"whatsapp_consent_at": None}})
+        return {"ok": True, "whatsapp_on": False}
+    number = await _member_whatsapp_number(link, user)
+    if not number:
+        raise HTTPException(400, "Add your mobile number in Me > Edit profile to get WhatsApp alerts.")
+    await db.trusted_circle_links.update_one(
+        {"id": link_id}, {"$set": {"contact_phone_e164": number,
+                                   "whatsapp_consent_at": datetime.now(timezone.utc).isoformat()}})
+    return {"ok": True, "whatsapp_on": True}
 
 
 @router.post("/trusted-circle/invitations/{link_id}/resend")

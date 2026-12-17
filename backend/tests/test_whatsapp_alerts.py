@@ -224,9 +224,8 @@ async def env(monkeypatch):
     links = {
         # no app, agreed: gets WhatsApp
         "wa": {"id": f"LWA-{tok}", "contact_phone": "98765 43210", "whatsapp_consent_at": now},
-        # has the app: push only
-        "app": {"id": f"LAPP-{tok}", "invitee_user_id": "guard-app", "contact_phone": "9123456780",
-                "whatsapp_consent_at": now},
+        # has the app, never said yes to WhatsApp: push only
+        "app": {"id": f"LAPP-{tok}", "invitee_user_id": "guard-app", "contact_phone": "9123456780"},
         # no app, never agreed to WhatsApp (accepted before Dec 2026)
         "old": {"id": f"LOLD-{tok}", "contact_phone": "9000000001"},
         # no app, agreed, but muted routine updates
@@ -644,3 +643,17 @@ async def test_token_info_never_returns_the_token(monkeypatch):
     res = await wa.token_info()
     assert res["ok"] and res["type"] == "SYSTEM_USER" and res["token_length"] == 16
     assert "SECRET-TOKEN-123" not in str(res)
+
+
+@pytest.mark.asyncio
+async def test_app_user_who_said_yes_gets_push_and_whatsapp(env):
+    """17 Dec 2026 (Callistus): everyone gets both, once they agreed."""
+    db, rec, links, pushes, jr, _ = env
+    await db.trusted_circle_links.update_one(
+        {"id": links["app"]["id"]}, {"$set": {"whatsapp_consent_at": _iso(0)}})
+    sfx = rec["expected_checkin_at"]
+    await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix=sfx)
+    await jr._notify_linked_recipients(OWNER, rec, "missed_checkin", idempotency_suffix=sfx)
+    assert "919123456780" in _sent_to()
+    assert _sent_to().count("919123456780") == 1                         # once, even on retry
+    assert pushes.await_count == 1                                       # and the push, once

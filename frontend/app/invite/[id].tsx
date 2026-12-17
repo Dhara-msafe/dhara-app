@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
-import { getInvitation, respondInvitation, muteCircle, leaveCircle, InviteLink } from '@/src/trustedCircle/api';
+import { getInvitation, respondInvitation, muteCircle, leaveCircle, setCircleWhatsApp, InviteLink } from '@/src/trustedCircle/api';
 import { enablePushNotifications } from '@/src/push';
 
 const c = theme.colors;
@@ -26,6 +26,9 @@ export default function InviteDetail() {
   const [link, setLink] = useState<InviteLink | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // 17 Dec 2026 (Callistus): alerts on WhatsApp as well as in the app.
+  const [waYes, setWaYes] = useState(true);
+  const [waNote, setWaNote] = useState('');
 
   async function load() {
     if (!token || !id) return;
@@ -38,7 +41,7 @@ export default function InviteDetail() {
     if (!token || !id) return;
     setBusy(true);
     try {
-      await respondInvitation(token, id, action);
+      await respondInvitation(token, id, action, waYes);
       // Push-only alerts (7 Dec 2026): a trusted person only hears about a
       // missed check-in or a help request through app notifications, so ask
       // for notification permission right when they agree to be in a circle.
@@ -54,6 +57,14 @@ export default function InviteDetail() {
     if (!token || !id) return;
     await muteCircle(token, id, v);
     setLink((l) => (l ? { ...l, muted: v } : l));
+  }
+  async function onWhatsAppToggle(v: boolean) {
+    if (!token || !id) return;
+    setWaNote('');
+    try {
+      const on = await setCircleWhatsApp(token, id, v);
+      setLink((l) => (l ? { ...l, whatsapp_on: on } : l));
+    } catch (e: any) { setWaNote(e?.message || 'Could not change WhatsApp alerts.'); }
   }
   async function onLeave() {
     if (!token || !id) return;
@@ -105,6 +116,16 @@ export default function InviteDetail() {
         </Text>
 
         {link.status === 'pending' && (
+          <View style={styles.muteRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.permTxt}>Also send me alerts on WhatsApp</Text>
+              <Text style={styles.muteHint}>You get every alert in the DHARA app and on WhatsApp, so you don't miss one. You can turn this off later.</Text>
+            </View>
+            <Switch value={waYes} onValueChange={setWaYes} testID="invite-wa-switch" accessibilityLabel="Also send me alerts on WhatsApp" />
+          </View>
+        )}
+
+        {link.status === 'pending' && (
           <View style={styles.actionsRow}>
             <Pressable style={styles.declineBtn} onPress={() => respond('decline')} disabled={busy} testID="invite-decline">
               <Text style={styles.declineBtnTxt}>Decline</Text>
@@ -128,6 +149,14 @@ export default function InviteDetail() {
                 <Text style={styles.muteHint}>Missed check-in and help alerts always come through.</Text>
               </View>
               <Switch value={link.muted} onValueChange={onMuteToggle} testID="invite-mute-switch" accessibilityLabel="Mute routine journey updates" />
+            </View>
+            <View style={styles.muteRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.permTxt}>WhatsApp alerts too</Text>
+                <Text style={styles.muteHint}>{link.whatsapp_on ? 'You get alerts in the app and on WhatsApp.' : 'Off: you get alerts in the DHARA app only.'}</Text>
+                {waNote ? <Text style={styles.waNote} testID="invite-wa-note">{waNote}</Text> : null}
+              </View>
+              <Switch value={!!link.whatsapp_on} onValueChange={onWhatsAppToggle} testID="invite-wa-pref" accessibilityLabel="WhatsApp alerts too" />
             </View>
             <Pressable style={styles.leaveBtn} onPress={onLeave} disabled={busy} testID="invite-leave">
               <Text style={styles.leaveBtnTxt}>Leave this Trusted Circle</Text>
@@ -156,6 +185,7 @@ const styles = StyleSheet.create({
   acceptBtnTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
   statusTxt: { fontFamily: theme.fonts.bodyMedium, fontSize: 13, color: c.muted, textAlign: 'center', marginTop: 10 },
   muteHint: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2, lineHeight: 16 },
+  waNote: { fontFamily: theme.fonts.body, fontSize: 12, color: c.error, marginTop: 4, lineHeight: 16 },
   manageCard: { marginTop: 18, borderTopWidth: 1, borderTopColor: c.border, paddingTop: 20 },
   muteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 14, padding: 14, marginBottom: 14 },
   leaveBtn: { backgroundColor: '#FFF0F0', borderRadius: 999, minHeight: 48, alignItems: 'center', justifyContent: 'center' },

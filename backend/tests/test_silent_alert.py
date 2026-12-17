@@ -66,7 +66,7 @@ async def env():
 async def test_push_to_app_user_whatsapp_to_no_app_contact(env):
     db, sent = env
     await db.trusted_circle_links.insert_many([
-        _link(1, invitee_user_id="u-app"),                                  # app user -> push
+        _link(1, invitee_user_id="u-app", whatsapp_consent_at=None),        # app user, no WA yes -> push only
         _link(2),                                                           # WhatsApp, sees location
         _link(3, permissions={**PERMS_ALL, "temp_location": False}),        # WhatsApp, no location
         _link(4, whatsapp_consent_at=None),                                 # not agreed -> skipped
@@ -98,3 +98,13 @@ async def test_guest_refused_and_sends_spaced(env):
     with pytest.raises(HTTPException) as e2:
         await sa.send_silent_alert(sa.SilentAlertIn(), OWNER)
     assert e2.value.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_app_user_who_said_yes_gets_both(env):
+    """17 Dec 2026 (Callistus): app users get the push AND WhatsApp."""
+    db, sent = env
+    await db.trusted_circle_links.insert_one(_link(1, invitee_user_id="u-app"))
+    out = await sa.send_silent_alert(sa.SilentAlertIn(), OWNER)
+    assert out["push"] == 1 and out["whatsapp"] == 1
+    assert out["sent"] == 1 and out["not_reached"] == 0      # one person, two channels

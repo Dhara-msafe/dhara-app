@@ -107,10 +107,11 @@ export default function SilentAlert() {
       const parts: string[] = [];
       if (r.push) parts.push(`${r.push} in the DHARA app`);
       if (r.whatsapp) parts.push(`${r.whatsapp} on WhatsApp`);
+      // One person can get both (17 Dec 2026), so the count is people reached.
       setSentNote(r.sent > 0
         ? `Alert sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'} (${parts.join(', ')}).`
         : 'Nobody could be reached. Call 112 if you are in danger.');
-      const miss = r.not_reached > 0 ? ` ${r.not_reached} could not be reached (no app, or they haven't agreed to WhatsApp).` : '';
+      const miss = r.not_reached > 0 ? ` ${r.not_reached} could not be reached (no DHARA app, and they haven't agreed to WhatsApp).` : '';
       setStatus(`${evidenceNotice}${miss}`.trim());
     } catch (e: any) {
       setStatus(`${evidenceNotice}${e?.message || 'The alert could not be sent. Try again, or call 112.'}`);
@@ -137,7 +138,7 @@ export default function SilentAlert() {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.infoBox}>
           <Ionicons name="logo-whatsapp" size={20} color="#1E6B3A" />
-          <Text testID="silent-alert-disclosure" style={styles.infoTxt}>Sends an alert to everyone in your trusted circle who accepted: in the DHARA app, or on WhatsApp for people without the app. Nothing is sent until you tap Send. Their phone may make a sound.</Text>
+          <Text testID="silent-alert-disclosure" style={styles.infoTxt}>Sends an alert to everyone in your trusted circle who accepted: in the DHARA app and on WhatsApp (WhatsApp for those who agreed to it). Nothing is sent until you tap Send. Their phone may make a sound.</Text>
         </View>
         <Text style={styles.small}>What they get</Text>
         <Text testID="silent-alert-message" selectable style={styles.message}>{`${user?.name || 'You'} has sent you a silent alert from DHARA and may need help.${coords ? '\nLocation: shared with people allowed to see it.' : ''}\nPlease try to reach them now. If you cannot reach them and are worried, call 112.`}</Text>
@@ -190,7 +191,7 @@ export default function SilentAlert() {
               <View key={p.id} style={styles.personRow} testID={`alert-person-${p.id}`}>
                 <Ionicons name={p.invitee_user_id ? 'phone-portrait-outline' : 'logo-whatsapp'} size={16} color={c.navy} />
                 <Text style={styles.personName}>{p.contact_name}</Text>
-                <Text style={styles.personVia}>{p.invitee_user_id ? 'DHARA app' : 'WhatsApp'}</Text>
+                <Text style={styles.personVia}>{p.invitee_user_id ? (p.whatsapp_on ? 'DHARA app + WhatsApp' : 'DHARA app') : 'WhatsApp'}</Text>
               </View>
             ))}
           </View>
