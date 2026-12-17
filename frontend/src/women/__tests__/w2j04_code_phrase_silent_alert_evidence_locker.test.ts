@@ -180,12 +180,15 @@ test('W2-J04: EvidenceRecorderProvider.startTriggerRecording is a local-only mic
   assert.match(src, /await AudioModule\.getRecordingPermissionsAsync\(\)/);
 });
 
-test('W2-J04: silent-alert.tsx makes zero fetch() calls (SMS composed locally via the outbound guard, never a backend call)', () => {
+// 17 Dec 2026 (owner): Silent alert sends through the server (push / WhatsApp)
+// via trustedCircle/api.ts sendSilentAlert, only after a confirm; the screen
+// itself still makes no direct fetch() call.
+test('W2-J04: silent-alert.tsx makes no direct fetch() and sends only via sendSilentAlert after a confirm', () => {
   const src = read('app/women/silent-alert.tsx');
   const calls = extractFetchCalls(src);
   assert.equal(calls.length, 0, `expected 0 fetch() calls in silent-alert.tsx, found ${calls.length}`);
-  assert.match(src, /import \{ composeAlert \} from '@\/src\/women\/helpActions';/);
-  assert.match(src, /import \{ OUTBOUND_LIVE, SIMULATED_TEXT \} from '@\/src\/outbound';/);
+  assert.match(src, /import \{ listAcceptedRecipients, sendSilentAlert, type InviteLink \} from '@\/src\/trustedCircle\/api';/);
+  assert.match(src, /'Send silent alert\?'/);
 });
 
 test('W2-J04: helpActions.composeAlert routes every SMS dispatch through outbound.ts\'s composeSms guard, never Linking/expo-sms directly', () => {

@@ -116,6 +116,18 @@ async def upload_evidence(
         ext = filename.rsplit(".", 1)[-1] if "." in filename else "bin"
     file_id = str(uuid.uuid4())
     storage_path = f"{APP_NAME}/uploads/{user_id}/{file_id}.{ext}"
+    # Dec 2026: real accounts keep every file in their own Dhara ID folder
+    # (services/dhara_id.py). Scan photos and FIR files get separate
+    # sub-folders because FIR files have a 30-day grace period on deletion.
+    try:
+        from dependencies import db as _db
+        from services.dhara_id import user_folder
+        folder = await user_folder(_db, user_id)
+    except Exception:
+        folder = None
+    if folder:
+        sub = "scans" if session_id == "scan" else "fir"
+        storage_path = f"{folder}/{sub}/{file_id}.{ext}"
 
     loop = asyncio.get_event_loop()
     result = await loop.run_in_executor(

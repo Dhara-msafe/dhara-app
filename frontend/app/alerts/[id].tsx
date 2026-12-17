@@ -19,6 +19,7 @@ const c = theme.colors;
 const PRIMARY_MSG: Record<string, (owner: string) => string> = {
   missed_checkin:       (n) => `${n} hasn't responded to a scheduled check-in.`,
   help_requested:        (n) => `${n} asked for help during their journey.`,
+  silent_alert:          (n) => `${n} sent you a silent alert and may need help. Try to reach them now.`,
   journey_started:       (n) => `${n} started a journey and shared it with you.`,
   journey_completed:     (n) => `${n} completed their journey safely.`,
   arrival_confirmed:     (n) => `${n} arrived safely at their destination.`,
@@ -187,7 +188,7 @@ export default function AlertDetail() {
   );
 }
 
-const URGENT_SET = new Set(['missed_checkin', 'help_requested', 'location_unavailable']);
+const URGENT_SET = new Set(['missed_checkin', 'help_requested', 'silent_alert', 'location_unavailable']);
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },

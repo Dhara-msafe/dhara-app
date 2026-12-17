@@ -106,7 +106,10 @@ def _strip_prohibited(text: Optional[str]) -> Optional[str]:
 
 async def get_flags() -> dict:
     doc = await db.settings.find_one({"_id": FLAGS_ID}) or {}
-    return {k: doc.get(k, v) for k, v in DEFAULT_FLAGS.items()}
+    out = {k: doc.get(k, v) for k, v in DEFAULT_FLAGS.items()}
+    # 17 Dec 2026: Evidence locker is phone-only; cloud backup can't be switched on.
+    out["evidence_vault_enabled"] = False
+    return out
 
 
 def _card_public(doc: dict) -> dict:

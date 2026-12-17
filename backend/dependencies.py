@@ -98,6 +98,8 @@ def public_user(u: dict) -> dict:
     state_code = u.get("state") or ""
     return {
         "id": u["id"],
+        # Short readable account ID shown under the name (services/dhara_id.py).
+        "dhara_id": u.get("dhara_id"),
         "email": u["email"],
         "name": u["name"],
         "phone": u.get("phone", ""),
@@ -171,6 +173,14 @@ async def current_user(authorization: Optional[str] = Header(None)) -> dict:
             "helplines_url": "/api/emergency/helplines",
             "rights_url":    "/api/legal/categories",
         })
+    # Older accounts made before Dhara IDs existed get one on their next
+    # signed-in request (startup backfill normally covers them already).
+    if not user.get("dhara_id") and not user.get("is_guest"):
+        try:
+            from services.dhara_id import ensure_dhara_id
+            await ensure_dhara_id(db, user)
+        except Exception:
+            pass  # never block sign-in over a display label
     return user
 
 
