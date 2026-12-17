@@ -166,7 +166,7 @@ export const UI: Record<string, L> = {
   'em.tapcall':      { en: 'Tap to open dialler', hi: 'डायलर खोलने के लिए टैप करें', mr: 'डायलर उघडण्यासाठी टॅप करा', ta: 'டயலரைத் திறக்க தட்டவும்' },
   'em.oneNumber':    { en: 'Police · ambulance · women\u2019s help — one number', hi: 'पुलिस · एम्बुलेंस · महिला मदद — एक नंबर' },
   'em.silent':       { en: 'Silent alert', hi: 'मौन अलर्ट' },
-  'em.silent.sub':   { en: 'Prepare a message to my circle', hi: 'मेरे लोगों के लिए संदेश तैयार करें', mr: 'विश्वासू व्यक्तींना संदेश तयार करा', ta: 'நம்பகமானவர்களுக்கு செய்தி தயாரிக்கவும்' },
+  'em.silent.sub':   { en: 'Send an alert to my circle', hi: 'मेरे लोगों को अलर्ट भेजें', mr: 'विश्वासू व्यक्तींना अलर्ट पाठवा', ta: 'நம்பகமானவர்களுக்கு எச்சரிக்கை அனுப்பவும்' },
   'em.record':       { en: 'Record now', hi: 'अभी रिकॉर्ड करें' },
   'em.record.sub':   { en: 'Works without network', hi: 'बिना नेटवर्क काम करता है' },
   'em.officer':      { en: 'Officer card', hi: 'अधिकारी कार्ड' },
