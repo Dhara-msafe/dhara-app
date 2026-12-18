@@ -39,7 +39,7 @@ _TITLES = {
     "journey_started":       "Journey started",
     "journey_status":        "Journey update",
     "missed_checkin":        "Missed check-in",
-    "route_deviation":       "Possible route deviation",
+    "route_deviation":       "May be off route",
     "help_requested":        "Help requested",
     "silent_alert":          "Silent alert",
     "arrival_confirmed":     "Arrived safely",
@@ -50,7 +50,7 @@ _TITLES = {
 
 # 18 Dec 2026 (Callistus): app alerts must be loud and clear. Who, what,
 # what to do, in plain words. Never a place or a location on a lock screen.
-URGENT_ALERT_TYPES = frozenset({"help_requested", "missed_checkin", "silent_alert"})
+URGENT_ALERT_TYPES = frozenset({"help_requested", "missed_checkin", "silent_alert", "route_deviation"})
 _ALERT_COLOURS = {
     "help_requested": "#C62828", "silent_alert": "#C62828", "missed_checkin": "#E08A00",
     "route_deviation": "#E08A00", "location_unavailable": "#E08A00",
@@ -71,7 +71,7 @@ def circle_push_text(type_: str, owner_name: str) -> tuple[str, str]:
         "journey_started": (f"🚶 {who} started a journey",
                             f"You can follow it live in DHARA until {who} arrives."),
         "route_deviation": (f"↪️ {who} may be off route",
-                            f"{who}'s journey changed direction. Open DHARA to check on them."),
+                            f"{who} is going a different way and hasn't answered for 5 minutes. Open DHARA to see where they are, then call {who}."),
         "location_unavailable": (f"📍 No location from {who}",
                                  f"{who}'s phone has stopped sending its location. Open DHARA or call {who}."),
         "arrival_confirmed": (f"✅ {who} arrived safely", f"{who} has reached. No action needed."),
@@ -97,10 +97,9 @@ _TYPE_PERMISSION_KEY = {
     "sharing_ended":        "journey_status",
     "location_unavailable": "journey_status",
     "missed_checkin":       "missed_checkin",
-    # Row 25: "route_deviation" removed from this SEND-permission map
-    # (21 Nov 2026) — nothing sends that type any more. It stays in the
-    # display title map and list filter above/below only so historical
-    # alerts keep rendering.
+    # 18 Dec 2026 (Callistus): sent again, by deadline_worker, when she goes
+    # a different way and does not answer "Are you okay?" within 5 minutes.
+    "route_deviation":      "journey_status",
     "help_requested":       "emergency_requests",
     "silent_alert":         "emergency_requests",   # 17 Dec 2026: api/silent_alert_router.py
     "arrival_confirmed":    "expected_arrival",
