@@ -32,7 +32,7 @@ const c = theme.colors;
 // Auto-refresh interval for active journeys. 5 s so the dot on the map moves
 // like a ride-hailing app (7 Dec 2026, was 30 s). The traveller uploads about
 // every 10 s; the server throttles at 8 s.
-const REFRESH_MS = 5_000;
+const REFRESH_MS = 4_000;   // 18 Dec 2026: matches the phone's 4 s updates
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 

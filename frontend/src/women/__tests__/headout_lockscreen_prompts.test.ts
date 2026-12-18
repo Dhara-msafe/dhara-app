@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   evaluateFix, emptyAlertState, snoozeArrived, acknowledgeDeviation, thinRoute,
-  AWAY_HOLD_MS, DEVIATION_COOLDOWN_MS, SNOOZE_MS,
+  AWAY_HOLD_MS, DEVIATION_COOLDOWN_MS, SNOOZE_MS, DEVIATION_SNOOZE_MS,
+  needsReroute, trackAway, REROUTE_MIN_GAP_MS,
 } from '../journeyAlertRules';
 import { readinessItems, allReady } from '../locationReadiness';
 
@@ -51,7 +52,7 @@ test('different way: A to B, halfway, then back past A to C', () => {
   }
   // Turn back: 12.007 is only ~330 m further than her closest point.
   let r = evaluateFix(target, st, fix(12.007), t); st = r.state;
-  assert.equal(r.prompt, null, 'not before it has lasted a minute');
+  assert.equal(r.prompt, null, 'not before it has lasted 2 minutes');
   t += AWAY_HOLD_MS;
   r = evaluateFix(target, st, fix(12.005), t); st = r.state;
   assert.equal(r.prompt, 'deviated');
@@ -62,15 +63,40 @@ test('different way: A to B, halfway, then back past A to C', () => {
   assert.equal(r.prompt, 'deviated');
 });
 
-test('different way: off the shown road, and "I\'m safe" quiets it', () => {
+test('off the shown road alone re-plans the route, never asks (18 Dec)', () => {
   let st = emptyAlertState();
   // ~330 m east of the route line, same distance band to B.
   let r = evaluateFix(target, st, fix(12.005, 77.003), 0); st = r.state;
-  r = evaluateFix(target, st, fix(12.006, 77.003), AWAY_HOLD_MS); st = r.state;
+  r = evaluateFix(target, st, fix(12.006, 77.003), AWAY_HOLD_MS * 2); st = r.state;
+  assert.equal(r.prompt, null, 'a detour is not "a different way"');
+  assert.equal(needsReroute(target.route, fix(12.006, 77.003), null, 0), true);
+  assert.equal(needsReroute(target.route, fix(12.006, 77.003), 0, REROUTE_MIN_GAP_MS - 1), false, 'at most once a minute');
+  assert.equal(needsReroute(target.route, fix(12.006, 77.0005), null, 0), false, 'on the road');
+  assert.equal(needsReroute(target.route, fix(12.006, 77.003, 300), null, 0), false, 'rough fix');
+});
+
+test('"I\'m safe" quiets the different-way prompt for 15 min', () => {
+  let st = emptyAlertState();
+  let r = evaluateFix(target, st, fix(12.01), 0); st = r.state;
+  r = evaluateFix(target, st, fix(12.006), 1000); st = r.state;            // 440 m back
+  r = evaluateFix(target, st, fix(12.005), 1000 + AWAY_HOLD_MS); st = r.state;
   assert.equal(r.prompt, 'deviated');
-  st = acknowledgeDeviation(st, AWAY_HOLD_MS);
-  r = evaluateFix(target, st, fix(12.006, 77.003), AWAY_HOLD_MS + DEVIATION_COOLDOWN_MS - 1000);
-  assert.equal(r.prompt, null);
+  st = acknowledgeDeviation(st, 1000 + AWAY_HOLD_MS);
+  assert.equal(st.deviationSnoozeUntilMs, 1000 + AWAY_HOLD_MS + DEVIATION_SNOOZE_MS);
+  r = evaluateFix(target, st, fix(11.99), 1000 + AWAY_HOLD_MS + 1000); st = r.state;
+  r = evaluateFix(target, st, fix(11.98), 1000 + AWAY_HOLD_MS * 3); st = r.state;
+  assert.equal(r.prompt, null, 'still snoozed');
+});
+
+test('trackAway: needs 300 m more than her closest point, for 2 min', () => {
+  let a = trackAway({ minDistM: null, awaySinceMs: null }, 1000, 10, 0);
+  a = trackAway(a, 1290, 10, 1000);
+  assert.equal(a.awaySinceMs, null, '290 m is within the margin');
+  a = trackAway(a, 1310, 10, 2000);
+  assert.equal(a.awaySinceMs, 2000);
+  assert.equal(trackAway(a, 1400, 10, 2000 + AWAY_HOLD_MS - 1).held, false);
+  assert.equal(trackAway(a, 1400, 10, 2000 + AWAY_HOLD_MS).held, true);
+  assert.equal(trackAway(a, 1400, null, 2000 + AWAY_HOLD_MS).held, false, 'unknown accuracy');
 });
 
 test('GPS jumps and rough fixes never prompt', () => {

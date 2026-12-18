@@ -8,9 +8,10 @@
  * network, so it is unit-tested in plain node. The caller keeps the state
  * between fixes and shows the notification this returns.
  *
- * Nothing here ever alerts her trusted circle. A prompt only asks HER; her
- * circle hears only when she taps "I've arrived safely" / "I need help", or
- * through the existing missed check-in alarm.
+ * Nothing here alerts her trusted circle by itself. A prompt asks HER first.
+ * 18 Dec 2026 (Callistus): if she does not answer "different way" within
+ * DEVIATION_ANSWER_WINDOW_MS, the SERVER tells her circle (deadline_worker
+ * _run_deviation), loud in the app and on WhatsApp.
  */
 import { haversineMeters, distanceToPolylineMeters } from '../utils/mapValidation';
 
@@ -39,18 +40,63 @@ export interface Fix { lat: number; lng: number; accuracy: number | null }
 
 export type Prompt = 'arrived' | 'deviated' | null;
 
-/** "Moving away" = this much further from the destination than her closest point. */
-export const AWAY_MARGIN_M = 200;
-/** Off the shown road by more than this. */
-export const OFF_ROUTE_M = 200;
-/** ...and it has to last this long, so a GPS jump never fires a prompt. */
-export const AWAY_HOLD_MS = 60_000;
+/** "Moving away" = this much further from the destination than her closest
+ * point. 18 Dec 2026 (Callistus): 300 m (was 200 m), and only this counts as
+ * "a different way". Being off the drawn road alone now re-plans the route
+ * (needsReroute) instead of asking her, so a detour or a short cut is quiet. */
+export const AWAY_MARGIN_M = 300;
+/** Off the shown road by more than this: plan a fresh route from here. */
+export const REROUTE_OFF_M = 150;
+/** At most one automatic re-plan per this long (each one is a paid request). */
+export const REROUTE_MIN_GAP_MS = 60_000;
+/** ...and moving away has to last this long, so a GPS jump or a U-turn at a
+ * junction never fires a prompt. 18 Dec 2026: 2 min (was 1 min). */
+export const AWAY_HOLD_MS = 120_000;
 /** At most one "different way" prompt per this long. */
 export const DEVIATION_COOLDOWN_MS = 10 * 60_000;
-/** "Not yet" / "I'm safe" quiet the prompt for this long. */
+/** "Not yet" quiets the arrived prompt for this long. */
 export const SNOOZE_MS = 10 * 60_000;
+/** "I'm safe" quiets the different-way prompt for this long. */
+export const DEVIATION_SNOOZE_MS = 15 * 60_000;
 /** A fix worse than this is too rough to judge direction from. */
 export const MAX_ACCURACY_FOR_DEVIATION_M = 100;
+/** No answer to "Are you okay?" for this long: her circle is told (server). */
+export const DEVIATION_ANSWER_WINDOW_MS = 5 * 60_000;
+
+export interface AwayState { minDistM: number | null; awaySinceMs: number | null }
+
+/**
+ * The one "moving away from the destination" rule, shared by the lock-screen
+ * prompt (evaluateFix) and the Head Out screen. `held` = she has been at least
+ * AWAY_MARGIN_M further than her closest point for AWAY_HOLD_MS.
+ * A rough fix (accuracy unknown or worse than 100 m) changes nothing.
+ */
+export function trackAway(
+  away: AwayState, distM: number, accuracyM: number | null, nowMs: number,
+): AwayState & { held: boolean } {
+  if (!Number.isFinite(distM) || accuracyM == null || !Number.isFinite(accuracyM)
+      || accuracyM > MAX_ACCURACY_FOR_DEVIATION_M) {
+    return { ...away, held: false };
+  }
+  const minDistM = away.minDistM == null ? distM : Math.min(away.minDistM, distM);
+  if (distM <= minDistM + AWAY_MARGIN_M) return { minDistM, awaySinceMs: null, held: false };
+  const awaySinceMs = away.awaySinceMs ?? nowMs;
+  return { minDistM, awaySinceMs, held: nowMs - awaySinceMs >= AWAY_HOLD_MS };
+}
+
+/**
+ * Should the phone plan a fresh route from where she is now? Yes when she is
+ * more than REROUTE_OFF_M off the drawn road with a precise fix, and the last
+ * re-plan was at least REROUTE_MIN_GAP_MS ago.
+ */
+export function needsReroute(
+  route: LatLng[] | null | undefined, fix: Fix, lastRerouteAtMs: number | null, nowMs: number,
+): boolean {
+  if (!route || route.length < 2 || !validFix(fix)) return false;
+  if (fix.accuracy == null || !Number.isFinite(fix.accuracy) || fix.accuracy > MAX_ACCURACY_FOR_DEVIATION_M) return false;
+  if (lastRerouteAtMs != null && nowMs - lastRerouteAtMs < REROUTE_MIN_GAP_MS) return false;
+  return distanceToPolylineMeters(fix.lat, fix.lng, route) > REROUTE_OFF_M;
+}
 
 export function emptyAlertState(): AlertState {
   return {
@@ -92,23 +138,15 @@ export function evaluateFix(
     return { state: next, prompt: null };
   }
 
-  // ── Different way: too rough a fix says nothing about direction.
-  if (acc == null || acc > MAX_ACCURACY_FOR_DEVIATION_M) return { state: next, prompt: null };
-
-  next.minDistM = next.minDistM == null ? dist : Math.min(next.minDistM, dist);
-  const movingAway = dist > next.minDistM + AWAY_MARGIN_M;
-  const route = target.route && target.route.length >= 2 ? target.route : null;
-  const offRoute = !!route && distanceToPolylineMeters(fix.lat, fix.lng, route) > OFF_ROUTE_M;
-
-  if (!movingAway && !offRoute) {
-    next.awaySinceMs = null;
-    return { state: next, prompt: null };
-  }
-  if (next.awaySinceMs == null) next.awaySinceMs = nowMs;
-  const held = nowMs - next.awaySinceMs >= AWAY_HOLD_MS;
+  // ── Different way: only "moving away from the destination", held 2 min.
+  // (Off the drawn road alone re-plans the route instead: needsReroute.)
+  const away = trackAway(next, dist, acc, nowMs);
+  next.minDistM = away.minDistM;
+  next.awaySinceMs = away.awaySinceMs;
+  if (!away.held) return { state: next, prompt: null };
   const cooled = next.deviationNotifiedAtMs == null || nowMs - next.deviationNotifiedAtMs >= DEVIATION_COOLDOWN_MS;
   const snoozed = next.deviationSnoozeUntilMs != null && nowMs < next.deviationSnoozeUntilMs;
-  if (held && cooled && !snoozed) {
+  if (cooled && !snoozed) {
     next.deviationNotifiedAtMs = nowMs;
     return { state: next, prompt: 'deviated' };
   }
@@ -123,7 +161,7 @@ export function snoozeArrived(state: AlertState, nowMs: number): AlertState {
 /** She tapped "I'm safe" on the different-way prompt: quiet it, and judge
  * "moving away" from where she is now (she may have changed plan). */
 export function acknowledgeDeviation(state: AlertState, nowMs: number): AlertState {
-  return { ...state, minDistM: null, awaySinceMs: null, deviationSnoozeUntilMs: nowMs + SNOOZE_MS };
+  return { ...state, minDistM: null, awaySinceMs: null, deviationSnoozeUntilMs: nowMs + DEVIATION_SNOOZE_MS };
 }
 
 /** Keep the stored route small: every n-th point, ends kept. */
