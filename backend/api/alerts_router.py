@@ -211,6 +211,9 @@ def _public_alert(a: dict, link: Optional[dict] = None, journey: Optional[dict] 
         "created_at": a["created_at"],
         "read_at": a.get("read_at"),
         "acknowledged_at": a.get("acknowledged_at"),
+        # 18 Dec 2026 voice safety: set when she tapped "I'm safe" after a
+        # silent alert, so her circle sees it was cancelled (history kept).
+        "cancelled_at": a.get("cancelled_at"),
         "access_revoked": revoked,
     }
 
@@ -337,6 +340,7 @@ async def list_alerts(filter: str = "all", user: dict = Depends(current_user)):
     q: dict = {"recipient_user_id": user["id"]}
     if filter == "active":
         q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "silent_alert", "silent_alert_clear", "location_unavailable"]}
+        q["cancelled_at"] = {"$exists": False}   # a cancelled silent alert is history, not active
     elif filter == "completed":
         q["type"] = {"$in": ["arrival_confirmed", "journey_completed", "sharing_ended"]}
     alerts = [a async for a in db.safety_alerts.find(q).sort("created_at", -1).limit(200)]

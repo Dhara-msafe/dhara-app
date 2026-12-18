@@ -81,3 +81,26 @@ test('the switch needs a saved 2+ word phrase and asks for permission when turne
   assert.match(phraseScreen, /await requestListenPermission\(\)/);
   assert.match(phraseScreen, /notifyPhraseChanged\(\);/);
 });
+
+// 18 Dec 2026: what her circle sees after she taps "I'm safe".
+const list = read('app/alerts/index.tsx');
+const detail = read('app/alerts/[id].tsx');
+const tcApi = read('src/trustedCircle/api.ts');
+
+test('a cancelled silent alert shows grey with "Cancelled · said safe at"', () => {
+  assert.match(tcApi, /cancelled_at\?: string \| null;/);
+  assert.match(list, /const tone = cancelledAt \? c\.muted : colorFor\(type\);/);
+  assert.match(list, /Cancelled · said safe at \$\{cancelledTimeLabel\(cancelledAt\)\}/);
+});
+
+test('the cancelled alert is no longer red and explains itself', () => {
+  assert.match(detail, /URGENT_SET\.has\(alert\.type\) && !alert\.cancelled_at \? styles\.bannerUrgent : styles\.bannerNeutral/);
+  assert.match(detail, /testID="alert-cancelled-note"/);
+  assert.match(detail, /said they are safe at \{cancelledTimeLabel\(alert\.cancelled_at\)\}/);
+});
+
+test('the "I\'m safe" message has its own green shield and words', () => {
+  assert.match(list, /case 'silent_alert_clear': return 'shield-checkmark';/);
+  assert.match(list, /'sharing_ended', 'silent_alert_clear'\]/);
+  assert.match(detail, /silent_alert_clear: +\(n\) => `\$\{n\} says they are safe\./);
+});

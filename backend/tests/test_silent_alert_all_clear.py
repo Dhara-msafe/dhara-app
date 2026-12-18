@@ -135,3 +135,22 @@ def test_alert_time_wording():
 def test_clear_reaches_the_same_people_as_the_alert():
     assert ar._TYPE_PERMISSION_KEY["silent_alert_clear"] == ar._TYPE_PERMISSION_KEY["silent_alert"]
     assert "silent_alert_clear" in ar._ALWAYS_PUSH_TYPES
+
+
+@pytest.mark.asyncio
+async def test_circle_sees_the_alert_as_cancelled_and_it_leaves_active(env):
+    db, sent = env
+    await db.trusted_circle_links.insert_one(_link(1, invitee_user_id="u-app"))
+    await sa.send_silent_alert(sa.SilentAlertIn(), OWNER)
+    me = {"id": "u-app"}
+    before = await ar.list_alerts("active", me)
+    assert [a["type"] for a in before] == ["silent_alert"] and before[0]["cancelled_at"] is None
+    await sa.send_all_clear(sa.AllClearIn(), OWNER)
+    everything = await ar.list_alerts("all", me)
+    alert = next(a for a in everything if a["type"] == "silent_alert")
+    assert alert["cancelled_at"]                                   # kept as history, marked cancelled
+    assert any(a["type"] == "silent_alert_clear" for a in everything)
+    active = await ar.list_alerts("active", me)
+    assert [a["type"] for a in active] == ["silent_alert_clear"]   # the cancelled alert left Active
+    detail = await ar.get_alert(alert["id"], me)
+    assert detail["cancelled_at"] == alert["cancelled_at"]
