@@ -543,7 +543,7 @@ def guardian_journey_started_email(*, owner_name: str, contact_name: str,
         '<tr><td align="center" style="padding:18px 0">'
         f'<a href="{escape(view_url)}" style="background:#12203A;color:#FFFFFF;'
         'text-decoration:none;font-size:15px;font-weight:700;border-radius:10px;'
-        'padding:12px 24px;display:inline-block">See the live area</a></td></tr>'
+        'padding:12px 24px;display:inline-block">Watch live journey</a></td></tr>'
     ) if view_url else ""
     inner = (
         '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
@@ -580,7 +580,7 @@ def guardian_missed_checkin_email(*, owner_name: str, contact_name: str,
         '<tr><td align="center" style="padding:18px 0">'
         f'<a href="{escape(view_url)}" style="background:#B3261E;color:#FFFFFF;'
         'text-decoration:none;font-size:16px;font-weight:700;border-radius:10px;'
-        'padding:14px 28px;display:inline-block">See the last known area</a></td></tr>'
+        'padding:14px 28px;display:inline-block">Watch live journey</a></td></tr>'
     ) if view_url else ""
     inner = (
         '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
@@ -622,7 +622,7 @@ def guardian_help_email(*, owner_name: str, contact_name: str, asked_at: str,
         f'<tr><td align="center" style="padding:18px 0 6px"><a href="{escape(view_url)}" '
         'style="background:#B3261E;color:#FFFFFF;text-decoration:none;font-size:16px;'
         'font-weight:700;border-radius:10px;padding:14px 28px;display:inline-block">'
-        'See where they are</a></td></tr>'
+        'Watch live journey</a></td></tr>'
     ) if view_url else ""
     inner = (
         '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'

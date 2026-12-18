@@ -245,6 +245,9 @@ def policy_snapshot() -> dict:
             (os.environ.get("WHATSAPP_ACCESS_TOKEN") or "").strip()
             and (os.environ.get("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
         ),
+        # 19 Dec 2026: how many numbers are on the WhatsApp test list. Not 0
+        # = ONLY those numbers get WhatsApp (count only, no numbers).
+        "whatsapp_test_list_count": len([n for n in (os.environ.get("PILOT_WHATSAPP_NUMBERS") or "").split(",") if n.strip()]),
         # Dec 2026: which email service is set up ("gmail", "resend" or null).
         "email_provider": _email_provider(),
         "pilot_allowlist": {

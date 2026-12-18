@@ -160,8 +160,10 @@ export async function startJourneyBgTracking(opts: {
     await AsyncStorage.setItem(K_CTX, JSON.stringify(ctx));
     await Location.startLocationUpdatesAsync(BG_TASK, {
       accuracy: Location.Accuracy.High,
-      timeInterval: 10_000,                      // live tracking: every 10 s (server throttles to 8 s)
-      distanceInterval: 10,
+      // 18 Dec 2026: every 4 s / 5 m so her circle sees the dot move like a
+      // ride-hailing app (server accepts one every 3 s).
+      timeInterval: 4_000,
+      distanceInterval: 5,
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,
       foregroundService: {
