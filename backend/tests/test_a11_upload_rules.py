@@ -128,7 +128,7 @@ class TestRepliesTheAppDependsOn:
 
     @pytest.mark.asyncio
     async def test_too_soon_says_throttled(self):
-        last = {"lat": 17.4, "lng": 78.3, "updated_at": _iso(-5), "received_at": _iso(-5)}
+        last = {"lat": 17.4, "lng": 78.3, "updated_at": _iso(-2), "received_at": _iso(-2)}  # 18 Dec: window 3 s
         out, db = await _call(_rec(last))
         assert out["skipped"] == "throttled", "A10 holds the reading and retries on this word"
         db.safety_journeys.update_one.assert_not_awaited()

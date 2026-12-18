@@ -57,14 +57,16 @@ import {
 // one every 8 s (journey_router LOCATION_MIN_INTERVAL_S).
 const WEB_AREA_MOVE_M = 300;
 const WEB_AREA_MIN_GAP_MS = 30_000;
-const POLL_INTERVAL_MS  = 10_000;   // foreground: update every 10 s
+// 18 Dec 2026 (Callistus: "real time movement of the dot ... like Uber"):
+// every 4 s now; the server accepts one every 3 s.
+const POLL_INTERVAL_MS  = 4_000;    // foreground: update every 4 s
 /** Web: restart the browser watch if no reading came in this long. */
 const WEB_STALE_MS      = 30_000;
-/** Client-side throttle, a little above the server's 8 s. */
-const SEND_MIN_GAP_MS   = 9_000;
+/** Client-side throttle, a little above the server's 3 s. */
+const SEND_MIN_GAP_MS   = 3_500;
 /** A40: how often a real fix is written to the on-phone store. */
 const CACHE_INTERVAL_MS = 20_000;
-const DISTANCE_METERS   = 10;        // only update after >10 m movement
+const DISTANCE_METERS   = 5;         // only update after >5 m movement
 const IS_WEB = Platform.OS === 'web';
 
 export type GPSState = {

@@ -91,6 +91,8 @@ TEMPLATES: dict[str, int] = {
     # 17 Dec 2026 (Callistus: "every notification on both app and WhatsApp").
     "dhara_sharing_ended": 2,          # contact, owner  (Stop sharing / journey closed by her)
     "dhara_invite_accepted": 2,        # owner first name, the person who accepted
+    # 18 Dec 2026: went a different way, no answer to "Are you okay?" in 5 min.
+    "dhara_off_route": 4,              # contact, owner, since (time), area + live link + 112
 }
 
 # Templates that end with one URL button whose address takes a variable
@@ -232,6 +234,8 @@ ALERT_TEMPLATES: dict[str, str] = {
     "arrival_confirmed": "dhara_arrived_safe",
     # 17 Dec 2026: Stop sharing went to the circle as an app notification only.
     "sharing_ended": "dhara_sharing_ended",
+    # 18 Dec 2026 (Callistus): off route and no answer for 5 minutes.
+    "route_deviation": "dhara_off_route",
 }
 
 _PARAM_MAX = 300   # well under Meta's limit; a guardian reads this on a phone
@@ -392,9 +396,15 @@ async def send_template(
     if len(button_params or []) != URL_BUTTON_TEMPLATES.get(template, 0):
         logger.error("[whatsapp] template %s called with wrong button params", template)
         return {"status": "failed", "reason": "template_mismatch"}
+    # 19 Dec 2026: these used to return without a dashboard row, so a person
+    # left off the PILOT_WHATSAPP_NUMBERS test list got nothing and no reason.
     if not e164:
+        await _log({**base, "status": "skipped", "reason": "no valid WhatsApp number"})
         return {"status": "skipped", "reason": "no_valid_number"}
     if not may_message(e164):
+        await _log({**base, "status": "skipped",
+                    "reason": "not on the WhatsApp test list (PILOT_WHATSAPP_NUMBERS)"})
+        logger.info("[whatsapp] %s skipped for %s: not on PILOT_WHATSAPP_NUMBERS", template, mask(e164))
         return {"status": "skipped", "reason": "not_on_pilot_list"}
 
     payload = build_payload(e164, template, params, button_params)
