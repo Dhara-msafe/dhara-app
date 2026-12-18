@@ -139,3 +139,27 @@ def test_live_page_polls_fast_trims_route_and_beeps():
     assert "LOCATION_MIN_INTERVAL_S = 3" in src
     assert "function trim(p)" in src and "Route updated" in src
     assert "d.phase==='off_route'" in src and "function beep()" in src
+
+
+@pytest.mark.asyncio
+async def test_guardian_email_uses_the_live_map_link():
+    """18 Dec 2026 (Callistus): the email had only the old last-area page;
+    WhatsApp had the live map. Now both use the live map link."""
+    import api.journey_router as jr
+    link = {"id": "L1", "status": "accepted", "contact_email": "v@example.com", "contact_name": "Vivek",
+            "permissions": {"temp_location": True, "missed_checkin": True}}
+    rec = _rec(destination="Sky gym", expected_checkin_at=_ago(1))
+    sent = {}
+
+    async def fake_send(**kw):
+        sent.update(kw)
+
+    with patch.object(jr, "_email_recipient", lambda l, t: "v@example.com"), \
+         patch.object(jr, "_live_view_token", AsyncMock(return_value="LIVETOKEN")), \
+         patch("mailer.email_configured", lambda: True), \
+         patch("mailer.send_email", fake_send), \
+         patch("services.guardian_email.may_email", lambda a: True), \
+         patch("services.guardian_email.guardian_live_url", lambda t: f"https://x/api/guardian/live/{t}"):
+        assert await jr._email_linked_recipient(link, rec, "Asha", "missed_checkin") is True
+    assert "https://x/api/guardian/live/LIVETOKEN" in sent["html"]
+    assert "Watch live journey" in sent["html"]

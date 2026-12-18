@@ -279,8 +279,16 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
         # to see her location.
         view_url = None
         if perms.get("temp_location"):
-            token = ge.view_token_for(link["id"])
-            view_url = ge.guardian_view_url(token) if token else None
+            # 18 Dec 2026 (Callistus): the email gets the same LIVE map link
+            # as WhatsApp (moving dot, route, ETA), not the old last-area
+            # page. Still only for someone allowed to see her location, and
+            # it works only while the journey is open.
+            live = await _live_view_token(link, rec)
+            if live:
+                view_url = ge.guardian_live_url(live)
+            else:
+                token = ge.view_token_for(link["id"])
+                view_url = ge.guardian_view_url(token) if token else None
 
         contact_name = link.get("contact_name") or ""
         if type_ == "journey_started":
