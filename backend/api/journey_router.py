@@ -377,7 +377,7 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
         # live: map, route, moving dot, destination, ETA, status. Only for a
         # person she allowed to see her location, only while it is open.
         live_token = None
-        if type_ in ("journey_started", "missed_checkin", "help_requested"):
+        if type_ in ("journey_started", "missed_checkin", "help_requested", "route_deviation"):
             live_token = await _live_view_token(link, rec)
         view_url = ge.guardian_live_url(live_token) if live_token else None
         last = (rec.get("last_location") or {}) if perms.get("temp_location") else {}
@@ -444,6 +444,10 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
             v1 = [hi, owner_name, expected, details(True)]
             choices.append(("dhara_missed_checkin_v2", v1, None))
             choices.append((wa.ALERT_TEMPLATES[type_], v1, None))
+        elif type_ == "route_deviation":
+            # 18 Dec 2026: new template, needs Meta approval (whatsapp.md §10).
+            since = _local_clock(rec.get("deviation_asked_at"))
+            choices.append((wa.ALERT_TEMPLATES[type_], [hi, owner_name, since, details(True)], None))
         elif type_ == "help_requested":
             asked = _local_clock(datetime.now(timezone.utc).isoformat())
             if live_token:
@@ -690,7 +694,8 @@ class LocationIn(BaseModel):
 # Live tracking (7 Dec 2026): the phone sends a position every 10 s while a
 # journey is active; anything arriving sooner than this after the last one is
 # answered "throttled" and held on the phone (A10).
-LOCATION_MIN_INTERVAL_S = 8
+# 18 Dec 2026: 3 s (was 8 s): phones now send every 4 s for a smooth live dot.
+LOCATION_MIN_INTERVAL_S = 3
 # A route line is at most this many points; the app thins longer lines.
 ROUTE_MAX_POINTS = 1500
 
@@ -1093,6 +1098,8 @@ async def report_help_requested(token: str, user: dict = Depends(current_user)):
     )
     if claim.modified_count == 0:
         return {"ok": True, "deduplicated": True}
+    # Asking for help answers any open "Are you okay?" (18 Dec 2026).
+    await db.safety_journeys.update_one({"token": token}, {"$set": {"deviation_asked_at": None}})
     await _notify_linked_recipients(
         user, rec, "help_requested", idempotency_suffix=now.isoformat(),
     )
@@ -1288,6 +1295,43 @@ async def change_destination(token: str, body: ChangeDestinationIn, user: dict =
         update["destination_lng"] = body.lng
     await db.safety_journeys.update_one({"token": token}, {"$set": update})
     return {"ok": True, "destination": update["destination"]}
+
+
+class DeviationIn(BaseModel):
+    """18 Dec 2026 (Callistus): the phone asked her "Are you okay? You seem
+    to be going a different way" ('asked'), or she answered "I'm okay" ('fine')."""
+    state: str = Field(..., pattern="^(asked|fine)$")
+
+
+DEVIATION_ANSWER_WINDOW_S = 5 * 60
+
+
+@router.post("/journey/status/{token}/deviation", status_code=200)
+async def report_deviation(token: str, body: DeviationIn, user: dict = Depends(current_user)):
+    """'asked' starts a 5-minute clock (kept if one is already running);
+    deadline_worker tells her circle when it runs out unanswered. 'fine'
+    stops it. "Need help" (/help) and closing the journey stop it too."""
+    rec = await db.safety_journeys.find_one({"token": token})
+    if not rec:
+        raise HTTPException(404, "Journey not found")
+    if rec["user_id"] != user["id"]:
+        raise HTTPException(403, "Not your journey")
+    if _sharing_closed(rec):
+        return {"ok": True, "skipped": "journey already completed or sharing withdrawn"}
+    now = datetime.now(timezone.utc).isoformat()
+    if body.state == "asked":
+        await db.safety_journeys.update_one(
+            {"token": token, "deviation_asked_at": None},
+            {"$set": {"deviation_asked_at": now}},
+        )
+        fresh = await db.safety_journeys.find_one({"token": token}, {"deviation_asked_at": 1})
+        return {"ok": True, "asked_at": (fresh or {}).get("deviation_asked_at"),
+                "circle_told_after_s": DEVIATION_ANSWER_WINDOW_S}
+    await db.safety_journeys.update_one(
+        {"token": token},
+        {"$set": {"deviation_asked_at": None, "deviation_answered_at": now}},
+    )
+    return {"ok": True}
 
 
 # Row 25 (removed 21 Nov 2026, owner decision): POST
@@ -1700,6 +1744,10 @@ def _live_phase(rec: dict, now: datetime) -> str:
         return "help"
     if rec.get("missed_checkin_notified_at"):
         return "missed"
+    # 18 Dec 2026: she went a different way and did not answer "Are you
+    # okay?" for 5 minutes, so her circle was told (deadline_worker).
+    if rec.get("deviation_asked_at") and rec.get("deviation_alerted_for") == rec.get("deviation_asked_at"):
+        return "off_route"
     return "on_the_way"
 
 
@@ -1733,6 +1781,7 @@ async def guardian_live_data(token: str):
         "started_at": rec.get("started_at"),
         "expected_at": rec.get("expected_checkin_at"),
         "help_at": rec.get("help_alert_at"),
+        "off_route_since": rec.get("deviation_asked_at") if phase == "off_route" else None,
     })
     if rec.get("destination_lat") is not None and rec.get("destination_lng") is not None:
         body["destination_point"] = {"lat": rec["destination_lat"], "lng": rec["destination_lng"],
@@ -1782,6 +1831,13 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(30,86,49,.45)}70%{box-shadow:0 0 0 7px rgba(30,86,49,0)}100%{box-shadow:0 0 0 0 rgba(30,86,49,0)}}
 .chip.warn{background:rgba(180,95,0,.15);color:#8A4B00}.chip.bad{background:rgba(198,40,40,.15);color:#B71C1C}
 .banner{align-self:flex-start;max-width:100%;padding:7px 12px;border-radius:14px;font-weight:700;font-size:13px;line-height:17px}
+/* 18 Dec 2026 (Callistus): danger must be impossible to miss. */
+.banner.bad,.banner.warn:not(.quiet){align-self:stretch;font-size:16px;line-height:21px;padding:12px 14px;border-radius:16px}
+.banner.bad{background:linear-gradient(180deg,#E53935,#B71C1C)!important;color:#fff!important;box-shadow:0 8px 22px rgba(198,40,40,.45);animation:throb 1.6s ease-in-out infinite}
+@keyframes throb{0%,100%{transform:scale(1)}50%{transform:scale(1.015)}}
+.toast{position:fixed;z-index:3;left:50%;top:calc(env(safe-area-inset-top) + 120px);transform:translateX(-50%);padding:8px 14px;border-radius:999px;background:rgba(14,26,51,.88);color:#fff;font-weight:700;font-size:13px;opacity:0;transition:opacity .3s ease;pointer-events:none}
+.toast.on{opacity:1}
+.snd{display:block;margin:8px auto 0;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer}
 .banner.ok{display:none}.warn.banner{background:rgba(255,236,200,.86);color:#7A4200}.bad.banner{background:rgba(255,226,226,.9);color:#9B1C1C}
 .bar{position:fixed;z-index:2;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);border-radius:22px;padding:10px}
 .stats{display:flex;gap:6px}
@@ -1819,14 +1875,16 @@ a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decorati
   <div class="st"><div class="k">Updated</div><div class="v" id="age">–</div></div>
  </div>
  <div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Directions</a><a class="btn call hide" id="call" href="tel:112">Call 112</a></div>
+ <button class="snd" id="sndbtn" type="button">🔔 Turn on sound alerts</button>
  <button class="info" id="infobtn" type="button">About this page</button>
  <div class="more hide" id="more"><p class="hide" id="gmnote" style="margin:0 0 6px"><b>Directions</b> appears only when help may be needed (Help pressed, check-in missed, or off the planned route). It opens Google Maps to their position <b>right now</b>. Google Maps will not follow it: keep this page open for the live position.</p>
  <p style="margin:0">Going to <b id="dest">–</b>. Shared with you as a trusted contact, only while the journey is open. Please do not forward this link. Dhara · MSafe Solutions</p></div>
 </div>
+<div class="toast" id="toast">Route updated</div>
 <div class="glass center hide" id="closed"><h1 id="ctitle"></h1><p id="csub"></p></div>
 <script>
 var KEY=__MAPS_KEY__;var TOKEN=location.pathname.split('/').filter(Boolean).pop();
-var map,me,acc,dest,ring,line,fitted=false,mapsReady=false,last=null;
+var map,me,acc,dest,ring,line,done,fitted=false,mapsReady=false,last=null,path=null,routeSig=null,lastTrim=0,danger0=false,audio=null;
 function $(i){return document.getElementById(i)}
 function clock(iso){if(!iso)return'–';try{return new Date(iso).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})}catch(e){return'–'}}
 function ago(s){if(s==null)return'–';if(s<60)return'just now';if(s<3600)return Math.round(s/60)+' min ago';return Math.round(s/3600)+' hr ago'}
@@ -1835,21 +1893,38 @@ function segDist(p,a,b){var r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;va
 function offRoute(d){if(!d.position||!d.route||!d.route.points||d.route.points.length<2)return false;var p=d.position,best=1e12,pts=d.route.points;for(var i=1;i<pts.length;i++){best=Math.min(best,segDist(p,{lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]}))}
  if(d.destination_point&&dist(p,d.destination_point)<=Math.max(300,d.destination_point.radius_m||0))return false;return best>Math.max(500,2*(p.accuracy||0))}
 function dur(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return m+' min';return Math.floor(m/60)+' hr '+(m%60)+' min'}
-function banner(cls,txt){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=cls==='bad'?'Needs help':cls.indexOf('quiet')>=0?'No new update':cls==='warn'?'Check in with them':'Live'}
+function banner(cls,txt){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=cls==='bad'?(last&&last.phase==='off_route'?'Off route':'Needs help'):cls.indexOf('quiet')>=0?'No new update':cls==='warn'?'Check in with them':'Live'}
 function loadMaps(){if(!KEY){return}
  window.__dharaMap=function(){mapsReady=true;map=new google.maps.Map($('map'),{zoom:13,center:{lat:20.59,lng:78.96},disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});if(last)draw(last)};
  var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){};document.head.appendChild(s)}
 // 17 Dec 2026 (Callistus: "buttery smooth"): the dot glides to each new
 // position along a short eased path instead of jumping every 10 s.
 var shown=null,anim=null;
-function place(p){me.setPosition(p);if(acc)acc.setCenter(p)}
+// 18 Dec 2026 (Callistus: "real time ... like Uber"): updates every 4 s and
+// the dot glides at an even speed across the whole gap, so it never stops.
+// The road behind the dot is greyed out and only the road ahead is blue.
+function place(p){me.setPosition(p);if(acc)acc.setCenter(p);var t=performance.now();if(t-lastTrim>200){lastTrim=t;trim(p)}}
+function nearest(p){var best=1e12,bi=0,bt=0,r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;
+ for(var i=1;i<path.length;i++){var a=path[i-1],b=path[i],ax=(a.lng-p.lng)*k,ay=(a.lat-p.lat)*m,bx=(b.lng-p.lng)*k,by=(b.lat-p.lat)*m,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0,x=ax+t*dx,y=ay+t*dy,d=x*x+y*y;if(d<best){best=d;bi=i;bt=t}}
+ var a=path[bi-1],b=path[bi];return{i:bi,pt:{lat:a.lat+(b.lat-a.lat)*bt,lng:a.lng+(b.lng-a.lng)*bt},m:Math.sqrt(best)}}
+function trim(p){if(!line||!path||path.length<2)return;var n=nearest(p);
+ if(n.m>300){line.setPath(path);if(done)done.setPath([]);return}
+ line.setPath([n.pt].concat(path.slice(n.i)));if(done)done.setPath(path.slice(0,n.i).concat([n.pt]))}
 function glideTo(q){if(!shown||dist(shown,q)>2000||document.hidden){shown=q;place(q);return}
- if(anim)cancelAnimationFrame(anim);var from=shown,t0=performance.now(),D=1400;
- function step(now){var t=Math.min(1,(now-t0)/D),e=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;shown={lat:from.lat+(q.lat-from.lat)*e,lng:from.lng+(q.lng-from.lng)*e};place(shown);if(t<1)anim=requestAnimationFrame(step);else anim=null}
+ if(anim)cancelAnimationFrame(anim);var from=shown,t0=performance.now(),D=3800;
+ function step(now){var t=Math.min(1,(now-t0)/D);shown={lat:from.lat+(q.lat-from.lat)*t,lng:from.lng+(q.lng-from.lng)*t};place(shown);if(t<1)anim=requestAnimationFrame(step);else anim=null}
  anim=requestAnimationFrame(step)}
+function toast(txt){var t=$('toast');t.textContent=txt;t.classList.add('on');setTimeout(function(){t.classList.remove('on')},4000)}
+function beep(){try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,700])}catch(e){}
+ try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();var t=audio.currentTime;
+  [0,0.35,0.7].forEach(function(o){var g=audio.createGain(),v=audio.createOscillator();v.type='square';v.frequency.value=880;g.gain.setValueAtTime(0.0001,t+o);g.gain.exponentialRampToValueAtTime(0.25,t+o+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+o+0.25);v.connect(g);g.connect(audio.destination);v.start(t+o);v.stop(t+o+0.27)})}catch(e){}}
 function setTxt(id,txt){var el=$(id);if(el.textContent===txt)return;el.style.opacity=0;setTimeout(function(){el.textContent=txt;el.style.opacity=1},160)}
 function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=false;
- if(d.route&&d.route.points){var path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});if(!line)line=new google.maps.Polyline({map:map,strokeColor:'#3A6FD8',strokeOpacity:.85,strokeWeight:5});line.setPath(path);path.forEach(function(p){b.extend(p)});any=true}
+ if(d.route&&d.route.points){var sig=d.route.points.length+':'+d.route.points[0]+':'+d.route.points[d.route.points.length-1];
+  if(sig!==routeSig){if(routeSig)toast('↪︎ Route updated · they took another way');routeSig=sig;path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});
+   if(!done)done=new google.maps.Polyline({map:map,strokeColor:'#8A94A6',strokeOpacity:.45,strokeWeight:5});
+   if(!line)line=new google.maps.Polyline({map:map,strokeColor:'#3A6FD8',strokeOpacity:.9,strokeWeight:6,zIndex:2});line.setPath(path);done.setPath([]);if(shown)trim(shown)}
+  path.forEach(function(p){b.extend(p)});any=true}
  if(d.destination_point){var p={lat:d.destination_point.lat,lng:d.destination_point.lng};if(!dest)dest=new google.maps.Marker({map:map,title:'Destination'});dest.setPosition(p);
   if(d.destination_point.radius_m){if(!ring)ring=new google.maps.Circle({map:map,strokeColor:'#1E5631',strokeOpacity:.6,strokeWeight:1,fillColor:'#1E5631',fillOpacity:.08});ring.setCenter(p);ring.setRadius(d.destination_point.radius_m)}b.extend(p);any=true}
  if(d.position){var q={lat:d.position.lat,lng:d.position.lng};if(!me)me=new google.maps.Marker({map:map,zIndex:9,icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:'#C62828',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
@@ -1864,20 +1939,23 @@ function render(d){last=d;var name=d.name||'Your contact';var off=offRoute(d);
  if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
  $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');$('sub').textContent='Started '+clock(d.started_at)+' · updates by itself';
  $('dest').textContent=d.destination||'the destination';setTxt('exp',clock(d.expected_at));
- var danger=(d.phase==='help'||d.phase==='missed'||off);
- if(d.phase==='help')banner('bad','Asked for help at '+clock(d.help_at)+'. Call '+name+' now; if no answer, call 112.');
+ var danger=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route'||off);
+ var loud=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route');if(loud&&!danger0)beep();danger0=loud;
+ if(d.phase==='help')banner('bad','🆘 Asked for help at '+clock(d.help_at)+'. Call '+name+' now; if no answer, call 112.');
+ else if(d.phase==='off_route')banner('bad','↪️ '+name+' may be off route and has not answered since '+clock(d.off_route_since)+'. Call '+name+' now; if no answer, call 112.');
  else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach '+name+'.');
- else if(off)banner('warn','Off the planned route. Maybe a detour; you may want to call '+name+'.');
+ else if(off)banner('warn','↪️ Off the planned route. Maybe a detour; you may want to call '+name+'.');
  else if(d.position&&d.position.age_seconds>=120)banner('warn quiet','No new location for '+Math.round(d.position.age_seconds/60)+' min. Their phone may be offline or out of battery. This is the last place we know.');
  else banner('ok','');
- $('call').classList.toggle('hide',!(d.phase==='help'||d.phase==='missed'));
+ $('call').classList.toggle('hide',!loud);
  if(d.position){setTxt('age',ago(d.position.age_seconds)+(d.position.age_seconds>=120?' ⚠︎':''));var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
   if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
    var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);setTxt('eta',near?'Nearly there':dur(m*1.3/sp));setTxt('etak',near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left')}}
  else{$('age').textContent='Waiting';$('eta').textContent=d.route&&d.route.duration_s?'~'+dur(d.route.duration_s):'–'}
  $('gmaps').classList.toggle('hide',!(danger&&d.position));$('gmnote').classList.toggle('hide',!danger);
  draw(d);return true}
+$('sndbtn').onclick=function(){beep();this.textContent='🔔 Sound alerts on';this.disabled=true};
 $('infobtn').onclick=function(){var m=$('more');m.classList.toggle('hide');this.textContent=m.classList.contains('hide')?'About this page':'Hide'};
-function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(render(d))setTimeout(tick,10000)}).catch(function(){$('age').textContent='Reconnecting…';setTimeout(tick,15000)})}
+function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(render(d))setTimeout(tick,4000)}).catch(function(){$('age').textContent='Reconnecting…';setTimeout(tick,8000)})}
 loadMaps();tick();
 </script></body></html>"""

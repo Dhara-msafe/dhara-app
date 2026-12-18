@@ -51,6 +51,8 @@ export default function GuardianLiveInApp() {
             onLoadEnd={() => setLoading(false)}
             onError={() => { setLoading(false); setFailed(true); }}
             geolocationEnabled={false}
+            // 18 Dec 2026: the page beeps when help is asked / they may be off route.
+            mediaPlaybackRequiresUserAction={false}
             javaScriptEnabled
             domStorageEnabled
             setSupportMultipleWindows={false}

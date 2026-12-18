@@ -7,13 +7,15 @@
  * notification with two buttons, so she can answer without opening DHARA:
  *
  *   "You've reached your destination"  [I've arrived safely] [Not yet]
- *   "You seem to be going a different way" [I'm safe] [I need help]
+ *   "Are you okay? You seem to be going a different way" [I'm safe] [I need help]
+ *   (18 Dec 2026: no answer in 5 min = the server tells her circle.)
  *
  * - "I've arrived safely" closes the journey on the server with reason
  *   "arrived" (her circle gets "arrived safely"), stops tracking, and shows a
  *   short confirmation. No app opening needed (Android runs the action in the
  *   background through the notification task below).
- * - "Not yet" / "I'm safe" only quiet the prompt for 10 minutes.
+ * - "Not yet" quiets the prompt for 10 minutes; "I'm safe" for 15 and tells
+ *   the server, so her circle is NOT told.
  * - "I need help" OPENS the app on a help screen, so nothing is ever sent to
  *   anyone by an accidental tap on the lock screen.
  *
@@ -29,8 +31,8 @@ import { router } from 'expo-router';
 import { storage } from '@/src/utils/storage';
 import { API_BASE } from '@/src/auth';
 import {
-  evaluateFix, emptyAlertState, snoozeArrived, acknowledgeDeviation,
-  type AlertState, type AlertTarget, type Fix,
+  evaluateFix, emptyAlertState, snoozeArrived, acknowledgeDeviation, needsReroute, thinRoute,
+  type AlertState, type AlertTarget, type Fix, type LatLng,
 } from '@/src/women/journeyAlertRules';
 import { haversineMeters } from '@/src/utils/mapValidation';
 import { liveNotificationText, nextSpeed, sameText } from '@/src/women/headOutLiveText';
@@ -46,6 +48,8 @@ const AUTH_TOKEN_KEY = 'gk_token';
 const K_TARGET = 'headout_alert_target_v1';
 const K_STATE = 'headout_alert_state_v1';
 const K_HANDLED = 'headout_alert_handled_v1';
+/** Last automatic re-plan from the background task: { journeyToken, at }. */
+const K_REROUTE = 'headout_bg_reroute_v1';
 /** Read by the Head Out screen: the journey was closed from a notification. */
 export const K_CLOSED_FROM_NOTIFICATION = 'headout_closed_from_notification_v1';
 
@@ -231,14 +235,18 @@ export async function onJourneyFix(journeyToken: string, fix: Fix, nowMs = Date.
     const { state: next, prompt } = evaluateFix(target, state, fix, nowMs);
     await AsyncStorage.setItem(K_STATE, JSON.stringify(next));
     await updateLive(journeyToken, target, fix, nowMs).catch(() => {});
+    await maybeReroute(journeyToken, target, fix, nowMs).catch(() => {});
     // With the Head Out screen open she already sees the same question there.
     if (!prompt || AppState.currentState === 'active') return;
     if (prompt === 'arrived') {
       await show("You've reached your destination",
         'Let your trusted circle know you arrived safely?', CAT_ARRIVED, { journeyToken });
     } else {
-      await show('You seem to be going a different way',
-        "You're moving away from your destination. Is everything okay?", CAT_DEVIATED, { journeyToken }, ALERT_CHANNEL_ID);
+      await show('Are you okay? You seem to be going a different way',
+        "You're moving away from your destination. Tap I'm safe, or your trusted circle is told in 5 minutes.",
+        CAT_DEVIATED, { journeyToken }, ALERT_CHANNEL_ID);
+      // The server starts the 5-minute clock; no answer = her circle is told.
+      await reportDeviation(journeyToken, 'asked');
     }
   } catch { /* never break location upload */ }
 }
@@ -285,6 +293,7 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
     const state = (await readJson<AlertState>(K_STATE)) ?? emptyAlertState();
     const next = action === ACT_NOT_YET ? snoozeArrived(state, now) : acknowledgeDeviation(state, now);
     await AsyncStorage.setItem(K_STATE, JSON.stringify(next)).catch(() => {});
+    if (action === ACT_SAFE && journeyToken) await reportDeviation(journeyToken, 'fine');
     return;
   }
   if (action === ACT_ARRIVED && journeyToken) {
@@ -297,6 +306,66 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   }
   // A tap on the notification itself (or the "couldn't reach" note).
   openHeadOut(data.openHelp ? { help: '1' } : {});
+}
+
+// ── Off the drawn road: plan a fresh route (18 Dec 2026, Callistus) ────────
+// "Auto routing": when she leaves the road she was shown (a detour, a short
+// cut, a closed street), the phone asks for a new route from where she is,
+// at most once a minute, and saves it on the journey so her trusted circle's
+// map shows the new line too. With the Head Out screen open, the screen does
+// the same itself, so this runs only when DHARA is in the background.
+async function maybeReroute(journeyToken: string, target: StoredTarget, fix: Fix, nowMs: number): Promise<void> {
+  if (AppState.currentState === 'active') return;
+  const last = await readJson<{ journeyToken: string; at: number }>(K_REROUTE);
+  const lastAt = last && last.journeyToken === journeyToken ? last.at : null;
+  if (!needsReroute(target.route, fix, lastAt, nowMs)) return;
+  await AsyncStorage.setItem(K_REROUTE, JSON.stringify({ journeyToken, at: nowMs }));
+  const auth = await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null);
+  if (!auth) return;
+  const { destLat, destLng } = target;
+  const r = await fetch(
+    `${API_BASE}/api/geo/directions?origin_lat=${fix.lat}&origin_lng=${fix.lng}`
+    + `&dest_lat=${destLat}&dest_lng=${destLng}`,
+    { headers: { Authorization: `Bearer ${auth}` } },
+  );
+  if (!r.ok) return;
+  const data = await r.json().catch(() => null);
+  // Only a real road route: a straight "approximate" line would re-plan again
+  // every minute without ever matching the road she is on.
+  if (!data || data.provider !== 'google' || !Array.isArray(data.polyline) || data.polyline.length < 2) return;
+  const points = data.polyline as LatLng[];
+  const current = await readJson<StoredTarget>(K_TARGET);
+  if (!current || current.journeyToken !== journeyToken
+      || current.destLat !== target.destLat || current.destLng !== target.destLng) return;
+  await AsyncStorage.setItem(K_TARGET, JSON.stringify({ ...current, route: thinRoute(points, 300) }));
+  await fetch(`${API_BASE}/api/journey/status/${journeyToken}/route`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
+    body: JSON.stringify({
+      points: thinRoute(points, 1500),
+      distance_m: data.distance_meters ?? null,
+      duration_s: data.duration_seconds ?? null,
+      from_lat: fix.lat, from_lng: fix.lng,
+    }),
+  }).catch(() => {});
+}
+
+/**
+ * Tell the server about the "Are you okay?" question (18 Dec 2026).
+ * 'asked': the 5-minute clock starts; no answer = her circle is told
+ * (deadline_worker). 'fine': she answered, nothing is sent. Never throws.
+ */
+export async function reportDeviation(journeyToken: string, state: 'asked' | 'fine', auth?: string | null): Promise<boolean> {
+  try {
+    const token = auth ?? await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null);
+    if (!token) return false;
+    const r = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/deviation`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ state }),
+    });
+    return r.ok;
+  } catch { return false; }
 }
 
 function openHeadOut(params: Record<string, string>) {
@@ -343,7 +412,7 @@ async function closeArrived(journeyToken: string): Promise<void> {
     const raw = await AsyncStorage.getItem(SESSION_KEY);
     const saved = raw ? JSON.parse(raw) : null;
     if (!saved || saved.journeyToken === journeyToken) await AsyncStorage.removeItem(SESSION_KEY);
-    await AsyncStorage.multiRemove([K_BG_CTX, K_TARGET, K_STATE]);
+    await AsyncStorage.multiRemove([K_BG_CTX, K_TARGET, K_STATE, K_REROUTE]);
     await AsyncStorage.setItem(K_CLOSED_FROM_NOTIFICATION, JSON.stringify({ journeyToken, at: new Date().toISOString() }));
   } catch { /* ignore */ }
   await show("Your circle knows you're safe ✓", 'Journey ended and location sharing stopped.').catch(() => {});
