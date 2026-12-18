@@ -396,9 +396,15 @@ async def send_template(
     if len(button_params or []) != URL_BUTTON_TEMPLATES.get(template, 0):
         logger.error("[whatsapp] template %s called with wrong button params", template)
         return {"status": "failed", "reason": "template_mismatch"}
+    # 19 Dec 2026: these used to return without a dashboard row, so a person
+    # left off the PILOT_WHATSAPP_NUMBERS test list got nothing and no reason.
     if not e164:
+        await _log({**base, "status": "skipped", "reason": "no valid WhatsApp number"})
         return {"status": "skipped", "reason": "no_valid_number"}
     if not may_message(e164):
+        await _log({**base, "status": "skipped",
+                    "reason": "not on the WhatsApp test list (PILOT_WHATSAPP_NUMBERS)"})
+        logger.info("[whatsapp] %s skipped for %s: not on PILOT_WHATSAPP_NUMBERS", template, mask(e164))
         return {"status": "skipped", "reason": "not_on_pilot_list"}
 
     payload = build_payload(e164, template, params, button_params)

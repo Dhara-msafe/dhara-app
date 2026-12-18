@@ -163,3 +163,23 @@ async def test_guardian_email_uses_the_live_map_link():
         assert await jr._email_linked_recipient(link, rec, "Asha", "missed_checkin") is True
     assert "https://x/api/guardian/live/LIVETOKEN" in sent["html"]
     assert "Watch live journey" in sent["html"]
+
+
+@pytest.mark.asyncio
+async def test_number_off_the_whatsapp_test_list_leaves_a_dashboard_row(monkeypatch):
+    """19 Dec 2026: an app member got no WhatsApp and the dashboard showed
+    nothing. A number not on PILOT_WHATSAPP_NUMBERS was dropped silently."""
+    from services import whatsapp as wa
+    from services import outbound_guard as og
+    monkeypatch.setenv("PILOT_WHATSAPP_NUMBERS", "+919010128796")
+    rows = []
+
+    async def fake_log(doc):
+        rows.append(doc)
+
+    with patch.object(wa, "_log", fake_log):
+        out = await wa.send_template(to_phone="+919000004026", template="dhara_arrived_safe_v2",
+                                     params=["Vivek", "Asha"], link_id="L1", alert_type="arrival_confirmed")
+    assert out["reason"] == "not_on_pilot_list"
+    assert rows and rows[0]["status"] == "skipped" and "test list" in rows[0]["reason"]
+    assert og.policy_snapshot()["whatsapp_test_list_count"] == 1
