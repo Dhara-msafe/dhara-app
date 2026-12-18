@@ -224,3 +224,21 @@ export async function sendSilentAlert(
   }
   return j as SilentAlertResult;
 }
+
+// ── "I'm safe" after a silent alert (18 Dec 2026, voice safety) ─────────────
+// Tells the same circle the alert was a false alarm: push now, WhatsApp once
+// the dhara_all_clear template is approved. Cannot unsend the first alert.
+export type AllClearResult = { ok: boolean; sent: number; push: number; whatsapp: number; not_reached: number; people: number };
+export async function sendAllClear(token: string, alertSentAt?: string | null): Promise<AllClearResult> {
+  const r = await fetch(`${base}/silent-alert/all-clear`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify(alertSentAt ? { alert_sent_at: alertSentAt } : {}),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = (j as any)?.detail;
+    throw new Error((d && (d.message || d)) || 'Could not tell your circle. Check your signal and try again.');
+  }
+  return j as AllClearResult;
+}

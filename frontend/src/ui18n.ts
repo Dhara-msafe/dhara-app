@@ -229,6 +229,7 @@ export const UI: Record<string, L> = {
   'me.settings':     { en: 'Settings', hi: 'सेटिंग्स', mr: 'सेटिंग्ज', ta: 'அமைப்புகள்' },
   'me.editProfile':  { en: 'Edit profile', hi: 'प्रोफ़ाइल संपादित करें', mr: 'प्रोफाइल संपादित करा', ta: 'சுயவிவரத்தைத் திருத்து' },
   'me.trustedCircle':{ en: 'Trusted Circle', hi: 'ट्रस्टेड सर्कल', mr: 'ट्रस्टेड सर्कल', ta: 'நம்பகமான வட்டம்' },
+  'me.safetyPhrase':{ en: 'Safety phrase & voice alert', hi: 'सुरक्षा वाक्य और आवाज़ अलर्ट', mr: 'सुरक्षा वाक्य आणि आवाज अलर्ट', ta: 'பாதுகாப்பு சொற்றொடர் & குரல் எச்சரிக்கை' },
   'me.familyJourney':{ en: 'Family Journey', hi: 'फैमिली जर्नी', mr: 'फॅमिली जर्नी', ta: 'குடும்பப் பயணம்' },
   'me.notifications':{ en: 'Notifications', hi: 'सूचनाएं', mr: 'सूचना', ta: 'அறிவிப்புகள்' },
   'me.privacy':      { en: 'Privacy & Security', hi: 'गोपनीयता और सुरक्षा', mr: 'गोपनीयता आणि सुरक्षा', ta: 'தனியுரிமை & பாதுகாப்பு' },

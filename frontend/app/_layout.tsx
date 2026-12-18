@@ -27,6 +27,7 @@ import { IssueReporterButton } from "@/src/components/IssueReporterButton";
 import { DockedStack } from "@/src/components/dhara/FloatingDock";
 import { ComingSoonGate } from "@/src/preview/ComingSoonGate";
 import { ShieldPinGate } from "@/src/women/ShieldPinGate";
+import { HandsFreeSafety } from "@/src/safety/HandsFreeSafety";
 import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
 import { AuthProvider, useAuth } from "@/src/auth";
@@ -632,6 +633,10 @@ export default function RootLayout() {
               <ComingSoonGate />
               {/* Women's Shield PIN: asked on every way into the Shield. */}
               <ShieldPinGate />
+              {/* Voice safety (18 Dec 2026): hands-free safety phrase while the
+                  app is open, and the "Alert sent · I'm safe · Call 112" strip.
+                  Renders nothing unless EXPO_PUBLIC_VOICE_SAFETY_V1=true. */}
+              <HandsFreeSafety />
               </EvidenceRecorderProvider>
             </AuthProvider>
           </PhoneStatusBarSpace>

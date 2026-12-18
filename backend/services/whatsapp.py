@@ -53,6 +53,7 @@ DEFAULT_LANG = "en"
 # fixed text: Meta rejects a template that starts or ends with a variable.
 TEMPLATES: dict[str, int] = {
     "dhara_silent_alert": 4,       # 17 Dec 2026: contact, owner, time, location link or "Not shared"
+    "dhara_all_clear": 3,          # 18 Dec 2026: contact, owner, time of the alert ("I'm safe")
     "dhara_safety_invite": 3,      # contact, owner, accept link
     "dhara_journey_started": 4,    # contact, owner, destination, expected time
     "dhara_missed_checkin": 4,     # contact, owner, expected time, details

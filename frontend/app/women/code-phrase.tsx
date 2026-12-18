@@ -14,6 +14,11 @@ import {
   normalizePhrase,
 } from '@/src/women/codePhraseStore';
 import { useAuth } from '@/src/auth';
+// Voice safety (18 Dec 2026): opt-in hands-free listening for this phrase.
+import { VOICE_SAFETY_ENABLED } from '@/src/safety/handsFreeState';
+import { getListenPref, setListenPref, notifyPhraseChanged } from '@/src/safety/prefs';
+import { requestListenPermission } from '@/src/safety/handsFreeListener';
+import { phraseWordCount, MIN_WORDS_FOR_IN_SENTENCE } from '@/src/women/codePhraseMatcher';
 // NF-UI-REV-09 (Group H, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels. No
 // changes to phrase save/conflict/storage logic below.
@@ -45,6 +50,16 @@ export default function CodePhrase() {
 
   // ── SOS phrase (Phase 1 — triggers emergency sequence) ──────────────────────
   const [phrase, setPhrase] = useState('');
+  // Voice safety: "Listen for my phrase while DHARA is open" (off by default).
+  const [listenOn, setListenOn] = useState(false);
+  const [listenNote, setListenNote] = useState<string | null>(null);
+  const listenScope = user?.id || 'device';
+  useEffect(() => {
+    if (!VOICE_SAFETY_ENABLED) return;
+    let alive = true;
+    getListenPref(listenScope).then((on) => { if (alive) setListenOn(on); });
+    return () => { alive = false; };
+  }, [listenScope]);
   const [saved, setSaved] = useState(false);
   const [armed, setArmed] = useState<boolean | null>(null);
   /** True when the SOS input (not yet saved) conflicts with the persisted hide phrase. */
@@ -128,6 +143,7 @@ export default function CodePhrase() {
         // Only set ARMED after the store confirms the phrase was written AND
         // verified via immediate readback. Never set ARMED on any other outcome.
         setArmed(trimmedPhrase.length > 0);
+        notifyPhraseChanged();
         setSaved(true);
         setTimeout(() => setSaved(false), 2000);
         return;
@@ -161,6 +177,7 @@ export default function CodePhrase() {
       // Confirmed removed — safe to show OFF and clear the input.
       setPhrase('');
       setArmed(false);
+      notifyPhraseChanged();
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
       return;
@@ -445,6 +462,51 @@ export default function CodePhrase() {
             Phrase matching happens entirely on this phone {'—'} never logged, never sent to any server.
           </Text>
         </View>
+
+        {/* ── Voice safety: hands-free listening (18 Dec 2026) ── */}
+        {VOICE_SAFETY_ENABLED && Platform.OS !== 'web' && (() => {
+          const longEnough = !!armed && phraseWordCount(phrase) >= MIN_WORDS_FOR_IN_SENTENCE;
+          return (
+            <View style={styles.shakeSection} testID="voice-safety-section">
+              <View style={styles.shakeRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.shakeLabel}>Listen for my phrase while DHARA is open</Text>
+                  <Text style={styles.shakeSub}>
+                    When DHARA hears your SOS phrase on any screen, it starts a recording and alerts your
+                    trusted circle. A small bar then lets you say "I'm safe" if it was a mistake, or call 112.
+                    {'\n'}Works only while DHARA is open on the screen, not when it is closed or the phone is
+                    locked. Uses your phone's speech recognition; nothing is kept or sent unless your phrase
+                    is heard. Off by default.
+                  </Text>
+                  {!longEnough && (
+                    <Text style={styles.shakeSub} testID="voice-safety-needs-phrase">
+                      Save an SOS phrase of at least {MIN_WORDS_FOR_IN_SENTENCE} words to turn this on.
+                    </Text>
+                  )}
+                  {listenNote && <Text style={styles.shakeSub} testID="voice-safety-note">{listenNote}</Text>}
+                </View>
+                <Switch
+                  value={listenOn && longEnough}
+                  disabled={!longEnough}
+                  onValueChange={async (v) => {
+                    setListenNote(null);
+                    if (v) {
+                      const ok = await requestListenPermission();
+                      if (!ok) {
+                        setListenNote('DHARA needs microphone and speech recognition permission for this. You can allow it in your phone settings.');
+                        return;
+                      }
+                    }
+                    setListenOn(v);
+                    await setListenPref(listenScope, v);
+                  }}
+                  testID="voice-safety-listen-switch"
+                  accessibilityLabel="Listen for my phrase while DHARA is open"
+                />
+              </View>
+            </View>
+          );
+        })()}
 
         {/* ── Shake opt-in (gated behind PRIVACY_COVER_V1) ── */}
         {PRIVACY_COVER_ENABLED && (
