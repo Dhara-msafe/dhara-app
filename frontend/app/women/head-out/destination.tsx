@@ -318,6 +318,8 @@ export function DestinationChooser({
   const base = API_BASE;
 
   const [value, setValue] = useState<DestinationValue>(initial);
+  const valueRef = useRef(value);
+  valueRef.current = value;
   // A36: the map sits inside this scrolling page. While her finger is on
   // the map the page must not scroll, or the drag moves the page instead
   // of the pin (tester bug T1).
@@ -562,9 +564,19 @@ export function DestinationChooser({
     // A manual pin drop/drag is deliberately NOT a "selection pair" — see
     // coordsFromSelectionRef and onChangeText's comment for why typing a
     // label afterward is allowed to keep these coordinates.
+    // A small nudge (under 300 m) of a place she picked by name (saved place,
+    // recent, search result) keeps that name: it is still the same place.
+    const wasNamedPick = coordsFromSelectionRef.current && !pinNeedsNameRef.current;
     coordsFromSelectionRef.current = false;
     autoDefaultCoordsRef.current = false;
     setCoordsAreDefaultUi(false);
+    const cur = valueRef.current;
+    if (wasNamedPick && cur.latitude != null && cur.longitude != null
+        && haversineMeters(cur.latitude, cur.longitude, lat, lng) < 300) {
+      coordsFromSelectionRef.current = true;
+      setValue(v => ({ ...v, latitude: lat, longitude: lng }));
+      return;
+    }
     // 20 Dec 2026 (Callistus): a place picked on the map NEVER keeps the
     // words from the search box ("Hyderabad" for a pin somewhere else). It
     // gets the area name found for the pin, and Next asks her to name it.
