@@ -3513,6 +3513,11 @@ expo-image@~58.0.19:
   dependencies:
     sf-symbols-typescript "^2.2.0"
 
+expo-intent-launcher@~58.0.3:
+  version "58.0.3"
+  resolved "https://registry.yarnpkg.com/expo-intent-launcher/-/expo-intent-launcher-58.0.3.tgz#6d600cd76652855af3a263dc93b0e64dc3951a49"
+  integrity sha512-m+InwjvC5z9mAEqNhOmen5TkAFU6vqGdr+CSL9XSQmEpT1YfanJsHg9mc8P5g5mCepKk39If7v9vz8v9iekrsg==
+
 expo-keep-awake@~58.0.4:
   version "58.0.4"
   resolved "https://registry.yarnpkg.com/expo-keep-awake/-/expo-keep-awake-58.0.4.tgz#2e184c222bcf0870d246fc073220c021ba84d4cc"
