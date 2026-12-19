@@ -42,6 +42,7 @@ _TITLES = {
     "route_deviation":       "May be off route",
     "help_requested":        "Help requested",
     "silent_alert":          "Silent alert",
+    "silent_alert_clear":    "Silent alert cancelled",
     "arrival_confirmed":     "Arrived safely",
     "journey_completed":     "Journey completed",
     "location_unavailable":  "Location temporarily unavailable",
@@ -54,7 +55,7 @@ URGENT_ALERT_TYPES = frozenset({"help_requested", "missed_checkin", "silent_aler
 _ALERT_COLOURS = {
     "help_requested": "#C62828", "silent_alert": "#C62828", "missed_checkin": "#E08A00",
     "route_deviation": "#E08A00", "location_unavailable": "#E08A00",
-    "arrival_confirmed": "#1E8E4A", "journey_completed": "#1E8E4A",
+    "arrival_confirmed": "#1E8E4A", "journey_completed": "#1E8E4A", "silent_alert_clear": "#1E8E4A",
 }
 
 
@@ -66,6 +67,10 @@ def circle_push_text(type_: str, owner_name: str) -> tuple[str, str]:
                            f"{who} tapped Help on their journey. Open DHARA to see where they are, then call {who}."),
         "silent_alert": (f"🆘 Silent alert from {who}",
                          f"{who} sent you a silent alert. Open DHARA now and try to reach {who}."),
+        # 18 Dec 2026 (voice safety): "I'm safe" after a silent alert. Never
+        # tells anyone to stop caring: she may have been made to tap it.
+        "silent_alert_clear": (f"✅ {who} says they are safe",
+                               f"{who} says the silent alert was a false alarm. If you are still worried, try to reach {who}."),
         "missed_checkin": (f"⏰ {who} missed a check-in",
                            f"{who} did not check in on time. Open DHARA to see their live location and call {who}."),
         "journey_started": (f"🚶 {who} started a journey",
@@ -102,6 +107,7 @@ _TYPE_PERMISSION_KEY = {
     "route_deviation":      "journey_status",
     "help_requested":       "emergency_requests",
     "silent_alert":         "emergency_requests",   # 17 Dec 2026: api/silent_alert_router.py
+    "silent_alert_clear":   "emergency_requests",   # 18 Dec 2026: same people who got the alert
     "arrival_confirmed":    "expected_arrival",
     "journey_completed":    "expected_arrival",
 }
@@ -204,6 +210,9 @@ def _public_alert(a: dict, link: Optional[dict] = None, journey: Optional[dict] 
         "created_at": a["created_at"],
         "read_at": a.get("read_at"),
         "acknowledged_at": a.get("acknowledged_at"),
+        # 18 Dec 2026 voice safety: set when she tapped "I'm safe" after a
+        # silent alert, so her circle sees it was cancelled (history kept).
+        "cancelled_at": a.get("cancelled_at"),
         "access_revoked": revoked,
     }
 
@@ -212,7 +221,7 @@ def _public_alert(a: dict, link: Optional[dict] = None, journey: Optional[dict] 
 # person's routine journey updates. Mute is labelled "Mute routine journey
 # updates" on the invite screen; it must never silence the alerts that mean
 # the traveller may need help.
-_ALWAYS_PUSH_TYPES = frozenset({"missed_checkin", "help_requested", "silent_alert"})
+_ALWAYS_PUSH_TYPES = frozenset({"missed_checkin", "help_requested", "silent_alert", "silent_alert_clear"})
 
 
 _alert_key_index_ready = False
@@ -329,7 +338,8 @@ async def unread_count(user: dict = Depends(current_user)):
 async def list_alerts(filter: str = "all", user: dict = Depends(current_user)):
     q: dict = {"recipient_user_id": user["id"]}
     if filter == "active":
-        q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "silent_alert", "location_unavailable"]}
+        q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "silent_alert", "silent_alert_clear", "location_unavailable"]}
+        q["cancelled_at"] = {"$exists": False}   # a cancelled silent alert is history, not active
     elif filter == "completed":
         q["type"] = {"$in": ["arrival_confirmed", "journey_completed", "sharing_ended"]}
     alerts = [a async for a in db.safety_alerts.find(q).sort("created_at", -1).limit(200)]

@@ -18,6 +18,7 @@ import { AddPersonSheet, CIRCLE_MAX } from '@/src/familyJourney/AddPersonSheet';
 import { getCircle } from '@/src/women/api';
 import { useAuth } from '@/src/auth';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { VOICE_SAFETY_ENABLED } from '@/src/safety/handsFreeState';
 
 const c = theme.colors;
 
@@ -209,6 +210,25 @@ export default function FamilyJourneyHub() {
                 <Text style={fjStyles.secondaryTxt}>{circleFull ? `Full (${CIRCLE_MAX} of ${CIRCLE_MAX})` : 'Add a person'}</Text>
               </Pressable>
             </View>
+
+            {/* Voice safety (18 Dec 2026): the same Safety phrases screen as
+                Women's Shield and the Me tab — one setting, three ways in. */}
+            {VOICE_SAFETY_ENABLED && (
+              <Pressable
+                style={(s) => [fjStyles.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }, focusRingStyle(s)]}
+                onPress={() => router.push('/women/code-phrase?from=family')}
+                testID="fj-safety-phrase"
+                accessibilityRole="button"
+                accessibilityLabel="Safety phrase and voice alert"
+              >
+                <Ionicons name="mic-outline" size={22} color={c.navy} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.sectionTitle}>Safety phrase & voice alert</Text>
+                  <Text style={fjStyles.cardSub}>Say your secret phrase while DHARA is open and your family is alerted.</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={c.muted} />
+              </Pressable>
+            )}
 
             {/* Good to know: every line of the earlier wording, kept */}
             <View style={fjStyles.card} testID="fj-good-to-know">
