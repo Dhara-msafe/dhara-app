@@ -57,3 +57,52 @@ export function nextSpeed(prev: number | null, metres: number, seconds: number):
 export function sameText(a: { body: string } | null, b: { body: string }): boolean {
   return !!a && a.body === b.body;
 }
+
+// ── Check-in stage (20 Dec 2026, Callistus) ─────────────────────────────────
+// Phone in the pocket, in a hurry: after she reaches the destination the
+// pinned notification keeps an "I'm safe" button in front of her until the
+// check-in time, and says plainly when that time has passed.
+
+/** "11:19 PM" on this phone's clock. */
+export function clockText(ms: number): string {
+  const d = new Date(ms);
+  const h = d.getHours();
+  const m = d.getMinutes();
+  return `${h % 12 === 0 ? 12 : h % 12}:${m < 10 ? '0' : ''}${m} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+export type CheckinStage = { stage: 'arrived' | 'missed'; title: string; body: string };
+
+/** Pinned-notification text for the check-in part of the trip, or null while
+ *  she is still on her way and the check-in time hasn't passed. */
+export function checkinStageText(i: { near: boolean; dueAtMs: number | null | undefined; nowMs: number; autoNotify?: boolean }): CheckinStage | null {
+  const due = i.dueAtMs != null && Number.isFinite(i.dueAtMs) ? i.dueAtMs : null;
+  if (due == null) return null;
+  if (i.nowMs >= due) {
+    return {
+      stage: 'missed',
+      title: "You haven't checked in",
+      body: i.autoNotify === false
+        ? "Tap I'm safe to end your journey."
+        : "Your trusted circle can see your live location. Tap I'm safe if you're okay.",
+    };
+  }
+  if (i.near) {
+    return {
+      stage: 'arrived',
+      title: `At your destination · check in by ${clockText(due)}`,
+      body: "Your circle is waiting to hear you're safe. Tap I'm safe.",
+    };
+  }
+  return null;
+}
+
+/** The loud notification at the check-in time. */
+export function deadlineAlertText(i: { dueAtMs: number; graceMin: number; autoNotify?: boolean }): { title: string; body: string } {
+  return {
+    title: "You haven't checked in",
+    body: i.autoNotify === false
+      ? "Tap I'm safe now to end your journey."
+      : `Tap I'm safe now, or your trusted circle is told at ${clockText(i.dueAtMs + i.graceMin * 60_000)}.`,
+  };
+}

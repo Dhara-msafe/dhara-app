@@ -310,7 +310,8 @@ async def create_alert_and_notify(
                     # (16 Dec 2026) names the place chosen, never where they are.
                     "title": push_title or circle_push_text(type_, owner_name)[0],
                     "message": push_message or circle_push_text(type_, owner_name)[1],
-                    "action_url": f"/alerts/{doc['id']}",
+                    # 19 Dec 2026: a journey alert opens the live page in the app.
+                    "action_url": f"/alerts/{doc['id']}" + ("?live=1" if doc.get("journey_token") else ""),
                     "alert_type": type_,
                     # 18 Dec 2026: Help / silent / missed check-in use the loud channel.
                     "urgent": "1" if type_ in URGENT_ALERT_TYPES else "0",
