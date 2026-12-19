@@ -15,7 +15,7 @@ import {
 } from '@/src/women/codePhraseStore';
 import { useAuth } from '@/src/auth';
 // Voice safety (18 Dec 2026): opt-in hands-free listening for this phrase.
-import { VOICE_SAFETY_ENABLED } from '@/src/safety/handsFreeState';
+import { VOICE_SAFETY_ENABLED, VOICE_SAFETY_CALL_112 } from '@/src/safety/handsFreeState';
 import { getListenPref, setListenPref, notifyPhraseChanged } from '@/src/safety/prefs';
 import { requestListenPermission } from '@/src/safety/handsFreeListener';
 import { phraseWordCount, MIN_WORDS_FOR_IN_SENTENCE } from '@/src/women/codePhraseMatcher';
@@ -473,7 +473,7 @@ export default function CodePhrase() {
                   <Text style={styles.shakeLabel}>Listen for my phrase while DHARA is open</Text>
                   <Text style={styles.shakeSub}>
                     When DHARA hears your SOS phrase on any screen, it starts a recording and alerts your
-                    trusted circle. A small bar then lets you say "I'm safe" if it was a mistake, or call 112.
+                    trusted circle. A small bar then lets you say "I'm safe" if it was a mistake{VOICE_SAFETY_CALL_112 ? ', or call 112' : ''}.
                     {'\n'}Works only while DHARA is open on the screen, not when it is closed or the phone is
                     locked. Uses your phone's speech recognition; nothing is kept or sent unless your phrase
                     is heard. Off by default.
