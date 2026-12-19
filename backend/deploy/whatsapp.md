@@ -372,3 +372,22 @@ Please call them to check they are okay.
 - Submitted 19 Dec 2026 6:25 AM IST (Utility, en), In review. Meta does not allow a variable twice, so the last line says "them" instead of {{2}}.
 
 Until Meta approves it, the send fails quietly and is logged in `whatsapp_messages`; the loud app alert still goes.
+
+## 11. "I'm safe" after a silent alert (18 Dec 2026, Utility template)
+
+- Category: **Utility**, Name: `dhara_all_clear`, Language: English (`en`), no header, no buttons.
+- Body (3 variables):
+
+```
+Hi {{1}}, {{2}} says they are safe. The silent alert they sent at {{3}} was a false alarm.
+
+You do not need to do anything now. If you are still worried, try to reach them, or call 112.
+```
+
+- Footer: `You get this because you are in their DHARA trusted circle.`
+- Variables: contact first name, her name, time of the alert (IST, e.g. `7:42 PM on 18 December`).
+- Samples for Meta: Priya / Anjali / 7:42 PM on 18 December.
+- Sent from `backend/api/silent_alert_router.py` (`POST /api/silent-alert/all-clear`) to the same people the silent alert goes to (accepted, emergency requests on, agreed to WhatsApp). App users get a push (alert type `silent_alert_clear`).
+- Never tells anyone to stop caring: she may have been made to tap "I'm safe".
+- Until Meta approves it, WhatsApp is skipped and logged; the push still goes and the call still succeeds.
+

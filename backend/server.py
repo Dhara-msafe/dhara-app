@@ -2419,6 +2419,7 @@ _WEBAPP_FILES = {
     "icon-192.png": "image/png",
     "icon-512.png": "image/png",
     "app-shell.js": "application/javascript",
+    "phone-frame.js": "application/javascript",
 }
 _WEBAPP_HEAD = (
     '<link rel="manifest" href="/manifest.webmanifest">'
@@ -2440,6 +2441,39 @@ _WEBAPP_HEAD = (
 # iPhone from zooming the page in when a text box is tapped.
 _WEBAPP_VIEWPORT_OLD = 'content="width=device-width, initial-scale=1, shrink-to-fit=no"'
 _WEBAPP_VIEWPORT_NEW = 'content="width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no, viewport-fit=cover"'
+
+
+# Phone frame on laptops/desktops (19 Dec 2026): on a wide screen with a
+# mouse the app is shown inside a phone (backend/webapp/phone-frame.js runs the
+# app in a phone-sized iframe). This check runs first thing in <head>; the app
+# bundle tag is swapped for a loader that starts either the app or the frame.
+# Phones and tablets (touch screens) always get the app as before. Inside the
+# frame's iframe window.top is not the page itself, so the app starts there.
+# ?full=1 turns the frame off for the tab, ?phone=1 turns it back on.
+_PHONE_FRAME_HEAD = (
+    "<script>(function(){var on=false;try{var q=location.search,s=window.sessionStorage;"
+    "if(/[?&]full=1(&|$)/.test(q))s.setItem('dhara.phoneFrame','off');"
+    "if(/[?&]phone=1(&|$)/.test(q))s.removeItem('dhara.phoneFrame');"
+    "on=window.top===window.self&&s.getItem('dhara.phoneFrame')!=='off'"
+    "&&window.innerWidth>=700&&!!window.matchMedia"
+    "&&window.matchMedia('(hover: hover) and (pointer: fine)').matches;}catch(e){on=false;}"
+    "window.__DHARA_PHONE_FRAME__=on;})();</script>"
+)
+_APP_BUNDLE_TAG = re.compile(r'<script src="(/_expo/static/js/[^"]+\.js)" defer></script>')
+
+
+def _phone_frame_loader(html: str) -> str:
+    srcs = _APP_BUNDLE_TAG.findall(html)
+    if not srcs:
+        return html
+    html = _APP_BUNDLE_TAG.sub("", html)
+    loader = (
+        "<script>(function(){var l=" + _json.dumps(srcs) + ";"
+        "if(window.__DHARA_PHONE_FRAME__)l=['/webapp/phone-frame.js'];"
+        "l.forEach(function(u){var e=document.createElement('script');e.src=u;e.async=false;"
+        "document.body.appendChild(e);});})();</script>"
+    )
+    return html.replace("</body>", loader + "</body>", 1)
 
 
 def _webapp_file(name: str):
@@ -2477,6 +2511,9 @@ def _web_page(path):
     if _WEBAPP_DIR.is_dir() and 'rel="manifest"' not in html:
         html = html.replace("</head>", _WEBAPP_HEAD + "</head>", 1)
         html = html.replace(_WEBAPP_VIEWPORT_OLD, _WEBAPP_VIEWPORT_NEW, 1)
+    if _WEBAPP_DIR.is_dir() and "__DHARA_PHONE_FRAME__" not in html:
+        html = html.replace("<head>", "<head>" + _PHONE_FRAME_HEAD, 1)
+        html = _phone_frame_loader(html)
     return _HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 

@@ -7,7 +7,7 @@ import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { AlertLocationMap } from '@/src/components/dhara/AlertLocationMap';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
-import { getAlert, markAlertRead, ackAlert, SafetyAlert } from '@/src/trustedCircle/api';
+import { getAlert, markAlertRead, ackAlert, SafetyAlert, cancelledTimeLabel } from '@/src/trustedCircle/api';
 
 import { openExternal } from '@/src/outbound';
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): visible keyboard-focus
@@ -20,6 +20,7 @@ const PRIMARY_MSG: Record<string, (owner: string) => string> = {
   missed_checkin:       (n) => `${n} hasn't responded to a scheduled check-in.`,
   help_requested:        (n) => `${n} asked for help during their journey.`,
   silent_alert:          (n) => `${n} sent you a silent alert and may need help. Try to reach them now.`,
+  silent_alert_clear:    (n) => `${n} says they are safe. The silent alert was a false alarm. If you are still worried, try to reach them.`,
   journey_started:       (n) => `${n} started a journey and shared it with you.`,
   journey_completed:     (n) => `${n} completed their journey safely.`,
   arrival_confirmed:     (n) => `${n} arrived safely at their destination.`,
@@ -104,10 +105,18 @@ export default function AlertDetail() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={['bottom']}>
       <ScreenHeader title="Journey safety alert" />
       <ScrollView contentContainerStyle={{ padding: 16 }}>
-        <View style={[styles.banner, URGENT_SET.has(alert.type) ? styles.bannerUrgent : styles.bannerNeutral]}>
-          <Text style={styles.bannerTitle}>{alert.title}</Text>
-          <Text style={styles.bannerBody}>{msgFn(alert.owner_name)}</Text>
+        <View style={[styles.banner, URGENT_SET.has(alert.type) && !alert.cancelled_at ? styles.bannerUrgent : styles.bannerNeutral]} testID={alert.cancelled_at ? 'alert-banner-cancelled' : 'alert-banner'}>
+          <Text style={styles.bannerTitle}>{alert.cancelled_at ? `${alert.title} (cancelled)` : alert.title}</Text>
+          <Text style={styles.bannerBody}>{alert.cancelled_at ? `${alert.owner_name} sent you a silent alert earlier.` : msgFn(alert.owner_name)}</Text>
         </View>
+
+        {/* 18 Dec 2026 voice safety: she tapped "I'm safe" after this alert. */}
+        {!!alert.cancelled_at && (
+          <View style={styles.noteBox} testID="alert-cancelled-note">
+            <Ionicons name="shield-checkmark-outline" size={16} color={c.navy} />
+            <Text style={styles.noteTxt}>Cancelled: {alert.owner_name} said they are safe at {cancelledTimeLabel(alert.cancelled_at)}. If you are still worried, try to reach them.</Text>
+          </View>
+        )}
 
         {/* 17 Dec 2026 (Callistus): the live map must be one tap away on
             EVERY journey alert, not only when the alert itself carried a
