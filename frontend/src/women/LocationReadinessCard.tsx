@@ -17,11 +17,14 @@
  * Native only; on web it renders nothing.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as Battery from 'expo-battery';
+import * as Device from 'expo-device';
+import * as IntentLauncher from 'expo-intent-launcher';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { theme } from '@/src/theme';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { focusRingStyle } from '@/src/a11yFocus';
@@ -30,12 +33,45 @@ import {
   readinessItems, allReady, nextToAsk, popupCopy,
   type Perm, type ReadinessItem, type ReadinessKey, type ReadinessSnapshot,
 } from '@/src/women/locationReadiness';
+import {
+  brandFor, brandStepsDone, boldParts, BRAND_STEPS_DONE_KEY,
+  type BrandGuide, type BrandStepsDone,
+} from '@/src/women/phoneBrandSteps';
 
 const c = theme.colors;
 
 function perm(p: { granted?: boolean; canAskAgain?: boolean } | null | undefined): Perm {
   if (p?.granted) return 'granted';
   return p && p.canAskAgain === false ? 'blocked' : 'denied';
+}
+
+/** This phone's software build: brand steps are asked again after an update. */
+function phoneBuild(): string {
+  return Device.osBuildFingerprint || Device.osBuildId || Device.osVersion || 'unknown';
+}
+
+async function readBrandDone(guide: BrandGuide | null): Promise<boolean> {
+  if (!guide) return true;
+  try {
+    const raw = await AsyncStorage.getItem(BRAND_STEPS_DONE_KEY);
+    return brandStepsDone(raw ? JSON.parse(raw) as BrandStepsDone : null, guide, phoneBuild());
+  } catch { return false; }
+}
+
+async function markBrandDone(guide: BrandGuide): Promise<void> {
+  const v: BrandStepsDone = { brand: guide.key, build: phoneBuild() };
+  try { await AsyncStorage.setItem(BRAND_STEPS_DONE_KEY, JSON.stringify(v)); } catch { /* ask again next time */ }
+}
+
+/** Tries the brand's own screen; DHARA's App info page if this phone hides it. */
+async function openBrandScreen(guide: BrandGuide): Promise<void> {
+  for (const sc of guide.screens) {
+    try {
+      await IntentLauncher.startActivityAsync('android.intent.action.MAIN', { packageName: sc.packageName, className: sc.className });
+      return;
+    } catch { /* not on this model/version: try the next */ }
+  }
+  await Linking.openSettings();
 }
 
 export async function readReadiness(): Promise<ReadinessSnapshot> {
@@ -47,6 +83,8 @@ export async function readReadiness(): Promise<ReadinessSnapshot> {
     Notifications.getPermissionsAsync().catch(() => null),
     wantsBackground ? Battery.isBatteryOptimizationEnabledAsync().catch(() => null) : Promise.resolve(null),
   ]);
+  const brandGuide = wantsBackground ? brandFor(Device.manufacturer, Device.brand) : null;
+  const brandDone = await readBrandDone(brandGuide);
   const acc = (fg as any)?.android?.accuracy as string | undefined;
   return {
     servicesOn,
@@ -56,6 +94,8 @@ export async function readReadiness(): Promise<ReadinessSnapshot> {
     notifications: perm(notif),
     wantsBackground,
     batteryOptimized,
+    brandGuide,
+    brandDone,
   };
 }
 
@@ -114,6 +154,7 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
           break;
         }
         case 'battery':
+        case 'brand':
           await Linking.openSettings();
           break;
         case 'notifications':
@@ -131,6 +172,8 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
       const again = readinessItems(after).find((i) => i.key === item.key);
       const nowBlocked = (item.key === 'location_allowed' && after.foreground === 'blocked' && snap.foreground !== 'blocked')
         || (item.key === 'notifications' && after.notifications === 'blocked' && snap.notifications !== 'blocked');
+      // Brand steps: she comes back from Settings to tick "I've done this".
+      if (item.key === 'brand') return;
       if (again && !again.ok && !nowBlocked) setSkipped((prev) => new Set(prev).add(item.key));
     }
   }, [snap, refresh]);
@@ -139,6 +182,12 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
     if (current?.required) { setPopupOpen(false); return; }
     if (current) setSkipped((prev) => new Set(prev).add(current.key));
   }, [current]);
+
+  const brandDone = useCallback(async () => {
+    if (!snap?.brandGuide) return;
+    await markBrandDone(snap.brandGuide);
+    await refresh();
+  }, [snap, refresh]);
 
   const reopen = useCallback(() => { setSkipped(new Set()); setPopupOpen(true); }, []);
 
@@ -187,7 +236,7 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
       <Modal visible={!!current} transparent animationType="fade" onRequestClose={notNow} statusBarTranslucent>
         <View style={styles.popBackdrop}>
           {current && copy && (
-            <View style={styles.pop} testID={`${testID}-popup`}>
+            <ScrollView style={styles.popScroll} contentContainerStyle={styles.pop} testID={`${testID}-popup`}>
               {missing.length > 1 && (
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.popStep} testID={`${testID}-popup-step`}>
                   {orderNo} of {missing.length}
@@ -195,13 +244,27 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
               )}
               <View style={[styles.popIcon, current.required ? styles.iconBad : styles.iconWarn]}>
                 <Ionicons
-                  name={current.key === 'notifications' ? 'notifications' : current.key === 'battery' ? 'battery-half' : 'location'}
+                  name={current.key === 'notifications' ? 'notifications' : current.key === 'battery' ? 'battery-half' : current.key === 'brand' ? 'phone-portrait' : 'location'}
                   size={26}
                   color={current.required ? c.emergencyRed : '#8A6A1E'}
                 />
               </View>
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.popTitle} testID={`${testID}-popup-title`}>{copy.title}</Text>
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.popBody}>{copy.body}</Text>
+              {current.key === 'brand' && snap.brandGuide && (
+                <View style={styles.steps} testID={`${testID}-brand-steps`}>
+                  {snap.brandGuide.steps.map((step, i) => (
+                    <View key={i} style={styles.stepRow}>
+                      <View style={styles.stepNo}><Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.stepNoText}>{i + 1}</Text></View>
+                      <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.stepText}>
+                        {boldParts(step).map((p, j) => (
+                          <Text key={j} style={p.bold ? styles.stepBold : undefined}>{p.text}</Text>
+                        ))}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
               {!!copy.hint && (
                 <View style={styles.popHint}>
                   <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.popHintText}>{copy.hint}</Text>
@@ -217,6 +280,30 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
               >
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.popBtnText}>{copy.primary}</Text>
               </Pressable>
+              {current.key === 'brand' && snap.brandGuide && snap.brandGuide.screens.length > 0 && (
+                <Pressable
+                  testID={`${testID}-brand-screen`}
+                  disabled={busy}
+                  onPress={() => { void openBrandScreen(snap.brandGuide!).catch(() => {}); }}
+                  style={(s) => [styles.popBtn2, focusRingStyle(s)]}
+                  accessibilityRole="button"
+                  accessibilityLabel={snap.brandGuide.screens[0].label}
+                >
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.popBtn2Text}>{snap.brandGuide.screens[0].label}</Text>
+                </Pressable>
+              )}
+              {current.key === 'brand' && (
+                <Pressable
+                  testID={`${testID}-brand-done`}
+                  onPress={() => { void brandDone(); }}
+                  style={(s) => [styles.popBtn2, focusRingStyle(s)]}
+                  accessibilityRole="button"
+                  accessibilityLabel="I've done this"
+                >
+                  <Ionicons name="checkmark" size={16} color={c.verifiedGreen} />
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={[styles.popBtn2Text, { color: c.verifiedGreen }]}>I've done this</Text>
+                </Pressable>
+              )}
               <Pressable
                 testID={`${testID}-popup-not-now`}
                 onPress={notNow}
@@ -226,7 +313,7 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
               >
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.notNowText}>Not now</Text>
               </Pressable>
-            </View>
+            </ScrollView>
           )}
         </View>
       </Modal>
@@ -247,7 +334,8 @@ const styles = StyleSheet.create({
   iconBad: { backgroundColor: '#FBE7E7' },
   iconWarn: { backgroundColor: '#FFF1D6' },
   popBackdrop: { flex: 1, backgroundColor: 'rgba(8,20,40,0.5)', justifyContent: 'center', padding: 24 },
-  pop: { backgroundColor: '#fff', borderRadius: 22, padding: 22, alignItems: 'center', gap: 8 },
+  popScroll: { backgroundColor: '#fff', borderRadius: 22, maxHeight: '92%', flexGrow: 0 },
+  pop: { padding: 22, alignItems: 'center', gap: 8 },
   popStep: { alignSelf: 'flex-end', fontFamily: theme.fonts.bodyBold, fontSize: 11, color: c.muted },
   popIcon: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   popTitle: { fontFamily: theme.fonts.displayBold, fontSize: 18, color: c.navy, textAlign: 'center' },
@@ -256,6 +344,14 @@ const styles = StyleSheet.create({
   popHintText: { fontFamily: theme.fonts.body, fontSize: 12.5, color: '#6B4F10', textAlign: 'center' },
   popBtn: { backgroundColor: c.navy, borderRadius: 14, paddingVertical: 13, alignItems: 'center', marginTop: 8, alignSelf: 'stretch' },
   popBtnText: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff' },
+  steps: { alignSelf: 'stretch', gap: 8, marginTop: 4 },
+  stepRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  stepNo: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#EEF1F6', alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  stepNoText: { fontFamily: theme.fonts.bodyBold, fontSize: 11.5, color: c.navy },
+  stepText: { flex: 1, fontFamily: theme.fonts.body, fontSize: 13, color: '#2f3744', lineHeight: 19 },
+  stepBold: { fontFamily: theme.fonts.bodyBold, color: c.ink },
+  popBtn2: { flexDirection: 'row', gap: 6, borderWidth: 1, borderColor: '#D9DEE7', borderRadius: 14, paddingVertical: 11, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
+  popBtn2Text: { fontFamily: theme.fonts.bodyBold, fontSize: 13.5, color: c.navy },
   notNow: { alignItems: 'center', paddingVertical: 8, alignSelf: 'stretch' },
   notNowText: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy },
 });
