@@ -3,7 +3,7 @@ deadline_worker.py — F1: Server-side missed check-in deadline enforcement.
 
 Background asyncio task that runs every 2 minutes inside the FastAPI process.
 
-For each in-progress journey where expected_checkin_at + 5-min grace has elapsed
+For each in-progress journey where expected_checkin_at + 2-min grace has elapsed
 and missed_checkin_notified_at is not yet set, the worker creates one
 missed_checkin alert per eligible accepted Trusted Circle recipient.
 
@@ -47,7 +47,8 @@ except Exception:   # pragma: no cover — push relay optional in some envs
 
 logger = logging.getLogger("deadline_worker")
 
-_GRACE_MINUTES: int = 5
+# 20 Dec 2026 (Callistus): 2 minutes (was 5). Safety alert: quicker is better.
+_GRACE_MINUTES: int = 2
 # 18 Dec 2026: 30 s (was 2 min) so an unanswered "Are you okay?" reaches
 # her circle within about 5.5 minutes. Each pass is a few indexed queries.
 _SCAN_SECONDS:  int = 30
@@ -134,6 +135,9 @@ async def _run_once(db) -> int:
             logger.info(
                 "[deadline] missed-checkin alerts sent for journey %s", journey_token
             )
+            # 20 Dec 2026 (Callistus, "one clean notification"): no separate
+            # push to her here; her phone's one trip card changes to "Your
+            # trusted circle was told" (headOutLiveText.checkinStageText).
         except Exception as exc:
             logger.error(
                 "[deadline] fan-out failed for journey %s: %s", journey_token, exc
@@ -194,12 +198,10 @@ async def _run_reminders(db) -> int:
             }
         else:
             push_data = {
-                "title": "Check-in coming up",
-                "message": (
-                    f"Your DHARA check-in for \"{rec.get('destination', 'your trip')}\" "
-                    f"is in {remind_before} minutes. Open the app to confirm you're safe "
-                    f"or extend your journey."
-                ),
+                # 20 Dec 2026: no place name on the lock screen (privacy rule).
+                "title": f"Check-in in {remind_before} minutes",
+                "message": ("You haven't tapped I'm safe yet. Open DHARA to check in, "
+                            "or add more time."),
                 "action_url": "/women/head-out",
             }
         try:

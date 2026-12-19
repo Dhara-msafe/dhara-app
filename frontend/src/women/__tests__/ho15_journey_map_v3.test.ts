@@ -186,7 +186,8 @@ test('no wording changes: same titles and accessibility label in v3', () => {
 
 test('index.tsx call sites unchanged (same props, no new wiring needed)', () => {
   const idx = readFileSync('app/women/head-out/index.tsx', 'utf8');
-  assert.equal((idx.match(/<ActiveJourneyMap/g) ?? []).length, 3);
+  // 19 Dec 2026: 4th call site = the missed check-in card keeps the map.
+  assert.equal((idx.match(/<ActiveJourneyMap/g) ?? []).length, 4);
   assert.doesNotMatch(idx, /UI_V22_JOURNEY/, 'flag lives inside the component, not the screen');
 });
 

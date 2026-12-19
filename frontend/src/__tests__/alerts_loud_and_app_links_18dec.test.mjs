@@ -36,3 +36,13 @@ test('circle row says who gets WhatsApp', () => {
   assert.match(s, /Alerts: DHARA app \+ WhatsApp/);
   assert.match(s, /no WhatsApp number/);
 });
+
+// 19 Dec 2026: tapping a journey alert opens the same live page as WhatsApp.
+test('19 Dec: alert detail opens the live page (server live-link, fallback to own screen)', () => {
+  const src = readFileSync('app/alerts/[id].tsx', 'utf8');
+  assert.match(src, /fetchLiveToken\(API_BASE, token, jt\)/);
+  assert.match(src, /`\/guardian\/live\/\$\{t\}` : `\/guardian\/\$\{jt\}`/);
+  assert.match(src, /live !== '1'/);
+  const lib = readFileSync('src/guardianLiveLink.ts', 'utf8');
+  assert.match(lib, /\/live-link`/);
+});

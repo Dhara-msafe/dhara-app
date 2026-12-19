@@ -83,6 +83,12 @@ function deadlineAgainstNow(input: CountdownInput, nowMs: number): number {
   return serverDeadline - serverNowMs(input.clockOffsetMs, nowMs);
 }
 
+/** The deadline as a time on THIS phone's clock (ms), e.g. to schedule a
+ *  local notification for it (20 Dec 2026). */
+export function localDeadlineAtMs(input: CountdownInput, nowMs: number): number {
+  return nowMs + deadlineAgainstNow(input, nowMs);
+}
+
 /** True once the deadline has passed. */
 export function hasExpired(input: CountdownInput, nowMs: number): boolean {
   return deadlineAgainstNow(input, nowMs) <= 0;

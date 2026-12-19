@@ -296,6 +296,6 @@ class TestDeadlineWorkerRunOnce:
         mock_notify.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_grace_period_constant_is_5_minutes(self):
-        """Hard requirement from spec: grace period is exactly 5 minutes."""
-        assert _GRACE_MINUTES == 5, f"Expected 5, got {_GRACE_MINUTES}"
+    async def test_grace_period_constant_is_2_minutes(self):
+        """Callistus 20 Dec 2026: grace period is exactly 2 minutes (was 5)."""
+        assert _GRACE_MINUTES == 2, f"Expected 2, got {_GRACE_MINUTES}"
