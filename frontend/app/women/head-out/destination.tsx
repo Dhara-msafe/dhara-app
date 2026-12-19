@@ -23,7 +23,7 @@
  */
 import { API_BASE } from '@/src/apiBase';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndicator, Platform, Modal } from 'react-native';
 import * as Location from 'expo-location';
 import { haversineMeters } from '@/src/utils/mapValidation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -348,6 +348,8 @@ export function DestinationChooser({
   // text. False when coordinates came from a manual map pin drop instead,
   // where the existing "type a nicer label for the pin you already dropped"
   // behavior is correct and intentional. See onChangeText below.
+  /** A pin was placed on the map and not named yet: Next asks for a name. */
+  const pinNeedsNameRef = useRef(false);
   const coordsFromSelectionRef = useRef(false);
 
   // ── Live position (foreground display-only, never uploaded) ─────────────────
@@ -477,6 +479,7 @@ export function DestinationChooser({
     setCoordsAreDefaultUi(false);
       setValue(v => ({ ...v, label: text, savedPlaceId: undefined, latitude: null, longitude: null }));
     } else {
+      pinNeedsNameRef.current = false;
       setValue(v => ({ ...v, label: text, savedPlaceId: undefined }));
     }
 
@@ -501,6 +504,7 @@ export function DestinationChooser({
 
   const selectSavedPlace = useCallback((p: SavedPlace) => {
     coordsFromSelectionRef.current = true;
+    pinNeedsNameRef.current = false;
     autoDefaultCoordsRef.current = false;
     setCoordsAreDefaultUi(false);
     setValue({ label: p.label, radiusMeters: p.radius_meters, savedPlaceId: p.place_id, latitude: p.latitude, longitude: p.longitude });
@@ -510,6 +514,7 @@ export function DestinationChooser({
 
   const selectRecent = useCallback((r: RecentDestination) => {
     coordsFromSelectionRef.current = true;
+    pinNeedsNameRef.current = false;
     autoDefaultCoordsRef.current = false;
     setCoordsAreDefaultUi(false);
     setValue({ label: r.label, radiusMeters: r.radiusMeters, latitude: r.latitude ?? null, longitude: r.longitude ?? null, savedPlaceId: undefined });
@@ -520,6 +525,7 @@ export function DestinationChooser({
   const selectAddressSuggestion = useCallback(async (s: UnifiedSuggestion) => {
     if (s.kind === 'coords') {
       coordsFromSelectionRef.current = true;
+      pinNeedsNameRef.current = false;
     autoDefaultCoordsRef.current = false;
     setCoordsAreDefaultUi(false);
       setValue(v => ({ label: s.label, radiusMeters: v.radiusMeters, savedPlaceId: undefined, latitude: s.latitude, longitude: s.longitude }));
@@ -539,6 +545,7 @@ export function DestinationChooser({
     placesSessionTokenRef.current = null; // session concluded — fresh token next search
     if (!details) return; // fails closed — typed text stays exactly as the user left it
     coordsFromSelectionRef.current = true;
+    pinNeedsNameRef.current = false;
     autoDefaultCoordsRef.current = false;
     setCoordsAreDefaultUi(false);   // #79: a tapped place is a deliberate choice
     setValue(v => ({ label: s.mainText || shortAddressLabel(details.label), radiusMeters: v.radiusMeters, savedPlaceId: undefined, latitude: details.latitude, longitude: details.longitude }));   // #83 fix 4: keep the place NAME
@@ -550,6 +557,7 @@ export function DestinationChooser({
   // used to stay off after a map pick because it needs a name.
   const autoLabelRef = useRef<string | null>(null);
   const pinSeqRef = useRef(0);
+  const [nameAsk, setNameAsk] = useState<string | null>(null);
   const movePin = useCallback((lat: number, lng: number) => {
     // A manual pin drop/drag is deliberately NOT a "selection pair" — see
     // coordsFromSelectionRef and onChangeText's comment for why typing a
@@ -557,9 +565,11 @@ export function DestinationChooser({
     coordsFromSelectionRef.current = false;
     autoDefaultCoordsRef.current = false;
     setCoordsAreDefaultUi(false);
+    // 20 Dec 2026 (Callistus): a place picked on the map NEVER keeps the
+    // words from the search box ("Hyderabad" for a pin somewhere else). It
+    // gets the area name found for the pin, and Next asks her to name it.
+    pinNeedsNameRef.current = true;
     setValue(v => {
-      const autoNamed = v.label.trim() === '' || (autoLabelRef.current != null && v.label === autoLabelRef.current);
-      if (!autoNamed) return { ...v, latitude: lat, longitude: lng };
       autoLabelRef.current = PIN_LABEL;
       return { ...v, label: PIN_LABEL, savedPlaceId: undefined, latitude: lat, longitude: lng };
     });
@@ -614,6 +624,7 @@ export function DestinationChooser({
     if (!created) { setSaveError(true); return; }
     setSavedPlaces(prev => [created, ...prev]);
     coordsFromSelectionRef.current = true;
+    pinNeedsNameRef.current = false;
     autoDefaultCoordsRef.current = false;
     autoLabelRef.current = null;
     setValue(v => ({ ...v, label, savedPlaceId: created.place_id }));
@@ -650,6 +661,11 @@ export function DestinationChooser({
   const handleNext = useCallback(async () => {
     const final: DestinationValue = { ...value, label: value.label.trim() };
     if (!final.label) return;
+    // Picked on the map: ask what to call it (pre-filled with the area name).
+    if (pinNeedsNameRef.current && final.latitude != null && final.longitude != null) {
+      setNameAsk(final.label === PIN_LABEL ? '' : final.label);
+      return;
+    }
     // Coordinates still carrying the current-location DEFAULT are not a
     // choice: a typed label over them must be geocoded and confirmed like a
     // coordinate-less one, or 'Charminar' would silently track the user's
@@ -673,6 +689,7 @@ export function DestinationChooser({
     // recentre the map, and ask. Coordinates are label-paired, so editing
     // the text afterwards clears them (coordsFromSelectionRef contract).
     coordsFromSelectionRef.current = true;
+    pinNeedsNameRef.current = false;
     autoDefaultCoordsRef.current = false;
     setCoordsAreDefaultUi(false);
     setValue(v => ({ ...v, latitude: hits[0].latitude, longitude: hits[0].longitude }));
@@ -680,6 +697,15 @@ export function DestinationChooser({
     setMapRecenterKey(k => k + 1);
     setPendingConfirm({ matchedLabel: hits[0].label });
   }, [value, base, proceed]);
+
+  const finishNaming = useCallback((typed: string | null) => {
+    const name = (typed ?? '').trim() || value.label.trim() || PIN_LABEL;
+    pinNeedsNameRef.current = false;
+    autoLabelRef.current = null;
+    setNameAsk(null);
+    setValue(v => ({ ...v, label: name }));
+    void proceed({ ...value, label: name });
+  }, [value, proceed]);
 
   const confirmGeocodedPoint = useCallback(() => {
     void proceed({ ...value, label: value.label.trim() });
@@ -1037,11 +1063,52 @@ export function DestinationChooser({
           </Pressable>
         )}
       </View>
+      <Modal visible={nameAsk != null} transparent animationType="fade" onRequestClose={() => setNameAsk(null)}>
+        <View style={styles.nameBackdrop}>
+          <View style={styles.nameCard} testID="headout-name-place">
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.nameTitle}>What should we call this place?</Text>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.nameSub}>
+              Your trusted circle sees this name. {value.label && value.label !== PIN_LABEL ? `We found “${value.label}” for this spot.` : 'We could not find a name for this spot.'}
+            </Text>
+            <TextInput
+              testID="headout-name-place-input"
+              value={nameAsk ?? ''}
+              onChangeText={setNameAsk}
+              placeholder="e.g. Priya's house, Office, Gym"
+              placeholderTextColor={c.muted}
+              maxLength={80}
+              autoFocus
+              selectTextOnFocus
+              returnKeyType="done"
+              onSubmitEditing={() => finishNaming(nameAsk)}
+              style={styles.nicknameInput}
+              accessibilityLabel="Name for this place"
+            />
+            <Pressable
+              testID="headout-name-place-use"
+              style={(s) => [styles.nextBtn, focusRingStyle(s)]}
+              onPress={() => finishNaming(nameAsk)}
+              accessibilityRole="button"
+            >
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.nextBtnTxt}>Use this name</Text>
+            </Pressable>
+            <Pressable testID="headout-name-place-skip" style={(s) => [styles.confirmNoBtn, focusRingStyle(s)]} onPress={() => finishNaming(null)} accessibilityRole="button">
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.confirmNoTxt}>
+                {value.label && value.label !== PIN_LABEL ? `Skip, use “${value.label}”` : 'Skip, call it “Pinned location”'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  nameBackdrop: { flex: 1, backgroundColor: 'rgba(8,43,79,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
+  nameCard: { width: '100%', maxWidth: 380, backgroundColor: '#FBF7EE', borderRadius: 20, padding: 18, gap: 12 },
+  nameTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: c.navy },
+  nameSub: { fontFamily: theme.fonts.body, fontSize: 13, color: c.ink, lineHeight: 19 },
   saveBox: { backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: '#EADFC9', padding: 12, gap: 8, marginTop: 10 },
   saveTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy },
   saveChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
