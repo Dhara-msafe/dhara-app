@@ -158,3 +158,110 @@ async def send_silent_alert(body: SilentAlertIn, user: dict = Depends(current_us
         "not_reached": skipped,
         "people": len(links),
     }
+
+
+# ── "I'm safe" after a silent alert (18 Dec 2026, voice safety) ──────────────
+# The first alert cannot be unsent. This tells the SAME people (accepted,
+# emergency requests on) that it was a false alarm: push now, WhatsApp
+# dhara_all_clear once Meta approves it (until then it is skipped and
+# logged, never a failure). Her recent silent alerts are marked cancelled.
+
+CLEAR_TYPE = "silent_alert_clear"
+CLEAR_MAX_PER_HOUR = 5
+CLEAR_MIN_GAP = timedelta(seconds=30)
+
+
+class AllClearIn(BaseModel):
+    alert_sent_at: Optional[str] = Field(default=None, max_length=40)
+
+
+def _ist_of(iso: Optional[str]) -> str:
+    """The alert's time in IST, in the same words as the alert itself."""
+    try:
+        t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=timezone.utc)
+        return t.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%-I:%M %p on %-d %B")
+    except Exception:
+        return "earlier today"
+
+
+@router.post("/all-clear")
+async def send_all_clear(body: AllClearIn, user: dict = Depends(current_user)):
+    if _is_guest(user):
+        raise HTTPException(400, {"code": "guest", "message": "Sign in to tell your trusted circle you are safe."})
+
+    from services.send_limit import check_and_record_send
+    blocked = await check_and_record_send(
+        db, CLEAR_TYPE, user["id"],
+        max_sends=CLEAR_MAX_PER_HOUR, window=timedelta(hours=1), min_gap=CLEAR_MIN_GAP,
+    )
+    if blocked:
+        raise HTTPException(429, {"code": "too_soon",
+                                  "message": "Your circle was just told. Wait a moment before sending it again."})
+
+    links = await db.trusted_circle_links.find(
+        {"owner_id": user["id"], "status": "accepted"}, {"_id": 0},
+    ).to_list(20)
+
+    from api.alerts_router import create_alert_and_notify, _type_permission_granted
+    from services import whatsapp as wa
+
+    owner_name = user.get("name") or "A DHARA user"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    alert_at = body.alert_sent_at or now_iso
+    when = _ist_of(alert_at)
+    payload = {"sent_at": now_iso, "alert_sent_at": alert_at}
+    key_base = f"silentclear:{user['id']}:{now_iso[:16]}"
+
+    # Mark her silent alerts from the last 2 hours as cancelled (shown as
+    # history; nothing is deleted).
+    try:
+        since = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+        await db.safety_alerts.update_many(
+            {"owner_id": user["id"], "type": ALERT_TYPE, "created_at": {"$gte": since},
+             "cancelled_at": {"$exists": False}},
+            {"$set": {"cancelled_at": now_iso}},
+        )
+    except Exception as e:
+        logger.warning("[silent_alert] all-clear could not mark alerts: %s", type(e).__name__)
+
+    pushed = whatsapped = reached = skipped = 0
+    for link in links:
+        got = False
+        try:
+            if not _type_permission_granted(CLEAR_TYPE, link):
+                skipped += 1
+                continue
+            if link.get("invitee_user_id"):
+                doc = await create_alert_and_notify(
+                    type_=CLEAR_TYPE, owner_id=user["id"], owner_name=owner_name,
+                    link=link, payload=payload, idempotency_key=f"{key_base}:{link['id']}",
+                    push_title=None, push_message=None,
+                )
+                if doc:
+                    pushed += 1
+                    got = True
+            number, why = await _whatsapp_number(link)
+            if not number and why:
+                await wa.log_skipped(link, CLEAR_TYPE, why)
+            if number:
+                res = await wa.send_first(
+                    to_phone=number,
+                    choices=[("dhara_all_clear", [wa.greeting_name(link), owner_name, when], None)],
+                    link_id=link.get("id"), alert_type=CLEAR_TYPE,
+                )
+                if res.get("status") in ("sent", "simulated"):
+                    whatsapped += 1
+                    got = True
+        except Exception as e:  # one person failing never stops the rest
+            logger.warning("[silent_alert] all-clear failed for one link: %s", type(e).__name__)
+        if got:
+            reached += 1
+        else:
+            skipped += 1
+
+    logger.info("[silent_alert] all-clear: push=%d whatsapp=%d skipped=%d", pushed, whatsapped, skipped)
+    return {"ok": True, "sent": reached, "push": pushed, "whatsapp": whatsapped,
+            "not_reached": skipped, "people": len(links)}
+

@@ -6,7 +6,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
-import { listAlerts, listInvitations, SafetyAlert, InviteLink } from '@/src/trustedCircle/api';
+import { listAlerts, listInvitations, SafetyAlert, InviteLink, cancelledTimeLabel } from '@/src/trustedCircle/api';
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels.
 import { UI_REVISION_V1 } from '@/src/designRevision';
@@ -20,7 +20,7 @@ const TABS = ['all', 'active', 'completed', 'invitations'] as const;
 const TAB_LABEL: Record<string, string> = { all: 'All', active: 'Active', completed: 'Completed', invitations: 'Invitations' };
 
 const URGENT_TYPES = ['missed_checkin', 'route_deviation', 'help_requested', 'silent_alert', 'location_unavailable'];
-const DONE_TYPES = ['arrival_confirmed', 'journey_completed', 'sharing_ended'];
+const DONE_TYPES = ['arrival_confirmed', 'journey_completed', 'sharing_ended', 'silent_alert_clear'];
 
 function iconFor(type: string): any {
   switch (type) {
@@ -28,6 +28,7 @@ function iconFor(type: string): any {
     case 'route_deviation': return 'navigate-outline';
     case 'help_requested': return 'warning';
     case 'silent_alert': return 'warning';
+    case 'silent_alert_clear': return 'shield-checkmark';
     case 'journey_started': return 'navigate';
     case 'journey_completed': return 'checkmark-circle';
     case 'arrival_confirmed': return 'checkmark-circle';
@@ -108,16 +109,19 @@ export default function AlertsInbox() {
           const isInvite = item.kind === 'invite';
           const unread = isInvite ? true : !item.data.read_at;
           const type = isInvite ? 'invitation' : (item.data as SafetyAlert).type;
+          // 18 Dec 2026 voice safety: she said she is safe -> grey, not urgent.
+          const cancelledAt = isInvite ? null : (item.data as SafetyAlert).cancelled_at;
+          const tone = cancelledAt ? c.muted : colorFor(type);
           return (
             <Pressable
               style={(s) => [styles.card, focusRingStyle(s)]}
               testID={isInvite ? `alerts-row-invite-${item.data.id}` : `alerts-row-${item.data.id}`}
               onPress={() => router.push(isInvite ? `/invite/${item.data.id}` as any : `/alerts/${item.data.id}` as any)}
               accessibilityRole="button"
-              accessibilityLabel={isInvite ? `Trusted Circle invitation from ${(item.data as InviteLink).owner_name}` : `${(item.data as SafetyAlert).title}, from ${(item.data as SafetyAlert).owner_name}${unread ? ', unread' : ''}`}
+              accessibilityLabel={isInvite ? `Trusted Circle invitation from ${(item.data as InviteLink).owner_name}` : `${(item.data as SafetyAlert).title}, from ${(item.data as SafetyAlert).owner_name}${cancelledAt ? ', cancelled, they said they are safe' : ''}${unread ? ', unread' : ''}`}
             >
-              <View style={[styles.iconWrap, { backgroundColor: colorFor(type) + '1A' }]}>
-                <Ionicons name={isInvite ? 'person-add' : iconFor(type)} size={20} color={colorFor(type)} />
+              <View style={[styles.iconWrap, { backgroundColor: tone + '1A' }]}>
+                <Ionicons name={isInvite ? 'person-add' : (cancelledAt ? 'close-circle-outline' : iconFor(type))} size={20} color={tone} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.cardTitle} numberOfLines={1}>
@@ -125,6 +129,7 @@ export default function AlertsInbox() {
                 </Text>
                 <Text style={styles.cardSub} numberOfLines={1}>
                   {isInvite ? `From ${(item.data as InviteLink).owner_name}` : `From ${(item.data as SafetyAlert).owner_name}`}
+                  {!!cancelledAt && <Text testID={`alerts-row-cancelled-${item.data.id}`}>{` · Cancelled · said safe at ${cancelledTimeLabel(cancelledAt)}`}</Text>}
                 </Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>

@@ -155,7 +155,17 @@ export type SafetyAlert = {
   id: string; type: string; title: string; owner_name: string; link_id: string | null;
   journey_token: string | null; payload: any; state: string; created_at: string;
   read_at: string | null; acknowledged_at: string | null; access_revoked?: boolean; permissions?: Permissions;
+  /** 18 Dec 2026: set when she said she is safe after a silent alert. */
+  cancelled_at?: string | null;
 };
+
+/** "7:44 PM" for a cancelled alert's note (the phone's own time zone). */
+export function cancelledTimeLabel(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
 
 export async function listAlerts(token: string, filter: 'all' | 'active' | 'completed' = 'all'): Promise<SafetyAlert[]> {
   try {
@@ -223,4 +233,22 @@ export async function sendSilentAlert(
     throw new Error((d && (d.message || d)) || 'The alert could not be sent. Check your signal and try again.');
   }
   return j as SilentAlertResult;
+}
+
+// ── "I'm safe" after a silent alert (18 Dec 2026, voice safety) ─────────────
+// Tells the same circle the alert was a false alarm: push now, WhatsApp once
+// the dhara_all_clear template is approved. Cannot unsend the first alert.
+export type AllClearResult = { ok: boolean; sent: number; push: number; whatsapp: number; not_reached: number; people: number };
+export async function sendAllClear(token: string, alertSentAt?: string | null): Promise<AllClearResult> {
+  const r = await fetch(`${base}/silent-alert/all-clear`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify(alertSentAt ? { alert_sent_at: alertSentAt } : {}),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = (j as any)?.detail;
+    throw new Error((d && (d.message || d)) || 'Could not tell your circle. Check your signal and try again.');
+  }
+  return j as AllClearResult;
 }
