@@ -165,11 +165,12 @@ export async function startJourneyBgTracking(opts: {
     await AsyncStorage.setItem(K_CTX, JSON.stringify(ctx));
     await quietLocationServiceNotice();
     await Location.startLocationUpdatesAsync(BG_TASK, {
-      accuracy: Location.Accuracy.High,
-      // 18 Dec 2026: every 4 s / 5 m so her circle sees the dot move like a
-      // ride-hailing app (server accepts one every 3 s).
-      timeInterval: 4_000,
-      distanceInterval: 5,
+      // 20 Dec 2026 (Callistus: "very very precise"): navigation-grade GPS,
+      // every 2 s / 3 m (server accepts one every 1 s). Standing still sends
+      // nothing (3 m rule), which saves battery.
+      accuracy: Location.Accuracy.BestForNavigation,
+      timeInterval: 2_000,
+      distanceInterval: 3,
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,
       foregroundService: {
