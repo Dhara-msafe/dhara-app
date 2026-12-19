@@ -362,11 +362,13 @@ Their DHARA journey is going a different way, and they have not answered the app
 
 {{4}}
 
-Please call {{2}} to check they are okay.
+Please call them to check they are okay.
 ```
 
 - Footer: `You get this because you are in their DHARA trusted circle.`
 - Sample values: `Vivek`, `Asha`, `8:42 PM on 18 December`, `Last known area: Banjara Hills. Follow it live: https://api.askdhara.in/api/guardian/live/abc123 If you cannot reach them and are worried, call 112.`
 - {{4}} is the same "details" line the v2 missed check-in / help messages use (area if she shares location, live link, 112).
+
+- Submitted 19 Dec 2026 6:25 AM IST (Utility, en), In review. Meta does not allow a variable twice, so the last line says "them" instead of {{2}}.
 
 Until Meta approves it, the send fails quietly and is logged in `whatsapp_messages`; the loud app alert still goes.
