@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { fetchLiveToken } from '@/src/guardianLiveLink';
+import { API_BASE } from '@/src/auth';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { AlertLocationMap } from '@/src/components/dhara/AlertLocationMap';
 import { theme } from '@/src/theme';
@@ -42,11 +44,29 @@ function journeyStatusLabel(status?: string | null): string {
 
 export default function AlertDetail() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, live } = useLocalSearchParams<{ id: string; live?: string }>();
   const { token } = useAuth();
   const [alert, setAlert] = useState<SafetyAlert | null>(null);
   const [loading, setLoading] = useState(true);
   const [acking, setAcking] = useState(false);
+  const [openingLive, setOpeningLive] = useState(false);
+
+  // 19 Dec 2026 (Callistus): open the same live page as the WhatsApp link
+  // (map, moving dot, route, status). Falls back to the app's own screen.
+  const openLive = useCallback(async (jt: string) => {
+    setOpeningLive(true);
+    const t = token ? await fetchLiveToken(API_BASE, token, jt) : null;
+    setOpeningLive(false);
+    router.push((t ? `/guardian/live/${t}` : `/guardian/${jt}`) as any);
+  }, [token, router]);
+
+  // Tapped from a notification (?live=1): go straight to the live page.
+  const autoLiveDone = useRef(false);
+  useEffect(() => {
+    if (live !== '1' || autoLiveDone.current || !alert?.journey_token || alert.access_revoked) return;
+    autoLiveDone.current = true;
+    void openLive(alert.journey_token);
+  }, [live, alert, openLive]);
 
   useEffect(() => {
     (async () => {
@@ -116,14 +136,14 @@ export default function AlertDetail() {
             journey, so its presence is the gate. */}
         {!!alert.journey_token && !revoked && (
           <Pressable
-            onPress={() => router.push(`/guardian/${alert.journey_token}` as any)}
+            onPress={() => { if (!openingLive) void openLive(alert.journey_token!); }}
             style={(s) => [styles.liveBtn, { marginTop: 0, marginBottom: 12 }, focusRingStyle(s)]}
             testID="alert-see-live"
             accessibilityRole="button"
             accessibilityLabel={`See ${alert.owner_name}'s live location`}
           >
             <Ionicons name="navigate" size={16} color="#fff" />
-            <Text style={styles.liveBtnTxt}>See live location on the map</Text>
+            <Text style={styles.liveBtnTxt}>{openingLive ? 'Opening live map…' : 'See live location on the map'}</Text>
           </Pressable>
         )}
 

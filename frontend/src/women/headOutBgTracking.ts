@@ -48,9 +48,14 @@ export interface BgTrackingCtx {
 }
 
 /** Timeout guard: how long past the journey's expected check-in the service
- * may run before self-stopping. Covers the deadline-worker's grace and an
- * "Extend time" the ctx hasn't heard about, without ever tracking for hours. */
-export const AUTO_STOP_GRACE_MS = 45 * 60 * 1000;
+ * may run before self-stopping.
+ * 19 Dec 2026 (Callistus): a MISSED check-in is exactly when her circle needs
+ * to see where she is, so sharing now keeps going after the check-in time
+ * (was 45 min) until she ends the journey, for at most 3 hours. After that
+ * her circle keeps seeing her last location. Same window as the Head Out
+ * screen (SHARE_AFTER_MISSED_MS). */
+export const AUTO_STOP_GRACE_MS = 3 * 60 * 60 * 1000;
+export const SHARE_AFTER_MISSED_MS = AUTO_STOP_GRACE_MS;
 
 /** Pure: compute the task's self-stop time from the journey's deadline. */
 export function computeAutoStopAt(expectedCheckinAtIso: string | null, nowIso: string): string {

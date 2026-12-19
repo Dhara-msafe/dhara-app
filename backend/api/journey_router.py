@@ -1492,6 +1492,23 @@ def _age_seconds(iso: str | None, now: datetime) -> int | None:
     return max(0, int((now - taken).total_seconds()))
 
 
+@router.get("/journey/{token}/live-link", status_code=200)
+async def get_live_link(token: str, user: dict = Depends(current_user)):
+    """19 Dec 2026 (Callistus): a trusted person who taps a DHARA notification
+    sees the same live page as the WhatsApp / email "View live journey" link,
+    inside the app. Same gates as the guardian view (accepted, listed on this
+    journey, journey_status) plus temp_location. Returns this person's own live
+    page token, or 404 when there is nothing to show (closed / no permission),
+    so the app falls back to its own journey screen."""
+    rec, _level, link = await _guardian_access_check(token, user)
+    if _sharing_closed(rec):
+        raise HTTPException(404, "Sharing has ended")
+    live = await _live_view_token(link, rec)
+    if not live:
+        raise HTTPException(404, "No live view for this person")
+    return {"live_token": live}
+
+
 @router.get("/journey/{token}/guardian", status_code=200)
 async def get_guardian_view(token: str, user: dict = Depends(current_user)):
     """Sign-in-gated Guardian endpoint (PR-1B full).
