@@ -63,8 +63,9 @@ test('a denied OS permission is reported, never swallowed', async () => {
 test('timeout: the task self-stops past the journey deadline + grace', () => {
   const stopAt = mod.computeAutoStopAt('2026-11-26T10:00:00.000Z', '2026-11-26T09:00:00.000Z');
   assert.equal(stopAt, new Date(Date.parse('2026-11-26T10:00:00.000Z') + mod.AUTO_STOP_GRACE_MS).toISOString());
-  assert.equal(mod.shouldAutoStop({ autoStopAt: stopAt }, '2026-11-26T10:44:59.000Z'), false);
-  assert.equal(mod.shouldAutoStop({ autoStopAt: stopAt }, '2026-11-26T10:45:00.000Z'), true);
+  // 19 Dec 2026: sharing keeps going for 3 h after a missed check-in.
+  assert.equal(mod.shouldAutoStop({ autoStopAt: stopAt }, '2026-11-26T12:59:59.000Z'), false);
+  assert.equal(mod.shouldAutoStop({ autoStopAt: stopAt }, '2026-11-26T13:00:00.000Z'), true);
   assert.equal(mod.shouldAutoStop(null, '2026-11-26T10:00:00.000Z'), true, 'no journey context = stop');
   assert.equal(mod.shouldAutoStop({ autoStopAt: 'garbage' }, '2026-11-26T10:00:00.000Z'), true);
 });

@@ -39,8 +39,10 @@ import { useLocationUpload } from '@/src/hooks/useLocationUpload';
 import { useLocationUploadQueue } from '@/src/safety/locationUploadQueue';
 import {
   clockOffsetMs, secondsLeft, graceSecondsLeft, hasExpired,
+  localDeadlineAtMs,
 } from '@/src/safety/serverClock';
 import { ActiveJourneyMap } from '@/src/women/ActiveJourneyMap';
+import { SHARE_AFTER_MISSED_MS } from '@/src/women/headOutBgTracking';
 import { DestinationMapPicker } from '@/src/women/DestinationMapPicker';
 import { isValidCoord, isValidRadius, haversineMeters, distanceToPolylineMeters } from '@/src/utils/mapValidation';
 import { listAcceptedRecipients, getPhotoViewToken, type InviteLink } from '@/src/trustedCircle/api';
@@ -112,7 +114,7 @@ const DISMISS_COOLDOWN_MS = 5 * 60 * 1000;
 // window that already exists; it does not independently control when the
 // server actually escalates (changing one without the other would make this
 // countdown lie about when the circle actually gets notified).
-const GRACE_MINUTES = 5;
+const GRACE_MINUTES = 2;
 // A GPS fix older than this is shown as "looks offline" — this can't know
 // the phone's actual network state, only that we haven't heard a new
 // position in a while, which is the honest signal actually available here.
@@ -222,6 +224,10 @@ export default function HeadOut() {
   const [session, setSession] = useState<HeadOutSession | null>(null);
   const [secsLeft, setSecsLeft] = useState(0);
   const [expired, setExpired] = useState(false);
+  // 19 Dec 2026 (Callistus): after a missed check-in, live sharing keeps going
+  // (her circle sees where she is, then her last location) until she ends the
+  // journey or SHARE_AFTER_MISSED_MS has passed since the check-in time.
+  const [sharingOver, setSharingOver] = useState(false);
   // Seconds remaining in the post-expiry grace window before the server's
   // own deadline_worker would auto-notify the circle — null until expired.
   const [graceSecsLeft, setGraceSecsLeft] = useState<number | null>(null);
@@ -475,7 +481,7 @@ export default function HeadOut() {
   // fully elapsed, since nothing on this screen needs to keep updating after that.
   useEffect(() => {
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
-    if (!session) { setSecsLeft(0); setExpired(false); setGraceSecsLeft(null); return; }
+    if (!session) { setSecsLeft(0); setExpired(false); setSharingOver(false); setGraceSecsLeft(null); return; }
 
     // A28: the deadline the server holds wins; the phone's own is the
     // fallback until the server has confirmed the journey.
@@ -490,6 +496,7 @@ export default function HeadOut() {
       if (!hasExpired(clock, now)) {
         setSecsLeft(secondsLeft(clock, now));
         setExpired(false);
+        setSharingOver(false);
         setGraceSecsLeft(null);
         return;
       }
@@ -497,7 +504,9 @@ export default function HeadOut() {
       setExpired(true);
       const graceLeft = graceSecondsLeft(clock, GRACE_MINUTES * 60 * 1000, now);
       setGraceSecsLeft(graceLeft);
-      if (graceLeft === 0 && timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+      const over = graceSecondsLeft(clock, SHARE_AFTER_MISSED_MS, now) === 0;
+      setSharingOver(over);
+      if (graceLeft === 0 && over && timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
     };
     tick();
     timerRef.current = setInterval(tick, 1000);
@@ -1015,18 +1024,17 @@ export default function HeadOut() {
   // task also self-stops past its deadline, so a killed app can't track on.
   useEffect(() => {
     if (!bgTrackingOffered) return;
-    void reconcileBgTracking(expired ? null : (journeyToken ?? null));
-  }, [bgTrackingOffered, journeyToken, expired]);
+    void reconcileBgTracking(sharingOver ? null : (journeyToken ?? null));
+  }, [bgTrackingOffered, journeyToken, sharingOver]);
 
   const realGps = useJourneyGPS(
     journeyToken,
     // A35: once she has tapped "I'm safe", stop reading and sending location,
     // even while that request is still waiting to reach the server.
-    GO1B_GPS_ENABLED && !!session && !expired && locationConsentGiven && !session.pendingSafe,
+    GO1B_GPS_ENABLED && !!session && !sharingOver && locationConsentGiven && !session.pendingSafe,
     handlePermDenied,
-    // A10b: when the check-in time passes, tracking stops but her circle has
-    // just been alerted, so a reading still waiting on this phone must still
-    // be sent. Same conditions as above, without `!expired`.
+    // A10b: a reading still waiting on this phone must still be sent after
+    // sharing stops. Same conditions as above, without `!sharingOver`.
     {
       keepRetryingHeld: GO1B_GPS_ENABLED && !!session && locationConsentGiven && !session.pendingSafe,
       onJourneyClosed: handleJourneyClosedByServer,
@@ -1070,7 +1078,7 @@ export default function HeadOut() {
   const destKeyRef = useRef('');
   destKeyRef.current = `${session?.latitude ?? ''},${session?.longitude ?? ''}`;
   useEffect(() => {
-    if (!GO1C_LIVE_ROUTE_ENABLED || expired || !hasDestCoord || !isValidCoord(gps.latitude, gps.longitude)) return;
+    if (!GO1C_LIVE_ROUTE_ENABLED || sharingOver || !hasDestCoord || !isValidCoord(gps.latitude, gps.longitude)) return;
     if (routeInFlightRef.current) return;
     if (Date.now() - routeFailedAtRef.current < ROUTE_RETRY_AFTER_FAIL_MS) return;
     if (routeInfo) {
@@ -1101,7 +1109,7 @@ export default function HeadOut() {
       })
       .catch(() => { routeFailedAtRef.current = Date.now(); })   // non-fatal — map/ETA keeps the previous (or no) route
       .finally(() => { routeInFlightRef.current = false; });
-  }, [gps.latitude, gps.longitude, hasDestCoord, expired, routeInfo, session, authToken]);
+  }, [gps.latitude, gps.longitude, hasDestCoord, sharingOver, routeInfo, session, authToken]);
 
   // Live tracking: save the route on the journey so her trusted person's map
   // draws the same line and arrival time without a second paid request. Runs
@@ -1165,15 +1173,28 @@ export default function HeadOut() {
   // ask "You've reached your destination" / "different way?" on the lock
   // screen. Re-sent when the destination, radius or shown route changes.
   const alertRoute = routeInfo?.polyline ?? null;
+  // 20 Dec 2026: also the check-in time, so the phone can keep "I'm safe" on
+  // the pinned notification after arrival and beep loudly at the check-in time.
+  const alertDueAtMs = session
+    ? localDeadlineAtMs({
+        serverDeadlineAt: session.serverDeadlineAt,
+        clockOffsetMs: session.clockOffsetMs,
+        localDeadlineMs: session.startTime + session.durationMins * 60 * 1000,
+      }, Date.now())
+    : null;
+  const alertDueKey = alertDueAtMs != null ? Math.round(alertDueAtMs / 10_000) : null;
   useEffect(() => {
-    if (!journeyAlertsSupported() || !journeyToken || expired || !hasDestCoord) return;
+    if (!journeyAlertsSupported() || !journeyToken || sharingOver || !hasDestCoord) return;
     void setJourneyAlertTarget({
       journeyToken,
       destLat: session!.latitude!, destLng: session!.longitude!,
       radiusM: arrivalRadius,
       route: thinRoute(alertRoute, 300),
+      dueAtMs: alertDueAtMs,
+      autoNotify: session?.autoNotifyOnNoResponse !== false,
     });
-  }, [journeyToken, expired, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [journeyToken, sharingOver, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute, alertDueKey, session?.autoNotifyOnNoResponse]);
 
   // Only trust a fix that is recent AND at least as precise as the arrival radius.
   const fixIsFresh = gps.lastFixAt != null && Date.now() - gps.lastFixAt < OFFLINE_THRESHOLD_MS;
@@ -1611,9 +1632,26 @@ export default function HeadOut() {
 
       {expired ? (
             <View style={[styles.activeCard, styles.expiredCard]} testID="headout-expired-card">
+              {/* 19 Dec 2026 (Callistus): keep the live map after a missed
+                  check-in: where she is now, the route and where she chose to go. */}
+              {hasDestCoord && (
+                <ActiveJourneyMap
+                  testID="headout-expired-map"
+                  currentLat={smoothPos.lat} currentLng={smoothPos.lng}
+                  destLat={session.latitude!} destLng={session.longitude!}
+                  radiusMeters={arrivalRadius} routePolyline={routeInfo?.polyline ?? null}
+                />
+              )}
               <Ionicons name="cloud-offline-outline" size={32} color={c.emergencyRed} />
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.expiredTitle}>Check-in not received</Text>
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note}>{"We haven't received your check-in."}</Text>
+              {GO1B_GPS_ENABLED && locationConsentGiven && !session.pendingSafe && (
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note} testID="headout-expired-sharing">
+                  {sharingOver
+                    ? 'Live sharing has stopped. Your trusted circle can still see your last location.'
+                    : 'Your trusted circle can still see your live location until you check in or end the journey.'}
+                </Text>
+              )}
 
               {GO1B_GPS_ENABLED && (
                 <View style={styles.statusCard} testID="headout-phone-status">
@@ -2238,7 +2276,7 @@ export default function HeadOut() {
         {journeyToken && (session.recipientLinkIds?.length ?? 0) > 0
           ? (session.autoNotifyOnNoResponse === false
               ? 'Your selected trusted circle was told this journey started. They are not alerted automatically if you miss a check-in.'
-              : 'Your selected trusted circle was told this journey started. If you miss your check-in, they are alerted 5 minutes after the timer ends.')
+              : 'Your selected trusted circle was told this journey started. If you miss your check-in, they are alerted 2 minutes after the timer ends.')
           : journeyToken
               ? 'No alerts have been sent. Your journey timer runs on DHARA\u2019s server, but no Trusted Circle was selected, so nobody is told automatically.'
               : 'Nothing has been sent and DHARA\u2019s server could not record this journey \u2014 your session is saved on this device only, and no alerts can be sent.'}
