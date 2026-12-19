@@ -49,3 +49,40 @@ export function isCodePhraseMatch(input: string, stored: string): boolean {
   if (!input || !stored) return false;
   return normalize(input) === normalize(stored);
 }
+
+/** Fewest words a phrase needs before it may match inside a longer sentence,
+ * and before hands-free listening may be switched on. A one-word phrase
+ * ("help", "stop") occurs in ordinary speech, so it only matches alone. */
+export const MIN_WORDS_FOR_IN_SENTENCE = 2;
+
+/** Number of words in a phrase after the same normalisation. */
+export function phraseWordCount(stored: string): number {
+  const n = normalize(stored || '');
+  return n ? n.split(' ').length : 0;
+}
+
+/**
+ * 18 Dec 2026 — the phrase said inside a sentence.
+ *
+ * True when the stored phrase appears in the input as WHOLE WORDS, IN ORDER,
+ * next to each other, after the same normalisation as isCodePhraseMatch:
+ *   "blue moon"  in "help, blue moon now"  → MATCH
+ *   "blue moon"  in "Blue Moon!"           → MATCH (exact still matches)
+ *   "blue moon"  in "blue moonlight"       → NO MATCH (not a whole word)
+ *   "blue moon"  in "moon blue"            → NO MATCH (order)
+ *   "blue moon"  in "blue big moon"        → NO MATCH (must be adjacent)
+ * A phrase shorter than MIN_WORDS_FOR_IN_SENTENCE words only matches the
+ * whole input (exactly like isCodePhraseMatch), so one common word never
+ * fires inside ordinary speech.
+ * Still deterministic: no fuzzy, semantic or LLM matching.
+ */
+export function containsCodePhrase(input: string, stored: string): boolean {
+  if (!input || !stored) return false;
+  const needle = normalize(stored);
+  const hay = normalize(input);
+  if (!needle || !hay) return false;
+  if (hay === needle) return true;
+  if (needle.split(' ').length < MIN_WORDS_FOR_IN_SENTENCE) return false;
+  return (' ' + hay + ' ').includes(' ' + needle + ' ');
+}
+
