@@ -180,3 +180,47 @@ test('destination: map pin turns Next on, map waits for location, save-a-place o
   assert.match(src, /testID="headout-save-as-nickname"/);
   assert.match(src, /\$\{base\}\/api\/safety\/places`, \{\s*method: 'POST'/);
 });
+
+// ── 19 Dec 2026 "the triangle" (Callistus): A -> C -> B on another road is
+// fine (the route re-plans from C), only going off to D asks "Are you okay?".
+// She walks from A (12.0, 77.0) towards C (11.995, 77.012) in 15 steps of
+// 20 s, then on to B. Once she is 150 m off the drawn road the phone re-plans.
+function walk(replanVia: (pos: [number, number]) => [number, number][]) {
+  const C: [number, number] = [11.995, 77.012];
+  const tgt = { ...target, route: target.route.slice() };
+  let st = emptyAlertState(); let t = 0; let replanned = false;
+  const prompts: string[] = [];
+  const path: [number, number][] = [];
+  for (let i = 0; i <= 15; i++) path.push([12.0 - 0.005 * i / 15, 77.0 + 0.012 * i / 15]);
+  for (let i = 1; i <= 15; i++) path.push([C[0] + (12.02 - C[0]) * i / 15, C[1] + (77.0 - C[1]) * i / 15]);
+  for (const [lat, lng] of path) {
+    const r = evaluateFix(tgt, st, fix(lat, lng), t); st = r.state;
+    if (r.prompt) prompts.push(r.prompt);
+    if (!replanned && needsReroute(tgt.route, fix(lat, lng), null, t)) { tgt.route = replanVia([lat, lng]); replanned = true; }
+    t += 20_000;
+  }
+  return { prompts, replanned };
+}
+
+test('triangle: A -> C -> B on the re-planned road never asks (19 Dec)', () => {
+  const C: [number, number] = [11.995, 77.012];
+  const r = walk((pos) => [pos, C, [12.02, 77.0]]);
+  assert.equal(r.replanned, true);
+  assert.deepEqual(r.prompts.filter((p) => p === 'deviated'), []);
+});
+
+test('triangle: off to D (not following even the new route) asks (19 Dec)', () => {
+  // The re-planned route goes straight to B; she keeps going the other way.
+  const r = walk((pos) => [pos, [12.02, 77.0]]);
+  assert.equal(r.replanned, true);
+  assert.ok(r.prompts.includes('deviated'));
+});
+
+test('triangle: no route drawn at all falls back to "moving away" alone', () => {
+  const tgt = { ...target, route: null as unknown as [number, number][] };
+  let st = emptyAlertState();
+  let r = evaluateFix(tgt, st, fix(12.0), 0); st = r.state;
+  r = evaluateFix(tgt, st, fix(11.995), 1000); st = r.state;
+  r = evaluateFix(tgt, st, fix(11.99), 1000 + AWAY_HOLD_MS); st = r.state;
+  assert.equal(r.prompt, 'deviated');
+});
