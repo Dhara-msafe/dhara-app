@@ -142,4 +142,4 @@ def test_clear_alert_wording_18dec():
     assert t == "🆘 Asha needs help now" and "call Asha" in b
     assert circle_push_text("missed_checkin", "Asha")[0] == "⏰ Asha missed a check-in"
     assert circle_push_text("arrival_confirmed", "Asha")[0] == "✅ Asha arrived safely"
-    assert {"help_requested", "missed_checkin", "silent_alert"} == set(URGENT_ALERT_TYPES)
+    assert {"help_requested", "missed_checkin", "silent_alert", "route_deviation"} == set(URGENT_ALERT_TYPES)

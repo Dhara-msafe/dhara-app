@@ -22,6 +22,14 @@
 
 export const VOICE_SAFETY_ENABLED = process.env.EXPO_PUBLIC_VOICE_SAFETY_V1 === 'true';
 
+/**
+ * 19 Dec 2026 (Callistus): no "Call 112" button while we test. The phrase
+ * still records evidence and alerts her circle; only the 112 button on the
+ * strip is hidden. Turn on (EXPO_PUBLIC_VOICE_SAFETY_CALL_112=true) for the
+ * live app. Nothing in voice safety ever dials by itself.
+ */
+export const VOICE_SAFETY_CALL_112 = process.env.EXPO_PUBLIC_VOICE_SAFETY_CALL_112 === 'true';
+
 export type PauseReason = 'ask-mic' | 'tts' | 'evidence' | 'trigger';
 export type ListenStatus = 'off' | 'paused' | 'listening' | 'unavailable';
 

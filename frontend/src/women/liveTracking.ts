@@ -48,12 +48,14 @@ export function thinPolyline(points: [number, number][], max: number): [number, 
   return out;
 }
 
-const GLIDE_MS = 1000;
+// 18 Dec 2026: glide across almost the whole 4 s update gap, at an even
+// speed, so the dot keeps moving like a ride-hailing app's car.
+const GLIDE_MS = 3500;
 const GLIDE_STEP_MS = 50;
 
 /**
  * Returns a position that glides from the previous value to the new one over
- * about a second. A jump of more than 2 km (a first fix, or a GPS glitch) is
+ * GLIDE_MS (about one update gap). A jump of more than 2 km (a first fix, or a GPS glitch) is
  * shown at once rather than animated across the map.
  */
 export function useSmoothPosition(lat: number | null, lng: number | null): { lat: number | null; lng: number | null } {
@@ -78,7 +80,7 @@ export function useSmoothPosition(lat: number | null, lng: number | null): { lat
     const started = Date.now();
     const timer = setInterval(() => {
       const t = Math.min(1, (Date.now() - started) / GLIDE_MS);
-      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const ease = t;   // even speed: no stop-start between readings
       setPos({ lat: fromLat + (lat - fromLat) * ease, lng: fromLng + (lng - fromLng) * ease });
       if (t >= 1) clearInterval(timer);
     }, GLIDE_STEP_MS);

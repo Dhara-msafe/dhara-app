@@ -48,7 +48,10 @@ except Exception:   # pragma: no cover — push relay optional in some envs
 logger = logging.getLogger("deadline_worker")
 
 _GRACE_MINUTES: int = 5
-_SCAN_SECONDS:  int = 120   # 2-minute poll interval
+# 18 Dec 2026: 30 s (was 2 min) so an unanswered "Are you okay?" reaches
+# her circle within about 5.5 minutes. Each pass is a few indexed queries.
+_SCAN_SECONDS:  int = 30
+_DEVIATION_ANSWER_MINUTES: int = 5
 
 _task: Optional[asyncio.Task] = None   # module-level handle; start() is idempotent
 
@@ -216,6 +219,67 @@ async def _run_reminders(db) -> int:
     return count
 
 
+async def _run_deviation(db) -> int:
+    """18 Dec 2026 (Callistus): she went a different way, her phone asked
+    "Are you okay?" (POST /journey/status/{token}/deviation state=asked), and
+    5 minutes later she still has not answered. Tell her circle: a loud app
+    alert ("may be off route") and WhatsApp with the live map. Once per
+    question; "I'm okay", "Need help" or closing the journey stop it. Her
+    "Do nothing" choice for missed responses is respected."""
+    now = datetime.now(timezone.utc)
+    cutoff = (now - timedelta(minutes=_DEVIATION_ANSWER_MINUTES)).isoformat()
+    cursor = db.safety_journeys.find({
+        "status":             "in_progress",
+        "sharing_revoked_at": None,
+        "deviation_asked_at": {"$ne": None, "$lt": cutoff},
+    })
+    count = 0
+    async for rec in cursor:
+        token = rec.get("token")
+        asked = rec.get("deviation_asked_at")
+        if rec.get("deviation_alerted_for") == asked:
+            continue
+        claim = await db.safety_journeys.update_one(
+            {"token": token, "deviation_asked_at": asked, "deviation_alerted_for": {"$ne": asked}},
+            {"$set": {"deviation_alerted_for": asked}},
+        )
+        if claim.modified_count == 0:
+            continue
+        count += 1
+        if not rec.get("auto_notify_on_no_response", True):
+            logger.info("[deadline] journey %s off route, unanswered; owner chose Do nothing", token)
+            continue
+        owner = await db.users.find_one({"id": rec.get("user_id")}, {"_id": 0, "id": 1, "name": 1})
+        if not owner:
+            continue
+        try:
+            from api.journey_router import _notify_linked_recipients, mark_journey_incident  # noqa: PLC0415
+            await mark_journey_incident(token)
+            alerted = await _notify_linked_recipients(
+                {"id": owner["id"], "name": owner.get("name") or "A DHARA user"},
+                rec, "route_deviation", idempotency_suffix=asked,
+            )
+            logger.info("[deadline] off-route alert for journey %s: %d circle link(s)", token, len(alerted))
+        except Exception as exc:
+            logger.error("[deadline] off-route fan-out failed for journey %s: %s", token, exc)
+            continue
+        # Tell her too, so it is never a surprise.
+        try:
+            await send_push(
+                recipients=[owner["id"]],
+                data={
+                    "title": "Your trusted circle was told",
+                    "message": ("You didn't answer \"Are you okay?\" for 5 minutes, so they were "
+                                "told you may be off route. Open DHARA to say you're okay."),
+                    "action_url": "/women/head-out",
+                },
+                idempotency_key=f"{token}:offroute-owner:{asked}",
+            )
+        except Exception as exc:
+            logger.warning("[deadline] off-route owner push failed for %s: %s", token, exc)
+    return count
+
+
 async def _loop(db) -> None:
     """Long-running coroutine: calls _run_once every _SCAN_SECONDS until cancelled."""
     logger.info(
@@ -231,6 +295,14 @@ async def _loop(db) -> None:
             raise          # propagate so the task terminates cleanly
         except Exception as exc:
             logger.error("[deadline] unexpected scan error: %s", exc)
+        try:
+            d = await _run_deviation(db)
+            if d:
+                logger.info("[deadline] off-route scan: %d journey(s)", d)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.error("[deadline] unexpected off-route scan error: %s", exc)
         try:
             r = await _run_reminders(db)
             if r:

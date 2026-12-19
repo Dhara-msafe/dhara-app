@@ -12,6 +12,8 @@
  *  - Shows a small "Listening" sign whenever it is listening, and the strip
  *    "Alert sent to N people · I'm safe · Call 112" after the phrase.
  * "Call 112" opens the phone's dialler with 112 filled in; she presses call.
+ * 19 Dec 2026: the Call 112 button is hidden unless
+ * EXPO_PUBLIC_VOICE_SAFETY_CALL_112=true (off while testing).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -106,8 +108,10 @@ function HandsFreeSafetyInner() {
 
   const onHeardRef = useRef(onHeard);
   onHeardRef.current = onHeard;
-  useEffect(() => attachListener((t) => onHeardRef.current(t), language || null), []);
-  useEffect(() => { setListenerLanguage(language || null); }, [language]);
+  // 19 Dec 2026: language is { code, name, ... }; the recogniser needs the code
+  // (passing the object threw inside start(), so hands-free never started).
+  useEffect(() => attachListener((t) => onHeardRef.current(t), language?.code || null), []);
+  useEffect(() => { setListenerLanguage(language?.code || null); }, [language?.code]);
 
   // The strip hides itself after 30 minutes.
   useEffect(() => {
@@ -149,7 +153,7 @@ function HandsFreeSafetyInner() {
                 <Text style={styles.btnTxt}>Try again</Text>
               </Pressable>
             )}
-            {acts.call112 && (
+            {acts.call112 && S.VOICE_SAFETY_CALL_112 && (
               <Pressable onPress={call112} style={[styles.btn, styles.call]} accessibilityRole="button"
                 testID="voice-safety-112" accessibilityLabel="Call 112">
                 <Text style={[styles.btnTxt, styles.callTxt]}>Call 112</Text>
