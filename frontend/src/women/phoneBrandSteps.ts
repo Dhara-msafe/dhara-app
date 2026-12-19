@@ -38,7 +38,7 @@ const GUIDES: Record<BrandKey, BrandGuide> = {
   vivo: {
     key: 'vivo', name: 'vivo',
     steps: [
-      'Open Settings → **Battery** → **"Background power consumption management"** (on some phones **"High background power consumption"**) → **DHARA** → choose **"Allow"**.',
+      'Open Settings → **Battery** → **"Background power consumption management"** (on some phones **"High background power consumption"**) → **DHARA** → choose **"Allow"** (or **"Allow high background power consumption"**).',
       'Settings → **Apps** → **"Autostart"** → turn **DHARA** on.',
       'Tap **Open DHARA\'s settings** below → **Battery** → choose **"Unrestricted"**.',
     ],
@@ -59,7 +59,7 @@ const GUIDES: Record<BrandKey, BrandGuide> = {
     key: 'realme', name: 'realme',
     steps: [
       'Tap **Open DHARA\'s settings** below → **"Battery usage"**.',
-      'Turn on **"Allow background activity"** and **"Allow auto launch"**.',
+      'Turn on **"Allow background activity"** and **"Allow auto launch"**. (Some phones: Settings → **Battery** → **"Power saving settings"** → **"App battery management"** → **DHARA**.)',
       'If your phone has **"App quick freeze"**, make sure DHARA is not on that list.',
     ],
     searchWord: 'background activity',
