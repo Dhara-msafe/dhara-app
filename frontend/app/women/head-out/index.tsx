@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import * as Location from 'expo-location';
-import { View, Text, Pressable, StyleSheet, ScrollView, Linking, Modal, AppState, TextInput, Image, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView, Linking, Modal, AppState, TextInput, Image, ActivityIndicator, Platform, Vibration } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +15,11 @@ import {
 } from '@/src/women/headOutBgTracking';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
 import { KeepSharingCard } from '@/src/women/KeepSharingCard';
-import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION } from '@/src/women/headOutJourneyAlerts';
+import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation } from '@/src/women/headOutJourneyAlerts';
+import {
+  trackAway, DEVIATION_SNOOZE_MS, type AwayState,
+  routeKey, progressAlongRoute, offRouteLately, REROUTE_OFF_M, AWAY_MARGIN_M, MAX_ACCURACY_FOR_DEVIATION_M,
+} from '@/src/women/journeyAlertRules';
 import { thinRoute } from '@/src/women/journeyAlertRules';
 import { updateDwell, shouldPromptDwell, acknowledgeDwell, dwellMinutes, type DwellState } from '@/src/women/headOutDwell';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
@@ -78,7 +82,9 @@ const DEFAULT_ARRIVAL_RADIUS_M = 200;
 // she is more than ROUTE_DEVIATION_METERS off the line on screen, at most
 // once per REROUTE_MIN_GAP_MS. Between route checks the arrival time counts
 // down on the phone (etaSecondsNow). See the Maps cost report, 7 Dec 2026.
-const REROUTE_MIN_GAP_MS = 3 * 60 * 1000;
+// 18 Dec 2026 (Callistus: "add auto routing"): off the line on screen, a
+// fresh route from where she is comes within a minute (was 3 min).
+const REROUTE_MIN_GAP_MS = 60 * 1000;
 // After a failed Directions request, wait this long before asking again.
 const ROUTE_RETRY_AFTER_FAIL_MS = 30 * 1000;
 // "Outside the expected route" trigger: perpendicular distance from the route
@@ -883,7 +889,12 @@ export default function HeadOut() {
   const handleOkayDeviated = useCallback(() => {
     setDeviatedDismissedAt(Date.now());
     setRouteInfo(null);
-  }, []);
+    // Judge "moving away" again from where she is now (she may have changed plan).
+    awayRef.current = { minDistM: null, awaySinceMs: null };
+    setAwayHeld(false);
+    // Stops the 5-minute clock on the server: her circle is not told.
+    if (journeyToken && authToken) void reportDeviation(journeyToken, 'fine', authToken);
+  }, [journeyToken, authToken]);
 
   // GO1C: "Change destination" — a lightweight inline picker rather than
   // re-entering the full 3-step wizard (which is designed for first-time
@@ -1170,18 +1181,6 @@ export default function HeadOut() {
   const hasArrived = GO1C_LIVE_ROUTE_ENABLED && distanceToDestination != null
     && fixIsFresh && fixIsAccurate && distanceToDestination <= arrivalRadius;
 
-  const movingAway = useMemo(() => {
-    const hist = distanceHistoryRef.current;
-    if (hist.length < MOVING_AWAY_STREAK) return false;
-    for (let i = 1; i < hist.length; i++) if (hist[i] <= hist[i - 1]) return false;
-    return true;
-    // distanceToDestination is read via distanceHistoryRef (a ref, not reactive)
-    // below, so it's listed as a dependency purely as the recompute TRIGGER each
-    // time a new GPS fix lands — removing it, as the linter suggests, would make
-    // this memo never recompute at all.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [distanceToDestination]);
-
   // Deviation must be checked against a STABLE reference route, not whatever
   // routeInfo happens to be this instant. routeInfo refreshes every 2 min
   // from the traveller's CURRENT position — if deviation math used routeInfo
@@ -1194,13 +1193,49 @@ export default function HeadOut() {
   const referenceRouteRef = useRef<[number, number][] | null>(null);
   const referenceRouteProviderRef = useRef<string | null>(null);
 
-  const offRoute = GO1C_LIVE_ROUTE_ENABLED
-    && !!referenceRouteRef.current
-    && referenceRouteProviderRef.current === 'google'   // only meaningful against a real road route
-    && isValidCoord(gps.latitude, gps.longitude)
-    && distanceToPolylineMeters(gps.latitude!, gps.longitude!, referenceRouteRef.current) > ROUTE_DEVIATION_METERS;
+  // 18 Dec 2026 (Callistus): "a different way" now means moving AWAY from
+  // the destination (300 m past her closest point, for 2 minutes), the same
+  // rule as the lock-screen prompt (journeyAlertRules.trackAway). Leaving the
+  // drawn road alone only re-plans the route (above), so a detour or short
+  // cut never asks her anything.
+  const awayRef = useRef<AwayState>({ minDistM: null, awaySinceMs: null });
+  const awayKeyRef = useRef('');
+  const [awayHeld, setAwayHeld] = useState(false);
+  useEffect(() => {
+    const key = `${journeyToken ?? ''}:${destKeyRef.current}`;
+    if (awayKeyRef.current !== key) {
+      awayKeyRef.current = key;
+      awayRef.current = { minDistM: null, awaySinceMs: null };
+      setAwayHeld(false);
+    }
+    if (distanceToDestination == null) return;
+    const r = trackAway(awayRef.current, distanceToDestination, gps.accuracy ?? null, Date.now());
+    awayRef.current = { minDistM: r.minDistM, awaySinceMs: r.awaySinceMs };
+    setAwayHeld(r.held);
+  }, [distanceToDestination, gps.accuracy, journeyToken]);
 
-  const hasDeviated = GO1C_LIVE_ROUTE_ENABLED && !hasArrived && (offRoute || movingAway);
+  // 19 Dec 2026 (Callistus, "the triangle"): A -> C -> B on another road is
+  // fine, the route re-plans from C and she follows it. Only "moving away"
+  // while ALSO not following the current route (off it, or back along it)
+  // in the last 90 s counts as going off to D. Same rule as the lock screen.
+  const followRef = useRef<{ key: string; bestAlongM: number | null; lastOffAtMs: number | null }>({ key: '', bestAlongM: null, lastOffAtMs: null });
+  const [offLately, setOffLately] = useState(true);
+  useEffect(() => {
+    const route = routeInfo && routeInfo.polyline.length >= 2 ? routeInfo.polyline as [number, number][] : null;
+    const f = followRef.current;
+    const t = Date.now();
+    if (route && isValidCoord(gps.latitude, gps.longitude)
+        && gps.accuracy != null && gps.accuracy <= MAX_ACCURACY_FOR_DEVIATION_M) {
+      const key = `${journeyToken ?? ''}:${routeKey(route)}`;
+      if (f.key !== key) { f.key = key; f.bestAlongM = null; }
+      const p = progressAlongRoute(gps.latitude!, gps.longitude!, route);
+      f.bestAlongM = f.bestAlongM == null ? p.alongM : Math.max(f.bestAlongM, p.alongM);
+      if (p.offM > REROUTE_OFF_M || p.alongM < f.bestAlongM - AWAY_MARGIN_M) f.lastOffAtMs = t;
+    }
+    setOffLately(offRouteLately(route, f.lastOffAtMs, t));
+  }, [routeInfo, gps.latitude, gps.longitude, gps.accuracy, gps.lastFixAt, journeyToken]);
+
+  const hasDeviated = GO1C_LIVE_ROUTE_ENABLED && !hasArrived && awayHeld && offLately;
 
   useEffect(() => {
     if (!routeInfo) return;
@@ -1243,7 +1278,7 @@ export default function HeadOut() {
 
   const now = Date.now();
   const arrivedDismissed = !!arrivedDismissedAt && now - arrivedDismissedAt < DISMISS_COOLDOWN_MS;
-  const deviatedDismissed = !!deviatedDismissedAt && now - deviatedDismissedAt < DISMISS_COOLDOWN_MS;
+  const deviatedDismissed = !!deviatedDismissedAt && now - deviatedDismissedAt < DEVIATION_SNOOZE_MS;
 
   const journeyPhase: 'normal' | 'arrived' | 'deviated' =
     hasArrived && !arrivedDismissed ? 'arrived'
@@ -1255,6 +1290,19 @@ export default function HeadOut() {
   // by an old dismissal that never gets cleared otherwise.
   useEffect(() => { if (!hasArrived) setArrivedDismissedAt(null); }, [hasArrived]);
   useEffect(() => { if (!hasDeviated) setDeviatedDismissedAt(null); }, [hasDeviated]);
+
+  // 18 Dec 2026 (Callistus): "Are you okay?" on screen = a strong buzz, and
+  // the server starts a 5-minute clock. "I'm okay" stops it; "Need help"
+  // alerts her circle at once; no answer = her circle is told (urgent app
+  // alert + WhatsApp with the live map), unless she chose "Do nothing".
+  const deviationAskedRef = useRef(false);
+  useEffect(() => {
+    if (journeyPhase !== 'deviated') { deviationAskedRef.current = false; return; }
+    if (deviationAskedRef.current) return;
+    deviationAskedRef.current = true;
+    if (Platform.OS !== 'web') { try { Vibration.vibrate([0, 500, 200, 500, 200, 700]); } catch { /* no vibrator */ } }
+    if (journeyToken && authToken) void reportDeviation(journeyToken, 'asked', authToken);
+  }, [journeyPhase, journeyToken, authToken]);
 
   // Row 25: the deviation → trusted-circle auto-escalation that lived here
   // (15-minute episode timer + POST /journey/status/{token}/route-deviation)
@@ -1743,8 +1791,8 @@ export default function HeadOut() {
                 />
               )}
               <Ionicons name="warning-outline" size={28} color="#8A6A1E" />
-              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.activeTitle}>Your journey changed</Text>
-              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note}>You are outside the expected route or moving away from your destination.</Text>
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.activeTitle}>You seem to be going a different way</Text>
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note}>You are moving away from your destination.</Text>
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={[styles.note, styles.areYouOkayTxt]}>Are you okay?</Text>
               <Pressable
                 testID="headout-im-okay"
@@ -1780,7 +1828,7 @@ export default function HeadOut() {
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
                 {session.autoNotifyOnNoResponse === false
                   ? 'Your Trusted Circle is not told about this automatically — you chose "Do nothing" for missed responses in Step 3. They\'re only notified if you tap "Need help" above.'
-                  : 'A route change alone never alerts your Trusted Circle. They are only told if you miss your check-in or tap "Need help".'}
+                  : 'If you don\'t answer in 5 minutes, your Trusted Circle is told you may be off route, with your live location. Tap "I\'m okay" to stop that.'}
               </Text>
             </View>
       ) : (

@@ -10,7 +10,9 @@
 import { haversineMeters } from '../utils/mapValidation';
 
 /** How long one marker animation between two fixes takes. */
-export const MARKER_ANIM_MS = 1000;
+// 18 Dec 2026: about one update gap (phones send every 4 s), so the dot
+// keeps moving between readings instead of hop-and-stop.
+export const MARKER_ANIM_MS = 3500;
 
 /** After the user pans the map, auto-follow pauses this long. */
 export const PAN_PAUSE_MS = 15_000;

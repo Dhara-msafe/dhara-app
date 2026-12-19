@@ -347,7 +347,33 @@ They will now get your alerts. You can see them in Trusted circle in the DHARA a
 
 Until Meta approves each one, the send fails quietly and is logged in `whatsapp_messages`; the app notification still goes.
 
-## 10. "I'm safe" after a silent alert (18 Dec 2026, Utility template)
+## 10. May be off route (18 Dec 2026, Utility template)
+
+Callistus: when she goes a different way and does not answer "Are you okay?", her circle must know, loud, on the app AND WhatsApp. Sent by `api/deadline_worker.py` `_run_deviation` 5 minutes after the phone asked her and she did not tap "I'm okay" or "Need help" (alert type `route_deviation`). Respects her "Do nothing" choice for missed responses.
+
+**`dhara_off_route`** · Category **Utility** · English (`en`) · no header, no buttons · 4 variables
+
+```
+Hi {{1}},
+
+↪️ *{{2}} may be off their route*
+
+Their DHARA journey is going a different way, and they have not answered the app's "Are you okay?" check since *{{3}}*.
+
+{{4}}
+
+Please call them to check they are okay.
+```
+
+- Footer: `You get this because you are in their DHARA trusted circle.`
+- Sample values: `Vivek`, `Asha`, `8:42 PM on 18 December`, `Last known area: Banjara Hills. Follow it live: https://api.askdhara.in/api/guardian/live/abc123 If you cannot reach them and are worried, call 112.`
+- {{4}} is the same "details" line the v2 missed check-in / help messages use (area if she shares location, live link, 112).
+
+- Submitted 19 Dec 2026 6:25 AM IST (Utility, en), In review. Meta does not allow a variable twice, so the last line says "them" instead of {{2}}.
+
+Until Meta approves it, the send fails quietly and is logged in `whatsapp_messages`; the loud app alert still goes.
+
+## 11. "I'm safe" after a silent alert (18 Dec 2026, Utility template)
 
 - Category: **Utility**, Name: `dhara_all_clear`, Language: English (`en`), no header, no buttons.
 - Body (3 variables):
