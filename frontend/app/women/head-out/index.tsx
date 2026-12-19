@@ -16,7 +16,10 @@ import {
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
 import { KeepSharingCard } from '@/src/women/KeepSharingCard';
 import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation } from '@/src/women/headOutJourneyAlerts';
-import { trackAway, DEVIATION_SNOOZE_MS, type AwayState } from '@/src/women/journeyAlertRules';
+import {
+  trackAway, DEVIATION_SNOOZE_MS, type AwayState,
+  routeKey, progressAlongRoute, offRouteLately, REROUTE_OFF_M, AWAY_MARGIN_M, MAX_ACCURACY_FOR_DEVIATION_M,
+} from '@/src/women/journeyAlertRules';
 import { thinRoute } from '@/src/women/journeyAlertRules';
 import { updateDwell, shouldPromptDwell, acknowledgeDwell, dwellMinutes, type DwellState } from '@/src/women/headOutDwell';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
@@ -1211,7 +1214,28 @@ export default function HeadOut() {
     setAwayHeld(r.held);
   }, [distanceToDestination, gps.accuracy, journeyToken]);
 
-  const hasDeviated = GO1C_LIVE_ROUTE_ENABLED && !hasArrived && awayHeld;
+  // 19 Dec 2026 (Callistus, "the triangle"): A -> C -> B on another road is
+  // fine, the route re-plans from C and she follows it. Only "moving away"
+  // while ALSO not following the current route (off it, or back along it)
+  // in the last 90 s counts as going off to D. Same rule as the lock screen.
+  const followRef = useRef<{ key: string; bestAlongM: number | null; lastOffAtMs: number | null }>({ key: '', bestAlongM: null, lastOffAtMs: null });
+  const [offLately, setOffLately] = useState(true);
+  useEffect(() => {
+    const route = routeInfo && routeInfo.polyline.length >= 2 ? routeInfo.polyline as [number, number][] : null;
+    const f = followRef.current;
+    const t = Date.now();
+    if (route && isValidCoord(gps.latitude, gps.longitude)
+        && gps.accuracy != null && gps.accuracy <= MAX_ACCURACY_FOR_DEVIATION_M) {
+      const key = `${journeyToken ?? ''}:${routeKey(route)}`;
+      if (f.key !== key) { f.key = key; f.bestAlongM = null; }
+      const p = progressAlongRoute(gps.latitude!, gps.longitude!, route);
+      f.bestAlongM = f.bestAlongM == null ? p.alongM : Math.max(f.bestAlongM, p.alongM);
+      if (p.offM > REROUTE_OFF_M || p.alongM < f.bestAlongM - AWAY_MARGIN_M) f.lastOffAtMs = t;
+    }
+    setOffLately(offRouteLately(route, f.lastOffAtMs, t));
+  }, [routeInfo, gps.latitude, gps.longitude, gps.accuracy, gps.lastFixAt, journeyToken]);
+
+  const hasDeviated = GO1C_LIVE_ROUTE_ENABLED && !hasArrived && awayHeld && offLately;
 
   useEffect(() => {
     if (!routeInfo) return;
