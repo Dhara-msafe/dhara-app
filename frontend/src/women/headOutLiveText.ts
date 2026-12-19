@@ -71,27 +71,38 @@ export function clockText(ms: number): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${m < 10 ? '0' : ''}${m} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-export type CheckinStage = { stage: 'arrived' | 'missed'; title: string; body: string };
+export type CheckinStage = { stage: 'arrived' | 'missed' | 'told'; title: string; body: string };
 
 /** Pinned-notification text for the check-in part of the trip, or null while
- *  she is still on her way and the check-in time hasn't passed. */
-export function checkinStageText(i: { near: boolean; dueAtMs: number | null | undefined; nowMs: number; autoNotify?: boolean }): CheckinStage | null {
+ *  she is still on her way and the check-in time hasn't passed.
+ *  20 Dec 2026 (Callistus, "clean, Uber style"): ONE trip notification that
+ *  changes; arrival reads like a ride app's "You've arrived". */
+export function checkinStageText(i: { near: boolean; dueAtMs: number | null | undefined; nowMs: number; autoNotify?: boolean; graceMin?: number }): CheckinStage | null {
   const due = i.dueAtMs != null && Number.isFinite(i.dueAtMs) ? i.dueAtMs : null;
   if (due == null) return null;
+  const tellAt = due + (i.graceMin ?? 2) * 60_000;
   if (i.nowMs >= due) {
+    if (i.autoNotify === false) {
+      return { stage: 'missed', title: "You haven't checked in", body: "Tap I'm safe to end your journey." };
+    }
+    if (i.nowMs >= tellAt) {
+      return {
+        stage: 'told',
+        title: 'Your trusted circle was told',
+        body: "They can see your live location. Tap I'm safe if you're okay.",
+      };
+    }
     return {
       stage: 'missed',
       title: "You haven't checked in",
-      body: i.autoNotify === false
-        ? "Tap I'm safe to end your journey."
-        : "Your trusted circle can see your live location. Tap I'm safe if you're okay.",
+      body: `Tap I'm safe, or your trusted circle is told at ${clockText(tellAt)}.`,
     };
   }
   if (i.near) {
     return {
       stage: 'arrived',
-      title: `At your destination · check in by ${clockText(due)}`,
-      body: "Your circle is waiting to hear you're safe. Tap I'm safe.",
+      title: "You've arrived ✓",
+      body: `${progressLine(1)}\nTap I'm safe to tell your circle · check in by ${clockText(due)}`,
     };
   }
   return null;

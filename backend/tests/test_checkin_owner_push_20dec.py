@@ -1,5 +1,5 @@
-"""20 Dec 2026 (Callistus): 2-minute grace; when her circle is told about a
-missed check-in she gets a push too; the reminder names no place."""
+"""20 Dec 2026 (Callistus): 2-minute grace; no extra push to her when her circle
+is told (her one trip card says so); the reminder names no place."""
 from __future__ import annotations
 
 import os
@@ -20,18 +20,15 @@ def test_grace_is_two_minutes():
 
 
 @pytest.mark.asyncio
-async def test_owner_told_when_circle_alerted():
+async def test_no_extra_push_to_her_when_circle_alerted():
+    """One clean notification: her trip card shows "circle was told"; no 2nd push."""
     rec = _overdue_rec()
     db = _mk_db(find_returns=[rec], update_modified=1, users_returns=OWNER)
-    with patch("api.journey_router._notify_linked_recipients", new_callable=AsyncMock), \
+    with patch("api.journey_router._notify_linked_recipients", new_callable=AsyncMock) as fan, \
          patch.object(dw, "send_push", new_callable=AsyncMock) as push:
         assert await dw._run_once(db) == 1
-    push.assert_awaited_once()
-    kw = push.await_args.kwargs
-    assert kw["recipients"] == [OWNER["id"]]
-    assert kw["data"]["title"] == "Your trusted circle was told"
-    assert "MG Road" not in kw["data"]["message"]
-    assert kw["idempotency_key"].startswith(f"{rec['token']}:missed-owner:")
+    fan.assert_awaited_once()
+    push.assert_not_awaited()
 
 
 @pytest.mark.asyncio

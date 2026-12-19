@@ -19,6 +19,13 @@
  * - "I need help" OPENS the app on a help screen, so nothing is ever sent to
  *   anyone by an accidental tap on the lock screen.
  *
+ * 20 Dec 2026 (Callistus, "clean, Uber style"): all of this lives on ONE trip
+ * card (the pinned notification). It changes in place: "6.2 km to go" ->
+ * "You've arrived ✓" (one beep) -> "You haven't checked in" -> "Your trusted
+ * circle was told", and "Are you okay?" (loud) when going a different way.
+ * The only other one is the check-in-time alarm, scheduled so it beeps even
+ * with DHARA closed; the next location fix folds it back into the card.
+ *
  * Lock-screen text never names the destination or a place (push.ts privacy rule).
  * Android only, like the background tracking itself; elsewhere a no-op.
  */
@@ -97,6 +104,11 @@ interface LiveState {
   speedMps: number | null;
   lastBody: string | null;
   lastPostAt: number;
+  /** 20 Dec 2026: what the one trip card shows now. */
+  lastTitle?: string | null;
+  stage?: 'arrived' | 'missed' | 'told' | null;
+  /** "Are you okay?" stays on the card until answered or until this time. */
+  holdUntil?: number | null;
 }
 
 export function journeyAlertsSupported(): boolean {
@@ -229,7 +241,7 @@ async function show(title: string, body: string, categoryIdentifier?: string, ex
 
 // ── Pinned live notification ────────────────────────────────────────────────
 
-async function postLive(journeyToken: string, title: string, body: string, category: string = CAT_LIVE): Promise<void> {
+async function postLive(journeyToken: string, title: string, body: string, category: string = CAT_LIVE, channelId: string = LIVE_CHANNEL_ID): Promise<void> {
   await ensureJourneyAlertSetup();
   await Notifications.scheduleNotificationAsync({
     identifier: LIVE_NOTIF_ID,
@@ -240,7 +252,9 @@ async function postLive(journeyToken: string, title: string, body: string, categ
       // mistaken for one already handled.
       data: { dharaJourney: true, journeyToken, live: true, n: Date.now() },
     },
-    trigger: { channelId: LIVE_CHANNEL_ID } as any,
+    // 20 Dec 2026: same id on a louder channel = the ONE trip card beeps once
+    // (arrival, "Are you okay?"); the next quiet update goes back to silent.
+    trigger: { channelId } as any,
   });
 }
 
@@ -258,14 +272,25 @@ async function updateLive(journeyToken: string, target: StoredTarget, fix: Fix, 
     if (leftM > st.startDistM) st.startDistM = leftM;    // she went further away first
   }
   const live = liveNotificationText({ startDistM: st.startDistM, leftM, speedMps: st.speedMps, arrivalRadiusM: target.radiusM });
-  const stage = checkinStageText({ near: live.done >= 1, dueAtMs: target.dueAtMs, nowMs, autoNotify: target.autoNotify });
-  const text = stage ? { title: stage.title, body: stage.body, done: 1 } : live;
-  const shown = stage ? `${stage.title}\n${stage.body}` : text.body;
-  const due = !sameText(st.lastBody ? { body: st.lastBody } : null, { body: shown })
-    && (nowMs - st.lastPostAt >= LIVE_MIN_GAP_MS || text.done >= 1 || !!stage);
+  // "Are you okay?" stays on the card until she answers (or the server told her circle).
+  if (st.holdUntil && nowMs < st.holdUntil) { await AsyncStorage.setItem(K_LIVE, JSON.stringify(st)); return; }
+  st.holdUntil = null;
+  const stage = checkinStageText({ near: live.done >= 1, dueAtMs: target.dueAtMs, nowMs, autoNotify: target.autoNotify, graceMin: CHECKIN_GRACE_MIN });
+  const title = stage ? stage.title : live.title;
+  const body = stage ? stage.body : live.body;
+  const stageNow = stage?.stage ?? null;
+  const changedStage = stageNow !== (st.stage ?? null);
+  const due = (title !== st.lastTitle || body !== st.lastBody)
+    && (changedStage || nowMs - st.lastPostAt >= LIVE_MIN_GAP_MS || live.done >= 1);
   if (due) {
-    await postLive(journeyToken, text.title, text.body, stage ? CAT_LIVE_CHECKIN : CAT_LIVE);
-    st.lastBody = shown; st.lastPostAt = nowMs;
+    // One beep when she arrives (the check-in-time alarm beeps for "missed").
+    const loud = changedStage && stageNow === 'arrived' && AppState.currentState !== 'active';
+    await postLive(journeyToken, title, body, stage ? CAT_LIVE_CHECKIN : CAT_LIVE, loud ? CHANNEL_ID : LIVE_CHANNEL_ID);
+    // The check-in-time alarm folds back into the one trip card.
+    if (changedStage && (stageNow === 'missed' || stageNow === 'told')) {
+      try { await Notifications.dismissNotificationAsync(DEADLINE_NOTIF_ID); } catch { /* ignore */ }
+    }
+    st.lastTitle = title; st.lastBody = body; st.lastPostAt = nowMs; st.stage = stageNow;
   }
   await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
 }
@@ -278,15 +303,22 @@ export async function clearLiveNotification(): Promise<void> {
 
 async function restoreLive(journeyToken: string, note?: string): Promise<void> {
   const st = await readJson<LiveState>(K_LIVE);
-  const last = st?.lastBody ?? 'Your trusted circle can see where you are.';
-  // A check-in stage was stored as "title\nbody": put it back with its I'm safe button.
-  const target = await readJson<StoredTarget>(K_TARGET);
-  const stage = target && target.journeyToken === journeyToken
-    ? checkinStageText({ near: !!st && haversineMeters(st.lastLat, st.lastLng, target.destLat, target.destLng) <= target.radiusM, dueAtMs: target.dueAtMs, nowMs: Date.now(), autoNotify: target.autoNotify })
-    : null;
-  if (stage && !note) { await postLive(journeyToken, stage.title, stage.body, CAT_LIVE_CHECKIN).catch(() => {}); return; }
-  const body = stage ? stage.body : last;
-  await postLive(journeyToken, note ?? 'Head Out · sharing your live location', body, stage ? CAT_LIVE_CHECKIN : CAT_LIVE).catch(() => {});
+  if (st) { st.holdUntil = null; await AsyncStorage.setItem(K_LIVE, JSON.stringify(st)).catch(() => {}); }
+  const body = st?.lastBody ?? 'Your trusted circle can see where you are.';
+  const title = note ?? st?.lastTitle ?? 'Head Out · sharing your live location';
+  await postLive(journeyToken, title, body, st?.stage ? CAT_LIVE_CHECKIN : CAT_LIVE).catch(() => {});
+}
+
+/** Puts "Are you okay?" on the one trip card, loud, until answered. */
+async function holdDeviation(journeyToken: string, nowMs: number): Promise<void> {
+  const st = await readJson<LiveState>(K_LIVE);
+  if (st && st.journeyToken === journeyToken) {
+    st.holdUntil = nowMs + 5 * 60_000 + 30_000;
+    await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
+  }
+  await postLive(journeyToken, 'Are you okay?',
+    "You seem to be going a different way. Tap I'm safe, or your trusted circle is told in 5 minutes.",
+    CAT_DEVIATED, ALERT_CHANNEL_ID);
 }
 
 // ── Called by the background location task on every fix ────────────────────
@@ -303,13 +335,10 @@ export async function onJourneyFix(journeyToken: string, fix: Fix, nowMs = Date.
     await maybeReroute(journeyToken, target, fix, nowMs).catch(() => {});
     // With the Head Out screen open she already sees the same question there.
     if (!prompt || AppState.currentState === 'active') return;
-    if (prompt === 'arrived') {
-      await show("You've reached your destination",
-        'Let your trusted circle know you arrived safely?', CAT_ARRIVED, { journeyToken });
-    } else {
-      await show('Are you okay? You seem to be going a different way',
-        "You're moving away from your destination. Tap I'm safe, or your trusted circle is told in 5 minutes.",
-        CAT_DEVIATED, { journeyToken }, ALERT_CHANNEL_ID);
+    // 20 Dec 2026 (Callistus, "one clean notification"): arrival shows on the
+    // trip card itself (updateLive: "You've arrived ✓", one beep).
+    if (prompt === 'deviated') {
+      await holdDeviation(journeyToken, nowMs);
       // The server starts the 5-minute clock; no answer = her circle is told.
       await reportDeviation(journeyToken, 'asked');
     }
@@ -358,7 +387,10 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
     const state = (await readJson<AlertState>(K_STATE)) ?? emptyAlertState();
     const next = action === ACT_NOT_YET ? snoozeArrived(state, now) : acknowledgeDeviation(state, now);
     await AsyncStorage.setItem(K_STATE, JSON.stringify(next)).catch(() => {});
-    if (action === ACT_SAFE && journeyToken) await reportDeviation(journeyToken, 'fine');
+    if (action === ACT_SAFE && journeyToken) {
+      await reportDeviation(journeyToken, 'fine');
+      if (fromLive) await restoreLive(journeyToken);
+    }
     return;
   }
   if (action === ACT_ARRIVED && journeyToken) {
@@ -373,6 +405,7 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
     return;
   }
   if (action === ACT_HELP) {
+    if (fromLive && journeyToken) await restoreLive(journeyToken);
     openHeadOut({ help: '1' });
     return;
   }
