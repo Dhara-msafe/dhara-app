@@ -57,3 +57,63 @@ export function nextSpeed(prev: number | null, metres: number, seconds: number):
 export function sameText(a: { body: string } | null, b: { body: string }): boolean {
   return !!a && a.body === b.body;
 }
+
+// ── Check-in stage (20 Dec 2026, Callistus) ─────────────────────────────────
+// Phone in the pocket, in a hurry: after she reaches the destination the
+// pinned notification keeps an "I'm safe" button in front of her until the
+// check-in time, and says plainly when that time has passed.
+
+/** "11:19 PM" on this phone's clock. */
+export function clockText(ms: number): string {
+  const d = new Date(ms);
+  const h = d.getHours();
+  const m = d.getMinutes();
+  return `${h % 12 === 0 ? 12 : h % 12}:${m < 10 ? '0' : ''}${m} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+export type CheckinStage = { stage: 'arrived' | 'missed' | 'told'; title: string; body: string };
+
+/** Pinned-notification text for the check-in part of the trip, or null while
+ *  she is still on her way and the check-in time hasn't passed.
+ *  20 Dec 2026 (Callistus, "clean, Uber style"): ONE trip notification that
+ *  changes; arrival reads like a ride app's "You've arrived". */
+export function checkinStageText(i: { near: boolean; dueAtMs: number | null | undefined; nowMs: number; autoNotify?: boolean; graceMin?: number }): CheckinStage | null {
+  const due = i.dueAtMs != null && Number.isFinite(i.dueAtMs) ? i.dueAtMs : null;
+  if (due == null) return null;
+  const tellAt = due + (i.graceMin ?? 2) * 60_000;
+  if (i.nowMs >= due) {
+    if (i.autoNotify === false) {
+      return { stage: 'missed', title: "You haven't checked in", body: "Tap I'm safe to end your journey." };
+    }
+    if (i.nowMs >= tellAt) {
+      return {
+        stage: 'told',
+        title: 'Your trusted circle was told',
+        body: "They can see your live location. Tap I'm safe if you're okay.",
+      };
+    }
+    return {
+      stage: 'missed',
+      title: "You haven't checked in",
+      body: `Tap I'm safe, or your trusted circle is told at ${clockText(tellAt)}.`,
+    };
+  }
+  if (i.near) {
+    return {
+      stage: 'arrived',
+      title: "You've arrived ✓",
+      body: `${progressLine(1)}\nTap I'm safe to tell your circle · check in by ${clockText(due)}`,
+    };
+  }
+  return null;
+}
+
+/** The loud notification at the check-in time. */
+export function deadlineAlertText(i: { dueAtMs: number; graceMin: number; autoNotify?: boolean }): { title: string; body: string } {
+  return {
+    title: "You haven't checked in",
+    body: i.autoNotify === false
+      ? "Tap I'm safe now to end your journey."
+      : `Tap I'm safe now, or your trusted circle is told at ${clockText(i.dueAtMs + i.graceMin * 60_000)}.`,
+  };
+}

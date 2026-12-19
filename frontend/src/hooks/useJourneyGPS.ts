@@ -59,14 +59,16 @@ const WEB_AREA_MOVE_M = 300;
 const WEB_AREA_MIN_GAP_MS = 30_000;
 // 18 Dec 2026 (Callistus: "real time movement of the dot ... like Uber"):
 // every 4 s now; the server accepts one every 3 s.
-const POLL_INTERVAL_MS  = 4_000;    // foreground: update every 4 s
+// 20 Dec 2026 (Callistus: "very very precise"): every 2 s, navigation-grade
+// GPS; the server accepts one every 1 s.
+const POLL_INTERVAL_MS  = 2_000;    // foreground: update every 2 s
 /** Web: restart the browser watch if no reading came in this long. */
 const WEB_STALE_MS      = 30_000;
-/** Client-side throttle, a little above the server's 3 s. */
-const SEND_MIN_GAP_MS   = 3_500;
+/** Client-side throttle, a little above the server's 1 s. */
+const SEND_MIN_GAP_MS   = 1_500;
 /** A40: how often a real fix is written to the on-phone store. */
 const CACHE_INTERVAL_MS = 20_000;
-const DISTANCE_METERS   = 5;         // only update after >5 m movement
+const DISTANCE_METERS   = 3;         // only update after >3 m movement (none while standing still)
 const IS_WEB = Platform.OS === 'web';
 
 export type GPSState = {
@@ -422,7 +424,7 @@ export function useJourneyGPS(
       try {
         sub = await Location.watchPositionAsync(
           {
-            accuracy:          Location.Accuracy.Balanced,
+            accuracy:          Location.Accuracy.BestForNavigation,
             distanceInterval:  DISTANCE_METERS,
             timeInterval:      POLL_INTERVAL_MS,
           },

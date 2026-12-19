@@ -48,9 +48,14 @@ export interface BgTrackingCtx {
 }
 
 /** Timeout guard: how long past the journey's expected check-in the service
- * may run before self-stopping. Covers the deadline-worker's grace and an
- * "Extend time" the ctx hasn't heard about, without ever tracking for hours. */
-export const AUTO_STOP_GRACE_MS = 45 * 60 * 1000;
+ * may run before self-stopping.
+ * 19 Dec 2026 (Callistus): a MISSED check-in is exactly when her circle needs
+ * to see where she is, so sharing now keeps going after the check-in time
+ * (was 45 min) until she ends the journey, for at most 3 hours. After that
+ * her circle keeps seeing her last location. Same window as the Head Out
+ * screen (SHARE_AFTER_MISSED_MS). */
+export const AUTO_STOP_GRACE_MS = 3 * 60 * 60 * 1000;
+export const SHARE_AFTER_MISSED_MS = AUTO_STOP_GRACE_MS;
 
 /** Pure: compute the task's self-stop time from the journey's deadline. */
 export function computeAutoStopAt(expectedCheckinAtIso: string | null, nowIso: string): string {
@@ -158,12 +163,14 @@ export async function startJourneyBgTracking(opts: {
       startedAt: new Date().toISOString(),
     };
     await AsyncStorage.setItem(K_CTX, JSON.stringify(ctx));
+    await quietLocationServiceNotice();
     await Location.startLocationUpdatesAsync(BG_TASK, {
-      accuracy: Location.Accuracy.High,
-      // 18 Dec 2026: every 4 s / 5 m so her circle sees the dot move like a
-      // ride-hailing app (server accepts one every 3 s).
-      timeInterval: 4_000,
-      distanceInterval: 5,
+      // 20 Dec 2026 (Callistus: "very very precise"): navigation-grade GPS,
+      // every 2 s / 3 m (server accepts one every 1 s). Standing still sends
+      // nothing (3 m rule), which saves battery.
+      accuracy: Location.Accuracy.BestForNavigation,
+      timeInterval: 2_000,
+      distanceInterval: 3,
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,
       foregroundService: {
@@ -179,6 +186,31 @@ export async function startJourneyBgTracking(opts: {
     await stopUpdates();
     return 'failed';
   }
+}
+
+/**
+ * 20 Dec 2026 (Callistus, "one clean notification"): Android makes every app
+ * that uses location in the background show its own notice, and it can't be
+ * removed. Its channel (expo-location names it "<package>:<task>") is created
+ * here first at MIN importance, so the notice folds into one quiet line at
+ * the bottom with no sound and no status-bar icon, and DHARA's own trip card
+ * is the one she sees. Lowering works on phones that already have the channel
+ * unless she changed it herself. Never throws.
+ */
+export const LOCATION_SERVICE_CHANNEL_ID = `com.msafesolutions.dhara:${BG_TASK}`;
+async function quietLocationServiceNotice(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    const N = await import('expo-notifications');
+    await N.setNotificationChannelAsync(LOCATION_SERVICE_CHANNEL_ID, {
+      name: 'Location service (required by Android)',
+      description: "Android shows this while DHARA shares your journey. Your trip card shows the details.",
+      importance: N.AndroidImportance.MIN,
+      sound: null,
+      enableVibrate: false,
+      showBadge: false,
+    });
+  } catch { /* the notice still works, just less quiet */ }
 }
 
 /** Stop tracking (arrival / "I'm safe" / check-in close / stop sharing / journey gone). */
