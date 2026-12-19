@@ -135,22 +135,9 @@ async def _run_once(db) -> int:
             logger.info(
                 "[deadline] missed-checkin alerts sent for journey %s", journey_token
             )
-            # 20 Dec 2026 (Callistus): tell HER too, so a phone in the pocket
-            # beeps once more: her circle now knows and can see her live map.
-            if rec.get("kind") != "family":
-                try:
-                    await send_push(
-                        recipients=[owner_id],
-                        data={
-                            "title": "Your trusted circle was told",
-                            "message": ("You missed your check-in, so they can now see your "
-                                        "live location. Open DHARA and tap I'm safe if you're okay."),
-                            "action_url": "/women/head-out",
-                        },
-                        idempotency_key=f"{journey_token}:missed-owner:{rec.get('expected_checkin_at')}",
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning("[deadline] missed-checkin owner push failed for %s: %s", journey_token, exc)
+            # 20 Dec 2026 (Callistus, "one clean notification"): no separate
+            # push to her here; her phone's one trip card changes to "Your
+            # trusted circle was told" (headOutLiveText.checkinStageText).
         except Exception as exc:
             logger.error(
                 "[deadline] fan-out failed for journey %s: %s", journey_token, exc

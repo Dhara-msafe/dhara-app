@@ -136,7 +136,7 @@ def test_live_phase_and_texts():
 def test_live_page_polls_fast_trims_route_and_beeps():
     src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "api", "journey_router.py")).read()
     assert "setTimeout(tick,4000)" in src
-    assert "LOCATION_MIN_INTERVAL_S = 3" in src
+    assert "LOCATION_MIN_INTERVAL_S = 1" in src
     assert "function trim(p)" in src and "Route updated" in src
     assert "d.phase==='off_route'" in src and "function beep()" in src
 

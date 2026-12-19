@@ -15,6 +15,7 @@ DPDP-compliance:
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import secrets
@@ -703,7 +704,8 @@ class LocationIn(BaseModel):
 # journey is active; anything arriving sooner than this after the last one is
 # answered "throttled" and held on the phone (A10).
 # 18 Dec 2026: 3 s (was 8 s): phones now send every 4 s for a smooth live dot.
-LOCATION_MIN_INTERVAL_S = 3
+# 20 Dec 2026 (Callistus, "very precise"): 1 s; phones send every 2 s.
+LOCATION_MIN_INTERVAL_S = 1
 # A route line is at most this many points; the app thins longer lines.
 ROUTE_MAX_POINTS = 1500
 
@@ -1784,11 +1786,51 @@ _LIVE_HEADERS = {
 }
 
 
+# 20 Dec 2026 (Callistus, "very very precise"): the live page asks with the
+# version it already has (?v=...&wait=1) and the server answers the moment
+# something changes (a new point, help, arrival...), or after LIVE_WAIT_S with
+# no change. So a new point reaches the page within about half a second
+# instead of waiting for the next 4-second check. Plain HTTP: works through
+# any proxy, no WebSocket needed.
+LIVE_WAIT_S = 20
+LIVE_WAIT_STEP_S = 0.4
+_LIVE_SIG_FIELDS = {"_id": 0, "status": 1, "safe_at": 1, "sharing_revoked_at": 1,
+                    "expected_checkin_at": 1, "expires_at": 1, "help_alert_at": 1,
+                    "deviation_asked_at": 1, "deviation_answered_at": 1,
+                    "missed_checkin_notified_at": 1, "last_location.updated_at": 1,
+                    "route.computed_at": 1,
+                    "recipient_link_ids": 1}
+
+
+def _live_version(rec: dict) -> str:
+    """Changes whenever anything the live page shows changes."""
+    route = rec.get("route") or {}
+    parts = [rec.get(k) for k in ("status", "safe_at", "sharing_revoked_at", "expected_checkin_at",
+                                  "expires_at", "help_alert_at", "deviation_asked_at",
+                                  "deviation_answered_at", "missed_checkin_notified_at")]
+    parts += [(rec.get("last_location") or {}).get("updated_at"),
+              route.get("computed_at"),
+              len(rec.get("recipient_link_ids") or [])]
+    import hashlib  # noqa: PLC0415
+    return hashlib.sha1("|".join("" if p is None else str(p) for p in parts).encode()).hexdigest()[:16]
+
+
 @router.get("/guardian/live/{token}/data", include_in_schema=False)
-async def guardian_live_data(token: str):
+async def guardian_live_data(token: str, v: Optional[str] = None, wait: int = 0):
     from fastapi.responses import JSONResponse
-    now = datetime.now(timezone.utc)
     rec, link = await _live_journey_for(token)
+    if rec and wait and v and v == _live_version(rec):
+        # Hold the answer until something changes (or LIVE_WAIT_S passes).
+        jt = rec.get("token")
+        loop = asyncio.get_running_loop()
+        until = loop.time() + LIVE_WAIT_S
+        while loop.time() < until:
+            await asyncio.sleep(LIVE_WAIT_STEP_S)
+            cur = await db.safety_journeys.find_one({"token": jt}, _LIVE_SIG_FIELDS)
+            if not cur or _live_version(cur) != v:
+                break
+        rec, link = await _live_journey_for(token)
+    now = datetime.now(timezone.utc)
     if not rec:
         return JSONResponse({"phase": "none", "server_time": now.isoformat()}, headers=_LIVE_HEADERS)
     phase = _live_phase(rec, now)
@@ -1796,6 +1838,7 @@ async def guardian_live_data(token: str):
         "phase": phase,
         "name": rec.get("user_display") or link.get("owner_name") or "Your contact",
         "server_time": now.isoformat(),
+        "v": _live_version(rec),
     }
     if phase in ("arrived", "ended"):
         # Over: say so, show nothing about where she is or was.
@@ -1928,16 +1971,35 @@ var shown=null,anim=null;
 // 18 Dec 2026 (Callistus: "real time ... like Uber"): updates every 4 s and
 // the dot glides at an even speed across the whole gap, so it never stops.
 // The road behind the dot is greyed out and only the road ahead is blue.
-function place(p){me.setPosition(p);if(acc)acc.setCenter(p);var t=performance.now();if(t-lastTrim>200){lastTrim=t;trim(p)}}
+function place(p){me.setPosition(p);if(hd)hd.setPosition(p);if(acc)acc.setCenter(p);var t=performance.now();if(t-lastTrim>200){lastTrim=t;trim(p)}}
 function nearest(p){var best=1e12,bi=0,bt=0,r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;
  for(var i=1;i<path.length;i++){var a=path[i-1],b=path[i],ax=(a.lng-p.lng)*k,ay=(a.lat-p.lat)*m,bx=(b.lng-p.lng)*k,by=(b.lat-p.lat)*m,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0,x=ax+t*dx,y=ay+t*dy,d=x*x+y*y;if(d<best){best=d;bi=i;bt=t}}
  var a=path[bi-1],b=path[bi];return{i:bi,pt:{lat:a.lat+(b.lat-a.lat)*bt,lng:a.lng+(b.lng-a.lng)*bt},m:Math.sqrt(best)}}
 function trim(p){if(!line||!path||path.length<2)return;var n=nearest(p);
  if(n.m>300){line.setPath(path);if(done)done.setPath([]);return}
  line.setPath([n.pt].concat(path.slice(n.i)));if(done)done.setPath(path.slice(0,n.i).concat([n.pt]))}
-function glideTo(q){if(!shown||dist(shown,q)>2000||document.hidden){shown=q;place(q);return}
- if(anim)cancelAnimationFrame(anim);var from=shown,t0=performance.now(),D=3800;
- function step(now){var t=Math.min(1,(now-t0)/D);shown={lat:from.lat+(q.lat-from.lat)*t,lng:from.lng+(q.lng-from.lng)*t};place(shown);if(t<1)anim=requestAnimationFrame(step);else anim=null}
+// 20 Dec 2026 (Callistus, "very very precise"): points every ~2 s; blurry
+// or impossible points are skipped; the dot sits on the road line and slides
+// ALONG the road (not across corners) over the real gap between points, with
+// a white arrow showing which way they are heading.
+var good=null,goodAt=0,gap=2000,shownIdx=null,hd=null,heading=null;
+function accept(p){var now=Date.now();if(!good)return true;var fresh=now-goodAt<60000;
+ if(fresh&&(p.accuracy||0)>30&&(p.accuracy||0)>(good.accuracy||0)*1.5)return false;
+ var secs=Math.max(1,(now-goodAt)/1000);if(fresh&&dist(good,p)/secs>70)return false;return true}
+function snap(q,a){if(path&&path.length>1){var n=nearest(q);if(n.m<=Math.max(25,Math.min(a||0,40)))return{pt:n.pt,i:n.i}}return{pt:q,i:null}}
+function bear(a,b){var r=Math.PI/180,y=Math.sin((b.lng-a.lng)*r)*Math.cos(b.lat*r),x=Math.cos(a.lat*r)*Math.sin(b.lat*r)-Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos((b.lng-a.lng)*r);return(Math.atan2(y,x)/r+360)%360}
+function arrow(deg){if(deg==null||!me)return;heading=deg;var ic={path:google.maps.SymbolPath.FORWARD_CLOSED_ARROW,scale:3.4,rotation:deg,fillColor:'#fff',fillOpacity:1,strokeColor:'#fff',strokeWeight:1,anchor:new google.maps.Point(0,2.4)};
+ if(!hd)hd=new google.maps.Marker({map:map,zIndex:10,clickable:false,icon:ic,position:me.getPosition()});else hd.setIcon(ic)}
+function glideTo(s2){var q=s2.pt;if(!shown||dist(shown,q)>2000||document.hidden){shown=q;shownIdx=s2.i;place(q);return}
+ if(anim)cancelAnimationFrame(anim);
+ var pts=[shown];if(shownIdx!=null&&s2.i!=null&&s2.i>=shownIdx&&path){pts=pts.concat(path.slice(shownIdx,s2.i))}pts.push(q);
+ var segs=[],tot=0;for(var i=1;i<pts.length;i++){var m=dist(pts[i-1],pts[i]);segs.push(m);tot+=m}
+ if(shownIdx!=null&&s2.i!=null&&tot>3*dist(shown,q)+60){pts=[shown,q];segs=[dist(shown,q)];tot=segs[0]}
+ shownIdx=s2.i;if(tot<0.5){return}
+ var t0=performance.now(),D=Math.max(800,Math.min(4000,gap));
+ function step(now){var f=Math.min(1,(now-t0)/D),want=f*tot,k=0;while(k<segs.length-1&&want>segs[k]){want-=segs[k];k++}
+  var a=pts[k],b=pts[k+1],u=segs[k]?Math.min(1,want/segs[k]):1;shown={lat:a.lat+(b.lat-a.lat)*u,lng:a.lng+(b.lng-a.lng)*u};
+  if(segs[k]>2)arrow(bear(a,b));place(shown);if(f<1)anim=requestAnimationFrame(step);else anim=null}
  anim=requestAnimationFrame(step)}
 function toast(txt){var t=$('toast');t.textContent=txt;t.classList.add('on');setTimeout(function(){t.classList.remove('on')},4000)}
 function beep(){try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,700])}catch(e){}
@@ -1946,7 +2008,7 @@ function beep(){try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,700]
 function setTxt(id,txt){var el=$(id);if(el.textContent===txt)return;el.style.opacity=0;setTimeout(function(){el.textContent=txt;el.style.opacity=1},160)}
 function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=false;
  if(d.route&&d.route.points){var sig=d.route.points.length+':'+d.route.points[0]+':'+d.route.points[d.route.points.length-1];
-  if(sig!==routeSig){if(routeSig)toast('↪︎ Route updated · they took another way');routeSig=sig;path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});
+  if(sig!==routeSig){if(routeSig)toast('↪︎ Route updated · they took another way');routeSig=sig;shownIdx=null;path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});
    if(!done)done=new google.maps.Polyline({map:map,strokeColor:'#8A94A6',strokeOpacity:.45,strokeWeight:5});
    if(!line)line=new google.maps.Polyline({map:map,strokeColor:'#3A6FD8',strokeOpacity:.9,strokeWeight:6,zIndex:2});line.setPath(path);done.setPath([]);if(shown)trim(shown)}
   path.forEach(function(p){b.extend(p)});any=true}
@@ -1954,7 +2016,8 @@ function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=f
   if(d.destination_point.radius_m){if(!ring)ring=new google.maps.Circle({map:map,strokeColor:'#1E5631',strokeOpacity:.6,strokeWeight:1,fillColor:'#1E5631',fillOpacity:.08});ring.setCenter(p);ring.setRadius(d.destination_point.radius_m)}b.extend(p);any=true}
  if(d.position){var q={lat:d.position.lat,lng:d.position.lng};if(!me)me=new google.maps.Marker({map:map,zIndex:9,icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:'#C62828',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
   if(d.position.accuracy){if(!acc)acc=new google.maps.Circle({map:map,strokeOpacity:0,fillColor:'#C62828',fillOpacity:.12});acc.setRadius(Math.min(d.position.accuracy,2000))}
-  glideTo(q);b.extend(q);any=true;
+  if(accept(d.position)){var now=Date.now();if(!good||good.lat!==q.lat||good.lng!==q.lng){if(good)gap=gap*0.6+Math.min(6000,now-goodAt)*0.4;good={lat:q.lat,lng:q.lng,accuracy:d.position.accuracy};goodAt=now;glideTo(snap(q,d.position.accuracy))}}
+  b.extend(q);any=true;
   if(fitted){var bd=map.getBounds();if(bd&&!bd.contains(q))map.panTo(q)}}
  if(any&&!fitted){map.fitBounds(b,{top:130,bottom:190,left:30,right:30});fitted=true}}
 function closed(t,sub){['map','top','sheet'].forEach(function(i){$(i).classList.add('hide')});$('ctitle').textContent=t;$('csub').textContent=sub;$('closed').classList.remove('hide');return false}
@@ -1981,6 +2044,9 @@ function render(d){last=d;var name=d.name||'Your contact';var off=offRoute(d);
  draw(d);return true}
 $('sndbtn').onclick=function(){beep();this.textContent='🔔 Sound alerts on';this.disabled=true};
 $('infobtn').onclick=function(){var m=$('more');m.classList.toggle('hide');this.textContent=m.classList.contains('hide')?'About this page':'Hide'};
-function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(render(d))setTimeout(tick,4000)}).catch(function(){$('age').textContent='Reconnecting…';setTimeout(tick,8000)})}
+// 20 Dec 2026: ask with the version we have; the server answers the moment
+// a new point (or anything else) arrives, so there is no 4-second wait.
+var V=null;
+function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data'+(V?'?wait=1&v='+encodeURIComponent(V):''),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){V=d.v||null;if(render(d))setTimeout(tick,V?150:3000)}).catch(function(){V=null;$('age').textContent='Reconnecting…';setTimeout(tick,4000)})}
 loadMaps();tick();
 </script></body></html>"""
