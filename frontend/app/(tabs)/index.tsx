@@ -56,6 +56,12 @@ import { verifiedLabel, isStale, STALE_WARNING_TEXT } from '@/src/citationStalen
 import { getStoredPhrase, getHidePhrase } from '@/src/women/codePhraseStore';
 import { isCodePhraseMatch } from '@/src/women/codePhraseMatcher';
 import { triggerSafetySequence } from '@/src/women/safetyTriggerCoordinator';
+// Voice safety (18 Dec 2026): one shared step for the phrase, behind a flag.
+import { VOICE_SAFETY_ENABLED, pause as pauseHandsFree, resume as resumeHandsFree } from '@/src/safety/handsFreeState';
+import { pauseAndWait as pauseHandsFreeAndWait } from '@/src/safety/handsFreeListener';
+import { runSafetyPhrase } from '@/src/safety/phraseTrigger';
+import { quickLocation } from '@/src/safety/HandsFreeSafety';
+import { containsCodePhrase } from '@/src/women/codePhraseMatcher';
 import { proveCapture, confirmPendingProofs } from '@/src/women/evidenceProof';
 import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import { activateCover } from '@/src/women/coverState';
@@ -188,7 +194,19 @@ export default function ChatScreen() {
   const [streaming, setStreaming] = useState(false);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  // Voice safety: once the Ask mic has finished (recorded and transcribed, or
+  // cancelled), hands-free listening may take the mic back.
+  useEffect(() => {
+    if (VOICE_SAFETY_ENABLED && !recording && !transcribing) resumeHandsFree('ask-mic');
+  }, [recording, transcribing]);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  // Voice safety: hands-free listening waits while DHARA reads aloud, so it
+  // never hears our own voice.
+  useEffect(() => {
+    if (!VOICE_SAFETY_ENABLED) return;
+    if (speakingId) pauseHandsFree('tts'); else resumeHandsFree('tts');
+  }, [speakingId]);
+  useEffect(() => () => { if (VOICE_SAFETY_ENABLED) { resumeHandsFree('tts'); resumeHandsFree('ask-mic'); } }, []);
   const [proMode, setProMode] = useState(false);
   const [paywall, setPaywall] = useState<null | {
     samples_used: number;
@@ -584,7 +602,22 @@ export default function ChatScreen() {
     // accidentally consumed by the D1-V hide-phrase check.
     try {
       const stored = await getStoredPhrase();
-      if (stored && isCodePhraseMatch(q, stored)) {
+      if (VOICE_SAFETY_ENABLED && stored && containsCodePhrase(q, stored)) {
+        // 18 Dec 2026: the phrase anywhere in what she typed or said (whole
+        // words, 2+ word phrases) → recording + silent alert to her circle +
+        // the "I'm safe · Call 112" strip. Same step as hands-free listening.
+        traceEvent('code_phrase_matched');
+        quietAllListening();
+        setInput('');
+        await runSafetyPhrase({
+          token, isGuest: !!user?.is_guest, scope: user?.id || 'device',
+          startEvidenceRecording: startTriggerRecording,
+          quietListening: () => new Promise((r) => setTimeout(r, 350)),
+          quickLocation,
+        });
+        return true; // DO NOT send to LLM, analytics, or chat history
+      }
+      if (!VOICE_SAFETY_ENABLED && stored && isCodePhraseMatch(q, stored)) {
         traceEvent('code_phrase_matched');
         quietAllListening();
         setInput('');
@@ -616,7 +649,7 @@ export default function ChatScreen() {
       // Any error in the D1-V intercept must not block normal chat.
     }
     return false;
-  }, [quietAllListening, user, startTriggerRecording]);
+  }, [quietAllListening, user, token, startTriggerRecording]);
   // Seals of evidence saved while offline are sent when Ask opens with signal
   // (fingerprint + time only; never the file or the place).
   useEffect(() => {
@@ -1359,6 +1392,9 @@ export default function ChatScreen() {
     // still speaking a previous answer, stop it first.
     stopCloudTTS();
     stopNativeTTS();
+    // Voice safety: hands-free listening lets go of the mic first (this Ask
+    // recording checks the phrase itself, so it is never missed meanwhile).
+    if (VOICE_SAFETY_ENABLED) await pauseHandsFreeAndWait('ask-mic');
     // Talk to DHARA — if the Evidence Locker later claims the mic, stop here.
     const onPreempt = () => {
       try {
@@ -1544,6 +1580,7 @@ export default function ChatScreen() {
     } finally {
       micStartingRef.current = false;
       if (!started) {
+        if (VOICE_SAFETY_ENABLED) resumeHandsFree('ask-mic');
         isMicHeldRef.current = false; lockedRef.current = false;
         setLocked(false); setRecording(false);
         releaseMicLease();

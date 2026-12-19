@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
+import { VOICE_SAFETY_ENABLED } from '@/src/safety/handsFreeState';
 import { useAuth } from '@/src/auth';
 import { tr } from '@/src/ui18n';
 import { SOSButton } from '@/src/components/SOSButton';
@@ -65,6 +66,11 @@ export default function Me() {
   const rows: { icon: any; key: string; label?: string; value?: string; route?: string; action?: () => void }[] = [
     { icon: 'person-outline', key: 'me.editProfile', route: '/edit-profile?from=me' },
     { icon: 'people-outline', key: 'me.trustedCircle', route: '/women/trusted-circle?from=me' },
+    // Voice safety (18 Dec 2026): the same Safety phrases screen as Women's
+    // Shield, so everyone can find the opt-in, not only Shield users.
+    ...(VOICE_SAFETY_ENABLED
+      ? [{ icon: 'mic-outline' as any, key: 'me.safetyPhrase', route: '/women/code-phrase?from=me' }]
+      : []),
     ...(invite?.invite_link
       ? [{ icon: 'gift-outline' as any, key: 'me.invite', label: 'Invite friends', value: inviteNote ?? `${invite.joined ?? 0} joined`, action: shareInvite }]
       : []),
