@@ -35,7 +35,7 @@ import {
   type AlertState, type AlertTarget, type Fix, type LatLng,
 } from '@/src/women/journeyAlertRules';
 import { haversineMeters } from '@/src/utils/mapValidation';
-import { liveNotificationText, nextSpeed, sameText } from '@/src/women/headOutLiveText';
+import { liveNotificationText, nextSpeed, sameText, checkinStageText, deadlineAlertText } from '@/src/women/headOutLiveText';
 
 const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
 // Same names as headOutBgTracking.ts / index.tsx (not imported, to keep this
@@ -61,6 +61,18 @@ export const ACT_NOT_YET = 'not_yet';
 export const ACT_SAFE = 'safe';
 export const ACT_HELP = 'help';
 export const NOTIFICATION_TASK = 'headout-journey-alert-actions';
+
+// 20 Dec 2026 (Callistus): after arrival the pinned notification keeps
+// [I'm safe] in front of her until the check-in time; at the check-in time a
+// loud "You haven't checked in" is scheduled on the phone itself (fires even
+// with DHARA closed). Server grace before her circle is told: 2 minutes
+// (deadline_worker._GRACE_MINUTES).
+export const CHECKIN_GRACE_MIN = 2;
+export const CAT_LIVE_CHECKIN = 'headout-live-checkin';
+export const CAT_DEADLINE = 'headout-deadline';
+export const ACT_CHECKIN_SAFE = 'checkin_safe';
+export const DEADLINE_NOTIF_ID = 'headout-deadline';
+const K_DEADLINE = 'headout_deadline_notif_v1';
 
 // 17 Dec 2026 (Callistus, "like Uber"): one pinned notification for the whole
 // journey that updates itself as she moves, with buttons. Its own quiet
@@ -91,7 +103,13 @@ export function journeyAlertsSupported(): boolean {
   return HEADOUT_BG_TRACKING && Platform.OS === 'android';
 }
 
-interface StoredTarget extends AlertTarget { journeyToken: string }
+interface StoredTarget extends AlertTarget {
+  journeyToken: string;
+  /** Check-in time on this phone's clock (ms), when known. */
+  dueAtMs?: number | null;
+  /** false = she chose "If I don't respond: do nothing". */
+  autoNotify?: boolean;
+}
 
 // ── Target (set by the Head Out screen) ─────────────────────────────────────
 
@@ -106,11 +124,39 @@ export async function setJourneyAlertTarget(t: StoredTarget): Promise<void> {
       await AsyncStorage.setItem(K_STATE, JSON.stringify(emptyAlertState()));
     }
     await ensureJourneyAlertSetup();
+    await scheduleDeadlineAlert(t);
   } catch { /* prompts are a convenience: never break the journey */ }
+}
+
+/** Schedules (or moves, after Extend time) the loud check-in-time alert. */
+async function scheduleDeadlineAlert(t: StoredTarget): Promise<void> {
+  const due = t.dueAtMs != null && Number.isFinite(t.dueAtMs) ? Math.round(t.dueAtMs / 1000) * 1000 : null;
+  const prev = await readJson<{ journeyToken: string; dueAtMs: number }>(K_DEADLINE);
+  if (prev && prev.journeyToken === t.journeyToken && prev.dueAtMs === due) return;
+  await cancelDeadlineAlert();
+  if (due == null || due <= Date.now() + 5_000) return;
+  const text = deadlineAlertText({ dueAtMs: due, graceMin: CHECKIN_GRACE_MIN, autoNotify: t.autoNotify });
+  await Notifications.scheduleNotificationAsync({
+    identifier: DEADLINE_NOTIF_ID,
+    content: {
+      title: text.title, body: text.body, sound: 'default',
+      categoryIdentifier: CAT_DEADLINE,
+      data: { dharaJourney: true, journeyToken: t.journeyToken, deadline: true, n: due },
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(due), channelId: ALERT_CHANNEL_ID } as any,
+  });
+  await AsyncStorage.setItem(K_DEADLINE, JSON.stringify({ journeyToken: t.journeyToken, dueAtMs: due }));
+}
+
+async function cancelDeadlineAlert(): Promise<void> {
+  try { await AsyncStorage.removeItem(K_DEADLINE); } catch { /* ignore */ }
+  try { await Notifications.cancelScheduledNotificationAsync(DEADLINE_NOTIF_ID); } catch { /* ignore */ }
+  try { await Notifications.dismissNotificationAsync(DEADLINE_NOTIF_ID); } catch { /* ignore */ }
 }
 
 export async function clearJourneyAlertTarget(): Promise<void> {
   try { await AsyncStorage.multiRemove([K_TARGET, K_STATE]); } catch { /* ignore */ }
+  await cancelDeadlineAlert();
   await clearLiveNotification();
 }
 
@@ -155,6 +201,14 @@ export async function ensureJourneyAlertSetup(): Promise<void> {
     ]);
     await Notifications.setNotificationCategoryAsync(CAT_DEVIATED, [
       { identifier: ACT_SAFE, buttonTitle: "I'm safe", options: { opensAppToForeground: false } },
+      { identifier: ACT_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: true } },
+    ]);
+    await Notifications.setNotificationCategoryAsync(CAT_LIVE_CHECKIN, [
+      { identifier: ACT_CHECKIN_SAFE, buttonTitle: "I'm safe", options: { opensAppToForeground: false } },
+      { identifier: ACT_LIVE_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: false } },
+    ]);
+    await Notifications.setNotificationCategoryAsync(CAT_DEADLINE, [
+      { identifier: ACT_CHECKIN_SAFE, buttonTitle: "I'm safe", options: { opensAppToForeground: false } },
       { identifier: ACT_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: true } },
     ]);
     setupDone = true;
@@ -203,11 +257,15 @@ async function updateLive(journeyToken: string, target: StoredTarget, fix: Fix, 
     st = { ...st, speedMps: moved < 5 && secs > 0 ? (st.speedMps ?? 0) * 0.7 : nextSpeed(st.speedMps, moved, secs), lastLat: fix.lat, lastLng: fix.lng, lastAt: nowMs };
     if (leftM > st.startDistM) st.startDistM = leftM;    // she went further away first
   }
-  const text = liveNotificationText({ startDistM: st.startDistM, leftM, speedMps: st.speedMps, arrivalRadiusM: target.radiusM });
-  const due = !sameText(st.lastBody ? { body: st.lastBody } : null, text) && (nowMs - st.lastPostAt >= LIVE_MIN_GAP_MS || text.done >= 1);
+  const live = liveNotificationText({ startDistM: st.startDistM, leftM, speedMps: st.speedMps, arrivalRadiusM: target.radiusM });
+  const stage = checkinStageText({ near: live.done >= 1, dueAtMs: target.dueAtMs, nowMs, autoNotify: target.autoNotify });
+  const text = stage ? { title: stage.title, body: stage.body, done: 1 } : live;
+  const shown = stage ? `${stage.title}\n${stage.body}` : text.body;
+  const due = !sameText(st.lastBody ? { body: st.lastBody } : null, { body: shown })
+    && (nowMs - st.lastPostAt >= LIVE_MIN_GAP_MS || text.done >= 1 || !!stage);
   if (due) {
-    await postLive(journeyToken, text.title, text.body);
-    st.lastBody = text.body; st.lastPostAt = nowMs;
+    await postLive(journeyToken, text.title, text.body, stage ? CAT_LIVE_CHECKIN : CAT_LIVE);
+    st.lastBody = shown; st.lastPostAt = nowMs;
   }
   await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
 }
@@ -220,8 +278,15 @@ export async function clearLiveNotification(): Promise<void> {
 
 async function restoreLive(journeyToken: string, note?: string): Promise<void> {
   const st = await readJson<LiveState>(K_LIVE);
-  const body = st?.lastBody ?? 'Your trusted circle can see where you are.';
-  await postLive(journeyToken, note ?? 'Head Out · sharing your live location', body).catch(() => {});
+  const last = st?.lastBody ?? 'Your trusted circle can see where you are.';
+  // A check-in stage was stored as "title\nbody": put it back with its I'm safe button.
+  const target = await readJson<StoredTarget>(K_TARGET);
+  const stage = target && target.journeyToken === journeyToken
+    ? checkinStageText({ near: !!st && haversineMeters(st.lastLat, st.lastLng, target.destLat, target.destLng) <= target.radiusM, dueAtMs: target.dueAtMs, nowMs: Date.now(), autoNotify: target.autoNotify })
+    : null;
+  if (stage && !note) { await postLive(journeyToken, stage.title, stage.body, CAT_LIVE_CHECKIN).catch(() => {}); return; }
+  const body = stage ? stage.body : last;
+  await postLive(journeyToken, note ?? 'Head Out · sharing your live location', body, stage ? CAT_LIVE_CHECKIN : CAT_LIVE).catch(() => {});
 }
 
 // ── Called by the background location task on every fix ────────────────────
@@ -298,6 +363,13 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   }
   if (action === ACT_ARRIVED && journeyToken) {
     await closeArrived(journeyToken);
+    return;
+  }
+  // 20 Dec 2026: "I'm safe" on the pinned check-in notification or the
+  // check-in-time alert = check in (same as the app's I'm safe button).
+  if (action === ACT_CHECKIN_SAFE && journeyToken) {
+    const state = (await readJson<AlertState>(K_STATE)) ?? emptyAlertState();
+    await closeArrived(journeyToken, state.arrivedNotifiedAtMs != null ? 'arrived' : null);
     return;
   }
   if (action === ACT_HELP) {
@@ -386,7 +458,7 @@ async function sendHelp(journeyToken: string): Promise<boolean> {
   } catch { return false; }
 }
 
-async function closeArrived(journeyToken: string): Promise<void> {
+async function closeArrived(journeyToken: string, reason: 'arrived' | null = 'arrived'): Promise<void> {
   let ok = false;
   try {
     const auth = await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null);
@@ -394,7 +466,7 @@ async function closeArrived(journeyToken: string): Promise<void> {
       const r = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/safe`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
-        body: JSON.stringify({ reason: 'arrived' }),
+        body: JSON.stringify(reason ? { reason } : {}),
       });
       ok = r.ok;
     }
@@ -405,6 +477,7 @@ async function closeArrived(journeyToken: string): Promise<void> {
     return;
   }
   await clearLiveNotification();
+  await cancelDeadlineAlert();
   // Same clean-up the app does after "I arrived": tracking off, journey gone
   // from this phone; the screen shows "You're marked safe" when next opened.
   try { await Location.stopLocationUpdatesAsync(BG_TASK); } catch { /* not running */ }

@@ -39,6 +39,7 @@ import { useLocationUpload } from '@/src/hooks/useLocationUpload';
 import { useLocationUploadQueue } from '@/src/safety/locationUploadQueue';
 import {
   clockOffsetMs, secondsLeft, graceSecondsLeft, hasExpired,
+  localDeadlineAtMs,
 } from '@/src/safety/serverClock';
 import { ActiveJourneyMap } from '@/src/women/ActiveJourneyMap';
 import { SHARE_AFTER_MISSED_MS } from '@/src/women/headOutBgTracking';
@@ -113,7 +114,7 @@ const DISMISS_COOLDOWN_MS = 5 * 60 * 1000;
 // window that already exists; it does not independently control when the
 // server actually escalates (changing one without the other would make this
 // countdown lie about when the circle actually gets notified).
-const GRACE_MINUTES = 5;
+const GRACE_MINUTES = 2;
 // A GPS fix older than this is shown as "looks offline" — this can't know
 // the phone's actual network state, only that we haven't heard a new
 // position in a while, which is the honest signal actually available here.
@@ -1172,6 +1173,16 @@ export default function HeadOut() {
   // ask "You've reached your destination" / "different way?" on the lock
   // screen. Re-sent when the destination, radius or shown route changes.
   const alertRoute = routeInfo?.polyline ?? null;
+  // 20 Dec 2026: also the check-in time, so the phone can keep "I'm safe" on
+  // the pinned notification after arrival and beep loudly at the check-in time.
+  const alertDueAtMs = session
+    ? localDeadlineAtMs({
+        serverDeadlineAt: session.serverDeadlineAt,
+        clockOffsetMs: session.clockOffsetMs,
+        localDeadlineMs: session.startTime + session.durationMins * 60 * 1000,
+      }, Date.now())
+    : null;
+  const alertDueKey = alertDueAtMs != null ? Math.round(alertDueAtMs / 10_000) : null;
   useEffect(() => {
     if (!journeyAlertsSupported() || !journeyToken || sharingOver || !hasDestCoord) return;
     void setJourneyAlertTarget({
@@ -1179,8 +1190,11 @@ export default function HeadOut() {
       destLat: session!.latitude!, destLng: session!.longitude!,
       radiusM: arrivalRadius,
       route: thinRoute(alertRoute, 300),
+      dueAtMs: alertDueAtMs,
+      autoNotify: session?.autoNotifyOnNoResponse !== false,
     });
-  }, [journeyToken, sharingOver, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [journeyToken, sharingOver, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute, alertDueKey, session?.autoNotifyOnNoResponse]);
 
   // Only trust a fix that is recent AND at least as precise as the arrival radius.
   const fixIsFresh = gps.lastFixAt != null && Date.now() - gps.lastFixAt < OFFLINE_THRESHOLD_MS;
@@ -2262,7 +2276,7 @@ export default function HeadOut() {
         {journeyToken && (session.recipientLinkIds?.length ?? 0) > 0
           ? (session.autoNotifyOnNoResponse === false
               ? 'Your selected trusted circle was told this journey started. They are not alerted automatically if you miss a check-in.'
-              : 'Your selected trusted circle was told this journey started. If you miss your check-in, they are alerted 5 minutes after the timer ends.')
+              : 'Your selected trusted circle was told this journey started. If you miss your check-in, they are alerted 2 minutes after the timer ends.')
           : journeyToken
               ? 'No alerts have been sent. Your journey timer runs on DHARA\u2019s server, but no Trusted Circle was selected, so nobody is told automatically.'
               : 'Nothing has been sent and DHARA\u2019s server could not record this journey \u2014 your session is saved on this device only, and no alerts can be sent.'}
