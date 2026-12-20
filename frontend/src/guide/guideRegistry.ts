@@ -73,6 +73,9 @@ export function useGuideBlocker(name: string, active: boolean) {
 export function guideBlocked(): boolean { return blockers.size > 0; }
 
 // ── Seen / skipped (kept on this phone: "only the first time after install") ─
+/** Every screen that has a guide (for "Take the tour again"). */
+export const GUIDE_SCREENS = ['home', 'ask', 'headout.destination', 'headout.radius', 'headout.circle', 'headout.recap', 'headout.trip', 'shield'];
+
 const SEEN = (screen: string) => `dhara.guide.v1.seen.${screen}`;
 const ALL_OFF = 'dhara.guide.v1.off';
 

@@ -20,6 +20,7 @@ import { API_BASE } from '@/src/apiBase';
 import { focusRingStyle } from '@/src/a11yFocus';
 import * as Clipboard from 'expo-clipboard';
 import { inviteMessage } from '@/src/referral';
+import { GUIDE_SCREENS, resetGuide } from '@/src/guide/guideRegistry';
 
 const c = theme.colors;
 
@@ -51,6 +52,12 @@ export default function Me() {
     fetch(`${API_BASE}/api/referrals/me`, { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => (r.ok ? r.json() : null)).then(setInvite).catch(() => {});
   }, [token, user?.dhara_id, user?.is_guest]);
+  // Owner, 20 Dec 2026: "Take the tour again" shows every screen guide
+  // again, starting on Home.
+  const startTour = async () => {
+    await resetGuide(GUIDE_SCREENS);
+    router.navigate('/(tabs)/home' as any);
+  };
   const shareInvite = async () => {
     if (!user?.dhara_id || !invite?.invite_link) return;
     const message = inviteMessage(user.dhara_id, invite.invite_link);
@@ -81,6 +88,7 @@ export default function Me() {
     { icon: 'shield-checkmark-outline', key: 'me.privacy', route: '/settings/data-privacy?from=me' },
     { icon: 'globe-outline', key: 'me.language', value: language.native, route: '/language?from=me' },
     { icon: 'help-buoy-outline', key: 'me.help', route: '/help-support?from=me' },
+    { icon: 'compass-outline', key: 'me.tour', action: () => { void startTour(); } },
     { icon: 'location-outline', key: 'me.state', value: user?.state_name || 'Add your state', route: '/state?from=me' },
     { icon: 'chatbubbles-outline', key: 'me.history', route: '/(tabs)/history?from=me' },
     { icon: 'bookmark-outline', key: 'me.saved', route: '/(tabs)/saved?from=me' },

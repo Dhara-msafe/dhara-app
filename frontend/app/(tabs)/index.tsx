@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Platform, Keyboard, ActivityIndicator, Modal, Animated, PanResponder, AppState, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
-import { guideRef } from '@/src/guide/guideRegistry';
+import { guideRef, guideShouldShow } from '@/src/guide/guideRegistry';
 
 /** Ref type for ScrollView instances in RN 0.88 — React.ComponentRef resolves to the
  *  function component shape in this TS config; extract the instance type explicitly. */
@@ -2117,6 +2117,15 @@ export default function ChatScreen() {
     if (recording || micStartingRef.current || transcribing || streaming) {
       notify('Finish the current question', 'Stop or review the current recording before starting another.'); return;
     }
+    // Owner, 20 Dec 2026: the very first time, the Ask guide runs first and
+    // the mic turns on when it is over (ASK_GUIDE onClose below).
+    guideShouldShow('ask').then((show) => {
+      if (show) { pendingGuideMic.current = true; return; }
+      startEntryMicRef.current();
+    });
+  }, [focused, entryParams.autostartMic, token, recording, transcribing, streaming, router, notify]);
+
+  const startEntryMic = () => {
     // A new mic tap replaces words still waiting for review (8 Dec: the
     // Home mic looked dead after the first question because of this).
     if (showTranscriptModal) {
@@ -2128,11 +2137,19 @@ export default function ChatScreen() {
     }
     onMicPressIn();
     lockedRef.current = true; setLocked(true);
-  }, [focused, entryParams.autostartMic, token, recording, transcribing, streaming, showTranscriptModal, onMicPressIn, router, notify]);
+  };
+  const startEntryMicRef = useRef(startEntryMic);
+  startEntryMicRef.current = startEntryMic;
+  const pendingGuideMic = useRef(false);
+  const onAskGuideClose = useCallback(() => {
+    if (!pendingGuideMic.current) return;
+    pendingGuideMic.current = false;
+    startEntryMicRef.current();
+  }, []);
 
   // Tabs stay mounted: unmount-only cleanup does not stop the microphone.
   useEffect(() => {
-    if (!focused) { onLockedCancel(); stopCloudTTS(); stopNativeTTS(); }
+    if (!focused) { pendingGuideMic.current = false; onLockedCancel(); stopCloudTTS(); stopNativeTTS(); }
   }, [focused, onLockedCancel, stopCloudTTS]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
@@ -3415,7 +3432,7 @@ export default function ChatScreen() {
         </View>
       </Modal>
       {/* Screen guide, first open after install (owner, 20 Dec 2026). */}
-      <ScreenGuide screen="ask" steps={ASK_GUIDE} ready={!recording && !transcribing && !paywall} />
+      <ScreenGuide screen="ask" steps={ASK_GUIDE} ready={!recording && !transcribing && !paywall} onClose={onAskGuideClose} />
     </SafeAreaView>
   );
 }

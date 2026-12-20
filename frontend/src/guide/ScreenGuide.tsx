@@ -41,6 +41,10 @@ type Props = {
   /** The ScrollView's current offset (kept up to date by the screen's onScroll). */
   scrollYRef?: React.MutableRefObject<number>;
   inline?: boolean;
+  /** Called once the guide is over for this visit: finished, skipped, or
+   * not needed (already seen / nothing to point at). Not called when the
+   * person leaves the screen mid-tour. */
+  onClose?: () => void;
 };
 
 /** For a screen's ScrollView: `ref`, `onScroll`, and what to pass to ScreenGuide. */
@@ -53,7 +57,9 @@ export function useGuideScroll() {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function ScreenGuide({ screen, steps, ready = true, scrollRef, scrollYRef, inline }: Props) {
+export function ScreenGuide({ screen, steps, ready = true, scrollRef, scrollYRef, inline, onClose }: Props) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const focused = useIsFocused();
   const { language } = useAuth();
   const L = guideLang(language?.code);
@@ -71,7 +77,7 @@ export function ScreenGuide({ screen, steps, ready = true, scrollRef, scrollYRef
     if (!focused || !ready || list) return;
     let cancelled = false;
     (async () => {
-      if (!(await guideShouldShow(screen))) return;
+      if (!(await guideShouldShow(screen))) { if (!cancelled) onCloseRef.current?.(); return; }
       await wait(900); // let the screen settle
       while (!cancelled && guideBlocked()) await wait(400);
       if (cancelled) return;
@@ -86,10 +92,11 @@ export function ScreenGuide({ screen, steps, ready = true, scrollRef, scrollYRef
         if (found.length) break;
         await wait(1500);
       }
-      if (cancelled || !found.length) return;
+      if (cancelled) return;
+      if (!found.length) { onCloseRef.current?.(); return; }
       while (!cancelled && guideBlocked()) await wait(400);
       if (cancelled) return;
-      if (!(await guideShouldShow(screen))) return;
+      if (!(await guideShouldShow(screen))) { onCloseRef.current?.(); return; }
       setIndex(0);
       setList(found);
     })();
@@ -143,6 +150,7 @@ export function ScreenGuide({ screen, steps, ready = true, scrollRef, scrollYRef
     if (skipAll) turnGuideOff();
     setList(null);
     setRect(null);
+    onCloseRef.current?.();
   };
 
   if (!list || !focused || !ready) return null;
