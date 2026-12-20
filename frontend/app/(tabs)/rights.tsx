@@ -12,6 +12,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 
 import { openExternal } from '@/src/outbound';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
+import { FirstTip } from '@/src/guide/FirstTip';
 type Citation = { label: string; url: string };
 type Topic = {
   id: string; icon: string; title: string; summary: string; law: string; points: string[];
@@ -79,6 +80,8 @@ export default function Rights() {
           {primaryInterest ? primaryInterest.chatSubline : 'Rights that no one can take from you.'}
         </Text>
       </View>
+      {/* Batch A (20 Dec 2026): one-time tip instead of a Home guide box. */}
+      <FirstTip name="rights" text="tipRights" />
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 32 + barSpace }]}>
         {/* Flagship feature — always shown first, above the topic cards */}
         {primaryInterest?.key === 'women' || primaryInterest?.key === 'domestic' ? (

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Platform, Keyboard, ActivityIndicator, Modal, Animated, PanResponder, AppState, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
-import { guideRef } from '@/src/guide/guideRegistry';
+import { guideRef, guideShouldShow } from '@/src/guide/guideRegistry';
 
 /** Ref type for ScrollView instances in RN 0.88 — React.ComponentRef resolves to the
  *  function component shape in this TS config; extract the instance type explicitly. */
@@ -84,6 +84,7 @@ import { UI_REVISION_V1 } from '@/src/designRevision';
 import { UI_V22_ONE_SOS } from '@/src/uiV22Flags';
 import { SosPill } from '@/src/components/dhara/SosPill';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { askWithWhy } from '@/src/permissions/PermissionWhy';
 
 const CANCEL_THRESHOLD = -80; // px the user must drag left to cancel
 const LOCK_THRESHOLD = -55; // px the user must drag up to lock hands-free recording
@@ -123,7 +124,7 @@ export default function ChatScreen() {
   // Phase 1: shared evidence recorder from provider (needed for safety trigger)
   const { startTriggerRecording, stopTriggerRecording, getOwner: getEvidenceOwner } = useEvidenceRecorder();
   const router = useRouter();
-  const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string }>();
+  const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string; fromTour?: string }>();
   const focused = useIsFocused();
   const lastMicEntry = useRef<string | undefined>(undefined);
   const micStartingRef = useRef(false);
@@ -1416,6 +1417,9 @@ export default function ChatScreen() {
       micLeaseRef.current = null;
     };
     try {
+      // Batch B (20 Dec 2026): before the phone's own mic pop-up, one DHARA
+      // line says why (or, if the mic is turned off for DHARA, how to turn it on).
+      if (!(await askWithWhy('microphone'))) return;
       if (Platform.OS === 'web') {
         // --- Web: use browser MediaRecorder ---
         const nav = globalThis.navigator as any;
@@ -2117,6 +2121,23 @@ export default function ChatScreen() {
     if (recording || micStartingRef.current || transcribing || streaming) {
       notify('Finish the current question', 'Stop or review the current recording before starting another.'); return;
     }
+    // Batch A (20 Dec 2026): "Try it" on the Home guide's last box goes
+    // straight to the mic; the Ask guide waits for the next visit to Ask.
+    if (entryParams.fromTour) {
+      router.setParams({ fromTour: '' });
+      setAskGuideDeferred(true);
+      startEntryMicRef.current();
+      return;
+    }
+    // Owner, 20 Dec 2026: the very first time, the Ask guide runs first and
+    // the mic turns on when it is over (ASK_GUIDE onClose below).
+    guideShouldShow('ask').then((show) => {
+      if (show) { pendingGuideMic.current = true; return; }
+      startEntryMicRef.current();
+    });
+  }, [focused, entryParams.autostartMic, token, recording, transcribing, streaming, router, notify]);
+
+  const startEntryMic = () => {
     // A new mic tap replaces words still waiting for review (8 Dec: the
     // Home mic looked dead after the first question because of this).
     if (showTranscriptModal) {
@@ -2128,11 +2149,21 @@ export default function ChatScreen() {
     }
     onMicPressIn();
     lockedRef.current = true; setLocked(true);
-  }, [focused, entryParams.autostartMic, token, recording, transcribing, streaming, showTranscriptModal, onMicPressIn, router, notify]);
+  };
+  const startEntryMicRef = useRef(startEntryMic);
+  startEntryMicRef.current = startEntryMic;
+  const pendingGuideMic = useRef(false);
+  const [askGuideDeferred, setAskGuideDeferred] = useState(false);
+  useEffect(() => { if (!focused) setAskGuideDeferred(false); }, [focused]);
+  const onAskGuideClose = useCallback(() => {
+    if (!pendingGuideMic.current) return;
+    pendingGuideMic.current = false;
+    startEntryMicRef.current();
+  }, []);
 
   // Tabs stay mounted: unmount-only cleanup does not stop the microphone.
   useEffect(() => {
-    if (!focused) { onLockedCancel(); stopCloudTTS(); stopNativeTTS(); }
+    if (!focused) { pendingGuideMic.current = false; onLockedCancel(); stopCloudTTS(); stopNativeTTS(); }
   }, [focused, onLockedCancel, stopCloudTTS]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
@@ -3415,14 +3446,14 @@ export default function ChatScreen() {
         </View>
       </Modal>
       {/* Screen guide, first open after install (owner, 20 Dec 2026). */}
-      <ScreenGuide screen="ask" steps={ASK_GUIDE} ready={!recording && !transcribing && !paywall} />
+      <ScreenGuide screen="ask" steps={ASK_GUIDE} ready={!recording && !transcribing && !paywall && !askGuideDeferred} onClose={onAskGuideClose} />
     </SafeAreaView>
   );
 }
 
+// Batch A (20 Dec 2026): 3 boxes. The legal notice line joins the topics box.
 const ASK_GUIDE: GuideStep[] = [
-  { target: 'ask.topics', key: 'a1' },
-  { target: 'ask.notice', key: 'a2' },
+  { target: 'ask.topics', key: 'a1', body: 'topics' },
   { target: 'ask.input', key: 'a3' },
   { target: 'ask.tools', key: 'a4' },
 ];

@@ -18,12 +18,17 @@ import { t } from '@/src/i18n';
 import { formatDateDMY } from '@/src/dateFormat';
 import { UI_V22_P6 } from '@/src/uiV22Flags';
 import { VOICE_COMPANION_ENABLED, isVoiceReadAloudOn, setVoiceReadAloud } from '@/src/voice/speechGate';
+import { getGuideSpeak, setGuideSpeak } from '@/src/guide/guideRegistry';
+import { guideExtra } from '@/src/guide/guideExtra';
 
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1.
 const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
 
 export default function Settings() {
   const { user, token, logout, language, setLanguage, autoSpeak, setAutoSpeak, ttsVolume, setTtsVolume, ttsVoiceMode, setTtsVoiceMode, refreshUser, forceLogout, clearSessionExpired, logoutAfterAccountDeletion } = useAuth();
+  const guideWords = guideExtra(language?.code);
+  const [guideSpeak, setGuideSpeakState] = useState(false);
+  useEffect(() => { void getGuideSpeak().then(setGuideSpeakState); }, []);
   // Voice gate switch (22 Nov): the control "Voice is off" points to. Reads
   // the gate on focus so a Listen tap elsewhere (which records consent) shows.
   const [voiceOn, setVoiceOn] = useState(isVoiceReadAloudOn());
@@ -383,6 +388,25 @@ export default function Settings() {
             accessibilityLabel="Answers spoken aloud automatically"
             value={autoSpeak}
             onValueChange={setAutoSpeak}
+            trackColor={{ true: theme.colors.brandSecondary, false: theme.colors.borderStrong }}
+            thumbColor={theme.colors.surface}
+          />
+        </View>
+
+        {/* Batch B (20 Dec 2026): screen-guide boxes read themselves aloud. */}
+        <View style={styles.row} testID="row-guide-speak">
+          <Ionicons name="compass-outline" size={22} color={theme.colors.brand} />
+          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+            <Text style={styles.rowTitle}>{guideWords.speakSetting}</Text>
+            <Text style={styles.rowValue}>{guideWords.speakSettingSub}</Text>
+          </View>
+          <Switch
+            testID="guide-speak-switch"
+            accessibilityLabel={guideWords.speakSetting}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: guideSpeak }}
+            value={guideSpeak}
+            onValueChange={(v) => { setGuideSpeakState(v); void setGuideSpeak(v); }}
             trackColor={{ true: theme.colors.brandSecondary, false: theme.colors.borderStrong }}
             thumbColor={theme.colors.surface}
           />

@@ -18,6 +18,7 @@ import {
   type Complaint, type EvidenceFile,
 } from '@/src/home/complaints';
 import { useScanHistory, type ScanHistoryItem } from '@/src/home/scanHistory';
+import { FirstTip } from '@/src/guide/FirstTip';
 
 const c = theme.colors;
 
@@ -456,6 +457,7 @@ export default function MyFiles() {
             <Text style={styles.pinTxt}>{tr('mf.pin', lang)}</Text>
           </View>
         </View>
+        <FirstTip name="myfiles" text="tipFiles" flush />
 
         {!!user?.is_guest && (
           <View style={styles.guestNotice}>

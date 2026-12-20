@@ -260,6 +260,7 @@ export default function Home() {
           <Panel tone="blue" testID="home-shield-panel">
             {/* Owner, 20 Dec: the title is one navy button into Women's Shield. */}
             <Pressable
+              ref={guideRef('home.shieldBtn')}
               style={(state) => [styles.shieldBtn, state.pressed && { opacity: 0.9 }, focusRingStyle(state)]}
               onPress={() => router.push('/women-shield')}
               testID="home-shield-button"
@@ -574,20 +575,28 @@ export default function Home() {
           </Panel>
         </View>
       </ScrollView>
-      <ScreenGuide screen="home" steps={HOME_GUIDE} scrollRef={gs.ref} scrollYRef={gs.y} />
+      <ScreenGuide
+        screen="home"
+        steps={HOME_GUIDE}
+        scrollRef={gs.ref}
+        scrollYRef={gs.y}
+        // Batch A (20 Dec 2026): the last box offers "Try it", which opens
+        // Ask with the mic on (the Ask guide waits for the next visit).
+        onTryIt={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString(), fromTour: '1' } })}
+      />
     </View>
   );
 }
 
 // Screen guide, first open after install (owner, 20 Dec 2026). The Shield
 // step drops out by itself in Discreet mode (the panel isn't drawn).
+// Batch A: 3 boxes. Type/Scan is folded into the mic box; the menu bar and
+// Ask tab get a one-line tip on Rights, My files and Me instead.
 const HOME_GUIDE: GuideStep[] = [
   { target: 'home.sos', key: 'h1' },
-  { target: 'home.mic', key: 'h2' },
-  { target: 'home.askActions', key: 'h3' },
-  { target: 'home.shield', key: 'h4' },
-  { target: 'tab.ask', key: 'h5' },
-  { target: 'tabbar', key: 'h6' },
+  { target: 'home.mic', key: 'h2', body: 'mic' },
+  // Rings just the navy Shield button so the box has room above it.
+  { target: 'home.shieldBtn', key: 'h4' },
 ];
 
 const styles = StyleSheet.create({
