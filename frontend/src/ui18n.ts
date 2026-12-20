@@ -234,6 +234,7 @@ export const UI: Record<string, L> = {
   'me.notifications':{ en: 'Notifications', hi: 'सूचनाएं', mr: 'सूचना', ta: 'அறிவிப்புகள்' },
   'me.privacy':      { en: 'Privacy & Security', hi: 'गोपनीयता और सुरक्षा', mr: 'गोपनीयता आणि सुरक्षा', ta: 'தனியுரிமை & பாதுகாப்பு' },
   'me.help':         { en: 'Help & Support', hi: 'सहायता और समर्थन', mr: 'मदत आणि समर्थन', ta: 'உதவி & ஆதரவு' },
+  'me.tour':         { en: 'Take the app tour', hi: 'ऐप का टूर देखें', mr: 'ॲपचा टूर पाहा', ta: 'செயலி சுற்றுலா', te: 'యాప్ టూర్ చూడండి', bn: 'অ্যাপ ট্যুর দেখুন', kn: 'ಆ್ಯಪ್ ಪ್ರವಾಸ ನೋಡಿ', ml: 'ആപ്പ് ടൂർ കാണൂ', gu: 'ઍપ ટૂર જુઓ', pa: 'ਐਪ ਟੂਰ ਵੇਖੋ', ur: 'ایپ کا ٹور دیکھیں' },
   'me.signout':      { en: 'Sign out', hi: 'साइन आउट', mr: 'साइन आउट', ta: 'வெளியேறு' },
 };
 

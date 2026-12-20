@@ -73,6 +73,9 @@ export function useGuideBlocker(name: string, active: boolean) {
 export function guideBlocked(): boolean { return blockers.size > 0; }
 
 // ── Seen / skipped (kept on this phone: "only the first time after install") ─
+/** Every screen that has a guide (for "Take the tour again"). */
+export const GUIDE_SCREENS = ['home', 'ask', 'headout.destination', 'headout.radius', 'headout.circle', 'headout.recap', 'headout.trip', 'shield'];
+
 const SEEN = (screen: string) => `dhara.guide.v1.seen.${screen}`;
 const ALL_OFF = 'dhara.guide.v1.off';
 
@@ -85,7 +88,34 @@ export async function guideShouldShow(screen: string): Promise<boolean> {
 export function markGuideSeen(screen: string) { AsyncStorage.setItem(SEEN(screen), '1').catch(() => {}); }
 /** "Skip tour": no more guide boxes on any screen. */
 export function turnGuideOff() { AsyncStorage.setItem(ALL_OFF, '1').catch(() => {}); }
-/** Show every guide again (for a future "Take the tour again" button). */
-export async function resetGuide(screens: string[]) {
-  try { await AsyncStorage.multiRemove([ALL_OFF, ...screens.map(SEEN)]); } catch {}
+/** Head Out's guide screens, as one group for the tour menu. */
+export const GUIDE_HEADOUT = ['headout.destination', 'headout.radius', 'headout.circle', 'headout.recap', 'headout.trip'];
+/** One-line first-time tips on the Rights, My files and Me tabs (Batch A, 20 Dec 2026). */
+export const GUIDE_TIPS = ['rights', 'myfiles', 'me'];
+const TIP = (name: string) => `dhara.guide.v1.tip.${name}`;
+
+/** Show guides again: these screens (and these tips). Also turns the guide back on. */
+export async function resetGuide(screens: string[], tips: string[] = []) {
+  try { await AsyncStorage.multiRemove([ALL_OFF, ...screens.map(SEEN), ...tips.map(TIP)]); } catch {}
+}
+
+export async function tipShouldShow(name: string): Promise<boolean> {
+  try {
+    const [off, seen] = await Promise.all([AsyncStorage.getItem(ALL_OFF), AsyncStorage.getItem(TIP(name))]);
+    return !off && !seen;
+  } catch { return false; }
+}
+export function markTipSeen(name: string) { AsyncStorage.setItem(TIP(name), '1').catch(() => {}); }
+
+// ── "Read the guide aloud" (Me > Settings, Batch B) ─────────────────────────
+const SPEAK = 'dhara.guide.v1.speak';
+let speakCache: boolean | null = null;
+export async function getGuideSpeak(): Promise<boolean> {
+  if (speakCache !== null) return speakCache;
+  try { speakCache = (await AsyncStorage.getItem(SPEAK)) === '1'; } catch { speakCache = false; }
+  return speakCache;
+}
+export async function setGuideSpeak(on: boolean) {
+  speakCache = on;
+  try { await AsyncStorage.setItem(SPEAK, on ? '1' : '0'); } catch {}
 }
