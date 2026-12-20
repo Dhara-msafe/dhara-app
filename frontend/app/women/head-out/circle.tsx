@@ -574,8 +574,6 @@ export default function TrustedCircleAndRules() {
             </Pressable>
           </View>
         </View>
-        {/* Screen guide inside the recap pop-up (first time only). */}
-        <ScreenGuide screen="headout.recap" steps={RECAP_GUIDE} ready={showRecap && !starting} inline />
       </Modal>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
@@ -602,12 +600,11 @@ export default function TrustedCircleAndRules() {
 }
 
 // Screen guide, first open after install (owner, 20 Dec 2026).
+// Batch C (20 Dec 2026): one box (who + how long); "what happens next" is on
+// the Head Out intro card, so the review pop-up has no guide any more.
 const CIRCLE_GUIDE: GuideStep[] = [
-  { target: 'ho.people', key: 'o4' },
-  { target: 'ho.duration', key: 'o5' },
-  { target: 'ho.remind', key: 'o6' },
+  { target: 'ho.people', key: 'o4', join: 'o5' },
 ];
-const RECAP_GUIDE: GuideStep[] = [{ target: 'ho.recapStart', key: 'o7' }];
 
 /** One line of the pre-start recap: icon, what it is, the value about to
  * apply, and a way back to where it is changed. */

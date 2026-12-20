@@ -47,6 +47,7 @@ import { LocationReadinessCard } from '@/src/women/LocationReadinessCard';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { useGuideScroll, ScreenGuide } from '@/src/guide/ScreenGuide';
 import { guideRef } from '@/src/guide/guideRegistry';
+import { HeadOutIntroCard } from '@/src/women/HeadOutIntroCard';
 
 const c = theme.colors;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -1118,10 +1119,13 @@ export function DestinationChooser({
           </View>
         </View>
       </Modal>
+      {/* Batch C (20 Dec 2026): "How a safe trip works" card, first open only. */}
+      {guideScreen === 'headout.destination' && <HeadOutIntroCard />}
       {guideScreen && (
         <ScreenGuide
           screen={guideScreen}
-          steps={[{ target: 'ho.search', key: 'o1' }, { target: 'ho.tabs', key: 'o2' }]}
+          // Batch C (20 Dec 2026): one box per step; the intro card explains the rest.
+          steps={[{ target: 'ho.search', key: 'o1' }]}
           scrollRef={gs.ref}
           scrollYRef={gs.y}
         />
