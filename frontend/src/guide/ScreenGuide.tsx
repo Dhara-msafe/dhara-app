@@ -45,7 +45,8 @@ const DIM = 'rgba(4, 18, 36, 0.72)';
 const MOVE_MS = 260;
 
 /** `body` swaps the box text for a merged line from guideExtra (Batch A). */
-export type GuideStep = { target: string; key: GuideBoxKey; body?: keyof GuideExtra };
+/** `join` adds a second box's text to this one (Batch C: Head Out who + how long in one box). */
+export type GuideStep = { target: string; key: GuideBoxKey; body?: keyof GuideExtra; join?: GuideBoxKey };
 
 type Props = {
   screen: string;
@@ -187,7 +188,7 @@ export function ScreenGuide({ screen, steps, ready = true, scrollRef, scrollYRef
 
   const step = list?.[index];
   const box = step ? L.boxes[step.key] : null;
-  const bodyText = step && box ? (step.body ? X[step.body] : box.body) : '';
+  const bodyText = step && box ? `${step.body ? X[step.body] : box.body}${step.join ? ` ${L.boxes[step.join].body}` : ''}` : '';
 
   // "Read the guide aloud" switched on: each box speaks by itself.
   useEffect(() => {

@@ -35,7 +35,8 @@ test('each screen mounts its guide', () => {
     'app/women-shield.tsx': 'screen="shield"',
   };
   for (const [f, needle] of Object.entries(wired)) assert.ok(readFileSync(f, 'utf8').includes(needle), f);
-  assert.match(readFileSync('app/women/head-out/circle.tsx', 'utf8'), /screen="headout.recap"[^>]*inline/);
+  // Batch C (20 Dec): the recap guide box was folded into the Head Out intro card.
+  assert.doesNotMatch(readFileSync('app/women/head-out/circle.tsx', 'utf8'), /screen="headout.recap"/);
   assert.match(readFileSync('src/women/ShieldPinGate.tsx', 'utf8'), /useGuideBlocker\('shield-pin'/);
   assert.match(readFileSync('src/components/LanguageOnboardModal.tsx', 'utf8'), /useGuideBlocker\('lang-onboard'/);
 });
