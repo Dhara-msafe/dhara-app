@@ -22,6 +22,7 @@ import { AppHeader } from '@/src/ui/kit';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { useGuideBlocker } from '@/src/guide/guideRegistry';
 import {
   isShieldPinRoute, unlockShield,
   onShieldLockChange, takeManageRequest, pinApi, rememberPinLocally, checkPinLocally,
@@ -59,6 +60,10 @@ export function ShieldPinGate() {
 
   const onShield = isShieldPinRoute(pathname);
   useEffect(() => { if (!onShield) setManage(false); }, [onShield]);
+
+  // Screen guide waits while the PIN is on screen (owner, 20 Dec 2026).
+  const pinOnScreen = !!uid && !!token && (manage || shieldNeedsPin({ onShieldScreen: onShield, discreetOn: isShieldHiddenOnHome(), pinKnown: isPinKnown(uid) }));
+  useGuideBlocker('shield-pin', pinOnScreen);
 
   if (!uid || !token) return null;                     // guests: no account to reset a PIN with
   const discreetOn = isShieldHiddenOnHome();

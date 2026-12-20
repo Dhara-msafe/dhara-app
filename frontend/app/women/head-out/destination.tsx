@@ -45,6 +45,8 @@ import type { DestinationValue } from '@/src/women/DestinationPicker';
 import { useLivePosition } from '@/src/women/useLivePosition';
 import { LocationReadinessCard } from '@/src/women/LocationReadinessCard';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
+import { useGuideScroll, ScreenGuide } from '@/src/guide/ScreenGuide';
+import { guideRef } from '@/src/guide/guideRegistry';
 
 const c = theme.colors;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -288,6 +290,7 @@ export default function ChooseDestination() {
       subtitle="Step 1 of 3 — Where are you going?"
       step={{ step: 1, total: 3 }}
       nextA11yLabel="Next — set arrival radius"
+      guideScreen="headout.destination"
     />
   );
 }
@@ -305,15 +308,18 @@ export type DestinationChooserProps = {
   /** Location / "all the time" / notifications check card (Head Out needs it
    * for live tracking). Default true. */
   showReadinessCard?: boolean;
+  /** Screen guide on first open (Head Out only, not Family Journey). */
+  guideScreen?: string;
   nextLabel?: string;
   nextA11yLabel?: string;
 };
 
 export function DestinationChooser({
   initial, onProceed, title, subtitle, step, showReadinessCard = true,
-  nextLabel = 'Next', nextA11yLabel = 'Next',
+  nextLabel = 'Next', nextA11yLabel = 'Next', guideScreen,
 }: DestinationChooserProps) {
   const insets = useSafeAreaInsets();
+  const gs = useGuideScroll();
   const { token: authToken } = useAuth();
   const base = API_BASE;
 
@@ -739,13 +745,13 @@ export function DestinationChooser({
       <ScreenHeader title={title} subtitle={subtitle} />
       {/* Redesign v3, stage 6: gold step bar, as in the prototype. */}
       {step && <StepStrip step={step.step} total={step.total} />}
-      <ScrollView scrollEnabled={!mapActive} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]} keyboardShouldPersistTaps="handled">
+      <ScrollView scrollEnabled={!mapActive} ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]} keyboardShouldPersistTaps="handled">
 
         {/* 12 Dec 2026: location / "all the time" / notifications check, with fixes. */}
         {showReadinessCard && <LocationReadinessCard />}
 
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>Where are you going?</Text>
-        <View style={styles.searchRow}>
+        <View ref={guideRef('ho.search')} collapsable={false} style={styles.searchRow}>
           <Ionicons name="search" size={18} color={c.muted} />
           <TextInput
             testID="headout-destination-search"
@@ -864,7 +870,7 @@ export function DestinationChooser({
           </View>
         )}
 
-        <View style={styles.tabRow}>
+        <View ref={guideRef('ho.tabs')} collapsable={false} style={styles.tabRow}>
           {([
             { key: 'saved', label: 'Saved places' },
             { key: 'recent', label: 'Recent' },
@@ -1112,6 +1118,14 @@ export function DestinationChooser({
           </View>
         </View>
       </Modal>
+      {guideScreen && (
+        <ScreenGuide
+          screen={guideScreen}
+          steps={[{ target: 'ho.search', key: 'o1' }, { target: 'ho.tabs', key: 'o2' }]}
+          scrollRef={gs.ref}
+          scrollYRef={gs.y}
+        />
+      )}
     </View>
   );
 }
