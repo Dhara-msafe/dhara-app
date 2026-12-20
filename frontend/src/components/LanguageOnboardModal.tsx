@@ -44,6 +44,7 @@ import { useAuth, type Language } from '@/src/auth';
 import { useScreenSpeech } from '@/src/hooks/useScreenSpeech';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
+import { useGuideBlocker } from '@/src/guide/guideRegistry';
 
 const c = theme.colors;
 
@@ -92,6 +93,8 @@ export function LanguageOnboardModal() {
   const insets   = useSafeAreaInsets();
 
   const [visible,  setVisible]  = useState(false);
+  // Screen guide waits until the language is picked (owner, 20 Dec 2026).
+  useGuideBlocker('lang-onboard', visible);
   const [selected, setSelected] = useState<Language>(language);
   const [saving,   setSaving]   = useState(false);
   // One-shot PER ACCOUNT (not forever) — tracks which user id the eligibility

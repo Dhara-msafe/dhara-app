@@ -53,6 +53,8 @@ import { openExternal } from '@/src/outbound';
 // already compliant on this screen. No journey/GPS/alert logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
+import { useGuideScroll, ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
+import { guideRef } from '@/src/guide/guideRegistry';
 import { formatTravelTime, formatTravelTimeSpoken } from '@/src/women/formatTravelTime';
 import { thinPolyline, useLiveEta, useSmoothPosition } from '@/src/women/liveTracking';
 import { ALERTS_PUSH_ONLY } from '@/src/outbound';
@@ -222,6 +224,7 @@ export default function HeadOut() {
   const { token: authToken, user } = useAuth() as any;
 
   const [session, setSession] = useState<HeadOutSession | null>(null);
+  const gs = useGuideScroll();
   const [secsLeft, setSecsLeft] = useState(0);
   const [expired, setExpired] = useState(false);
   // 19 Dec 2026 (Callistus): after a missed check-in, live sharing keeps going
@@ -1490,6 +1493,9 @@ export default function HeadOut() {
         subtitle={authToken ? 'Your trusted circle is told only as per your settings' : 'Set a check-in timer — nothing is sent automatically'}
       />
     <ScrollView
+      ref={gs.ref}
+      onScroll={gs.onScroll}
+      scrollEventThrottle={64}
       style={{ flex: 1 }}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(32) }]}
       keyboardShouldPersistTaps="handled"
@@ -1958,7 +1964,7 @@ export default function HeadOut() {
                   only while the server journey exists, someone is picked and
                   sharing has not been stopped. */}
               {UI_V22_P9 && journeyToken && hasCircleRecipients && !sharingRevoked && !pendingRevoke && (
-                <View style={styles.sharingOnBanner} testID="headout-sharing-on" accessibilityRole="text">
+                <View style={styles.sharingOnBanner} testID="headout-sharing-on" ref={guideRef('ho.sharing')} collapsable={false} accessibilityRole="text">
                   <View style={styles.sharingOnDot} />
                   <View style={{ flex: 1 }}>
                     <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.sharingOnTitle}>Sharing is on</Text>
@@ -2035,7 +2041,7 @@ export default function HeadOut() {
                     : `Planned area: ${session.radiusMeters} m · Monitoring not active`}
                 </Text>
               )}
-              <View style={styles.checkinBox}>
+              <View ref={guideRef('ho.checkin')} collapsable={false} style={styles.checkinBox}>
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.timerLbl}>Next check-in in</Text>
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} testID="headout-timer" style={styles.timerDisplay} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{formatCountdown(secsLeft)}</Text>
               </View>
@@ -2143,6 +2149,7 @@ export default function HeadOut() {
               {/* Fix 7: Extend is available on the normal active card too,
                   not only on the arrived card. */}
               <Pressable
+                ref={guideRef('ho.extend')}
                 testID="headout-active-extend-time"
                 disabled={extending}
                 onPress={() => handleExtendTime(15)}
@@ -2183,6 +2190,7 @@ export default function HeadOut() {
               {TRUSTED_CIRCLE_RECIPIENT && GO1B_GPS_ENABLED && journeyToken && selectedRecipients.length > 0 ? (
                 <>
                   <Pressable
+                    ref={guideRef('ho.help')}
                     testID="headout-need-help"
                     disabled={helpReqState === 'sending'}
                     style={(s) => [styles.button, styles.alertButton, { marginTop: 10 }, helpReqState === 'sending' && { opacity: 0.6 }, focusRingStyle(s)]}
@@ -2224,6 +2232,7 @@ export default function HeadOut() {
               ) : (
                 <>
                   <Pressable
+                    ref={guideRef('ho.help')}
                     testID="headout-need-help-emergency"
                     style={(s) => [styles.button, styles.alertButton, { marginTop: 10, alignSelf: 'stretch' }, focusRingStyle(s)]}
                     onPress={() => router.push('/emergency')}
@@ -2370,9 +2379,18 @@ export default function HeadOut() {
         </View>
       </Modal>
     </ScrollView>
+    <ScreenGuide screen="headout.trip" steps={TRIP_GUIDE} scrollRef={gs.ref} scrollYRef={gs.y} />
     </View>
   );
 }
+
+// Screen guide for the trip in progress, first time only (owner, 20 Dec 2026).
+const TRIP_GUIDE: GuideStep[] = [
+  { target: 'ho.sharing', key: 'o8' },
+  { target: 'ho.checkin', key: 'o9' },
+  { target: 'ho.extend', key: 'o10' },
+  { target: 'ho.help', key: 'o11' },
+];
 
 const styles = StyleSheet.create({
   helpChoiceBackdrop: { flex: 1, backgroundColor: 'rgba(8,43,79,0.45)', justifyContent: 'center', padding: 22 },

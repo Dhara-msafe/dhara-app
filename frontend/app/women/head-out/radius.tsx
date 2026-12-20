@@ -23,6 +23,8 @@ import { DestinationMapPicker } from '@/src/women/DestinationMapPicker';
 // keyboard-focus ring only. No radius/wizard logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
+import { ScreenGuide } from '@/src/guide/ScreenGuide';
+import { guideRef } from '@/src/guide/guideRegistry';
 
 const c = theme.colors;
 
@@ -104,7 +106,7 @@ export default function ArrivalRadius() {
           When you enter this area with location on, DHARA will ask you to confirm you arrived.
         </Text>
 
-        <View style={styles.chipRow}>
+        <View ref={guideRef('ho.radius')} collapsable={false} style={styles.chipRow}>
           {RADIUS_PRESETS.map((p) => (
             <Pressable
               key={p.meters}
@@ -159,6 +161,7 @@ export default function ArrivalRadius() {
         onSave={(m) => { setRadiusMeters(m); setCustomVisible(false); }}
         onCancel={() => setCustomVisible(false)}
       />
+      <ScreenGuide screen="headout.radius" steps={[{ target: 'ho.radius', key: 'o3' }]} ready={!customVisible} />
     </View>
   );
 }

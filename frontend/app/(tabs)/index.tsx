@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Platform, Keyboard, ActivityIndicator, Modal, Animated, PanResponder, AppState, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
+import { ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
+import { guideRef } from '@/src/guide/guideRegistry';
 
 /** Ref type for ScrollView instances in RN 0.88 — React.ComponentRef resolves to the
  *  function component shape in this TS config; extract the instance type explicitly. */
@@ -2419,7 +2421,7 @@ export default function ChatScreen() {
         {UI_V22_ONE_SOS && <SosPill compact />}
       </View>
 
-      <View style={styles.askTools} testID="ask-tools">
+      <View ref={guideRef('ask.tools')} collapsable={false} style={styles.askTools} testID="ask-tools">
         <Pressable
           testID="header-lang-chip"
           style={(s) => [styles.toolChip, focusRingStyle(s)]}
@@ -2469,7 +2471,9 @@ export default function ChatScreen() {
       {/* ── Verified-sources scrolling ticker ────────────────────────────── */}
       {/* Owner, 5 Dec: the legal disclaimer scrolls here in light red. It used
           to sit above the tab bar and took four lines of the chat. */}
-      <MarqueeBanner variant="notice" lead={t('disclaimer', language.code)} testID="global-disclaimer" />
+      <View ref={guideRef('ask.notice')} collapsable={false}>
+        <MarqueeBanner variant="notice" lead={t('disclaimer', language.code)} testID="global-disclaimer" />
+      </View>
 
       {/* Web-only fallback for Alert.alert (a no-op on react-native-web) —
           surfaces mic/permission errors that would otherwise vanish silently. */}
@@ -2571,6 +2575,7 @@ export default function ChatScreen() {
               </Text>
               {showAskTopics && (
                 <ScrollView
+                  ref={guideRef('ask.topics')}
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   style={styles.topicRow}
@@ -3079,6 +3084,8 @@ export default function ChatScreen() {
           </View>
         ) : (
           <View
+            ref={guideRef('ask.input')}
+            collapsable={false}
             style={[recording && !VOICE_SHEET ? styles.recordingBar : styles.inputBar]}
             testID={recording && !VOICE_SHEET ? 'rec-bar' : 'input-bar'}
           >
@@ -3407,6 +3414,15 @@ export default function ChatScreen() {
           </View>
         </View>
       </Modal>
+      {/* Screen guide, first open after install (owner, 20 Dec 2026). */}
+      <ScreenGuide screen="ask" steps={ASK_GUIDE} ready={!recording && !transcribing && !paywall} />
     </SafeAreaView>
   );
 }
+
+const ASK_GUIDE: GuideStep[] = [
+  { target: 'ask.topics', key: 'a1' },
+  { target: 'ask.notice', key: 'a2' },
+  { target: 'ask.input', key: 'a3' },
+  { target: 'ask.tools', key: 'a4' },
+];
