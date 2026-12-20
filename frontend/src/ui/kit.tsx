@@ -17,6 +17,7 @@
  * least 48 (the prototype draws some at 10-11 and 34-44); and icons are the
  * app's line icons instead of emoji so they look the same on every phone.
  */
+import { guideRef } from '@/src/guide/guideRegistry';
 import React from 'react';
 import {
   Image, Platform,
@@ -68,11 +69,12 @@ export function StatusBarCap({ color = c.deepNavy }: { color?: string }) {
   return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: color, zIndex: 50 }} />;
 }
 
-export function SosPill112({ onPress, testID = 'header-sos' }: { onPress?: () => void; testID?: string }) {
+export function SosPill112({ onPress, testID = 'header-sos', guideId }: { onPress?: () => void; testID?: string; guideId?: string }) {
   const router = useRouter();
   useHeaderSosPresent();
   return (
     <Pressable
+      ref={guideId ? guideRef(guideId) : undefined}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel="SOS. Emergency help and 112"
@@ -108,12 +110,14 @@ export function DharaMark({ size = 34, testID = 'header-logo' }: { size?: number
 
 export function AppHeader({
   showBack = true, onBack, tagline = 'Your legal rights. Always with you.', showSos = true, right, testID = 'app-header',
-  title, backTestID = 'header-back',
+  title, backTestID = 'header-back', sosGuideId,
 }: {
   showBack?: boolean; onBack?: () => void; tagline?: string; showSos?: boolean; right?: React.ReactNode; testID?: string;
   /** 27 Nov: a page title shown in the bar itself, under a small DHARA line,
    *  so inner pages need no second title row. */
   title?: string; backTestID?: string;
+  /** Screen guide: lets a screen's first-open guide point at this SOS pill. */
+  sosGuideId?: string;
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -167,7 +171,7 @@ export function AppHeader({
         {/* A page's own control (history, listen, profile) was drawn for a
             light page, so in the navy bar it sits on a white disc. */}
         {title && right ? <View style={s.barRight}>{right}</View> : right}
-        {showSos && <SosPill112 />}
+        {showSos && <SosPill112 guideId={sosGuideId} />}
       </View>
     </LinearGradient>
   );
