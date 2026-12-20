@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Switch } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Switch, Platform } from 'react-native';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -8,6 +8,7 @@ import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { getInvitation, respondInvitation, muteCircle, leaveCircle, InviteLink } from '@/src/trustedCircle/api';
 import { enablePushNotifications } from '@/src/push';
+import { askWithWhy } from '@/src/permissions/PermissionWhy';
 
 const c = theme.colors;
 
@@ -45,7 +46,10 @@ export default function InviteDetail() {
       // Registers this phone with the server; harmless if already allowed.
       if (action === 'accept') {
         const uid: string = user?.id ?? '';
-        if (uid) void enablePushNotifications(token, uid).catch(() => {});
+        // Batch B (20 Dec 2026): one DHARA line on why, before the phone asks.
+        if (uid && Platform.OS !== 'web') {
+          void askWithWhy('notifications').then((ok) => { if (ok) void enablePushNotifications(token, uid).catch(() => {}); });
+        }
       }
       await load();
     } finally { setBusy(false); }

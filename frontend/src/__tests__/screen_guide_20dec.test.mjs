@@ -49,7 +49,8 @@ test('Home Women\u2019s Shield title is one navy button into the Shield', () => 
 test('Me has "Take the app tour"; first Ask visit runs the guide before the mic', () => {
   const me = readFileSync('app/(tabs)/me.tsx', 'utf8');
   assert.match(me, /key: 'me\.tour'/);
-  assert.match(me, /resetGuide\(GUIDE_SCREENS\)/);
+  // Batch A: the row opens a small menu (src/guide/TourMenu.tsx).
+  assert.match(me, /<TourMenu visible=\{tourOpen\}/);
   const ask = readFileSync('app/(tabs)/index.tsx', 'utf8');
   assert.match(ask, /guideShouldShow\('ask'\)\.then/);
   assert.match(ask, /onClose=\{onAskGuideClose\}/);

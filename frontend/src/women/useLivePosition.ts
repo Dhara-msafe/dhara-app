@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { webWatchPosition, webPermissionState, webGeolocationSupported } from '@/src/location/webGeolocation';
+import { askWithWhy } from '../permissions/PermissionWhy';
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -86,11 +87,14 @@ export function useLivePosition() {
   }, [onFix, stop]);
 
   /** Call only after the user has tapped something that asks for their location. */
-  const request = useCallback(async () => {
+  // skipWhy: the caller already showed its own reason (DestinationPicker's LocationIntroModal).
+  const request = useCallback(async (opts?: { skipWhy?: boolean }) => {
+    const why = opts?.skipWhy ? async () => true : askWithWhy;
     setStatus('asking');
     if (IS_WEB) {
       if (!webGeolocationSupported()) { setStatus('unavailable'); return; }
       if ((await webPermissionState()) === 'denied') { setStatus('blocked'); return; }
+      if ((await webPermissionState()) !== 'granted' && !(await why('location', { blockedCard: false }))) { setStatus('denied'); return; }
       // A tap is a retry: restart the watch so a fresh reading is asked for
       // (and the browser shows its prompt again if it was dismissed).
       stop();
@@ -105,6 +109,8 @@ export function useLivePosition() {
       const current = await Location.getForegroundPermissionsAsync();
       let granted = current.granted;
       let canAskAgain = current.canAskAgain;
+      // Batch B (20 Dec 2026): one DHARA line on why, before the phone asks.
+      if (!granted && canAskAgain && !(await why('location'))) { setStatus('denied'); return; }
       if (!granted && canAskAgain) {
         const asked = await Location.requestForegroundPermissionsAsync();
         granted = asked.granted;

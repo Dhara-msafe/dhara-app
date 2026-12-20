@@ -1152,7 +1152,7 @@ export function DestinationPicker({ value, onChange, authToken, testID, apiBase,
       {/* Plain-language reason shown BEFORE the OS/browser location prompt. */}
       <LocationIntroModal
         visible={askLocation}
-        onAllow={() => { setAskLocation(false); void live.request(); }}
+        onAllow={() => { setAskLocation(false); void live.request({ skipWhy: true }); }}
         onNotNow={() => setAskLocation(false)}
       />
     </View>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
@@ -35,6 +36,9 @@ export default function PanicLesson() {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const speech = useScreenSpeech();
+  // Batch A (20 Dec 2026): opening the lesson clears the "New" mark on its
+  // Women's Shield row (same key the hub used for its old automatic push).
+  useEffect(() => { AsyncStorage.setItem('ws_panic_lesson_seen', '1').catch(() => {}); }, []);
 
   useEffect(() => {
     // A6 — wording comes from the backend (never hard-coded on-device) so it

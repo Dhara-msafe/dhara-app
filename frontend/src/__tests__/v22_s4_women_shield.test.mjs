@@ -60,8 +60,9 @@ test('UI_V22_P8 (safety-tools-first reorder) branching is untouched', () => {
   assert.match(screen, /\{!UI_V22_P8 && <>\s*\n\s*<View style=\{styles\.toolRow\}>/);
 });
 
-test('discreet-mode cover and the A6 panic-lesson first-open effect are untouched', () => {
+test('discreet-mode cover is untouched; the panic lesson is a row with a "New" mark, not an automatic push (Batch A, 20 Dec 2026)', () => {
   assert.match(screen, /testID="ws-discreet-cover"/);
-  assert.match(screen, /router\.push\('\/women\/panic-lesson'\);/);
+  assert.doesNotMatch(screen, /router\.push\('\/women\/panic-lesson'\);/);
   assert.match(screen, /PANIC_LESSON_SEEN_KEY/);
+  assert.match(screen, /testID="ws-lesson-new"/);
 });

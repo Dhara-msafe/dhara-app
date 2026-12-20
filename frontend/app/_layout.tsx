@@ -30,6 +30,7 @@ import { ShieldPinGate } from "@/src/women/ShieldPinGate";
 import { HandsFreeSafety } from "@/src/safety/HandsFreeSafety";
 import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
+import { PermissionWhyHost } from "@/src/permissions/PermissionWhy";
 import { AuthProvider, useAuth } from "@/src/auth";
 import { needsProfileCompletion, PROFILE_GUARD_SKIP } from "@/src/profileCompletion";
 import { needsStateStep, STATE_ASKED_KEY } from "@/src/stateStep";
@@ -598,6 +599,7 @@ export default function RootLayout() {
               <NotificationTapBridge />
               <PushRegistrationSync />
               <LanguageOnboardModal />
+              <PermissionWhyHost />
               <QaModeBanner />
               <GuestRecoveryGate />
               <StatusBar style="dark" />

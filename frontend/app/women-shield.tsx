@@ -36,6 +36,7 @@ import { openPhone } from '@/src/women/helpActions';
 import { shieldColors, shieldGradient } from '@/src/shieldTheme';
 import { useGuideScroll, ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
 import { guideRef } from '@/src/guide/guideRegistry';
+import { guideExtra } from '@/src/guide/guideExtra';
 const PRIVACY_COVER_ENABLED = process.env.EXPO_PUBLIC_PRIVACY_COVER_V1 === 'true';
 
 const HEAD_OUT_ENABLED = process.env.EXPO_PUBLIC_SAFETY_SESSION_V1 === 'true';
@@ -105,19 +106,14 @@ export default function WomenShield() {
     })();
   }, []);
 
-  // A6 — show the 20-second panic-trigger lesson proactively the FIRST time
-  // a citizen opens Women's Shield (not buried behind a button she might
-  // never tap), then never again automatically — she can always re-open it
-  // from "Learn the 20-second panic trigger" below.
-  useEffect(() => {
-    (async () => {
-      const seen = await AsyncStorage.getItem(PANIC_LESSON_SEEN_KEY).catch(() => null);
-      if (!seen) {
-        await AsyncStorage.setItem(PANIC_LESSON_SEEN_KEY, '1').catch(() => {});
-        router.push('/women/panic-lesson');
-      }
-    })();
-  }, [router]);
+  // A6 (changed by Batch A, owner 20 Dec 2026): the 20-second panic lesson
+  // is no longer pushed on top of the first visit (PIN, then the guide, was
+  // three layers at once). Its row below shows a gold "New" mark until the
+  // lesson has been opened once (the lesson page saves PANIC_LESSON_SEEN_KEY).
+  const [lessonNew, setLessonNew] = useState(false);
+  useFocusEffect(useCallback(() => {
+    AsyncStorage.getItem(PANIC_LESSON_SEEN_KEY).then((v) => setLessonNew(!v)).catch(() => {});
+  }, []));
 
   // Truth-bind the summary counts to real saved state every time this screen
   // gains focus (not just on first mount) — so adding a contact or evidence
@@ -304,6 +300,7 @@ export default function WomenShield() {
           <Pressable style={(s) => [styles.lessonRow, focusRingStyle(s)]} onPress={() => router.push('/women/panic-lesson')} accessibilityRole="button" accessibilityLabel="Learn the 20-second panic trigger for 112">
             <Ionicons name="school-outline" size={18} color={UI_V22_S4 ? shieldColors.gold : c.darkGold} />
             <Text style={styles.lessonTxt}>Learn the 20-second panic trigger for 112</Text>
+            {lessonNew && <View style={styles.newBadge} testID="ws-lesson-new"><Text style={styles.newBadgeTxt}>{guideExtra(lang).newBadge}</Text></View>}
             <Ionicons name="chevron-forward" size={18} color={UI_V22_S4 ? shieldColors.textFaint : c.onSurfaceTertiary} />
           </Pressable>
           {/* Redesign v3, stage 6: emergency is one tap from the hub. */}
@@ -368,6 +365,7 @@ export default function WomenShield() {
           <Pressable style={(s) => [styles.lessonRow, focusRingStyle(s)]} onPress={() => router.push('/women/panic-lesson')} accessibilityRole="button" accessibilityLabel="Learn the 20-second panic trigger for 112">
             <Ionicons name="school-outline" size={18} color={UI_V22_S4 ? shieldColors.gold : c.darkGold} />
             <Text style={styles.lessonTxt}>Learn the 20-second panic trigger for 112</Text>
+            {lessonNew && <View style={styles.newBadge} testID="ws-lesson-new"><Text style={styles.newBadgeTxt}>{guideExtra(lang).newBadge}</Text></View>}
             <Ionicons name="chevron-forward" size={18} color={UI_V22_S4 ? shieldColors.textFaint : c.onSurfaceTertiary} />
           </Pressable>
         </View>
@@ -576,6 +574,8 @@ const styles = StyleSheet.create({
     : { width: '31%', backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.lines, paddingVertical: 16, alignItems: 'center', position: 'relative' },
   hlVerified: { position: 'absolute', top: 8, right: 8 },
   hlNote: { marginTop: 10, fontFamily: theme.fonts.body, fontSize: 12, color: UI_V22_S4 ? shieldColors.textMuted : c.muted, lineHeight: 16 },
+  newBadge: { backgroundColor: c.gold, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  newBadgeTxt: { fontSize: 11, fontWeight: '800', color: c.navy },
   lessonRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI_V22_S4 ? shieldColors.goldBg : c.goldMuted, borderRadius: 14, padding: 14, marginTop: 14 },
   lessonTxt: { flex: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: UI_V22_S4 ? shieldColors.text : c.ink },
   hlNum: { fontFamily: theme.fonts.displayBold, fontSize: 19, color: UI_V22_S4 ? shieldColors.text : c.navy },
