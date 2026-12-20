@@ -1,5 +1,7 @@
 import { LightModeButton } from '@/src/ui/LightModeButton';
 import { HomeMicOrb } from '@/src/home/HomeMicOrb';
+import { useGuideScroll, ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
+import { guideRef } from '@/src/guide/guideRegistry';
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -61,6 +63,7 @@ export default function Home() {
   // Discreet mode "Hide" on the Women's Shield hub: every Shield entry point
   // leaves Home until the right PIN is entered (src/women/discreetHome.ts).
   const [shieldHidden, setShieldHidden] = useState(isShieldHiddenOnHome());
+  const gs = useGuideScroll();
   useEffect(() => onShieldHiddenChange(setShieldHidden), []);
   useFocusEffect(useCallback(() => {
     let alive = true;
@@ -207,8 +210,8 @@ export default function Home() {
     <View style={styles.root}>
       {/* Redesign v3, stage 3: the shared navy header (wordmark + SOS 112),
           fixed above the scroll. Wide web has the desktop frame instead. */}
-      {!isWide && <AppHeader showBack={false} testID="home-header" />}
-      <ScrollView contentContainerStyle={{ paddingBottom: 28 + barSpace }} showsVerticalScrollIndicator={false}>
+      {!isWide && <AppHeader showBack={false} testID="home-header" sosGuideId="home.sos" />}
+      <ScrollView ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={{ paddingBottom: 28 + barSpace }} showsVerticalScrollIndicator={false}>
         {/* ── Greeting + voice ─────────────────────────── */}
         <View style={[styles.hero, { paddingHorizontal: size.margin }]}>
           <View style={styles.heroTop}>
@@ -234,12 +237,12 @@ export default function Home() {
           <Text style={[styles.greeting, { fontSize: size.title + 1 }]} numberOfLines={2}>{tr('home.greeting', lang)}, {name}</Text>
           <Text style={styles.heroSub}>{tr('home.askSub', lang)}</Text>
 
-          <Pressable style={(state) => [styles.micBtn, size.short && styles.micBtnShort, focusRingStyle(state)]} onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })} testID="home-mic" accessibilityRole="button" accessibilityLabel="Ask DHARA a question by voice">
+          <Pressable ref={guideRef('home.mic')} style={(state) => [styles.micBtn, size.short && styles.micBtnShort, focusRingStyle(state)]} onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })} testID="home-mic" accessibilityRole="button" accessibilityLabel="Ask DHARA a question by voice">
             {/* Owner, 20 Dec: the Ask DHARA orb, coming closer and moving back. */}
             <HomeMicOrb size={size.short ? 128 : 156} iconSize={size.short ? 30 : 34} />
           </Pressable>
           <Text style={styles.holdTxt}>{tr('home.holdToSpeak', lang)}</Text>
-          <View style={styles.askActions}>
+          <View ref={guideRef('home.askActions')} collapsable={false} style={styles.askActions}>
             <Pressable style={(state) => [styles.askAction, focusRingStyle(state)]} onPress={() => router.push('/(tabs)')} testID="home-type-button" accessibilityRole="button" accessibilityLabel="Type your question instead">
               <Ionicons name="create-outline" size={18} color={c.navy} />
               <Text style={styles.askActionTxt}>{tr('home.type', lang)}</Text>
@@ -253,8 +256,24 @@ export default function Home() {
 
         {/* ── Women's Shield: the four safety tools, one tap from Home ── */}
         {!shieldHidden && (
-        <View style={{ paddingHorizontal: size.margin }}>
-          <Panel tone="blue" title="Women’s Shield" testID="home-shield-panel">
+        <View ref={guideRef('home.shield')} collapsable={false} style={{ paddingHorizontal: size.margin }}>
+          <Panel tone="blue" testID="home-shield-panel">
+            {/* Owner, 20 Dec: the title is one navy button into Women's Shield. */}
+            <Pressable
+              style={(state) => [styles.shieldBtn, state.pressed && { opacity: 0.9 }, focusRingStyle(state)]}
+              onPress={() => router.push('/women-shield')}
+              testID="home-shield-button"
+              accessibilityRole="button"
+              accessibilityLabel="Open Women’s Shield. All safety tools, PIN protected."
+            >
+              <View style={styles.shieldBtnIcon}><Ionicons name="shield-checkmark" size={22} color={c.navy} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.shieldBtnTitle} maxFontSizeMultiplier={1.15} numberOfLines={1}>Women’s Shield</Text>
+                <Text style={styles.shieldBtnSub} maxFontSizeMultiplier={1.15} numberOfLines={1}>Open all safety tools · PIN protected</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={c.gold} />
+            </Pressable>
+            <View style={{ height: 10 }} />
             <Body>Safe journeys, trusted people, your records and emergency help.</Body>
             <View style={{ height: 10 }} />
             <TileGrid columns={2} inset={32}>
@@ -555,11 +574,27 @@ export default function Home() {
           </Panel>
         </View>
       </ScrollView>
+      <ScreenGuide screen="home" steps={HOME_GUIDE} scrollRef={gs.ref} scrollYRef={gs.y} />
     </View>
   );
 }
 
+// Screen guide, first open after install (owner, 20 Dec 2026). The Shield
+// step drops out by itself in Discreet mode (the panel isn't drawn).
+const HOME_GUIDE: GuideStep[] = [
+  { target: 'home.sos', key: 'h1' },
+  { target: 'home.mic', key: 'h2' },
+  { target: 'home.askActions', key: 'h3' },
+  { target: 'home.shield', key: 'h4' },
+  { target: 'tab.ask', key: 'h5' },
+  { target: 'tabbar', key: 'h6' },
+];
+
 const styles = StyleSheet.create({
+  shieldBtn: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.navy, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, minHeight: 60 },
+  shieldBtnIcon: { width: 38, height: 38, borderRadius: 10, backgroundColor: c.gold, alignItems: 'center', justifyContent: 'center' },
+  shieldBtnTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  shieldBtnSub: { color: 'rgba(255,255,255,0.78)', fontSize: 12.5, marginTop: 2 },
   root: { flex: 1, backgroundColor: c.background },
   hero: { paddingTop: 16, paddingBottom: 6 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 },
