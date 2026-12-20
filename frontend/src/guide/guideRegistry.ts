@@ -74,7 +74,7 @@ export function guideBlocked(): boolean { return blockers.size > 0; }
 
 // ── Seen / skipped (kept on this phone: "only the first time after install") ─
 /** Every screen that has a guide (for "Take the tour again"). */
-export const GUIDE_SCREENS = ['home', 'ask', 'headout.destination', 'headout.radius', 'headout.circle', 'headout.recap', 'headout.trip', 'shield'];
+export const GUIDE_SCREENS = ['home', 'ask', 'headout.card', 'headout.destination', 'headout.radius', 'headout.circle', 'headout.trip', 'shield'];
 
 const SEEN = (screen: string) => `dhara.guide.v1.seen.${screen}`;
 const ALL_OFF = 'dhara.guide.v1.off';
@@ -89,7 +89,7 @@ export function markGuideSeen(screen: string) { AsyncStorage.setItem(SEEN(screen
 /** "Skip tour": no more guide boxes on any screen. */
 export function turnGuideOff() { AsyncStorage.setItem(ALL_OFF, '1').catch(() => {}); }
 /** Head Out's guide screens, as one group for the tour menu. */
-export const GUIDE_HEADOUT = ['headout.destination', 'headout.radius', 'headout.circle', 'headout.recap', 'headout.trip'];
+export const GUIDE_HEADOUT = ['headout.card', 'headout.destination', 'headout.radius', 'headout.circle', 'headout.trip'];
 /** One-line first-time tips on the Rights, My files and Me tabs (Batch A, 20 Dec 2026). */
 export const GUIDE_TIPS = ['rights', 'myfiles', 'me'];
 const TIP = (name: string) => `dhara.guide.v1.tip.${name}`;

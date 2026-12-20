@@ -23,7 +23,8 @@
  * Settings) still skips straight back/home, same as before this screen
  * existed.
  */
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { View, Text, Pressable, StyleSheet, ScrollView, Animated, AccessibilityInfo, Platform } from 'react-native';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -74,6 +75,18 @@ const FEATURES: {
 
 export default function HowItHelps() {
   const router = useRouter();
+  const anims = useRef(FEATURES.map(() => new Animated.Value(0))).current;
+  useEffect(() => {
+    let alive = true;
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((reduce) => {
+      if (!alive) return;
+      if (reduce) { anims.forEach((a) => a.setValue(1)); return; }
+      Animated.stagger(90, anims.map((a) => Animated.timing(a, {
+        toValue: 1, duration: 320, useNativeDriver: Platform.OS !== 'web',
+      }))).start();
+    });
+    return () => { alive = false; };
+  }, [anims]);
 
   return (
     <SafeAreaView style={styles.safe} testID="how-it-helps-screen">
@@ -105,19 +118,36 @@ export default function HowItHelps() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.title} accessibilityRole="header">How DHARA helps you</Text>
-        <Text style={styles.sub}>Your personal legal guide, available 24/7.</Text>
+        {/* 20 Dec (Callistus, change 8): same page, same words, nicer look.
+            Navy welcome panel on top, each point in its own card, and the
+            cards fade up one after another (instant under reduce motion). */}
+        <View style={styles.hero}>
+          <View style={styles.heroMark}>
+            <Text style={styles.heroMarkText}>D</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title} accessibilityRole="header">How DHARA helps you</Text>
+            <Text style={styles.sub}>Your personal legal guide, available 24/7.</Text>
+          </View>
+        </View>
 
-        {FEATURES.map((f) => (
-          <View key={f.title} style={styles.feat}>
+        {FEATURES.map((f, i) => (
+          <Animated.View
+            key={f.title}
+            testID={`how-it-helps-card-${i + 1}`}
+            style={[styles.feat, {
+              opacity: anims[i],
+              transform: [{ translateY: anims[i].interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+            }]}
+          >
             <View style={[styles.ficon, { backgroundColor: f.iconBg }]}>
-              <Ionicons name={f.icon} size={20} color={f.iconColor} />
+              <Ionicons name={f.icon} size={22} color={f.iconColor} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.featTitle}>{f.title}</Text>
               <Text style={styles.featBody}>{f.body}</Text>
             </View>
-          </View>
+          </Animated.View>
         ))}
       </ScrollView>
 
@@ -156,14 +186,25 @@ const styles = StyleSheet.create({
   progressSegDone: { backgroundColor: c.gold },
   // 11 Dec (Callistus): a step smaller everywhere (looked zoomed in on the phone).
   scroll: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
-  title: { fontFamily: theme.fonts.displayBold, fontSize: 20, color: c.ink, lineHeight: 25, letterSpacing: -0.3 },
-  sub: { fontFamily: theme.fonts.body, fontSize: 12, color: c.onSurfaceSecondary, marginTop: 4, lineHeight: 17 },
-  feat: {
-    flexDirection: 'row', gap: 12, alignItems: 'flex-start',
-    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.divider, marginTop: 2,
+  hero: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: c.navy, borderRadius: 16, padding: 16, marginBottom: 12,
   },
-  ficon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  featTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 13.5, color: c.ink },
+  heroMark: {
+    width: 44, height: 44, borderRadius: 22, backgroundColor: c.gold,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  heroMarkText: { fontFamily: theme.fonts.displayBold, fontSize: 22, color: c.navy },
+  title: { fontFamily: theme.fonts.displayBold, fontSize: 20, color: '#FFFFFF', lineHeight: 25, letterSpacing: -0.3 },
+  sub: { fontFamily: theme.fonts.body, fontSize: 12.5, color: 'rgba(255,255,255,0.82)', marginTop: 3, lineHeight: 17 },
+  feat: {
+    flexDirection: 'row', gap: 12, alignItems: 'center',
+    backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.border,
+    paddingVertical: 12, paddingHorizontal: 12, marginBottom: 10,
+    shadowColor: '#082B4F', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1,
+  },
+  ficon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  featTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
   featBody: { fontFamily: theme.fonts.body, fontSize: 12, color: c.onSurfaceSecondary, lineHeight: 17, marginTop: 2 },
   footer: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 },
   nextBtn: {

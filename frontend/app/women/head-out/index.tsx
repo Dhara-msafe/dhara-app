@@ -2385,10 +2385,9 @@ export default function HeadOut() {
 }
 
 // Screen guide for the trip in progress, first time only (owner, 20 Dec 2026).
+// Batch C (20 Dec 2026): 2 boxes, the check-in timer and Need help.
 const TRIP_GUIDE: GuideStep[] = [
-  { target: 'ho.sharing', key: 'o8' },
   { target: 'ho.checkin', key: 'o9' },
-  { target: 'ho.extend', key: 'o10' },
   { target: 'ho.help', key: 'o11' },
 ];
 
