@@ -1,4 +1,5 @@
 import { LightModeButton } from '@/src/ui/LightModeButton';
+import { HomeMicOrb } from '@/src/home/HomeMicOrb';
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -234,9 +235,8 @@ export default function Home() {
           <Text style={styles.heroSub}>{tr('home.askSub', lang)}</Text>
 
           <Pressable style={(state) => [styles.micBtn, size.short && styles.micBtnShort, focusRingStyle(state)]} onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })} testID="home-mic" accessibilityRole="button" accessibilityLabel="Ask DHARA a question by voice">
-            <View style={[styles.micCore, size.short && styles.micCoreShort]}>
-              <Ionicons name="mic" size={size.short ? 30 : 36} color={c.navy} />
-            </View>
+            {/* Owner, 20 Dec: the Ask DHARA orb, coming closer and moving back. */}
+            <HomeMicOrb size={size.short ? 128 : 156} iconSize={size.short ? 30 : 34} />
           </Pressable>
           <Text style={styles.holdTxt}>{tr('home.holdToSpeak', lang)}</Text>
           <View style={styles.askActions}>
@@ -575,10 +575,8 @@ const styles = StyleSheet.create({
   heroSub: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 19, color: c.muted, marginTop: 4 },
 
   // The prototype's gold voice button: pale ring, gold core.
-  micBtn: { alignSelf: 'center', width: 128, height: 128, borderRadius: 64, backgroundColor: c.goldLight, alignItems: 'center', justifyContent: 'center', marginTop: 14, marginBottom: 8 },
-  micBtnShort: { width: 104, height: 104, borderRadius: 52, marginTop: 10 },
-  micCore: { width: 84, height: 84, borderRadius: 42, backgroundColor: c.gold, alignItems: 'center', justifyContent: 'center' },
-  micCoreShort: { width: 68, height: 68, borderRadius: 34 },
+  micBtn: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderRadius: 90, marginTop: 22, marginBottom: 6 },
+  micBtnShort: { marginTop: 16 },
   holdTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink, textAlign: 'center' },
   askActions: { flexDirection: 'row', gap: 9, marginTop: 14 },
   askAction: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: c.paper, borderWidth: 1, borderColor: c.outlineBorder, borderRadius: 12 },
