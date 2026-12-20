@@ -1,5 +1,5 @@
 import React from 'react';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Switch } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -34,6 +34,8 @@ import { openPhone } from '@/src/women/helpActions';
 // contrast raised"). Coexists with UI_V22_P6/P8, which only affect content
 // order and the dialler CTAs, never color. Presentation-only, reversible.
 import { shieldColors, shieldGradient } from '@/src/shieldTheme';
+import { useGuideScroll, ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
+import { guideRef } from '@/src/guide/guideRegistry';
 const PRIVACY_COVER_ENABLED = process.env.EXPO_PUBLIC_PRIVACY_COVER_V1 === 'true';
 
 const HEAD_OUT_ENABLED = process.env.EXPO_PUBLIC_SAFETY_SESSION_V1 === 'true';
@@ -64,8 +66,20 @@ const HELPLINES = [
   { num: '14416', key: 'hl.talk' },
 ];
 
+// Screen guide, first open after install (owner, 20 Dec 2026). It waits
+// while the Shield PIN is on screen.
+const SHIELD_GUIDE: GuideStep[] = [
+  { target: 'ws.quickexit', key: 's1' },
+  { target: 'ws.discreet', key: 's2' },
+  { target: 'ws.circle', key: 's3' },
+  { target: 'ws.locker', key: 's4' },
+  { target: 'ws.headout', key: 's5' },
+  { target: 'ws.emergency', key: 's6' },
+];
+
 export default function WomenShield() {
   const insets = useSafeAreaInsets();
+  const gs = useGuideScroll();
   const router = useRouter();
   const { enabled: familyJourneyOn } = useFamilyJourneyEnabled();
   const { language, user, token: authToken } = useAuth();
@@ -185,7 +199,7 @@ export default function WomenShield() {
   const body = (
     <>
       <StatusBarCap color={c.navy} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 + insets.bottom }} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={{ paddingBottom: 32 + insets.bottom }} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           <View style={styles.topRow}>
@@ -201,7 +215,7 @@ export default function WomenShield() {
                 </Pressable>
               )}
               {/* DHARA-P0-3 (B025): one-tap safe exit to a neutral page */}
-              <Pressable onPress={quickExit} style={(s) => [styles.quickExit, focusRingStyle(s)]} testID="ws-quick-exit" accessibilityRole="button" accessibilityLabel={tr('ws.quickexit', lang)}>
+              <Pressable ref={guideRef('ws.quickexit')} onPress={quickExit} style={(s) => [styles.quickExit, focusRingStyle(s)]} testID="ws-quick-exit" accessibilityRole="button" accessibilityLabel={tr('ws.quickexit', lang)}>
                 <Ionicons name="exit-outline" size={16} color={c.navy} />
                 <Text style={styles.quickExitTxt}>{tr('ws.quickexit', lang)}</Text>
               </Pressable>
@@ -215,7 +229,7 @@ export default function WomenShield() {
               <Text style={styles.subtitle}>{tr('ws.subtitle', lang)}</Text>
             </View>
           </View>
-          <View style={styles.discreet} testID="ws-discreet-row">
+          <View ref={guideRef('ws.discreet')} collapsable={false} style={styles.discreet} testID="ws-discreet-row">
             <Ionicons name="eye-off-outline" size={22} color="#fff" />
             <View style={{ flex: 1 }}>
               <Text style={styles.discreetTitle}>{tr('ws.discreet.off', lang)}</Text>
@@ -258,7 +272,7 @@ export default function WomenShield() {
         <View style={styles.section}>
           <Text style={styles.h2}>{tr('ws.tools', lang)}</Text>
           <ToolGrid>
-            <ToolRow icon="people-outline" title={tr('ws.circle', lang)} sub={circleCount > 0 ? tr('ws.circle.sub.count', lang).replace('{n}', String(circleCount)) : tr('ws.circle.sub.empty', lang)} action={tr('ws.manage', lang)} onPress={() => router.push('/women/trusted-circle')} />
+            <ToolRow icon="people-outline" guideId="ws.circle" title={tr('ws.circle', lang)} sub={circleCount > 0 ? tr('ws.circle.sub.count', lang).replace('{n}', String(circleCount)) : tr('ws.circle.sub.empty', lang)} action={tr('ws.manage', lang)} onPress={() => router.push('/women/trusted-circle')} />
             <Divider />
             {/* v2.2 phase 8: this switch only stored ws_checkin_enabled on the
                 device and nothing ever read it — removed with the flag on.
@@ -274,13 +288,13 @@ export default function WomenShield() {
             <Divider />
             </>}
             {lockerEnabled && (
-              <ToolRow icon="lock-closed-outline" title={tr('ws.locker', lang)} sub={tr('ws.locker.sub.count', lang).replace('{n}', String(lockerCount))} action={tr('ws.open', lang)} onPress={() => router.push('/women/evidence-locker')} />
+              <ToolRow icon="lock-closed-outline" guideId="ws.locker" title={tr('ws.locker', lang)} sub={tr('ws.locker.sub.count', lang).replace('{n}', String(lockerCount))} action={tr('ws.open', lang)} onPress={() => router.push('/women/evidence-locker')} />
             )}
             <Divider />
             <ToolRow icon="mic-outline" title={tr('ws.code', lang)} sub={tr('ws.code.sub', lang)} action={tr('ws.setup', lang)} onPress={() => router.push('/women/code-phrase')} />
             {HEAD_OUT_ENABLED && <>
               <Divider />
-              <ToolRow icon="navigate-outline" title="Head out safely" sub="Set a check-in timer before you leave" action="Set timer" onPress={() => router.push('/women/head-out')} />
+              <ToolRow icon="navigate-outline" guideId="ws.headout" title="Head out safely" sub="Set a check-in timer before you leave" action="Set timer" onPress={() => router.push('/women/head-out')} />
             </>}
             {familyJourneyOn && <>
               <Divider />
@@ -293,11 +307,13 @@ export default function WomenShield() {
             <Ionicons name="chevron-forward" size={18} color={UI_V22_S4 ? shieldColors.textFaint : c.onSurfaceTertiary} />
           </Pressable>
           {/* Redesign v3, stage 6: emergency is one tap from the hub. */}
+          <View ref={guideRef('ws.emergency')} collapsable={false}>
           <Panel tone="danger" title="Emergency help" testID="ws-emergency-panel">
             <Body>In immediate danger? Call 112, or see every emergency option.</Body>
             <View style={{ height: 10 }} />
             <Button label="View 112 emergency options" variant="red" full icon="warning-outline" testID="ws-emergency-cta" onPress={() => router.push('/emergency')} />
           </Panel>
+          </View>
         </View>
 
         </>}
@@ -320,7 +336,7 @@ export default function WomenShield() {
         <View style={styles.section}>
           <Text style={styles.h2}>{tr('ws.tools', lang)}</Text>
           <ToolGrid>
-            <ToolRow icon="people-outline" title={tr('ws.circle', lang)} sub={circleCount > 0 ? tr('ws.circle.sub.count', lang).replace('{n}', String(circleCount)) : tr('ws.circle.sub.empty', lang)} action={tr('ws.manage', lang)} onPress={() => router.push('/women/trusted-circle')} />
+            <ToolRow icon="people-outline" guideId="ws.circle" title={tr('ws.circle', lang)} sub={circleCount > 0 ? tr('ws.circle.sub.count', lang).replace('{n}', String(circleCount)) : tr('ws.circle.sub.empty', lang)} action={tr('ws.manage', lang)} onPress={() => router.push('/women/trusted-circle')} />
             <Divider />
             {/* v2.2 phase 8: this switch only stored ws_checkin_enabled on the
                 device and nothing ever read it — removed with the flag on.
@@ -336,13 +352,13 @@ export default function WomenShield() {
             <Divider />
             </>}
             {lockerEnabled && (
-              <ToolRow icon="lock-closed-outline" title={tr('ws.locker', lang)} sub={tr('ws.locker.sub.count', lang).replace('{n}', String(lockerCount))} action={tr('ws.open', lang)} onPress={() => router.push('/women/evidence-locker')} />
+              <ToolRow icon="lock-closed-outline" guideId="ws.locker" title={tr('ws.locker', lang)} sub={tr('ws.locker.sub.count', lang).replace('{n}', String(lockerCount))} action={tr('ws.open', lang)} onPress={() => router.push('/women/evidence-locker')} />
             )}
             <Divider />
             <ToolRow icon="mic-outline" title={tr('ws.code', lang)} sub={tr('ws.code.sub', lang)} action={tr('ws.setup', lang)} onPress={() => router.push('/women/code-phrase')} />
             {HEAD_OUT_ENABLED && <>
               <Divider />
-              <ToolRow icon="navigate-outline" title="Head out safely" sub="Set a check-in timer before you leave" action="Set timer" onPress={() => router.push('/women/head-out')} />
+              <ToolRow icon="navigate-outline" guideId="ws.headout" title="Head out safely" sub="Set a check-in timer before you leave" action="Set timer" onPress={() => router.push('/women/head-out')} />
             </>}
             {familyJourneyOn && <>
               <Divider />
@@ -428,6 +444,7 @@ export default function WomenShield() {
         </View>
         </>
       </ScrollView>
+      <ScreenGuide screen="shield" steps={SHIELD_GUIDE} scrollRef={gs.ref} scrollYRef={gs.y} />
     </>
   );
 
@@ -473,7 +490,8 @@ function ToolGrid({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ToolRow({ icon, title, sub, action, onPress }: { icon: any; title: string; sub: string; action?: string; onPress?: () => void }) {
+function ToolRow({ icon, title, sub, action, onPress, guideId }: { icon: any; title: string; sub: string; action?: string; onPress?: () => void; guideId?: string }) {
+  const ref = guideId ? guideRef(guideId) : undefined;
   // Redesign v3, stage 6: each tool is a tile (icon, name, one line, action).
   const content = (
     <>
@@ -485,13 +503,14 @@ function ToolRow({ icon, title, sub, action, onPress }: { icon: any; title: stri
   );
   if (!onPress) {
     return (
-      <View style={styles.toolRow} testID={`ws-tool-${icon}`} accessibilityLabel={`${title}. ${sub}`}>
+      <View ref={ref} style={styles.toolRow} testID={`ws-tool-${icon}`} accessibilityLabel={`${title}. ${sub}`}>
         {content}
       </View>
     );
   }
   return (
     <Pressable
+      ref={ref}
       style={(s) => [styles.toolRow, focusRingStyle(s)]}
       testID={`ws-tool-${icon}`}
       onPress={onPress}

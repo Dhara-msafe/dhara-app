@@ -1,4 +1,5 @@
 import { View, Text, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import { guideRef } from '@/src/guide/guideRegistry';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import type { EdgeInsets } from 'react-native-safe-area-context';
@@ -87,7 +88,7 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
     >
       {/* Owner, 6 Dec: a floating glass pill. The screen behind shows through
           softly blurred; a light veil keeps the labels readable on any page. */}
-      <View style={styles.pill}>
+      <View ref={guideRef('tabbar')} style={styles.pill}>
       {lite ? (
         // Light look for weak phones: solid frosted colour, no live blur.
         <View style={[styles.veil, { backgroundColor: LITE_SURFACE }]} pointerEvents="none" />
@@ -125,6 +126,7 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
         {/* Redesign v3: Ask is a flat tab like the others (was a raised gold
             circle). Same behaviour: opens Ask and starts the mic. */}
         <Pressable
+          ref={guideRef('tab.ask')}
           testID="tab-ask"
           accessibilityRole="tab"
           accessibilityState={{ selected: askFocused }}

@@ -37,6 +37,8 @@ import {
   type InviteLink, type Permissions,
 } from '@/src/trustedCircle/api';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
+import { useGuideScroll, ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
+import { guideRef } from '@/src/guide/guideRegistry';
 import { DurationWheelSheet, formatDuration } from '@/src/familyJourney/TimeWheelPicker';
 
 const c = theme.colors;
@@ -124,6 +126,7 @@ export default function TrustedCircleAndRules() {
   // Row 12: "Review & start" opens this recap; the journey only starts from
   // inside it. Opening/closing writes nothing.
   const [showRecap, setShowRecap] = useState(false);
+  const gs = useGuideScroll();
   const [permissionError, setPermissionError] = useState<string | null>(null);
   const [pendingToggleKey, setPendingToggleKey] = useState<string | null>(null); // `${linkId}:${toggleKey}`
 
@@ -238,10 +241,10 @@ export default function TrustedCircleAndRules() {
       />
       {/* Redesign v3, stage 6: gold step bar, as in the prototype. */}
       <StepStrip step={3} total={3} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]}>
+      <ScrollView ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]}>
 
         {RECIPIENTS_ENABLED && (
-          <>
+          <View ref={guideRef('ho.people')} collapsable={false} style={{ gap: 4 }}>
             <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>Select who to notify</Text>
             <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.sectionNote}>Select up to {MAX_RECIPIENTS} people. They&apos;ll be notified based on their current settings below.</Text>
             {loadingCircle && <ActivityIndicator size="small" color={c.muted} style={{ marginVertical: 10 }} />}
@@ -370,12 +373,12 @@ export default function TrustedCircleAndRules() {
               <Ionicons name="add-circle-outline" size={20} color={c.darkGold} />
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.manageTxt}>Add another person</Text>
             </Pressable>
-          </>
+          </View>
         )}
 
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>Check-in settings</Text>
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.sectionNote}>How long until your check-in timer runs out.</Text>
-        <View style={styles.durationRow}>
+        <View ref={guideRef('ho.duration')} collapsable={false} style={styles.durationRow}>
           {DURATIONS.map(d => (
             <Pressable
               key={d.mins}
@@ -412,6 +415,7 @@ export default function TrustedCircleAndRules() {
         />
 
         <Pressable
+          ref={guideRef('ho.remind')}
           testID="headout-circle-remind-picker"
           style={(s) => [styles.optionRow, focusRingStyle(s)]}
           onPress={() => setOpenPicker('remind')}
@@ -547,6 +551,7 @@ export default function TrustedCircleAndRules() {
             </Text>
 
             <Pressable
+              ref={guideRef('ho.recapStart')}
               testID="headout-recap-start"
               style={(s) => [styles.startBtn, starting && styles.startBtnDisabled, focusRingStyle(s)]}
               disabled={starting}
@@ -569,6 +574,8 @@ export default function TrustedCircleAndRules() {
             </Pressable>
           </View>
         </View>
+        {/* Screen guide inside the recap pop-up (first time only). */}
+        <ScreenGuide screen="headout.recap" steps={RECAP_GUIDE} ready={showRecap && !starting} inline />
       </Modal>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
@@ -583,9 +590,24 @@ export default function TrustedCircleAndRules() {
           <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.startBtnTxt}>Review & start</Text>
         </Pressable>
       </View>
+      <ScreenGuide
+        screen="headout.circle"
+        steps={CIRCLE_GUIDE}
+        ready={!loadingCircle && !showRecap && !customOpen && !openPicker}
+        scrollRef={gs.ref}
+        scrollYRef={gs.y}
+      />
     </View>
   );
 }
+
+// Screen guide, first open after install (owner, 20 Dec 2026).
+const CIRCLE_GUIDE: GuideStep[] = [
+  { target: 'ho.people', key: 'o4' },
+  { target: 'ho.duration', key: 'o5' },
+  { target: 'ho.remind', key: 'o6' },
+];
+const RECAP_GUIDE: GuideStep[] = [{ target: 'ho.recapStart', key: 'o7' }];
 
 /** One line of the pre-start recap: icon, what it is, the value about to
  * apply, and a way back to where it is changed. */
