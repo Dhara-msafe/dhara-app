@@ -10,6 +10,7 @@ import re
 import json
 import uuid
 import asyncio
+import time
 from datetime import datetime, timezone
 from typing import List, Optional, AsyncGenerator
 
@@ -492,8 +493,50 @@ async def push_self_test(user: dict = Depends(current_user)):
     return {"status": "sent"}
 
 # ---------- Chat ----------
+def _timing_record(t: dict, rag_meta: dict, t_start: float) -> dict:
+    """Step times (ms) for one Ask answer. Numbers only, no text.
+
+    prep        question received -> both searches start (danger check,
+                language/translation for search, topic checks)
+    text        today's word search (MongoDB text index)
+    rag         RAG total = embed + search + fetch
+      embed     Google embedding of the question (or the cache)
+      search    Atlas vector search
+      fetch     load the chosen sections + court-rulings check
+    waited_for_rag  extra wait because RAG finished after the text search
+    build       searches done -> model starts (prompt building, guards)
+    first_token model start -> first words back
+    model       model start -> model finished
+    after       model finished -> answer saved (output checks, translation)
+    total       question received -> answer saved
+    """
+    now = time.monotonic()
+    ms = lambda a, b: int(round((b - a) * 1000)) if a is not None and b is not None else None  # noqa: E731
+    out = {
+        "prep_ms": t.get("prep_ms"),
+        "text_ms": t.get("text_ms"),
+        "rag_ms": rag_meta.get("ms"),
+        "embed_ms": rag_meta.get("embed_ms"),
+        "embed_cached": bool(rag_meta.get("cached")),
+        "search_ms": rag_meta.get("search_ms"),
+        "fetch_ms": rag_meta.get("fetch_ms"),
+        "waited_for_rag_ms": t.get("waited_for_rag_ms"),
+        "build_ms": ms(t.get("t_found"), t.get("t_model")),
+        "first_token_ms": t.get("first_token_ms"),
+        "model_ms": ms(t.get("t_model"), t.get("t_model_done")),
+        "after_ms": ms(t.get("t_model_done"), now),
+        "total_ms": ms(t_start, now),
+    }
+    return {k: v for k, v in out.items() if v is not None}
+
+
 @router.post("/chat/stream")
 async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
+    # 21 Dec 2026: step times for the QA record (retrieval_meta.timing) and the
+    # admin dashboard, so the team can see where an answer's seconds go.
+    # Numbers only; nothing here changes what the answer says.
+    _t_start = time.monotonic()
+    _timing: dict = {}
     session_id = body.session_id or str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     # DHARA-P0-4: immediate-danger assessment runs FIRST — before the guest
@@ -969,18 +1012,33 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     _rag_hits: list[dict] = []
     _rag_meta: dict = {"status": "disabled"}
     if not early_refusal:
+        _t_search = time.monotonic()
+        _timing["prep_ms"] = int((_t_search - _t_start) * 1000)
+        _done: dict = {}
+
+        async def _timed(name, coro):
+            try:
+                return await coro
+            finally:
+                _done[name] = time.monotonic()
+
         _db_res, _rag_res = await asyncio.gather(
-            db_retrieve(corpus_db, retrieval_text, state_code=user_state or None, limit=3),
-            rag.retrieve_vector(
+            _timed("text", db_retrieve(corpus_db, retrieval_text, state_code=user_state or None, limit=3)),
+            _timed("rag", rag.retrieve_vector(
                 corpus_db,
                 # The user's own words; a non-Latin-script question uses the
                 # existing English version (retrieval_text), as the law is in English.
                 rag.vector_query_text(body.message, retrieval_text,
                                       needs_retrieval_translation(body.message)),
                 state_code=user_state or None, user_id=user["id"],
-            ),
+            )),
             return_exceptions=True,
         )
+        _t_found = time.monotonic()
+        _timing["text_ms"] = int((_done.get("text", _t_found) - _t_search) * 1000)
+        # How much longer the answer waited because RAG finished after the text search.
+        _timing["waited_for_rag_ms"] = max(0, int((_done.get("rag", _t_found) - _done.get("text", _t_found)) * 1000))
+        _timing["t_found"] = _t_found
         if isinstance(_db_res, Exception):
             db_hits = []   # MongoDB unavailable — Python corpus handles it
             logger.warning("[chat] db_retrieve failed (falling back to Python corpus only): %s", _db_res)
@@ -1182,8 +1240,10 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         db_hits = [h for h in db_hits if h.get("is_anchored")]
     if _rag_meta.get("status") != "disabled":
         # Numbers only — never the question text.
-        logger.info("[rag] status=%s top=%s ms=%s hits=%s curated=%d",
+        logger.info("[rag] status=%s top=%s ms=%s (embed=%s search=%s fetch=%s) text_ms=%s waited=%s hits=%s curated=%d",
                     _rag_meta.get("status"), _rag_meta.get("top_score"), _rag_meta.get("ms"),
+                    _rag_meta.get("embed_ms"), _rag_meta.get("search_ms"), _rag_meta.get("fetch_ms"),
+                    _timing.get("text_ms"), _timing.get("waited_for_rag_ms"),
                     len(_rag_meta.get("hits") or []), len(retrieved))
 
     # (c0b) Cross-corpus deduplication — P1 dual-corpus fix.
@@ -1630,6 +1690,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                     for h in db_hits
                 ],
                 "curated_used": [it.get("short_label", "") for it in retrieved],
+                "timing": _timing_record(_timing, _rag_meta, _t_start),
             }
         await db.messages.insert_one(doc)
         await db.sessions.update_one(
@@ -1869,10 +1930,15 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         _buffering = CITATION_GUARD_ENABLED or _general_lane  # hold tokens, release only after the output guard passes
         if _buffering:
             yield sse({"type": "status", "state": "thinking"})
+        _t_model = time.monotonic()
+        _timing["t_model"] = _t_model
+
         async def _stream(c):
             nonlocal full
             async for ev in c.stream_message(UserMessage(text=body.message)):
                 if isinstance(ev, TextDelta):
+                    if "first_token_ms" not in _timing:
+                        _timing["first_token_ms"] = int((time.monotonic() - _t_model) * 1000)
                     full += ev.content
                     if not _buffering:
                         yield sse({"type": "delta", "content": ev.content})
@@ -1899,6 +1965,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                     errored = str(e2)[:300]
             if errored:
                 yield sse({"type": "error", "error": errored})
+        _timing["t_model_done"] = time.monotonic()
 
         # Post-processing runs outside try/finally so that a `return` here can
         # never swallow an in-flight exception (the except above already handles

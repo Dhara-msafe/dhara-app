@@ -899,6 +899,7 @@ async def dash_qa_testers(request: Request, x_admin_key: Optional[str] = Header(
                 "rag_status": rm.get("rag_status") or "",
                 "top_score": rm.get("top_score"),
                 "ms": rm.get("ms"),
+                "timing": rm.get("timing") or {},
                 "sections": [
                     (f"{x.get('act','')} s.{x.get('section','')}".strip() + (f" ({x.get('source')})" if x.get("source") else ""))
                     for x in (rm.get("sections_used") or [])
@@ -910,7 +911,32 @@ async def dash_qa_testers(request: Request, x_admin_key: Optional[str] = Header(
         "counters": st.get("counters") or {},
         "record_all": everyone,
         "testers": rows, "records": recs,
+        "timing_summary": timing_summary([r["timing"] for r in recs]),
     }
+
+
+# 21 Dec 2026: where an Ask answer's seconds go (chat_router._timing_record).
+TIMING_STEPS = ["total_ms", "prep_ms", "text_ms", "rag_ms", "embed_ms", "search_ms",
+                "fetch_ms", "waited_for_rag_ms", "build_ms", "first_token_ms", "model_ms", "after_ms"]
+
+
+def timing_summary(timings: list) -> dict:
+    """Typical (median) and slow (90th percentile) time of each step over the
+    records shown, plus how many records had that step. Embedding is counted
+    only when Google was actually called (not the cache)."""
+    out: dict = {}
+    for step in TIMING_STEPS:
+        vals = sorted(
+            int(t[step]) for t in timings
+            if isinstance(t, dict) and isinstance(t.get(step), (int, float))
+            and not (step == "embed_ms" and t.get("embed_cached"))
+        )
+        if not vals:
+            continue
+        n = len(vals)
+        out[step] = {"n": n, "median": vals[(n - 1) // 2], "p90": vals[min(n - 1, int(round(0.9 * (n - 1))))],
+                     "max": vals[-1]}
+    return out
 
 
 class RecordAllIn(BaseModel):

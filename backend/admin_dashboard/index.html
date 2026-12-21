@@ -121,6 +121,7 @@ pre.detail{white-space:pre-wrap;word-break:break-word;font-size:11.5px;backgroun
     <button class="tab" data-tab="accounts" type="button">Accounts</button>
     <button class="tab" data-tab="ask" type="button">Ask DHARA</button>
     <button class="tab" data-tab="qa" type="button">QA testers</button>
+    <button class="tab" data-tab="testers" type="button">Tester results</button>
     <button class="tab" data-tab="trace" type="button">Activity trace</button>
     <button class="tab" data-tab="api" type="button">API calls</button>
     <button class="tab" data-tab="errors" type="button">Errors</button>
@@ -180,6 +181,16 @@ function table(headers, rows, opts){
   return el("div",{class:"tw"}, el("table",null,
     el("thead",null, el("tr",null, headers.map(h=>el("th",{text:h})))),
     el("tbody",null, rows)));
+}
+function fmtMs(v){ return v==null?"–":(v>=1000?(v/1000).toFixed(1)+" s":v+" ms"); }
+// One record's step times, e.g. "RAG 3.1 s (embed 410 ms · search 2.5 s · fetch 240 ms) · text 900 ms · waited 2.2 s · Gemini 2.1 s · total 5.4 s"
+function timeCell(r){
+  const t = r.timing||{};
+  if (!Object.keys(t).length) return r.ms!=null ? `RAG ${fmtMs(r.ms)}` : "–";
+  const rag = [t.embed_ms!=null?`embed ${fmtMs(t.embed_ms)}${t.embed_cached?" (cache)":""}`:"", t.search_ms!=null?`search ${fmtMs(t.search_ms)}`:"", t.fetch_ms!=null?`fetch ${fmtMs(t.fetch_ms)}`:""].filter(Boolean).join(" · ");
+  return [t.rag_ms!=null?`RAG ${fmtMs(t.rag_ms)}${rag?` (${rag})`:""}`:"", t.text_ms!=null?`text ${fmtMs(t.text_ms)}`:"",
+    t.waited_for_rag_ms!=null?`waited ${fmtMs(t.waited_for_rag_ms)}`:"", t.model_ms!=null?`Gemini ${fmtMs(t.model_ms)}`:"",
+    t.total_ms!=null?`total ${fmtMs(t.total_ms)}`:""].filter(Boolean).join(" · ");
 }
 function tile(label, value, detail, bad){
   return el("div",{class:"tile"}, el("div",{class:"l",text:label}),
@@ -470,15 +481,81 @@ VIEWS.qa = async ()=>{
       el("td",null,badge(r.source==="dashboard"?"Dashboard":"Server setting", r.source==="dashboard"?"bl":"gr")),
       el("td",null, r.source==="dashboard"?el("button",{class:"btn danger",type:"button",text:"Remove",onclick:()=>remove(r)}):el("span",{class:"muted",text:"remove on server"})))),
       {empty:"No QA testers yet. Add someone above."}));
+  // 21 Dec 2026: where an answer's seconds go (typical = median, slow = 90th percentile).
+  const ts = d.timing_summary||{};
+  const STEP_LABEL = {total_ms:"Whole answer", prep_ms:"Before search", text_ms:"Text search (old)", rag_ms:"RAG total",
+    embed_ms:"RAG: embedding (Google)", search_ms:"RAG: vector search (Atlas)", fetch_ms:"RAG: fetch sections",
+    waited_for_rag_ms:"Extra wait for RAG", build_ms:"Prompt building", first_token_ms:"Gemini first words",
+    model_ms:"Gemini writing", after_ms:"Checks after answer"};
+  const timingCard = card("Where the time goes (records below)", "typical = median · slow = 9 in 10 answers are faster · embedding counts only real Google calls, not the cache",
+    Object.keys(ts).length ? el("div",{class:"tiles"}, ...Object.keys(STEP_LABEL).filter(k=>ts[k]).map(k=>
+      tile(STEP_LABEL[k], fmtMs(ts[k].median), `slow ${fmtMs(ts[k].p90)} · max ${fmtMs(ts[k].max)} · ${ts[k].n} answers`, k==="waited_for_rag_ms" && ts[k].median>=1000)))
+    : el("div",{class:"empty",text:"No step times yet. They appear on answers saved after this update."}));
   const recs = card(d.record_all?"Latest RAG records, every chat (7 days)":"Latest RAG records from QA testers (7 days)", "score = how close the best law section matched (0.80 or more counts) · no question or answer text is kept",
     table(["When","Who","Dhara ID","RAG result","Best score","Time","Sections used","Answer"], d.records.map(r=>el("tr",null,
       el("td",{text:fmtT(r.ts,true)}), el("td",null,badge(r.who||"?", r.who==="Guest"?"w":r.who==="Tester"?"bl":"gr")), el("td",{class:"mono",text:r.dhara_id||"–"}),
       el("td",null,badge(r.rag_status||"?", r.rag_status==="ok"?"ok":r.rag_status==="abstain"?"w":"gr")),
-      el("td",{text:r.top_score!=null?Number(r.top_score).toFixed(3):"–"}), el("td",{text:r.ms!=null?r.ms+" ms":"–"}),
+      el("td",{text:r.top_score!=null?Number(r.top_score).toFixed(3):"–"}), el("td",{class:"wrapcell",text:timeCell(r)}),
       el("td",{class:"wrapcell",text:r.sections.join(" · ")||"–"}), el("td",{text:r.answer_status||"–"}))),
       {empty:"No records yet. They appear after a QA tester asks something in Ask."}));
-  return [tiles, allCard, list, recs];
+  return [tiles, allCard, list, timingCard, recs];
 };
+
+// 21 Dec 2026: results that QA testers save on the tester checklist (testing.askdhara.in)
+let testerBuild = "";
+VIEWS.testers = async ()=>{
+  const d = await api("tester-runs"+(testerBuild?"?build="+encodeURIComponent(testerBuild):""));
+  const runs = d.runs||[];
+  const sum = (k)=>runs.reduce((a,r)=>a+(r[k]||0),0);
+  const tested = sum("pass")+sum("fail");
+  const link = location.host.startsWith("api.") ? "https://"+location.host.replace(/^api\./,"testing.") : location.origin+"/api/testing/";
+  const tiles = el("div",{class:"tiles"},
+    tile("Testers with results", fmtN(runs.length), `${fmtN(d.qa_testers)} on the QA testers list`),
+    tile("Score (all testers)", tested?Math.round(sum("pass")/tested*100)+"%":"–", `${fmtN(sum("pass"))} passed of ${fmtN(tested)} tested`),
+    tile("Failed checks", fmtN(sum("fail")), `${fmtN(sum("blockers"))} marked Blocker`, sum("blockers")>0));
+  const sel = el("select",null, el("option",{value:"",text:"All builds"}), (d.builds||[]).map(b=>el("option",{value:b,selected:b===testerBuild,text:b})));
+  sel.onchange = ()=>{ testerBuild = sel.value; render(); };
+  const top = card("Tester checklist", "testers on the QA testers list sign in with their email; every tick and note saves here",
+    el("div",{class:"toolbar"}, sel, el("a",{class:"btn",href:link,target:"_blank",rel:"noopener",style:"text-decoration:none;color:inherit;display:inline-flex;align-items:center",text:"Open the checklist page"}),
+      el("span",{class:"muted",text:"Also at "+location.origin+"/api/testing/"})));
+  const list = card(`Results (${runs.length})`, "tap a row for every failed check and note",
+    table(["Updated","Tester","Email","Build","Phone","Done","Score","Pass","Fail","Blockers"], runs.map(r=>{
+      const tr = el("tr",{style:"cursor:pointer",onclick:()=>openTesterRun(r.id)},
+        el("td",{text:fmtT(r.updated_at,true)}), el("td",{text:r.tester||"–"}), el("td",{class:"mono",text:r.email||"–"}),
+        el("td",{text:r.build||"–"}), el("td",{text:r.phone_model||"–"}),
+        el("td",{text:`${r.done}/${r.total}`}), el("td",{text:(r.pass+r.fail)?r.score+"%":"–"}),
+        el("td",null,badge(String(r.pass),"ok")), el("td",null,badge(String(r.fail),r.fail?"er":"gr")),
+        el("td",null,badge(String(r.blockers),r.blockers?"er":"gr")));
+      return tr; }), {empty:"No results yet. They appear as soon as a tester signs in and marks a check."}));
+  return [tiles, top, list];
+};
+
+async function openTesterRun(id){
+  let r; try { r = await api("tester-runs/"+encodeURIComponent(id)); } catch(err){ if (String(err.message)!=="401") toast("Could not open: "+err.message); return; }
+  const close = ()=>bg.remove();
+  const bg = el("div",{class:"sheet-bg",onclick:(e)=>{ if (e.target===bg) close(); }});
+  const g = (r.state&&r.state.g)||{}, s = r.summary||{};
+  const pairs = [["Tester", g["t-name"]||r.account_name||"–"], ["Account email", r.email||"–"], ["Dhara ID", r.dhara_id||"–"],
+    ["Phone", [g["t-phone"],g["t-os"]].filter(Boolean).join(", ")||"–"], ["Test date", g["t-date"]||"–"],
+    ["Build", r.build_label||r.build||"–"], ["Score", (s.pass+s.fail)?`${s.score}% (${s.pass} passed of ${s.pass+s.fail} tested)`:"–"],
+    ["Done", `${s.done||0} of ${s.total||0} · ${s.na||0} not tested`], ["Started", fmtT(r.created_at,true)], ["Last saved", fmtT(r.updated_at,true)]];
+  const kv = el("div",{class:"kv"}, pairs.map(([k,v])=>[el("span",{text:k}), el("span",{text:v,style:"word-break:break-word"})]));
+  const item = (f, right)=>el("div",{style:"border-top:1px solid #eee;padding:8px 0"},
+    el("div",null, el("b",{text:`${f.id} ${f.title}`}), " ", right),
+    el("div",{class:"muted",style:"font-size:12px",text:f.section||""}),
+    f.note?el("div",{style:"margin-top:4px;white-space:pre-wrap",text:f.note}):null);
+  const fails = (s.fails||[]).map(f=>item(f, badge(f.s||"Fail", f.s==="Blocker"?"er":f.s==="Major"?"w":"gr")));
+  const notes = (s.notes||[]).map(f=>item(f, badge({pass:"Pass",na:"Not tested"}[f.v]||"Not marked", f.v==="pass"?"ok":"gr")));
+  const overall = [["Biggest problems","g-top"],["Confusing or slow","g-confuse"],["Liked","g-like"],["Other notes","g-other"]]
+    .map(([k,i])=>el("div",{style:"border-top:1px solid #eee;padding:8px 0"}, el("b",{text:k}), el("div",{style:"white-space:pre-wrap",text:g[i]||"–"})));
+  const h = (t)=>el("h3",{text:t,style:"font-size:14px;margin-top:14px"});
+  bg.append(el("div",{class:"sheet"}, el("h2",{text:"Tester results"}), kv,
+    h(`Failed checks (${fails.length})`), fails.length?fails:el("div",{class:"empty",text:"No failed checks."}),
+    h(`Notes on other checks (${notes.length})`), notes.length?notes:el("div",{class:"empty",text:"No other notes."}),
+    h("Overall notes"), overall,
+    el("div",{style:"margin-top:12px"}, el("button",{class:"btn",type:"button",text:"Close",onclick:close}))));
+  document.body.append(bg);
+}
 
 let traceQ = {q:"", failed:false, hours:24};
 VIEWS.trace = async ()=>{

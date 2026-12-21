@@ -323,7 +323,9 @@ from api.admin_dashboard_router import router as admin_dashboard_router  # Admin
 from api.alerts_router   import router as alerts_router           # P3/P4 — safety alerts inbox
 from api.upi_billing_router import router as upi_billing_router   # UPI payment page (outside the app)
 from api.advocate_notetaker_router import router as notetaker_router  # Consultation Notetaker (Phase 1)
+from api.tester_router import router as tester_router  # 21 Dec 2026: tester checklist on testing.askdhara.in
 api.include_router(auth_router)
+api.include_router(tester_router)
 api.include_router(firebase_auth_router)
 api.include_router(google_signin_router)
 api.include_router(chat_router)
