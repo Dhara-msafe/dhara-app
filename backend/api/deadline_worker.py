@@ -371,6 +371,7 @@ async def _run_stops(db, now: Optional[datetime] = None) -> int:
                     recipients=[owner_id],
                     data={
                         "title": "Your trusted circle was told",
+                        "type": "circle_told",
                         "message": "You hadn't moved and didn't answer, so they can now see where you are. "
                                    "Open DHARA to say you're okay.",
                         "action_url": "/women/head-out",
@@ -434,6 +435,7 @@ async def _run_deviation(db) -> int:
                 recipients=[owner["id"]],
                 data={
                     "title": "Your trusted circle was told",
+                    "type": "circle_told",
                     "message": ("You didn't answer \"Are you okay?\" for 5 minutes, so they were "
                                 "told you may be off route. Open DHARA to say you're okay."),
                     "action_url": "/women/head-out",

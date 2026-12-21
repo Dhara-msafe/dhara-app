@@ -23,7 +23,7 @@ import { useAuth } from '@/src/auth';
 import { tr } from '@/src/ui18n';
 import { useComplaints, isDraftReady, complaintTitle, complaintProgress } from '@/src/home/complaints';
 import { useUserProfile } from '@/src/userProfile';
-import { unreadCount } from '@/src/trustedCircle/api';
+import { notificationCounts, onNotificationsChanged } from '@/src/notifications/api';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 import { UI_V22_P5_HOME, UI_V22_P8, UI_V22_HOME_SIMPLE } from '@/src/uiV22Flags';
 import { COMING_SOON_ENABLED, LIVE_SWITCHES, comingSoonFeatures, isComingSoon } from '@/src/comingSoon/catalog';
@@ -59,10 +59,19 @@ export default function Home() {
   const [alertCount, setAlertCount] = useState(0);
   const { enabled: familyJourneyEnabled } = useFamilyJourneyEnabled();
 
+  // 21 Dec 2026: the bell's number = new notifications + invitations waiting
+  // (bell > Notifications). It was counted once when Home first opened; now
+  // it refreshes whenever Home is shown, when a notification arrives or is
+  // opened, and every minute while Home is on screen.
   const refreshAlertCount = useCallback(() => {
-    if (TRUSTED_CIRCLE_RECIPIENT && token) unreadCount(token).then(setAlertCount);
+    if (TRUSTED_CIRCLE_RECIPIENT && token) notificationCounts(token).then((n) => setAlertCount(n.total));
   }, [token]);
-  useEffect(() => { refreshAlertCount(); }, [refreshAlertCount]);
+  useEffect(() => onNotificationsChanged(refreshAlertCount), [refreshAlertCount]);
+  useFocusEffect(useCallback(() => {
+    refreshAlertCount();
+    const t = setInterval(refreshAlertCount, 60000);
+    return () => clearInterval(t);
+  }, [refreshAlertCount]));
 
   // Same scope the Evidence Locker uses, re-read whenever Home is shown again.
   const lockerScope = user?.id || 'device';
@@ -218,7 +227,7 @@ export default function Home() {
   /* Alerts bell (owner, 21 Dec 2026): in the navy header next to SOS, shown
      only to people who can receive trusted-circle alerts. */
   const alertsBell = (onNavy: boolean) => !TRUSTED_CIRCLE_RECIPIENT ? null : (
-    <Pressable style={(state) => [styles.bellBtn, onNavy && styles.bellBtnNavy, focusRingStyle(state)]} hitSlop={4} onPress={() => router.push('/alerts' as any)} testID="home-alerts-bell" accessibilityRole="button" accessibilityLabel={alertCount > 0 ? `Alerts, ${alertCount} unread` : 'Alerts'}>
+    <Pressable style={(state) => [styles.bellBtn, onNavy && styles.bellBtnNavy, focusRingStyle(state)]} hitSlop={4} onPress={() => router.push('/notifications' as any)} testID="home-alerts-bell" accessibilityRole="button" accessibilityLabel={alertCount > 0 ? `Notifications, ${alertCount} new` : 'Notifications'}>
       <Ionicons name="notifications-outline" size={19} color={onNavy ? '#FFFFFF' : c.navy} />
       {alertCount > 0 && (
         <View style={styles.bellBadge}><Text style={styles.bellBadgeTxt}>{alertCount > 9 ? '9+' : alertCount}</Text></View>

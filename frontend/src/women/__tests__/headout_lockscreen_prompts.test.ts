@@ -160,7 +160,9 @@ test('wiring: lock-screen text names no place; help opens the app; arrived sends
   assert.match(screen, /onPress=\{\(\) => \{ void endSession\('arrived'\); \}\}/);
   assert.match(screen, /reason: closeReasonRef\.current \?\? 'safe'/);
   const push = readFileSync('src/push.ts', 'utf8');
-  assert.match(push, /dharaJourney \|\| \(originalData as any\)\.__redacted\) return;/);
+  // 21 Dec 2026: foreground pushes show their real text; Head Out prompts untouched.
+  assert.match(push, /if \(data\.dharaJourney\) return;/);
+  assert.doesNotMatch(push, /REDACTED_TITLE/);
 });
 
 test('destination: map pin turns Next on, map waits for location, save-a-place offer', () => {

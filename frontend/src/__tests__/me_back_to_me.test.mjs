@@ -32,7 +32,7 @@ test('not from Me: the screen keeps its own rule', () => {
 
 test('every Me row says it was opened from Me', () => {
   const me = read('app/(tabs)/me.tsx');
-  for (const r of ['/edit-profile', '/women/trusted-circle', '/family-journey', '/alerts', '/settings/data-privacy', '/language', '/state', '/(tabs)/settings', '/(tabs)/history', '/(tabs)/saved'])
+  for (const r of ['/edit-profile', '/women/trusted-circle', '/family-journey', '/notifications', '/settings/data-privacy', '/language', '/state', '/(tabs)/settings', '/(tabs)/history', '/(tabs)/saved'])
     assert.ok(me.includes(`'${r}?from=me'`), `${r} row lacks ?from=me`);
   assert.match(me, /router\.push\('\/edit-profile\?from=me' as any\)/, 'avatar too');
 });

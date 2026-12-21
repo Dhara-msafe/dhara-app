@@ -22,6 +22,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { API_BASE } from '@/src/auth';
+import { emitNotificationsChanged } from '@/src/notifications/api';
 
 export type PushPermissionState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
 
@@ -30,10 +31,8 @@ export type PushPermissionState = 'granted' | 'denied' | 'undetermined' | 'unsup
 // DHARA must never reveal sensitive context on the lock screen.  We apply a
 // two-layer redaction strategy:
 //
-//  LAYER 1 — Foreground interception (this file, all platforms):
-//    When the app is open, we intercept every incoming notification, suppress
-//    the original, and immediately re-schedule it with a generic title/body.
-//    The original data payload is preserved so deep-links still work.
+//  LAYER 1 — (until 21 Dec 2026) the app swapped every foreground push for
+//    "New message / Tap to open." It now shows the real text: see below.
 //
 //  LAYER 2 — Server-side (required for lock-screen in background/killed state):
 //    The FCM payload sent by the backend (backend/push.py) shows the
@@ -49,47 +48,29 @@ export type PushPermissionState = 'granted' | 'denied' | 'undetermined' | 'unsup
 //    Prevents the OS from capturing a screenshot of sensitive screen content
 //    when the user presses the home button or switches apps.
 
-const REDACTED_TITLE = 'New message';
-const REDACTED_BODY  = 'Tap to open.';
 
-// Foreground behaviour: intercept, suppress original, re-schedule as generic.
-// We set shouldShowBanner: false on the handler so the RAW notification is
-// never displayed; then we fire our own generic scheduled notification below.
+// Foreground behaviour, 21 Dec 2026 (Callistus: "it shows a notification on
+// top but nothing in it is clear"): with the app open we now show the real
+// title and message. Before, every push was swapped for "New message / Tap to
+// open.", which told the person nothing. The server's text never holds a
+// place or a location (LAYER 2 above, audited by
+// test_p1_notification_content_audit), so it is safe to show as sent.
+// Head Out's own on-phone prompts (dharaJourney) show as they are too.
 Notifications.setNotificationHandler({
-  handleNotification: async (n) => {
-    // Head Out's own on-phone prompts (headOutJourneyAlerts.ts) are written
-    // without place names already, so they show as they are.
-    const d = (n?.request?.content?.data ?? {}) as any;
-    // ...and so does the generic replacement scheduled below.
-    const own = !!(d.dharaJourney || d.__redacted);
-    return {
-      shouldShowBanner: own, // suppress raw notification — we re-schedule below
-      shouldShowList:   own,
-      shouldPlaySound:  own,
-      shouldSetBadge:   false,
-    };
-  },
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList:   true,
+    shouldPlaySound:  true,
+    shouldSetBadge:   false,
+  }),
 });
 
-// Listener that fires the redacted replacement.
-// The subscription is set up once at module load (same lifecycle as the handler).
+// A notification arrived while the app is open: the bell's number on Home
+// refreshes at once (src/notifications/api.ts).
 Notifications.addNotificationReceivedListener((notification) => {
-  // Preserve the original data payload so action_url tap-listeners still work.
-  const originalData = notification.request.content.data ?? {};
-  // Never re-schedule our own local prompts (they carry their own buttons)
-  // or a replacement we scheduled ourselves (that would loop).
-  if ((originalData as any).dharaJourney || (originalData as any).__redacted) return;
-  Notifications.scheduleNotificationAsync({
-    content: {
-      title: REDACTED_TITLE,
-      body:  REDACTED_BODY,
-      data:  { ...originalData, __redacted: true },
-      sound: true,
-    },
-    trigger: null, // fire immediately
-  }).catch(() => {
-    // Scheduling failure must never crash the app.
-  });
+  const data = (notification.request.content.data ?? {}) as any;
+  if (data.dharaJourney) return;
+  emitNotificationsChanged();
 });
 
 export async function getPushPermissionState(): Promise<PushPermissionState> {
@@ -187,11 +168,20 @@ async function registerThisDevice(token: string, userId: string): Promise<boolea
 /** Fires when the user taps a notification while the app is running
  * (foreground or background). A tap that launched the app from closed is
  * read once with takeColdStartActionUrl(). */
-export function addNotificationTapListener(onTap: (actionUrl: string | null) => void) {
+export function addNotificationTapListener(onTap: (actionUrl: string | null, inboxKey: string | null) => void) {
   return Notifications.addNotificationResponseReceivedListener((response) => {
-    const url = (response.notification.request.content.data as any)?.action_url ?? null;
-    onTap(url);
+    const data = (response.notification.request.content.data as any) ?? {};
+    onTap(data.action_url ?? null, data.inbox_key ?? null);
   });
+}
+
+/** 21 Dec 2026: the saved copy (bell > Notifications) of the push that
+ *  launched the app from closed, so it can be marked opened too. */
+let coldStartInboxKey: string | null = null;
+export function takeColdStartInboxKey(): string | null {
+  const k = coldStartInboxKey;
+  coldStartInboxKey = null;
+  return k;
 }
 
 /** The action_url of the notification tap that launched the app from closed,
@@ -203,6 +193,7 @@ export async function takeColdStartActionUrl(): Promise<string | null> {
   coldStartTaken = true;
   try {
     const response = await Notifications.getLastNotificationResponseAsync();
+    coldStartInboxKey = ((response?.notification.request.content.data as any)?.inbox_key as string) ?? null;
     return ((response?.notification.request.content.data as any)?.action_url as string) ?? null;
   } catch {
     return null;

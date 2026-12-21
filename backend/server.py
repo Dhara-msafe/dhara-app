@@ -321,6 +321,7 @@ from api.age_verification_router import router as age_verification_router  # age
 from api.debug_log_router import router as debug_log_router      # Debug log dashboard
 from api.admin_dashboard_router import router as admin_dashboard_router  # Admin dashboard (12 Dec 2026)
 from api.alerts_router   import router as alerts_router           # P3/P4 — safety alerts inbox
+from api.notifications_router import router as notifications_router  # 21 Dec 2026: bell -> Notifications (New / Invitations / Completed)
 from api.upi_billing_router import router as upi_billing_router   # UPI payment page (outside the app)
 from api.advocate_notetaker_router import router as notetaker_router  # Consultation Notetaker (Phase 1)
 from api.tester_router import router as tester_router  # 21 Dec 2026: tester checklist on testing.askdhara.in
@@ -351,6 +352,7 @@ api.include_router(age_verification_router)
 api.include_router(debug_log_router)
 api.include_router(admin_dashboard_router)
 api.include_router(alerts_router)
+api.include_router(notifications_router)
 api.include_router(whatsapp_webhook_router)   # Dec 2026: WhatsApp delivery reports
 api.include_router(shield_pin_router)   # 16 Dec 2026: Women's Shield PIN
 api.include_router(upi_billing_router)
