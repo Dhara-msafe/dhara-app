@@ -124,6 +124,24 @@ def dashboard_qa_users() -> frozenset[str]:
     return _dashboard_qa
 
 
+# 21 Dec 2026 (Callistus): "QA mode for the whole app" = save the RAG record
+# for EVERY Ask chat, accounts and guests alike. Default from RAG_QA_ALL
+# (on/off, set in docker-compose on AWS); the admin dashboard switch, once
+# used, wins (stored in app_settings, loaded with the tester list).
+_record_all_override: Optional[bool] = None
+
+
+def set_record_all(on: Optional[bool]) -> None:
+    global _record_all_override
+    _record_all_override = on
+
+
+def record_all() -> bool:
+    if _record_all_override is not None:
+        return _record_all_override
+    return _env("RAG_QA_ALL", "off").lower() in ("1", "on", "true", "yes")
+
+
 def _qa_users() -> set[str]:
     return env_qa_users() | set(_dashboard_qa)
 
@@ -139,7 +157,10 @@ def enabled_for(user_id: Optional[str]) -> bool:
 
 
 def is_qa_user(user_id: Optional[str]) -> bool:
-    return bool(user_id) and str(user_id) in _qa_users()
+    """Should this account's Ask answers save the RAG record?"""
+    if not user_id:
+        return False
+    return record_all() or str(user_id) in _qa_users()
 
 
 # Readiness: set by verify_index(). Until verified, RAG stays off even if enabled.

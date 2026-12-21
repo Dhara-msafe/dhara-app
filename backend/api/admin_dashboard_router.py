@@ -708,6 +708,8 @@ async def load_qa_testers() -> int:
         import rag_retrieval as rag
         ids = [d["user_id"] async for d in db.qa_testers.find({}, {"_id": 0, "user_id": 1}) if d.get("user_id")]
         rag.set_dashboard_qa_users(ids)
+        st = await db.app_settings.find_one({"_id": "rag_qa_record_all"})
+        rag.set_record_all(bool(st.get("on")) if st else None)
         return len(ids)
     except Exception as e:  # noqa: BLE001
         logger.warning("[admin_dash] qa testers load failed: %s", type(e).__name__)
@@ -748,16 +750,26 @@ async def dash_qa_testers(request: Request, x_admin_key: Optional[str] = Header(
             "source": "dashboard" if uid in added else "server setting",
         })
     since = (_now() - timedelta(days=7)).isoformat()
+    everyone = rag.record_all()
     recs = []
-    if all_ids:
-        async for m in db.messages.find(
-            {"user_id": {"$in": all_ids}, "retrieval_meta": {"$exists": True}, "created_at": {"$gte": since}},
-            {"_id": 0, "user_id": 1, "created_at": 1, "status": 1, "retrieval_meta": 1},
-        ).sort("created_at", -1).limit(100):
+    if all_ids or everyone:
+        flt = {"retrieval_meta": {"$exists": True}, "created_at": {"$gte": since}}
+        if not everyone:
+            flt["user_id"] = {"$in": all_ids}
+        msgs = await db.messages.find(
+            flt, {"_id": 0, "user_id": 1, "created_at": 1, "status": 1, "retrieval_meta": 1},
+        ).sort("created_at", -1).limit(200).to_list(200)
+        extra = {m.get("user_id") for m in msgs} - set(users)
+        if extra:
+            async for u in db.users.find({"id": {"$in": list(extra)}}, _USER_FIELDS):
+                users[u["id"]] = u
+        for m in msgs:
             rm = m.get("retrieval_meta") or {}
+            mu = users.get(m.get("user_id")) or {}
             recs.append({
                 "ts": m.get("created_at"),
-                "dhara_id": (users.get(m.get("user_id")) or {}).get("dhara_id") or "",
+                "dhara_id": mu.get("dhara_id") or "",
+                "who": "Guest" if mu.get("is_guest") else ("Tester" if m.get("user_id") in all_ids else "Account"),
                 "answer_status": m.get("status") or "",
                 "rag_status": rm.get("rag_status") or "",
                 "top_score": rm.get("top_score"),
@@ -771,8 +783,25 @@ async def dash_qa_testers(request: Request, x_admin_key: Optional[str] = Header(
     return {
         "mode": st.get("mode"), "ready": st.get("ready"), "reason": st.get("reason"),
         "counters": st.get("counters") or {},
+        "record_all": everyone,
         "testers": rows, "records": recs,
     }
+
+
+class RecordAllIn(BaseModel):
+    on: bool
+
+
+@router.post("/admin/dash/qa-testers/record-all")
+async def dash_qa_record_all(body: RecordAllIn, request: Request, x_admin_key: Optional[str] = Header(None)):
+    """Save the RAG record for every Ask chat (accounts and guests), or only
+    for the QA testers again."""
+    _require(request, x_admin_key)
+    await db.app_settings.update_one(
+        {"_id": "rag_qa_record_all"}, {"$set": {"on": body.on, "updated_at": _now()}}, upsert=True)
+    await load_qa_testers()
+    await _audit("qa_record_all_on" if body.on else "qa_record_all_off", None, {"on": body.on})
+    return {"ok": True, "record_all": body.on}
 
 
 @router.post("/admin/dash/qa-testers")
