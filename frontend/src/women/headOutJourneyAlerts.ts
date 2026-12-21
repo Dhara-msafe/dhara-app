@@ -42,12 +42,13 @@ import {
   type AlertState, type AlertTarget, type Fix, type LatLng,
 } from '@/src/women/journeyAlertRules';
 import { haversineMeters } from '@/src/utils/mapValidation';
+import type { ServerRoute } from '@/src/women/serverRoute';
 import { liveNotificationText, nextSpeed, sameText, checkinStageText, deadlineAlertText } from '@/src/women/headOutLiveText';
 
 const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
 // Same names as headOutBgTracking.ts / index.tsx (not imported, to keep this
 // module free of an import cycle with the location task).
-const BG_TASK = 'headout-journey-location';
+const BG_TASK = 'headout-journey-location-v2';   // same as headOutBgTracking.BG_TASK
 const K_BG_CTX = 'headout_bg_tracking_ctx_v1';
 const SESSION_KEY = 'ws_head_out_session';
 const AUTH_TOKEN_KEY = 'gk_token';
@@ -121,6 +122,8 @@ interface StoredTarget extends AlertTarget {
   dueAtMs?: number | null;
   /** false = she chose "If I don't respond: do nothing". */
   autoNotify?: boolean;
+  /** 21 Dec 2026: computed_at of the server route held in `route`. */
+  routeV?: string | null;
 }
 
 // ── Target (set by the Head Out screen) ─────────────────────────────────────
@@ -309,6 +312,28 @@ async function restoreLive(journeyToken: string, note?: string): Promise<void> {
   await postLive(journeyToken, title, body, st?.stage ? CAT_LIVE_CHECKIN : CAT_LIVE).catch(() => {});
 }
 
+/** 21 Dec 2026: the server says she hasn't moved for a while. Puts "Are you
+ * okay?" on the trip card, loud, once per question (I'm safe = reportDeviation
+ * 'fine', which the server also takes as the answer). Skipped with DHARA on
+ * screen: the screen shows its own card. */
+const K_STOP_ASKED = 'headout_stop_asked_v1';
+export async function askNotMoving(journeyToken: string, askedAt: string, nowMs = Date.now()): Promise<void> {
+  if (!journeyAlertsSupported() || AppState.currentState === 'active') return;
+  try {
+    const seen = await readJson<{ journeyToken: string; askedAt: string }>(K_STOP_ASKED);
+    if (seen && seen.journeyToken === journeyToken && seen.askedAt === askedAt) return;
+    await AsyncStorage.setItem(K_STOP_ASKED, JSON.stringify({ journeyToken, askedAt }));
+    const st = await readJson<LiveState>(K_LIVE);
+    if (st && st.journeyToken === journeyToken) {
+      st.holdUntil = nowMs + 5 * 60_000 + 30_000;
+      await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
+    }
+    await postLive(journeyToken, 'Are you okay?',
+      "You haven't moved for a while. Tap I'm safe, or your trusted circle is told in 5 minutes.",
+      CAT_DEVIATED, ALERT_CHANNEL_ID);
+  } catch { /* never break location upload */ }
+}
+
 /** Puts "Are you okay?" on the one trip card, loud, until answered. */
 async function holdDeviation(journeyToken: string, nowMs: number): Promise<void> {
   const st = await readJson<LiveState>(K_LIVE);
@@ -411,6 +436,25 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   }
   // A tap on the notification itself (or the "couldn't reach" note).
   openHeadOut(data.openHelp ? { help: '1' } : {});
+}
+
+// ── The route the server re-planned (21 Dec 2026) ───────────────────────────
+
+/** computed_at of the server route this phone holds for the journey ("" = none). */
+export async function heldRouteVersion(journeyToken: string): Promise<string> {
+  const t = await readJson<StoredTarget>(K_TARGET).catch(() => null);
+  return t && t.journeyToken === journeyToken ? t.routeV ?? '' : '';
+}
+
+/** Take the server's route as the line the lock-screen checks follow, and
+ * count it as a fresh plan so this phone doesn't ask Google again itself. */
+export async function adoptServerRoute(journeyToken: string, r: ServerRoute, nowMs = Date.now()): Promise<void> {
+  try {
+    const cur = await readJson<StoredTarget>(K_TARGET);
+    if (!cur || cur.journeyToken !== journeyToken) return;
+    await AsyncStorage.setItem(K_TARGET, JSON.stringify({ ...cur, route: thinRoute(r.points, 300), routeV: r.computedAt }));
+    await AsyncStorage.setItem(K_REROUTE, JSON.stringify({ journeyToken, at: nowMs }));
+  } catch { /* never break location upload */ }
 }
 
 // ── Off the drawn road: plan a fresh route (18 Dec 2026, Callistus) ────────

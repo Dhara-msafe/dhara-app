@@ -221,6 +221,169 @@ async def _run_reminders(db) -> int:
     return count
 
 
+async def _run_stops(db, now: Optional[datetime] = None) -> int:
+    """21 Dec 2026 (Callistus): "a notification when they are ... giving no
+    movement, and on the live map". Two checks on every open, shared journey:
+
+    * Not moving: still within STOP_MOVE_M of one spot for STOP_ASK_MIN min,
+      away from where she started and from the destination -> she gets an
+      "Are you okay?" push. No answer within STOP_ANSWER_MIN (moving again,
+      I'm okay, Need help, ending the journey all answer) -> her circle is
+      told ("not_moving"), unless she chose "Do nothing".
+    * Phone went silent: a phone that sends a 15 s heartbeat has sent nothing
+      for SILENT_ALERT_MIN min -> her circle is told at once
+      ("location_unavailable"): she can't be asked. Only while her phone
+      still shares (until 3 h after the check-in time).
+    Each fires once per spot / per silence. Returns how many it acted on."""
+    from api import journey_router as jr  # noqa: PLC0415
+    now = now or datetime.now(timezone.utc)
+    count = 0
+    cursor = db.safety_journeys.find({
+        "status": "in_progress", "sharing_revoked_at": None, "safe_at": None,
+        "last_location": {"$ne": None},
+    })
+    async for rec in cursor:
+        token = rec.get("token")
+        try:
+            if rec.get("help_alert_at"):
+                continue                       # help already sent: nothing to add
+            try:
+                exp = datetime.fromisoformat(rec.get("expires_at"))
+                if now > exp:
+                    continue
+            except (TypeError, ValueError):
+                pass
+            sharing_until = None
+            try:
+                sharing_until = datetime.fromisoformat(rec["expected_checkin_at"]) + timedelta(hours=3)
+            except (KeyError, TypeError, ValueError):
+                pass
+            if sharing_until and now > sharing_until:
+                continue
+            last = rec.get("last_location") or {}
+            owner_id = rec.get("user_id")
+            auto = rec.get("auto_notify_on_no_response", True)
+
+            # ── Phone went silent ───────────────────────────────────────
+            got = last.get("received_at") or last.get("updated_at")
+            if rec.get("heartbeat_capable") and got and rec.get("silent_alerted_for") != got:
+                try:
+                    quiet_s = (now - datetime.fromisoformat(got)).total_seconds()
+                except (TypeError, ValueError):
+                    quiet_s = 0
+                if quiet_s >= jr.SILENT_ALERT_MIN * 60:
+                    claim = await db.safety_journeys.update_one(
+                        {"token": token, "silent_alerted_for": {"$ne": got}},
+                        {"$set": {"silent_alerted_for": got}},
+                    )
+                    if claim.modified_count and auto:
+                        owner = await db.users.find_one({"id": owner_id}, {"_id": 0, "id": 1, "name": 1})
+                        if owner:
+                            await jr.mark_journey_incident(token)
+                            await jr._notify_linked_recipients(
+                                {"id": owner["id"], "name": owner.get("name") or "A DHARA user"},
+                                rec, "location_unavailable", idempotency_suffix=got,
+                            )
+                            count += 1
+                    continue
+
+            # ── Not moving ──────────────────────────────────────────────
+            # Only for the app that can answer it ("I'm okay" on the trip
+            # card); older APKs have no such button.
+            if not rec.get("heartbeat_capable"):
+                continue
+            anchor = rec.get("still_anchor") or {}
+            since = anchor.get("since")
+            if not since or anchor.get("lat") is None:
+                continue
+            try:
+                still_s = (now - datetime.fromisoformat(since)).total_seconds()
+            except (TypeError, ValueError):
+                continue
+            asked = rec.get("stop_asked_at")
+            if not asked:
+                if still_s < jr.STOP_ASK_MIN * 60:
+                    continue
+                pt = [[anchor["lat"], anchor["lng"]]]
+                if rec.get("destination_lat") is not None and rec.get("destination_lng") is not None:
+                    near_dest = max(150.0, float(rec.get("radius_meters") or 0))
+                    if jr._meters_to_route(rec["destination_lat"], rec["destination_lng"], pt) <= near_dest:
+                        continue               # waiting at the destination is normal
+                start = rec.get("first_location") or {}
+                if start.get("lat") is not None and \
+                        jr._meters_to_route(start["lat"], start["lng"], pt) <= jr.STOP_IGNORE_NEAR_START_M:
+                    continue                   # hasn't left yet
+                if rec.get("stop_asked_for") == since:
+                    continue                   # already asked about this spot
+                ask_at = now.isoformat()
+                claim = await db.safety_journeys.update_one(
+                    {"token": token, "stop_asked_at": None, "stop_asked_for": {"$ne": since}},
+                    {"$set": {"stop_asked_at": ask_at, "stop_asked_for": since}},
+                )
+                if not claim.modified_count:
+                    continue
+                count += 1
+                try:
+                    await send_push(
+                        recipients=[owner_id],
+                        data={
+                            "title": "Are you okay?",
+                            "message": (f"You haven't moved for {jr.STOP_ASK_MIN} minutes. Open DHARA and tap "
+                                        f"I'm okay, or your trusted circle is told in {jr.STOP_ANSWER_MIN} minutes."
+                                        if auto else
+                                        f"You haven't moved for {jr.STOP_ASK_MIN} minutes. Open DHARA if you need help."),
+                            "action_url": "/women/head-out",
+                        },
+                        idempotency_key=f"{token}:stop-ask:{since}",
+                    )
+                except Exception as exc:
+                    logger.warning("[deadline] stop ask push failed for %s: %s", token, exc)
+                continue
+            # Asked: no answer in time -> her circle is told, once.
+            if rec.get("stop_alerted_for") == asked:
+                continue
+            try:
+                waited = (now - datetime.fromisoformat(asked)).total_seconds()
+            except (TypeError, ValueError):
+                continue
+            if waited < jr.STOP_ANSWER_MIN * 60:
+                continue
+            claim = await db.safety_journeys.update_one(
+                {"token": token, "stop_asked_at": asked, "stop_alerted_for": {"$ne": asked}},
+                {"$set": {"stop_alerted_for": asked}},
+            )
+            if not claim.modified_count:
+                continue
+            count += 1
+            if not auto:
+                logger.info("[deadline] journey %s not moving, unanswered; owner chose Do nothing", token)
+                continue
+            owner = await db.users.find_one({"id": owner_id}, {"_id": 0, "id": 1, "name": 1})
+            if not owner:
+                continue
+            await jr.mark_journey_incident(token)
+            await jr._notify_linked_recipients(
+                {"id": owner["id"], "name": owner.get("name") or "A DHARA user"},
+                rec, "not_moving", idempotency_suffix=asked,
+            )
+            try:
+                await send_push(
+                    recipients=[owner_id],
+                    data={
+                        "title": "Your trusted circle was told",
+                        "message": "You hadn't moved and didn't answer, so they can now see where you are. "
+                                   "Open DHARA to say you're okay.",
+                        "action_url": "/women/head-out",
+                    },
+                    idempotency_key=f"{token}:stop-owner:{asked}",
+                )
+            except Exception as exc:
+                logger.warning("[deadline] stop owner push failed for %s: %s", token, exc)
+        except Exception as exc:
+            logger.error("[deadline] stop/silent check failed for journey %s: %s", token, exc)
+    return count
+
+
 async def _run_deviation(db) -> int:
     """18 Dec 2026 (Callistus): she went a different way, her phone asked
     "Are you okay?" (POST /journey/status/{token}/deviation state=asked), and
@@ -305,6 +468,14 @@ async def _loop(db) -> None:
             raise
         except Exception as exc:
             logger.error("[deadline] unexpected off-route scan error: %s", exc)
+        try:
+            st = await _run_stops(db)
+            if st:
+                logger.info("[deadline] not-moving/silent scan: %d journey(s)", st)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.error("[deadline] unexpected not-moving scan error: %s", exc)
         try:
             r = await _run_reminders(db)
             if r:

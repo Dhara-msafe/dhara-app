@@ -46,15 +46,17 @@ _TITLES = {
     "arrival_confirmed":     "Arrived safely",
     "journey_completed":     "Journey completed",
     "location_unavailable":  "Location temporarily unavailable",
+    "not_moving":            "Not moving",
     "sharing_ended":         "Location sharing has ended",
 }
 
 # 18 Dec 2026 (Callistus): app alerts must be loud and clear. Who, what,
 # what to do, in plain words. Never a place or a location on a lock screen.
-URGENT_ALERT_TYPES = frozenset({"help_requested", "missed_checkin", "silent_alert", "route_deviation"})
+URGENT_ALERT_TYPES = frozenset({"help_requested", "missed_checkin", "silent_alert", "route_deviation",
+                                "not_moving", "location_unavailable"})
 _ALERT_COLOURS = {
     "help_requested": "#C62828", "silent_alert": "#C62828", "missed_checkin": "#E08A00",
-    "route_deviation": "#E08A00", "location_unavailable": "#E08A00",
+    "route_deviation": "#E08A00", "location_unavailable": "#C62828", "not_moving": "#E08A00",
     "arrival_confirmed": "#1E8E4A", "journey_completed": "#1E8E4A", "silent_alert_clear": "#1E8E4A",
 }
 
@@ -78,7 +80,9 @@ def circle_push_text(type_: str, owner_name: str) -> tuple[str, str]:
         "route_deviation": (f"↪️ {who} may be off route",
                             f"{who} is going a different way and hasn't answered for 5 minutes. Open DHARA to see where they are, then call {who}."),
         "location_unavailable": (f"📍 No location from {who}",
-                                 f"{who}'s phone has stopped sending its location. Open DHARA or call {who}."),
+                                 f"{who}'s phone has stopped sending its location. Open DHARA to see the last place, then call {who}."),
+        "not_moving": (f"⏸ {who} hasn't moved for a while",
+                       f"{who} has not moved for over 10 minutes and hasn't answered. Open DHARA to see where they are, then call {who}."),
         "arrival_confirmed": (f"✅ {who} arrived safely", f"{who} has reached. No action needed."),
         "journey_completed": (f"✅ {who} is safe", f"{who} ended the journey safely. No action needed."),
         "sharing_ended": (f"{who} stopped sharing", f"{who}'s live location is no longer shared with you."),
@@ -105,6 +109,7 @@ _TYPE_PERMISSION_KEY = {
     # 18 Dec 2026 (Callistus): sent again, by deadline_worker, when she goes
     # a different way and does not answer "Are you okay?" within 5 minutes.
     "route_deviation":      "journey_status",
+    "not_moving":           "journey_status",   # 21 Dec 2026: deadline_worker._run_stops
     "help_requested":       "emergency_requests",
     "silent_alert":         "emergency_requests",   # 17 Dec 2026: api/silent_alert_router.py
     "silent_alert_clear":   "emergency_requests",   # 18 Dec 2026: same people who got the alert
@@ -339,7 +344,7 @@ async def unread_count(user: dict = Depends(current_user)):
 async def list_alerts(filter: str = "all", user: dict = Depends(current_user)):
     q: dict = {"recipient_user_id": user["id"]}
     if filter == "active":
-        q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "silent_alert", "silent_alert_clear", "location_unavailable"]}
+        q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "silent_alert", "silent_alert_clear", "location_unavailable", "not_moving"]}
         q["cancelled_at"] = {"$exists": False}   # a cancelled silent alert is history, not active
     elif filter == "completed":
         q["type"] = {"$in": ["arrival_confirmed", "journey_completed", "sharing_ended"]}

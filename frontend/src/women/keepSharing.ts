@@ -20,6 +20,8 @@ export type KeepSharingInput = {
   running: boolean;
   /** She tapped "Not now" on the battery card during this journey. */
   batteryDismissed: boolean;
+  /** 21 Dec 2026: the last try to start the service failed. */
+  startFailed?: boolean;
 };
 
 export type KeepSharingState =
@@ -31,8 +33,12 @@ export type KeepSharingState =
 
 export function keepSharingState(i: KeepSharingInput): KeepSharingState {
   if (!i.journeyActive) return 'hidden';
-  if (i.background !== 'granted') return 'ask_always';
-  if (!i.running) return 'start';
+  // 21 Dec 2026 (Callistus: "no live location when the app is in the
+  // background"): the journey's foreground service needs only "While using
+  // the app" when it is started from the open screen, so it is started
+  // whatever "Allow all the time" says. "Allow all the time" is asked only
+  // if the service could not start.
+  if (!i.running) return i.startFailed && i.background !== 'granted' ? 'ask_always' : 'start';
   if (i.batteryOptimized === true && !i.batteryDismissed) return 'ask_battery';
   return 'on';
 }

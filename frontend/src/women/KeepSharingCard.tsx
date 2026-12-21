@@ -57,11 +57,11 @@ export function KeepSharingCard({ journeyActive, journeyToken, expectedCheckinAt
     return () => sub.remove();
   }, [refresh]);
 
-  const state = input ? keepSharingState({ ...input, journeyActive, batteryDismissed }) : 'hidden';
+  const state = input ? keepSharingState({ ...input, journeyActive, batteryDismissed, startFailed }) : 'hidden';
 
   // Allowed but not running: start it by itself (no question).
   useEffect(() => {
-    if (state !== 'start' || !journeyToken || starting.current) return;
+    if (state !== 'start' || !journeyToken || starting.current || startFailed) return;
     starting.current = true;
     (async () => {
       const result = await startJourneyBgTracking({ journeyToken, expectedCheckinAt, disclosureAgreed: true });

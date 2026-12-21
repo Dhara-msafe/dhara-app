@@ -12,9 +12,12 @@ const base = { journeyActive: true, background: 'granted', batteryOptimized: fal
 test('no journey: nothing shows', () => {
   assert.equal(keepSharingState({ ...base, journeyActive: false }), 'hidden');
 });
-test('"all the time" missing: ask for it', () => {
-  assert.equal(keepSharingState({ ...base, background: 'denied', running: false }), 'ask_always');
-  assert.equal(keepSharingState({ ...base, background: 'blocked', running: false }), 'ask_always');
+test('"all the time" missing: start anyway ("While using the app" is enough, 21 Dec); ask only if starting failed', () => {
+  assert.equal(keepSharingState({ ...base, background: 'denied', running: false }), 'start');
+  assert.equal(keepSharingState({ ...base, background: 'blocked', running: false }), 'start');
+  assert.equal(keepSharingState({ ...base, background: 'denied', running: true }), 'on');
+  assert.equal(keepSharingState({ ...base, background: 'denied', running: false, startFailed: true }), 'ask_always');
+  assert.equal(keepSharingState({ ...base, background: 'blocked', running: false, startFailed: true }), 'ask_always');
 });
 test('allowed but not running (allowed later / app killed): start by itself', () => {
   assert.equal(keepSharingState({ ...base, running: false }), 'start');

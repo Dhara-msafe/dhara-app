@@ -12,6 +12,7 @@ import {
   AWAY_HOLD_MS, DEVIATION_COOLDOWN_MS, SNOOZE_MS, DEVIATION_SNOOZE_MS,
   needsReroute, trackAway, REROUTE_MIN_GAP_MS,
 } from '../journeyAlertRules';
+import { distanceToPolylineMeters } from '../../utils/mapValidation';
 import { readinessItems, allReady } from '../locationReadiness';
 
 // Destination ~2.2 km north of the start (0.02 deg lat).
@@ -153,7 +154,7 @@ test('wiring: lock-screen text names no place; help opens the app; arrived sends
   assert.match(alerts, /JSON\.stringify\(reason \? \{ reason \} : \{\}\)/);
   assert.doesNotMatch(alerts, /destination\}|\$\{target\.|destinationLabel/);
   const bg = readFileSync('src/women/headOutBgTracking.ts', 'utf8');
-  assert.match(bg, /await onJourneyFix\(ctx\.journeyToken/);
+  assert.match(bg, /await (withTimeout\()?onJourneyFix\(ctx\.journeyToken/);
   assert.match(bg, /clearJourneyAlertTarget\(\)/);
   const screen = readFileSync('app/women/head-out/index.tsx', 'utf8');
   assert.match(screen, /onPress=\{\(\) => \{ void endSession\('arrived'\); \}\}/);
@@ -224,4 +225,42 @@ test('triangle: no route drawn at all falls back to "moving away" alone', () => 
   r = evaluateFix(tgt, st, fix(11.995), 1000); st = r.state;
   r = evaluateFix(tgt, st, fix(11.99), 1000 + AWAY_HOLD_MS); st = r.state;
   assert.equal(r.prompt, 'deviated');
+});
+
+// ── 21 Dec 2026: the SERVER re-plans within seconds (30 m off, every 10 s).
+// She is then rarely 150 m off any one route, so a re-plan itself counts as
+// "left the route": going to D keeps causing re-plans and still asks; going
+// A -> C -> B re-plans and then follows the new road, and never asks.
+function serverWalk(towardD: boolean) {
+  const C: [number, number] = [11.995, 77.012];
+  const tgt = { ...target, route: target.route.slice() };
+  let st = emptyAlertState(); let t = 0; let lastPlan = -1e9; let plans = 0;
+  const prompts: string[] = [];
+  const path: [number, number][] = [];
+  for (let i = 0; i <= 60; i++) path.push([12.0 - 0.005 * i / 60, 77.0 + 0.012 * i / 60]);   // A -> C
+  if (towardD) for (let i = 1; i <= 60; i++) path.push([11.995 - 0.008 * i / 60, 77.012 + 0.008 * i / 60]); // C -> D
+  else for (let i = 1; i <= 60; i++) path.push([C[0] + (12.02 - C[0]) * i / 60, C[1] + (77.0 - C[1]) * i / 60]); // C -> B
+  for (const [lat, lng] of path) {
+    const r = evaluateFix(tgt, st, fix(lat, lng), t); st = r.state;
+    if (r.prompt) prompts.push(r.prompt);
+    if (distanceToPolylineMeters(lat, lng, tgt.route) > 30 && t - lastPlan >= 10_000) {
+      // Google's route from here: via C while she is heading for C, else straight to B.
+      tgt.route = towardD || lat > 11.9955 ? [[lat, lng], [12.02, 77.0]] : [[lat, lng], C, [12.02, 77.0]];
+      if (!towardD) tgt.route = [[lat, lng], C, [12.02, 77.0]];
+      lastPlan = t; plans++;
+    }
+    t += 5_000;
+  }
+  return { prompts, plans };
+}
+
+test('server re-plans: off to D still asks "Are you okay?" (21 Dec)', () => {
+  const r = serverWalk(true);
+  assert.ok(r.plans >= 2);
+  assert.ok(r.prompts.includes('deviated'));
+});
+
+test('server re-plans: A -> C -> B never asks (21 Dec)', () => {
+  const r = serverWalk(false);
+  assert.deepEqual(r.prompts.filter((p) => p === 'deviated'), []);
 });

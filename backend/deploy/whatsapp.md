@@ -391,3 +391,39 @@ You do not need to do anything now. If you are still worried, try to reach them,
 - Never tells anyone to stop caring: she may have been made to tap "I'm safe".
 - Until Meta approves it, WhatsApp is skipped and logged; the push still goes and the call still succeeds.
 
+
+## 12. Not moving + Location lost (21 Dec 2026, 2 Utility templates)
+
+Sent by `deadline_worker._run_stops` (push + live map banner go anyway; until
+Meta approves these, the WhatsApp send fails and is logged). Same shape as
+`dhara_off_route`: 4 variables, no header, no buttons, ends with fixed text.
+
+**`dhara_not_moving`** · Category **Utility** · English (`en`)
+
+```
+Hi {{1}},
+
+⏸ *{{2}} has not moved for a while*
+
+Their DHARA journey has stayed in one place since *{{3}}*, and they have not answered the app's "Are you okay?" check.
+
+{{4}}
+
+Please call them to check they are okay.
+```
+
+**`dhara_location_lost`** · Category **Utility** · English (`en`)
+
+```
+Hi {{1}},
+
+📍 *We lost {{2}}'s location*
+
+Their phone stopped sending its location at *{{3}}* during a DHARA journey. It may be switched off or out of battery.
+
+{{4}}
+
+Please call them to check they are okay.
+```
+
+Sample values: {{1}} Ravi · {{2}} Asha · {{3}} 5:12 PM · {{4}} Last known area: Hasanparti. Follow it live: https://api.askdhara.in/api/guardian/live/… If you cannot reach them and are worried, call 112.
