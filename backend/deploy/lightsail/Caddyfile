@@ -1,12 +1,30 @@
-# DHARA_DOMAIN (from /opt/dhara/deploy.conf) is ":80" (plain http on the server IP) until the DNS record
-# exists, then the real name, e.g. api.askdhara.in (Caddy fetches HTTPS itself).
 {$DHARA_DOMAIN::80} {
 	encode zstd gzip
 	request_body {
 		max_size 40MB
 	}
 	reverse_proxy backend:8080 {
-		# Ask answers stream word by word: do not buffer them.
 		flush_interval -1
+	}
+}
+
+# 21 Dec 2026: tester checklist. testing.askdhara.in shows the checklist page
+# and passes only the checklist's own calls (/api/testing/...) to the backend;
+# everything else on this address is 404. Change the address with
+# DHARA_TESTING_DOMAIN in /opt/dhara/deploy.conf. The DNS A record for the
+# address must point at this server before Caddy can get its certificate.
+{$DHARA_TESTING_DOMAIN:testing.askdhara.in} {
+	encode zstd gzip
+	request_body {
+		max_size 1MB
+	}
+	@page path / /index.html
+	rewrite @page /api/testing/
+	@checklist path /api/testing /api/testing/*
+	handle @checklist {
+		reverse_proxy backend:8080
+	}
+	handle {
+		respond "Not found" 404
 	}
 }

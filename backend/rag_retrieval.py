@@ -460,6 +460,11 @@ async def retrieve_vector(db, question: str, state_code: Optional[str] = None,
       ok        – hits returned (top raw score ≥ floor)
       abstain   – searched, nothing confident enough
       timeout / error / breaker – fell back (caller keeps today's path)
+
+    21 Dec 2026: meta also carries each step's time, for the QA record and
+    the admin dashboard (numbers only): embed_ms (Google embedding, or the
+    cache), search_ms (Atlas vector search), fetch_ms (loading the chosen
+    sections + the court-rulings check). ms stays the whole RAG time.
     """
     from corpus_db import _shape, _judicial_flag
     t0 = time.monotonic()
@@ -474,6 +479,8 @@ async def retrieve_vector(db, question: str, state_code: Optional[str] = None,
         return [], meta
 
     vec, outcome = await embed_query(question, cfg["timeout_s"])
+    t_embed = time.monotonic()
+    meta["embed_ms"] = int((t_embed - t0) * 1000)
     if vec is None:
         meta["status"] = outcome
         _counters[f"fallback_{outcome}"] = _counters.get(f"fallback_{outcome}", 0) + 1
@@ -486,8 +493,11 @@ async def retrieve_vector(db, question: str, state_code: Optional[str] = None,
     except Exception as exc:  # noqa: BLE001
         logger.warning("[rag] vector search failed: %s", type(exc).__name__)
         _counters["fallback_error"] += 1
-        meta.update(status="error", ms=int((time.monotonic() - t0) * 1000))
+        meta.update(status="error", ms=int((time.monotonic() - t0) * 1000),
+                    search_ms=int((time.monotonic() - t_embed) * 1000))
         return [], meta
+    t_search = time.monotonic()
+    meta["search_ms"] = int((t_search - t_embed) * 1000)
 
     sections = _collapse(chunks)
     meta["top_score"] = round(sections[0]["score"], 4) if sections else None
@@ -512,6 +522,7 @@ async def retrieve_vector(db, question: str, state_code: Optional[str] = None,
         h["vector_score"] = round(s["score"], 4)
         hits.append(h)
     _counters["ok"] += 1
+    meta["fetch_ms"] = int((time.monotonic() - t_search) * 1000)
     meta.update(status="ok", ms=int((time.monotonic() - t0) * 1000),
                 hits=[{"act_id": h["act_id"], "section": h["section_number"], "score": h["vector_score"]}
                       for h in hits])
