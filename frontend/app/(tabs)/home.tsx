@@ -230,7 +230,7 @@ export default function Home() {
     <View style={styles.root}>
       {/* Redesign v3, stage 3: the shared navy header (wordmark + SOS 112),
           fixed above the scroll. Wide web has the desktop frame instead. */}
-      {!isWide && <AppHeader showBack={false} testID="home-header" sosGuideId="home.sos" right={alertsBell(true)} />}
+      {!isWide && <AppHeader showBack={false} testID="home-header" sosGuideId="home.sos" sosCompact right={alertsBell(true)} />}
       <ScrollView ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={{ paddingBottom: 28 + barSpace }} showsVerticalScrollIndicator={false}>
         {/* ── Greeting + voice ─────────────────────────── */}
         <View style={[styles.hero, { paddingHorizontal: size.margin }]}>
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // Touch targets stay 48 tall (hitSlop makes up the visual 36).
   bellBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.paper, borderWidth: 1, borderColor: c.outlineBorder, alignItems: 'center', justifyContent: 'center' },
-  bellBtnNavy: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.28)', marginRight: 10 },
+  bellBtnNavy: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.28)', marginRight: 4 },
   bellBadge: { position: 'absolute', top: -2, right: -2, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: c.error, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   bellBadgeTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 9 },
   greeting: { color: c.ink, fontFamily: theme.fonts.displayBold, fontSize: 25 },
