@@ -1,7 +1,7 @@
 /**
  * Head Out first-open card, "How a safe trip works" (Batch C, owner 20 Dec 2026).
  * Replaces most of the Head Out guide boxes: three short lines, then
- * Start a trip or Try a practice trip. Shown once (guide key headout.card);
+ * Start a trip or Try a practice trip; the X closes it (21 Dec). Shown once (guide key headout.card);
  * Me > Take the app tour > Head Out shows it again. Skip tour turns it off.
  */
 import React, { useEffect, useState } from 'react';
@@ -60,6 +60,17 @@ export function HeadOutIntroCard() {
         <View style={st.card} testID="headout-intro-card" accessibilityViewIsModal>
           <View style={[st.head, rtl && { flexDirection: 'row-reverse' }]}>
             <View style={st.mark}><Text style={st.markText} maxFontSizeMultiplier={1}>D</Text></View>
+            {/* 21 Dec (Callistus): a clear X so she can just close the card. */}
+            <Pressable
+              onPress={() => close(false)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={X.close}
+              testID="headout-intro-close"
+              style={st.closeBtn}
+            >
+              <Ionicons name="close" size={20} color={c.navy} />
+            </Pressable>
           </View>
           <Text style={[st.title, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body} accessibilityRole="header">{X.howTitle}</Text>
           {lines.map((l, i) => (
@@ -91,7 +102,8 @@ const st = StyleSheet.create({
       default: { shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 14 },
     }),
   },
-  head: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  closeBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F1F4F8', alignItems: 'center', justifyContent: 'center', marginRight: -6, marginTop: -6 },
   mark: { width: 20, height: 20, borderRadius: 6, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
   markText: { color: c.gold, fontSize: 11, fontWeight: '900' },
   title: { fontSize: 20, fontWeight: '800', color: c.navy, marginBottom: 14 },

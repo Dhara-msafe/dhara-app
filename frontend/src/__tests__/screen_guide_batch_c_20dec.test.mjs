@@ -41,3 +41,12 @@ test('How DHARA helps keeps its words and flow, with the new look', () => {
   assert.match(h, /isReduceMotionEnabled/);
   assert.match(h, /styles\.hero/);
 });
+
+test('21 Dec: intro card has an X; Skip asks this screen or all tips', () => {
+  assert.match(read('src/women/HeadOutIntroCard.tsx'), /testID="headout-intro-close"/);
+  const g = read('src/guide/ScreenGuide.tsx');
+  assert.match(g, /testID="guide-skip-this"/);
+  assert.match(g, /testID="guide-skip-all"/);
+  assert.match(g, /onSkipThis=\{\(\) => finish\(false\)\}/);
+  assert.match(g, /onSkipAll=\{\(\) => finish\(true\)\}/);
+});
