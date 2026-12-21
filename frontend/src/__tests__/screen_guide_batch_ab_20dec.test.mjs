@@ -16,7 +16,7 @@ test('new guide words exist in English and every non-draft language', () => {
   const langs = ['en', 'hi', 'bn', 'ta', 'te', 'mr', 'gu', 'kn', 'ml', 'pa', 'or', 'as', 'ur', 'sd', 'ne', 'sa', 'kok', 'mai', 'doi'];
   assert.deepEqual(Object.keys(EXTRA).sort(), [...langs].sort());
   const keys = Object.keys(EXTRA.en);
-  assert.equal(keys.length, 62); // 37 Batch A/B + 25 Batch C
+  assert.equal(keys.length, 66); // 37 Batch A/B + 25 Batch C + 4 skip choice
   for (const code of langs) for (const k of keys) assert.ok(EXTRA[code][k]?.trim(), `${code}.${k}`);
   // Kept in English everywhere, like the guide boxes.
   for (const code of langs) assert.match(EXTRA[code].topics, /DHARA/, code);
