@@ -1116,6 +1116,122 @@ async def report_help_requested(token: str, user: dict = Depends(current_user)):
     return {"ok": True}
 
 
+# ── Server re-plans the route (21 Dec 2026, Callistus) ─────────────────────
+# "Until the app is opened it is not getting rerouted": the phone only
+# re-planned at 150 m off the line, once a minute, and only when Android let
+# its background task run. The server already gets every fix (app open or
+# not), so it re-plans here: two good fixes in a row more than
+# SERVER_REROUTE_OFF_M off the saved line -> a fresh Google route from where
+# she is, at most once per SERVER_REROUTE_MIN_GAP_S. The live page redraws
+# on route.computed_at. The phone's own re-plan stays as a backup.
+SERVER_REROUTE_OFF_M = 40.0
+SERVER_REROUTE_MIN_GAP_S = 20
+SERVER_REROUTE_MAX_ACCURACY_M = 35.0
+SERVER_REROUTE_MAX_PER_JOURNEY = 150
+_reroute_tasks: set = set()
+
+
+def _meters_to_route(lat: float, lng: float, points) -> float:
+    """Shortest distance (m) from a point to a [lat, lng] polyline, on a flat
+    local projection (good to well under 1 m at city scale)."""
+    import math
+    k_lat = 111_320.0
+    k_lng = 111_320.0 * math.cos(math.radians(lat))
+    best = float("inf")
+    prev = None
+    for p in points:
+        x, y = (p[1] - lng) * k_lng, (p[0] - lat) * k_lat
+        if prev is None:
+            best = min(best, math.hypot(x, y))
+        else:
+            ax, ay = prev
+            dx, dy = x - ax, y - ay
+            l2 = dx * dx + dy * dy
+            t = 0.0 if l2 == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / l2))
+            best = min(best, math.hypot(ax + t * dx, ay + t * dy))
+        prev = (x, y)
+    return best
+
+
+def _good_fix(loc) -> bool:
+    try:
+        acc = loc.get("accuracy")
+        return acc is not None and float(acc) <= SERVER_REROUTE_MAX_ACCURACY_M
+    except (TypeError, ValueError):
+        return False
+
+
+def _should_server_reroute(rec: dict, new_loc: dict, now: datetime) -> bool:
+    route = rec.get("route") or {}
+    pts = route.get("points") or []
+    if len(pts) < 2:
+        return False
+    if rec.get("destination_lat") is None or rec.get("destination_lng") is None:
+        return False
+    if int(rec.get("server_reroute_count") or 0) >= SERVER_REROUTE_MAX_PER_JOURNEY:
+        return False
+    prev = rec.get("last_location") or {}
+    if not (_good_fix(new_loc) and _good_fix(prev)):
+        return False
+    # Already at the destination: nothing to re-plan.
+    near_m = max(80.0, float(rec.get("radius_meters") or 0))
+    if _meters_to_route(new_loc["lat"], new_loc["lng"],
+                        [[rec["destination_lat"], rec["destination_lng"]]]) <= near_m:
+        return False
+    for t in (route.get("computed_at"), rec.get("server_reroute_at")):
+        if t:
+            try:
+                if (now - datetime.fromisoformat(t)).total_seconds() < SERVER_REROUTE_MIN_GAP_S:
+                    return False
+            except (TypeError, ValueError):
+                pass
+    try:
+        return (_meters_to_route(new_loc["lat"], new_loc["lng"], pts) > SERVER_REROUTE_OFF_M
+                and _meters_to_route(prev["lat"], prev["lng"], pts) > SERVER_REROUTE_OFF_M)
+    except (KeyError, TypeError):
+        return False
+
+
+async def _server_reroute(token: str, lat: float, lng: float, dest_lat: float, dest_lng: float,
+                          now: datetime) -> bool:
+    """Claim the slot atomically (one re-plan at a time), ask Google, save."""
+    cutoff = (now - timedelta(seconds=SERVER_REROUTE_MIN_GAP_S)).isoformat()
+    claim = await db.safety_journeys.update_one(
+        {"token": token, "$or": [{"server_reroute_at": None},
+                                 {"server_reroute_at": {"$exists": False}},
+                                 {"server_reroute_at": {"$lt": cutoff}}]},
+        {"$set": {"server_reroute_at": now.isoformat()}, "$inc": {"server_reroute_count": 1}},
+    )
+    if not getattr(claim, "modified_count", 0):
+        return False
+    from api import geo_router as geo
+    if not geo.FEATURE_GOOGLE_DIRECTIONS_V1 or not geo.GOOGLE_DIRECTIONS_SERVER_KEY:
+        return False
+    try:
+        r = await geo._google_route(lat, lng, dest_lat, dest_lng)
+    except Exception as e:  # a straight "approximate" line would re-plan forever
+        logger.warning("server reroute: google failed for journey (%s)", e)
+        return False
+    pts = r.polyline
+    if len(pts) > ROUTE_MAX_POINTS:
+        step = -(-len(pts) // ROUTE_MAX_POINTS)
+        pts = pts[::step] + ([pts[-1]] if (len(pts) - 1) % step else [])
+    route_doc = {
+        "points":      [[round(p[0], 6), round(p[1], 6)] for p in pts],
+        "distance_m":  r.distance_meters,
+        "duration_s":  r.duration_seconds,
+        "from_lat":    lat,
+        "from_lng":    lng,
+        "computed_at": datetime.now(timezone.utc).isoformat(),
+        "source":      "server",
+    }
+    res = await db.safety_journeys.update_one(
+        {"token": token, "status": {"$ne": "safe"}, "sharing_revoked_at": None},
+        {"$set": {"route": route_doc}},
+    )
+    return bool(getattr(res, "modified_count", 0))
+
+
 @router.patch("/journey/status/{token}/location", status_code=200)
 async def update_location(token: str, body: LocationIn, user: dict = Depends(current_user)):
     """Receive a GPS update from the user's device during an active Head Out session.
@@ -1195,6 +1311,16 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
         {"$set":  {"last_location": location_doc},
          "$push": {"location_log": {"$each": [location_doc], "$slice": -20}}},
     )
+    # 21 Dec 2026: re-plan on the server when she has left the line, without
+    # holding up this upload (the phone may be in a pocket with the app shut).
+    try:
+        if _should_server_reroute(rec, location_doc, now):
+            t = asyncio.create_task(_server_reroute(
+                token, body.lat, body.lng, rec["destination_lat"], rec["destination_lng"], now))
+            _reroute_tasks.add(t)
+            t.add_done_callback(_reroute_tasks.discard)
+    except Exception as e:
+        logger.warning("server reroute check failed: %s", e)
     return {
         "ok": True,
         "updated_at":  location_doc["updated_at"],
