@@ -689,6 +689,130 @@ async def dash_account_action(
     return {"ok": True, "action": body.action, "label": ACTIONS[body.action], "result": result}
 
 
+# ── QA testers (21 Dec 2026) ──────────────────────────────────────────────────
+# Ask's meaning-based law search (RAG) is on for everyone on the AWS server.
+# QA testers are the few accounts whose Ask answers also save a record of how
+# RAG picked the law sections (scores, timing, sections; never the question
+# or answer text: chat_router.py "retrieval_meta"). Callistus adds and removes
+# them here instead of editing RAG_QA_USERS on the server. Works whether or
+# not the testing tools are on: it changes no user data.
+
+class QaTesterIn(BaseModel):
+    q: str
+
+
+async def load_qa_testers() -> int:
+    """Read the qa_testers list into rag_retrieval. Called at startup and
+    after every change. Never raises."""
+    try:
+        import rag_retrieval as rag
+        ids = [d["user_id"] async for d in db.qa_testers.find({}, {"_id": 0, "user_id": 1}) if d.get("user_id")]
+        rag.set_dashboard_qa_users(ids)
+        return len(ids)
+    except Exception as e:  # noqa: BLE001
+        logger.warning("[admin_dash] qa testers load failed: %s", type(e).__name__)
+        return 0
+
+
+def _find_filter(q: str) -> Optional[dict]:
+    q = (q or "").strip()
+    if not q:
+        return None
+    if "@" in q:
+        return {"email": {"$regex": f"^{re.escape(q)}$", "$options": "i"}}
+    if re.fullmatch(r"(?i)DH-?[0-9A-Z]{4}-?[0-9A-Z]{4}", q):
+        raw = re.sub(r"[^0-9A-Z]", "", q.upper())[2:]
+        return {"dhara_id": f"DH-{raw[:4]}-{raw[4:]}"}
+    return {"id": q}
+
+
+@router.get("/admin/dash/qa-testers")
+async def dash_qa_testers(request: Request, x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    import rag_retrieval as rag
+    await load_qa_testers()
+    added = {d["user_id"]: d async for d in db.qa_testers.find({}, {"_id": 0})}
+    env_ids = rag.env_qa_users()
+    all_ids = list(dict.fromkeys(list(added) + sorted(env_ids)))
+    users = {u["id"]: u async for u in db.users.find({"id": {"$in": all_ids}}, _USER_FIELDS)}
+    rows = []
+    for uid in all_ids:
+        u = users.get(uid) or {}
+        rows.append({
+            "id": uid,
+            "dhara_id": u.get("dhara_id") or "",
+            "email": mask_email(u.get("email")),
+            "name": mask_name(u.get("name")),
+            "found": bool(u),
+            "added_at": iso((added.get(uid) or {}).get("added_at")),
+            "source": "dashboard" if uid in added else "server setting",
+        })
+    since = (_now() - timedelta(days=7)).isoformat()
+    recs = []
+    if all_ids:
+        async for m in db.messages.find(
+            {"user_id": {"$in": all_ids}, "retrieval_meta": {"$exists": True}, "created_at": {"$gte": since}},
+            {"_id": 0, "user_id": 1, "created_at": 1, "status": 1, "retrieval_meta": 1},
+        ).sort("created_at", -1).limit(100):
+            rm = m.get("retrieval_meta") or {}
+            recs.append({
+                "ts": m.get("created_at"),
+                "dhara_id": (users.get(m.get("user_id")) or {}).get("dhara_id") or "",
+                "answer_status": m.get("status") or "",
+                "rag_status": rm.get("rag_status") or "",
+                "top_score": rm.get("top_score"),
+                "ms": rm.get("ms"),
+                "sections": [
+                    (f"{x.get('act','')} s.{x.get('section','')}".strip() + (f" ({x.get('source')})" if x.get("source") else ""))
+                    for x in (rm.get("sections_used") or [])
+                ][:6],
+            })
+    st = rag.status()
+    return {
+        "mode": st.get("mode"), "ready": st.get("ready"), "reason": st.get("reason"),
+        "counters": st.get("counters") or {},
+        "testers": rows, "records": recs,
+    }
+
+
+@router.post("/admin/dash/qa-testers")
+async def dash_qa_add(body: QaTesterIn, request: Request, x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    flt = _find_filter(body.q)
+    if not flt:
+        raise HTTPException(400, "Type the person's full email, Dhara ID or account id.")
+    u = await db.users.find_one(flt, {"_id": 0, "id": 1, "is_guest": 1})
+    if not u:
+        raise HTTPException(404, "No account found. Use the full email, the Dhara ID (DH-XXXX-XXXX) or the account id.")
+    if u.get("is_guest"):
+        raise HTTPException(400, "Guest accounts can't be QA testers. Ask them to create an account first.")
+    n = await db.qa_testers.count_documents({})
+    if n >= 50 and not await db.qa_testers.find_one({"user_id": u["id"]}):
+        raise HTTPException(400, "The QA list is full (50 people). Remove someone first.")
+    await db.qa_testers.update_one(
+        {"user_id": u["id"]},
+        {"$setOnInsert": {"user_id": u["id"], "added_at": _now()}},
+        upsert=True,
+    )
+    total = await load_qa_testers()
+    await _audit("qa_tester_add", u["id"], {"qa_testers": total})
+    return {"ok": True, "id": u["id"], "qa_testers": total}
+
+
+@router.delete("/admin/dash/qa-testers/{user_id}")
+async def dash_qa_remove(user_id: str, request: Request, x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    import rag_retrieval as rag
+    r = await db.qa_testers.delete_one({"user_id": user_id})
+    total = await load_qa_testers()
+    if not r.deleted_count:
+        if user_id in rag.env_qa_users():
+            raise HTTPException(400, "This person is listed in the server setting RAG_QA_USERS, so they can only be removed there.")
+        raise HTTPException(404, "Not on the QA list.")
+    await _audit("qa_tester_remove", user_id, {"qa_testers": total})
+    return {"ok": True, "qa_testers": total}
+
+
 @router.post("/admin/dash/guests/delete-all")
 async def dash_delete_guests(body: BulkIn, request: Request, x_admin_key: Optional[str] = Header(None)):
     _require_tools(request, x_admin_key)
