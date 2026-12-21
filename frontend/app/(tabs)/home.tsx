@@ -1,4 +1,3 @@
-import { LightModeButton } from '@/src/ui/LightModeButton';
 import { HomeMicOrb } from '@/src/home/HomeMicOrb';
 import { HeadOutHomeCard } from '@/src/home/HeadOutHomeCard';
 import { dayGreeting } from '@/src/home/headOutHomeState';
@@ -216,11 +215,22 @@ export default function Home() {
     </View>
   ) : null;
 
+  /* Alerts bell (owner, 21 Dec 2026): in the navy header next to SOS, shown
+     only to people who can receive trusted-circle alerts. */
+  const alertsBell = (onNavy: boolean) => !TRUSTED_CIRCLE_RECIPIENT ? null : (
+    <Pressable style={(state) => [styles.bellBtn, onNavy && styles.bellBtnNavy, focusRingStyle(state)]} hitSlop={4} onPress={() => router.push('/alerts' as any)} testID="home-alerts-bell" accessibilityRole="button" accessibilityLabel={alertCount > 0 ? `Alerts, ${alertCount} unread` : 'Alerts'}>
+      <Ionicons name="notifications-outline" size={19} color={onNavy ? '#FFFFFF' : c.navy} />
+      {alertCount > 0 && (
+        <View style={styles.bellBadge}><Text style={styles.bellBadgeTxt}>{alertCount > 9 ? '9+' : alertCount}</Text></View>
+      )}
+    </Pressable>
+  );
+
   return (
     <View style={styles.root}>
       {/* Redesign v3, stage 3: the shared navy header (wordmark + SOS 112),
           fixed above the scroll. Wide web has the desktop frame instead. */}
-      {!isWide && <AppHeader showBack={false} testID="home-header" sosGuideId="home.sos" />}
+      {!isWide && <AppHeader showBack={false} testID="home-header" sosGuideId="home.sos" right={alertsBell(true)} />}
       <ScrollView ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={{ paddingBottom: 28 + barSpace }} showsVerticalScrollIndicator={false}>
         {/* ── Greeting + voice ─────────────────────────── */}
         <View style={[styles.hero, { paddingHorizontal: size.margin }]}>
@@ -239,18 +249,9 @@ export default function Home() {
                   {firstName ? `${tr('home.greeting', lang)}, ${firstName}` : tr('home.greeting', lang)}
                 </Text>
               </View>
-              <View style={styles.headerActions}>
-                {/* Owner, 6 Dec: Light mode for low-memory phones. Icon only in the card. */}
-                <LightModeButton compact />
-                {TRUSTED_CIRCLE_RECIPIENT && (
-                  <Pressable style={(state) => [styles.bellBtn, focusRingStyle(state)]} onPress={() => router.push('/alerts' as any)} testID="home-alerts-bell" accessibilityRole="button" accessibilityLabel={alertCount > 0 ? `Alerts, ${alertCount} unread` : 'Alerts'}>
-                    <Ionicons name="notifications-outline" size={19} color={c.navy} />
-                    {alertCount > 0 && (
-                      <View style={styles.bellBadge}><Text style={styles.bellBadgeTxt}>{alertCount > 9 ? '9+' : alertCount}</Text></View>
-                    )}
-                  </Pressable>
-                )}
-              </View>
+              {/* 21 Dec 2026 (owner): the alerts bell lives in the navy header.
+                  Wide screens have no navy header, so it stays here for them. */}
+              {isWide && alertsBell(false)}
             </View>
             <View style={styles.chipRow}>
               {/* 22 Nov (Vivek): language first. */}
@@ -664,6 +665,7 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // Touch targets stay 48 tall (hitSlop makes up the visual 36).
   bellBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.paper, borderWidth: 1, borderColor: c.outlineBorder, alignItems: 'center', justifyContent: 'center' },
+  bellBtnNavy: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.28)', marginRight: 10 },
   bellBadge: { position: 'absolute', top: -2, right: -2, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: c.error, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   bellBadgeTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 9 },
   greeting: { color: c.ink, fontFamily: theme.fonts.displayBold, fontSize: 25 },
