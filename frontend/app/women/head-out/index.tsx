@@ -25,6 +25,7 @@ import { updateDwell, shouldPromptDwell, acknowledgeDwell, dwellMinutes, type Dw
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { getCircle, type Contact } from '@/src/women/api';
 import { useAuth } from '@/src/auth';
+import type { ServerRoute } from '@/src/women/serverRoute';
 import { useJourneyGPS } from '@/src/hooks/useJourneyGPS';
 import { API_BASE } from '@/src/apiBase';
 import { getLastLocation, clearLocationCache } from '@/src/safety/locationCache';
@@ -1030,6 +1031,28 @@ export default function HeadOut() {
     void reconcileBgTracking(sharingOver ? null : (journeyToken ?? null));
   }, [bgTrackingOffered, journeyToken, sharingOver]);
 
+  // 21 Dec 2026 (Callistus: re-routing quick + precise): the server re-plans
+  // the route from her uploads; the screen takes that route, so her map and
+  // the "Are you okay?" check follow the same line her circle sees. Adopted
+  // routes are not saved back (that would re-stamp it and echo forever).
+  const [serverRouteV, setServerRouteV] = useState<string>('');
+  const adoptedRouteKeyRef = useRef<string | null>(null);
+  const handleServerRoute = useCallback((r: ServerRoute) => {
+    setServerRouteV(r.computedAt);
+    if (!journeyToken || sharingOver) return;
+    const now = Date.now();
+    adoptedRouteKeyRef.current = `${journeyToken}:${now}`;
+    setRouteInfo(prev => ({
+      polyline: r.points,
+      distanceMeters: r.distanceM ?? prev?.distanceMeters ?? 0,
+      durationSeconds: r.durationS ?? prev?.durationSeconds ?? 0,
+      provider: 'google',
+      fetchedAt: now,
+      fromLat: r.fromLat ?? r.points[0][0],
+      fromLng: r.fromLng ?? r.points[0][1],
+    }));
+  }, [journeyToken, sharingOver]);
+
   const realGps = useJourneyGPS(
     journeyToken,
     // A35: once she has tapped "I'm safe", stop reading and sending location,
@@ -1041,6 +1064,8 @@ export default function HeadOut() {
     {
       keepRetryingHeld: GO1B_GPS_ENABLED && !!session && locationConsentGiven && !session.pendingSafe,
       onJourneyClosed: handleJourneyClosedByServer,
+      routeVersion: serverRouteV,
+      onServerRoute: handleServerRoute,
     },
   );
   // Demo simulator: when HEADOUT_DEMO_ENABLED and a demo control button has
@@ -1122,6 +1147,7 @@ export default function HeadOut() {
     if (!routeInfo || !journeyToken || !authToken || routeInfo.polyline.length < 2) return;
     const key = `${journeyToken}:${routeInfo.fetchedAt}`;
     if (routeSavedRef.current === key) return;
+    if (adoptedRouteKeyRef.current === key) return;   // came from the server
     routeSavedRef.current = key;
     fetch(`${API_BASE}/api/journey/status/${journeyToken}/route`, {
       method: 'PATCH',

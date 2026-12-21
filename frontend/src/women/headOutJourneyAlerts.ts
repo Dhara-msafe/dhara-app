@@ -42,6 +42,7 @@ import {
   type AlertState, type AlertTarget, type Fix, type LatLng,
 } from '@/src/women/journeyAlertRules';
 import { haversineMeters } from '@/src/utils/mapValidation';
+import type { ServerRoute } from '@/src/women/serverRoute';
 import { liveNotificationText, nextSpeed, sameText, checkinStageText, deadlineAlertText } from '@/src/women/headOutLiveText';
 
 const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
@@ -121,6 +122,8 @@ interface StoredTarget extends AlertTarget {
   dueAtMs?: number | null;
   /** false = she chose "If I don't respond: do nothing". */
   autoNotify?: boolean;
+  /** 21 Dec 2026: computed_at of the server route held in `route`. */
+  routeV?: string | null;
 }
 
 // ── Target (set by the Head Out screen) ─────────────────────────────────────
@@ -411,6 +414,25 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   }
   // A tap on the notification itself (or the "couldn't reach" note).
   openHeadOut(data.openHelp ? { help: '1' } : {});
+}
+
+// ── The route the server re-planned (21 Dec 2026) ───────────────────────────
+
+/** computed_at of the server route this phone holds for the journey ("" = none). */
+export async function heldRouteVersion(journeyToken: string): Promise<string> {
+  const t = await readJson<StoredTarget>(K_TARGET).catch(() => null);
+  return t && t.journeyToken === journeyToken ? t.routeV ?? '' : '';
+}
+
+/** Take the server's route as the line the lock-screen checks follow, and
+ * count it as a fresh plan so this phone doesn't ask Google again itself. */
+export async function adoptServerRoute(journeyToken: string, r: ServerRoute, nowMs = Date.now()): Promise<void> {
+  try {
+    const cur = await readJson<StoredTarget>(K_TARGET);
+    if (!cur || cur.journeyToken !== journeyToken) return;
+    await AsyncStorage.setItem(K_TARGET, JSON.stringify({ ...cur, route: thinRoute(r.points, 300), routeV: r.computedAt }));
+    await AsyncStorage.setItem(K_REROUTE, JSON.stringify({ journeyToken, at: nowMs }));
+  } catch { /* never break location upload */ }
 }
 
 // ── Off the drawn road: plan a fresh route (18 Dec 2026, Callistus) ────────

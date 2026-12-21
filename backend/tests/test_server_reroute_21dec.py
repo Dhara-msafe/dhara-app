@@ -112,3 +112,23 @@ async def test_someone_else_already_replanning_skips():
     fake_db.safety_journeys.update_one = AsyncMock(return_value=SimpleNamespace(modified_count=0))
     with patch.object(jr, "db", fake_db):
         assert not await jr._server_reroute("tok", 18.004, 79.5006, 18.010, 79.500, NOW)
+
+
+@pytest.mark.asyncio
+async def test_phone_gets_the_saved_route_when_it_holds_another():
+    import api.journey_router as jr
+    rec = _rec(route={"points": ROUTE, "computed_at": "2026-12-21T06:59:00+00:00", "source": "server"},
+               last_location=None)
+    fake_db = MagicMock()
+    fake_db.safety_journeys.find_one = AsyncMock(return_value=rec)
+    fake_db.safety_journeys.update_one = AsyncMock(return_value=SimpleNamespace(modified_count=1))
+    body = jr.LocationIn(lat=18.004, lng=79.5, accuracy=10, area="x", source="gps")
+    user = {"id": "u1"}
+    with patch.object(jr, "db", fake_db):
+        old_apk = await jr.update_location("tok", body, user)
+        assert "route" not in old_apk
+        fake_db.safety_journeys.find_one = AsyncMock(return_value=dict(rec, last_location=None))
+        stale = await jr.update_location("tok", body, user, route_v="")
+        assert stale["route"]["points"] == ROUTE and stale["route"]["source"] == "server"
+        same = await jr.update_location("tok", body, user, route_v="2026-12-21T06:59:00+00:00")
+        assert "route" not in same

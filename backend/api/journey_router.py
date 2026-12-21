@@ -1233,7 +1233,8 @@ async def _server_reroute(token: str, lat: float, lng: float, dest_lat: float, d
 
 
 @router.patch("/journey/status/{token}/location", status_code=200)
-async def update_location(token: str, body: LocationIn, user: dict = Depends(current_user)):
+async def update_location(token: str, body: LocationIn, user: dict = Depends(current_user),
+                          route_v: Optional[str] = None):
     """Receive a GPS update from the user's device during an active Head Out session.
 
     Only lat/lng/accuracy are stored server-side; the human-readable area name
@@ -1321,12 +1322,25 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
             t.add_done_callback(_reroute_tasks.discard)
     except Exception as e:
         logger.warning("server reroute check failed: %s", e)
-    return {
+    out = {
         "ok": True,
         "updated_at":  location_doc["updated_at"],
         "captured_at": location_doc["captured_at"],
         "received_at": location_doc["received_at"],
     }
+    # 21 Dec 2026: one route for everyone. A phone that says which route it
+    # holds (route_v = its computed_at; "" = none) gets the saved one back
+    # when it differs, so her screen and the "Are you okay?" check follow the
+    # route the server re-planned. Phones that don't ask (older APKs) get
+    # nothing extra.
+    if route_v is not None:
+        cur = rec.get("route") or {}
+        if (cur.get("points") and cur.get("computed_at")
+                and cur["computed_at"] != route_v[:64]):
+            out["route"] = {k: cur.get(k) for k in
+                            ("points", "distance_m", "duration_s", "from_lat", "from_lng",
+                             "computed_at", "source")}
+    return out
 
 
 @router.patch("/journey/status/{token}/route", status_code=200)

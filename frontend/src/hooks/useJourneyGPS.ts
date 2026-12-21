@@ -47,6 +47,7 @@ import { haversineMeters } from '@/src/utils/mapValidation';
 import { cacheLocation } from '@/src/safety/locationCache';
 import { buildLocationUploadBody } from '@/src/safety/locationUploadBody';
 import { useLocationUploadQueue } from '@/src/safety/locationUploadQueue';
+import { parseServerRoute, withRouteVersion, type ServerRoute } from '@/src/women/serverRoute';
 import {
   uploadOutcome, journeyIsClosed, newestFor, afterSettled, usableFor, RETRY_INTERVAL_MS,
   type UploadOutcome,
@@ -113,7 +114,13 @@ export function useJourneyGPS(
   journeyToken: string | null,
   enabled: boolean,
   onPermDenied?: () => void,
-  opts?: { keepRetryingHeld?: boolean; onJourneyClosed?: () => void },
+  opts?: {
+    keepRetryingHeld?: boolean; onJourneyClosed?: () => void;
+    /** 21 Dec 2026: computed_at of the route the screen holds ("" = none). */
+    routeVersion?: string | null;
+    /** 21 Dec 2026: the server holds a newer route (it re-planned). */
+    onServerRoute?: (r: ServerRoute) => void;
+  },
 ): GPSState {
   const keepRetryingHeld = opts?.keepRetryingHeld ?? false;
   const { token: authToken, user } = useAuth();
@@ -180,6 +187,10 @@ export function useJourneyGPS(
   const closedToken = useRef<string | null>(null);
   const onJourneyClosedRef = useRef(opts?.onJourneyClosed);
   onJourneyClosedRef.current = opts?.onJourneyClosed;
+  const routeVersionRef = useRef(opts?.routeVersion ?? null);
+  routeVersionRef.current = opts?.routeVersion ?? null;
+  const onServerRouteRef = useRef(opts?.onServerRoute);
+  onServerRouteRef.current = opts?.onServerRoute;
 
   const noteJourneyClosed = useCallback((token: string) => {
     try {
@@ -198,7 +209,8 @@ export function useJourneyGPS(
   ): Promise<UploadOutcome> => {
     if (!authToken || !journeyToken) return 'retry';
     try {
-      const resp = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/location`, {
+      const url = `${API_BASE}/api/journey/status/${journeyToken}/location`;
+      const resp = await fetch(onServerRouteRef.current ? withRouteVersion(url, routeVersionRef.current) : url, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -210,6 +222,8 @@ export function useJourneyGPS(
       });
       let body: unknown = null;
       try { body = await resp.json(); } catch { /* no JSON body */ }
+      const serverRoute = resp.ok ? parseServerRoute(body) : null;
+      if (serverRoute) { try { onServerRouteRef.current?.(serverRoute); } catch { /* screen's problem */ } }
       // A14: the server has closed this journey. Stop uploading to it, let
       // go of anything still held for it, and tell the screen once.
       if (journeyIsClosed(resp.status, body)) {

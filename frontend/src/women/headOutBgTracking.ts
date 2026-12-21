@@ -29,7 +29,8 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { storage } from '@/src/utils/storage';
 import { API_BASE } from '@/src/auth';
-import { onJourneyFix, clearJourneyAlertTarget } from '@/src/women/headOutJourneyAlerts';
+import { onJourneyFix, clearJourneyAlertTarget, heldRouteVersion, adoptServerRoute } from '@/src/women/headOutJourneyAlerts';
+import { parseServerRoute, withRouteVersion } from './serverRoute';
 
 export const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
 
@@ -124,11 +125,18 @@ if (bgSupported()) {
     try { authToken = await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null); } catch { /* stay null */ }
     if (!authToken || !ctx) return;              // signed out mid-journey: upload nothing
     try {
-      await fetch(`${API_BASE}/api/journey/status/${ctx.journeyToken}/location`, {
+      // 21 Dec 2026: say which route this phone holds; the server sends back
+      // the one it re-planned, so the lock-screen checks follow it too.
+      const routeV = await heldRouteVersion(ctx.journeyToken);
+      const resp = await fetch(withRouteVersion(`${API_BASE}/api/journey/status/${ctx.journeyToken}/location`, routeV), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify(buildLocationBody(latest, now)),
       });
+      if (resp.ok) {
+        const sr = parseServerRoute(await resp.json().catch(() => null));
+        if (sr) await adoptServerRoute(ctx.journeyToken, sr, now);
+      }
     } catch { /* offline: the next fix retries; nothing is queued on-device */ }
     // 12 Dec 2026: arrival / different-way prompts on the lock screen. Judged
     // on the phone from the same fix, so it works offline too.
