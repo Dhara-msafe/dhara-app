@@ -538,11 +538,25 @@ async def dash_head_out(request: Request, x_admin_key: Optional[str] = Header(No
     """Trips and alerts. No destinations, no coordinates, no names."""
     _require(request, x_admin_key)
     trips = []
-    async for j in db.safety_journeys.find(
+    # 21 Dec 2026: sort in Python by the real time. Some older/demo records
+    # store created_at as a BSON date and the app stores ISO text; Mongo sorts
+    # dates above all text, so a database sort + limit(100) hid every newer
+    # trip behind old ones. Journeys are kept 30 days (90 with an incident),
+    # so reading them all is small.
+    raw = await db.safety_journeys.find(
         {}, {"_id": 0, "user_id": 1, "started_at": 1, "expected_checkin_at": 1, "status": 1,
-             "safe_at": 1, "incident": 1, "recipient_link_ids": 1, "created_at": 1},
-    ).sort("created_at", -1).limit(100):
+             "safe_at": 1, "incident": 1, "recipient_link_ids": 1, "created_at": 1, "kind": 1},
+    ).to_list(20000)
+    _floor = datetime.min.replace(tzinfo=timezone.utc)
+    raw.sort(key=lambda j: to_dt(j.get("created_at")) or to_dt(j.get("started_at")) or _floor, reverse=True)
+    per_day = Counter()
+    for j in raw:
+        d = to_dt(j.get("created_at")) or to_dt(j.get("started_at"))
+        if d:
+            per_day[d.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d")] += 1
+    for j in raw[:150]:
         trips.append({
+            "kind": "Family" if j.get("kind") == "family" else "Head Out",
             "started_at": iso(j.get("started_at")),
             "due_at": iso(j.get("expected_checkin_at")),
             "status": j.get("status"),
@@ -551,13 +565,17 @@ async def dash_head_out(request: Request, x_admin_key: Optional[str] = Header(No
             "contacts": len(j.get("recipient_link_ids") or []),
             "account_id": j.get("user_id"),
         })
-    by_status = Counter()
-    async for j in db.safety_journeys.find({}, {"status": 1}):
-        by_status[j.get("status") or "unknown"] += 1
+    by_status = Counter(j.get("status") or "unknown" for j in raw)
+    ist = timezone(timedelta(hours=5, minutes=30))
+    today = _now().astimezone(ist).date()
+    trips_14d = [{"day": (today - timedelta(days=i)).isoformat(), "count": per_day.get((today - timedelta(days=i)).isoformat(), 0)}
+                 for i in range(13, -1, -1)]
     alerts = []
-    async for a in db.safety_alerts.find(
+    araw = await db.safety_alerts.find(
         {}, {"_id": 0, "type": 1, "state": 1, "created_at": 1, "read_at": 1, "acknowledged_at": 1},
-    ).sort("created_at", -1).limit(100):
+    ).sort("created_at", -1).limit(3000).to_list(3000)
+    araw.sort(key=lambda a: to_dt(a.get("created_at")) or _floor, reverse=True)
+    for a in araw[:150]:
         alerts.append({
             "ts": iso(a.get("created_at")), "type": a.get("type"), "state": a.get("state"),
             "read": bool(a.get("read_at")), "acknowledged": bool(a.get("acknowledged_at")),
@@ -566,7 +584,114 @@ async def dash_head_out(request: Request, x_admin_key: Optional[str] = Header(No
         "links": await db.trusted_circle_links.count_documents({}),
         "accepted": await db.trusted_circle_links.count_documents({"status": "accepted"}),
     }
-    return {"by_status": dict(by_status), "trips": trips, "alerts": alerts, "circles": circles}
+    return {"by_status": dict(by_status), "trips": trips, "alerts": alerts, "circles": circles,
+            "total_trips": len(raw), "trips_14d": trips_14d}
+
+
+# ── Ask DHARA chats (21 Dec 2026, Callistus: "a tab for Ask DHARA, track every
+# message") ──────────────────────────────────────────────────────────────────
+# Shows each question with DHARA's answer, who asked (Guest / Dhara ID), the
+# language, result and timing. Text is scrubbed (emails and long numbers
+# masked) and cut short. This is the one place the dashboard shows chat text:
+# it must be covered by the privacy policy before real users arrive.
+
+_STATUS_WORDS = {
+    "ok": "Answered", "error": "Error", "refused_no_corpus": "Refused: no law found",
+    "refused_non_indian": "Refused: not Indian law", "refused_not_legal": "Refused: not legal",
+    "personal_law_disambiguation_asked": "Asked which personal law", "blocked_paywall": "Blocked: limit reached",
+}
+
+
+@router.get("/admin/dash/ask")
+async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 200,
+                   x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    days = max(1, min(days, 30))
+    limit = max(1, min(limit, 500))
+    since = (_now() - timedelta(days=days)).isoformat()
+    ist = timezone(timedelta(hours=5, minutes=30))
+
+    uflt: dict = {"role": "user", "created_at": {"$gte": since}}
+    flt = _find_filter(q) if q.strip() else None
+    if flt:
+        u = await db.users.find_one(flt, {"_id": 0, "id": 1})
+        if not u:
+            return {"total": 0, "rows": [], "per_day": [], "tiles": {}, "note": "No account found for that search."}
+        uflt["user_id"] = u["id"]
+
+    # Per-day counts (questions), last 14 days, from the same collection.
+    per_day = Counter()
+    since14 = (_now() - timedelta(days=14)).isoformat()
+    async for m in db.messages.find({"role": "user", "created_at": {"$gte": since14}, **({"user_id": uflt["user_id"]} if "user_id" in uflt else {})},
+                                    {"_id": 0, "created_at": 1}):
+        d = to_dt(m.get("created_at"))
+        if d:
+            per_day[d.astimezone(ist).strftime("%Y-%m-%d")] += 1
+    today = _now().astimezone(ist).date()
+    per_day_list = [{"day": (today - timedelta(days=i)).isoformat(), "count": per_day.get((today - timedelta(days=i)).isoformat(), 0)}
+                    for i in range(13, -1, -1)]
+
+    qs = await db.messages.find(uflt, {"_id": 0, "id": 1, "session_id": 1, "user_id": 1, "content": 1,
+                                       "language": 1, "mode": 1, "status": 1, "created_at": 1}
+                                ).sort("created_at", -1).limit(limit).to_list(limit)
+    total = await db.messages.count_documents(uflt)
+    sessions = list({m.get("session_id") for m in qs if m.get("session_id")})
+    answers: dict[str, list[dict]] = defaultdict(list)
+    if sessions:
+        async for a in db.messages.find(
+            {"role": "assistant", "session_id": {"$in": sessions}, "created_at": {"$gte": since}},
+            {"_id": 0, "session_id": 1, "content": 1, "status": 1, "created_at": 1, "model_name": 1,
+             "citations": 1, "retrieval_meta": 1, "error": 1},
+        ):
+            answers[a["session_id"]].append(a)
+    for lst in answers.values():
+        lst.sort(key=lambda a: a.get("created_at") or "")
+    uids = list({m.get("user_id") for m in qs if m.get("user_id")})
+    users = {u["id"]: u async for u in db.users.find({"id": {"$in": uids}}, _USER_FIELDS)}
+
+    rows = []
+    guests = refused = errors = 0
+    times = []
+    for m in qs:
+        ts = m.get("created_at") or ""
+        ans = next((a for a in answers.get(m.get("session_id"), []) if (a.get("created_at") or "") >= ts), None)
+        u = users.get(m.get("user_id")) or {}
+        is_guest = bool(u.get("is_guest"))
+        guests += is_guest
+        st = (ans or {}).get("status") or m.get("status") or ""
+        if st.startswith("refused") or st == "blocked_paywall":
+            refused += 1
+        if st == "error" or (ans or {}).get("error"):
+            errors += 1
+        secs = None
+        if ans:
+            t0, t1 = to_dt(ts), to_dt(ans.get("created_at"))
+            if t0 and t1:
+                secs = round((t1 - t0).total_seconds(), 1)
+                times.append(secs)
+        rm = (ans or {}).get("retrieval_meta") or {}
+        rows.append({
+            "ts": ts,
+            "who": "Guest" if is_guest else ("Account" if u else "Deleted account"),
+            "dhara_id": u.get("dhara_id") or "",
+            "language": m.get("language") or "",
+            "mode": m.get("mode") or "",
+            "question": scrub_text(m.get("content"), 500),
+            "answer": scrub_text((ans or {}).get("content"), 700) if ans else "",
+            "result": _STATUS_WORDS.get(st, st or "No answer saved"),
+            "result_kind": "ok" if st == "ok" else ("er" if st == "error" or not ans else "w"),
+            "seconds": secs,
+            "sources": len((ans or {}).get("citations") or []),
+            "rag": rm.get("rag_status") or "",
+            "rag_score": rm.get("top_score"),
+        })
+    times.sort()
+    tiles = {
+        "questions": total, "shown": len(rows), "guests": guests, "accounts": len(rows) - guests,
+        "refused": refused, "errors": errors,
+        "median_s": times[len(times) // 2] if times else None,
+    }
+    return {"total": total, "rows": rows, "per_day": per_day_list, "tiles": tiles, "days": days}
 
 
 @router.get("/admin/dash/messages")
