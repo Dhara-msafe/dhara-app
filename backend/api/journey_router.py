@@ -1121,13 +1121,13 @@ async def report_help_requested(token: str, user: dict = Depends(current_user)):
 # re-planned at 150 m off the line, once a minute, and only when Android let
 # its background task run. The server already gets every fix (app open or
 # not), so it re-plans here: two good fixes in a row more than
-# SERVER_REROUTE_OFF_M off the saved line -> a fresh Google route from where
+# SERVER_REROUTE_OFF_M (30 m) off the saved line -> a fresh Google route from where
 # she is, at most once per SERVER_REROUTE_MIN_GAP_S. The live page redraws
 # on route.computed_at. The phone's own re-plan stays as a backup.
-SERVER_REROUTE_OFF_M = 40.0
-SERVER_REROUTE_MIN_GAP_S = 20
-SERVER_REROUTE_MAX_ACCURACY_M = 35.0
-SERVER_REROUTE_MAX_PER_JOURNEY = 150
+SERVER_REROUTE_OFF_M = 30.0
+SERVER_REROUTE_MIN_GAP_S = 10
+SERVER_REROUTE_MAX_ACCURACY_M = 30.0
+SERVER_REROUTE_MAX_PER_JOURNEY = 300
 _reroute_tasks: set = set()
 
 

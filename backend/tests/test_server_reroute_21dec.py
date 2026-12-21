@@ -51,18 +51,18 @@ def test_one_stray_fix_does_not_replan():
 
 def test_small_drift_or_rough_gps_does_not_replan():
     import api.journey_router as jr
-    assert not jr._should_server_reroute(_rec(), _loc(25), NOW)
+    assert not jr._should_server_reroute(_rec(), _loc(20), NOW)
     assert not jr._should_server_reroute(_rec(), _loc(80, acc=60), NOW)
 
 
-def test_not_more_than_every_20_seconds():
+def test_not_more_than_every_10_seconds():
     import api.journey_router as jr
-    fresh = {"points": ROUTE, "computed_at": (NOW - timedelta(seconds=10)).isoformat()}
+    fresh = {"points": ROUTE, "computed_at": (NOW - timedelta(seconds=5)).isoformat()}
     assert not jr._should_server_reroute(_rec(route=fresh), _loc(60), NOW)
     assert not jr._should_server_reroute(
-        _rec(server_reroute_at=(NOW - timedelta(seconds=5)).isoformat()), _loc(60), NOW)
+        _rec(server_reroute_at=(NOW - timedelta(seconds=3)).isoformat()), _loc(60), NOW)
     assert jr._should_server_reroute(
-        _rec(server_reroute_at=(NOW - timedelta(seconds=25)).isoformat()), _loc(60), NOW)
+        _rec(server_reroute_at=(NOW - timedelta(seconds=12)).isoformat()), _loc(60), NOW)
 
 
 def test_no_replan_at_destination_or_without_route():
@@ -70,7 +70,7 @@ def test_no_replan_at_destination_or_without_route():
     assert not jr._should_server_reroute(_rec(), _loc(60, lat=18.0099), NOW)
     assert not jr._should_server_reroute(_rec(route=None), _loc(60), NOW)
     assert not jr._should_server_reroute(_rec(destination_lat=None), _loc(60), NOW)
-    assert not jr._should_server_reroute(_rec(server_reroute_count=150), _loc(60), NOW)
+    assert not jr._should_server_reroute(_rec(server_reroute_count=300), _loc(60), NOW)
 
 
 @pytest.mark.asyncio
