@@ -29,12 +29,28 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { storage } from '@/src/utils/storage';
 import { API_BASE } from '@/src/auth';
-import { onJourneyFix, clearJourneyAlertTarget } from '@/src/women/headOutJourneyAlerts';
+import { onJourneyFix, clearJourneyAlertTarget, heldRouteVersion, adoptServerRoute, askNotMoving } from '@/src/women/headOutJourneyAlerts';
+import { parseServerRoute, withRouteVersion } from './serverRoute';
 
 export const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
 
-export const BG_TASK = 'headout-journey-location';
+// 21 Dec 2026: v2 = new Android channel for the location-service notice at
+// LOW importance (the v1 channel was MIN and Android won't raise a channel's
+// importance once it exists on a phone).
+export const BG_TASK = 'headout-journey-location-v2';
+const OLD_SERVICE_CHANNEL_ID = 'com.msafesolutions.dhara:headout-journey-location';
 const K_CTX = 'headout_bg_tracking_ctx_v1';
+const K_LAST_SENT = 'headout_bg_last_sent_v1';
+import { shouldSendFix, STILL_HEARTBEAT_MS } from './sendRule';
+export { shouldSendFix, STILL_HEARTBEAT_MS };
+/** 21 Dec 2026: no step of the pocket task may wait forever (a hung upload or
+ * notification call in deep sleep would hold up every later fix). */
+const UPLOAD_TIMEOUT_MS = 10_000;
+const STEP_TIMEOUT_MS = 8_000;
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
+}
+
 // Same key auth.tsx uses (secure store) — read-only here, never copied out.
 const AUTH_TOKEN_KEY = 'gk_token';
 
@@ -123,19 +139,47 @@ if (bgSupported()) {
     let authToken: string | null = null;
     try { authToken = await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null); } catch { /* stay null */ }
     if (!authToken || !ctx) return;              // signed out mid-journey: upload nothing
+    const lat = latest.coords?.latitude, lng = latest.coords?.longitude;
+    let lastSent: { lat: number; lng: number; at: number; t?: string } | null = null;
+    try { lastSent = JSON.parse((await AsyncStorage.getItem(K_LAST_SENT)) ?? 'null'); } catch { /* none */ }
+    if (lastSent && lastSent.t !== ctx.journeyToken) lastSent = null;
+    if (typeof lat === 'number' && typeof lng === 'number' && !shouldSendFix(lastSent, lat, lng, now)) return;
     try {
-      await fetch(`${API_BASE}/api/journey/status/${ctx.journeyToken}/location`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
-        body: JSON.stringify(buildLocationBody(latest, now)),
-      });
+      // 21 Dec 2026: say which route this phone holds; the server sends back
+      // the one it re-planned, so the lock-screen checks follow it too.
+      const routeV = (await withTimeout(heldRouteVersion(ctx.journeyToken), STEP_TIMEOUT_MS)) ?? '';
+      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = setTimeout(() => ac?.abort(), UPLOAD_TIMEOUT_MS);
+      let resp: Response;
+      try {
+        resp = await fetch(withRouteVersion(`${API_BASE}/api/journey/status/${ctx.journeyToken}/location`, routeV), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+          body: JSON.stringify({ ...buildLocationBody(latest, now), heartbeat: true }),
+          ...(ac ? { signal: ac.signal } : {}),
+        });
+      } finally { clearTimeout(timer); }
+      if (typeof lat === 'number' && typeof lng === 'number') {
+        AsyncStorage.setItem(K_LAST_SENT, JSON.stringify({ lat, lng, at: now, t: ctx.journeyToken })).catch(() => {});
+      }
+      if (resp.ok) {
+        const answer = await withTimeout(resp.json().catch(() => null), STEP_TIMEOUT_MS);
+        const sr = parseServerRoute(answer);
+        if (sr) await withTimeout(adoptServerRoute(ctx.journeyToken, sr, now), STEP_TIMEOUT_MS);
+        // 21 Dec 2026: the server asks "Are you okay?" (not moving): loud on
+        // the trip card in the pocket, once per question.
+        const chk = (answer as { check?: { kind?: string; asked_at?: string } } | null)?.check;
+        if (chk?.kind === 'not_moving' && typeof chk.asked_at === 'string') {
+          await withTimeout(askNotMoving(ctx.journeyToken, chk.asked_at), STEP_TIMEOUT_MS);
+        }
+      }
     } catch { /* offline: the next fix retries; nothing is queued on-device */ }
     // 12 Dec 2026: arrival / different-way prompts on the lock screen. Judged
     // on the phone from the same fix, so it works offline too.
-    await onJourneyFix(ctx.journeyToken, {
+    await withTimeout(onJourneyFix(ctx.journeyToken, {
       lat: latest.coords?.latitude, lng: latest.coords?.longitude,
       accuracy: latest.coords?.accuracy ?? null,
-    });
+    }), STEP_TIMEOUT_MS);
   });
 }
 
@@ -152,11 +196,18 @@ export async function startJourneyBgTracking(opts: {
   if (!bgSupported()) return 'unsupported';
   if (!opts.disclosureAgreed) return 'no_disclosure';
   try {
-    const fg = await Location.requestForegroundPermissionsAsync();
+    let fg = await Location.getForegroundPermissionsAsync();
+    if (!fg.granted) fg = await Location.requestForegroundPermissionsAsync();
     if (fg.status !== 'granted') return 'fg_denied';
-    // Android 10+: "Allow all the time" is a second, separate ask.
-    const bg = await Location.requestBackgroundPermissionsAsync();
-    if (bg.status !== 'granted') return 'bg_denied';
+    // 21 Dec 2026 (Callistus: "no live location when the app is in the
+    // background"): this used to stop here unless "Allow all the time" was
+    // set, so most phones (which only get "While using the app") never shared
+    // from the pocket. A location foreground service started while DHARA is
+    // on screen keeps getting location with the app closed or the phone
+    // locked under "While using the app" too (expo-location: "a user-initiated
+    // foreground service with notification does NOT require the background
+    // location permission"). "Allow all the time" stays an optional extra,
+    // asked by KeepSharingCard only if this fails.
     const ctx: BgTrackingCtx = {
       journeyToken: opts.journeyToken,
       autoStopAt: computeAutoStopAt(opts.expectedCheckinAt, new Date().toISOString()),
@@ -170,7 +221,9 @@ export async function startJourneyBgTracking(opts: {
       // nothing (3 m rule), which saves battery.
       accuracy: Location.Accuracy.BestForNavigation,
       timeInterval: 2_000,
-      distanceInterval: 3,
+      // 21 Dec 2026: 0 m so a still phone still gets a fix every few seconds;
+      // the task sends one only on 3 m of movement or every 15 s (heartbeat).
+      distanceInterval: 0,
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,
       foregroundService: {
@@ -205,12 +258,30 @@ async function quietLocationServiceNotice(): Promise<void> {
     await N.setNotificationChannelAsync(LOCATION_SERVICE_CHANNEL_ID, {
       name: 'Location service (required by Android)',
       description: "Android shows this while DHARA shares your journey. Your trip card shows the details.",
-      importance: N.AndroidImportance.MIN,
+      // 21 Dec 2026 (Callistus: live location stopped in the pocket after a
+      // while): LOW, not MIN. Still silent and collapsed, but a fully hidden
+      // service notice lets some phones (vivo, OPPO, Xiaomi...) treat the
+      // trip as unimportant and pause its location sooner.
+      importance: N.AndroidImportance.LOW,
       sound: null,
       enableVibrate: false,
       showBadge: false,
     });
+    await N.deleteNotificationChannelAsync(OLD_SERVICE_CHANNEL_ID).catch(() => {});
   } catch { /* the notice still works, just less quiet */ }
+}
+
+/** 21 Dec 2026: Extend time moved the check-in; the running service keeps
+ * sharing until 3 h after the NEW check-in time. Never throws. */
+export async function updateBgTrackingDeadline(journeyToken: string, expectedCheckinAt: string | null): Promise<void> {
+  try {
+    const ctx = await readCtx();
+    if (!ctx || ctx.journeyToken !== journeyToken || !expectedCheckinAt) return;
+    const autoStopAt = computeAutoStopAt(expectedCheckinAt, new Date().toISOString());
+    if (Date.parse(autoStopAt) > Date.parse(ctx.autoStopAt)) {
+      await AsyncStorage.setItem(K_CTX, JSON.stringify({ ...ctx, autoStopAt }));
+    }
+  } catch { /* the service keeps its old stop time */ }
 }
 
 /** Stop tracking (arrival / "I'm safe" / check-in close / stop sharing / journey gone). */

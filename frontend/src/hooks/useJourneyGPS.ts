@@ -47,6 +47,8 @@ import { haversineMeters } from '@/src/utils/mapValidation';
 import { cacheLocation } from '@/src/safety/locationCache';
 import { buildLocationUploadBody } from '@/src/safety/locationUploadBody';
 import { useLocationUploadQueue } from '@/src/safety/locationUploadQueue';
+import { parseServerRoute, withRouteVersion, type ServerRoute } from '@/src/women/serverRoute';
+import { shouldSendFix } from '@/src/women/sendRule';
 import {
   uploadOutcome, journeyIsClosed, newestFor, afterSettled, usableFor, RETRY_INTERVAL_MS,
   type UploadOutcome,
@@ -68,7 +70,10 @@ const WEB_STALE_MS      = 30_000;
 const SEND_MIN_GAP_MS   = 1_500;
 /** A40: how often a real fix is written to the on-phone store. */
 const CACHE_INTERVAL_MS = 20_000;
-const DISTANCE_METERS   = 3;         // only update after >3 m movement (none while standing still)
+// 21 Dec 2026 (Callistus: same pace all the time, also after a missed
+// check-in): fixes every 2 s even standing still; pushUpdate sends one on 3 m
+// of movement or every 15 s (shouldSendFix), like the pocket service.
+const DISTANCE_METERS   = 0;
 const IS_WEB = Platform.OS === 'web';
 
 export type GPSState = {
@@ -113,13 +118,22 @@ export function useJourneyGPS(
   journeyToken: string | null,
   enabled: boolean,
   onPermDenied?: () => void,
-  opts?: { keepRetryingHeld?: boolean; onJourneyClosed?: () => void },
+  opts?: {
+    keepRetryingHeld?: boolean; onJourneyClosed?: () => void;
+    /** 21 Dec 2026: computed_at of the route the screen holds ("" = none). */
+    routeVersion?: string | null;
+    /** 21 Dec 2026: the server holds a newer route (it re-planned). */
+    onServerRoute?: (r: ServerRoute) => void;
+    /** 21 Dec 2026: what the server asks her now (e.g. not moving), or null. */
+    onServerCheck?: (c: { kind: string; asked_at: string; since?: string | null } | null) => void;
+  },
 ): GPSState {
   const keepRetryingHeld = opts?.keepRetryingHeld ?? false;
   const { token: authToken, user } = useAuth();
   const [state, setState]    = useState<GPSState>(INITIAL);
   const subRef  = useRef<{ remove: () => void } | null>(null);
   const lastSent = useRef<number>(0);
+  const lastSentPos = useRef<{ lat: number; lng: number; at: number } | null>(null);
   // A40: the on-phone location store is kept per signed-in user. Read the id
   // through a ref so a changed user object never restarts the GPS watcher.
   const userIdRef = useRef<string>('anon');
@@ -180,6 +194,12 @@ export function useJourneyGPS(
   const closedToken = useRef<string | null>(null);
   const onJourneyClosedRef = useRef(opts?.onJourneyClosed);
   onJourneyClosedRef.current = opts?.onJourneyClosed;
+  const routeVersionRef = useRef(opts?.routeVersion ?? null);
+  routeVersionRef.current = opts?.routeVersion ?? null;
+  const onServerRouteRef = useRef(opts?.onServerRoute);
+  onServerRouteRef.current = opts?.onServerRoute;
+  const onServerCheckRef = useRef(opts?.onServerCheck);
+  onServerCheckRef.current = opts?.onServerCheck;
 
   const noteJourneyClosed = useCallback((token: string) => {
     try {
@@ -198,7 +218,8 @@ export function useJourneyGPS(
   ): Promise<UploadOutcome> => {
     if (!authToken || !journeyToken) return 'retry';
     try {
-      const resp = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/location`, {
+      const url = `${API_BASE}/api/journey/status/${journeyToken}/location`;
+      const resp = await fetch(onServerRouteRef.current ? withRouteVersion(url, routeVersionRef.current) : url, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -206,10 +227,18 @@ export function useJourneyGPS(
         },
         // A06: send how old this fix is and that it is a real device fix, so
         // the server stores the true capture time instead of the arrival time.
-        body: JSON.stringify(buildLocationUploadBody({ lat, lng, accuracy, area, capturedAtMs })),
+        // 21 Dec 2026: heartbeat = this app sends at least every 15 s, so the
+        // server may treat minutes of silence as "phone went quiet".
+        body: JSON.stringify({ ...buildLocationUploadBody({ lat, lng, accuracy, area, capturedAtMs }), heartbeat: true }),
       });
       let body: unknown = null;
       try { body = await resp.json(); } catch { /* no JSON body */ }
+      if (resp.ok && body && typeof body === 'object' && !(body as { skipped?: unknown }).skipped) {
+        const chk = (body as { check?: any }).check;
+        try { onServerCheckRef.current?.(chk && typeof chk.asked_at === 'string' ? chk : null); } catch { /* screen's problem */ }
+      }
+      const serverRoute = resp.ok ? parseServerRoute(body) : null;
+      if (serverRoute) { try { onServerRouteRef.current?.(serverRoute); } catch { /* screen's problem */ } }
       // A14: the server has closed this journey. Stop uploading to it, let
       // go of anything still held for it, and tell the screen once.
       if (journeyIsClosed(resp.status, body)) {
@@ -231,7 +260,9 @@ export function useJourneyGPS(
     if (!authToken || !journeyToken) return;
     const now = Date.now();
     if (now - lastSent.current < SEND_MIN_GAP_MS) return;   // client-side throttle
+    if (!shouldSendFix(lastSentPos.current, lat, lng, now)) return;   // still: heartbeat every 15 s
     lastSent.current = now;
+    lastSentPos.current = { lat, lng, at: now };
     try {
       const outcome = await sendReading(lat, lng, accuracy, area, capturedAtMs);
       const q = useLocationUploadQueue.getState();
