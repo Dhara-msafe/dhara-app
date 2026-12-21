@@ -77,6 +77,7 @@ async def link_pending_invites(db, user_id: str, phone: str, email: str) -> int:
                         "to their Trusted Circle"
                     ),
                     "action_url": f"/invite/{link['id']}",
+                    "inbox": "0",   # listed under Invitations from the link itself
                 },
                 idempotency_key=f"tc_invite_link:{link['id']}",
             )

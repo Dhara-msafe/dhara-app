@@ -339,12 +339,20 @@ function ShakeGuard() {
  * Trusted Circle Recipient flag is off — no behavior change otherwise. */
 function NotificationTapBridge() {
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading, token } = useAuth();
+  // 21 Dec 2026: a tapped push also moves its saved copy (bell > Notifications)
+  // from New to Completed.
+  const tokenRef = useRef<string | null>(null);
+  tokenRef.current = token ?? null;
   useEffect(() => {
     if (!TRUSTED_CIRCLE_RECIPIENT) return;
     let sub: { remove: () => void } | undefined;
     import("@/src/push").then(({ addNotificationTapListener }) => {
-      sub = addNotificationTapListener((actionUrl) => {
+      sub = addNotificationTapListener((actionUrl, inboxKey) => {
+        if (inboxKey && tokenRef.current) {
+          import("@/src/notifications/api").then(({ markOpenedFromPush }) =>
+            markOpenedFromPush(tokenRef.current as string, inboxKey)).catch(() => {});
+        }
         if (actionUrl) router.push(actionUrl as any);
       });
     }).catch(() => {});
@@ -357,8 +365,13 @@ function NotificationTapBridge() {
   useEffect(() => {
     if (!TRUSTED_CIRCLE_RECIPIENT || Platform.OS === 'web' || loading || !user?.id || coldStartHandled.current) return;
     coldStartHandled.current = true;
-    import("@/src/push").then(async ({ takeColdStartActionUrl }) => {
+    import("@/src/push").then(async ({ takeColdStartActionUrl, takeColdStartInboxKey }) => {
       const actionUrl = await takeColdStartActionUrl();
+      const inboxKey = takeColdStartInboxKey();
+      if (inboxKey && tokenRef.current) {
+        import("@/src/notifications/api").then(({ markOpenedFromPush }) =>
+          markOpenedFromPush(tokenRef.current as string, inboxKey)).catch(() => {});
+      }
       if (actionUrl) router.push(actionUrl as any);
     }).catch(() => {});
   }, [loading, user?.id, router]);
