@@ -20,7 +20,7 @@ register('data:text/javascript,' + encodeURIComponent(`
 const STUBS = {
   'react-native': 'export const Platform = { OS: "android" };',
   '@react-native-async-storage/async-storage': 'const m = new Map(); export default { async getItem(k) { return m.has(k) ? m.get(k) : null; }, async setItem(k, v) { m.set(k, String(v)); }, async removeItem(k) { m.delete(k); } };',
-  'expo-location': 'export const Accuracy = { High: 4 }; export async function hasStartedLocationUpdatesAsync() { return false; } export async function stopLocationUpdatesAsync() {} export async function startLocationUpdatesAsync() {} export async function requestForegroundPermissionsAsync() { return { status: "denied" }; } export async function requestBackgroundPermissionsAsync() { return { status: "denied" }; }',
+  'expo-location': 'export const Accuracy = { High: 4 }; export async function hasStartedLocationUpdatesAsync() { return false; } export async function stopLocationUpdatesAsync() {} export async function startLocationUpdatesAsync() {} export async function getForegroundPermissionsAsync() { return { status: "denied", granted: false }; } export async function requestForegroundPermissionsAsync() { return { status: "denied", granted: false }; } export async function requestBackgroundPermissionsAsync() { return { status: "denied" }; }',
   'expo-task-manager': 'export function defineTask(name, fn) { globalThis.__definedTasks = (globalThis.__definedTasks || []).concat(name); }',
 };
 export async function resolve(specifier, context, next) {
@@ -114,4 +114,14 @@ test('flag defaults OFF and the native config is in place for a rebuild', () => 
   const loc = app.expo.plugins.find((x: any) => Array.isArray(x) && x[0] === 'expo-location')[1];
   assert.equal(loc.isAndroidBackgroundLocationEnabled, true);
   assert.equal(loc.isIosBackgroundLocationEnabled, false, 'iOS stays off — separate ticket');
+});
+
+test('21 Dec 2026: "While using the app" is enough to share from the pocket', () => {
+  const src = read('src/women/headOutBgTracking.ts');
+  assert.doesNotMatch(src, /requestBackgroundPermissionsAsync\(\);\s*if \(bg\.status !== 'granted'\) return 'bg_denied'/);
+  assert.match(src, /foregroundService: \{/);
+  const screen = read('app/women/head-out/index.tsx');
+  assert.doesNotMatch(screen, /if \(bgGranted\) \{/);
+  assert.match(screen, /if \(!bgTrackingOffered \|\| !session \|\| sharingOver \|\| session\.pendingSafe\) return;/);
+  assert.match(screen, /updateBgTrackingDeadline\(journeyToken/);
 });

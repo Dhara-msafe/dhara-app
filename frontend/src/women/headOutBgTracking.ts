@@ -160,11 +160,18 @@ export async function startJourneyBgTracking(opts: {
   if (!bgSupported()) return 'unsupported';
   if (!opts.disclosureAgreed) return 'no_disclosure';
   try {
-    const fg = await Location.requestForegroundPermissionsAsync();
+    let fg = await Location.getForegroundPermissionsAsync();
+    if (!fg.granted) fg = await Location.requestForegroundPermissionsAsync();
     if (fg.status !== 'granted') return 'fg_denied';
-    // Android 10+: "Allow all the time" is a second, separate ask.
-    const bg = await Location.requestBackgroundPermissionsAsync();
-    if (bg.status !== 'granted') return 'bg_denied';
+    // 21 Dec 2026 (Callistus: "no live location when the app is in the
+    // background"): this used to stop here unless "Allow all the time" was
+    // set, so most phones (which only get "While using the app") never shared
+    // from the pocket. A location foreground service started while DHARA is
+    // on screen keeps getting location with the app closed or the phone
+    // locked under "While using the app" too (expo-location: "a user-initiated
+    // foreground service with notification does NOT require the background
+    // location permission"). "Allow all the time" stays an optional extra,
+    // asked by KeepSharingCard only if this fails.
     const ctx: BgTrackingCtx = {
       journeyToken: opts.journeyToken,
       autoStopAt: computeAutoStopAt(opts.expectedCheckinAt, new Date().toISOString()),
@@ -219,6 +226,19 @@ async function quietLocationServiceNotice(): Promise<void> {
       showBadge: false,
     });
   } catch { /* the notice still works, just less quiet */ }
+}
+
+/** 21 Dec 2026: Extend time moved the check-in; the running service keeps
+ * sharing until 3 h after the NEW check-in time. Never throws. */
+export async function updateBgTrackingDeadline(journeyToken: string, expectedCheckinAt: string | null): Promise<void> {
+  try {
+    const ctx = await readCtx();
+    if (!ctx || ctx.journeyToken !== journeyToken || !expectedCheckinAt) return;
+    const autoStopAt = computeAutoStopAt(expectedCheckinAt, new Date().toISOString());
+    if (Date.parse(autoStopAt) > Date.parse(ctx.autoStopAt)) {
+      await AsyncStorage.setItem(K_CTX, JSON.stringify({ ...ctx, autoStopAt }));
+    }
+  } catch { /* the service keeps its old stop time */ }
 }
 
 /** Stop tracking (arrival / "I'm safe" / check-in close / stop sharing / journey gone). */

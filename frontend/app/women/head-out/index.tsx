@@ -12,6 +12,8 @@ import {
   startJourneyBgTracking,
   stopJourneyBgTracking,
   reconcileBgTracking,
+  isBgTrackingRunning,
+  updateBgTrackingDeadline,
 } from '@/src/women/headOutBgTracking';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
 import { KeepSharingCard } from '@/src/women/KeepSharingCard';
@@ -1000,23 +1002,50 @@ export default function HeadOut() {
     autoConsentTried.current = true;
     (async () => {
       if (bgTrackingOffered) {
-        let bgGranted = false;
-        try { bgGranted = (await Location.getBackgroundPermissionsAsync()).status === 'granted'; } catch {}
-        if (bgGranted) {
-          const result = await startJourneyBgTracking({
-            journeyToken: journeyToken ?? '',
-            expectedCheckinAt: session?.serverDeadlineAt ?? null,
-            disclosureAgreed: true,
-          });
-          setBgTracking(result === 'started' ? 'on'
-            : result === 'bg_denied' ? 'bg_denied'
-            : result === 'fg_denied' ? 'fg_denied'
-            : result === 'failed' ? 'failed' : 'off');
-        }
+        // 21 Dec 2026: started with "While using the app" too (see
+        // startJourneyBgTracking), so sharing keeps going in the pocket.
+        const result = await startJourneyBgTracking({
+          journeyToken: journeyToken ?? '',
+          expectedCheckinAt: session?.serverDeadlineAt ?? null,
+          disclosureAgreed: true,
+        });
+        setBgTracking(result === 'started' ? 'on'
+          : result === 'bg_denied' ? 'bg_denied'
+          : result === 'fg_denied' ? 'fg_denied'
+          : result === 'failed' ? 'failed' : 'off');
       }
       giveLocationConsent();
     })();
   }, [session, expired, locationConsentGiven, bgTrackingOffered, journeyToken, giveLocationConsent]);
+
+  // 21 Dec 2026 (Callistus: live location must keep updating in the
+  // background, also after a missed check-in): whenever she opens DHARA while
+  // the journey is still being shared (before OR after the check-in time),
+  // make sure the pocket service is running, and start it again if the phone
+  // stopped it. Only from the open screen: Android allows starting it then.
+  useEffect(() => {
+    if (!bgTrackingOffered || !session || sharingOver || session.pendingSafe) return;
+    if (!locationConsentGiven || !journeyToken) return;
+    let busy = false;
+    const ensure = async () => {
+      if (busy || AppState.currentState !== 'active') return;
+      busy = true;
+      try {
+        if (await isBgTrackingRunning()) {
+          // Extend time moved the check-in: keep sharing 3 h past the new one.
+          await updateBgTrackingDeadline(journeyToken, session.serverDeadlineAt ?? null);
+        } else {
+          const result = await startJourneyBgTracking({
+            journeyToken, expectedCheckinAt: session.serverDeadlineAt ?? null, disclosureAgreed: true,
+          });
+          setBgTracking(result === 'started' ? 'on' : result === 'fg_denied' ? 'fg_denied' : result === 'failed' ? 'failed' : 'off');
+        }
+      } finally { busy = false; }
+    };
+    void ensure();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void ensure(); });
+    return () => sub.remove();
+  }, [bgTrackingOffered, session, sharingOver, locationConsentGiven, journeyToken]);
 
   const handleBgDisclosureDecline = useCallback(() => {
     setShowBgDisclosure(false);
@@ -2143,7 +2172,7 @@ export default function HeadOut() {
                       and starts background sharing by itself once allowed. */}
                   {bgTrackingOffered && locationConsentGiven && (
                     <KeepSharingCard
-                      journeyActive={!!session && !expired && !session.pendingSafe && !!journeyToken}
+                      journeyActive={!!session && !sharingOver && !session.pendingSafe && !!journeyToken}
                       journeyToken={journeyToken ?? null}
                       expectedCheckinAt={session?.serverDeadlineAt ?? null}
                     />
