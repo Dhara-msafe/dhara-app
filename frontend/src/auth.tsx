@@ -494,9 +494,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Same neutral wording the original sign-up uses, so the form never
-    // reveals whether an email already has an account.
-    const NEUTRAL = 'Email or password is incorrect. If you already have an account, sign in instead.';
+    // Owner decision, 21 Dec 2026: say plainly that the account exists
+    // (same words as the server's ACCOUNT_EXISTS_MSG in auth_router.py).
+    const NEUTRAL = 'An account with this email already exists. Please sign in instead, or use Forgot password if you do not remember it.';
     const fb = await fbSignUp(email, password);
     if (!fb.ok) {
       if (fb.code === 'EMAIL_EXISTS') throw new Error(NEUTRAL);

@@ -129,13 +129,11 @@ async def register(body: RegisterIn):
     dob = clean_dob(body.dob)
     existing = await db.users.find_one({"email": body.email.lower()})
     if existing:
-        # B-28 — do not reveal, from the sign-up form alone, whether a given
-        # email already has an account (that let anyone probe whether a
-        # specific person uses the app at all). Reuse the SAME neutral
-        # wording /auth/login already shows for "wrong email or password" —
-        # same words, same 400-ish failure shape — so a duplicate-email
-        # sign-up attempt is indistinguishable from a plain input mistake.
-        raise HTTPException(400, INVALID_LOGIN_MSG)
+        # Owner decision, 21 Dec 2026 (Callistus): say it plainly. The earlier
+        # neutral wording (B-28, "Email or password is incorrect") confused
+        # people who had simply forgotten they had an account. Trade-off he
+        # accepted: the sign-up form now confirms that an email is registered.
+        raise HTTPException(400, ACCOUNT_EXISTS_MSG)
     uid = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     doc = {
@@ -163,10 +161,9 @@ async def register(body: RegisterIn):
     try:
         await db.users.insert_one(doc)
     except DuplicateKeyError:
-        # Same B-28 fix — this is the race-condition path (two concurrent
-        # sign-ups for the same email), so it must stay just as neutral as
-        # the upfront check above.
-        raise HTTPException(400, INVALID_LOGIN_MSG)
+        # Race path (two sign-ups for the same email at once): same clear
+        # wording as the upfront check above.
+        raise HTTPException(400, ACCOUNT_EXISTS_MSG)
     # Persist terms acknowledgement in a separate audit collection too
     await db.terms_acknowledgements.insert_one({
         "id": str(uuid.uuid4()),
@@ -182,6 +179,12 @@ async def register(body: RegisterIn):
     # Link any pending Trusted Circle invites whose phone/email match the new account.
     await link_pending_invites(db, uid, body.phone, body.email.lower())
     return {"token": make_token(uid), "user": public_user(doc), "is_new": True}
+
+# Sign-up with an email that already has an account (owner, 21 Dec 2026).
+ACCOUNT_EXISTS_MSG = (
+    "An account with this email already exists. Please sign in instead, "
+    "or use Forgot password if you do not remember it."
+)
 
 INVALID_LOGIN_MSG = (
     "Email or password is incorrect. If you signed up with Google, "
