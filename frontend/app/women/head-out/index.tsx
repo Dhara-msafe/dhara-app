@@ -326,9 +326,12 @@ export default function HeadOut() {
   const [safeConfirmed, setSafeConfirmed] = useState(false);
   // 12 Dec 2026: "I need help" on the lock-screen prompt opens this screen
   // with ?help=1. Nothing is sent until she taps a choice below.
-  const params = useLocalSearchParams<{ help?: string }>();
+  const params = useLocalSearchParams<{ help?: string; safe?: string }>();
   const [helpChoiceOpen, setHelpChoiceOpen] = useState(false);
   useEffect(() => { if (params?.help === '1') setHelpChoiceOpen(true); }, [params?.help]);
+  // 21 Dec 2026 (owner): "I'm safe" on the Home card opens this screen with
+  // ?safe=<tap time>. Each tap is acted on once, by the effect below.
+  const safeFromHomeDone = useRef<string | null>(null);
   const [extendError, setExtendError] = useState<string | null>(null);
   const [showChangeDest, setShowChangeDest] = useState(false);
   const [changeDestLabel, setChangeDestLabel] = useState('');
@@ -610,6 +613,20 @@ export default function HeadOut() {
 
   // A14: a new journey clears the notice from the last one.
   useEffect(() => { if (session) setClosedByServer(false); }, [session]);
+
+  // "I'm safe" tapped on the Home card: close the journey exactly as the
+  // button on this screen does. It waits until the saved journey (and its
+  // server token) has loaded here, so the server is always told; closing
+  // before the token is in place would clear the phone and leave the server
+  // alarm running.
+  useEffect(() => {
+    const tap = typeof params?.safe === 'string' ? params.safe : '';
+    if (!tap || safeFromHomeDone.current === tap) return;
+    if (loading || !session || session.pendingSafe) return;
+    if (session.journeyToken && journeyToken !== session.journeyToken) return;
+    safeFromHomeDone.current = tap;
+    void endSession();
+  }, [params?.safe, loading, session, journeyToken, endSession]);
 
   const pendingSafe = !!session?.pendingSafe;
   useEffect(() => {

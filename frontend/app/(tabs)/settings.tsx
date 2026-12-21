@@ -20,6 +20,7 @@ import { UI_V22_P6 } from '@/src/uiV22Flags';
 import { VOICE_COMPANION_ENABLED, isVoiceReadAloudOn, setVoiceReadAloud } from '@/src/voice/speechGate';
 import { getGuideSpeak, setGuideSpeak } from '@/src/guide/guideRegistry';
 import { guideExtra } from '@/src/guide/guideExtra';
+import { GLASS_LITE, canSwitchGlass, switchGlassLevel } from '@/src/ui/glassGate';
 
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1.
 const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
@@ -392,6 +393,28 @@ export default function Settings() {
             thumbColor={theme.colors.surface}
           />
         </View>
+
+        {/* 21 Dec 2026 (owner): Light mode moved here from Home. The app already
+            picks the look for the phone by itself; this is the manual override. */}
+        {canSwitchGlass && (
+          <View style={styles.row} testID="row-light-mode">
+            <Ionicons name="flash-outline" size={22} color={theme.colors.brand} />
+            <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+              <Text style={styles.rowTitle}>Light mode</Text>
+              <Text style={styles.rowValue}>Simpler look for slower phones. DHARA picks this by itself; change it here if the app feels slow.</Text>
+            </View>
+            <Switch
+              testID="light-mode-switch"
+              accessibilityLabel="Light mode"
+              accessibilityRole="switch"
+              accessibilityState={{ checked: GLASS_LITE }}
+              value={GLASS_LITE}
+              onValueChange={(v) => switchGlassLevel(v ? 'lite' : 'full')}
+              trackColor={{ true: theme.colors.brandSecondary, false: theme.colors.borderStrong }}
+              thumbColor={theme.colors.surface}
+            />
+          </View>
+        )}
 
         {/* Batch B (20 Dec 2026): screen-guide boxes read themselves aloud. */}
         <View style={styles.row} testID="row-guide-speak">
