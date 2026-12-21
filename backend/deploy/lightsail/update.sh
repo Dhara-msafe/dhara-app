@@ -28,8 +28,16 @@ OLD=$(git rev-parse HEAD)
 if [ "$NEW" = "$OLD" ] && [ "${1:-}" != "--force" ]; then exit 0; fi
 
 echo "$(date -Is) updating $OLD -> $NEW ($BRANCH)"
+CADDY_OLD=$(git rev-parse "HEAD:backend/deploy/lightsail/Caddyfile" 2>/dev/null || true)
 git reset --quiet --hard "$NEW"
+CADDY_NEW=$(git rev-parse "HEAD:backend/deploy/lightsail/Caddyfile" 2>/dev/null || true)
 cd "$APP/backend/deploy/lightsail"
 docker compose up -d --build --remove-orphans
+# The Caddyfile is mounted as a single file: after the reset it is a new file,
+# and a running Caddy would keep reading the old one. Recreate Caddy when it changed.
+if [ "$CADDY_OLD" != "$CADDY_NEW" ]; then
+  echo "$(date -Is) Caddyfile changed: recreating Caddy"
+  docker compose up -d --force-recreate --no-deps caddy
+fi
 docker image prune -f >/dev/null
 echo "$(date -Is) now running $NEW"
