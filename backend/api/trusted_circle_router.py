@@ -311,6 +311,7 @@ async def send_family_invite(link: dict, invite_token: str,
                     "title": f"{owner} added you as family 👨‍👩‍👧",
                     "message": f"Tap OK to get {owner}'s trip updates: arrived, missed check-in, help.",
                     "action_url": f"/family-ok/{invite_token}",
+                    "inbox": "0",   # listed under Invitations from the link itself
                 },
                 idempotency_key=f"fam_invite:{link['id']}:{ge.hash_token(invite_token)[:12]}",
             )
@@ -572,6 +573,7 @@ async def invite(body: InviteIn, user: dict = Depends(current_user)):
                     "title": "Trusted Circle invitation",
                     "message": f"{doc['owner_name']} wants to add you to their Trusted Circle",
                     "action_url": f"/invite/{link_id}",
+                    "inbox": "0",   # listed under Invitations from the link itself
                 },
                 idempotency_key=f"tc_invite:{link_id}",
             )

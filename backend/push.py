@@ -238,6 +238,13 @@ async def send_push(recipients: list[str], data: dict, idempotency_key: str | No
         return
     if "title" not in data or "message" not in data:
         raise ValueError("data must include title and message")
+    # 21 Dec 2026: every notification is also saved for the bell on Home
+    # (services/inbox.py), before and whatever happens with FCM.
+    from services import inbox
+    await inbox.record(recipients, data, idempotency_key)
+    if idempotency_key and str(data.get("inbox") or "") != "0":
+        # Lets the app mark the saved copy as opened when this push is tapped.
+        data = {**data, "inbox_key": idempotency_key}
     allowed, blocked = split_recipients(PUSH, recipients)
     if blocked:
         await record_simulated("push", ",".join(blocked), {"data": data, "idempotency_key": idempotency_key})

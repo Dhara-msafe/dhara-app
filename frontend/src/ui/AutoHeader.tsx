@@ -30,6 +30,8 @@ export const AUTO_HEADER_ROUTES: readonly string[] = [
   // title bar. Their title bar turns into a light title row under the shared
   // header (useAutoHeaderShown in ScreenHeader / JourneyHeader).
   '/edit-profile', '/women/trusted-circle', '/alerts', '/family-journey',
+  // 21 Dec 2026: bell on Home -> Notifications (New / Invitations / Completed).
+  '/notifications',
 ];
 
 /** Only for a signed-in person: Language is also the first-launch screen,

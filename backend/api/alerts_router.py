@@ -306,6 +306,19 @@ async def create_alert_and_notify(
                 return existing
         raise
 
+    # 21 Dec 2026: the bell's Notifications list keeps a copy, even when this
+    # person muted push for this circle.
+    try:
+        from services import inbox
+        _t, _m = circle_push_text(type_, owner_name)
+        await inbox.record([link["invitee_user_id"]], {
+            "title": push_title or _t, "message": push_message or _m,
+            "action_url": f"/alerts/{doc['id']}" + ("?live=1" if doc.get("journey_token") else ""),
+            "urgent": "1" if type_ in URGENT_ALERT_TYPES else "0",
+        }, idempotency_key or doc["id"], alert_id=doc["id"], type_=type_)
+    except Exception as e:
+        logger.warning("[alerts] inbox copy failed: %s", type(e).__name__)
+
     if _should_push(type_, link):
         try:
             await send_push(
@@ -321,6 +334,7 @@ async def create_alert_and_notify(
                     # 18 Dec 2026: Help / silent / missed check-in use the loud channel.
                     "urgent": "1" if type_ in URGENT_ALERT_TYPES else "0",
                     "color": _ALERT_COLOURS.get(type_, ""),
+                    "inbox": "0",   # saved above with the alert id
                 },
                 idempotency_key=idempotency_key or doc["id"],
             )
@@ -410,6 +424,8 @@ async def mark_read(alert_id: str, user: dict = Depends(current_user)):
             {"id": alert_id},
             {"$set": {"read_at": now, "state": "OPENED" if a.get("state") == "QUEUED" else a.get("state", "OPENED")}},
         )
+    from services import inbox
+    await inbox.mark_alert_read(alert_id, user["id"])
     return {"ok": True}
 
 

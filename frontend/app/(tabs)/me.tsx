@@ -82,7 +82,7 @@ export default function Me() {
     ...(familyJourneyEnabled
       ? [{ icon: 'navigate-outline' as any, key: 'me.familyJourney', value: undefined, route: '/family-journey?from=me' }]
       : []),
-    { icon: 'notifications-outline', key: 'me.notifications', route: '/alerts?from=me' },
+    { icon: 'notifications-outline', key: 'me.notifications', route: '/notifications?from=me' },
     { icon: 'shield-checkmark-outline', key: 'me.privacy', route: '/settings/data-privacy?from=me' },
     { icon: 'globe-outline', key: 'me.language', value: language.native, route: '/language?from=me' },
     { icon: 'help-buoy-outline', key: 'me.help', route: '/help-support?from=me' },
