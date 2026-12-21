@@ -278,3 +278,17 @@ def test_vector_uses_users_own_words():
     # non-Latin script: use the existing English translation
     assert rag.vector_query_text("\u0c28\u0c3e \u0c2d\u0c30\u0c4d\u0c24", "my husband hits me", True) == "my husband hits me"
     assert rag.vector_query_text("   ", "fallback text", False) == "fallback text"
+
+
+def test_qa_users_from_dashboard_and_env(monkeypatch):
+    """21 Dec 2026: QA testers added on the admin dashboard count as well as
+    RAG_QA_USERS, and the dashboard list can be replaced without a restart."""
+    monkeypatch.setenv("RAG_QA_USERS", "env-1")
+    rag.set_dashboard_qa_users(["dash-1"])
+    try:
+        assert rag.is_qa_user("env-1") and rag.is_qa_user("dash-1")
+        assert not rag.is_qa_user("someone-else")
+        rag.set_dashboard_qa_users([])
+        assert not rag.is_qa_user("dash-1") and rag.is_qa_user("env-1")
+    finally:
+        rag.set_dashboard_qa_users([])
