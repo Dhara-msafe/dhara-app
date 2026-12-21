@@ -47,6 +47,13 @@ const K_LAST_SENT = 'headout_bg_last_sent_v1';
  * that looks dead. Moving: every fix that moved MOVE_SEND_M is sent. */
 export const STILL_HEARTBEAT_MS = 15_000;
 const MOVE_SEND_M = 3;
+/** 21 Dec 2026: no step of the pocket task may wait forever (a hung upload or
+ * notification call in deep sleep would hold up every later fix). */
+const UPLOAD_TIMEOUT_MS = 10_000;
+const STEP_TIMEOUT_MS = 8_000;
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
+}
 
 /** Pure: send this fix? (moved enough, or the heartbeat is due). */
 export function shouldSendFix(last: { lat: number; lng: number; at: number } | null,
@@ -154,26 +161,32 @@ if (bgSupported()) {
     try {
       // 21 Dec 2026: say which route this phone holds; the server sends back
       // the one it re-planned, so the lock-screen checks follow it too.
-      const routeV = await heldRouteVersion(ctx.journeyToken);
-      const resp = await fetch(withRouteVersion(`${API_BASE}/api/journey/status/${ctx.journeyToken}/location`, routeV), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
-        body: JSON.stringify(buildLocationBody(latest, now)),
-      });
+      const routeV = (await withTimeout(heldRouteVersion(ctx.journeyToken), STEP_TIMEOUT_MS)) ?? '';
+      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = setTimeout(() => ac?.abort(), UPLOAD_TIMEOUT_MS);
+      let resp: Response;
+      try {
+        resp = await fetch(withRouteVersion(`${API_BASE}/api/journey/status/${ctx.journeyToken}/location`, routeV), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+          body: JSON.stringify(buildLocationBody(latest, now)),
+          ...(ac ? { signal: ac.signal } : {}),
+        });
+      } finally { clearTimeout(timer); }
       if (typeof lat === 'number' && typeof lng === 'number') {
         AsyncStorage.setItem(K_LAST_SENT, JSON.stringify({ lat, lng, at: now, t: ctx.journeyToken })).catch(() => {});
       }
       if (resp.ok) {
-        const sr = parseServerRoute(await resp.json().catch(() => null));
-        if (sr) await adoptServerRoute(ctx.journeyToken, sr, now);
+        const sr = parseServerRoute(await withTimeout(resp.json().catch(() => null), STEP_TIMEOUT_MS));
+        if (sr) await withTimeout(adoptServerRoute(ctx.journeyToken, sr, now), STEP_TIMEOUT_MS);
       }
     } catch { /* offline: the next fix retries; nothing is queued on-device */ }
     // 12 Dec 2026: arrival / different-way prompts on the lock screen. Judged
     // on the phone from the same fix, so it works offline too.
-    await onJourneyFix(ctx.journeyToken, {
+    await withTimeout(onJourneyFix(ctx.journeyToken, {
       lat: latest.coords?.latitude, lng: latest.coords?.longitude,
       accuracy: latest.coords?.accuracy ?? null,
-    });
+    }), STEP_TIMEOUT_MS);
   });
 }
 
