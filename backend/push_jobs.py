@@ -72,6 +72,7 @@ async def _run_daily_nudge(db) -> None:
                     "title": "Dhara",
                     "message": "You still have free questions today — ask Dhara about any legal issue in your language.",
                     "action_url": "/(tabs)",
+                    "inbox": "0",   # a nudge, not something to keep
                 },
                 idempotency_key=f"daily_nudge:{day}",
             )
