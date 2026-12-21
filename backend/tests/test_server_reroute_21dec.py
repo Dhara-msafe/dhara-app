@@ -132,3 +132,25 @@ async def test_phone_gets_the_saved_route_when_it_holds_another():
         assert stale["route"]["points"] == ROUTE and stale["route"]["source"] == "server"
         same = await jr.update_location("tok", body, user, route_v="2026-12-21T06:59:00+00:00")
         assert "route" not in same
+
+
+@pytest.mark.asyncio
+async def test_missed_checkin_journey_takes_points_like_any_other():
+    """21 Dec 2026 (Callistus): after a missed check-in, live location must keep
+    the same pace. The server takes every point exactly as before the miss."""
+    import api.journey_router as jr
+    from tests.test_live_link_and_missed_sharing_19dec import _rec as missed_rec
+    rec = missed_rec(last_location={"lat": 12.95, "lng": 77.62, "accuracy": 10, "area": "x",
+                                    "updated_at": "2026-01-01T00:00:00+00:00",
+                                    "received_at": "2026-01-01T00:00:00+00:00",
+                                    "captured_at": "2026-01-01T00:00:00+00:00"})
+    rec["user_id"] = "u1"
+    fake_db = MagicMock()
+    fake_db.safety_journeys.find_one = AsyncMock(return_value=rec)
+    fake_db.safety_journeys.update_one = AsyncMock(return_value=SimpleNamespace(modified_count=1))
+    body = jr.LocationIn(lat=12.951, lng=77.621, accuracy=8, area="x", source="gps")
+    with patch.object(jr, "db", fake_db):
+        out = await jr.update_location("T1", body, {"id": "u1"})
+    assert out["ok"] and "skipped" not in out
+    assert jr._live_phase(rec, datetime.now(timezone.utc)) == "missed"
+    assert jr.LIVE_WAIT_STEP_S <= 0.25 and jr.LOCATION_MIN_INTERVAL_S == 1

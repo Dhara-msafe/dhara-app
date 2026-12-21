@@ -1933,7 +1933,7 @@ _LIVE_HEADERS = {
 # instead of waiting for the next 4-second check. Plain HTTP: works through
 # any proxy, no WebSocket needed.
 LIVE_WAIT_S = 20
-LIVE_WAIT_STEP_S = 0.4
+LIVE_WAIT_STEP_S = 0.25   # 21 Dec 2026: quicker (was 0.4)
 _LIVE_SIG_FIELDS = {"_id": 0, "status": 1, "safe_at": 1, "sharing_revoked_at": 1,
                     "expected_checkin_at": 1, "expires_at": 1, "help_alert_at": 1,
                     "deviation_asked_at": 1, "deviation_answered_at": 1,

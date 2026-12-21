@@ -41,12 +41,8 @@ export const BG_TASK = 'headout-journey-location-v2';
 const OLD_SERVICE_CHANNEL_ID = 'com.msafesolutions.dhara:headout-journey-location';
 const K_CTX = 'headout_bg_tracking_ctx_v1';
 const K_LAST_SENT = 'headout_bg_last_sent_v1';
-/** 21 Dec 2026 (Callistus: after a missed check-in the dot froze until the
- * app was opened): even standing still, the pocket service sends a point at
- * least this often, so her circle sees "Updated just now" instead of a dot
- * that looks dead. Moving: every fix that moved MOVE_SEND_M is sent. */
-export const STILL_HEARTBEAT_MS = 15_000;
-const MOVE_SEND_M = 3;
+import { shouldSendFix, STILL_HEARTBEAT_MS } from './sendRule';
+export { shouldSendFix, STILL_HEARTBEAT_MS };
 /** 21 Dec 2026: no step of the pocket task may wait forever (a hung upload or
  * notification call in deep sleep would hold up every later fix). */
 const UPLOAD_TIMEOUT_MS = 10_000;
@@ -55,16 +51,6 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
   return Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
 }
 
-/** Pure: send this fix? (moved enough, or the heartbeat is due). */
-export function shouldSendFix(last: { lat: number; lng: number; at: number } | null,
-  lat: number, lng: number, nowMs: number): boolean {
-  if (!last) return true;
-  if (nowMs - last.at >= STILL_HEARTBEAT_MS) return true;
-  const toRad = Math.PI / 180;
-  const dLat = (lat - last.lat) * toRad, dLng = (lng - last.lng) * toRad;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(last.lat * toRad) * Math.cos(lat * toRad) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6_371_000 * Math.asin(Math.sqrt(a)) >= MOVE_SEND_M;
-}
 // Same key auth.tsx uses (secure store) — read-only here, never copied out.
 const AUTH_TOKEN_KEY = 'gk_token';
 

@@ -48,6 +48,7 @@ import { cacheLocation } from '@/src/safety/locationCache';
 import { buildLocationUploadBody } from '@/src/safety/locationUploadBody';
 import { useLocationUploadQueue } from '@/src/safety/locationUploadQueue';
 import { parseServerRoute, withRouteVersion, type ServerRoute } from '@/src/women/serverRoute';
+import { shouldSendFix } from '@/src/women/sendRule';
 import {
   uploadOutcome, journeyIsClosed, newestFor, afterSettled, usableFor, RETRY_INTERVAL_MS,
   type UploadOutcome,
@@ -69,7 +70,10 @@ const WEB_STALE_MS      = 30_000;
 const SEND_MIN_GAP_MS   = 1_500;
 /** A40: how often a real fix is written to the on-phone store. */
 const CACHE_INTERVAL_MS = 20_000;
-const DISTANCE_METERS   = 3;         // only update after >3 m movement (none while standing still)
+// 21 Dec 2026 (Callistus: same pace all the time, also after a missed
+// check-in): fixes every 2 s even standing still; pushUpdate sends one on 3 m
+// of movement or every 15 s (shouldSendFix), like the pocket service.
+const DISTANCE_METERS   = 0;
 const IS_WEB = Platform.OS === 'web';
 
 export type GPSState = {
@@ -127,6 +131,7 @@ export function useJourneyGPS(
   const [state, setState]    = useState<GPSState>(INITIAL);
   const subRef  = useRef<{ remove: () => void } | null>(null);
   const lastSent = useRef<number>(0);
+  const lastSentPos = useRef<{ lat: number; lng: number; at: number } | null>(null);
   // A40: the on-phone location store is kept per signed-in user. Read the id
   // through a ref so a changed user object never restarts the GPS watcher.
   const userIdRef = useRef<string>('anon');
@@ -245,7 +250,9 @@ export function useJourneyGPS(
     if (!authToken || !journeyToken) return;
     const now = Date.now();
     if (now - lastSent.current < SEND_MIN_GAP_MS) return;   // client-side throttle
+    if (!shouldSendFix(lastSentPos.current, lat, lng, now)) return;   // still: heartbeat every 15 s
     lastSent.current = now;
+    lastSentPos.current = { lat, lng, at: now };
     try {
       const outcome = await sendReading(lat, lng, accuracy, area, capturedAtMs);
       const q = useLocationUploadQueue.getState();
