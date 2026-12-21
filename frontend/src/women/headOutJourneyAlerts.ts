@@ -48,7 +48,7 @@ import { liveNotificationText, nextSpeed, sameText, checkinStageText, deadlineAl
 const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
 // Same names as headOutBgTracking.ts / index.tsx (not imported, to keep this
 // module free of an import cycle with the location task).
-const BG_TASK = 'headout-journey-location';
+const BG_TASK = 'headout-journey-location-v2';   // same as headOutBgTracking.BG_TASK
 const K_BG_CTX = 'headout_bg_tracking_ctx_v1';
 const SESSION_KEY = 'ws_head_out_session';
 const AUTH_TOKEN_KEY = 'gk_token';

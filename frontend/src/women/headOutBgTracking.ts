@@ -34,7 +34,11 @@ import { parseServerRoute, withRouteVersion } from './serverRoute';
 
 export const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
 
-export const BG_TASK = 'headout-journey-location';
+// 21 Dec 2026: v2 = new Android channel for the location-service notice at
+// LOW importance (the v1 channel was MIN and Android won't raise a channel's
+// importance once it exists on a phone).
+export const BG_TASK = 'headout-journey-location-v2';
+const OLD_SERVICE_CHANNEL_ID = 'com.msafesolutions.dhara:headout-journey-location';
 const K_CTX = 'headout_bg_tracking_ctx_v1';
 // Same key auth.tsx uses (secure store) — read-only here, never copied out.
 const AUTH_TOKEN_KEY = 'gk_token';
@@ -220,11 +224,16 @@ async function quietLocationServiceNotice(): Promise<void> {
     await N.setNotificationChannelAsync(LOCATION_SERVICE_CHANNEL_ID, {
       name: 'Location service (required by Android)',
       description: "Android shows this while DHARA shares your journey. Your trip card shows the details.",
-      importance: N.AndroidImportance.MIN,
+      // 21 Dec 2026 (Callistus: live location stopped in the pocket after a
+      // while): LOW, not MIN. Still silent and collapsed, but a fully hidden
+      // service notice lets some phones (vivo, OPPO, Xiaomi...) treat the
+      // trip as unimportant and pause its location sooner.
+      importance: N.AndroidImportance.LOW,
       sound: null,
       enableVibrate: false,
       showBadge: false,
     });
+    await N.deleteNotificationChannelAsync(OLD_SERVICE_CHANNEL_ID).catch(() => {});
   } catch { /* the notice still works, just less quiet */ }
 }
 
