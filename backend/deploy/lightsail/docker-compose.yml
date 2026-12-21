@@ -42,6 +42,11 @@ services:
     # The web address (DHARA_DOMAIN) is read straight from deploy.conf, so every
     # restart keeps HTTPS on, however compose is started (sudo drops shell vars).
     env_file: /opt/dhara/deploy.conf
+    # 21 Dec 2026: CADDY_SITES only names the sites in the Caddyfile. Changing it
+    # makes compose recreate Caddy, so a new Caddyfile is read (update.sh also
+    # recreates Caddy whenever the Caddyfile changes).
+    environment:
+      CADDY_SITES: "api+testing"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
