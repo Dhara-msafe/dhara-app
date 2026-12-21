@@ -124,6 +124,8 @@ export function useJourneyGPS(
     routeVersion?: string | null;
     /** 21 Dec 2026: the server holds a newer route (it re-planned). */
     onServerRoute?: (r: ServerRoute) => void;
+    /** 21 Dec 2026: what the server asks her now (e.g. not moving), or null. */
+    onServerCheck?: (c: { kind: string; asked_at: string; since?: string | null } | null) => void;
   },
 ): GPSState {
   const keepRetryingHeld = opts?.keepRetryingHeld ?? false;
@@ -196,6 +198,8 @@ export function useJourneyGPS(
   routeVersionRef.current = opts?.routeVersion ?? null;
   const onServerRouteRef = useRef(opts?.onServerRoute);
   onServerRouteRef.current = opts?.onServerRoute;
+  const onServerCheckRef = useRef(opts?.onServerCheck);
+  onServerCheckRef.current = opts?.onServerCheck;
 
   const noteJourneyClosed = useCallback((token: string) => {
     try {
@@ -223,10 +227,16 @@ export function useJourneyGPS(
         },
         // A06: send how old this fix is and that it is a real device fix, so
         // the server stores the true capture time instead of the arrival time.
-        body: JSON.stringify(buildLocationUploadBody({ lat, lng, accuracy, area, capturedAtMs })),
+        // 21 Dec 2026: heartbeat = this app sends at least every 15 s, so the
+        // server may treat minutes of silence as "phone went quiet".
+        body: JSON.stringify({ ...buildLocationUploadBody({ lat, lng, accuracy, area, capturedAtMs }), heartbeat: true }),
       });
       let body: unknown = null;
       try { body = await resp.json(); } catch { /* no JSON body */ }
+      if (resp.ok && body && typeof body === 'object' && !(body as { skipped?: unknown }).skipped) {
+        const chk = (body as { check?: any }).check;
+        try { onServerCheckRef.current?.(chk && typeof chk.asked_at === 'string' ? chk : null); } catch { /* screen's problem */ }
+      }
       const serverRoute = resp.ok ? parseServerRoute(body) : null;
       if (serverRoute) { try { onServerRouteRef.current?.(serverRoute); } catch { /* screen's problem */ } }
       // A14: the server has closed this journey. Stop uploading to it, let

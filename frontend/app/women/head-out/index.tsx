@@ -1082,6 +1082,17 @@ export default function HeadOut() {
     }));
   }, [journeyToken, sharingOver]);
 
+  // 21 Dec 2026 (Callistus: tell when she has stopped moving): the server
+  // asks "Are you okay?" after she hasn't moved for a while (it judges it
+  // from her uploads, app open or not). The answer is sent with each upload.
+  const [stopCheck, setStopCheck] = useState<{ askedAt: string; since: string | null } | null>(null);
+  const stopAnsweredRef = useRef<string | null>(null);
+  const handleServerCheck = useCallback((chk: { kind: string; asked_at: string; since?: string | null } | null) => {
+    if (!chk || chk.kind !== 'not_moving') { setStopCheck(null); return; }
+    if (stopAnsweredRef.current === chk.asked_at) return;
+    setStopCheck((prev) => (prev?.askedAt === chk.asked_at ? prev : { askedAt: chk.asked_at, since: chk.since ?? null }));
+  }, []);
+
   const realGps = useJourneyGPS(
     journeyToken,
     // A35: once she has tapped "I'm safe", stop reading and sending location,
@@ -1095,6 +1106,7 @@ export default function HeadOut() {
       onJourneyClosed: handleJourneyClosedByServer,
       routeVersion: serverRouteV,
       onServerRoute: handleServerRoute,
+      onServerCheck: handleServerCheck,
     },
   );
   // Demo simulator: when HEADOUT_DEMO_ENABLED and a demo control button has
@@ -1696,6 +1708,50 @@ export default function HeadOut() {
             </Pressable>
           </View>
         </View>
+      )}
+
+      {stopCheck && !session.pendingSafe && (
+            <View style={[styles.activeCard, styles.deviatedCard]} testID="headout-stopped-card">
+              <Ionicons name="pause-circle-outline" size={28} color="#8A6A1E" />
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.activeTitle}>{"You haven't moved for a while"}</Text>
+              {!!stopCheck.since && (
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note}>
+                  {`In the same place since ${new Date(stopCheck.since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`}
+                </Text>
+              )}
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={[styles.note, styles.areYouOkayTxt]}>Are you okay?</Text>
+              <Pressable
+                testID="headout-stopped-okay"
+                style={(s) => [styles.button, styles.safeButton, focusRingStyle(s)]}
+                onPress={() => {
+                  stopAnsweredRef.current = stopCheck.askedAt;
+                  setStopCheck(null);
+                  if (journeyToken && authToken) void reportDeviation(journeyToken, 'fine', authToken);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="I'm okay"
+              >
+                <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{"I'm okay"}</Text>
+              </Pressable>
+              {TRUSTED_CIRCLE_RECIPIENT && GO1B_GPS_ENABLED && journeyToken && selectedRecipients.length > 0 && (
+                <Pressable
+                  testID="headout-stopped-need-help"
+                  style={(s) => [styles.button, styles.alertButton, focusRingStyle(s)]}
+                  onPress={requestHelp}
+                  accessibilityRole="button"
+                  accessibilityLabel="Request help from your Trusted Circle"
+                >
+                  <Ionicons name="warning-outline" size={18} color="#fff" />
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>Need help</Text>
+                </Pressable>
+              )}
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
+                {session.autoNotifyOnNoResponse === false
+                  ? 'Your Trusted Circle is not told about this automatically. They\'re only notified if you tap "Need help".'
+                  : 'If you don\'t answer in 5 minutes, your Trusted Circle is told you haven\'t moved, with your live location. Moving on or tapping "I\'m okay" stops that.'}
+              </Text>
+            </View>
       )}
 
       {expired ? (

@@ -312,6 +312,28 @@ async function restoreLive(journeyToken: string, note?: string): Promise<void> {
   await postLive(journeyToken, title, body, st?.stage ? CAT_LIVE_CHECKIN : CAT_LIVE).catch(() => {});
 }
 
+/** 21 Dec 2026: the server says she hasn't moved for a while. Puts "Are you
+ * okay?" on the trip card, loud, once per question (I'm safe = reportDeviation
+ * 'fine', which the server also takes as the answer). Skipped with DHARA on
+ * screen: the screen shows its own card. */
+const K_STOP_ASKED = 'headout_stop_asked_v1';
+export async function askNotMoving(journeyToken: string, askedAt: string, nowMs = Date.now()): Promise<void> {
+  if (!journeyAlertsSupported() || AppState.currentState === 'active') return;
+  try {
+    const seen = await readJson<{ journeyToken: string; askedAt: string }>(K_STOP_ASKED);
+    if (seen && seen.journeyToken === journeyToken && seen.askedAt === askedAt) return;
+    await AsyncStorage.setItem(K_STOP_ASKED, JSON.stringify({ journeyToken, askedAt }));
+    const st = await readJson<LiveState>(K_LIVE);
+    if (st && st.journeyToken === journeyToken) {
+      st.holdUntil = nowMs + 5 * 60_000 + 30_000;
+      await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
+    }
+    await postLive(journeyToken, 'Are you okay?',
+      "You haven't moved for a while. Tap I'm safe, or your trusted circle is told in 5 minutes.",
+      CAT_DEVIATED, ALERT_CHANNEL_ID);
+  } catch { /* never break location upload */ }
+}
+
 /** Puts "Are you okay?" on the one trip card, loud, until answered. */
 async function holdDeviation(journeyToken: string, nowMs: number): Promise<void> {
   const st = await readJson<LiveState>(K_LIVE);

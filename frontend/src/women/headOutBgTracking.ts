@@ -29,7 +29,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { storage } from '@/src/utils/storage';
 import { API_BASE } from '@/src/auth';
-import { onJourneyFix, clearJourneyAlertTarget, heldRouteVersion, adoptServerRoute } from '@/src/women/headOutJourneyAlerts';
+import { onJourneyFix, clearJourneyAlertTarget, heldRouteVersion, adoptServerRoute, askNotMoving } from '@/src/women/headOutJourneyAlerts';
 import { parseServerRoute, withRouteVersion } from './serverRoute';
 
 export const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
@@ -155,7 +155,7 @@ if (bgSupported()) {
         resp = await fetch(withRouteVersion(`${API_BASE}/api/journey/status/${ctx.journeyToken}/location`, routeV), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
-          body: JSON.stringify(buildLocationBody(latest, now)),
+          body: JSON.stringify({ ...buildLocationBody(latest, now), heartbeat: true }),
           ...(ac ? { signal: ac.signal } : {}),
         });
       } finally { clearTimeout(timer); }
@@ -163,8 +163,15 @@ if (bgSupported()) {
         AsyncStorage.setItem(K_LAST_SENT, JSON.stringify({ lat, lng, at: now, t: ctx.journeyToken })).catch(() => {});
       }
       if (resp.ok) {
-        const sr = parseServerRoute(await withTimeout(resp.json().catch(() => null), STEP_TIMEOUT_MS));
+        const answer = await withTimeout(resp.json().catch(() => null), STEP_TIMEOUT_MS);
+        const sr = parseServerRoute(answer);
         if (sr) await withTimeout(adoptServerRoute(ctx.journeyToken, sr, now), STEP_TIMEOUT_MS);
+        // 21 Dec 2026: the server asks "Are you okay?" (not moving): loud on
+        // the trip card in the pocket, once per question.
+        const chk = (answer as { check?: { kind?: string; asked_at?: string } } | null)?.check;
+        if (chk?.kind === 'not_moving' && typeof chk.asked_at === 'string') {
+          await withTimeout(askNotMoving(ctx.journeyToken, chk.asked_at), STEP_TIMEOUT_MS);
+        }
       }
     } catch { /* offline: the next fix retries; nothing is queued on-device */ }
     // 12 Dec 2026: arrival / different-way prompts on the lock screen. Judged
