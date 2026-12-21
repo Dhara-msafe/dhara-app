@@ -49,6 +49,8 @@ def _db_with_links(links: list[dict]):
     m = MagicMock()
     m.trusted_circle_links.find = MagicMock(return_value=_AsyncIter(links))
     m.trusted_circle_links.update_one = AsyncMock()
+    # 21 Dec 2026: link_accepted_invites looks the account up; none here.
+    m.users.find_one = AsyncMock(return_value=None)
     return m
 
 
