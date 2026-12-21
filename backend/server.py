@@ -1963,6 +1963,12 @@ async def _startup():
         asyncio.create_task(_rag.startup(corpus_db))
     except Exception as _e:  # noqa: BLE001
         logger.warning("[startup] rag startup skipped: %s", type(_e).__name__)
+    # QA testers added on the admin dashboard (qa_testers collection).
+    try:
+        from api.admin_dashboard_router import load_qa_testers as _load_qa
+        asyncio.create_task(_load_qa())
+    except Exception as _e:  # noqa: BLE001
+        logger.warning("[startup] qa testers load skipped: %s", type(_e).__name__)
     # Google Places (New) pilot — one-line startup confirmation so flipping
     # FEATURE_GOOGLE_PLACES_V1 + GOOGLE_PLACES_SERVER_KEY on redeploy is
     # immediately visible in server logs, with no separate script needed.

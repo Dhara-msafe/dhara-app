@@ -103,8 +103,29 @@ def mode() -> str:
     return m if m in ("off", "qa", "on") else "off"
 
 
-def _qa_users() -> set[str]:
+def env_qa_users() -> set[str]:
+    """QA accounts listed in the server setting RAG_QA_USERS."""
     return {u.strip() for u in _env("RAG_QA_USERS").split(",") if u.strip()}
+
+
+# 21 Dec 2026 (Callistus): QA testers can also be added and removed on the
+# admin dashboard ("QA testers" tab). That list lives in the qa_testers
+# collection and is loaded here at startup and after every change, so no
+# restart is needed. The env list above still counts as well.
+_dashboard_qa: frozenset[str] = frozenset()
+
+
+def set_dashboard_qa_users(ids) -> None:
+    global _dashboard_qa
+    _dashboard_qa = frozenset(str(i) for i in ids if i)
+
+
+def dashboard_qa_users() -> frozenset[str]:
+    return _dashboard_qa
+
+
+def _qa_users() -> set[str]:
+    return env_qa_users() | set(_dashboard_qa)
 
 
 def enabled_for(user_id: Optional[str]) -> bool:

@@ -119,6 +119,7 @@ pre.detail{white-space:pre-wrap;word-break:break-word;font-size:11.5px;backgroun
   <nav class="tabs" id="tabs">
     <button class="tab on" data-tab="overview" type="button">Overview</button>
     <button class="tab" data-tab="accounts" type="button">Accounts</button>
+    <button class="tab" data-tab="qa" type="button">QA testers</button>
     <button class="tab" data-tab="trace" type="button">Activity trace</button>
     <button class="tab" data-tab="api" type="button">API calls</button>
     <button class="tab" data-tab="errors" type="button">Errors</button>
@@ -229,7 +230,11 @@ async function start(){
   document.getElementById("logBanner").classList.toggle("hidden", !!info.api_logging);
   render();
   clearInterval(timer);
-  timer = setInterval(()=>{ if (!document.hidden && !document.querySelector(".sheet-bg")) render(true); }, 30000);
+  timer = setInterval(()=>{
+    // 21 Dec 2026: don't wipe a search box while someone is typing in it.
+    const typing = document.activeElement && document.activeElement.tagName === "INPUT" && document.activeElement.value;
+    if (!document.hidden && !document.querySelector(".sheet-bg") && !typing) render(true);
+  }, 30000);
 }
 
 document.getElementById("tabs").onclick = (e)=>{
@@ -384,6 +389,46 @@ async function deleteGuests(){
   catch(err){ if (String(err.message)!=="401") toast("Failed: "+err.message); }
 }
 
+
+// ── QA testers (21 Dec 2026): Ask's RAG search is on for everyone; these
+// accounts also save a record of how RAG picked the law sections. ──
+VIEWS.qa = async ()=>{
+  const d = await api("qa-testers");
+  const modeTxt = {on:"ON for everyone", qa:"ON only for QA testers", off:"OFF"}[d.mode] || d.mode;
+  const c = d.counters||{};
+  const tiles = el("div",{class:"tiles"},
+    tile("RAG search (Ask)", modeTxt, d.ready?"index checked and ready":("not ready: "+(d.reason||"?")), !d.ready || d.mode==="off"),
+    tile("QA testers", fmtN(d.testers.length), "their answers save a RAG record (no question text)"),
+    tile("RAG searches since restart", fmtN(c.calls||0), `${c.ok||0} found sections · ${c.abstain||0} nothing confident · ${(c.fallback_timeout||0)+(c.fallback_error||0)+(c.fallback_breaker||0)} fell back to old search`));
+  const q = el("input",{type:"search",placeholder:"Add: full email, Dhara ID (DH-XXXX-XXXX) or account id"});
+  const add = async ()=>{
+    const v = q.value.trim(); if (!v) { toast("Type an email, Dhara ID or account id."); return; }
+    try { await api("qa-testers",{method:"POST",body:{q:v}}); toast("Added to QA testers"); render(); }
+    catch(err){ if (String(err.message)!=="401") toast("Not added: "+err.message); }
+  };
+  q.addEventListener("keydown",e=>{ if(e.key==="Enter") add(); });
+  const remove = async (r)=>{
+    if (!confirm("Remove this person from QA testers? Their Ask keeps working as normal.")) return;
+    try { await api("qa-testers/"+encodeURIComponent(r.id),{method:"DELETE"}); toast("Removed"); render(); }
+    catch(err){ if (String(err.message)!=="401") toast("Not removed: "+err.message); }
+  };
+  const list = card(`QA testers (${d.testers.length})`, "changes work straight away · no restart, no new app",
+    el("div",{class:"toolbar"}, q, el("button",{class:"btn primary",type:"button",text:"Add",onclick:add})),
+    table(["Dhara ID","Email","Name","Added","From",""], d.testers.map(r=>el("tr",null,
+      el("td",{class:"mono",text:r.dhara_id||"–"}), el("td",{class:"mono",text:r.found?(r.email||"–"):"account not found"}),
+      el("td",{text:r.name||"–"}), el("td",{text:r.added_at?fmtT(r.added_at,true):"–"}),
+      el("td",null,badge(r.source==="dashboard"?"Dashboard":"Server setting", r.source==="dashboard"?"bl":"gr")),
+      el("td",null, r.source==="dashboard"?el("button",{class:"btn danger",type:"button",text:"Remove",onclick:()=>remove(r)}):el("span",{class:"muted",text:"remove on server"})))),
+      {empty:"No QA testers yet. Add someone above."}));
+  const recs = card("Latest RAG records from QA testers (7 days)", "score = how close the best law section matched (0.80 or more counts) · no question or answer text is kept",
+    table(["When","Dhara ID","RAG result","Best score","Time","Sections used","Answer"], d.records.map(r=>el("tr",null,
+      el("td",{text:fmtT(r.ts,true)}), el("td",{class:"mono",text:r.dhara_id||"–"}),
+      el("td",null,badge(r.rag_status||"?", r.rag_status==="ok"?"ok":r.rag_status==="abstain"?"w":"gr")),
+      el("td",{text:r.top_score!=null?Number(r.top_score).toFixed(3):"–"}), el("td",{text:r.ms!=null?r.ms+" ms":"–"}),
+      el("td",{class:"wrapcell",text:r.sections.join(" · ")||"–"}), el("td",{text:r.answer_status||"–"}))),
+      {empty:"No records yet. They appear after a QA tester asks something in Ask."}));
+  return [tiles, list, recs];
+};
 
 let traceQ = {q:"", failed:false, hours:24};
 VIEWS.trace = async ()=>{
