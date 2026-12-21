@@ -386,7 +386,8 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
         # live: map, route, moving dot, destination, ETA, status. Only for a
         # person she allowed to see her location, only while it is open.
         live_token = None
-        if type_ in ("journey_started", "missed_checkin", "help_requested", "route_deviation"):
+        if type_ in ("journey_started", "missed_checkin", "help_requested", "route_deviation",
+                     "not_moving", "location_unavailable"):
             live_token = await _live_view_token(link, rec)
         view_url = ge.guardian_live_url(live_token) if live_token else None
         last = (rec.get("last_location") or {}) if perms.get("temp_location") else {}
@@ -456,6 +457,13 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
         elif type_ == "route_deviation":
             # 18 Dec 2026: new template, needs Meta approval (whatsapp.md §10).
             since = _local_clock(rec.get("deviation_asked_at"))
+            choices.append((wa.ALERT_TEMPLATES[type_], [hi, owner_name, since, details(True)], None))
+        elif type_ in ("not_moving", "location_unavailable"):
+            # 21 Dec 2026: new templates, need Meta approval (whatsapp.md §12).
+            # Until approved the send fails and is logged; push + live page
+            # still go.
+            since = _local_clock((rec.get("still_anchor") or {}).get("since") if type_ == "not_moving"
+                                 else (rec.get("last_location") or {}).get("received_at"))
             choices.append((wa.ALERT_TEMPLATES[type_], [hi, owner_name, since, details(True)], None))
         elif type_ == "help_requested":
             asked = _local_clock(datetime.now(timezone.utc).isoformat())
@@ -695,6 +703,9 @@ class LocationIn(BaseModel):
     # its own clock. Absent on older app builds (the fix is then treated as
     # taken on arrival, as before). Capped at 24 h, the life of a journey.
     age_seconds: Optional[float] = Field(default=None, ge=0, le=86_400)
+    # 21 Dec 2026: this app sends a point at least every 15 s even standing
+    # still, so a silence of minutes really means the phone went quiet.
+    heartbeat: Optional[bool] = None
     # A07: where the fix came from. Only a real device fix ("gps") may be
     # stored. Absent on older app builds (accepted, recorded as "unknown").
     source: Optional[str] = Field(default=None, max_length=20, pattern=r"^[a-z_]+$")
@@ -1116,8 +1127,160 @@ async def report_help_requested(token: str, user: dict = Depends(current_user)):
     return {"ok": True}
 
 
+# ── Not moving / phone went silent (21 Dec 2026, Callistus) ────────────────
+# "a notification sent when they are off going and giving no movement, and on
+# the live map". The server judges it from the points it already gets, so it
+# works with the app open, closed or in a pocket:
+#  - not moving: within STOP_MOVE_M of one spot for STOP_ASK_MIN minutes, away
+#    from the start and the destination -> she is asked "Are you okay?"; no
+#    answer (moving again, I'm okay, help, ending) in STOP_ANSWER_MIN -> her
+#    circle is told (deadline_worker._run_stops).
+#  - silent: no point for SILENT_ALERT_MIN minutes from a phone that sends a
+#    15 s heartbeat -> her circle is told at once (she can't be asked).
+# Numbers are server settings, so they can be tuned without a new APK.
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.environ.get(name, "") or default))
+    except ValueError:
+        return default
+
+
+STOP_ASK_MIN = _env_int("HEADOUT_STOP_ASK_MIN", 8)
+STOP_ANSWER_MIN = _env_int("HEADOUT_STOP_ANSWER_MIN", 5)
+SILENT_ALERT_MIN = _env_int("HEADOUT_SILENT_ALERT_MIN", 3)
+STOP_MOVE_M = 40.0
+STOP_IGNORE_NEAR_START_M = 200.0
+
+
+def _stop_check_for(rec: dict) -> Optional[dict]:
+    """What the phone should ask her now (sent with each upload answer)."""
+    asked = rec.get("stop_asked_at")
+    if asked and rec.get("stop_alerted_for") != asked:
+        return {"kind": "not_moving", "asked_at": asked,
+                "since": (rec.get("still_anchor") or {}).get("since"),
+                "circle_told_after_s": STOP_ANSWER_MIN * 60}
+    return None
+
+
+# ── Server re-plans the route (21 Dec 2026, Callistus) ─────────────────────
+# "Until the app is opened it is not getting rerouted": the phone only
+# re-planned at 150 m off the line, once a minute, and only when Android let
+# its background task run. The server already gets every fix (app open or
+# not), so it re-plans here: two good fixes in a row more than
+# SERVER_REROUTE_OFF_M (30 m) off the saved line -> a fresh Google route from where
+# she is, at most once per SERVER_REROUTE_MIN_GAP_S. The live page redraws
+# on route.computed_at. The phone's own re-plan stays as a backup.
+SERVER_REROUTE_OFF_M = 30.0
+SERVER_REROUTE_MIN_GAP_S = 10
+SERVER_REROUTE_MAX_ACCURACY_M = 30.0
+SERVER_REROUTE_MAX_PER_JOURNEY = 300
+_reroute_tasks: set = set()
+
+
+def _meters_to_route(lat: float, lng: float, points) -> float:
+    """Shortest distance (m) from a point to a [lat, lng] polyline, on a flat
+    local projection (good to well under 1 m at city scale)."""
+    import math
+    k_lat = 111_320.0
+    k_lng = 111_320.0 * math.cos(math.radians(lat))
+    best = float("inf")
+    prev = None
+    for p in points:
+        x, y = (p[1] - lng) * k_lng, (p[0] - lat) * k_lat
+        if prev is None:
+            best = min(best, math.hypot(x, y))
+        else:
+            ax, ay = prev
+            dx, dy = x - ax, y - ay
+            l2 = dx * dx + dy * dy
+            t = 0.0 if l2 == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / l2))
+            best = min(best, math.hypot(ax + t * dx, ay + t * dy))
+        prev = (x, y)
+    return best
+
+
+def _good_fix(loc) -> bool:
+    try:
+        acc = loc.get("accuracy")
+        return acc is not None and float(acc) <= SERVER_REROUTE_MAX_ACCURACY_M
+    except (TypeError, ValueError):
+        return False
+
+
+def _should_server_reroute(rec: dict, new_loc: dict, now: datetime) -> bool:
+    route = rec.get("route") or {}
+    pts = route.get("points") or []
+    if len(pts) < 2:
+        return False
+    if rec.get("destination_lat") is None or rec.get("destination_lng") is None:
+        return False
+    if int(rec.get("server_reroute_count") or 0) >= SERVER_REROUTE_MAX_PER_JOURNEY:
+        return False
+    prev = rec.get("last_location") or {}
+    if not (_good_fix(new_loc) and _good_fix(prev)):
+        return False
+    # Already at the destination: nothing to re-plan.
+    near_m = max(80.0, float(rec.get("radius_meters") or 0))
+    if _meters_to_route(new_loc["lat"], new_loc["lng"],
+                        [[rec["destination_lat"], rec["destination_lng"]]]) <= near_m:
+        return False
+    for t in (route.get("computed_at"), rec.get("server_reroute_at")):
+        if t:
+            try:
+                if (now - datetime.fromisoformat(t)).total_seconds() < SERVER_REROUTE_MIN_GAP_S:
+                    return False
+            except (TypeError, ValueError):
+                pass
+    try:
+        return (_meters_to_route(new_loc["lat"], new_loc["lng"], pts) > SERVER_REROUTE_OFF_M
+                and _meters_to_route(prev["lat"], prev["lng"], pts) > SERVER_REROUTE_OFF_M)
+    except (KeyError, TypeError):
+        return False
+
+
+async def _server_reroute(token: str, lat: float, lng: float, dest_lat: float, dest_lng: float,
+                          now: datetime) -> bool:
+    """Claim the slot atomically (one re-plan at a time), ask Google, save."""
+    cutoff = (now - timedelta(seconds=SERVER_REROUTE_MIN_GAP_S)).isoformat()
+    claim = await db.safety_journeys.update_one(
+        {"token": token, "$or": [{"server_reroute_at": None},
+                                 {"server_reroute_at": {"$exists": False}},
+                                 {"server_reroute_at": {"$lt": cutoff}}]},
+        {"$set": {"server_reroute_at": now.isoformat()}, "$inc": {"server_reroute_count": 1}},
+    )
+    if not getattr(claim, "modified_count", 0):
+        return False
+    from api import geo_router as geo
+    if not geo.FEATURE_GOOGLE_DIRECTIONS_V1 or not geo.GOOGLE_DIRECTIONS_SERVER_KEY:
+        return False
+    try:
+        r = await geo._google_route(lat, lng, dest_lat, dest_lng)
+    except Exception as e:  # a straight "approximate" line would re-plan forever
+        logger.warning("server reroute: google failed for journey (%s)", e)
+        return False
+    pts = r.polyline
+    if len(pts) > ROUTE_MAX_POINTS:
+        step = -(-len(pts) // ROUTE_MAX_POINTS)
+        pts = pts[::step] + ([pts[-1]] if (len(pts) - 1) % step else [])
+    route_doc = {
+        "points":      [[round(p[0], 6), round(p[1], 6)] for p in pts],
+        "distance_m":  r.distance_meters,
+        "duration_s":  r.duration_seconds,
+        "from_lat":    lat,
+        "from_lng":    lng,
+        "computed_at": datetime.now(timezone.utc).isoformat(),
+        "source":      "server",
+    }
+    res = await db.safety_journeys.update_one(
+        {"token": token, "status": {"$ne": "safe"}, "sharing_revoked_at": None},
+        {"$set": {"route": route_doc}},
+    )
+    return bool(getattr(res, "modified_count", 0))
+
+
 @router.patch("/journey/status/{token}/location", status_code=200)
-async def update_location(token: str, body: LocationIn, user: dict = Depends(current_user)):
+async def update_location(token: str, body: LocationIn, user: dict = Depends(current_user),
+                          route_v: Optional[str] = None):
     """Receive a GPS update from the user's device during an active Head Out session.
 
     Only lat/lng/accuracy are stored server-side; the human-readable area name
@@ -1182,6 +1345,23 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
         "received_at": now.isoformat(),
         "source":      body.source or "unknown",
     }
+    # 21 Dec 2026: where she has been standing, and since when (not moving).
+    extra: dict = {}
+    anchor_pt = rec.get("still_anchor") or {}
+    moved_away = (anchor_pt.get("lat") is None
+                  or _meters_to_route(body.lat, body.lng, [[anchor_pt["lat"], anchor_pt["lng"]]]) > STOP_MOVE_M)
+    if moved_away and (body.accuracy or 0) <= 60:
+        extra["still_anchor"] = {"lat": body.lat, "lng": body.lng, "since": captured.isoformat()}
+        if rec.get("stop_asked_at"):
+            # Moving again is an answer: the question (and the banner) go.
+            extra["stop_asked_at"] = None
+            extra["stop_answered_at"] = now.isoformat()
+    if not rec.get("first_location"):
+        extra["first_location"] = {"lat": body.lat, "lng": body.lng}
+    if body.heartbeat and not rec.get("heartbeat_capable"):
+        extra["heartbeat_capable"] = True
+    if rec.get("silent_alerted_for"):
+        extra["silent_alerted_for"] = None      # points are back
     # PR-2A atomic closure guard: filter conditions mirror _sharing_closed() so
     # that if safe/revoke completes between the read-time check above and this
     # write, the update is a no-op and cannot restore location that was just
@@ -1192,15 +1372,41 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
             "status":             {"$ne": "safe"},  # not already marked safe
             "sharing_revoked_at": None,             # sharing not revoked
         },
-        {"$set":  {"last_location": location_doc},
+        {"$set":  {"last_location": location_doc, **extra},
          "$push": {"location_log": {"$each": [location_doc], "$slice": -20}}},
     )
-    return {
+    # 21 Dec 2026: re-plan on the server when she has left the line, without
+    # holding up this upload (the phone may be in a pocket with the app shut).
+    try:
+        if _should_server_reroute(rec, location_doc, now):
+            t = asyncio.create_task(_server_reroute(
+                token, body.lat, body.lng, rec["destination_lat"], rec["destination_lng"], now))
+            _reroute_tasks.add(t)
+            t.add_done_callback(_reroute_tasks.discard)
+    except Exception as e:
+        logger.warning("server reroute check failed: %s", e)
+    out = {
         "ok": True,
         "updated_at":  location_doc["updated_at"],
         "captured_at": location_doc["captured_at"],
         "received_at": location_doc["received_at"],
     }
+    check = None if "stop_asked_at" in extra else _stop_check_for(rec)
+    if check:
+        out["check"] = check
+    # 21 Dec 2026: one route for everyone. A phone that says which route it
+    # holds (route_v = its computed_at; "" = none) gets the saved one back
+    # when it differs, so her screen and the "Are you okay?" check follow the
+    # route the server re-planned. Phones that don't ask (older APKs) get
+    # nothing extra.
+    if route_v is not None:
+        cur = rec.get("route") or {}
+        if (cur.get("points") and cur.get("computed_at")
+                and cur["computed_at"] != route_v[:64]):
+            out["route"] = {k: cur.get(k) for k in
+                            ("points", "distance_m", "duration_s", "from_lat", "from_lng",
+                             "computed_at", "source")}
+    return out
 
 
 @router.patch("/journey/status/{token}/route", status_code=200)
@@ -1339,7 +1545,11 @@ async def report_deviation(token: str, body: DeviationIn, user: dict = Depends(c
                 "circle_told_after_s": DEVIATION_ANSWER_WINDOW_S}
     await db.safety_journeys.update_one(
         {"token": token},
-        {"$set": {"deviation_asked_at": None, "deviation_answered_at": now}},
+        {"$set": {"deviation_asked_at": None, "deviation_answered_at": now,
+                  # 21 Dec 2026: "I'm okay" also answers "you haven't moved";
+                  # the stop clock starts again from now.
+                  "stop_asked_at": None, "stop_answered_at": now,
+                  "still_anchor.since": now}},
     )
     return {"ok": True}
 
@@ -1793,7 +2003,7 @@ _LIVE_HEADERS = {
 # instead of waiting for the next 4-second check. Plain HTTP: works through
 # any proxy, no WebSocket needed.
 LIVE_WAIT_S = 20
-LIVE_WAIT_STEP_S = 0.4
+LIVE_WAIT_STEP_S = 0.25   # 21 Dec 2026: quicker (was 0.4)
 _LIVE_SIG_FIELDS = {"_id": 0, "status": 1, "safe_at": 1, "sharing_revoked_at": 1,
                     "expected_checkin_at": 1, "expires_at": 1, "help_alert_at": 1,
                     "deviation_asked_at": 1, "deviation_answered_at": 1,
@@ -1807,7 +2017,8 @@ def _live_version(rec: dict) -> str:
     route = rec.get("route") or {}
     parts = [rec.get(k) for k in ("status", "safe_at", "sharing_revoked_at", "expected_checkin_at",
                                   "expires_at", "help_alert_at", "deviation_asked_at",
-                                  "deviation_answered_at", "missed_checkin_notified_at")]
+                                  "deviation_answered_at", "missed_checkin_notified_at",
+                                  "stop_asked_at", "stop_alerted_for", "silent_alerted_for")]
     parts += [(rec.get("last_location") or {}).get("updated_at"),
               route.get("computed_at"),
               len(rec.get("recipient_link_ids") or [])]
@@ -1851,6 +2062,13 @@ async def guardian_live_data(token: str, v: Optional[str] = None, wait: int = 0)
         "help_at": rec.get("help_alert_at"),
         "off_route_since": rec.get("deviation_asked_at") if phase == "off_route" else None,
     })
+    # 21 Dec 2026: not moving / phone went silent (deadline_worker._run_stops).
+    if phase not in ("arrived", "ended"):
+        if rec.get("stop_asked_at"):
+            body["stopped"] = {"since": (rec.get("still_anchor") or {}).get("since") or rec.get("stop_asked_at"),
+                               "told": rec.get("stop_alerted_for") == rec.get("stop_asked_at")}
+        if rec.get("silent_alerted_for"):
+            body["silent"] = {"since": rec.get("silent_alerted_for")}
     if rec.get("destination_lat") is not None and rec.get("destination_lng") is not None:
         body["destination_point"] = {"lat": rec["destination_lat"], "lng": rec["destination_lng"],
                                      "radius_m": rec.get("radius_meters")}
@@ -2027,16 +2245,20 @@ function render(d){last=d;var name=d.name||'Your contact';var off=offRoute(d);
  if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
  $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');$('sub').textContent='Started '+clock(d.started_at)+' · updates by itself';
  $('dest').textContent=d.destination||'the destination';setTxt('exp',clock(d.expected_at));
- var danger=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route'||off);
- var loud=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route');if(loud&&!danger0)beep();danger0=loud;
+ var told=!!(d.silent||(d.stopped&&d.stopped.told));
+ var danger=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route'||off||told||!!d.stopped);
+ var loud=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route'||told);if(loud&&!danger0)beep();danger0=loud;
  if(d.phase==='help')banner('bad','🆘 Asked for help at '+clock(d.help_at)+'. Call '+name+' now; if no answer, call 112.');
+ else if(d.silent)banner('bad','📍 No location from '+name+' since '+clock(d.silent.since)+'. Their phone may be off or taken. This is the last place we know. Call '+name+' now; if no answer, call 112.');
+ else if(d.stopped&&d.stopped.told)banner('bad','⏸ '+name+' has not moved since '+clock(d.stopped.since)+' and has not answered. Call '+name+' now; if no answer, call 112.');
  else if(d.phase==='off_route')banner('bad','↪️ '+name+' may be off route and has not answered since '+clock(d.off_route_since)+'. Call '+name+' now; if no answer, call 112.');
  else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach '+name+'.');
+ else if(d.stopped)banner('warn','⏸ Not moving since '+clock(d.stopped.since)+'. '+name+' has been asked if they are okay.');
  else if(off)banner('warn','↪️ Off the planned route. Maybe a detour; you may want to call '+name+'.');
  else if(d.position&&d.position.age_seconds>=120)banner('warn quiet','No new location for '+Math.round(d.position.age_seconds/60)+' min. Their phone may be offline or out of battery. This is the last place we know.');
  else banner('ok','');
  $('call').classList.toggle('hide',!loud);
- if(d.position){setTxt('age',ago(d.position.age_seconds)+(d.position.age_seconds>=120?' ⚠︎':''));var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
+ if(d.position){setTxt('age',ago(d.position.age_seconds)+(d.position.age_seconds>=60?' ⚠︎':''));var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
   if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
    var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);setTxt('eta',near?'Nearly there':dur(m*1.3/sp));setTxt('etak',near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left')}}
  else{$('age').textContent='Waiting';$('eta').textContent=d.route&&d.route.duration_s?'~'+dur(d.route.duration_s):'–'}

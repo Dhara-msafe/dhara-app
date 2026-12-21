@@ -13,6 +13,11 @@ services:
       # rag_retrieval.py) ON for everyone on this server. To switch it off,
       # change "on" to "off" here (or "qa" + RAG_QA_USERS in /opt/dhara/.env).
       RAG_ENABLED: "on"
+      # 21 Dec 2026 (Callistus): QA mode for the whole app: every Ask chat
+      # (accounts and guests) saves a RAG record (scores, timing, sections;
+      # never question or answer text). The admin dashboard's QA testers tab
+      # can switch it back to testers only; that choice then wins.
+      RAG_QA_ALL: "on"
     restart: unless-stopped
     # Exactly ONE copy: background jobs and upload chunks live inside the process.
     deploy:

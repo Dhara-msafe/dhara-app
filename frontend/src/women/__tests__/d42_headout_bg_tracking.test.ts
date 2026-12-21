@@ -20,7 +20,7 @@ register('data:text/javascript,' + encodeURIComponent(`
 const STUBS = {
   'react-native': 'export const Platform = { OS: "android" };',
   '@react-native-async-storage/async-storage': 'const m = new Map(); export default { async getItem(k) { return m.has(k) ? m.get(k) : null; }, async setItem(k, v) { m.set(k, String(v)); }, async removeItem(k) { m.delete(k); } };',
-  'expo-location': 'export const Accuracy = { High: 4 }; export async function hasStartedLocationUpdatesAsync() { return false; } export async function stopLocationUpdatesAsync() {} export async function startLocationUpdatesAsync() {} export async function requestForegroundPermissionsAsync() { return { status: "denied" }; } export async function requestBackgroundPermissionsAsync() { return { status: "denied" }; }',
+  'expo-location': 'export const Accuracy = { High: 4 }; export async function hasStartedLocationUpdatesAsync() { return false; } export async function stopLocationUpdatesAsync() {} export async function startLocationUpdatesAsync() {} export async function getForegroundPermissionsAsync() { return { status: "denied", granted: false }; } export async function requestForegroundPermissionsAsync() { return { status: "denied", granted: false }; } export async function requestBackgroundPermissionsAsync() { return { status: "denied" }; }',
   'expo-task-manager': 'export function defineTask(name, fn) { globalThis.__definedTasks = (globalThis.__definedTasks || []).concat(name); }',
 };
 export async function resolve(specifier, context, next) {
@@ -33,7 +33,7 @@ export async function resolve(specifier, context, next) {
 export async function load(url, context, next) {
   if (url.startsWith('stub:')) return { format: 'module', source: STUBS[url.slice(5)], shortCircuit: true };
   if (url === 'stub-storage:') return { format: 'module', source: 'export const storage = { async secureGet() { return null; } };', shortCircuit: true };
-  if (url === 'stub-alerts:') return { format: 'module', source: 'export async function onJourneyFix() {} export async function clearJourneyAlertTarget() {}', shortCircuit: true };
+  if (url === 'stub-alerts:') return { format: 'module', source: 'export async function onJourneyFix() {} export async function clearJourneyAlertTarget() {} export async function heldRouteVersion() { return ""; } export async function adoptServerRoute() {} export async function askNotMoving() {}', shortCircuit: true };
   if (url === 'stub-auth:') return { format: 'module', source: 'export const API_BASE = "https://example.test";', shortCircuit: true };
   return next(url, context);
 }`));
@@ -114,4 +114,24 @@ test('flag defaults OFF and the native config is in place for a rebuild', () => 
   const loc = app.expo.plugins.find((x: any) => Array.isArray(x) && x[0] === 'expo-location')[1];
   assert.equal(loc.isAndroidBackgroundLocationEnabled, true);
   assert.equal(loc.isIosBackgroundLocationEnabled, false, 'iOS stays off — separate ticket');
+});
+
+test('21 Dec 2026: "While using the app" is enough to share from the pocket', () => {
+  const src = read('src/women/headOutBgTracking.ts');
+  assert.doesNotMatch(src, /requestBackgroundPermissionsAsync\(\);\s*if \(bg\.status !== 'granted'\) return 'bg_denied'/);
+  assert.match(src, /foregroundService: \{/);
+  const screen = read('app/women/head-out/index.tsx');
+  assert.doesNotMatch(screen, /if \(bgGranted\) \{/);
+  assert.match(screen, /if \(!bgTrackingOffered \|\| !session \|\| sharingOver \|\| session\.pendingSafe\) return;/);
+  assert.match(screen, /updateBgTrackingDeadline\(journeyToken/);
+});
+
+test('21 Dec 2026: a still phone still sends a heartbeat every 15 s; moving sends on 3 m', () => {
+  const last = { lat: 18, lng: 79.5, at: 1_000_000 };
+  assert.equal(mod.shouldSendFix(null, 18, 79.5, 0), true);
+  assert.equal(mod.shouldSendFix(last, 18, 79.5, last.at + 5_000), false, 'still, 5 s: wait');
+  assert.equal(mod.shouldSendFix(last, 18, 79.5, last.at + mod.STILL_HEARTBEAT_MS), true, 'still, 15 s: heartbeat');
+  assert.equal(mod.shouldSendFix(last, 18.00005, 79.5, last.at + 2_000), true, '~5.5 m moved: send');
+  assert.equal(mod.shouldSendFix(last, 18.00001, 79.5, last.at + 2_000), false, '~1 m jitter: wait');
+  assert.match(read('src/women/headOutBgTracking.ts'), /distanceInterval: 0,/);
 });

@@ -12,6 +12,8 @@ import {
   startJourneyBgTracking,
   stopJourneyBgTracking,
   reconcileBgTracking,
+  isBgTrackingRunning,
+  updateBgTrackingDeadline,
 } from '@/src/women/headOutBgTracking';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
 import { KeepSharingCard } from '@/src/women/KeepSharingCard';
@@ -25,6 +27,7 @@ import { updateDwell, shouldPromptDwell, acknowledgeDwell, dwellMinutes, type Dw
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { getCircle, type Contact } from '@/src/women/api';
 import { useAuth } from '@/src/auth';
+import type { ServerRoute } from '@/src/women/serverRoute';
 import { useJourneyGPS } from '@/src/hooks/useJourneyGPS';
 import { API_BASE } from '@/src/apiBase';
 import { getLastLocation, clearLocationCache } from '@/src/safety/locationCache';
@@ -999,23 +1002,50 @@ export default function HeadOut() {
     autoConsentTried.current = true;
     (async () => {
       if (bgTrackingOffered) {
-        let bgGranted = false;
-        try { bgGranted = (await Location.getBackgroundPermissionsAsync()).status === 'granted'; } catch {}
-        if (bgGranted) {
-          const result = await startJourneyBgTracking({
-            journeyToken: journeyToken ?? '',
-            expectedCheckinAt: session?.serverDeadlineAt ?? null,
-            disclosureAgreed: true,
-          });
-          setBgTracking(result === 'started' ? 'on'
-            : result === 'bg_denied' ? 'bg_denied'
-            : result === 'fg_denied' ? 'fg_denied'
-            : result === 'failed' ? 'failed' : 'off');
-        }
+        // 21 Dec 2026: started with "While using the app" too (see
+        // startJourneyBgTracking), so sharing keeps going in the pocket.
+        const result = await startJourneyBgTracking({
+          journeyToken: journeyToken ?? '',
+          expectedCheckinAt: session?.serverDeadlineAt ?? null,
+          disclosureAgreed: true,
+        });
+        setBgTracking(result === 'started' ? 'on'
+          : result === 'bg_denied' ? 'bg_denied'
+          : result === 'fg_denied' ? 'fg_denied'
+          : result === 'failed' ? 'failed' : 'off');
       }
       giveLocationConsent();
     })();
   }, [session, expired, locationConsentGiven, bgTrackingOffered, journeyToken, giveLocationConsent]);
+
+  // 21 Dec 2026 (Callistus: live location must keep updating in the
+  // background, also after a missed check-in): whenever she opens DHARA while
+  // the journey is still being shared (before OR after the check-in time),
+  // make sure the pocket service is running, and start it again if the phone
+  // stopped it. Only from the open screen: Android allows starting it then.
+  useEffect(() => {
+    if (!bgTrackingOffered || !session || sharingOver || session.pendingSafe) return;
+    if (!locationConsentGiven || !journeyToken) return;
+    let busy = false;
+    const ensure = async () => {
+      if (busy || AppState.currentState !== 'active') return;
+      busy = true;
+      try {
+        if (await isBgTrackingRunning()) {
+          // Extend time moved the check-in: keep sharing 3 h past the new one.
+          await updateBgTrackingDeadline(journeyToken, session.serverDeadlineAt ?? null);
+        } else {
+          const result = await startJourneyBgTracking({
+            journeyToken, expectedCheckinAt: session.serverDeadlineAt ?? null, disclosureAgreed: true,
+          });
+          setBgTracking(result === 'started' ? 'on' : result === 'fg_denied' ? 'fg_denied' : result === 'failed' ? 'failed' : 'off');
+        }
+      } finally { busy = false; }
+    };
+    void ensure();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void ensure(); });
+    return () => sub.remove();
+  }, [bgTrackingOffered, session, sharingOver, locationConsentGiven, journeyToken]);
 
   const handleBgDisclosureDecline = useCallback(() => {
     setShowBgDisclosure(false);
@@ -1030,6 +1060,39 @@ export default function HeadOut() {
     void reconcileBgTracking(sharingOver ? null : (journeyToken ?? null));
   }, [bgTrackingOffered, journeyToken, sharingOver]);
 
+  // 21 Dec 2026 (Callistus: re-routing quick + precise): the server re-plans
+  // the route from her uploads; the screen takes that route, so her map and
+  // the "Are you okay?" check follow the same line her circle sees. Adopted
+  // routes are not saved back (that would re-stamp it and echo forever).
+  const [serverRouteV, setServerRouteV] = useState<string>('');
+  const adoptedRouteKeyRef = useRef<string | null>(null);
+  const handleServerRoute = useCallback((r: ServerRoute) => {
+    setServerRouteV(r.computedAt);
+    if (!journeyToken || sharingOver) return;
+    const now = Date.now();
+    adoptedRouteKeyRef.current = `${journeyToken}:${now}`;
+    setRouteInfo(prev => ({
+      polyline: r.points,
+      distanceMeters: r.distanceM ?? prev?.distanceMeters ?? 0,
+      durationSeconds: r.durationS ?? prev?.durationSeconds ?? 0,
+      provider: 'google',
+      fetchedAt: now,
+      fromLat: r.fromLat ?? r.points[0][0],
+      fromLng: r.fromLng ?? r.points[0][1],
+    }));
+  }, [journeyToken, sharingOver]);
+
+  // 21 Dec 2026 (Callistus: tell when she has stopped moving): the server
+  // asks "Are you okay?" after she hasn't moved for a while (it judges it
+  // from her uploads, app open or not). The answer is sent with each upload.
+  const [stopCheck, setStopCheck] = useState<{ askedAt: string; since: string | null } | null>(null);
+  const stopAnsweredRef = useRef<string | null>(null);
+  const handleServerCheck = useCallback((chk: { kind: string; asked_at: string; since?: string | null } | null) => {
+    if (!chk || chk.kind !== 'not_moving') { setStopCheck(null); return; }
+    if (stopAnsweredRef.current === chk.asked_at) return;
+    setStopCheck((prev) => (prev?.askedAt === chk.asked_at ? prev : { askedAt: chk.asked_at, since: chk.since ?? null }));
+  }, []);
+
   const realGps = useJourneyGPS(
     journeyToken,
     // A35: once she has tapped "I'm safe", stop reading and sending location,
@@ -1041,6 +1104,9 @@ export default function HeadOut() {
     {
       keepRetryingHeld: GO1B_GPS_ENABLED && !!session && locationConsentGiven && !session.pendingSafe,
       onJourneyClosed: handleJourneyClosedByServer,
+      routeVersion: serverRouteV,
+      onServerRoute: handleServerRoute,
+      onServerCheck: handleServerCheck,
     },
   );
   // Demo simulator: when HEADOUT_DEMO_ENABLED and a demo control button has
@@ -1122,6 +1188,7 @@ export default function HeadOut() {
     if (!routeInfo || !journeyToken || !authToken || routeInfo.polyline.length < 2) return;
     const key = `${journeyToken}:${routeInfo.fetchedAt}`;
     if (routeSavedRef.current === key) return;
+    if (adoptedRouteKeyRef.current === key) return;   // came from the server
     routeSavedRef.current = key;
     fetch(`${API_BASE}/api/journey/status/${journeyToken}/route`, {
       method: 'PATCH',
@@ -1251,7 +1318,14 @@ export default function HeadOut() {
     if (route && isValidCoord(gps.latitude, gps.longitude)
         && gps.accuracy != null && gps.accuracy <= MAX_ACCURACY_FOR_DEVIATION_M) {
       const key = `${journeyToken ?? ''}:${routeKey(route)}`;
-      if (f.key !== key) { f.key = key; f.bestAlongM = null; }
+      if (f.key !== key) {
+        // 21 Dec 2026: the server now re-plans within seconds of her leaving
+        // the line, so she is rarely 150 m off any one route. A re-plan
+        // itself counts as "left the route": going to D keeps causing them,
+        // A -> C -> B causes one and then she follows it.
+        if (f.key.startsWith(`${journeyToken ?? ''}:`) && f.key !== '') f.lastOffAtMs = t;
+        f.key = key; f.bestAlongM = null;
+      }
       const p = progressAlongRoute(gps.latitude!, gps.longitude!, route);
       f.bestAlongM = f.bestAlongM == null ? p.alongM : Math.max(f.bestAlongM, p.alongM);
       if (p.offM > REROUTE_OFF_M || p.alongM < f.bestAlongM - AWAY_MARGIN_M) f.lastOffAtMs = t;
@@ -1634,6 +1708,50 @@ export default function HeadOut() {
             </Pressable>
           </View>
         </View>
+      )}
+
+      {stopCheck && !session.pendingSafe && (
+            <View style={[styles.activeCard, styles.deviatedCard]} testID="headout-stopped-card">
+              <Ionicons name="pause-circle-outline" size={28} color="#8A6A1E" />
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.activeTitle}>{"You haven't moved for a while"}</Text>
+              {!!stopCheck.since && (
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note}>
+                  {`In the same place since ${new Date(stopCheck.since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`}
+                </Text>
+              )}
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={[styles.note, styles.areYouOkayTxt]}>Are you okay?</Text>
+              <Pressable
+                testID="headout-stopped-okay"
+                style={(s) => [styles.button, styles.safeButton, focusRingStyle(s)]}
+                onPress={() => {
+                  stopAnsweredRef.current = stopCheck.askedAt;
+                  setStopCheck(null);
+                  if (journeyToken && authToken) void reportDeviation(journeyToken, 'fine', authToken);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="I'm okay"
+              >
+                <Ionicons name="checkmark-circle-outline" size={18} color="#fff" />
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{"I'm okay"}</Text>
+              </Pressable>
+              {TRUSTED_CIRCLE_RECIPIENT && GO1B_GPS_ENABLED && journeyToken && selectedRecipients.length > 0 && (
+                <Pressable
+                  testID="headout-stopped-need-help"
+                  style={(s) => [styles.button, styles.alertButton, focusRingStyle(s)]}
+                  onPress={requestHelp}
+                  accessibilityRole="button"
+                  accessibilityLabel="Request help from your Trusted Circle"
+                >
+                  <Ionicons name="warning-outline" size={18} color="#fff" />
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>Need help</Text>
+                </Pressable>
+              )}
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
+                {session.autoNotifyOnNoResponse === false
+                  ? 'Your Trusted Circle is not told about this automatically. They\'re only notified if you tap "Need help".'
+                  : 'If you don\'t answer in 5 minutes, your Trusted Circle is told you haven\'t moved, with your live location. Moving on or tapping "I\'m okay" stops that.'}
+              </Text>
+            </View>
       )}
 
       {expired ? (
@@ -2117,7 +2235,7 @@ export default function HeadOut() {
                       and starts background sharing by itself once allowed. */}
                   {bgTrackingOffered && locationConsentGiven && (
                     <KeepSharingCard
-                      journeyActive={!!session && !expired && !session.pendingSafe && !!journeyToken}
+                      journeyActive={!!session && !sharingOver && !session.pendingSafe && !!journeyToken}
                       journeyToken={journeyToken ?? null}
                       expectedCheckinAt={session?.serverDeadlineAt ?? null}
                     />
