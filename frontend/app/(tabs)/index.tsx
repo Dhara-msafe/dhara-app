@@ -9,7 +9,7 @@ import { guideRef, guideShouldShow } from '@/src/guide/guideRegistry';
 import { crossAlert } from '@/src/utils/crossAlert';
 import { alertPermissionBlocked } from '@/src/permissions/setup';
 import { useHeaderSosPresent } from '@/src/ui/headerSos';
-import { useLightStatusBar, DharaMark } from '@/src/ui/kit';
+import { useLightStatusBar, DharaMark, AppHeader } from '@/src/ui/kit';
 import { useSizeClass } from '@/src/ui/useSizeClass';
 import { VoiceSheet, driveVoiceLevel } from '@/src/chat/VoiceSheet';
 import { TypingDots } from '@/src/chat/TypingDots';
@@ -2401,7 +2401,7 @@ export default function ChatScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']} testID="chat-screen">
+    <SafeAreaView style={styles.safe} edges={[]} testID="chat-screen">
       {VOICE_SHEET && (
         <VoiceSheet
           visible={recording || transcribing}
@@ -2431,26 +2431,18 @@ export default function ChatScreen() {
           screen. New chat, History and Sound moved to a slim, labelled row
           under it: three unlabelled round buttons were filling the header
           and nobody could tell what they did. */}
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 }}>
-        <DharaMark size={34} />
-        <View style={styles.headerBrand}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={styles.title}>Dhara</Text>
-            {isPro && (
-              <View testID="pro-badge" style={styles.proBadge}>
-                <Ionicons name="star" size={11} color={theme.colors.onBrandSecondary} />
-                <Text style={styles.proBadgeText}>PRO</Text>
-              </View>
-            )}
+      {/* 21 Dec 2026 (owner): Ask uses the same navy bar as every other
+          screen (same gradient, height and SOS). */}
+      <AppHeader
+        showBack={false}
+        testID="ask-header"
+        right={isPro ? (
+          <View testID="pro-badge" style={styles.proBadge}>
+            <Ionicons name="star" size={11} color={theme.colors.onBrandSecondary} />
+            <Text style={styles.proBadgeText}>PRO</Text>
           </View>
-          {!headerSize.short && <Text style={styles.headerTagline} numberOfLines={1}>Your legal rights. Always with you.</Text>}
-        </View>
-        </View>
-        {/* UI_V22_ONE_SOS (B-122): SOS sits in the header row, in normal
-            layout. Hidden inside the desktop frame (sidebar SOS). */}
-        {UI_V22_ONE_SOS && <SosPill compact />}
-      </View>
+        ) : undefined}
+      />
 
       <View ref={guideRef('ask.tools')} collapsable={false} style={styles.askTools} testID="ask-tools">
         <Pressable

@@ -32,6 +32,8 @@ export const AUTO_HEADER_ROUTES: readonly string[] = [
   '/edit-profile', '/women/trusted-circle', '/alerts', '/family-journey',
   // 21 Dec 2026: bell on Home -> Notifications (New / Invitations / Completed).
   '/notifications',
+  // 21 Dec 2026 (owner): same navy bar and SOS as the rest of the app.
+  '/help-support',
 ];
 
 /** Only for a signed-in person: Language is also the first-launch screen,

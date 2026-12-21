@@ -118,7 +118,7 @@ export function DharaMark({ size = 34, testID = 'header-logo' }: { size?: number
 
 export function AppHeader({
   showBack = true, onBack, tagline = 'Your legal rights. Always with you.', showSos = true, right, testID = 'app-header',
-  title, backTestID = 'header-back', sosGuideId, sosCompact,
+  title, backTestID = 'header-back', sosGuideId, sosCompact = true,
 }: {
   /** Draw SOS as the small round button (Home, 21 Dec 2026). */
   sosCompact?: boolean;
