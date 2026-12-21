@@ -1,5 +1,8 @@
-import { LightModeButton } from '@/src/ui/LightModeButton';
 import { HomeMicOrb } from '@/src/home/HomeMicOrb';
+import { HeadOutHomeCard } from '@/src/home/HeadOutHomeCard';
+import { dayGreeting } from '@/src/home/headOutHomeState';
+import { glassSurface } from '@/src/ui/glass';
+import { getCircle } from '@/src/women/api';
 import { useGuideScroll, ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
 import { guideRef } from '@/src/guide/guideRegistry';
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
@@ -45,8 +48,12 @@ export default function Home() {
   const router = useRouter();
   const { user, language, token } = useAuth();
   const lang = language.code;
-  const name = user?.name?.split(' ')[0] || tr('me.guest', lang);
-  const place = user?.state_name || 'India';
+  // 21 Dec 2026 (owner): the greeting no longer calls anyone "Guest".
+  const firstName = user?.is_guest ? '' : (user?.name?.split(' ')[0] || '');
+  const stateName = user?.state_name || '';
+  const [hour, setHour] = useState(() => new Date().getHours());
+  // People in her Trusted circle, for the chip in the profile card.
+  const [circleCount, setCircleCount] = useState<number | null>(null);
   const { width } = useWindowDimensions();
   const isWide = Platform.OS === 'web' && width >= 1200;
   const [alertCount, setAlertCount] = useState(0);
@@ -70,6 +77,8 @@ export default function Home() {
     const read = () => loadVisibleRecordings(lockerScope).then((rows) => { if (alive) setLockerCount(rows.length); }).catch(() => {});
     read();
     setShieldHidden(isShieldHiddenOnHome());
+    setHour(new Date().getHours());
+    getCircle().then((list) => { if (alive) setCircleCount(list.length); }).catch(() => {});
     // Leaving the locker mid-recording saves in the background; read again once that has finished.
     const later = setTimeout(read, 4000);
     return () => { alive = false; clearTimeout(later); };
@@ -206,36 +215,70 @@ export default function Home() {
     </View>
   ) : null;
 
+  /* Alerts bell (owner, 21 Dec 2026): in the navy header next to SOS, shown
+     only to people who can receive trusted-circle alerts. */
+  const alertsBell = (onNavy: boolean) => !TRUSTED_CIRCLE_RECIPIENT ? null : (
+    <Pressable style={(state) => [styles.bellBtn, onNavy && styles.bellBtnNavy, focusRingStyle(state)]} hitSlop={4} onPress={() => router.push('/alerts' as any)} testID="home-alerts-bell" accessibilityRole="button" accessibilityLabel={alertCount > 0 ? `Alerts, ${alertCount} unread` : 'Alerts'}>
+      <Ionicons name="notifications-outline" size={19} color={onNavy ? '#FFFFFF' : c.navy} />
+      {alertCount > 0 && (
+        <View style={styles.bellBadge}><Text style={styles.bellBadgeTxt}>{alertCount > 9 ? '9+' : alertCount}</Text></View>
+      )}
+    </Pressable>
+  );
+
   return (
     <View style={styles.root}>
       {/* Redesign v3, stage 3: the shared navy header (wordmark + SOS 112),
           fixed above the scroll. Wide web has the desktop frame instead. */}
-      {!isWide && <AppHeader showBack={false} testID="home-header" sosGuideId="home.sos" />}
+      {!isWide && <AppHeader showBack={false} testID="home-header" sosGuideId="home.sos" sosCompact right={alertsBell(true)} />}
       <ScrollView ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={{ paddingBottom: 28 + barSpace }} showsVerticalScrollIndicator={false}>
         {/* ── Greeting + voice ─────────────────────────── */}
         <View style={[styles.hero, { paddingHorizontal: size.margin }]}>
-          <View style={styles.heroTop}>
-            <Text style={styles.eyebrow} numberOfLines={1}>{place}</Text>
-            <View style={styles.headerActions}>
-              {/* Owner, 6 Dec: Light mode for low-memory phones. Icon only on narrow screens. */}
-              <LightModeButton compact={width < 380} />
-              {/* 22 Nov (Vivek): language pill first, then the bell. */}
-              <Pressable style={(state) => [styles.langPill, focusRingStyle(state)]} onPress={() => router.push('/language')} accessibilityRole="button" accessibilityLabel={`Change language, currently ${language.native}`} testID="home-language-pill">
+          {/* 21 Dec 2026 (owner, design B): one glass card for the person:
+              greeting, name, language, state and Trusted circle. */}
+          <View style={[styles.profileCard, glassSurface(0.62, 18)]} testID="home-profile-card">
+            <View style={styles.profileTop}>
+              <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no">
+                {firstName
+                  ? <Text style={styles.avatarTxt}>{firstName.charAt(0).toUpperCase()}</Text>
+                  : <Ionicons name="person" size={20} color={c.navy} />}
+              </View>
+              <View style={styles.profileWho}>
+                <Text style={styles.dayGreeting} numberOfLines={1} testID="home-day-greeting">{tr(dayGreeting(hour), lang)}</Text>
+                <Text style={[styles.greeting, { fontSize: size.title - 2 }]} numberOfLines={1} testID="home-greeting">
+                  {firstName ? `${tr('home.greeting', lang)}, ${firstName}` : tr('home.greeting', lang)}
+                </Text>
+              </View>
+              {/* 21 Dec 2026 (owner): the alerts bell lives in the navy header.
+                  Wide screens have no navy header, so it stays here for them. */}
+              {isWide && alertsBell(false)}
+            </View>
+            <View style={styles.chipRow}>
+              {/* 22 Nov (Vivek): language first. */}
+              <Pressable style={(state) => [styles.chip, focusRingStyle(state)]} onPress={() => router.push('/language')} accessibilityRole="button" accessibilityLabel={`Change language, currently ${language.native}`} testID="home-language-pill">
                 <Ionicons name="globe-outline" size={14} color={c.navy} />
-                <Text style={styles.langTxt} numberOfLines={1}>{language.native}</Text>
+                <Text style={styles.chipTxt} numberOfLines={1}>{language.native}</Text>
               </Pressable>
-              {TRUSTED_CIRCLE_RECIPIENT && (
-                <Pressable style={(state) => [styles.bellBtn, focusRingStyle(state)]} onPress={() => router.push('/alerts' as any)} testID="home-alerts-bell" accessibilityRole="button" accessibilityLabel={alertCount > 0 ? `Alerts, ${alertCount} unread` : 'Alerts'}>
-                  <Ionicons name="notifications-outline" size={19} color={c.navy} />
-                  {alertCount > 0 && (
-                    <View style={styles.bellBadge}><Text style={styles.bellBadgeTxt}>{alertCount > 9 ? '9+' : alertCount}</Text></View>
-                  )}
+              <Pressable style={(state) => [styles.chip, focusRingStyle(state)]} onPress={() => router.push('/state' as any)} accessibilityRole="button" accessibilityLabel={stateName ? `Your state, ${stateName}. Tap to change` : 'Add your state'} testID="home-state-chip">
+                <Ionicons name="location-outline" size={14} color={c.navy} />
+                <Text style={styles.chipTxt} numberOfLines={1}>{stateName || 'Add your state'}</Text>
+              </Pressable>
+              {HEAD_OUT_ENABLED && !shieldHidden && !isCoverActive() && circleCount !== null && (
+                <Pressable style={(state) => [styles.chip, circleCount > 0 && styles.chipGreen, focusRingStyle(state)]} onPress={() => router.push('/women/trusted-circle')} accessibilityRole="button" accessibilityLabel={circleCount > 0 ? `${circleCount} in your Trusted circle` : 'Add a trusted person'} testID="home-circle-chip">
+                  {circleCount > 0
+                    ? <View style={styles.chipDot} />
+                    : <Ionicons name="person-add-outline" size={14} color={c.navy} />}
+                  <Text style={[styles.chipTxt, circleCount > 0 && styles.chipTxtGreen]} numberOfLines={1}>
+                    {circleCount > 0 ? `${circleCount} in circle` : 'Add trusted person'}
+                  </Text>
                 </Pressable>
               )}
             </View>
           </View>
-          <Text style={[styles.greeting, { fontSize: size.title + 1 }]} numberOfLines={2}>{tr('home.greeting', lang)}, {name}</Text>
-          <Text style={styles.heroSub}>{tr('home.askSub', lang)}</Text>
+
+          {/* Design E: only while a Head Out trip is on (and never while the
+              Shield is hidden from Home or the privacy cover is up). */}
+          <HeadOutHomeCard enabled={HEAD_OUT_ENABLED && !shieldHidden && !isCoverActive()} />
 
           <Pressable ref={guideRef('home.mic')} style={(state) => [styles.micBtn, size.short && styles.micBtnShort, focusRingStyle(state)]} onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })} testID="home-mic" accessibilityRole="button" accessibilityLabel="Ask DHARA a question by voice">
             {/* Owner, 20 Dec: the Ask DHARA orb, coming closer and moving back. */}
@@ -606,17 +649,26 @@ const styles = StyleSheet.create({
   shieldBtnSub: { color: 'rgba(255,255,255,0.78)', fontSize: 12.5, marginTop: 2 },
   root: { flex: 1, backgroundColor: c.background },
   hero: { paddingTop: 16, paddingBottom: 6 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 },
-  eyebrow: { flex: 1, fontFamily: theme.fonts.bodyBold, fontSize: 12, letterSpacing: 1, color: c.goldText, textTransform: 'uppercase' },
+  profileCard: { borderRadius: 26, padding: 14 },
+  profileTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: c.gold, borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  avatarTxt: { fontFamily: theme.fonts.displayBold, fontSize: 19, color: c.navy },
+  profileWho: { flex: 1, minWidth: 0 },
+  dayGreeting: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 12 },
+  // Touch targets stay 44+ tall through hitSlop-free padding (36 visual + row gap).
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36, paddingHorizontal: 11, borderRadius: 999, backgroundColor: 'rgba(11,29,58,0.06)', maxWidth: 170 },
+  chipGreen: { backgroundColor: '#E6F5EC' },
+  chipTxt: { color: c.navy, fontFamily: theme.fonts.bodySemiBold, fontSize: 12.5, flexShrink: 1 },
+  chipTxtGreen: { color: c.verifiedGreen },
+  chipDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.verifiedGreen },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // Touch targets stay 48 tall (hitSlop makes up the visual 36).
   bellBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.paper, borderWidth: 1, borderColor: c.outlineBorder, alignItems: 'center', justifyContent: 'center' },
+  bellBtnNavy: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.28)', marginRight: 4 },
   bellBadge: { position: 'absolute', top: -2, right: -2, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: c.error, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   bellBadgeTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 9 },
-  langPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: c.paper, borderWidth: 1, borderColor: c.outlineBorder, paddingHorizontal: 12, height: 40, borderRadius: 999, maxWidth: 120 },
-  langTxt: { color: c.navy, fontFamily: theme.fonts.bodySemiBold, fontSize: 12 },
   greeting: { color: c.ink, fontFamily: theme.fonts.displayBold, fontSize: 25 },
-  heroSub: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 19, color: c.muted, marginTop: 4 },
 
   // The prototype's gold voice button: pale ring, gold core.
   micBtn: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderRadius: 90, marginTop: 22, marginBottom: 6 },

@@ -26,6 +26,10 @@ export const UI: Record<string, L> = {
 
   // ── Home ─────────────────────────────────────────────────────────
   'home.greeting':   { en: 'Namaste', hi: 'नमस्ते', mr: 'नमस्कार', ta: 'வணக்கம்' },
+  // 21 Dec 2026 (owner): greeting for the time of day, in the Home profile card.
+  'home.goodMorning':   { en: 'Good morning', hi: 'सुप्रभात', mr: 'शुभ सकाळ', ta: 'காலை வணக்கம்' },
+  'home.goodAfternoon': { en: 'Good afternoon', hi: 'शुभ दोपहर', mr: 'शुभ दुपार', ta: 'மதிய வணக்கம்' },
+  'home.goodEvening':   { en: 'Good evening', hi: 'शुभ संध्या', mr: 'शुभ संध्याकाळ', ta: 'மாலை வணக்கம்' },
   'home.offline':    { en: 'Offline pack ready', hi: 'ऑफ़लाइन पैक तैयार', mr: 'ऑफलाइन पॅक तयार', ta: 'ஆஃப்லைன் தயார்' },
   'home.askTitle':   { en: 'Tell DHARA what happened', hi: 'DHARA को बताएं क्या हुआ', mr: 'DHARA ला सांगा काय झाले', ta: 'நடந்ததை DHARA-விடம் கூறுங்கள்' },
   'home.askSub':     { en: 'Speak — DHARA understands your language', hi: 'बोलिए — DHARA आपकी भाषा समझती है', mr: 'बोला — DHARA तुमची भाषा समजते', ta: 'பேசுங்கள் — DHARA உங்கள் மொழியைப் புரிந்துகொள்கிறது' },
