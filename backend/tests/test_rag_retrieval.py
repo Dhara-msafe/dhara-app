@@ -292,3 +292,21 @@ def test_qa_users_from_dashboard_and_env(monkeypatch):
         assert not rag.is_qa_user("dash-1") and rag.is_qa_user("env-1")
     finally:
         rag.set_dashboard_qa_users([])
+
+
+def test_qa_record_all_env_and_dashboard_override(monkeypatch):
+    """21 Dec 2026: QA mode for the whole app (RAG_QA_ALL); the dashboard
+    switch wins once used."""
+    monkeypatch.delenv("RAG_QA_USERS", raising=False)
+    rag.set_dashboard_qa_users([])
+    try:
+        rag.set_record_all(None)
+        monkeypatch.setenv("RAG_QA_ALL", "on")
+        assert rag.is_qa_user("guest-123") and not rag.is_qa_user("")
+        rag.set_record_all(False)
+        assert not rag.is_qa_user("guest-123")
+        monkeypatch.setenv("RAG_QA_ALL", "off")
+        rag.set_record_all(True)
+        assert rag.is_qa_user("anyone")
+    finally:
+        rag.set_record_all(None)

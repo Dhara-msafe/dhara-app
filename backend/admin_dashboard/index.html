@@ -398,7 +398,7 @@ VIEWS.qa = async ()=>{
   const c = d.counters||{};
   const tiles = el("div",{class:"tiles"},
     tile("RAG search (Ask)", modeTxt, d.ready?"index checked and ready":("not ready: "+(d.reason||"?")), !d.ready || d.mode==="off"),
-    tile("QA testers", fmtN(d.testers.length), "their answers save a RAG record (no question text)"),
+    tile("QA mode", d.record_all?"Whole app":"Testers only", d.record_all?"every Ask chat saves a RAG record, accounts and guests":"only the testers below save a RAG record"),
     tile("RAG searches since restart", fmtN(c.calls||0), `${c.ok||0} found sections · ${c.abstain||0} nothing confident · ${(c.fallback_timeout||0)+(c.fallback_error||0)+(c.fallback_breaker||0)} fell back to old search`));
   const q = el("input",{type:"search",placeholder:"Add: full email, Dhara ID (DH-XXXX-XXXX) or account id"});
   const add = async ()=>{
@@ -412,6 +412,16 @@ VIEWS.qa = async ()=>{
     try { await api("qa-testers/"+encodeURIComponent(r.id),{method:"DELETE"}); toast("Removed"); render(); }
     catch(err){ if (String(err.message)!=="401") toast("Not removed: "+err.message); }
   };
+  const flip = async ()=>{
+    const on = !d.record_all;
+    if (!confirm(on?"Turn QA mode on for the whole app? Every Ask chat (accounts and guests) will save a RAG record. No question or answer text is kept.":"Turn QA mode back to testers only?")) return;
+    try { await api("qa-testers/record-all",{method:"POST",body:{on}}); toast(on?"QA mode is on for the whole app":"QA mode: testers only"); render(); }
+    catch(err){ if (String(err.message)!=="401") toast("Not changed: "+err.message); }
+  };
+  const allCard = card("QA mode for the whole app", "no question or answer text is ever kept",
+    el("div",{class:"toolbar"},
+      el("span",null, badge(d.record_all?"ON: every chat":"OFF: testers only", d.record_all?"ok":"gr")),
+      el("button",{class:d.record_all?"btn":"btn primary",type:"button",text:d.record_all?"Back to testers only":"Turn on for the whole app",onclick:flip})));
   const list = card(`QA testers (${d.testers.length})`, "changes work straight away · no restart, no new app",
     el("div",{class:"toolbar"}, q, el("button",{class:"btn primary",type:"button",text:"Add",onclick:add})),
     table(["Dhara ID","Email","Name","Added","From",""], d.testers.map(r=>el("tr",null,
@@ -420,14 +430,14 @@ VIEWS.qa = async ()=>{
       el("td",null,badge(r.source==="dashboard"?"Dashboard":"Server setting", r.source==="dashboard"?"bl":"gr")),
       el("td",null, r.source==="dashboard"?el("button",{class:"btn danger",type:"button",text:"Remove",onclick:()=>remove(r)}):el("span",{class:"muted",text:"remove on server"})))),
       {empty:"No QA testers yet. Add someone above."}));
-  const recs = card("Latest RAG records from QA testers (7 days)", "score = how close the best law section matched (0.80 or more counts) · no question or answer text is kept",
-    table(["When","Dhara ID","RAG result","Best score","Time","Sections used","Answer"], d.records.map(r=>el("tr",null,
-      el("td",{text:fmtT(r.ts,true)}), el("td",{class:"mono",text:r.dhara_id||"–"}),
+  const recs = card(d.record_all?"Latest RAG records, every chat (7 days)":"Latest RAG records from QA testers (7 days)", "score = how close the best law section matched (0.80 or more counts) · no question or answer text is kept",
+    table(["When","Who","Dhara ID","RAG result","Best score","Time","Sections used","Answer"], d.records.map(r=>el("tr",null,
+      el("td",{text:fmtT(r.ts,true)}), el("td",null,badge(r.who||"?", r.who==="Guest"?"w":r.who==="Tester"?"bl":"gr")), el("td",{class:"mono",text:r.dhara_id||"–"}),
       el("td",null,badge(r.rag_status||"?", r.rag_status==="ok"?"ok":r.rag_status==="abstain"?"w":"gr")),
       el("td",{text:r.top_score!=null?Number(r.top_score).toFixed(3):"–"}), el("td",{text:r.ms!=null?r.ms+" ms":"–"}),
       el("td",{class:"wrapcell",text:r.sections.join(" · ")||"–"}), el("td",{text:r.answer_status||"–"}))),
       {empty:"No records yet. They appear after a QA tester asks something in Ask."}));
-  return [tiles, list, recs];
+  return [tiles, allCard, list, recs];
 };
 
 let traceQ = {q:"", failed:false, hours:24};
