@@ -1306,7 +1306,14 @@ export default function HeadOut() {
     if (route && isValidCoord(gps.latitude, gps.longitude)
         && gps.accuracy != null && gps.accuracy <= MAX_ACCURACY_FOR_DEVIATION_M) {
       const key = `${journeyToken ?? ''}:${routeKey(route)}`;
-      if (f.key !== key) { f.key = key; f.bestAlongM = null; }
+      if (f.key !== key) {
+        // 21 Dec 2026: the server now re-plans within seconds of her leaving
+        // the line, so she is rarely 150 m off any one route. A re-plan
+        // itself counts as "left the route": going to D keeps causing them,
+        // A -> C -> B causes one and then she follows it.
+        if (f.key.startsWith(`${journeyToken ?? ''}:`) && f.key !== '') f.lastOffAtMs = t;
+        f.key = key; f.bestAlongM = null;
+      }
       const p = progressAlongRoute(gps.latitude!, gps.longitude!, route);
       f.bestAlongM = f.bestAlongM == null ? p.alongM : Math.max(f.bestAlongM, p.alongM);
       if (p.offM > REROUTE_OFF_M || p.alongM < f.bestAlongM - AWAY_MARGIN_M) f.lastOffAtMs = t;

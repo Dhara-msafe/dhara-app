@@ -190,7 +190,13 @@ export function evaluateFix(
   const route = target.route && target.route.length >= 2 ? target.route : null;
   if (route && acc != null && acc <= MAX_ACCURACY_FOR_DEVIATION_M) {
     const key = routeKey(route);
-    if (next.routeKey !== key) { next.routeKey = key; next.bestAlongM = null; }
+    if (next.routeKey !== key) {
+      // 21 Dec 2026: a re-plan (server, within seconds of leaving the line)
+      // counts as "left the route" for the triangle rule: going to D keeps
+      // re-planning, A -> C -> B re-plans once and then follows the new route.
+      if (next.routeKey) next.lastOffRouteAtMs = nowMs;
+      next.routeKey = key; next.bestAlongM = null;
+    }
     const p = progressAlongRoute(fix.lat, fix.lng, route);
     next.bestAlongM = next.bestAlongM == null ? p.alongM : Math.max(next.bestAlongM, p.alongM);
     // Off the road, OR back along the same road (a U-turn on the route itself).
