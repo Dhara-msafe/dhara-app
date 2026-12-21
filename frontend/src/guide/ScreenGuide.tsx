@@ -109,6 +109,9 @@ export function ScreenGuide({ screen, steps, ready = true, scrollRef, scrollYRef
 
   const [list, setList] = useState<GuideStep[] | null>(null);
   const [index, setIndex] = useState(0);
+  // 21 Dec (Callistus): Skip asks "just this screen or all tips?" inside the same box.
+  const [askSkip, setAskSkip] = useState(false);
+  useEffect(() => { setAskSkip(false); }, [index, list]);
   const [rect, setRect] = useState<Rect | null>(null);
   const alive = useRef(true);
   const stepsKey = steps.map((s) => s.target).join('|');
@@ -242,7 +245,16 @@ export function ScreenGuide({ screen, steps, ready = true, scrollRef, scrollYRef
           speaking={speech.speaking}
           speakFailed={!!speech.error}
           onSpeak={() => { void speech.listen(`${box.title}. ${bodyText}`, 'fixed_screen'); }}
-          onSkip={() => finish(true)}
+          onSkip={() => { speech.stop(); setAskSkip(true); }}
+          askSkip={askSkip}
+          skipQ={X.skipQ}
+          skipThis={X.skipThis}
+          skipAll={X.skipAll}
+          skipNote={X.skipNote.replace('{tour}', X.tourTitle)}
+          keepGoing={L.ui.back}
+          onSkipThis={() => finish(false)}
+          onSkipAll={() => finish(true)}
+          onSkipCancel={() => setAskSkip(false)}
           onBack={() => { speech.stop(); setIndex(Math.max(0, index - 1)); }}
           onNext={() => { if (last) finish(false); else { speech.stop(); setIndex(index + 1); } }}
           onTryIt={() => finish(false, onTryIt)}
@@ -255,7 +267,7 @@ export function ScreenGuide({ screen, steps, ready = true, scrollRef, scrollYRef
     return <View style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000 }]}>{body}</View>;
   }
   return (
-    <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={() => finish(false)}>
+    <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={() => (askSkip ? setAskSkip(false) : finish(false))}>
       {body}
     </Modal>
   );
@@ -301,6 +313,8 @@ function GuideBox(p: {
   skip: string; back: string | null; next: string; tryIt: string | null;
   speakLabel: string; speaking: boolean; speakFailed: boolean;
   onSpeak: () => void; onSkip: () => void; onBack: () => void; onNext: () => void; onTryIt: () => void;
+  askSkip: boolean; skipQ: string; skipThis: string; skipAll: string; skipNote: string; keepGoing: string;
+  onSkipThis: () => void; onSkipAll: () => void; onSkipCancel: () => void;
 }) {
   const width = Math.min(360, p.winW - 32);
   const left = Math.min(Math.max(16, p.ring.x + p.ring.w / 2 - width / 2), p.winW - width - 16);
@@ -357,36 +371,52 @@ function GuideBox(p: {
           <Ionicons name={p.speaking ? 'stop' : 'volume-high'} size={16} color={p.speaking ? '#FFFFFF' : c.darkGold} />
         </Pressable>
       </View>
-      <ScrollView style={st.scroll} contentContainerStyle={{ paddingBottom: 2 }} bounces={false} showsVerticalScrollIndicator>
-        <Text
-          ref={titleRef}
-          style={[st.title, dir]}
-          maxFontSizeMultiplier={FONT_SCALE_CAP.body}
-          accessibilityRole="header"
-          accessibilityLabel={`${p.countLabel}. ${p.title}`}
-        >{p.title}</Text>
-        <Text style={[st.body, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{p.body}</Text>
-      </ScrollView>
-      <View style={[st.row, p.rtl && { flexDirection: 'row-reverse' }]}>
-        <Pressable onPress={p.onSkip} hitSlop={8} accessibilityRole="button" testID="guide-skip" style={st.skip}>
-          <Text style={st.skipText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.skip}</Text>
-        </Pressable>
-        <View style={[st.btns, p.rtl && { flexDirection: 'row-reverse', marginLeft: 0, marginRight: 'auto' }]}>
-          {p.back && (
-            <Pressable onPress={p.onBack} accessibilityRole="button" testID="guide-back" style={[st.btn, st.btnGhost]}>
-              <Text style={st.btnGhostText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.back}</Text>
-            </Pressable>
-          )}
-          <Pressable ref={nextRef} onPress={p.onNext} accessibilityRole="button" testID="guide-next" style={[st.btn, p.tryIt ? st.btnGhost : st.btnMain]}>
-            <Text style={p.tryIt ? st.btnGhostText : st.btnMainText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.next}</Text>
+      {p.askSkip ? (
+        <View testID="guide-skip-ask">
+          <Text style={[st.title, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body} accessibilityRole="header">{p.skipQ}</Text>
+          <Pressable onPress={p.onSkipThis} accessibilityRole="button" testID="guide-skip-this" style={[st.btn, st.btnGhost, st.skipChoice]}>
+            <Text style={st.btnGhostText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.skipThis}</Text>
           </Pressable>
-          {p.tryIt && (
-            <Pressable onPress={p.onTryIt} accessibilityRole="button" testID="guide-try" style={[st.btn, st.btnGold]}>
-              <Text style={st.btnGoldText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.tryIt}</Text>
-            </Pressable>
-          )}
+          <Pressable onPress={p.onSkipAll} accessibilityRole="button" testID="guide-skip-all" style={[st.btn, st.btnMain, st.skipChoice]}>
+            <Text style={st.btnMainText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.skipAll}</Text>
+          </Pressable>
+          <Text style={[st.skipNote, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{p.skipNote}</Text>
+          <Pressable onPress={p.onSkipCancel} hitSlop={8} accessibilityRole="button" testID="guide-skip-cancel" style={[st.skip, { alignSelf: p.rtl ? 'flex-end' : 'flex-start' }]}>
+            <Text style={st.skipText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.keepGoing}</Text>
+          </Pressable>
         </View>
-      </View>
+      ) : (<>
+      <ScrollView style={st.scroll} contentContainerStyle={{ paddingBottom: 2 }} bounces={false} showsVerticalScrollIndicator>
+          <Text
+            ref={titleRef}
+            style={[st.title, dir]}
+            maxFontSizeMultiplier={FONT_SCALE_CAP.body}
+            accessibilityRole="header"
+            accessibilityLabel={`${p.countLabel}. ${p.title}`}
+          >{p.title}</Text>
+          <Text style={[st.body, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{p.body}</Text>
+        </ScrollView>
+        <View style={[st.row, p.rtl && { flexDirection: 'row-reverse' }]}>
+          <Pressable onPress={p.onSkip} hitSlop={8} accessibilityRole="button" testID="guide-skip" style={st.skip}>
+            <Text style={st.skipText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.skip}</Text>
+          </Pressable>
+          <View style={[st.btns, p.rtl && { flexDirection: 'row-reverse', marginLeft: 0, marginRight: 'auto' }]}>
+            {p.back && (
+              <Pressable onPress={p.onBack} accessibilityRole="button" testID="guide-back" style={[st.btn, st.btnGhost]}>
+                <Text style={st.btnGhostText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.back}</Text>
+              </Pressable>
+            )}
+            <Pressable ref={nextRef} onPress={p.onNext} accessibilityRole="button" testID="guide-next" style={[st.btn, p.tryIt ? st.btnGhost : st.btnMain]}>
+              <Text style={p.tryIt ? st.btnGhostText : st.btnMainText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.next}</Text>
+            </Pressable>
+            {p.tryIt && (
+              <Pressable onPress={p.onTryIt} accessibilityRole="button" testID="guide-try" style={[st.btn, st.btnGold]}>
+                <Text style={st.btnGoldText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{p.tryIt}</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      </>)}
     </Animated.View>
   );
 }
@@ -430,6 +460,8 @@ const st = StyleSheet.create({
   body: { fontSize: 14.5, lineHeight: 21, color: '#33475B', marginBottom: 14 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 8, columnGap: 8 },
   skip: { paddingVertical: 8, paddingHorizontal: 2 },
+  skipChoice: { marginTop: 10, alignSelf: 'stretch' },
+  skipNote: { fontSize: 13, lineHeight: 18, color: '#5C6B7A', marginTop: 10 },
   skipText: { fontSize: 14, fontWeight: '600', color: '#5C6B7A', textDecorationLine: 'underline' },
   btns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginLeft: 'auto', justifyContent: 'flex-end', maxWidth: '100%', flexShrink: 1 },
   btn: { minHeight: 40, borderRadius: 20, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
