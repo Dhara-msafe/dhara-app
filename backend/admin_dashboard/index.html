@@ -121,6 +121,7 @@ pre.detail{white-space:pre-wrap;word-break:break-word;font-size:11.5px;backgroun
     <button class="tab" data-tab="accounts" type="button">Accounts</button>
     <button class="tab" data-tab="ask" type="button">Ask DHARA</button>
     <button class="tab" data-tab="qa" type="button">QA testers</button>
+    <button class="tab" data-tab="testers" type="button">Tester results</button>
     <button class="tab" data-tab="trace" type="button">Activity trace</button>
     <button class="tab" data-tab="api" type="button">API calls</button>
     <button class="tab" data-tab="errors" type="button">Errors</button>
@@ -479,6 +480,62 @@ VIEWS.qa = async ()=>{
       {empty:"No records yet. They appear after a QA tester asks something in Ask."}));
   return [tiles, allCard, list, recs];
 };
+
+// 21 Dec 2026: results that QA testers save on the tester checklist (testing.askdhara.in)
+let testerBuild = "";
+VIEWS.testers = async ()=>{
+  const d = await api("tester-runs"+(testerBuild?"?build="+encodeURIComponent(testerBuild):""));
+  const runs = d.runs||[];
+  const sum = (k)=>runs.reduce((a,r)=>a+(r[k]||0),0);
+  const tested = sum("pass")+sum("fail");
+  const link = location.host.startsWith("api.") ? "https://"+location.host.replace(/^api\./,"testing.") : location.origin+"/api/testing/";
+  const tiles = el("div",{class:"tiles"},
+    tile("Testers with results", fmtN(runs.length), `${fmtN(d.qa_testers)} on the QA testers list`),
+    tile("Score (all testers)", tested?Math.round(sum("pass")/tested*100)+"%":"–", `${fmtN(sum("pass"))} passed of ${fmtN(tested)} tested`),
+    tile("Failed checks", fmtN(sum("fail")), `${fmtN(sum("blockers"))} marked Blocker`, sum("blockers")>0));
+  const sel = el("select",null, el("option",{value:"",text:"All builds"}), (d.builds||[]).map(b=>el("option",{value:b,selected:b===testerBuild,text:b})));
+  sel.onchange = ()=>{ testerBuild = sel.value; render(); };
+  const top = card("Tester checklist", "testers on the QA testers list sign in with their email; every tick and note saves here",
+    el("div",{class:"toolbar"}, sel, el("a",{class:"btn",href:link,target:"_blank",rel:"noopener",style:"text-decoration:none;color:inherit;display:inline-flex;align-items:center",text:"Open the checklist page"}),
+      el("span",{class:"muted",text:"Also at "+location.origin+"/api/testing/"})));
+  const list = card(`Results (${runs.length})`, "tap a row for every failed check and note",
+    table(["Updated","Tester","Email","Build","Phone","Done","Score","Pass","Fail","Blockers"], runs.map(r=>{
+      const tr = el("tr",{style:"cursor:pointer",onclick:()=>openTesterRun(r.id)},
+        el("td",{text:fmtT(r.updated_at,true)}), el("td",{text:r.tester||"–"}), el("td",{class:"mono",text:r.email||"–"}),
+        el("td",{text:r.build||"–"}), el("td",{text:r.phone_model||"–"}),
+        el("td",{text:`${r.done}/${r.total}`}), el("td",{text:(r.pass+r.fail)?r.score+"%":"–"}),
+        el("td",null,badge(String(r.pass),"ok")), el("td",null,badge(String(r.fail),r.fail?"er":"gr")),
+        el("td",null,badge(String(r.blockers),r.blockers?"er":"gr")));
+      return tr; }), {empty:"No results yet. They appear as soon as a tester signs in and marks a check."}));
+  return [tiles, top, list];
+};
+
+async function openTesterRun(id){
+  let r; try { r = await api("tester-runs/"+encodeURIComponent(id)); } catch(err){ if (String(err.message)!=="401") toast("Could not open: "+err.message); return; }
+  const close = ()=>bg.remove();
+  const bg = el("div",{class:"sheet-bg",onclick:(e)=>{ if (e.target===bg) close(); }});
+  const g = (r.state&&r.state.g)||{}, s = r.summary||{};
+  const pairs = [["Tester", g["t-name"]||r.account_name||"–"], ["Account email", r.email||"–"], ["Dhara ID", r.dhara_id||"–"],
+    ["Phone", [g["t-phone"],g["t-os"]].filter(Boolean).join(", ")||"–"], ["Test date", g["t-date"]||"–"],
+    ["Build", r.build_label||r.build||"–"], ["Score", (s.pass+s.fail)?`${s.score}% (${s.pass} passed of ${s.pass+s.fail} tested)`:"–"],
+    ["Done", `${s.done||0} of ${s.total||0} · ${s.na||0} not tested`], ["Started", fmtT(r.created_at,true)], ["Last saved", fmtT(r.updated_at,true)]];
+  const kv = el("div",{class:"kv"}, pairs.map(([k,v])=>[el("span",{text:k}), el("span",{text:v,style:"word-break:break-word"})]));
+  const item = (f, right)=>el("div",{style:"border-top:1px solid #eee;padding:8px 0"},
+    el("div",null, el("b",{text:`${f.id} ${f.title}`}), " ", right),
+    el("div",{class:"muted",style:"font-size:12px",text:f.section||""}),
+    f.note?el("div",{style:"margin-top:4px;white-space:pre-wrap",text:f.note}):null);
+  const fails = (s.fails||[]).map(f=>item(f, badge(f.s||"Fail", f.s==="Blocker"?"er":f.s==="Major"?"w":"gr")));
+  const notes = (s.notes||[]).map(f=>item(f, badge({pass:"Pass",na:"Not tested"}[f.v]||"Not marked", f.v==="pass"?"ok":"gr")));
+  const overall = [["Biggest problems","g-top"],["Confusing or slow","g-confuse"],["Liked","g-like"],["Other notes","g-other"]]
+    .map(([k,i])=>el("div",{style:"border-top:1px solid #eee;padding:8px 0"}, el("b",{text:k}), el("div",{style:"white-space:pre-wrap",text:g[i]||"–"})));
+  const h = (t)=>el("h3",{text:t,style:"font-size:14px;margin-top:14px"});
+  bg.append(el("div",{class:"sheet"}, el("h2",{text:"Tester results"}), kv,
+    h(`Failed checks (${fails.length})`), fails.length?fails:el("div",{class:"empty",text:"No failed checks."}),
+    h(`Notes on other checks (${notes.length})`), notes.length?notes:el("div",{class:"empty",text:"No other notes."}),
+    h("Overall notes"), overall,
+    el("div",{style:"margin-top:12px"}, el("button",{class:"btn",type:"button",text:"Close",onclick:close}))));
+  document.body.append(bg);
+}
 
 let traceQ = {q:"", failed:false, hours:24};
 VIEWS.trace = async ()=>{
