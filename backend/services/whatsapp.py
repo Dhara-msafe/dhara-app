@@ -237,6 +237,9 @@ ALERT_TEMPLATES: dict[str, str] = {
     "sharing_ended": "dhara_sharing_ended",
     # 18 Dec 2026 (Callistus): off route and no answer for 5 minutes.
     "route_deviation": "dhara_off_route",
+    # 21 Dec 2026 (Callistus): not moving / phone went silent (whatsapp.md §12).
+    "not_moving": "dhara_not_moving",
+    "location_unavailable": "dhara_location_lost",
 }
 
 _PARAM_MAX = 300   # well under Meta's limit; a guardian reads this on a phone
