@@ -2059,6 +2059,18 @@ async def _startup():
     except Exception as e:
         logger.warning(f"[startup] Dhara ID index/backfill warning: {e}")
 
+    # 21 Dec 2026: people who accepted a trusted-circle invitation from the
+    # WhatsApp / email page and then made an account were never attached to
+    # it, so only WhatsApp reached them. Attach them now (services/invite_linker.py).
+    async def _tc_backfill():
+        try:
+            from services.invite_linker import backfill_accepted_links
+            _n = await backfill_accepted_links(db)
+            logger.info(f"[startup] trusted circle: {_n} accepted links attached to app accounts")
+        except Exception as e:
+            logger.warning(f"[startup] trusted circle backfill warning: {type(e).__name__}")
+    asyncio.create_task(_tc_backfill())
+
     # Advocate Door — ensure indexes exist (idempotent)
     try:
         await db.advocate_profiles.create_index("user_id", unique=True)
