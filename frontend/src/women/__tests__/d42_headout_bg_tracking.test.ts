@@ -125,3 +125,13 @@ test('21 Dec 2026: "While using the app" is enough to share from the pocket', ()
   assert.match(screen, /if \(!bgTrackingOffered \|\| !session \|\| sharingOver \|\| session\.pendingSafe\) return;/);
   assert.match(screen, /updateBgTrackingDeadline\(journeyToken/);
 });
+
+test('21 Dec 2026: a still phone still sends a heartbeat every 15 s; moving sends on 3 m', () => {
+  const last = { lat: 18, lng: 79.5, at: 1_000_000 };
+  assert.equal(mod.shouldSendFix(null, 18, 79.5, 0), true);
+  assert.equal(mod.shouldSendFix(last, 18, 79.5, last.at + 5_000), false, 'still, 5 s: wait');
+  assert.equal(mod.shouldSendFix(last, 18, 79.5, last.at + mod.STILL_HEARTBEAT_MS), true, 'still, 15 s: heartbeat');
+  assert.equal(mod.shouldSendFix(last, 18.00005, 79.5, last.at + 2_000), true, '~5.5 m moved: send');
+  assert.equal(mod.shouldSendFix(last, 18.00001, 79.5, last.at + 2_000), false, '~1 m jitter: wait');
+  assert.match(read('src/women/headOutBgTracking.ts'), /distanceInterval: 0,/);
+});

@@ -76,7 +76,7 @@ test('wiring: deadline alert scheduled loud, I\'m safe buttons, grace matches se
 
 test('precise live dot: phone sends every 2 s / 3 m with navigation GPS; guardian screen 2 s', () => {
   const bg = readFileSync(join(import.meta.dirname, '..', 'headOutBgTracking.ts'), 'utf8');
-  assert.match(bg, /accuracy: Location\.Accuracy\.BestForNavigation,\s*timeInterval: 2_000,\s*distanceInterval: 3,/);
+  assert.match(bg, /accuracy: Location\.Accuracy\.BestForNavigation,\s*timeInterval: 2_000,[\s\S]{0,300}distanceInterval: 0,/);   // 21 Dec: 0 m + 15 s heartbeat
   const gps = readFileSync(join(import.meta.dirname, '..', '..', 'hooks', 'useJourneyGPS.ts'), 'utf8');
   assert.match(gps, /const POLL_INTERVAL_MS {2}= 2_000;/);
   assert.match(gps, /const SEND_MIN_GAP_MS {3}= 1_500;/);

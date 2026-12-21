@@ -40,6 +40,24 @@ export const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING =
 export const BG_TASK = 'headout-journey-location-v2';
 const OLD_SERVICE_CHANNEL_ID = 'com.msafesolutions.dhara:headout-journey-location';
 const K_CTX = 'headout_bg_tracking_ctx_v1';
+const K_LAST_SENT = 'headout_bg_last_sent_v1';
+/** 21 Dec 2026 (Callistus: after a missed check-in the dot froze until the
+ * app was opened): even standing still, the pocket service sends a point at
+ * least this often, so her circle sees "Updated just now" instead of a dot
+ * that looks dead. Moving: every fix that moved MOVE_SEND_M is sent. */
+export const STILL_HEARTBEAT_MS = 15_000;
+const MOVE_SEND_M = 3;
+
+/** Pure: send this fix? (moved enough, or the heartbeat is due). */
+export function shouldSendFix(last: { lat: number; lng: number; at: number } | null,
+  lat: number, lng: number, nowMs: number): boolean {
+  if (!last) return true;
+  if (nowMs - last.at >= STILL_HEARTBEAT_MS) return true;
+  const toRad = Math.PI / 180;
+  const dLat = (lat - last.lat) * toRad, dLng = (lng - last.lng) * toRad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(last.lat * toRad) * Math.cos(lat * toRad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(a)) >= MOVE_SEND_M;
+}
 // Same key auth.tsx uses (secure store) — read-only here, never copied out.
 const AUTH_TOKEN_KEY = 'gk_token';
 
@@ -128,6 +146,11 @@ if (bgSupported()) {
     let authToken: string | null = null;
     try { authToken = await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null); } catch { /* stay null */ }
     if (!authToken || !ctx) return;              // signed out mid-journey: upload nothing
+    const lat = latest.coords?.latitude, lng = latest.coords?.longitude;
+    let lastSent: { lat: number; lng: number; at: number; t?: string } | null = null;
+    try { lastSent = JSON.parse((await AsyncStorage.getItem(K_LAST_SENT)) ?? 'null'); } catch { /* none */ }
+    if (lastSent && lastSent.t !== ctx.journeyToken) lastSent = null;
+    if (typeof lat === 'number' && typeof lng === 'number' && !shouldSendFix(lastSent, lat, lng, now)) return;
     try {
       // 21 Dec 2026: say which route this phone holds; the server sends back
       // the one it re-planned, so the lock-screen checks follow it too.
@@ -137,6 +160,9 @@ if (bgSupported()) {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify(buildLocationBody(latest, now)),
       });
+      if (typeof lat === 'number' && typeof lng === 'number') {
+        AsyncStorage.setItem(K_LAST_SENT, JSON.stringify({ lat, lng, at: now, t: ctx.journeyToken })).catch(() => {});
+      }
       if (resp.ok) {
         const sr = parseServerRoute(await resp.json().catch(() => null));
         if (sr) await adoptServerRoute(ctx.journeyToken, sr, now);
@@ -189,7 +215,9 @@ export async function startJourneyBgTracking(opts: {
       // nothing (3 m rule), which saves battery.
       accuracy: Location.Accuracy.BestForNavigation,
       timeInterval: 2_000,
-      distanceInterval: 3,
+      // 21 Dec 2026: 0 m so a still phone still gets a fix every few seconds;
+      // the task sends one only on 3 m of movement or every 15 s (heartbeat).
+      distanceInterval: 0,
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,
       foregroundService: {
