@@ -1176,13 +1176,21 @@ SERVER_REROUTE_MAX_ACCURACY_M = 30.0
 SERVER_REROUTE_MAX_PER_JOURNEY = 300
 # 22 Dec 2026 (Callistus: "the real-time ETA is not working"): the arrival
 # time came from the route planned at the start (or at the last re-plan) and
-# never saw new traffic. While she is on the line, the server now asks Google
-# again (traffic-aware) every ETA_REFRESH_S seconds and saves it as the route
-# (source "eta"), so her screen, the trip card and her circle's live map all
-# get a fresh time. 23 Dec: every 60 s (his ask: "live, iterated all the
-# time"). Routes "Pro" India $3 / 1,000, 35,000 free a month: about 60
-# requests per hour of trip. 0 turns it off; raise it if costs grow.
+# never saw new traffic. The server asks Google again (traffic-aware) and
+# saves it as the route (source "eta"), so her screen, the trip card and her
+# circle's live map all get a fresh time.
+# 23 Dec 2026 (his ask: not every minute, only "when there is traffic or no
+# movement"): it asks only when she is FALLING BEHIND the planned time, i.e.
+# stopped or crawling. On plan, the time just counts down as she gets closer,
+# with no Google call. Rules:
+#  - behind plan by ETA_BEHIND_S (2 min) or more since the last Google time;
+#  - at most every ETA_REFRESH_S (60 s); still standing in the same spot as
+#    the last ask: at most every ETA_STILL_GAP_S (5 min).
+# Routes "Pro" India $3 / 1,000, 35,000 free a month. ETA_REFRESH_S 0 = off.
 ETA_REFRESH_S = _env_int("HEADOUT_ETA_REFRESH_S", 60)
+ETA_BEHIND_S = _env_int("HEADOUT_ETA_BEHIND_S", 120)
+ETA_STILL_GAP_S = _env_int("HEADOUT_ETA_STILL_GAP_S", 300)
+ETA_STILL_M = 60.0
 _reroute_tasks: set = set()
 
 
@@ -1247,8 +1255,30 @@ def _should_server_reroute(rec: dict, new_loc: dict, now: datetime) -> bool:
         return False
 
 
+def _seconds_behind_plan(route: dict, dest_lat: float, dest_lng: float,
+                        lat: float, lng: float, now: datetime) -> Optional[float]:
+    """How much later than Google's last time she will arrive, if she keeps
+    the share of distance she has covered since then (seconds; <0 = ahead)."""
+    try:
+        dur = float(route.get("duration_s") or 0)
+        t0 = datetime.fromisoformat(route["computed_at"])
+        f_lat, f_lng = float(route["from_lat"]), float(route["from_lng"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if dur <= 0:
+        return None
+    start_m = _meters_to_route(f_lat, f_lng, [[dest_lat, dest_lng]])
+    if start_m < 1:
+        return None
+    left_m = _meters_to_route(lat, lng, [[dest_lat, dest_lng]])
+    shown_left = dur * min(2.0, left_m / start_m)          # what the app shows now
+    planned_left = max(0.0, dur - (now - t0).total_seconds())
+    return shown_left - planned_left
+
+
 def _should_refresh_eta(rec: dict, new_loc: dict, now: datetime) -> bool:
-    """On the line, not near the destination, route older than ETA_REFRESH_S."""
+    """On the line, not near the destination, and falling behind the plan
+    (stopped or slow: traffic). See ETA_* above."""
     if ETA_REFRESH_S <= 0:
         return False
     route = rec.get("route") or {}
@@ -1263,19 +1293,31 @@ def _should_refresh_eta(rec: dict, new_loc: dict, now: datetime) -> bool:
     if _meters_to_route(new_loc["lat"], new_loc["lng"],
                         [[rec["destination_lat"], rec["destination_lng"]]]) <= near_m:
         return False
+    gap = ETA_REFRESH_S
+    try:
+        if (route.get("source") == "eta"
+                and _meters_to_route(new_loc["lat"], new_loc["lng"],
+                                     [[float(route["from_lat"]), float(route["from_lng"])]]) <= ETA_STILL_M):
+            gap = max(gap, ETA_STILL_GAP_S)     # still stuck where we last asked
+    except (KeyError, TypeError, ValueError):
+        pass
     since = route.get("computed_at") or rec.get("created_at")
-    for t, gap in ((since, ETA_REFRESH_S), (rec.get("server_reroute_at"), SERVER_REROUTE_MIN_GAP_S)):
+    for t, g in ((since, gap), (rec.get("server_reroute_at"), SERVER_REROUTE_MIN_GAP_S)):
         if t:
             try:
-                if (now - datetime.fromisoformat(t)).total_seconds() < gap:
+                if (now - datetime.fromisoformat(t)).total_seconds() < g:
                     return False
             except (TypeError, ValueError):
                 pass
     try:
         # Off the line is the re-plan's job (_should_server_reroute).
-        return _meters_to_route(new_loc["lat"], new_loc["lng"], pts) <= SERVER_REROUTE_OFF_M
+        if _meters_to_route(new_loc["lat"], new_loc["lng"], pts) > SERVER_REROUTE_OFF_M:
+            return False
     except (KeyError, TypeError):
         return False
+    behind = _seconds_behind_plan(route, rec["destination_lat"], rec["destination_lng"],
+                                  new_loc["lat"], new_loc["lng"], now)
+    return behind is not None and behind >= ETA_BEHIND_S
 
 
 async def _server_reroute(token: str, lat: float, lng: float, dest_lat: float, dest_lng: float,
