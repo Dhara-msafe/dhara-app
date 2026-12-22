@@ -19,7 +19,7 @@ import { JourneyHeader, JourneyHelpRow, PhaseBadge, ConfirmSheet, FamilyJourneyO
 import { isLocalOnly, loadJourney, saveJourney, nextCheckinDueAt, withEvent, endedJourney, useFamilyJourneyEnabled, type Journey } from '@/src/familyJourney/store';
 import { modeNote, type PreviewMode } from '@/src/familyJourney/previewCopy';
 import { alreadyClosed, serverArrived, serverCheckIn, serverHelp, serverStop } from '@/src/familyJourney/server';
-import { clearOngoing, ctxFromJourney, showOngoing } from '@/src/familyJourney/ongoing';
+import { clearOngoing, ctxFromJourney, showOngoing, onFamilyNotificationTap } from '@/src/familyJourney/ongoing';
 // NF-UI-REV-07 (Group G, DHARA UI Revision v2.2.1): visible keyboard-focus
 // ring + missing a11y labels only.
 import { focusRingStyle } from '@/src/a11yFocus';
@@ -61,7 +61,8 @@ export default function ActiveJourney() {
       const sub = AppState.addEventListener('change', st => {
         if (st === 'active') loadJourney().then(j => { if (alive) setJourney(j); });
       });
-      return () => { alive = false; sub.remove(); };
+      const off = onFamilyNotificationTap(() => { loadJourney().then(j => { if (alive) setJourney(j); }); });
+      return () => { alive = false; sub.remove(); off(); };
     }, []),
   );
 

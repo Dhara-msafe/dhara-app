@@ -86,6 +86,10 @@ async def link_pending_invites(db, user_id: str, phone: str, email: str) -> int:
                     ),
                     "action_url": f"/invite/{link['id']}",
                     "inbox": "0",   # listed under Invitations from the link itself
+                    # 22 Dec 2026: Accept / Decline right on the notification.
+                    "categoryId": "dhara-invite",
+                    "invite_link_id": link["id"],
+                    "owner_name": link.get("owner_name") or "",
                 },
                 idempotency_key=f"tc_invite_link:{link['id']}",
             )

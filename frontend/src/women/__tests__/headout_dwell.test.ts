@@ -55,22 +55,13 @@ test('bad input never starts or breaks an episode', () => {
   assert.equal(shouldPromptDwell(null, T0), false);
 });
 
-test('wiring: private by construction — prompt buttons use only existing paths, no new sends', () => {
-  // cwd-relative like the other suites in this folder: the node --test runs
-  // execute from frontend/, and __dirname doesn't exist under ESM strip-types.
+test('wiring (22 Dec 2026): the old on-screen dwell card is gone; the server stop check owns stillness', () => {
+  // cwd-relative like the other suites in this folder.
   const idx = readFileSync(join('app', 'women', 'head-out', 'index.tsx'), 'utf8');
-  assert.match(idx, /testID="headout-dwell-prompt"/);
-  // Gated off while arrived/deviated prompts own the screen.
-  assert.match(idx, /dwellPromptMinutes != null && journeyPhase === 'normal'/);
-  assert.match(idx, /if \(hasArrived \|\| hasDeviated\) return;/);
-  // "I'm okay" only hides the card; "Need help" reuses the one existing flow.
-  assert.match(idx, /testID="headout-dwell-okay"[\s\S]{0,200}?onPress=\{\(\) => setDwellPromptMinutes\(null\)\}/);
-  assert.match(idx, /testID="headout-dwell-need-help"[\s\S]{0,200}?void requestHelp\(\);/);
-  // Honest copy: nothing automatic.
-  assert.match(idx, /Nobody is told about this pause automatically\./);
-  // No fetch/API call anywhere in the dwell blocks.
-  const dwellChunks = idx.split('dwell').filter((_, i) => i > 0);
-  assert.ok(!/API_BASE[^\n]{0,80}dwell|dwell[^\n]{0,200}fetch\(/i.test(idx), 'dwell must not add a network path');
-  // Episode state resets when the journey is gone.
-  assert.match(idx, /dwellRef\.current = null;/);
+  // Test report #4: two stillness checks, and the old one said "Nobody is
+  // told", which stopped being true once the server check tells the circle.
+  assert.doesNotMatch(idx, /testID="headout-dwell-prompt"/);
+  assert.doesNotMatch(idx, /Nobody is told about this pause automatically\./);
+  assert.match(idx, /testID="headout-stopped-card"/);
+  assert.match(idx, /your Trusted Circle is told you haven/);
 });
