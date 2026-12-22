@@ -45,7 +45,7 @@ import { haversineMeters } from '@/src/utils/mapValidation';
 import type { ServerRoute } from '@/src/women/serverRoute';
 import { tripEtaSeconds, pushPaceSample } from './etaMath';
 import type { EtaRoute, PaceSample } from './etaMath';
-import { liveNotificationText, nextSpeed, sameText, checkinStageText, deadlineAlertText } from '@/src/women/headOutLiveText';
+import { liveNotificationText, nextSpeed, sameText, checkinStageText, deadlineAlertText, clockText } from '@/src/women/headOutLiveText';
 
 const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
 // Same names as headOutBgTracking.ts / index.tsx (not imported, to keep this
@@ -81,6 +81,8 @@ export const CHECKIN_GRACE_MIN = 2;
 export const CAT_LIVE_CHECKIN = 'headout-live-checkin';
 export const CAT_DEADLINE = 'headout-deadline';
 export const ACT_CHECKIN_SAFE = 'checkin_safe';
+/** 23 Dec 2026 (his pick): "+15 min" next to I'm safe, only on a tap. */
+export const ACT_ADD15 = 'add15';
 export const DEADLINE_NOTIF_ID = 'headout-deadline';
 const K_DEADLINE = 'headout_deadline_notif_v1';
 
@@ -227,12 +229,16 @@ export async function ensureJourneyAlertSetup(): Promise<void> {
       { identifier: ACT_SAFE, buttonTitle: "I'm safe", options: { opensAppToForeground: false } },
       { identifier: ACT_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: true } },
     ]);
+    // 23 Dec 2026 (Callistus's pick): I'm safe first (checks in, ends the
+    // trip), "+15 min" only moves the check-in time when tapped, I need help.
     await Notifications.setNotificationCategoryAsync(CAT_LIVE_CHECKIN, [
       { identifier: ACT_CHECKIN_SAFE, buttonTitle: "I'm safe", options: { opensAppToForeground: false } },
+      { identifier: ACT_ADD15, buttonTitle: '+15 min', options: { opensAppToForeground: false } },
       { identifier: ACT_LIVE_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: false } },
     ]);
     await Notifications.setNotificationCategoryAsync(CAT_DEADLINE, [
       { identifier: ACT_CHECKIN_SAFE, buttonTitle: "I'm safe", options: { opensAppToForeground: false } },
+      { identifier: ACT_ADD15, buttonTitle: '+15 min', options: { opensAppToForeground: false } },
       { identifier: ACT_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: true } },
     ]);
     setupDone = true;
@@ -449,6 +455,10 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
     await closeArrived(journeyToken, state.arrivedNotifiedAtMs != null ? 'arrived' : null);
     return;
   }
+  if (action === ACT_ADD15 && journeyToken) {
+    await addFifteenMinutes(journeyToken);
+    return;
+  }
   if (action === ACT_HELP) {
     if (fromLive && journeyToken) await restoreLive(journeyToken);
     openHeadOut({ help: '1' });
@@ -576,7 +586,7 @@ async function sendHelp(journeyToken: string): Promise<boolean> {
 // with the application"): each button tap is told to an open Head Out screen
 // at once, and saved so a screen opened later (or brought back to the front)
 // applies it too.
-export type JourneyActionKind = 'closed' | 'fine' | 'help_sent' | 'not_yet';
+export type JourneyActionKind = 'closed' | 'fine' | 'help_sent' | 'not_yet' | 'extended';
 export const K_LAST_ACTION = 'headout_last_notification_action_v1';
 const actionListeners = new Set<(kind: JourneyActionKind, journeyToken: string) => void>();
 export function onJourneyNotificationAction(fn: (kind: JourneyActionKind, journeyToken: string) => void): () => void {
@@ -618,6 +628,57 @@ async function reportFineWithRetry(journeyToken: string): Promise<boolean> {
     await new Promise((r) => setTimeout(r, 3000));
   }
   return false;
+}
+
+/** "+15 min" on the trip card / check-in alarm: the new check-in time is 15
+ *  minutes after the later of now and the old time. Server first; then this
+ *  phone's copies (trip card, alarm, saved journey) follow, and an open
+ *  screen is told. Nothing is ended and nobody is messaged. */
+async function addFifteenMinutes(journeyToken: string, nowMs = Date.now()): Promise<void> {
+  const target = await readJson<StoredTarget>(K_TARGET);
+  const due = target?.journeyToken === journeyToken && target.dueAtMs != null ? target.dueAtMs : null;
+  const fromNow = due == null || due < nowMs;
+  let newIso: string | null = null;
+  try {
+    const auth = await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null);
+    if (auth) {
+      const r = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/extend`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
+        body: JSON.stringify({ additional_mins: 15, from_now: fromNow }),
+      });
+      if (r.ok) newIso = ((await r.json().catch(() => ({}))) as any)?.expected_checkin_at ?? null;
+    }
+  } catch { /* newIso stays null */ }
+  const newDue = newIso ? Date.parse(newIso) : NaN;
+  if (!Number.isFinite(newDue)) {
+    await restoreLive(journeyToken, "Couldn't add time. Open DHARA or tap I'm safe").catch(() => {});
+    return;
+  }
+  try {
+    if (target && target.journeyToken === journeyToken) {
+      const next = { ...target, dueAtMs: newDue };
+      await AsyncStorage.setItem(K_TARGET, JSON.stringify(next));
+      await scheduleDeadlineAlert(next);
+    }
+    const raw = await AsyncStorage.getItem(SESSION_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    if (saved && saved.journeyToken === journeyToken) {
+      const mins = Math.max(saved.durationMins ?? 0, Math.ceil((newDue - (saved.startTime ?? nowMs)) / 60000));
+      await AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ ...saved, durationMins: mins, serverDeadlineAt: newIso }));
+    }
+    const st = await readJson<LiveState>(K_LIVE);
+    if (st && st.journeyToken === journeyToken) {
+      st.stage = null; st.holdUntil = null; st.lastTitle = null; st.lastBody = null;
+      await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
+    }
+    await Notifications.dismissNotificationAsync(DEADLINE_NOTIF_ID).catch(() => {});
+    const bg = await import('./headOutBgTracking');
+    await bg.updateBgTrackingDeadline(journeyToken, newIso);
+  } catch { /* the server already has the new time */ }
+  await postLive(journeyToken, `New check-in time ${clockText(newDue)} ✓`,
+    'Your trusted circle can still see where you are.', CAT_LIVE).catch(() => {});
+  await emitAction('extended', journeyToken);
 }
 
 async function closeArrived(journeyToken: string, reason: 'arrived' | null = 'arrived'): Promise<void> {

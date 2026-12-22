@@ -374,7 +374,7 @@ export default function HeadOut() {
       // listening (app closed or in the background) is applied now.
       if (saved?.journeyToken) {
         const last = await takeLastAction(saved.journeyToken).catch(() => null);
-        if (last && last !== 'closed' && isActive()) notifActionRef.current(last);
+        if (last && last !== 'closed' && last !== 'extended' && isActive()) notifActionRef.current(last);
       }
       if (saved?.journeyToken) setJourneyToken(saved.journeyToken);
       else if (!saved) setJourneyToken(null);   // trip ended elsewhere
@@ -390,7 +390,8 @@ export default function HeadOut() {
         if (st === 'active') void loadSavedRef.current(() => active);
       });
       const off = onJourneyNotificationAction((kind) => {
-        if (kind === 'closed') void loadSavedRef.current(() => active);
+        if (kind === 'closed' || kind === 'extended') void loadSavedRef.current(() => active);
+        if (kind === 'extended') setArrivedDismissedAt(Date.now());
         else notifActionRef.current(kind);
       });
       return () => { active = false; sub.remove(); off(); };
@@ -1877,16 +1878,30 @@ export default function HeadOut() {
                 </View>
               )}
 
+              {/* 23 Dec 2026 (Callistus: "check in" kept adding 15 minutes):
+                  the main button now really checks in (I'm safe ends the
+                  trip and tells her circle); more time is a small, separate
+                  choice she has to tap on purpose. */}
               <Pressable
                 testID="headout-check-in-now"
-                disabled={extending}
-                style={(s) => [styles.button, { marginTop: 14 }, focusRingStyle(s)]}
-                onPress={handleCheckInNow}
+                disabled={pendingSafe}
+                style={(s) => [styles.button, styles.safeButton, { marginTop: 14 }, focusRingStyle(s)]}
+                onPress={() => { void endSession(); }}
                 accessibilityRole="button"
-                accessibilityLabel="Check in now"
+                accessibilityLabel="I'm safe, check in"
               >
                 <Ionicons name="checkmark-done-outline" size={18} color="#fff" />
-                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{extending ? 'Checking in…' : 'Check in now'}</Text>
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{pendingSafe ? 'Checking in…' : "I'm safe, check in"}</Text>
+              </Pressable>
+              <Pressable
+                testID="headout-more-time"
+                disabled={extending || pendingSafe}
+                onPress={handleCheckInNow}
+                style={(s) => [{ alignSelf: 'center', marginTop: 10, paddingVertical: 6 }, focusRingStyle(s)]}
+                accessibilityRole="button"
+                accessibilityLabel="Not there yet, add 15 minutes"
+              >
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.linkTxt, styles.linkTxtUnderline]}>{extending ? 'Adding time…' : 'Not there yet? +15 min'}</Text>
               </Pressable>
               {!!extendError && <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.inlineError}>{extendError}</Text>}
 

@@ -28,7 +28,7 @@ test('ending the trip from the notification re-syncs an open screen', () => {
   assert.match(bg, /await emitAction\(.closed., journeyToken\)/);
   const idx = readFileSync(join('app', 'women', 'head-out', 'index.tsx'), 'utf8');
   assert.match(idx, /AppState\.addEventListener\('change'[\s\S]{0,120}loadSavedRef\.current/);
-  assert.match(idx, /onJourneyNotificationAction\(\(kind\) => \{\s*if \(kind === 'closed'\) void loadSavedRef\.current/);
+  assert.match(idx, /onJourneyNotificationAction\(\(kind\) => \{\s*if \(kind === 'closed' \|\| kind === 'extended'\) void loadSavedRef\.current/);
   assert.match(idx, /else if \(!saved\) setJourneyToken\(null\);/);
 });
 
@@ -79,4 +79,20 @@ test('23 Dec: every Head Out notification button is mirrored on the screen; in-a
   assert.equal((idx.match(/answeredOkayInApp\(journeyToken\)/g) ?? []).length, 2);
   const fam = readFileSync(join('app', 'family-journey', 'active.tsx'), 'utf8');
   assert.match(fam, /onFamilyNotificationTap\(/);
+});
+
+test('23 Dec (his pick): check-in = I\'m safe; +15 min only on a tap, in the app and on the notifications', () => {
+  const bg = readFileSync(join('src', 'women', 'headOutJourneyAlerts.ts'), 'utf8');
+  for (const cat of ['CAT_LIVE_CHECKIN', 'CAT_DEADLINE']) {
+    const re = new RegExp(`setNotificationCategoryAsync\\(${cat}, \\[[\\s\\S]{0,200}ACT_CHECKIN_SAFE[\\s\\S]{0,200}ACT_ADD15[\\s\\S]{0,200}I need help`);
+    assert.match(bg, re, cat);
+  }
+  assert.match(bg, /action === ACT_ADD15 && journeyToken\) \{\s*await addFifteenMinutes/);
+  assert.match(bg, /additional_mins: 15, from_now: fromNow/);
+  assert.match(bg, /emitAction\('extended', journeyToken\)/);
+  const idx = readFileSync(join('app', 'women', 'head-out', 'index.tsx'), 'utf8');
+  // The big button checks in; it no longer quietly adds time.
+  assert.match(idx, /testID="headout-check-in-now"[\s\S]{0,200}onPress=\{\(\) => \{ void endSession\(\); \}\}/);
+  assert.match(idx, /"I'm safe, check in"/);
+  assert.match(idx, /testID="headout-more-time"[\s\S]{0,120}onPress=\{handleCheckInNow\}/);
 });
