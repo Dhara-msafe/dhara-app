@@ -108,7 +108,12 @@ export function useLiveEta(
     const startD = Number.isFinite(route.fromLat) && Number.isFinite(route.fromLng)
       ? haversineMeters(route.fromLat, route.fromLng, destLat, destLng) : d;
     const plannedSpeed = route.durationSeconds > 0 ? startD / route.durationSeconds : 0;
-    return etaWithPace(plan, plannedSpeed, list);
+    // 23 Dec 2026 (Callistus: the time "moved here and there", 3 hours in a
+    // jam then 15 min): no more guessing from her pace. The server asks
+    // Google's live traffic every minute; between those, the time only counts
+    // down as she gets closer, and simply holds while she is stopped.
+    void plannedSpeed; void etaWithPace;
+    return plan;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeKey, lat, lng, destLat, destLng, tick]);
 }

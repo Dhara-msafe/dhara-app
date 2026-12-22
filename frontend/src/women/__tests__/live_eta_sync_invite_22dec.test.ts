@@ -50,3 +50,16 @@ test('invite buttons are registered at start and handled first', () => {
   assert.match(inv, /trusted-circle\/invitations\/\$\{encodeURIComponent\(linkId\)\}\/respond/);
   assert.match(inv, /opensAppToForeground: false/);
 });
+
+test('23 Dec: stuck in traffic, the time holds steady (no pace jumps); it counts down as she moves', async () => {
+  const { tripEtaSeconds, pushPaceSample } = await import('../etaMath');
+  const route = { durationSeconds: 15 * 60, fromLat: 17.40, fromLng: 78.48 };
+  const dest = { lat: 17.385, lng: 78.52 };
+  let samples: { t: number; d: number }[] = [];
+  const at = (s: number) => tripEtaSeconds(route, (samples = pushPaceSample(samples, s * 1000, 4500)), 17.40, 78.48, dest.lat, dest.lng);
+  const first = at(0);
+  assert.equal(first, 15 * 60);
+  assert.equal(at(300), first);          // 5 min stopped: same, no "3 hr"
+  const closer = tripEtaSeconds(route, samples, 17.395, 78.50, dest.lat, dest.lng)!;
+  assert.ok(closer < first);
+});

@@ -25,15 +25,15 @@ def _loc(off_m=5, acc=10, lat=18.004):
     return {"lat": lat, "lng": 79.500 + off_m * DEG_M, "accuracy": acc}
 
 
-def test_on_the_line_route_older_than_5_min_gets_a_traffic_refresh():
+def test_on_the_line_route_older_than_1_min_gets_a_traffic_refresh():
     import api.journey_router as jr
-    assert jr.ETA_REFRESH_S == int(os.environ.get("HEADOUT_ETA_REFRESH_S", 300))
+    assert jr.ETA_REFRESH_S == int(os.environ.get("HEADOUT_ETA_REFRESH_S", 60))
     assert jr._should_refresh_eta(_rec(), _loc(), NOW)
 
 
 def test_no_refresh_when_fresh_off_line_near_destination_bad_fix_or_capped():
     import api.journey_router as jr
-    assert not jr._should_refresh_eta(_rec(age_min=2), _loc(), NOW)           # route is fresh
+    assert not jr._should_refresh_eta(_rec(age_min=0.5), _loc(), NOW)         # route is fresh (30 s)
     assert not jr._should_refresh_eta(_rec(), _loc(off_m=60), NOW)            # off the line: re-plan instead
     assert not jr._should_refresh_eta(_rec(), _loc(lat=18.008), NOW)          # ~220 m from the destination
     assert not jr._should_refresh_eta(_rec(), _loc(acc=60), NOW)              # poor fix
@@ -48,7 +48,7 @@ def test_phone_saved_route_without_time_uses_journey_start():
     rec = _rec()
     rec["route"].pop("computed_at")
     assert jr._should_refresh_eta(rec, _loc(), NOW)
-    rec["created_at"] = (NOW - timedelta(minutes=1)).isoformat()
+    rec["created_at"] = (NOW - timedelta(seconds=30)).isoformat()
     assert not jr._should_refresh_eta(rec, _loc(), NOW)
 
 

@@ -67,7 +67,7 @@ export function etaWithPace(planEta: number, plannedSpeed: number, samples: Pace
  * 22 Dec 2026 (test report: "6 km to go · about 3 hr 33 min", then 44 min a
  * minute later): the trip notification used only her last few seconds of
  * speed, so a stop in traffic sent the time sky-high. It now uses the same
- * route time + real pace as the screen. Keeps `samples` (oldest first) and
+ * route time as the screen. Keeps `samples` (oldest first) and
  * returns seconds, or null when there is no route time to go on.
  */
 export function tripEtaSeconds(
@@ -78,10 +78,11 @@ export function tripEtaSeconds(
   if (!route || !(route.durationSeconds > 0)) return null;
   const plan = etaSecondsNow(route, curLat, curLng, destLat, destLng);
   if (plan == null) return null;
-  const startD = Number.isFinite(route.fromLat) && Number.isFinite(route.fromLng)
-    ? haversineMeters(route.fromLat, route.fromLng, destLat, destLng) : 0;
-  const plannedSpeed = startD > 0 ? startD / route.durationSeconds : 0;
-  return etaWithPace(plan, plannedSpeed, samples);
+  // 23 Dec 2026: Google's live-traffic time (refreshed by the server every
+  // minute), counted down by how much is left; it holds while she is stopped
+  // instead of jumping. `samples` is kept for the call shape only.
+  void samples;
+  return plan;
 }
 
 /** Adds a {t, d} reading at most every 5 s and drops ones older than the window. */

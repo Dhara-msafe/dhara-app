@@ -1179,9 +1179,10 @@ SERVER_REROUTE_MAX_PER_JOURNEY = 300
 # never saw new traffic. While she is on the line, the server now asks Google
 # again (traffic-aware) every ETA_REFRESH_S seconds and saves it as the route
 # (source "eta"), so her screen, the trip card and her circle's live map all
-# get a fresh time. Routes "Pro" tier: about 12 requests per hour of trip at
-# 5 min. 0 turns it off.
-ETA_REFRESH_S = _env_int("HEADOUT_ETA_REFRESH_S", 300)
+# get a fresh time. 23 Dec: every 60 s (his ask: "live, iterated all the
+# time"). Routes "Pro" India $3 / 1,000, 35,000 free a month: about 60
+# requests per hour of trip. 0 turns it off; raise it if costs grow.
+ETA_REFRESH_S = _env_int("HEADOUT_ETA_REFRESH_S", 60)
 _reroute_tasks: set = set()
 
 
@@ -2116,7 +2117,10 @@ async def guardian_live_data(token: str, v: Optional[str] = None, wait: int = 0)
     route = rec.get("route") or {}
     if route.get("points"):
         body["route"] = {"points": route["points"], "distance_m": route.get("distance_m"),
-                         "duration_s": route.get("duration_s")}
+                         "duration_s": route.get("duration_s"),
+                         # 23 Dec 2026: lets the live page count Google's
+                         # traffic time down from where it was planned.
+                         "from_lat": route.get("from_lat"), "from_lng": route.get("from_lng")}
     last = rec.get("last_location") or {}
     if last.get("lat") is not None and last.get("lng") is not None:
         body["position"] = {
@@ -2301,7 +2305,8 @@ function render(d){last=d;var name=d.name||'Your contact';var off=offRoute(d);
  $('call').classList.toggle('hide',!loud);
  if(d.position){setTxt('age',ago(d.position.age_seconds)+(d.position.age_seconds>=60?' ⚠︎':''));var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
   if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
-   var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);setTxt('eta',near?'Nearly there':dur(m*1.3/sp));setTxt('etak',near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left')}}
+   var r0=d.route&&d.route.duration_s&&d.route.from_lat!=null?dist({lat:d.route.from_lat,lng:d.route.from_lng},d.destination_point):0;
+   var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);setTxt('eta',near?'Nearly there':dur(r0>1?d.route.duration_s*Math.min(2,m/r0):m*1.3/sp));setTxt('etak',near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left')}}
  else{$('age').textContent='Waiting';$('eta').textContent=d.route&&d.route.duration_s?'~'+dur(d.route.duration_s):'–'}
  $('gmaps').classList.toggle('hide',!(danger&&d.position));$('gmnote').classList.toggle('hide',!danger);
  draw(d);return true}
