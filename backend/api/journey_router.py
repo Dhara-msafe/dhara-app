@@ -1174,6 +1174,14 @@ SERVER_REROUTE_OFF_M = 30.0
 SERVER_REROUTE_MIN_GAP_S = 10
 SERVER_REROUTE_MAX_ACCURACY_M = 30.0
 SERVER_REROUTE_MAX_PER_JOURNEY = 300
+# 22 Dec 2026 (Callistus: "the real-time ETA is not working"): the arrival
+# time came from the route planned at the start (or at the last re-plan) and
+# never saw new traffic. While she is on the line, the server now asks Google
+# again (traffic-aware) every ETA_REFRESH_S seconds and saves it as the route
+# (source "eta"), so her screen, the trip card and her circle's live map all
+# get a fresh time. Routes "Pro" tier: about 12 requests per hour of trip at
+# 5 min. 0 turns it off.
+ETA_REFRESH_S = _env_int("HEADOUT_ETA_REFRESH_S", 300)
 _reroute_tasks: set = set()
 
 
@@ -1238,8 +1246,39 @@ def _should_server_reroute(rec: dict, new_loc: dict, now: datetime) -> bool:
         return False
 
 
+def _should_refresh_eta(rec: dict, new_loc: dict, now: datetime) -> bool:
+    """On the line, not near the destination, route older than ETA_REFRESH_S."""
+    if ETA_REFRESH_S <= 0:
+        return False
+    route = rec.get("route") or {}
+    pts = route.get("points") or []
+    if len(pts) < 2 or rec.get("destination_lat") is None or rec.get("destination_lng") is None:
+        return False
+    if int(rec.get("server_reroute_count") or 0) >= SERVER_REROUTE_MAX_PER_JOURNEY:
+        return False
+    if not _good_fix(new_loc):
+        return False
+    near_m = max(300.0, float(rec.get("radius_meters") or 0))
+    if _meters_to_route(new_loc["lat"], new_loc["lng"],
+                        [[rec["destination_lat"], rec["destination_lng"]]]) <= near_m:
+        return False
+    since = route.get("computed_at") or rec.get("created_at")
+    for t, gap in ((since, ETA_REFRESH_S), (rec.get("server_reroute_at"), SERVER_REROUTE_MIN_GAP_S)):
+        if t:
+            try:
+                if (now - datetime.fromisoformat(t)).total_seconds() < gap:
+                    return False
+            except (TypeError, ValueError):
+                pass
+    try:
+        # Off the line is the re-plan's job (_should_server_reroute).
+        return _meters_to_route(new_loc["lat"], new_loc["lng"], pts) <= SERVER_REROUTE_OFF_M
+    except (KeyError, TypeError):
+        return False
+
+
 async def _server_reroute(token: str, lat: float, lng: float, dest_lat: float, dest_lng: float,
-                          now: datetime) -> bool:
+                          now: datetime, source: str = "server") -> bool:
     """Claim the slot atomically (one re-plan at a time), ask Google, save."""
     cutoff = (now - timedelta(seconds=SERVER_REROUTE_MIN_GAP_S)).isoformat()
     claim = await db.safety_journeys.update_one(
@@ -1269,7 +1308,7 @@ async def _server_reroute(token: str, lat: float, lng: float, dest_lat: float, d
         "from_lat":    lat,
         "from_lng":    lng,
         "computed_at": datetime.now(timezone.utc).isoformat(),
-        "source":      "server",
+        "source":      source,
     }
     res = await db.safety_journeys.update_one(
         {"token": token, "status": {"$ne": "safe"}, "sharing_revoked_at": None},
@@ -1378,9 +1417,11 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
     # 21 Dec 2026: re-plan on the server when she has left the line, without
     # holding up this upload (the phone may be in a pocket with the app shut).
     try:
-        if _should_server_reroute(rec, location_doc, now):
+        src = ("server" if _should_server_reroute(rec, location_doc, now)
+               else "eta" if _should_refresh_eta(rec, location_doc, now) else None)
+        if src:
             t = asyncio.create_task(_server_reroute(
-                token, body.lat, body.lng, rec["destination_lat"], rec["destination_lng"], now))
+                token, body.lat, body.lng, rec["destination_lat"], rec["destination_lng"], now, src))
             _reroute_tasks.add(t)
             t.add_done_callback(_reroute_tasks.discard)
     except Exception as e:

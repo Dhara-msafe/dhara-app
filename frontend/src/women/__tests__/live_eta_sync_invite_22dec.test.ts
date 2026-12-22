@@ -1,0 +1,52 @@
+// 22 Dec 2026 (Callistus): live arrival time, "I've arrived" on the
+// notification ends the trip in sync with the app, invite Accept / Decline.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseServerRoute, isEtaRefresh } from '../serverRoute';
+import { inviteAnswer, inviteResultText, ACT_INVITE_ACCEPT, ACT_INVITE_DECLINE, INVITE_CATEGORY } from '../../trustedCircle/inviteButtons';
+
+test('server route keeps its source; "eta" = traffic refresh, not a re-plan', () => {
+  const r = parseServerRoute({ route: { points: [[1, 2], [1.01, 2]], computed_at: 'x', source: 'eta', duration_s: 600 } })!;
+  assert.equal(r.source, 'eta');
+  assert.ok(isEtaRefresh(r));
+  assert.ok(!isEtaRefresh({ source: 'server' }));
+  assert.ok(!isEtaRefresh(null));
+});
+
+test('traffic refresh does not trip the triangle rule (phone + screen)', () => {
+  const bg = readFileSync(join('src', 'women', 'headOutJourneyAlerts.ts'), 'utf8');
+  assert.match(bg, /r\.source === 'eta'[\s\S]{0,200}routeKey: routeKey\(thinned\)/);
+  const idx = readFileSync(join('app', 'women', 'head-out', 'index.tsx'), 'utf8');
+  assert.match(idx, /r\.source === 'eta'[\s\S]{0,200}followRef\.current = \{ \.\.\.followRef\.current, key:/);
+});
+
+test('ending the trip from the notification re-syncs an open screen', () => {
+  const bg = readFileSync(join('src', 'women', 'headOutJourneyAlerts.ts'), 'utf8');
+  assert.match(bg, /export function onJourneyClosedFromNotification/);
+  assert.match(bg, /closedListeners\.forEach/);
+  const idx = readFileSync(join('app', 'women', 'head-out', 'index.tsx'), 'utf8');
+  assert.match(idx, /AppState\.addEventListener\('change'[\s\S]{0,120}loadSavedRef\.current/);
+  assert.match(idx, /onJourneyClosedFromNotification\(\(\) => \{ void loadSavedRef\.current/);
+  assert.match(idx, /else if \(!saved\) setJourneyToken\(null\);/);
+});
+
+test('invite buttons: Accept / Decline map to the answer; plain tap is not handled', () => {
+  assert.equal(INVITE_CATEGORY, 'dhara-invite');
+  assert.equal(inviteAnswer(ACT_INVITE_ACCEPT), 'accept');
+  assert.equal(inviteAnswer(ACT_INVITE_DECLINE), 'decline');
+  assert.equal(inviteAnswer('expo.modules.notifications.actions.DEFAULT'), null);
+  assert.match(inviteResultText('accept', true, 'Asha').body, /Asha's safety alerts/);
+  assert.match(inviteResultText('decline', true, null).title, /declined/);
+  assert.match(inviteResultText('accept', false).body, /Open DHARA/);
+});
+
+test('invite buttons are registered at start and handled first', () => {
+  const bg = readFileSync(join('src', 'women', 'headOutJourneyAlerts.ts'), 'utf8');
+  assert.match(bg, /m\.ensureInviteCategory\(\)/);
+  assert.match(bg, /handleInviteResponse\(resp\)\) return;/);
+  const inv = readFileSync(join('src', 'trustedCircle', 'inviteNotification.ts'), 'utf8');
+  assert.match(inv, /trusted-circle\/invitations\/\$\{encodeURIComponent\(linkId\)\}\/respond/);
+  assert.match(inv, /opensAppToForeground: false/);
+});

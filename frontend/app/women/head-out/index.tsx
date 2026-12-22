@@ -17,7 +17,7 @@ import {
 } from '@/src/women/headOutBgTracking';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
 import { KeepSharingCard } from '@/src/women/KeepSharingCard';
-import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation } from '@/src/women/headOutJourneyAlerts';
+import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation, onJourneyClosedFromNotification } from '@/src/women/headOutJourneyAlerts';
 import {
   trackAway, DEVIATION_SNOOZE_MS, type AwayState,
   routeKey, progressAlongRoute, offRouteLately, REROUTE_OFF_M, AWAY_MARGIN_M, MAX_ACCURACY_FOR_DEVIATION_M,
@@ -346,32 +346,43 @@ export default function HeadOut() {
   // to avoid a file+folder name collision at the router level for the
   // exact path "/women/head-out" — see git history around Nov 2026 for the
   // routing bug that motivated this move.
+  // 22 Dec 2026 (Callistus: "I've arrived" on the notification must end the
+  // whole trip, in sync with the app): the same read also runs when DHARA
+  // comes back to the front and the moment a notification button ends the
+  // trip while the app is alive, so the screen never keeps a finished trip.
+  const loadSavedRef = useRef<(isActive: () => boolean) => Promise<void>>(async () => {});
+  loadSavedRef.current = async (isActive: () => boolean) => {
+    try {
+      const [raw, contacts, closedByTap] = await Promise.all([
+        AsyncStorage.getItem(SESSION_KEY),
+        getCircle(),
+        AsyncStorage.getItem(K_CLOSED_FROM_NOTIFICATION),
+      ]);
+      if (!isActive()) return;
+      setCircle(contacts);
+      const saved = raw ? JSON.parse(raw) : null;
+      // 12 Dec 2026: she tapped "I've arrived safely" on the lock-screen
+      // prompt; show the same "You're marked safe" screen as in the app.
+      if (closedByTap) {
+        AsyncStorage.removeItem(K_CLOSED_FROM_NOTIFICATION).catch(() => {});
+        if (!saved) setSafeConfirmed(true);
+      }
+      setSession(saved);
+      if (saved?.journeyToken) setJourneyToken(saved.journeyToken);
+      else if (!saved) setJourneyToken(null);   // trip ended elsewhere
+      if (saved?.locationConsent) setLocationConsentGiven(true);
+    } catch {}
+    if (isActive()) setLoading(false);
+  };
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      (async () => {
-        try {
-          const [raw, contacts, closedByTap] = await Promise.all([
-            AsyncStorage.getItem(SESSION_KEY),
-            getCircle(),
-            AsyncStorage.getItem(K_CLOSED_FROM_NOTIFICATION),
-          ]);
-          if (!active) return;
-          setCircle(contacts);
-          const saved = raw ? JSON.parse(raw) : null;
-          // 12 Dec 2026: she tapped "I've arrived safely" on the lock-screen
-          // prompt; show the same "You're marked safe" screen as in the app.
-          if (closedByTap) {
-            AsyncStorage.removeItem(K_CLOSED_FROM_NOTIFICATION).catch(() => {});
-            if (!saved) setSafeConfirmed(true);
-          }
-          setSession(saved);
-          if (saved?.journeyToken) setJourneyToken(saved.journeyToken);
-          if (saved?.locationConsent) setLocationConsentGiven(true);
-        } catch {}
-        if (active) setLoading(false);
-      })();
-      return () => { active = false; };
+      void loadSavedRef.current(() => active);
+      const sub = AppState.addEventListener('change', (st) => {
+        if (st === 'active') void loadSavedRef.current(() => active);
+      });
+      const off = onJourneyClosedFromNotification(() => { void loadSavedRef.current(() => active); });
+      return () => { active = false; sub.remove(); off(); };
     }, []),
   );
 
@@ -1082,6 +1093,11 @@ export default function HeadOut() {
     if (!journeyToken || sharingOver) return;
     const now = Date.now();
     adoptedRouteKeyRef.current = `${journeyToken}:${now}`;
+    // 22 Dec 2026: a traffic refresh (source "eta") is the same road with a
+    // fresh arrival time, not a re-plan: keep the triangle rule's memory.
+    if (r.source === 'eta' && r.points.length >= 2) {
+      followRef.current = { ...followRef.current, key: `${journeyToken}:${routeKey(r.points)}`, bestAlongM: null };
+    }
     setRouteInfo(prev => ({
       polyline: r.points,
       distanceMeters: r.distanceM ?? prev?.distanceMeters ?? 0,

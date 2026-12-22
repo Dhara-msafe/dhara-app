@@ -38,7 +38,7 @@ import { router } from 'expo-router';
 import { storage } from '@/src/utils/storage';
 import { API_BASE } from '@/src/auth';
 import {
-  evaluateFix, emptyAlertState, snoozeArrived, acknowledgeDeviation, needsReroute, thinRoute,
+  evaluateFix, emptyAlertState, snoozeArrived, acknowledgeDeviation, needsReroute, thinRoute, routeKey,
   type AlertState, type AlertTarget, type Fix, type LatLng,
 } from '@/src/women/journeyAlertRules';
 import { haversineMeters } from '@/src/utils/mapValidation';
@@ -473,6 +473,13 @@ export async function adoptServerRoute(journeyToken: string, r: ServerRoute, now
         ? { durationSeconds: r.durationS, fromLat: r.fromLat, fromLng: r.fromLng } : cur.eta ?? null,
     }));
     await AsyncStorage.setItem(K_REROUTE, JSON.stringify({ journeyToken, at: nowMs }));
+    // 22 Dec 2026: a traffic refresh of the same road is not a re-plan, so it
+    // must not count as "left the route" for the triangle rule.
+    const thinned = thinRoute(r.points, 300);
+    if (r.source === 'eta' && thinned && thinned.length >= 2) {
+      const st = (await readJson<AlertState>(K_STATE)) ?? emptyAlertState();
+      await AsyncStorage.setItem(K_STATE, JSON.stringify({ ...st, routeKey: routeKey(thinned), bestAlongM: null }));
+    }
   } catch { /* never break location upload */ }
 }
 
@@ -554,6 +561,14 @@ async function sendHelp(journeyToken: string): Promise<boolean> {
   } catch { return false; }
 }
 
+// 22 Dec 2026: lets an open Head Out screen drop the trip the moment a
+// notification button ends it (the screen also re-reads on return to front).
+const closedListeners = new Set<() => void>();
+export function onJourneyClosedFromNotification(fn: () => void): () => void {
+  closedListeners.add(fn);
+  return () => { closedListeners.delete(fn); };
+}
+
 async function closeArrived(journeyToken: string, reason: 'arrived' | null = 'arrived'): Promise<void> {
   let ok = false;
   try {
@@ -584,6 +599,7 @@ async function closeArrived(journeyToken: string, reason: 'arrived' | null = 'ar
     await AsyncStorage.multiRemove([K_BG_CTX, K_TARGET, K_STATE, K_REROUTE]);
     await AsyncStorage.setItem(K_CLOSED_FROM_NOTIFICATION, JSON.stringify({ journeyToken, at: new Date().toISOString() }));
   } catch { /* ignore */ }
+  closedListeners.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
   await show("Your circle knows you're safe ✓", 'Journey ended and location sharing stopped.').catch(() => {});
 }
 
@@ -611,6 +627,11 @@ async function readJson<T>(key: string): Promise<T | null> {
 // registered on every Android build, not only with Head Out tracking on.
 async function handleAnyJourneyResponse(resp: Notifications.NotificationResponse | null | undefined): Promise<void> {
   if (!resp) return;
+  // 22 Dec 2026: Accept / Decline on a Trusted Circle invite notification.
+  try {
+    const { handleInviteResponse } = await import('@/src/trustedCircle/inviteNotification');
+    if (await handleInviteResponse(resp)) return;
+  } catch { /* fall through */ }
   try {
     const { handleOngoingResponse } = await import('@/src/familyJourney/ongoing');
     if (await handleOngoingResponse(resp)) return;
@@ -627,6 +648,8 @@ if (Platform.OS === 'android' || Platform.OS === 'ios') {
       }
     });
     Notifications.registerTaskAsync(NOTIFICATION_TASK).catch(() => {});
+    // The invite buttons must exist before an invite push arrives.
+    import('@/src/trustedCircle/inviteNotification').then((m) => m.ensureInviteCategory()).catch(() => {});
     Notifications.addNotificationResponseReceivedListener((resp) => { void handleAnyJourneyResponse(resp); });
     // Opened from a tap while the app was closed.
     Notifications.getLastNotificationResponseAsync().then((r) => { void handleAnyJourneyResponse(r); }).catch(() => {});

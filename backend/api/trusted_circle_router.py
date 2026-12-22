@@ -574,6 +574,10 @@ async def invite(body: InviteIn, user: dict = Depends(current_user)):
                     "message": f"{doc['owner_name']} wants to add you to their Trusted Circle",
                     "action_url": f"/invite/{link_id}",
                     "inbox": "0",   # listed under Invitations from the link itself
+                    # 22 Dec 2026: Accept / Decline right on the notification.
+                    "categoryId": "dhara-invite",
+                    "invite_link_id": link_id,
+                    "owner_name": doc.get("owner_name") or "",
                 },
                 idempotency_key=f"tc_invite:{link_id}",
             )

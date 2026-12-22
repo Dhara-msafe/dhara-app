@@ -191,6 +191,23 @@ def _build_message(token: str, data: dict) -> dict:
     colour = str(data.get("color") or "")
     if colour.startswith("#") and len(colour) == 7:
         note["color"] = colour
+    if str_data.get("categoryId"):
+        # 22 Dec 2026: a push with buttons (e.g. invite Accept / Decline). A
+        # "notification" message is drawn by Android itself, without buttons;
+        # a data-only one is drawn by the app (expo-notifications reads
+        # title / message / categoryId / channelId from the data), which adds
+        # the buttons registered for that category. Older apps still show it,
+        # just without the buttons.
+        str_data.setdefault("channelId", note["channel_id"])
+        if note.get("color"):
+            str_data.setdefault("color", note["color"])
+        return {
+            "message": {
+                "token": token,
+                "data": str_data,
+                "android": {"priority": "HIGH"},
+            }
+        }
     return {
         "message": {
             "token": token,
