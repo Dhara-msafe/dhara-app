@@ -43,6 +43,8 @@ import {
 } from '@/src/women/journeyAlertRules';
 import { haversineMeters } from '@/src/utils/mapValidation';
 import type { ServerRoute } from '@/src/women/serverRoute';
+import { tripEtaSeconds, pushPaceSample } from './etaMath';
+import type { EtaRoute, PaceSample } from './etaMath';
 import { liveNotificationText, nextSpeed, sameText, checkinStageText, deadlineAlertText } from '@/src/women/headOutLiveText';
 
 const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
@@ -107,9 +109,11 @@ interface LiveState {
   lastPostAt: number;
   /** 20 Dec 2026: what the one trip card shows now. */
   lastTitle?: string | null;
-  stage?: 'arrived' | 'missed' | 'told' | null;
+  stage?: 'soon' | 'arrived' | 'missed' | 'told' | null;
   /** "Are you okay?" stays on the card until answered or until this time. */
   holdUntil?: number | null;
+  /** 22 Dec 2026: recent {t, d} readings for the real-pace arrival time. */
+  pace?: PaceSample[];
 }
 
 export function journeyAlertsSupported(): boolean {
@@ -124,6 +128,11 @@ interface StoredTarget extends AlertTarget {
   autoNotify?: boolean;
   /** 21 Dec 2026: computed_at of the server route held in `route`. */
   routeV?: string | null;
+  /** 22 Dec 2026: the route's time and where she stood when it was planned,
+   *  so the trip card shows the same arrival time as the screen. */
+  eta?: EtaRoute | null;
+  /** Minutes before the check-in time that the card asks her to check in. */
+  remindMin?: number | null;
 }
 
 // ── Target (set by the Head Out screen) ─────────────────────────────────────
@@ -274,11 +283,16 @@ async function updateLive(journeyToken: string, target: StoredTarget, fix: Fix, 
     st = { ...st, speedMps: moved < 5 && secs > 0 ? (st.speedMps ?? 0) * 0.7 : nextSpeed(st.speedMps, moved, secs), lastLat: fix.lat, lastLng: fix.lng, lastAt: nowMs };
     if (leftM > st.startDistM) st.startDistM = leftM;    // she went further away first
   }
-  const live = liveNotificationText({ startDistM: st.startDistM, leftM, speedMps: st.speedMps, arrivalRadiusM: target.radiusM });
+  st.pace = pushPaceSample(st.pace ?? [], nowMs, leftM);
+  const etaSec = tripEtaSeconds(target.eta, st.pace, fix.lat, fix.lng, target.destLat, target.destLng);
+  const live = liveNotificationText({ startDistM: st.startDistM, leftM, speedMps: st.speedMps, arrivalRadiusM: target.radiusM, etaSec });
   // "Are you okay?" stays on the card until she answers (or the server told her circle).
   if (st.holdUntil && nowMs < st.holdUntil) { await AsyncStorage.setItem(K_LIVE, JSON.stringify(st)); return; }
   st.holdUntil = null;
-  const stage = checkinStageText({ near: live.done >= 1, dueAtMs: target.dueAtMs, nowMs, autoNotify: target.autoNotify, graceMin: CHECKIN_GRACE_MIN });
+  const stage = checkinStageText({
+    near: live.done >= 1, dueAtMs: target.dueAtMs, nowMs, autoNotify: target.autoNotify, graceMin: CHECKIN_GRACE_MIN,
+    remindMin: target.remindMin ?? undefined, leftText: live.body.split('\n')[1] ?? '',
+  });
   const title = stage ? stage.title : live.title;
   const body = stage ? stage.body : live.body;
   const stageNow = stage?.stage ?? null;
@@ -287,7 +301,8 @@ async function updateLive(journeyToken: string, target: StoredTarget, fix: Fix, 
     && (changedStage || nowMs - st.lastPostAt >= LIVE_MIN_GAP_MS || live.done >= 1);
   if (due) {
     // One beep when she arrives (the check-in-time alarm beeps for "missed").
-    const loud = changedStage && stageNow === 'arrived' && AppState.currentState !== 'active';
+    // 22 Dec 2026: "Check in by T" also beeps once (it replaces the server reminder).
+    const loud = changedStage && (stageNow === 'arrived' || stageNow === 'soon') && AppState.currentState !== 'active';
     await postLive(journeyToken, title, body, stage ? CAT_LIVE_CHECKIN : CAT_LIVE, loud ? CHANNEL_ID : LIVE_CHANNEL_ID);
     // The check-in-time alarm folds back into the one trip card.
     if (changedStage && (stageNow === 'missed' || stageNow === 'told')) {
@@ -452,7 +467,11 @@ export async function adoptServerRoute(journeyToken: string, r: ServerRoute, now
   try {
     const cur = await readJson<StoredTarget>(K_TARGET);
     if (!cur || cur.journeyToken !== journeyToken) return;
-    await AsyncStorage.setItem(K_TARGET, JSON.stringify({ ...cur, route: thinRoute(r.points, 300), routeV: r.computedAt }));
+    await AsyncStorage.setItem(K_TARGET, JSON.stringify({
+      ...cur, route: thinRoute(r.points, 300), routeV: r.computedAt,
+      eta: r.durationS != null && r.fromLat != null && r.fromLng != null
+        ? { durationSeconds: r.durationS, fromLat: r.fromLat, fromLng: r.fromLng } : cur.eta ?? null,
+    }));
     await AsyncStorage.setItem(K_REROUTE, JSON.stringify({ journeyToken, at: nowMs }));
   } catch { /* never break location upload */ }
 }

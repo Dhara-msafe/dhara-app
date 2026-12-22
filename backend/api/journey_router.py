@@ -1145,7 +1145,7 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
-STOP_ASK_MIN = _env_int("HEADOUT_STOP_ASK_MIN", 8)
+STOP_ASK_MIN = _env_int("HEADOUT_STOP_ASK_MIN", 10)
 STOP_ANSWER_MIN = _env_int("HEADOUT_STOP_ANSWER_MIN", 5)
 SILENT_ALERT_MIN = _env_int("HEADOUT_SILENT_ALERT_MIN", 3)
 STOP_MOVE_M = 40.0

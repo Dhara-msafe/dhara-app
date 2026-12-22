@@ -21,7 +21,7 @@ def _rec(**kw):
         "expected_checkin_at": iso(30), "expires_at": iso(600), "auto_notify_on_no_response": True,
         "destination_lat": 18.02, "destination_lng": 79.5, "radius_meters": 100,
         "first_location": {"lat": 18.0, "lng": 79.5}, "heartbeat_capable": True,
-        "still_anchor": {"lat": 18.01, "lng": 79.5, "since": iso(-9)},
+        "still_anchor": {"lat": 18.01, "lng": 79.5, "since": iso(-11)},
         "last_location": {"lat": 18.01, "lng": 79.5, "accuracy": 8, "updated_at": iso(0), "received_at": iso(0)},
     }
     rec.update(kw)
@@ -62,13 +62,14 @@ async def _run(rec, modified=1):
 
 
 @pytest.mark.asyncio
-async def test_still_for_8_minutes_asks_her_first():
+async def test_still_for_10_minutes_asks_her_first():
+    # 22 Dec 2026: ask time 8 -> 10 min (traffic jams, test report #4).
     n, db, push, notify = await _run(_rec())
     assert n == 1
     assert push.await_args.kwargs["data"]["title"] == "Are you okay?"
     assert notify.await_count == 0
     s = db.safety_journeys.update_one.await_args.args[1]["$set"]
-    assert s["stop_asked_at"] and s["stop_asked_for"] == iso(-9)
+    assert s["stop_asked_at"] and s["stop_asked_for"] == iso(-11)
 
 
 @pytest.mark.asyncio
