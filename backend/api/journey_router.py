@@ -1145,7 +1145,7 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
-STOP_ASK_MIN = _env_int("HEADOUT_STOP_ASK_MIN", 8)
+STOP_ASK_MIN = _env_int("HEADOUT_STOP_ASK_MIN", 10)
 STOP_ANSWER_MIN = _env_int("HEADOUT_STOP_ANSWER_MIN", 5)
 SILENT_ALERT_MIN = _env_int("HEADOUT_SILENT_ALERT_MIN", 3)
 STOP_MOVE_M = 40.0
@@ -1174,6 +1174,23 @@ SERVER_REROUTE_OFF_M = 30.0
 SERVER_REROUTE_MIN_GAP_S = 10
 SERVER_REROUTE_MAX_ACCURACY_M = 30.0
 SERVER_REROUTE_MAX_PER_JOURNEY = 300
+# 22 Dec 2026 (Callistus: "the real-time ETA is not working"): the arrival
+# time came from the route planned at the start (or at the last re-plan) and
+# never saw new traffic. The server asks Google again (traffic-aware) and
+# saves it as the route (source "eta"), so her screen, the trip card and her
+# circle's live map all get a fresh time.
+# 23 Dec 2026 (his ask: not every minute, only "when there is traffic or no
+# movement"): it asks only when she is FALLING BEHIND the planned time, i.e.
+# stopped or crawling. On plan, the time just counts down as she gets closer,
+# with no Google call. Rules:
+#  - behind plan by ETA_BEHIND_S (2 min) or more since the last Google time;
+#  - at most every ETA_REFRESH_S (60 s); still standing in the same spot as
+#    the last ask: at most every ETA_STILL_GAP_S (5 min).
+# Routes "Pro" India $3 / 1,000, 35,000 free a month. ETA_REFRESH_S 0 = off.
+ETA_REFRESH_S = _env_int("HEADOUT_ETA_REFRESH_S", 60)
+ETA_BEHIND_S = _env_int("HEADOUT_ETA_BEHIND_S", 120)
+ETA_STILL_GAP_S = _env_int("HEADOUT_ETA_STILL_GAP_S", 300)
+ETA_STILL_M = 60.0
 _reroute_tasks: set = set()
 
 
@@ -1238,8 +1255,73 @@ def _should_server_reroute(rec: dict, new_loc: dict, now: datetime) -> bool:
         return False
 
 
+def _seconds_behind_plan(route: dict, dest_lat: float, dest_lng: float,
+                        lat: float, lng: float, now: datetime) -> Optional[float]:
+    """How much later than Google's last time she will arrive, if she keeps
+    the share of distance she has covered since then (seconds; <0 = ahead)."""
+    try:
+        dur = float(route.get("duration_s") or 0)
+        t0 = datetime.fromisoformat(route["computed_at"])
+        f_lat, f_lng = float(route["from_lat"]), float(route["from_lng"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if dur <= 0:
+        return None
+    start_m = _meters_to_route(f_lat, f_lng, [[dest_lat, dest_lng]])
+    if start_m < 1:
+        return None
+    left_m = _meters_to_route(lat, lng, [[dest_lat, dest_lng]])
+    shown_left = dur * min(2.0, left_m / start_m)          # what the app shows now
+    planned_left = max(0.0, dur - (now - t0).total_seconds())
+    return shown_left - planned_left
+
+
+def _should_refresh_eta(rec: dict, new_loc: dict, now: datetime) -> bool:
+    """On the line, not near the destination, and falling behind the plan
+    (stopped or slow: traffic). See ETA_* above."""
+    if ETA_REFRESH_S <= 0:
+        return False
+    route = rec.get("route") or {}
+    pts = route.get("points") or []
+    if len(pts) < 2 or rec.get("destination_lat") is None or rec.get("destination_lng") is None:
+        return False
+    if int(rec.get("server_reroute_count") or 0) >= SERVER_REROUTE_MAX_PER_JOURNEY:
+        return False
+    if not _good_fix(new_loc):
+        return False
+    near_m = max(300.0, float(rec.get("radius_meters") or 0))
+    if _meters_to_route(new_loc["lat"], new_loc["lng"],
+                        [[rec["destination_lat"], rec["destination_lng"]]]) <= near_m:
+        return False
+    gap = ETA_REFRESH_S
+    try:
+        if (route.get("source") == "eta"
+                and _meters_to_route(new_loc["lat"], new_loc["lng"],
+                                     [[float(route["from_lat"]), float(route["from_lng"])]]) <= ETA_STILL_M):
+            gap = max(gap, ETA_STILL_GAP_S)     # still stuck where we last asked
+    except (KeyError, TypeError, ValueError):
+        pass
+    since = route.get("computed_at") or rec.get("created_at")
+    for t, g in ((since, gap), (rec.get("server_reroute_at"), SERVER_REROUTE_MIN_GAP_S)):
+        if t:
+            try:
+                if (now - datetime.fromisoformat(t)).total_seconds() < g:
+                    return False
+            except (TypeError, ValueError):
+                pass
+    try:
+        # Off the line is the re-plan's job (_should_server_reroute).
+        if _meters_to_route(new_loc["lat"], new_loc["lng"], pts) > SERVER_REROUTE_OFF_M:
+            return False
+    except (KeyError, TypeError):
+        return False
+    behind = _seconds_behind_plan(route, rec["destination_lat"], rec["destination_lng"],
+                                  new_loc["lat"], new_loc["lng"], now)
+    return behind is not None and behind >= ETA_BEHIND_S
+
+
 async def _server_reroute(token: str, lat: float, lng: float, dest_lat: float, dest_lng: float,
-                          now: datetime) -> bool:
+                          now: datetime, source: str = "server") -> bool:
     """Claim the slot atomically (one re-plan at a time), ask Google, save."""
     cutoff = (now - timedelta(seconds=SERVER_REROUTE_MIN_GAP_S)).isoformat()
     claim = await db.safety_journeys.update_one(
@@ -1269,7 +1351,7 @@ async def _server_reroute(token: str, lat: float, lng: float, dest_lat: float, d
         "from_lat":    lat,
         "from_lng":    lng,
         "computed_at": datetime.now(timezone.utc).isoformat(),
-        "source":      "server",
+        "source":      source,
     }
     res = await db.safety_journeys.update_one(
         {"token": token, "status": {"$ne": "safe"}, "sharing_revoked_at": None},
@@ -1378,9 +1460,11 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
     # 21 Dec 2026: re-plan on the server when she has left the line, without
     # holding up this upload (the phone may be in a pocket with the app shut).
     try:
-        if _should_server_reroute(rec, location_doc, now):
+        src = ("server" if _should_server_reroute(rec, location_doc, now)
+               else "eta" if _should_refresh_eta(rec, location_doc, now) else None)
+        if src:
             t = asyncio.create_task(_server_reroute(
-                token, body.lat, body.lng, rec["destination_lat"], rec["destination_lng"], now))
+                token, body.lat, body.lng, rec["destination_lat"], rec["destination_lng"], now, src))
             _reroute_tasks.add(t)
             t.add_done_callback(_reroute_tasks.discard)
     except Exception as e:
@@ -2075,7 +2159,10 @@ async def guardian_live_data(token: str, v: Optional[str] = None, wait: int = 0)
     route = rec.get("route") or {}
     if route.get("points"):
         body["route"] = {"points": route["points"], "distance_m": route.get("distance_m"),
-                         "duration_s": route.get("duration_s")}
+                         "duration_s": route.get("duration_s"),
+                         # 23 Dec 2026: lets the live page count Google's
+                         # traffic time down from where it was planned.
+                         "from_lat": route.get("from_lat"), "from_lng": route.get("from_lng")}
     last = rec.get("last_location") or {}
     if last.get("lat") is not None and last.get("lng") is not None:
         body["position"] = {
@@ -2260,7 +2347,8 @@ function render(d){last=d;var name=d.name||'Your contact';var off=offRoute(d);
  $('call').classList.toggle('hide',!loud);
  if(d.position){setTxt('age',ago(d.position.age_seconds)+(d.position.age_seconds>=60?' ⚠︎':''));var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
   if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
-   var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);setTxt('eta',near?'Nearly there':dur(m*1.3/sp));setTxt('etak',near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left')}}
+   var r0=d.route&&d.route.duration_s&&d.route.from_lat!=null?dist({lat:d.route.from_lat,lng:d.route.from_lng},d.destination_point):0;
+   var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);setTxt('eta',near?'Nearly there':dur(r0>1?d.route.duration_s*Math.min(2,m/r0):m*1.3/sp));setTxt('etak',near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left')}}
  else{$('age').textContent='Waiting';$('eta').textContent=d.route&&d.route.duration_s?'~'+dur(d.route.duration_s):'–'}
  $('gmaps').classList.toggle('hide',!(danger&&d.position));$('gmnote').classList.toggle('hide',!danger);
  draw(d);return true}

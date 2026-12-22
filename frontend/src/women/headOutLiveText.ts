@@ -25,19 +25,29 @@ export function minutesText(sec: number | null): string {
   return m < 60 ? `about ${m} min` : `about ${Math.floor(m / 60)} hr ${m % 60} min`;
 }
 
+/** Below this speed (m/s) and with no route time, no time is shown. */
+export const MIN_SPEED_FOR_TIME_MPS = 0.8;
+
 export type LiveTextInput = {
   startDistM: number;
   leftM: number;
   /** Smoothed speed in m/s, or null while unknown / standing still. */
   speedMps: number | null;
   arrivalRadiusM: number;
+  /** 22 Dec 2026: seconds left from the route time + real pace (etaMath
+   *  tripEtaSeconds). When given, used instead of the speed guess. */
+  etaSec?: number | null;
 };
 
 export function liveNotificationText(i: LiveTextInput): { title: string; body: string; done: number } {
   const span = Math.max(i.startDistM - i.arrivalRadiusM, 1);
   const done = i.leftM <= i.arrivalRadiusM ? 1 : (i.startDistM - i.leftM) / span;
   const near = i.leftM <= i.arrivalRadiusM;
-  const eta = !near && i.speedMps && i.speedMps > 0.4 ? minutesText(i.leftM / i.speedMps) : '';
+  // Route time when known; otherwise her speed, but only while she is
+  // really moving (a crawl in traffic must not show "about 3 hr 33 min").
+  const eta = near ? ''
+    : i.etaSec != null && Number.isFinite(i.etaSec) ? minutesText(i.etaSec)
+    : i.speedMps && i.speedMps >= MIN_SPEED_FOR_TIME_MPS ? minutesText(i.leftM / i.speedMps) : '';
   const parts = [near ? 'You are at your destination' : distanceText(i.leftM), eta].filter(Boolean);
   return {
     title: 'Head Out · sharing your live location',
@@ -71,13 +81,13 @@ export function clockText(ms: number): string {
   return `${h % 12 === 0 ? 12 : h % 12}:${m < 10 ? '0' : ''}${m} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-export type CheckinStage = { stage: 'arrived' | 'missed' | 'told'; title: string; body: string };
+export type CheckinStage = { stage: 'soon' | 'arrived' | 'missed' | 'told'; title: string; body: string };
 
 /** Pinned-notification text for the check-in part of the trip, or null while
  *  she is still on her way and the check-in time hasn't passed.
  *  20 Dec 2026 (Callistus, "clean, Uber style"): ONE trip notification that
  *  changes; arrival reads like a ride app's "You've arrived". */
-export function checkinStageText(i: { near: boolean; dueAtMs: number | null | undefined; nowMs: number; autoNotify?: boolean; graceMin?: number }): CheckinStage | null {
+export function checkinStageText(i: { near: boolean; dueAtMs: number | null | undefined; nowMs: number; autoNotify?: boolean; graceMin?: number; remindMin?: number; leftText?: string }): CheckinStage | null {
   const due = i.dueAtMs != null && Number.isFinite(i.dueAtMs) ? i.dueAtMs : null;
   if (due == null) return null;
   const tellAt = due + (i.graceMin ?? 2) * 60_000;
@@ -103,6 +113,18 @@ export function checkinStageText(i: { near: boolean; dueAtMs: number | null | un
       stage: 'arrived',
       title: "You've arrived ✓",
       body: `${progressLine(1)}\nTap I'm safe to tell your circle · check in by ${clockText(due)}`,
+    };
+  }
+  // 22 Dec 2026 (test report #7: "asked are u safe but no option to click
+  // I'm safe"): from the reminder time the trip card itself carries I'm safe,
+  // even if she is just outside the arrival circle. Replaces the server's
+  // button-less "Check-in in 5 minutes" push on phones that show this card.
+  const remindMs = Math.max(1, i.remindMin ?? 5) * 60_000;
+  if (i.nowMs >= due - remindMs) {
+    return {
+      stage: 'soon',
+      title: `Check in by ${clockText(due)}`,
+      body: `${i.leftText ? i.leftText + ' · ' : ''}Tap I'm safe when you're safe.`,
     };
   }
   return null;

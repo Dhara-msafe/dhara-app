@@ -159,6 +159,15 @@ async function server(path: string, method: string, body?: unknown): Promise<any
 }
 
 /** Handles one response. Returns false when it is not ours. */
+// 23 Dec 2026 (Callistus: notification buttons must stay in step with the
+// app): an open Family Journey screen re-reads the trip after each tap,
+// also when the app never left the front (pulling down the shade over it).
+const tapListeners = new Set<() => void>();
+export function onFamilyNotificationTap(fn: () => void): () => void {
+  tapListeners.add(fn);
+  return () => { tapListeners.delete(fn); };
+}
+
 export async function handleOngoingResponse(resp: Notifications.NotificationResponse | null | undefined): Promise<boolean> {
   if (!resp) return false;
   const data = (resp.notification?.request?.content?.data ?? {}) as Record<string, unknown>;
@@ -198,6 +207,7 @@ export async function handleOngoingResponse(resp: Notifications.NotificationResp
     // Keep the buttons there, and say plainly that it did not go through.
     await showOngoing(ctx, "Couldn't reach DHARA. Try again or open the app").catch(() => {});
   }
+  tapListeners.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
   return true;
 }
 

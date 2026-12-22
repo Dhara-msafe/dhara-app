@@ -13,6 +13,10 @@ export interface ServerRoute {
   fromLat: number | null;
   fromLng: number | null;
   computedAt: string;
+  /** "server" = re-planned because she left the line; "eta" = same road,
+   *  refreshed for live traffic (22 Dec 2026). Not a re-plan for the
+   *  triangle rule. */
+  source?: string | null;
 }
 
 export function withRouteVersion(url: string, routeV: string | null | undefined): string {
@@ -33,5 +37,11 @@ export function parseServerRoute(body: unknown): ServerRoute | null {
   return {
     points, distanceM: num(r.distance_m), durationS: num(r.duration_s),
     fromLat: num(r.from_lat), fromLng: num(r.from_lng), computedAt: r.computed_at,
+    source: typeof r.source === 'string' ? r.source : null,
   };
+}
+
+/** A traffic refresh of the same road (not a re-plan). */
+export function isEtaRefresh(r: Pick<ServerRoute, 'source'> | null | undefined): boolean {
+  return r?.source === 'eta';
 }

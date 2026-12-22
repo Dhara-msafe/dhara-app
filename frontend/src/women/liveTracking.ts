@@ -15,29 +15,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { haversineMeters } from '@/src/utils/mapValidation';
 
-export type EtaRoute = { durationSeconds: number; fromLat: number; fromLng: number };
-
-/**
- * Seconds to arrival now. `route.durationSeconds` was the route service's
- * estimate when she stood at (fromLat, fromLng); scale it by the share of the
- * straight-line distance to the destination that is left. Clamped so a
- * detour can at most double the estimate, and never below zero.
- */
-export function etaSecondsNow(
-  route: EtaRoute,
-  curLat: number, curLng: number,
-  destLat: number, destLng: number,
-): number | null {
-  if (!Number.isFinite(route.durationSeconds) || route.durationSeconds < 0) return null;
-  if (![route.fromLat, route.fromLng, curLat, curLng, destLat, destLng].every(Number.isFinite)) {
-    return route.durationSeconds;
-  }
-  const startDist = haversineMeters(route.fromLat, route.fromLng, destLat, destLng);
-  const nowDist = haversineMeters(curLat, curLng, destLat, destLng);
-  if (startDist < 1) return 0;
-  const share = Math.min(2, Math.max(0, nowDist / startDist));
-  return Math.round(route.durationSeconds * share);
-}
+export { etaSecondsNow, etaWithPace, PACE_WINDOW_MS, PACE_MIN_SPAN_MS } from '@/src/women/etaMath';
+export type { EtaRoute, PaceSample } from '@/src/women/etaMath';
+import { etaSecondsNow, etaWithPace, PACE_WINDOW_MS } from '@/src/women/etaMath';
+import type { EtaRoute, PaceSample } from '@/src/women/etaMath';
 
 /** At most `max` points, always keeping the first and last. */
 export function thinPolyline(points: [number, number][], max: number): [number, number][] {
@@ -92,40 +73,6 @@ export function useSmoothPosition(lat: number | null, lng: number | null): { lat
 
 
 // ── Arrival time from her real pace (7 Dec 2026, owner's pick "option 1") ──
-// The route service's time is only right if she moves at the pace it
-// expected. So the app also watches how fast she is really closing in on the
-// destination over the last few minutes, and blends the two. Stuck at a
-// signal: the time goes up. Moving faster than planned: it goes down.
-// No extra Google requests: it uses only her own positions.
-
-export type PaceSample = { t: number; d: number };   // time (ms), metres left (straight line)
-
-export const PACE_WINDOW_MS = 4 * 60 * 1000;   // look back this far
-export const PACE_MIN_SPAN_MS = 90 * 1000;     // need this much history first
-
-/**
- * Seconds to arrival, adjusted for her real pace.
- *  planEta      the route-based estimate (etaSecondsNow), seconds
- *  plannedSpeed metres-per-second toward the destination the route assumed
- *               (straight-line start distance / route duration)
- *  samples      recent {t, d} readings, oldest first, last one = now
- * Returns planEta until there is enough history. Kept between 0.5x and 3x
- * the plan so one odd reading can never show something absurd.
- */
-export function etaWithPace(planEta: number, plannedSpeed: number, samples: PaceSample[]): number {
-  if (!Number.isFinite(planEta) || planEta <= 0 || samples.length < 2) return planEta;
-  if (!Number.isFinite(plannedSpeed) || plannedSpeed <= 0) return planEta;
-  const last = samples[samples.length - 1];
-  const first = samples.find(s => last.t - s.t <= PACE_WINDOW_MS) ?? samples[0];
-  const span = last.t - first.t;
-  if (span < PACE_MIN_SPAN_MS) return planEta;
-  const observed = Math.max(0, (first.d - last.d) / (span / 1000));   // m/s closing in
-  // Half her real pace, half the plan: steady, but it reacts to a long stop.
-  const blended = Math.max(0.25 * plannedSpeed, 0.5 * plannedSpeed + 0.5 * observed);
-  const paced = last.d / blended;
-  return Math.round(Math.min(3 * planEta, Math.max(0.5 * planEta, paced)));
-}
-
 /**
  * React hook: arrival seconds for the current position, using the route's
  * estimate and her real pace. `route` is the last route fetched (time, and
@@ -161,7 +108,12 @@ export function useLiveEta(
     const startD = Number.isFinite(route.fromLat) && Number.isFinite(route.fromLng)
       ? haversineMeters(route.fromLat, route.fromLng, destLat, destLng) : d;
     const plannedSpeed = route.durationSeconds > 0 ? startD / route.durationSeconds : 0;
-    return etaWithPace(plan, plannedSpeed, list);
+    // 23 Dec 2026 (Callistus: the time "moved here and there", 3 hours in a
+    // jam then 15 min): no more guessing from her pace. The server asks
+    // Google's live traffic every minute; between those, the time only counts
+    // down as she gets closer, and simply holds while she is stopped.
+    void plannedSpeed; void etaWithPace;
+    return plan;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeKey, lat, lng, destLat, destLng, tick]);
 }
