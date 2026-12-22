@@ -25,10 +25,10 @@ test('traffic refresh does not trip the triangle rule (phone + screen)', () => {
 test('ending the trip from the notification re-syncs an open screen', () => {
   const bg = readFileSync(join('src', 'women', 'headOutJourneyAlerts.ts'), 'utf8');
   assert.match(bg, /export function onJourneyClosedFromNotification/);
-  assert.match(bg, /closedListeners\.forEach/);
+  assert.match(bg, /await emitAction\(.closed., journeyToken\)/);
   const idx = readFileSync(join('app', 'women', 'head-out', 'index.tsx'), 'utf8');
   assert.match(idx, /AppState\.addEventListener\('change'[\s\S]{0,120}loadSavedRef\.current/);
-  assert.match(idx, /onJourneyClosedFromNotification\(\(\) => \{ void loadSavedRef\.current/);
+  assert.match(idx, /onJourneyNotificationAction\(\(kind\) => \{\s*if \(kind === 'closed'\) void loadSavedRef\.current/);
   assert.match(idx, /else if \(!saved\) setJourneyToken\(null\);/);
 });
 
@@ -62,4 +62,21 @@ test('23 Dec: stuck in traffic, the time holds steady (no pace jumps); it counts
   assert.equal(at(300), first);          // 5 min stopped: same, no "3 hr"
   const closer = tripEtaSeconds(route, samples, 17.395, 78.50, dest.lat, dest.lng)!;
   assert.ok(closer < first);
+});
+
+test('23 Dec: every Head Out notification button is mirrored on the screen; in-app answers update the card', () => {
+  const bg = readFileSync(join('src', 'women', 'headOutJourneyAlerts.ts'), 'utf8');
+  assert.match(bg, /emitAction\('fine', journeyToken\)/);
+  assert.match(bg, /emitAction\('not_yet', journeyToken\)/);
+  assert.match(bg, /if \(sent\) await emitAction\('help_sent', journeyToken\)/);
+  assert.match(bg, /await emitAction\('closed', journeyToken\)/);
+  assert.match(bg, /reportFineWithRetry/);
+  // Pocket re-route keeps the trip card's time right.
+  assert.match(bg, /eta: durS != null \? \{ durationSeconds: durS, fromLat: fix\.lat, fromLng: fix\.lng \}/);
+  const idx = readFileSync(join('app', 'women', 'head-out', 'index.tsx'), 'utf8');
+  assert.match(idx, /notifActionRef\.current = \(kind: JourneyActionKind\)/);
+  assert.match(idx, /takeLastAction\(saved\.journeyToken\)/);
+  assert.equal((idx.match(/answeredOkayInApp\(journeyToken\)/g) ?? []).length, 2);
+  const fam = readFileSync(join('app', 'family-journey', 'active.tsx'), 'utf8');
+  assert.match(fam, /onFamilyNotificationTap\(/);
 });

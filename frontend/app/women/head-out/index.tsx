@@ -17,7 +17,7 @@ import {
 } from '@/src/women/headOutBgTracking';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
 import { KeepSharingCard } from '@/src/women/KeepSharingCard';
-import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation, onJourneyClosedFromNotification } from '@/src/women/headOutJourneyAlerts';
+import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation, onJourneyNotificationAction, takeLastAction, answeredOkayInApp, type JourneyActionKind } from '@/src/women/headOutJourneyAlerts';
 import {
   trackAway, DEVIATION_SNOOZE_MS, type AwayState,
   routeKey, progressAlongRoute, offRouteLately, REROUTE_OFF_M, AWAY_MARGIN_M, MAX_ACCURACY_FOR_DEVIATION_M,
@@ -351,6 +351,8 @@ export default function HeadOut() {
   // comes back to the front and the moment a notification button ends the
   // trip while the app is alive, so the screen never keeps a finished trip.
   const loadSavedRef = useRef<(isActive: () => boolean) => Promise<void>>(async () => {});
+  // Set further down, once the states it touches exist.
+  const notifActionRef = useRef<(kind: JourneyActionKind) => void>(() => {});
   loadSavedRef.current = async (isActive: () => boolean) => {
     try {
       const [raw, contacts, closedByTap] = await Promise.all([
@@ -368,6 +370,12 @@ export default function HeadOut() {
         if (!saved) setSafeConfirmed(true);
       }
       setSession(saved);
+      // 23 Dec 2026: a notification button tapped while this screen was not
+      // listening (app closed or in the background) is applied now.
+      if (saved?.journeyToken) {
+        const last = await takeLastAction(saved.journeyToken).catch(() => null);
+        if (last && last !== 'closed' && isActive()) notifActionRef.current(last);
+      }
       if (saved?.journeyToken) setJourneyToken(saved.journeyToken);
       else if (!saved) setJourneyToken(null);   // trip ended elsewhere
       if (saved?.locationConsent) setLocationConsentGiven(true);
@@ -381,7 +389,10 @@ export default function HeadOut() {
       const sub = AppState.addEventListener('change', (st) => {
         if (st === 'active') void loadSavedRef.current(() => active);
       });
-      const off = onJourneyClosedFromNotification(() => { void loadSavedRef.current(() => active); });
+      const off = onJourneyNotificationAction((kind) => {
+        if (kind === 'closed') void loadSavedRef.current(() => active);
+        else notifActionRef.current(kind);
+      });
       return () => { active = false; sub.remove(); off(); };
     }, []),
   );
@@ -931,6 +942,8 @@ export default function HeadOut() {
     setAwayHeld(false);
     // Stops the 5-minute clock on the server: her circle is not told.
     if (journeyToken && authToken) void reportDeviation(journeyToken, 'fine', authToken);
+    // 23 Dec 2026: and the trip card drops its "Are you okay?" too.
+    if (journeyToken) void answeredOkayInApp(journeyToken);
   }, [journeyToken, authToken]);
 
   // GO1C: "Change destination" — a lightweight inline picker rather than
@@ -1119,6 +1132,19 @@ export default function HeadOut() {
     if (stopAnsweredRef.current === chk.asked_at) return;
     setStopCheck((prev) => (prev?.askedAt === chk.asked_at ? prev : { askedAt: chk.asked_at, since: chk.since ?? null }));
   }, []);
+  // 23 Dec 2026: what a notification button did, mirrored on this screen.
+  notifActionRef.current = (kind: JourneyActionKind) => {
+    if (kind === 'fine') {
+      setDeviatedDismissedAt(Date.now());
+      awayRef.current = { minDistM: null, awaySinceMs: null };
+      setAwayHeld(false);
+      setStopCheck((prev) => { if (prev) stopAnsweredRef.current = prev.askedAt; return null; });
+    } else if (kind === 'not_yet') {
+      setArrivedDismissedAt(Date.now());
+    } else if (kind === 'help_sent') {
+      setHelpReqState('sent');
+    }
+  };
 
   const realGps = useJourneyGPS(
     journeyToken,
@@ -1727,6 +1753,7 @@ export default function HeadOut() {
                   stopAnsweredRef.current = stopCheck.askedAt;
                   setStopCheck(null);
                   if (journeyToken && authToken) void reportDeviation(journeyToken, 'fine', authToken);
+                  if (journeyToken) void answeredOkayInApp(journeyToken);
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="I'm okay"

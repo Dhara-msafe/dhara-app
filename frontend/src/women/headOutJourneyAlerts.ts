@@ -415,6 +415,7 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   }
   if (fromLive && journeyToken && action === ACT_HELP_YES) {
     const sent = await sendHelp(journeyToken);
+    if (sent) await emitAction('help_sent', journeyToken);
     await restoreLive(journeyToken, sent
       ? '🆘 Help alert sent · your circle can see you live'
       : "Couldn't send help. Open DHARA or call 112");
@@ -428,9 +429,13 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
     const next = action === ACT_NOT_YET ? snoozeArrived(state, now) : acknowledgeDeviation(state, now);
     await AsyncStorage.setItem(K_STATE, JSON.stringify(next)).catch(() => {});
     if (action === ACT_SAFE && journeyToken) {
-      await reportDeviation(journeyToken, 'fine');
-      if (fromLive) await restoreLive(journeyToken);
+      const ok = await reportFineWithRetry(journeyToken);
+      if (fromLive) await restoreLive(journeyToken, ok ? undefined : "Couldn't reach DHARA. Open DHARA and tap I'm okay");
+      if (!ok) await show("Couldn't reach DHARA",
+        "Your answer didn't reach DHARA. Open DHARA and tap I'm okay, or your circle may be told.").catch(() => {});
+      await emitAction('fine', journeyToken);
     }
+    if (action === ACT_NOT_YET && journeyToken) await emitAction('not_yet', journeyToken);
     return;
   }
   if (action === ACT_ARRIVED && journeyToken) {
@@ -512,7 +517,13 @@ async function maybeReroute(journeyToken: string, target: StoredTarget, fix: Fix
   const current = await readJson<StoredTarget>(K_TARGET);
   if (!current || current.journeyToken !== journeyToken
       || current.destLat !== target.destLat || current.destLng !== target.destLng) return;
-  await AsyncStorage.setItem(K_TARGET, JSON.stringify({ ...current, route: thinRoute(points, 300) }));
+  // 23 Dec 2026: the new route's own time, so the trip card's arrival time
+  // is right straight after a re-route (it kept the old route's time before).
+  const durS = typeof data.duration_seconds === 'number' && data.duration_seconds > 0 ? data.duration_seconds : null;
+  await AsyncStorage.setItem(K_TARGET, JSON.stringify({
+    ...current, route: thinRoute(points, 300),
+    eta: durS != null ? { durationSeconds: durS, fromLat: fix.lat, fromLng: fix.lng } : current.eta ?? null,
+  }));
   await fetch(`${API_BASE}/api/journey/status/${journeyToken}/route`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
@@ -561,12 +572,52 @@ async function sendHelp(journeyToken: string): Promise<boolean> {
   } catch { return false; }
 }
 
-// 22 Dec 2026: lets an open Head Out screen drop the trip the moment a
-// notification button ends it (the screen also re-reads on return to front).
-const closedListeners = new Set<() => void>();
+// 22-23 Dec 2026 (Callistus: every notification button must be "responsive
+// with the application"): each button tap is told to an open Head Out screen
+// at once, and saved so a screen opened later (or brought back to the front)
+// applies it too.
+export type JourneyActionKind = 'closed' | 'fine' | 'help_sent' | 'not_yet';
+export const K_LAST_ACTION = 'headout_last_notification_action_v1';
+const actionListeners = new Set<(kind: JourneyActionKind, journeyToken: string) => void>();
+export function onJourneyNotificationAction(fn: (kind: JourneyActionKind, journeyToken: string) => void): () => void {
+  actionListeners.add(fn);
+  return () => { actionListeners.delete(fn); };
+}
 export function onJourneyClosedFromNotification(fn: () => void): () => void {
-  closedListeners.add(fn);
-  return () => { closedListeners.delete(fn); };
+  return onJourneyNotificationAction((kind) => { if (kind === 'closed') fn(); });
+}
+async function emitAction(kind: JourneyActionKind, journeyToken: string): Promise<void> {
+  try { await AsyncStorage.setItem(K_LAST_ACTION, JSON.stringify({ kind, journeyToken, at: Date.now() })); } catch { /* ignore */ }
+  actionListeners.forEach((fn) => { try { fn(kind, journeyToken); } catch { /* ignore */ } });
+}
+/** The last button tap, if it was for this trip and recent (then forgotten). */
+export async function takeLastAction(journeyToken: string | null, nowMs = Date.now()): Promise<JourneyActionKind | null> {
+  const a = await readJson<{ kind: JourneyActionKind; journeyToken: string; at: number }>(K_LAST_ACTION);
+  if (!a) return null;
+  await AsyncStorage.removeItem(K_LAST_ACTION).catch(() => {});
+  return a.journeyToken === journeyToken && nowMs - a.at < 15 * 60_000 ? a.kind : null;
+}
+
+/** "I'm okay" answered IN THE APP: the trip card drops its "Are you okay?"
+ *  at once and the lock-screen check counts it as answered (23 Dec 2026). */
+export async function answeredOkayInApp(journeyToken: string, nowMs = Date.now()): Promise<void> {
+  if (!journeyAlertsSupported()) return;
+  try {
+    const state = (await readJson<AlertState>(K_STATE)) ?? emptyAlertState();
+    await AsyncStorage.setItem(K_STATE, JSON.stringify(acknowledgeDeviation(state, nowMs)));
+    const st = await readJson<LiveState>(K_LIVE);
+    if (st && st.journeyToken === journeyToken && st.holdUntil) await restoreLive(journeyToken);
+  } catch { /* ignore */ }
+}
+
+/** "I'm safe" on "Are you okay?": a pocket tap may be on a weak signal, and a
+ *  lost answer would wrongly alert her circle, so try three times. */
+async function reportFineWithRetry(journeyToken: string): Promise<boolean> {
+  for (let i = 0; i < 3; i++) {
+    if (await reportDeviation(journeyToken, 'fine')) return true;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  return false;
 }
 
 async function closeArrived(journeyToken: string, reason: 'arrived' | null = 'arrived'): Promise<void> {
@@ -599,7 +650,7 @@ async function closeArrived(journeyToken: string, reason: 'arrived' | null = 'ar
     await AsyncStorage.multiRemove([K_BG_CTX, K_TARGET, K_STATE, K_REROUTE]);
     await AsyncStorage.setItem(K_CLOSED_FROM_NOTIFICATION, JSON.stringify({ journeyToken, at: new Date().toISOString() }));
   } catch { /* ignore */ }
-  closedListeners.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
+  await emitAction('closed', journeyToken);
   await show("Your circle knows you're safe ✓", 'Journey ended and location sharing stopped.').catch(() => {});
 }
 
