@@ -148,6 +148,26 @@ async def _run_once(db) -> int:
     return count
 
 
+TRIP_CARD_FRESH_S = 120
+
+
+def _trip_card_live(rec: dict, now: datetime) -> bool:
+    """True when her phone runs the new pocket service (sends heartbeats) and
+    sent a location in the last TRIP_CARD_FRESH_S seconds."""
+    if not rec.get("heartbeat_capable"):
+        return False
+    got = (rec.get("last_location") or {}).get("received_at")
+    try:
+        at = datetime.fromisoformat(got) if isinstance(got, str) else got
+        if at is None:
+            return False
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        return (now - at).total_seconds() <= TRIP_CARD_FRESH_S
+    except Exception:
+        return False
+
+
 async def _run_reminders(db) -> int:
     """Single scan pass for the OWNER's own "remind me before alerting" setting
     (distinct from the missed-checkin circle-notification pass above — this
@@ -184,6 +204,15 @@ async def _run_reminders(db) -> int:
             {"$set": {"reminder_sent_at": now.isoformat()}},
         )
         if result.modified_count == 0:
+            continue
+
+        if rec.get("kind") != "family" and _trip_card_live(rec, now):
+            # 22 Dec 2026 (test report #7): the phone's pinned trip card now
+            # turns into "Check in by T" with an I'm safe button at this same
+            # time, so a second, button-less push is skipped while that phone
+            # is clearly alive (new app, location in the last 2 minutes).
+            logger.info("[deadline] reminder shown on trip card for journey %s", journey_token)
+            count += 1
             continue
 
         if rec.get("kind") == "family":

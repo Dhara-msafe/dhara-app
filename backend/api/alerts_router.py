@@ -82,7 +82,7 @@ def circle_push_text(type_: str, owner_name: str) -> tuple[str, str]:
         "location_unavailable": (f"📍 No location from {who}",
                                  f"{who}'s phone has stopped sending its location. Open DHARA to see the last place, then call {who}."),
         "not_moving": (f"⏸ {who} hasn't moved for a while",
-                       f"{who} has not moved for over 10 minutes and hasn't answered. Open DHARA to see where they are, then call {who}."),
+                       f"{who} has not moved for over 15 minutes and hasn't answered. Open DHARA to see where they are, then call {who}."),
         "arrival_confirmed": (f"✅ {who} arrived safely", f"{who} has reached. No action needed."),
         "journey_completed": (f"✅ {who} is safe", f"{who} ended the journey safely. No action needed."),
         "sharing_ended": (f"{who} stopped sharing", f"{who}'s live location is no longer shared with you."),

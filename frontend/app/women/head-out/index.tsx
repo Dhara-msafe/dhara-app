@@ -17,13 +17,12 @@ import {
 } from '@/src/women/headOutBgTracking';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
 import { KeepSharingCard } from '@/src/women/KeepSharingCard';
-import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation } from '@/src/women/headOutJourneyAlerts';
+import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation, onJourneyNotificationAction, takeLastAction, answeredOkayInApp, type JourneyActionKind } from '@/src/women/headOutJourneyAlerts';
 import {
   trackAway, DEVIATION_SNOOZE_MS, type AwayState,
   routeKey, progressAlongRoute, offRouteLately, REROUTE_OFF_M, AWAY_MARGIN_M, MAX_ACCURACY_FOR_DEVIATION_M,
 } from '@/src/women/journeyAlertRules';
 import { thinRoute } from '@/src/women/journeyAlertRules';
-import { updateDwell, shouldPromptDwell, acknowledgeDwell, dwellMinutes, type DwellState } from '@/src/women/headOutDwell';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { getCircle, type Contact } from '@/src/women/api';
 import { useAuth } from '@/src/auth';
@@ -315,11 +314,6 @@ export default function HeadOut() {
   const distanceHistoryRef = useRef<number[]>([]);   // recent distance-to-destination readings, oldest first
   const [arrivedDismissedAt, setArrivedDismissedAt] = useState<number | null>(null);
   const [deviatedDismissedAt, setDeviatedDismissedAt] = useState<number | null>(null);
-  // DWELL (Final Flow trigger row): a private "Are you okay?" after too long
-  // without movement. In-app ONLY — never alerts the circle by itself
-  // (row-25 precedent); the deadline and "Need help" stay the only alert paths.
-  const dwellRef = useRef<DwellState | null>(null);
-  const [dwellPromptMinutes, setDwellPromptMinutes] = useState<number | null>(null);
   const [extending, setExtending] = useState(false);
   // Fix 6 (21 Nov): after "I'm safe" is confirmed by the server, show a
   // "You're marked safe" screen instead of silently bouncing to wizard step 1.
@@ -352,32 +346,55 @@ export default function HeadOut() {
   // to avoid a file+folder name collision at the router level for the
   // exact path "/women/head-out" — see git history around Nov 2026 for the
   // routing bug that motivated this move.
+  // 22 Dec 2026 (Callistus: "I've arrived" on the notification must end the
+  // whole trip, in sync with the app): the same read also runs when DHARA
+  // comes back to the front and the moment a notification button ends the
+  // trip while the app is alive, so the screen never keeps a finished trip.
+  const loadSavedRef = useRef<(isActive: () => boolean) => Promise<void>>(async () => {});
+  // Set further down, once the states it touches exist.
+  const notifActionRef = useRef<(kind: JourneyActionKind) => void>(() => {});
+  loadSavedRef.current = async (isActive: () => boolean) => {
+    try {
+      const [raw, contacts, closedByTap] = await Promise.all([
+        AsyncStorage.getItem(SESSION_KEY),
+        getCircle(),
+        AsyncStorage.getItem(K_CLOSED_FROM_NOTIFICATION),
+      ]);
+      if (!isActive()) return;
+      setCircle(contacts);
+      const saved = raw ? JSON.parse(raw) : null;
+      // 12 Dec 2026: she tapped "I've arrived safely" on the lock-screen
+      // prompt; show the same "You're marked safe" screen as in the app.
+      if (closedByTap) {
+        AsyncStorage.removeItem(K_CLOSED_FROM_NOTIFICATION).catch(() => {});
+        if (!saved) setSafeConfirmed(true);
+      }
+      setSession(saved);
+      // 23 Dec 2026: a notification button tapped while this screen was not
+      // listening (app closed or in the background) is applied now.
+      if (saved?.journeyToken) {
+        const last = await takeLastAction(saved.journeyToken).catch(() => null);
+        if (last && last !== 'closed' && last !== 'extended' && isActive()) notifActionRef.current(last);
+      }
+      if (saved?.journeyToken) setJourneyToken(saved.journeyToken);
+      else if (!saved) setJourneyToken(null);   // trip ended elsewhere
+      if (saved?.locationConsent) setLocationConsentGiven(true);
+    } catch {}
+    if (isActive()) setLoading(false);
+  };
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      (async () => {
-        try {
-          const [raw, contacts, closedByTap] = await Promise.all([
-            AsyncStorage.getItem(SESSION_KEY),
-            getCircle(),
-            AsyncStorage.getItem(K_CLOSED_FROM_NOTIFICATION),
-          ]);
-          if (!active) return;
-          setCircle(contacts);
-          const saved = raw ? JSON.parse(raw) : null;
-          // 12 Dec 2026: she tapped "I've arrived safely" on the lock-screen
-          // prompt; show the same "You're marked safe" screen as in the app.
-          if (closedByTap) {
-            AsyncStorage.removeItem(K_CLOSED_FROM_NOTIFICATION).catch(() => {});
-            if (!saved) setSafeConfirmed(true);
-          }
-          setSession(saved);
-          if (saved?.journeyToken) setJourneyToken(saved.journeyToken);
-          if (saved?.locationConsent) setLocationConsentGiven(true);
-        } catch {}
-        if (active) setLoading(false);
-      })();
-      return () => { active = false; };
+      void loadSavedRef.current(() => active);
+      const sub = AppState.addEventListener('change', (st) => {
+        if (st === 'active') void loadSavedRef.current(() => active);
+      });
+      const off = onJourneyNotificationAction((kind) => {
+        if (kind === 'closed' || kind === 'extended') void loadSavedRef.current(() => active);
+        if (kind === 'extended') setArrivedDismissedAt(Date.now());
+        else notifActionRef.current(kind);
+      });
+      return () => { active = false; sub.remove(); off(); };
     }, []),
   );
 
@@ -926,6 +943,8 @@ export default function HeadOut() {
     setAwayHeld(false);
     // Stops the 5-minute clock on the server: her circle is not told.
     if (journeyToken && authToken) void reportDeviation(journeyToken, 'fine', authToken);
+    // 23 Dec 2026: and the trip card drops its "Are you okay?" too.
+    if (journeyToken) void answeredOkayInApp(journeyToken);
   }, [journeyToken, authToken]);
 
   // GO1C: "Change destination" — a lightweight inline picker rather than
@@ -1088,6 +1107,11 @@ export default function HeadOut() {
     if (!journeyToken || sharingOver) return;
     const now = Date.now();
     adoptedRouteKeyRef.current = `${journeyToken}:${now}`;
+    // 22 Dec 2026: a traffic refresh (source "eta") is the same road with a
+    // fresh arrival time, not a re-plan: keep the triangle rule's memory.
+    if (r.source === 'eta' && r.points.length >= 2) {
+      followRef.current = { ...followRef.current, key: `${journeyToken}:${routeKey(r.points)}`, bestAlongM: null };
+    }
     setRouteInfo(prev => ({
       polyline: r.points,
       distanceMeters: r.distanceM ?? prev?.distanceMeters ?? 0,
@@ -1109,6 +1133,19 @@ export default function HeadOut() {
     if (stopAnsweredRef.current === chk.asked_at) return;
     setStopCheck((prev) => (prev?.askedAt === chk.asked_at ? prev : { askedAt: chk.asked_at, since: chk.since ?? null }));
   }, []);
+  // 23 Dec 2026: what a notification button did, mirrored on this screen.
+  notifActionRef.current = (kind: JourneyActionKind) => {
+    if (kind === 'fine') {
+      setDeviatedDismissedAt(Date.now());
+      awayRef.current = { minDistM: null, awaySinceMs: null };
+      setAwayHeld(false);
+      setStopCheck((prev) => { if (prev) stopAnsweredRef.current = prev.askedAt; return null; });
+    } else if (kind === 'not_yet') {
+      setArrivedDismissedAt(Date.now());
+    } else if (kind === 'help_sent') {
+      setHelpReqState('sent');
+    }
+  };
 
   const realGps = useJourneyGPS(
     journeyToken,
@@ -1277,11 +1314,13 @@ export default function HeadOut() {
       destLat: session!.latitude!, destLng: session!.longitude!,
       radiusM: arrivalRadius,
       route: thinRoute(alertRoute, 300),
+      eta: etaRoute,
+      remindMin: session?.remindBeforeMins ?? null,
       dueAtMs: alertDueAtMs,
       autoNotify: session?.autoNotifyOnNoResponse !== false,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [journeyToken, sharingOver, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute, alertDueKey, session?.autoNotifyOnNoResponse]);
+  }, [journeyToken, sharingOver, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute, etaRoute, alertDueKey, session?.autoNotifyOnNoResponse, session?.remindBeforeMins]);
 
   // Only trust a fix that is recent AND at least as precise as the arrival radius.
   const fixIsFresh = gps.lastFixAt != null && Date.now() - gps.lastFixAt < OFFLINE_THRESHOLD_MS;
@@ -1361,35 +1400,6 @@ export default function HeadOut() {
     // else: leave the existing reference route in place — see comment above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeInfo]);
-
-  // DWELL detection: fold each fresh, accurate fix into the episode; a 30 s
-  // tick also re-evaluates while she is still (a stationary phone can stop
-  // producing new fixes, so time must pass without a new fix firing this).
-  useEffect(() => {
-    if (!GO1B_GPS_ENABLED || !session || expired || session.pendingSafe || !gps.tracking) {
-      dwellRef.current = null;
-      return;
-    }
-    const evaluate = () => {
-      if (isValidCoord(gps.latitude, gps.longitude) && gps.lastFixAt) {
-        dwellRef.current = updateDwell(dwellRef.current, {
-          latitude: gps.latitude!, longitude: gps.longitude!,
-          accuracy: gps.accuracy ?? null, lastFixAt: gps.lastFixAt,
-        });
-      }
-      // Arrived or already talking about the route: stillness is expected or
-      // a prompt is already on screen — don't stack a second question.
-      if (hasArrived || hasDeviated) return;
-      const t = Date.now();
-      if (shouldPromptDwell(dwellRef.current, t)) {
-        setDwellPromptMinutes(dwellMinutes(dwellRef.current!, t));
-        dwellRef.current = acknowledgeDwell(dwellRef.current);   // once per episode
-      }
-    };
-    evaluate();
-    const timer = setInterval(evaluate, 30_000);
-    return () => clearInterval(timer);
-  }, [session, expired, gps.tracking, gps.latitude, gps.longitude, gps.lastFixAt, gps.accuracy, hasArrived, hasDeviated]);
 
   const now = Date.now();
   const arrivedDismissed = !!arrivedDismissedAt && now - arrivedDismissedAt < DISMISS_COOLDOWN_MS;
@@ -1744,6 +1754,7 @@ export default function HeadOut() {
                   stopAnsweredRef.current = stopCheck.askedAt;
                   setStopCheck(null);
                   if (journeyToken && authToken) void reportDeviation(journeyToken, 'fine', authToken);
+                  if (journeyToken) void answeredOkayInApp(journeyToken);
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="I'm okay"
@@ -1867,16 +1878,30 @@ export default function HeadOut() {
                 </View>
               )}
 
+              {/* 23 Dec 2026 (Callistus: "check in" kept adding 15 minutes):
+                  the main button now really checks in (I'm safe ends the
+                  trip and tells her circle); more time is a small, separate
+                  choice she has to tap on purpose. */}
               <Pressable
                 testID="headout-check-in-now"
-                disabled={extending}
-                style={(s) => [styles.button, { marginTop: 14 }, focusRingStyle(s)]}
-                onPress={handleCheckInNow}
+                disabled={pendingSafe}
+                style={(s) => [styles.button, styles.safeButton, { marginTop: 14 }, focusRingStyle(s)]}
+                onPress={() => { void endSession(); }}
                 accessibilityRole="button"
-                accessibilityLabel="Check in now"
+                accessibilityLabel="I'm safe, check in"
               >
                 <Ionicons name="checkmark-done-outline" size={18} color="#fff" />
-                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{extending ? 'Checking in…' : 'Check in now'}</Text>
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{pendingSafe ? 'Checking in…' : "I'm safe, check in"}</Text>
+              </Pressable>
+              <Pressable
+                testID="headout-more-time"
+                disabled={extending || pendingSafe}
+                onPress={handleCheckInNow}
+                style={(s) => [{ alignSelf: 'center', marginTop: 10, paddingVertical: 6 }, focusRingStyle(s)]}
+                accessibilityRole="button"
+                accessibilityLabel="Not there yet, add 15 minutes"
+              >
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.linkTxt, styles.linkTxtUnderline]}>{extending ? 'Adding time…' : 'Not there yet? +15 min'}</Text>
               </Pressable>
               {!!extendError && <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.inlineError}>{extendError}</Text>}
 
@@ -2057,42 +2082,11 @@ export default function HeadOut() {
                 </View>
               </View>
             </Modal>
-            {/* DWELL private check-in — her screen only. Answering never
-                pings anyone; "Need help" below is the same explicit path as
-                everywhere else. */}
-            {dwellPromptMinutes != null && journeyPhase === 'normal' && (
-              <View style={[styles.activeCard, styles.dwellCard]} testID="headout-dwell-prompt">
-                <View style={styles.activeHeader}>
-                  <Ionicons name="time-outline" size={24} color={c.navy} />
-                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.activeTitle}>Are you okay?</Text>
-                </View>
-                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.dwellBody}>
-                  {`You haven't moved for about ${dwellPromptMinutes} minute${dwellPromptMinutes === 1 ? '' : 's'}. Just checking in — this stays between you and DHARA.`}
-                </Text>
-                <Pressable
-                  testID="headout-dwell-okay"
-                  style={(s) => [styles.button, styles.safeButton, focusRingStyle(s)]}
-                  onPress={() => setDwellPromptMinutes(null)}
-                  accessibilityRole="button"
-                  accessibilityLabel="I'm okay — continue the journey"
-                >
-                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{"I'm okay — continue"}</Text>
-                </Pressable>
-                <Pressable
-                  testID="headout-dwell-need-help"
-                  style={(s) => [styles.button, styles.alertButton, focusRingStyle(s)]}
-                  onPress={() => { setDwellPromptMinutes(null); void requestHelp(); }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Need help — ask your Trusted Circle for help"
-                >
-                  <Ionicons name="warning-outline" size={18} color="#fff" />
-                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>Need help</Text>
-                </Pressable>
-                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
-                  {'Nobody is told about this pause automatically. Your Trusted Circle is only alerted if you tap "Need help" or miss your check-in deadline.'}
-                </Text>
-              </View>
-            )}
+            {/* 22 Dec 2026 (test report #4): the old on-screen "Are you okay?
+                You haven't moved for about 10 minutes … nobody is told" card is
+                gone. Stillness is now judged once, on the server (ask at 10 min,
+                circle told 5 min later unless she answers or moves), and shown
+                in the "headout-stopped-card" above, with honest wording. */}
             <View style={styles.activeCard} testID="headout-active-card">
               {/* P9 (v2.2 'On the way'): say plainly when the chosen people
                   can see the journey. Reads existing state only — shown
@@ -2546,8 +2540,6 @@ const styles = StyleSheet.create({
   },
   buttonText: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff', textAlign: 'center', flexShrink: 1 },
   safeButton: { backgroundColor: c.verifiedGreen },
-  dwellCard: { borderWidth: 1.5, borderColor: c.navy, marginBottom: 12 },
-  dwellBody: { fontFamily: theme.fonts.body, fontSize: 14.5, color: c.ink, lineHeight: 21, marginBottom: 10 },
   bgTrackingNote: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, lineHeight: 17, marginTop: 4 },
   // P9 'Sharing is on' banner (v2.2 On the way header, green)
   sharingOnBanner: {
