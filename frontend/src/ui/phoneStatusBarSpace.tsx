@@ -25,7 +25,8 @@
  * Web is unchanged. Import this module before anything renders (it is
  * imported by app/_layout.tsx).
  */
-import React, { createContext, useContext, type ReactNode } from 'react';
+import React, { createContext, useContext, useRef, type ReactNode } from 'react';
+import { KeyboardRootContext, type Measurable } from './keyboardRoot';
 import { Platform, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme';
@@ -39,15 +40,19 @@ export function padBottom(insets: { bottom: number }, os: string = Platform.OS):
 
 export function PhoneStatusBarSpace({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  // The app's root: keyboard-aware screens measure its bottom (keyboardLift.ts).
+  const rootRef = useRef<Measurable>(null);
   if (Platform.OS === 'web') return <View style={{ flex: 1 }}>{children}</View>;
   return (
+    <KeyboardRootContext.Provider value={rootRef}>
     <RealInsetsContext.Provider value={insets}>
-      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: padBottom(insets), backgroundColor: theme.colors.background }}>
+      <View ref={rootRef as any} collapsable={false} style={{ flex: 1, paddingTop: insets.top, paddingBottom: padBottom(insets), backgroundColor: theme.colors.background }}>
         <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0, bottom: insets.bottom - padBottom(insets) }}>
           {children}
         </SafeAreaInsetsContext.Provider>
       </View>
     </RealInsetsContext.Provider>
+    </KeyboardRootContext.Provider>
   );
 }
 

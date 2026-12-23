@@ -92,13 +92,14 @@ test('no screen is left with the no-op Android behavior', () => {
   }
 });
 
-test('the Ask tab is on keyboard-controller: padding on Android, translate-with-padding elsewhere', () => {
-  // APK test 9 Dec 2026: translate-with-padding left a blank gap at the top and
-  // the typing bar behind the keyboard on Android.
+test('the Ask tab: measured lift on Android, keyboard-controller translate-with-padding elsewhere', () => {
+  // APK test 9 Dec 2026: translate-with-padding left a blank gap at the top on
+  // Android. 23 Dec 2026: window-height maths fell short on some phones, so
+  // Android now uses KeyboardLiftView (src/ui/keyboardLift.ts).
   const ask = read('app', '(tabs)', 'index.tsx');
   assert.match(ask, /import \{ KeyboardAvoidingView \} from 'react-native-keyboard-controller';/);
-  assert.match(ask, /behavior=\{Platform\.OS === 'android' \? 'padding' : 'translate-with-padding'\}/);
-  assert.match(ask, /automaticOffset=\{Platform\.OS === 'android'\}/);
+  assert.match(ask, /<KeyboardLiftView style=\{style\}/);
+  assert.match(ask, /behavior="translate-with-padding"/);
 });
 
 test('the location DestinationPicker is deliberately left alone', () => {

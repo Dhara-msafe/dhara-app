@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, Platform, Keyboard, ActivityIndicator, Modal, Animated, PanResponder, AppState, type GestureResponderEvent, type PanResponderGestureState } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
@@ -14,6 +14,7 @@ import { useSizeClass } from '@/src/ui/useSizeClass';
 import { VoiceSheet, driveVoiceLevel } from '@/src/chat/VoiceSheet';
 import { TypingDots } from '@/src/chat/TypingDots';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardLiftView } from '@/src/components/KeyboardLiftView';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 // 26 Nov (Vivek): from Expo SDK 58, expo-router bundles its own React
@@ -2570,12 +2571,14 @@ export default function ChatScreen() {
         automaticOffset measures the zone's real position on screen (edge to
         edge), so no hand-tuned offset is needed. iOS and web are unchanged.
       */}
-      <KeyboardAvoidingView
-        style={styles.chatZone}
-        behavior={Platform.OS === 'android' ? 'padding' : 'translate-with-padding'}
-        automaticOffset={Platform.OS === 'android'}
-        keyboardVerticalOffset={0}
-      >
+      {/*
+        23 Dec 2026 (Samsung keyboard, 3-button phone): the typing bar still
+        sat half under the keyboard because the lift was worked out against
+        the window height, which differs between phones. Android now uses
+        KeyboardLiftView (src/ui/keyboardLift.ts), which measures everything on
+        the phone itself. iOS and web are unchanged.
+      */}
+      <ChatKeyboardZone style={styles.chatZone}>
         <ChatBackdrop />
         {/* SOS Emergency Banner — shown after a distress reply, dismissible */}
         {hasSosBanner && (
@@ -3311,7 +3314,7 @@ export default function ChatScreen() {
             )}
           </View>
         )}
-      </KeyboardAvoidingView>
+      </ChatKeyboardZone>
       </View>{/* ── end webContentWrap ── */}
 
       {/* ─── Transcript confirmation modal ───────────────────────────────── */}
@@ -3457,3 +3460,16 @@ const ASK_GUIDE: GuideStep[] = [
   { target: 'ask.input', key: 'a3' },
   { target: 'ask.tools', key: 'a4' },
 ];
+
+
+/** Android: KeyboardLiftView; iOS and web: the keyboard-controller view as before. */
+function ChatKeyboardZone({ style, children }: { style: any; children: ReactNode }) {
+  if (Platform.OS === 'android') {
+    return <KeyboardLiftView style={style} testID="chat-keyboard-zone">{children}</KeyboardLiftView>;
+  }
+  return (
+    <KeyboardAvoidingView style={style} behavior="translate-with-padding" keyboardVerticalOffset={0}>
+      {children}
+    </KeyboardAvoidingView>
+  );
+}

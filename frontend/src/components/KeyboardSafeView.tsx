@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView as RNKeyboardAvoidingView, Platform, type ViewStyle, type StyleProp } from 'react-native';
 import { KeyboardAvoidingView as KCKeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { UI_INPUT_INSET } from '@/src/uiV22Flags';
+import { KeyboardLiftView } from './KeyboardLiftView';
 
 type Props = {
   children: ReactNode;
@@ -51,6 +52,12 @@ export function KeyboardSafeView({
         {children}
       </RNKeyboardAvoidingView>
     );
+  }
+
+  // Android (23 Dec 2026): measured on the phone itself, so it is right on
+  // every phone and keyboard (see src/ui/keyboardLift.ts).
+  if (Platform.OS === 'android') {
+    return <KeyboardLiftView style={style} testID={testID}>{children}</KeyboardLiftView>;
   }
 
   return (
