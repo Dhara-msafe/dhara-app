@@ -26,7 +26,7 @@
  * The only other one is the check-in-time alarm, scheduled so it beeps even
  * with DHARA closed; the next location fix folds it back into the card.
  *
- * 23 Dec 2026 (Callistus: answering "Are you okay?" ended the journey): the
+ * 23 Dec 2026 (answering "Are you okay?" ended the journey): the
  * answer put the normal card back at once, with "I've arrived" exactly where
  * the answer button had been, so a second tap closed the trip. Now
  *   - "Are you okay?" is answered with "I'm okay", never the "I'm safe" that

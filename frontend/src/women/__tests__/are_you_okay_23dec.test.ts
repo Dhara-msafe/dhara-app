@@ -1,5 +1,5 @@
 /**
- * 23 Dec 2026 (Callistus): she answered "Are you okay?" on the notification
+ * 23 Dec 2026: she answered "Are you okay?" on the notification
  * and the journey was closed as "arrived". Runs the REAL card code with a
  * pretend phone and presses the buttons by their place on the card.
  *
