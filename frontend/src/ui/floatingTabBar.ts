@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardEvents } from 'react-native-keyboard-controller';
 
 export const FLOAT_BAR_HEIGHT = 60;
 
@@ -50,6 +51,14 @@ export function useKeyboardOpen(): boolean {
       mo.observe(doc.documentElement, { attributes: true, attributeFilter: ['class'] });
       read();
       return () => mo.disconnect();
+    }
+    if (Platform.OS === 'android') {
+      // 23 Dec 2026: hide the menu bar when the keyboard STARTS opening
+      // (keyboard library's events), so the screen gets its final size
+      // before the typing bar is lifted, on every phone.
+      const show = KeyboardEvents.addListener('keyboardWillShow', () => setOpen(true));
+      const hide = KeyboardEvents.addListener('keyboardWillHide', () => setOpen(false));
+      return () => { show.remove(); hide.remove(); };
     }
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setOpen(true));
     const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setOpen(false));
