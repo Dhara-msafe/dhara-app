@@ -353,7 +353,7 @@ export default function TrustedCircle() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} testID="trusted-circle-screen">
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={Platform.OS !== 'android'} testID="trusted-circle-screen">
       <ScreenHeader title="Trusted circle" subtitle={`${list.length} of 3 people`} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }}>
         <Text testID="circle-disclosure" style={styles.intro}>
