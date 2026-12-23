@@ -42,11 +42,12 @@ import { useUserProfile } from '@/src/userProfile';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
 import { startLiveDictation, type LiveDictation } from '@/src/voice/liveDictation';
-import { startNativeLiveDictation, type NativeLiveDictation } from '@/src/voice/nativeLiveDictation';
-import { isNothingHeard, joinHeard, transcribeClips } from '@/src/voice/nativeLiveDictationCore';
-import { getConfiguredSTT, whisperTranscribeFile, sttErrorToMessage, NOTHING_HEARD_MESSAGE, MAX_AUDIO_BYTES, AUDIO_TOO_LARGE_MESSAGE } from '@/src/voice/stt';
+import { readMicStatus, startNativeLiveDictation, type NativeLiveDictation } from '@/src/voice/nativeLiveDictation';
+import { createMicWatch, isNothingHeard, nothingHeardError, transcribeClips, voiceFailureTitle, voiceReasonOf, voiceReasonText } from '@/src/voice/voiceProblem';
+import { joinHeard } from '@/src/voice/nativeLiveDictationCore';
+import { getConfiguredSTT, whisperTranscribeFile, sttErrorToMessage, VOICE_REASON_HEADER, MAX_AUDIO_BYTES, AUDIO_TOO_LARGE_MESSAGE } from '@/src/voice/stt';
 import { claimMic, MIC_BUSY_MESSAGE, withMicLease, isMicHeldByEvidenceLocker, TTS_BLOCKED_BY_LOCKER_MESSAGE, type MicLease } from '@/src/voice/micArbiterGuard';
-import { classifyCapture, createPeakTracker, CAPTURE_SILENT_MESSAGE, CAPTURE_TOO_SHORT_MESSAGE } from '@/src/voice/core/captureCheck';
+import { classifyCapture, createPeakTracker } from '@/src/voice/core/captureCheck';
 import { canSpeakNow, noteAudioInterruption, noteSpeakIntent, noteAutoReadQuestion, setVoiceReadAloud, VOICE_COMPANION_ENABLED, VOICE_OFF_HINT } from '@/src/voice/speechGate';
 import { VoiceStateMachine } from '@/src/voice/core/voiceStateMachine';
 import { needsConfirmation } from '@/src/voice/core/voicePolicy';
@@ -309,6 +310,18 @@ export default function ChatScreen() {
   const nativeLiveRef = useRef<NativeLiveDictation | null>(null);
   // 23 Dec 2026: set when the phone's recogniser quit while she was still
   // talking and the recorder took over. Resolves true once it is recording.
+  // What Android said about the microphone during the current recording, so a
+  // silent one can be explained (a call, another app).
+  const micWatchRef = useRef(createMicWatch());
+  useEffect(() => {
+    if (!recording || Platform.OS === 'web') return undefined;
+    const watch = createMicWatch();
+    micWatchRef.current = watch;
+    const look = () => watch.add(readMicStatus());
+    const first = setTimeout(look, 300);   // once the recorder has really started
+    const timer = setInterval(look, 700);
+    return () => { clearTimeout(first); clearInterval(timer); };
+  }, [recording]);
   const recorderTookOverRef = useRef<Promise<boolean> | null>(null);
   const [liveText, setLiveText] = useState('');
   // Silent-capture guard: samples the real mic level while recording (refs
@@ -1508,8 +1521,12 @@ export default function ChatScreen() {
               'Microphone blocked',
               'Microphone access was denied. Click the lock/site-info icon next to the address bar, allow Microphone, then tap the mic again.',
             );
+          } else if (permErr?.name === 'NotReadableError') {
+            notify("Couldn't open the microphone", 'Your browser was refused the microphone. This usually means another app or a call is using it. Close that and try again, or type your question.');
+          } else if (permErr?.name === 'NotFoundError') {
+            notify('No microphone found', 'Connect a microphone and try again, or type your question.');
           } else {
-            notify('Mic unavailable', permErr?.message || 'Could not access the microphone.');
+            notify("Couldn't open the microphone", 'Please try again, or type your question.');
           }
           return;
         }
@@ -1674,13 +1691,14 @@ export default function ChatScreen() {
     // opens the mic for a new one.
     if (isNothingHeard(err)) {
       deleteRetryAudio();
-      crossAlert("We didn't catch that", NOTHING_HEARD_MESSAGE, [
+      const { title, body } = voiceReasonText(micWatchRef.current.explain(voiceReasonOf(err)));
+      crossAlert(title, body, [
         { text: 'Type instead', style: 'cancel', onPress: () => { setTimeout(() => inputRef.current?.focus(), 350); } },
         { text: 'Try again', onPress: () => startEntryMicRef.current() },
       ]);
       return;
     }
-    crossAlert("Your question didn't go through", sttErrorToMessage(err), [
+    crossAlert(voiceFailureTitle(err), sttErrorToMessage(err), [
       { text: 'Cancel', style: 'cancel', onPress: () => deleteRetryAudio() }, // A2: cancelling the retry alert deletes the cached audio
       { text: 'Try again', onPress: retry },
     ]);
@@ -1700,7 +1718,7 @@ export default function ChatScreen() {
           body: form,
         });
         if (res.status === 401) { setTranscribing(false); await forceLogout(); return; }
-        if (!res.ok) { setTranscribing(false); showTranscriptionError({ message: '__transcribe_failed__', status: res.status }, retryTranscription); return; }
+        if (!res.ok) { setTranscribing(false); showTranscriptionError({ message: '__transcribe_failed__', status: res.status, reason: res.headers.get(VOICE_REASON_HEADER) }, retryTranscription); return; }
         let data: any = {};
         try { data = await res.json(); } catch { data = {}; }
         const heardText = (data.text || '').trim();
@@ -1775,9 +1793,11 @@ export default function ChatScreen() {
         // if it heard no words, plus whatever was recorded after it quit.
         const saved = live.clips();
         const toSend = heard ? [] : [...saved];
+        let silentTakeover = false;
         if (takeover && await takeover) {
           const { uri, verdict } = await stopClipRecorder();
           if (uri) { saved.push(uri); if (verdict === 'ok') toSend.push(uri); }
+          if (verdict === 'silent') silentTakeover = true;
         }
         setLiveText('');
         releaseMicLease();
@@ -1796,7 +1816,7 @@ export default function ChatScreen() {
             if (!heard) throw e;
           }
         }
-        if (!heard) throw new Error('__no_recording__');
+        if (!heard) throw nothingHeardError(silentTakeover ? 'no_sound' : 'unknown');
         deleteRetryAudio();
         setTranscribing(false);
         setTranscriptMismatch(mismatch);
@@ -1872,7 +1892,7 @@ export default function ChatScreen() {
           // Fix A: never show the raw response body (e.g. a non-JSON 429 page)
           // — one short message per status, with a Retry that resends this blob.
           setTranscribing(false);
-          showTranscriptionError({ message: '__transcribe_failed__', status: res.status }, retryTranscription);
+          showTranscriptionError({ message: '__transcribe_failed__', status: res.status, reason: res.headers.get(VOICE_REASON_HEADER) }, retryTranscription);
           return;
         }
         let data: any = {};
@@ -1900,12 +1920,12 @@ export default function ChatScreen() {
         // (e.g. permission denied mid-flow, or an instant tap/release).
         if (!uri) {
           setTranscribing(false);
-          notify('Microphone', sttErrorToMessage(new Error('__no_recording__')));
+          showTranscriptionError(nothingHeardError(), retryTranscription);
           return;
         }
         if (captureVerdict !== 'ok') {
           setTranscribing(false);
-          notify('Microphone', captureVerdict === 'silent' ? CAPTURE_SILENT_MESSAGE : CAPTURE_TOO_SHORT_MESSAGE);
+          showTranscriptionError(nothingHeardError(captureVerdict === 'silent' ? 'no_sound' : 'too_short'), retryTranscription);
           return;
         }
         if (!token) { setTranscribing(false); return; }

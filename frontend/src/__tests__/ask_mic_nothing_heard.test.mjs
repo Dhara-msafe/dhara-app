@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { startRecogniserSession, transcribeClips, isNothingHeard } from '../voice/nativeLiveDictationCore.ts';
+import { createMicWatch, isNothingHeard, transcribeClips, nothingHeardError, voiceFailureTitle, voiceReasonOf, voiceReasonText } from '../voice/voiceProblem.ts';
+import { startRecogniserSession } from '../voice/nativeLiveDictationCore.ts';
 
 /** Stand-in for expo-speech-recognition: same events, driven by the test. */
 function fakePhone() {
@@ -89,7 +90,40 @@ test('a connection or server fault is not "nothing heard"', async () => {
 test('Ask: plain wording, and Cancel stops the phone recogniser', () => {
   const s = readFileSync(new URL('../../app/(tabs)/index.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(s, /Transcription failed/);
-  assert.match(s, /We didn't catch that/);
   const cancel = s.slice(s.indexOf('const onLockedCancel'), s.indexOf('const onLockedFinish'));
   assert.match(cancel, /nativeLiveRef\.current\?\.abort\(\)/);
+});
+
+const quiet = { recorders: 1, silenced: false, inCall: false, muted: false };
+const explained = (...seen) => { const w = createMicWatch(); seen.forEach((x) => w.add({ ...quiet, ...x })); return w; };
+test('a silent recording is explained by what the phone reported', () => {
+  assert.equal(explained({}).explain('no_sound'), 'no_sound');
+  assert.equal(explained({}, { recorders: 2 }, {}).explain('no_sound'), 'other_app');
+  assert.equal(explained({ recorders: 2, inCall: true }).explain('no_sound'), 'on_call');
+  assert.equal(explained({ silenced: true }).explain('no_sound'), 'mic_blocked');
+  assert.equal(createMicWatch().explain('no_sound'), 'no_sound');
+});
+
+test('another app is never blamed when there was sound', () => {
+  for (const r of ['no_words', 'too_quiet', 'too_short', 'unknown']) assert.equal(explained({ recorders: 2, inCall: true, silenced: true }).explain(r), r);
+});
+
+test('the reason survives several clips: the most telling one is kept', async () => {
+  const send = async (reason) => { throw Object.assign(new Error('__transcribe_failed__'), { status: 400, reason }); };
+  await assert.rejects(transcribeClips(['too_short', 'no_words', 'no_sound'], send), (e) => voiceReasonOf(e) === 'no_words');
+  assert.equal(voiceReasonOf({ reason: 'made up' }), 'unknown');
+  assert.equal(voiceReasonOf(nothingHeardError('no_sound')), 'no_sound');
+});
+
+test('server reasons all have their own words in the app', () => {
+  const py = readFileSync(new URL('../../../backend/services/google_stt.py', import.meta.url), 'utf8');
+  const reasons = [...py.matchAll(/reason = "(\w+)"/g)].map((m) => m[1]);
+  assert.equal(reasons.length, 4);
+  for (const r of reasons) { assert.equal(voiceReasonOf({ reason: r }), r); assert.ok(voiceReasonText(r).body); }
+});
+
+test('connection, server and limit problems have their own titles', () => {
+  assert.equal(voiceFailureTitle(new Error('__network_error__')), "Couldn't reach DHARA");
+  assert.equal(voiceFailureTitle({ status: 500 }), 'A problem on our side');
+  assert.equal(voiceFailureTitle({ status: 429, serverMessage: 'x' }), 'Daily limit reached');
 });

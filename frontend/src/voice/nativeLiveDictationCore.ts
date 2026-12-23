@@ -122,36 +122,3 @@ export function startRecogniserSession(
     },
   };
 }
-
-/**
- * Send several clips of one question and join the words. A clip with nothing
- * in it (HTTP 400: silent, empty or too short) is skipped; when every clip is
- * like that, its error is thrown so the caller can say "we didn't catch that".
- */
-export async function transcribeClips<T extends { text: string }>(
-  uris: string[],
-  send: (uri: string) => Promise<T>,
-): Promise<T> {
-  let last: T | null = null;
-  let all = '';
-  let nothingHeard: unknown = new Error('__no_recording__');
-  for (const uri of uris) {
-    try {
-      const r = await send(uri);
-      const text = (r.text || '').trim();
-      if (text) { last = r; all = joinHeard(all, text, ''); }
-    } catch (e) {
-      if (!isNothingHeard(e)) throw e;
-      nothingHeard = e;
-    }
-  }
-  if (!last) throw nothingHeard;
-  return Object.assign({}, last, { text: all });
-}
-
-/** True when the recording had no usable words in it (not a fault of the
- * connection or the server), so sending it again cannot help. */
-export function isNothingHeard(err: unknown): boolean {
-  const e = err as any;
-  return String(e?.message || '') === '__no_recording__' || e?.status === 400;
-}

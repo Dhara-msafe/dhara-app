@@ -16,6 +16,7 @@
  */
 import { Platform } from 'react-native';
 import { dictationLocale, type LiveDictation } from './liveDictation';
+import type { MicStatus } from './voiceProblem';
 import { joinHeard, volumeToDb, startRecogniserSession } from './nativeLiveDictationCore';
 
 export { joinHeard, volumeToDb };
@@ -32,6 +33,17 @@ function mod(): any {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     return require('expo-speech-recognition').ExpoSpeechRecognitionModule ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** What Android says about the microphone right now; null on iPhone, the web
+ * and older builds (patches/expo-speech-recognition). */
+export function readMicStatus(): MicStatus | null {
+  if (Platform.OS !== 'android') return null;
+  try {
+    return require('expo-speech-recognition').ExpoSpeechRecognitionModule?.getMicrophoneStatus?.() ?? null;
   } catch {
     return null;
   }

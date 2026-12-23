@@ -114,6 +114,9 @@ export async function getConfiguredSTT(
  * selected but the transcript came back in Kannada script) so the caller can
  * warn the user before they send a silently-wrong-language query.
  */
+/** Set by the server on a clip without words: see src/voice/voiceProblem.ts. */
+export const VOICE_REASON_HEADER = 'x-dhara-voice-reason';
+
 export type WhisperTranscribeResult = {
   text: string;
   scriptMismatch: boolean;
@@ -292,6 +295,8 @@ export async function whisperTranscribeFile(
     const err: any = new Error('__transcribe_failed__');
     err.status = res.status;
     if (serverMessage) err.serverMessage = serverMessage;
+    const reason = res.headers?.get?.(VOICE_REASON_HEADER);
+    if (reason) err.reason = reason;
     throw err;
   }
   let data: any = {};
@@ -313,9 +318,6 @@ export async function whisperTranscribeFile(
  *     Alert.alert('Voice error', sttErrorToMessage(err));
  *   }
  */
-export const NOTHING_HEARD_MESSAGE =
-  "We couldn't hear you clearly. Please try again, speaking close to the phone, or type your question.";
-
 export function sttErrorToMessage(err: unknown): string {
   const status = (err as any)?.status;
   const serverMessage = (err as any)?.serverMessage;

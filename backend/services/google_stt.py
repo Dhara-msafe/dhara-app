@@ -56,7 +56,12 @@ class SttNotConfigured(RuntimeError):
 
 
 class NoSpeech(Exception):
-    pass
+    """No words came back. ``reason`` is what the clip itself shows (see
+    clip_reason); the text is for the log only."""
+
+    def __init__(self, detail: str = "", reason: str = "no_words"):
+        super().__init__(detail)
+        self.reason = reason
 
 
 def _settings() -> tuple[str, str, str, str]:
@@ -116,14 +121,34 @@ def decode_to_pcm16k(data: bytes) -> bytes:
     return bytes(out)
 
 
-def describe_pcm(pcm: bytes) -> str:
-    """Length and loudest sample of a clip, for the log (never its content)."""
+# Speech close to a phone peaks around -25 to -5 dB; a quiet room is about -50.
+_NO_SOUND_DB = -60
+_TOO_QUIET_DB = -40
+_TOO_SHORT_SECONDS = 0.7
+# A microphone the phone has cut off (a call, another app, the mic switch)
+# gives exact zeros; a real room never does for most of a clip.
+_CUT_OFF_SHARE = 0.9
+
+
+def examine_pcm(pcm: bytes) -> tuple[str, str]:
+    """(reason, log text) for a clip without words. Loudness and length only,
+    never its content. Reasons match frontend/src/voice/voiceProblem.ts."""
     samples = array.array("h", pcm[: len(pcm) // 2 * 2])
     if sys.byteorder == "big":
         samples.byteswap()
     peak = max(max(samples), -min(samples)) if samples else 0
-    level = f"{20 * math.log10(peak / 32768):.0f} dB" if peak else "digital silence"
-    return f"{len(pcm) / _BYTES_PER_SECOND:.1f} s, peak {level}"
+    db = 20 * math.log10(peak / 32768) if peak else -math.inf
+    seconds = len(pcm) / _BYTES_PER_SECOND
+    zeros = samples.count(0) / len(samples) if samples else 1.0
+    if seconds < _TOO_SHORT_SECONDS:
+        reason = "too_short"
+    elif db <= _NO_SOUND_DB or zeros >= _CUT_OFF_SHARE:
+        reason = "no_sound"
+    elif db <= _TOO_QUIET_DB:
+        reason = "too_quiet"
+    else:
+        reason = "no_words"
+    return reason, f"{reason}, {seconds:.1f} s, peak {db:.0f} dB, {zeros:.0%} zeros"
 
 
 def split_pcm(pcm: bytes, seconds: int = CHUNK_SECONDS) -> list[bytes]:
@@ -188,5 +213,6 @@ async def transcribe(audio_bytes: bytes, language: Optional[str]) -> str:
                 texts.append(await _recognize(client, piece, langs))
     text = " ".join(t for t in texts if t).strip()
     if not text:
-        raise NoSpeech(await asyncio.to_thread(describe_pcm, pcm))
+        reason, detail = await asyncio.to_thread(examine_pcm, pcm)
+        raise NoSpeech(detail, reason)
     return text
