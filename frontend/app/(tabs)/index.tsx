@@ -42,10 +42,12 @@ import { useUserProfile } from '@/src/userProfile';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
 import { startLiveDictation, type LiveDictation } from '@/src/voice/liveDictation';
-import { startNativeLiveDictation, type NativeLiveDictation } from '@/src/voice/nativeLiveDictation';
-import { getConfiguredSTT, whisperTranscribeFile, sttErrorToMessage, MAX_AUDIO_BYTES, AUDIO_TOO_LARGE_MESSAGE } from '@/src/voice/stt';
+import { joinClips, readMicStatus, startNativeLiveDictation, type NativeLiveDictation } from '@/src/voice/nativeLiveDictation';
+import { createMicWatch, isNothingHeard, nothingHeardError, transcribeClips, voiceFailureTitle, voiceReasonOf, voiceReasonText } from '@/src/voice/voiceProblem';
+import { joinHeard } from '@/src/voice/nativeLiveDictationCore';
+import { getConfiguredSTT, whisperTranscribeFile, sttErrorToMessage, VOICE_REASON_HEADER, MAX_AUDIO_BYTES, AUDIO_TOO_LARGE_MESSAGE } from '@/src/voice/stt';
 import { claimMic, MIC_BUSY_MESSAGE, withMicLease, isMicHeldByEvidenceLocker, TTS_BLOCKED_BY_LOCKER_MESSAGE, type MicLease } from '@/src/voice/micArbiterGuard';
-import { classifyCapture, createPeakTracker, CAPTURE_SILENT_MESSAGE, CAPTURE_TOO_SHORT_MESSAGE } from '@/src/voice/core/captureCheck';
+import { classifyCapture, createPeakTracker } from '@/src/voice/core/captureCheck';
 import { canSpeakNow, noteAudioInterruption, noteSpeakIntent, noteAutoReadQuestion, setVoiceReadAloud, VOICE_COMPANION_ENABLED, VOICE_OFF_HINT } from '@/src/voice/speechGate';
 import { VoiceStateMachine } from '@/src/voice/core/voiceStateMachine';
 import { needsConfirmation } from '@/src/voice/core/voicePolicy';
@@ -306,6 +308,21 @@ export default function ChatScreen() {
   const liveDictRef = useRef<LiveDictation | null>(null);
   // 14 Dec 2026: phone app live words (the phone's own recogniser).
   const nativeLiveRef = useRef<NativeLiveDictation | null>(null);
+  // 23 Dec 2026: set when the phone's recogniser quit while she was still
+  // talking and the recorder took over. Resolves true once it is recording.
+  // What Android said about the microphone during the current recording, so a
+  // silent one can be explained (a call, another app).
+  const micWatchRef = useRef(createMicWatch());
+  useEffect(() => {
+    if (!recording || Platform.OS === 'web') return undefined;
+    const watch = createMicWatch();
+    micWatchRef.current = watch;
+    const look = () => watch.add(readMicStatus());
+    const first = setTimeout(look, 300);   // once the recorder has really started
+    const timer = setInterval(look, 700);
+    return () => { clearTimeout(first); clearInterval(timer); };
+  }, [recording]);
+  const recorderTookOverRef = useRef<Promise<boolean> | null>(null);
   const [liveText, setLiveText] = useState('');
   // Silent-capture guard: samples the real mic level while recording (refs
   // only — no re-render) so stopRecording() can refuse to upload a recording
@@ -1382,6 +1399,55 @@ export default function ChatScreen() {
   );
   speakRef.current = speak;
 
+  /** Phone app: start the recorder and its level sampler (mic lease already held). */
+  const startClipRecorder = useCallback(async (stillWanted: () => boolean): Promise<boolean> => {
+    await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+    try { await recorder.stop(); } catch {}
+    await recorder.prepareToRecordAsync();
+    if (!stillWanted()) { try { await recorder.stop(); } catch {} return false; }
+    recorder.record();
+    captureStartedAtRef.current = Date.now();
+    capturePeakRef.current = createPeakTracker();
+    stopCaptureMeter();
+    captureMeterTimerRef.current = setInterval(() => {
+      // Self-terminating: every cancel/preempt/unmount path stops the
+      // recorder, so the sampler ends with it without needing a hook
+      // in each of those paths.
+      try {
+        const st = recorder.getStatus();
+        if (!st?.isRecording) { stopCaptureMeter(); return; }
+        capturePeakRef.current.add(st.metering);
+        if (VOICE_SHEET) driveVoiceLevel(voiceLevel, st.metering);
+      } catch { stopCaptureMeter(); }
+    }, 200);
+    return true;
+  }, [recorder, stopCaptureMeter, voiceLevel]);
+
+  /** Phone app: stop the recorder and say whether the clip is worth sending. */
+  const stopClipRecorder = useCallback(async () => {
+    // recorder.stop() throws (double-stop / recorder never actually
+    // started / native session already torn down) on some Android builds.
+    stopCaptureMeter();
+    try { capturePeakRef.current.add(recorder.getStatus()?.metering); } catch {}
+    const stats = {
+      elapsedMs: captureStartedAtRef.current ? Date.now() - captureStartedAtRef.current : 0,
+      ...capturePeakRef.current.read(),
+    };
+    captureStartedAtRef.current = 0;
+    try { await recorder.stop(); } catch {}
+    const uri = recorder.uri;
+    // P0-C: never flip allowsRecording:false while the Evidence Locker
+    // holds the shared session.
+    if (!isMicHeldByEvidenceLocker()) {
+      try { await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }); } catch {}
+    }
+    // Silent-capture guard: numbers only (duration, level, sample count)
+    // — no audio content, no transcript. Diagnostic code DHARA/VOICE_CAPTURE.
+    const verdict = classifyCapture(stats);
+    console.warn('DHARA/VOICE_CAPTURE', verdict, Math.round(stats.elapsedMs), stats.peakDb === null ? 'no-meter' : Math.round(stats.peakDb), stats.samples);
+    return { uri, verdict };
+  }, [recorder, stopCaptureMeter]);
+
   /** Start listening — records audio and uploads to Whisper cloud STT.
    *  On native: uses expo-audio recorder.
    *  On web: uses browser MediaRecorder API (getUserMedia).
@@ -1455,8 +1521,12 @@ export default function ChatScreen() {
               'Microphone blocked',
               'Microphone access was denied. Click the lock/site-info icon next to the address bar, allow Microphone, then tap the mic again.',
             );
+          } else if (permErr?.name === 'NotReadableError') {
+            notify("Couldn't open the microphone", 'Your browser was refused the microphone. This usually means another app or a call is using it. Close that and try again, or type your question.');
+          } else if (permErr?.name === 'NotFoundError') {
+            notify('No microphone found', 'Connect a microphone and try again, or type your question.');
           } else {
-            notify('Mic unavailable', permErr?.message || 'Could not access the microphone.');
+            notify("Couldn't open the microphone", 'Please try again, or type your question.');
           }
           return;
         }
@@ -1496,10 +1566,18 @@ export default function ChatScreen() {
             language?.code,
             setLiveText,
             VOICE_SHEET ? (db) => driveVoiceLevel(voiceLevel, db) : undefined,
+            // The recogniser quit but the pop-up still says Listening: record
+            // the rest, so what she says is not lost (23 Dec 2026).
+            () => {
+              const mine = nativeLiveRef.current;
+              if (!mine) return;
+              recorderTookOverRef.current = startClipRecorder(() => nativeLiveRef.current === mine).catch(() => false);
+            },
           );
           if (live) {
             if (!isMicHeldRef.current && !lockedRef.current) { live.abort(); lease.release(); return; }
             micLeaseRef.current = lease;
+            recorderTookOverRef.current = null;
             nativeLiveRef.current = live;
             setSttProviderLabel('Live');
             started = true;
@@ -1542,32 +1620,11 @@ export default function ChatScreen() {
           // of a lease check, or it can disrupt an active Evidence Locker
           // recording.
           const claimResult = await withMicLease('chat_mic', onPreempt, async () => {
-            await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
-            try { await recorder.stop(); } catch {}
-            await recorder.prepareToRecordAsync();
+            return startClipRecorder(() => isMicHeldRef.current || lockedRef.current);
           });
           if (!claimResult.ok) { notify('Microphone busy', MIC_BUSY_MESSAGE); return; }
-          if (!isMicHeldRef.current && !lockedRef.current) {
-            try { await recorder.stop(); } catch {}
-            claimResult.lease.release();
-            return;
-          }
+          if (!claimResult.result) { claimResult.lease.release(); return; }
           micLeaseRef.current = claimResult.lease;
-          recorder.record();
-          captureStartedAtRef.current = Date.now();
-          capturePeakRef.current = createPeakTracker();
-          stopCaptureMeter();
-          captureMeterTimerRef.current = setInterval(() => {
-            // Self-terminating: every cancel/preempt/unmount path stops the
-            // recorder, so the sampler ends with it without needing a hook
-            // in each of those paths.
-            try {
-              const st = recorder.getStatus();
-              if (!st?.isRecording) { stopCaptureMeter(); return; }
-              capturePeakRef.current.add(st.metering);
-              if (VOICE_SHEET) driveVoiceLevel(voiceLevel, st.metering);
-            } catch { stopCaptureMeter(); }
-          }, 200);
           started = true;
           setRecording(true);
         } finally {
@@ -1596,7 +1653,7 @@ export default function ChatScreen() {
         webStreamRef.current = null;
       }
     }
-  }, [recorder, token, language, stopCloudTTS, notify, micPulse, stopCaptureMeter]);
+  }, [recorder, token, language, stopCloudTTS, notify, micPulse, startClipRecorder]);
 
   // Talk to DHARA — Step 5: CONFIRMING + needsConfirmation(). Inert (no-op
   // beyond the existing modal) when VOICE_COMPANION_ENABLED is OFF.
@@ -1609,14 +1666,14 @@ export default function ChatScreen() {
 
   // Fix A: remembers the last recording that failed to transcribe so Retry
   // can resend it without asking the user to speak again.
-  const lastAudioForRetryRef = useRef<{ platform: 'web'; blob: Blob } | { platform: 'native'; uri: string } | null>(null);
+  const lastAudioForRetryRef = useRef<{ platform: 'web'; blob: Blob } | { platform: 'native'; uris: string[] } | null>(null);
   // A2: deletes the cached retry audio (native file + ref) on success,
   // cancel, or unmount. Evidence Locker files are never touched here.
   const deleteRetryAudio = useCallback(() => {
     const source = lastAudioForRetryRef.current;
     lastAudioForRetryRef.current = null;
     if (source?.platform === 'native') {
-      try { new File(source.uri).delete(); } catch {}
+      source.uris.forEach((u) => { try { new File(u).delete(); } catch {} });
     }
   }, []);
   // A2: on unmount, clean up any still-cached retry audio.
@@ -1629,10 +1686,21 @@ export default function ChatScreen() {
   // no-connection / safe-server-detail messages reach the user here too,
   // instead of the one hardcoded generic string.
   const showTranscriptionError = useCallback((err: unknown, retry: () => void) => {
-    const message = sttErrorToMessage(err);
-    crossAlert('Transcription failed', message, [
+    // 23 Dec 2026: say it in words anyone understands. When no words
+    // were in the recording, sending it again cannot help, so "Try again"
+    // opens the mic for a new one.
+    if (isNothingHeard(err)) {
+      deleteRetryAudio();
+      const { title, body } = voiceReasonText(micWatchRef.current.explain(voiceReasonOf(err)));
+      crossAlert(title, body, [
+        { text: 'Type instead', style: 'cancel', onPress: () => { setTimeout(() => inputRef.current?.focus(), 350); } },
+        { text: 'Try again', onPress: () => startEntryMicRef.current() },
+      ]);
+      return;
+    }
+    crossAlert(voiceFailureTitle(err), sttErrorToMessage(err), [
       { text: 'Cancel', style: 'cancel', onPress: () => deleteRetryAudio() }, // A2: cancelling the retry alert deletes the cached audio
-      { text: 'Retry', onPress: retry },
+      { text: 'Try again', onPress: retry },
     ]);
   }, [deleteRetryAudio]);
   const retryTranscription = useCallback(async () => {
@@ -1650,7 +1718,7 @@ export default function ChatScreen() {
           body: form,
         });
         if (res.status === 401) { setTranscribing(false); await forceLogout(); return; }
-        if (!res.ok) { setTranscribing(false); showTranscriptionError({ message: '__transcribe_failed__', status: res.status }, retryTranscription); return; }
+        if (!res.ok) { setTranscribing(false); showTranscriptionError({ message: '__transcribe_failed__', status: res.status, reason: res.headers.get(VOICE_REASON_HEADER) }, retryTranscription); return; }
         let data: any = {};
         try { data = await res.json(); } catch { data = {}; }
         const heardText = (data.text || '').trim();
@@ -1667,7 +1735,7 @@ export default function ChatScreen() {
           notify('Could not transcribe', 'Please try again.');
         }
       } else {
-        const result = await whisperTranscribeFile(API_BASE, token, source.uri, language?.code);
+        const result = await transcribeClips(source.uris, (u) => whisperTranscribeFile(API_BASE, token, u, language?.code));
         setTranscribing(false);
         const heardText = (result.text || '').trim();
         if (heardText) {
@@ -1718,39 +1786,48 @@ export default function ChatScreen() {
       if (Platform.OS !== 'web' && nativeLiveRef.current) {
         const live = nativeLiveRef.current;
         nativeLiveRef.current = null;
-        const heard = (await live.stop()).trim();
-        const clip = live.audioUri();
+        const takeover = recorderTookOverRef.current;
+        recorderTookOverRef.current = null;
+        let heard = (await live.stop()).trim();
+        // What still has to go to the server: every clip the recogniser kept
+        // if it heard no words, plus whatever was recorded after it quit.
+        const saved = live.clips();
+        // (or it went dead part-way, when the clips hold more than it wrote).
+        const useClips = !heard || live.stalled();
+        const toSend = useClips ? await joinClips(saved, MAX_AUDIO_BYTES) : [];
+        const story = live.story();
+        let silentTakeover = false;
+        if (takeover && await takeover) {
+          const { uri, verdict } = await stopClipRecorder();
+          if (uri) { saved.push(uri); if (verdict === 'ok') toSend.push(uri); }
+          if (verdict === 'silent') silentTakeover = true;
+        }
         setLiveText('');
         releaseMicLease();
-        if (heard) {
-          setTranscribing(false);
-          setTranscriptMismatch(null);
-          // 17 Dec 2026: a spoken code phrase is handled straight away, never shown.
-          if (await interceptCodePhraseRef.current(heard)) { setTranscribing(false); return; }
-          setTranscriptPreview(heard);
-          enterConfirming(heard);
-          setShowTranscriptModal(true);
-          return;
-        }
-        // Heard nothing live: send the saved clip, if the phone kept one.
-        if (clip && token) {
-          lastAudioForRetryRef.current = { platform: 'native', uri: clip };
-          const result = await whisperTranscribeFile(API_BASE, token, clip, language?.code);
-          setTranscribing(false);
-          const heardText = (result.text || '').trim();
-          if (heardText) {
-            deleteRetryAudio();
-            setTranscriptMismatch(result.scriptMismatch ? { detected: result.detectedScript } : null);
-            // 17 Dec 2026: a spoken code phrase is handled straight away, never shown.
-            if (await interceptCodePhraseRef.current(heardText)) { setTranscribing(false); return; }
-            setTranscriptPreview(heardText);
-            enterConfirming(heardText);
-            setShowTranscriptModal(true);
-            return;
+        // Clips that will not be sent are not kept on the phone.
+        saved.filter((u) => !toSend.includes(u)).forEach((u) => { try { new File(u).delete(); } catch {} });
+        lastAudioForRetryRef.current = toSend.length ? { platform: 'native', uris: toSend } : null;
+        let mismatch: { detected: string | null } | null = null;
+        if (toSend.length && token) {
+          try {
+            const result = await transcribeClips(toSend, (u) => whisperTranscribeFile(API_BASE, token, u, language?.code, undefined, undefined, undefined, story));
+            heard = useClips ? result.text : joinHeard(heard, result.text, '');
+            mismatch = result.scriptMismatch ? { detected: result.detectedScript } : null;
+          } catch (e) {
+            // Words already heard live are never thrown away; she can check
+            // and edit them before sending.
+            if (!heard) throw e;
           }
         }
+        if (!heard) throw nothingHeardError(silentTakeover ? 'no_sound' : 'unknown');
+        deleteRetryAudio();
         setTranscribing(false);
-        notify('Did not catch that', 'Nothing was heard. Tap the mic and try again, a little closer to the phone.');
+        setTranscriptMismatch(mismatch);
+        // 17 Dec 2026: a spoken code phrase is handled straight away, never shown.
+        if (await interceptCodePhraseRef.current(heard)) { setTranscribing(false); return; }
+        setTranscriptPreview(heard);
+        enterConfirming(heard);
+        setShowTranscriptModal(true);
         return;
       }
 
@@ -1818,7 +1895,7 @@ export default function ChatScreen() {
           // Fix A: never show the raw response body (e.g. a non-JSON 429 page)
           // — one short message per status, with a Retry that resends this blob.
           setTranscribing(false);
-          showTranscriptionError({ message: '__transcribe_failed__', status: res.status }, retryTranscription);
+          showTranscriptionError({ message: '__transcribe_failed__', status: res.status, reason: res.headers.get(VOICE_REASON_HEADER) }, retryTranscription);
           return;
         }
         let data: any = {};
@@ -1838,27 +1915,7 @@ export default function ChatScreen() {
         }
       } else {
         // --- Native: stop expo-audio recorder, upload file ---
-        // recorder.stop() throws (double-stop / recorder never actually
-        // started / native session already torn down) on some Android
-        // builds — every other recorder.stop() call in this file is
-        // guarded the same way; this one was the odd one out and could
-        // leave the mic UI stuck or surface as an unhandled rejection.
-        stopCaptureMeter();
-        try { capturePeakRef.current.add(recorder.getStatus()?.metering); } catch {}
-        const captureStats = {
-          elapsedMs: captureStartedAtRef.current ? Date.now() - captureStartedAtRef.current : 0,
-          ...capturePeakRef.current.read(),
-        };
-        captureStartedAtRef.current = 0;
-        try { await recorder.stop(); } catch {}
-        const uri = recorder.uri;
-        // P0-C: never flip allowsRecording:false while the Evidence Locker
-        // holds the shared session.
-        if (!isMicHeldByEvidenceLocker()) {
-          try {
-            await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
-          } catch {}
-        }
+        const { uri, verdict: captureVerdict } = await stopClipRecorder();
         releaseMicLease();
         // Mic diagnosis fix: this used to return silently — no message at
         // all — leaving the user staring at a mic button that just reset
@@ -1866,20 +1923,16 @@ export default function ChatScreen() {
         // (e.g. permission denied mid-flow, or an instant tap/release).
         if (!uri) {
           setTranscribing(false);
-          notify('Microphone', sttErrorToMessage(new Error('__no_recording__')));
+          showTranscriptionError(nothingHeardError(), retryTranscription);
           return;
         }
-        // Silent-capture guard: numbers only (duration, level, sample count)
-        // — no audio content, no transcript. Diagnostic code DHARA/VOICE_CAPTURE.
-        const captureVerdict = classifyCapture(captureStats);
-        console.warn('DHARA/VOICE_CAPTURE', captureVerdict, Math.round(captureStats.elapsedMs), captureStats.peakDb === null ? 'no-meter' : Math.round(captureStats.peakDb), captureStats.samples);
         if (captureVerdict !== 'ok') {
           setTranscribing(false);
-          notify('Microphone', captureVerdict === 'silent' ? CAPTURE_SILENT_MESSAGE : CAPTURE_TOO_SHORT_MESSAGE);
+          showTranscriptionError(nothingHeardError(captureVerdict === 'silent' ? 'no_sound' : 'too_short'), retryTranscription);
           return;
         }
         if (!token) { setTranscribing(false); return; }
-        lastAudioForRetryRef.current = { platform: 'native', uri }; // Fix A: enable Retry with the same recording
+        lastAudioForRetryRef.current = { platform: 'native', uris: [uri] }; // Fix A: enable Retry with the same recording
         const result = await whisperTranscribeFile(API_BASE, token, uri, language?.code);
         setTranscribing(false);
         const heardText = (result.text || '').trim();
@@ -1905,7 +1958,7 @@ export default function ChatScreen() {
       // per status, with a Retry that resends the same recording.
       showTranscriptionError(e, retryTranscription);
     }
-  }, [recorder, token, language, notify, forceLogout, showTranscriptionError, retryTranscription, deleteRetryAudio, stopCaptureMeter]);
+  }, [recorder, token, language, notify, forceLogout, showTranscriptionError, retryTranscription, deleteRetryAudio, stopClipRecorder, releaseMicLease, enterConfirming]);
 
   // WhatsApp-style hold-to-talk handlers
   const onMicPressIn = useCallback(() => {
@@ -1995,6 +2048,8 @@ export default function ChatScreen() {
         webStreamRef.current = null;
         webChunksRef.current = [];
       } else {
+        try { nativeLiveRef.current?.abort(); } catch {}
+        nativeLiveRef.current = null; setLiveText('');
         try { recorder.stop(); } catch {}
         if (!isMicHeldByEvidenceLocker()) {
           try { setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }); } catch {}
@@ -2056,6 +2111,10 @@ export default function ChatScreen() {
       webStreamRef.current = null;
       webChunksRef.current = [];
     } else {
+      // 23 Dec 2026: Cancel (and leaving Ask, or the app going to the
+      // background) used to leave the phone's recogniser listening.
+      try { nativeLiveRef.current?.abort(); } catch {}
+      nativeLiveRef.current = null; setLiveText('');
       void recorder.stop().catch(() => {});
       if (!isMicHeldByEvidenceLocker()) {
         void setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});

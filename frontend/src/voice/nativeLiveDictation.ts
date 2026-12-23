@@ -16,17 +16,20 @@
  */
 import { Platform } from 'react-native';
 import { dictationLocale, type LiveDictation } from './liveDictation';
-import { joinHeard, volumeToDb } from './nativeLiveDictationCore';
+import type { MicStatus } from './voiceProblem';
+import { joinHeard, joinWavs, preferredRecogniser, volumeToDb, startRecogniserSession } from './nativeLiveDictationCore';
 
 export { joinHeard, volumeToDb };
 
 export type NativeLiveDictation = LiveDictation & {
-  /** The saved clip of the last listening round, when the phone supports it. */
-  audioUri: () => string | null;
+  /** Every clip the phone saved (one per listening round), oldest first. */
+  clips: () => string[];
+  /** The recogniser went dead before Done: the clips say more than the live words. */
+  stalled: () => boolean;
+  /** What the recogniser did, for the server log (no words). */
+  story: () => string;
 };
 
-// Errors after which restarting only holds the microphone in a loop.
-const FATAL = new Set(['not-allowed', 'service-not-allowed', 'language-not-supported', 'audio-capture', 'network']);
 let brokenThisRun = false;
 
 function mod(): any {
@@ -39,10 +42,41 @@ function mod(): any {
   }
 }
 
+/** One question's clips as one file where possible (see joinWavs). */
+export async function joinClips(uris: string[], maxBytes: number): Promise<string[]> {
+  if (uris.length < 2) return uris;
+  try {
+    const { File, Paths } = await import('expo-file-system');
+    const files = uris.map((u) => new File(u));
+    const joined = joinWavs(await Promise.all(files.map((f) => f.bytes())), maxBytes);
+    if (!joined) return uris;
+    const out = new File(Paths.cache, `ask_${Date.now()}.wav`);
+    out.write(joined);
+    files.forEach((f) => { try { f.delete(); } catch {} });
+    return [out.uri];
+  } catch {
+    return uris;
+  }
+}
+
+/** What Android says about the microphone right now; null on iPhone, the web
+ * and older builds (patches/expo-speech-recognition). */
+export function readMicStatus(): MicStatus | null {
+  if (Platform.OS !== 'android') return null;
+  try {
+    return require('expo-speech-recognition').ExpoSpeechRecognitionModule?.getMicrophoneStatus?.() ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function startNativeLiveDictation(
   languageCode: string | null | undefined,
   onText: (text: string) => void,
   onLevelDb?: (db: number) => void,
+  /** The recogniser quit by itself while she may still be talking: the caller
+   * must start recording, or nothing she says from here on is kept. */
+  onGaveUp?: () => void,
 ): Promise<NativeLiveDictation | null> {
   const M = mod();
   if (!M) return null;
@@ -55,22 +89,6 @@ export async function startNativeLiveDictation(
     return null;
   }
 
-  let committed = '';
-  let finals = '';
-  let interim = '';
-  let stopping = false;
-  let aborted = false;
-  let ended = false;
-  let fatal = false;
-  let uri: string | null = null;
-  let lastStart = Date.now();
-  let heardThisRun = false;
-  let quickEmptyEnds = 0;
-  let waiters: Array<() => void> = [];
-  const subs: Array<{ remove: () => void }> = [];
-  const joined = () => joinHeard(committed, finals, interim);
-  const cleanup = () => { subs.splice(0).forEach((s) => { try { s.remove(); } catch {} }); };
-
   const options: Record<string, unknown> = {
     lang: dictationLocale(languageCode),
     interimResults: true,
@@ -80,53 +98,17 @@ export async function startNativeLiveDictation(
     volumeChangeEventOptions: { enabled: !!onLevelDb, intervalMillis: 150 },
   };
   try { if (M.supportsRecording?.()) options.recordingOptions = { persist: true }; } catch {}
-
-  subs.push(M.addListener('result', (ev: any) => {
-    const t = String(ev?.results?.[0]?.transcript || '').trim();
-    if (ev?.isFinal) { finals = joinHeard(finals, t, ''); interim = ''; }
-    else interim = t;
-    heardThisRun = true;
-    quickEmptyEnds = 0;
-    if (!aborted) onText(joined());
-  }));
-  subs.push(M.addListener('error', (ev: any) => {
-    if (FATAL.has(String(ev?.error || ''))) { fatal = true; brokenThisRun = ev?.error !== 'network'; }
-  }));
-  subs.push(M.addListener('audioend', (ev: any) => { if (ev?.uri) uri = ev.uri; }));
-  if (onLevelDb) subs.push(M.addListener('volumechange', (ev: any) => onLevelDb(volumeToDb(ev?.value))));
-  subs.push(M.addListener('end', () => {
-    if (!heardThisRun && Date.now() - lastStart < 1000) quickEmptyEnds += 1;
-    if (!stopping && !aborted && !fatal && quickEmptyEnds < 3) {
-      committed = joined(); finals = ''; interim = ''; heardThisRun = false;
-      try { lastStart = Date.now(); M.start(options); return; } catch {}
-    }
-    ended = true;
-    cleanup();
-    waiters.forEach((fn) => fn());
-    waiters = [];
-  }));
-
   try {
-    M.start(options);
-  } catch {
-    cleanup();
-    return null;
-  }
+    if (Platform.OS === 'android' && options.recordingOptions) {
+      const pick = preferredRecogniser(M.getDefaultRecognitionService()?.packageName || '', M.getSpeechRecognitionServices() || []);
+      if (pick) options.androidRecognitionServicePackage = pick;
+    }
+  } catch {}
 
-  return {
-    audioUri: () => uri,
-    stop: () => new Promise<string>((resolve) => {
-      if (ended) { resolve(joined()); return; }
-      stopping = true;
-      const timer = setTimeout(() => { cleanup(); resolve(joined()); }, 2000);
-      waiters.push(() => { clearTimeout(timer); resolve(joined()); });
-      try { M.stop(); } catch { clearTimeout(timer); cleanup(); resolve(joined()); }
-    }),
-    abort: () => {
-      aborted = true;
-      stopping = true;
-      try { M.abort(); } catch {}
-      cleanup();
-    },
-  };
+  return startRecogniserSession(M, options, {
+    onText,
+    onLevelDb,
+    onGaveUp,
+    onBroken: () => { brokenThisRun = true; },
+  });
 }
