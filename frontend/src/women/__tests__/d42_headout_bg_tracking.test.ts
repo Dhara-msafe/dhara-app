@@ -33,7 +33,7 @@ export async function resolve(specifier, context, next) {
 export async function load(url, context, next) {
   if (url.startsWith('stub:')) return { format: 'module', source: STUBS[url.slice(5)], shortCircuit: true };
   if (url === 'stub-storage:') return { format: 'module', source: 'export const storage = { async secureGet() { return null; } };', shortCircuit: true };
-  if (url === 'stub-alerts:') return { format: 'module', source: 'export async function onJourneyFix() {} export async function clearJourneyAlertTarget() {} export async function heldRouteVersion() { return ""; } export async function adoptServerRoute() {} export async function askNotMoving() {}', shortCircuit: true };
+  if (url === 'stub-alerts:') return { format: 'module', source: 'export async function onJourneyFix() {} export async function clearJourneyAlertTarget() {} export async function heldRouteVersion() { return ""; } export async function adoptServerRoute() {} export async function askNotMoving() {} export async function flushPendingAnswer() { return "none"; }', shortCircuit: true };
   if (url === 'stub-auth:') return { format: 'module', source: 'export const API_BASE = "https://example.test";', shortCircuit: true };
   return next(url, context);
 }`));

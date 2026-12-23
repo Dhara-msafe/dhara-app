@@ -464,6 +464,9 @@ async def test_live_page_shows_nothing_after_arrival_or_for_strangers(env):
     assert _json.loads((await jr.guardian_live_data("not-a-real-token")).body)["phase"] == "none"
     await db.safety_journeys.update_one({"token": rec["token"]},
                                         {"$set": {"status": "safe", "safe_at": _iso(0)}})
+    # 23 Dec 2026: ended is not arrived
+    assert _json.loads((await jr.guardian_live_data(tok)).body)["phase"] == "ended"
+    await db.safety_journeys.update_one({"token": rec["token"]}, {"$set": {"closed_reason": "arrived"}})
     d = _json.loads((await jr.guardian_live_data(tok)).body)
     assert d["phase"] == "arrived" and "position" not in d and "route" not in d
 
@@ -557,7 +560,7 @@ async def test_missed_v2_not_approved_falls_back_to_old_wording_with_link(env, m
 @pytest.mark.asyncio
 async def test_arrived_v2_names_the_place_and_time(env):
     db, rec, links, pushes, jr, _ = env
-    await jr._notify_linked_recipients(OWNER, rec, "journey_completed")
+    await jr._notify_linked_recipients(OWNER, rec, "arrival_confirmed")
     call = next(c for c in FakeMeta.calls if c["json"]["to"] == "919876543210")
     tpl = call["json"]["template"]
     assert tpl["name"] == "dhara_arrived_safe_v3" and len(tpl["components"]) == 1
@@ -665,3 +668,17 @@ async def test_app_user_who_said_yes_gets_push_and_whatsapp(env):
     assert "919123456780" in _sent_to()
     assert _sent_to().count("919123456780") == 1                         # once, even on retry
     assert pushes.await_count == 1                                       # and the push, once
+
+
+@pytest.mark.asyncio
+async def test_ended_early_never_says_arrived_on_whatsapp(env):
+    db, rec, links, pushes, jr, _ = env
+    await jr._notify_linked_recipients(OWNER, rec, "journey_completed")
+    names = {c["json"]["template"]["name"] for c in FakeMeta.calls}
+    assert names == {"dhara_sharing_ended"}
+    # already told that she stopped sharing: not the same message twice
+    FakeMeta.calls.clear()
+    link = await db.trusted_circle_links.find_one({"contact_phone_e164": {"$ne": None}})
+    assert await jr._whatsapp_linked_recipient(
+        link, {**rec, "sharing_revoked_at": _iso(0)}, "Priya", "journey_completed", number="+919876543210") is False
+    assert FakeMeta.calls == []

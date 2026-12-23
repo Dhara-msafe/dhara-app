@@ -17,7 +17,8 @@ import {
 } from '@/src/women/headOutBgTracking';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
 import { KeepSharingCard } from '@/src/women/KeepSharingCard';
-import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation, onJourneyNotificationAction, takeLastAction, answeredOkayInApp, type JourneyActionKind } from '@/src/women/headOutJourneyAlerts';
+import { fetchWithTimeout } from '@/src/utils/fetchTimeout';
+import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation, onJourneyNotificationAction, takeLastAction, answeredOkayInApp, keepSafeFromApp, helpSentFromApp, type JourneyActionKind } from '@/src/women/headOutJourneyAlerts';
 import {
   trackAway, DEVIATION_SNOOZE_MS, type AwayState,
   routeKey, progressAlongRoute, offRouteLately, REROUTE_OFF_M, AWAY_MARGIN_M, MAX_ACCURACY_FOR_DEVIATION_M,
@@ -177,6 +178,9 @@ interface HeadOutSession {
   /** A35: she tapped "I'm safe" but the server has not confirmed it yet.
    * Persisted so the retry resumes if the app is closed and reopened. */
   pendingSafe?: boolean;
+  /** With pendingSafe: 'arrived' when she said she arrived, so her circle
+   * still gets "arrived safely" when the retry goes through. */
+  pendingReason?: 'arrived' | null;
   /** A35: she tapped "Stop sharing" but the server has not confirmed it yet. */
   pendingRevoke?: boolean;
   /** Server journey token, persisted so a remount never creates a second journey. */
@@ -374,7 +378,7 @@ export default function HeadOut() {
       // listening (app closed or in the background) is applied now.
       if (saved?.journeyToken) {
         const last = await takeLastAction(saved.journeyToken).catch(() => null);
-        if (last && last !== 'closed' && last !== 'extended' && isActive()) notifActionRef.current(last);
+        if (last && last !== 'closed' && last !== 'extended' && last !== 'safe_pending' && isActive()) notifActionRef.current(last);
       }
       if (saved?.journeyToken) setJourneyToken(saved.journeyToken);
       else if (!saved) setJourneyToken(null);   // trip ended elsewhere
@@ -390,7 +394,7 @@ export default function HeadOut() {
         if (st === 'active') void loadSavedRef.current(() => active);
       });
       const off = onJourneyNotificationAction((kind) => {
-        if (kind === 'closed' || kind === 'extended') void loadSavedRef.current(() => active);
+        if (kind === 'closed' || kind === 'extended' || kind === 'safe_pending') void loadSavedRef.current(() => active);
         if (kind === 'extended') setArrivedDismissedAt(Date.now());
         else notifActionRef.current(kind);
       });
@@ -550,8 +554,11 @@ export default function HeadOut() {
   // close ("I'm safe") says the journey was completed. Kept in a ref so an
   // automatic retry of a failed close still sends the same reason.
   const closeReasonRef = useRef<'arrived' | null>(null);
+  // 23 Dec 2026: never carried over, so an "I arrived" that was still waiting
+  // when one journey closed can't mark the next journey as arrived.
+  useEffect(() => { closeReasonRef.current = null; }, [journeyToken]);
   const endSession = useCallback(async (reason?: unknown) => {
-    if (reason === 'arrived') closeReasonRef.current = 'arrived';
+    if (reason === 'arrived' || createSessionRef.current?.pendingReason === 'arrived') closeReasonRef.current = 'arrived';
     // A35: this used to send "safe" once and clear the journey on the phone
     // whatever happened. If the request failed, the server's alarm kept
     // running and could alert her circle after she had said she was safe.
@@ -566,10 +573,11 @@ export default function HeadOut() {
       setClosingJourney(true);
       let status: number | null = null;
       try {
-        const r = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/safe`, {
+        const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/safe`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
-          body: JSON.stringify({ reason: closeReasonRef.current ?? 'safe' }),
+          body: JSON.stringify(closeReasonRef.current === 'arrived'
+            ? { reason: 'arrived', at_destination: true } : { reason: 'safe' }),
         });
         status = r.status;
       } catch { /* no reply: stays null and is retried */ }
@@ -579,9 +587,11 @@ export default function HeadOut() {
         setCloseFailures(n => n + 1);
         const current = createSessionRef.current;
         if (current && !current.pendingSafe) {
-          const updated = { ...current, pendingSafe: true };
+          const updated = { ...current, pendingSafe: true, pendingReason: closeReasonRef.current ?? null };
           setSession(updated);
-          AsyncStorage.setItem(SESSION_KEY, JSON.stringify(updated)).catch(() => {});
+          await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(updated)).catch(() => {});
+          // The pocket service retries too, so she can lock the phone.
+          void keepSafeFromApp(journeyToken, closeReasonRef.current ?? null);
         }
         return;
       }
@@ -685,7 +695,7 @@ export default function HeadOut() {
     if (!authToken || !journeyToken) return;
     setAlertReport(prev => ({ ...prev, report: 'sending' }));
     try {
-      const r = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/missed-checkin`, {
+      const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/missed-checkin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify({ trigger }),
@@ -755,7 +765,7 @@ export default function HeadOut() {
     // pendingRevoke, shown as pending, and retried until the server confirms.
     let status: number | null = null;
     try {
-      const r = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/revoke`, {
+      const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/revoke`, {
         method: 'POST', headers: { Authorization: `Bearer ${authToken}` },
       });
       status = r.status;
@@ -801,13 +811,15 @@ export default function HeadOut() {
     setHelpReqState('sending');
     let ok = false;
     try {
-      const r = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/help`, {
+      const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/help`, {
         method: 'POST', headers: { Authorization: `Bearer ${authToken}` },
       });
-      ok = r.ok;
+      // told = 0: the server has it, but there was no one it could tell.
+      ok = r.ok && (await r.json().catch(() => null))?.told !== 0;
     } catch { /* ok stays false */ }
     helpInFlightRef.current = false;
     setHelpReqState(ok ? 'sent' : 'failed');
+    if (ok) void helpSentFromApp(journeyToken);
   }, [authToken, journeyToken]);
 
   // GO1C: "Extend time" — pushes the check-in deadline forward without
@@ -820,7 +832,7 @@ export default function HeadOut() {
     setExtendError(null);
     try {
       const extendSentAt = Date.now();
-      const r = await fetch(`${API_BASE}/api/journey/status/${journeyToken}/extend`, {
+      const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/extend`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
         body: JSON.stringify({ additional_mins: additionalMins }),
@@ -1317,10 +1329,10 @@ export default function HeadOut() {
       eta: etaRoute,
       remindMin: session?.remindBeforeMins ?? null,
       dueAtMs: alertDueAtMs,
-      autoNotify: session?.autoNotifyOnNoResponse !== false,
+      autoNotify: session?.autoNotifyOnNoResponse !== false && selectedRecipients.length > 0,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [journeyToken, sharingOver, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute, etaRoute, alertDueKey, session?.autoNotifyOnNoResponse, session?.remindBeforeMins]);
+  }, [journeyToken, sharingOver, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute, etaRoute, alertDueKey, session?.autoNotifyOnNoResponse, selectedRecipients.length, session?.remindBeforeMins]);
 
   // Only trust a fix that is recent AND at least as precise as the arrival radius.
   const fixIsFresh = gps.lastFixAt != null && Date.now() - gps.lastFixAt < OFFLINE_THRESHOLD_MS;
@@ -1775,7 +1787,9 @@ export default function HeadOut() {
                 </Pressable>
               )}
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
-                {session.autoNotifyOnNoResponse === false
+                {selectedRecipients.length === 0
+                  ? 'No one is following this journey, so nobody will be told. In danger, call 112.'
+                  : session.autoNotifyOnNoResponse === false
                   ? 'Your Trusted Circle is not told about this automatically. They\'re only notified if you tap "Need help".'
                   : 'If you don\'t answer in 5 minutes, your Trusted Circle is told you haven\'t moved, with your live location. Moving on or tapping "I\'m okay" stops that.'}
               </Text>
@@ -2030,7 +2044,9 @@ export default function HeadOut() {
                 </Pressable>
               )}
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
-                {session.autoNotifyOnNoResponse === false
+                {selectedRecipients.length === 0
+                  ? 'No one is following this journey, so nobody will be told. In danger, call 112.'
+                  : session.autoNotifyOnNoResponse === false
                   ? 'Your Trusted Circle is not told about this automatically — you chose "Do nothing" for missed responses in Step 3. They\'re only notified if you tap "Need help" above.'
                   : 'If you don\'t answer in 5 minutes, your Trusted Circle is told you may be off route, with your live location. Tap "I\'m okay" to stop that.'}
               </Text>
@@ -2335,7 +2351,7 @@ export default function HeadOut() {
                   {helpReqState === 'failed' ? (
                     <>
                       <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.disclosureNote, { color: '#C73236' }]} testID="headout-help-failed-note">
-                        Could not reach DHARA. Your circle was NOT told. Call 112 now.
+                        Your circle was NOT told. Call 112 now, or try again.
                       </Text>
                       <Pressable
                         testID="headout-help-failed-emergency"

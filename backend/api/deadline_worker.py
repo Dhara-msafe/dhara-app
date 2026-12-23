@@ -291,7 +291,8 @@ async def _run_stops(db, now: Optional[datetime] = None) -> int:
                 continue
             last = rec.get("last_location") or {}
             owner_id = rec.get("user_id")
-            auto = rec.get("auto_notify_on_no_response", True)
+            # Nobody chosen for this trip = nobody will be told, so don't say so.
+            auto = rec.get("auto_notify_on_no_response", True) and bool(rec.get("recipient_link_ids"))
 
             # ── Phone went silent ───────────────────────────────────────
             got = last.get("received_at") or last.get("updated_at")
@@ -391,17 +392,19 @@ async def _run_stops(db, now: Optional[datetime] = None) -> int:
             if not owner:
                 continue
             await jr.mark_journey_incident(token)
-            await jr._notify_linked_recipients(
+            alerted = await jr._notify_linked_recipients(
                 {"id": owner["id"], "name": owner.get("name") or "A DHARA user"},
                 rec, "not_moving", idempotency_suffix=asked,
             )
+            if not alerted:
+                continue                       # nobody was told: don't say so
             try:
                 await send_push(
                     recipients=[owner_id],
                     data={
                         "title": "Your trusted circle was told",
                         "type": "circle_told",
-                        "message": "You hadn't moved and didn't answer, so they can now see where you are. "
+                        "message": "You hadn't moved and didn't answer, so they have been alerted. "
                                    "Open DHARA to say you're okay.",
                         "action_url": "/women/head-out",
                     },
@@ -458,6 +461,8 @@ async def _run_deviation(db) -> int:
         except Exception as exc:
             logger.error("[deadline] off-route fan-out failed for journey %s: %s", token, exc)
             continue
+        if not alerted:
+            continue                           # nobody was told: don't say so
         # Tell her too, so it is never a surprise.
         try:
             await send_push(
