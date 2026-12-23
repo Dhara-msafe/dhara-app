@@ -375,7 +375,7 @@ function ResultCard({ item }: { item: XRef }) {
         onPress={() => setExpanded(e => !e)}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
-        accessibilityLabel={`${item.old_section || 'Section'} to ${isWithheld ? 'pending review' : hasNewSec ? `BNS ${item.new_section}` : isNewOffence ? 'new offence, not confirmed yet' : 'deleted, no BNS equivalent'}.`}
+        accessibilityLabel={`${item.old_section || 'Section'} to ${isWithheld ? 'pending review' : hasNewSec ? `BNS ${item.new_section}` : isNewOffence ? 'new offence, not confirmed yet' : 'deleted, no new section'}.`}
         accessibilityHint={expanded ? 'Collapses the explanation' : 'Expands to show the explanation'}
       >
         {/* Guard C: unverified banner — only shown when NOT withheld, to avoid
@@ -422,7 +422,7 @@ function ResultCard({ item }: { item: XRef }) {
                     New offence{'\n'}Not confirmed yet
                   </Text>
                 : <Text style={[rc.secNum, { color: '#C73236', fontFamily: 'Inter', fontSize: 12, lineHeight: 16 }]}>
-                    Deleted{'\n'}No BNS equiv.
+                    Deleted{'\n'}No new section
                   </Text>
             }
           </View>

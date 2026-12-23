@@ -102,6 +102,43 @@ def test_common_sections(data, old, new):
     assert new in found
 
 
+# Sections repealed or left out long before the new Acts, so no table lists them.
+GONE_EARLIER = {
+    "IPC": {13, 15, 16, 56, 58, 59, 61, 62, 161, 162, 163, 164, 165, 226, 478, 480, 490, 492},
+    "CrPC": set(),
+    "Evidence Act": {2},
+}
+
+
+@pytest.mark.parametrize("act,last,table,deleted,key", [
+    ("IPC", 511, "ipc_complete_mapping", "deleted_ipc_sections", "ipc_section"),
+    ("CrPC", 484, "crpc_to_bnss_mapping", "deleted_crpc_sections", "crpc_section"),
+    ("Evidence Act", 167, "evidence_act_to_bsa_mapping", "deleted_evidence_act_sections", "evidence_act_section"),
+])
+def test_every_old_section_is_accounted_for(data, act, last, table, deleted, key):
+    listed = {e[key].split("(")[0] for e in data[table] + data[deleted]}
+    assert {n for n in range(1, last + 1) if str(n) not in listed} == GONE_EARLIER[act]
+
+
+@pytest.mark.parametrize("table,new,prefix,last", [
+    ("ipc_complete_mapping", "new_bns_offences_no_ipc_equivalent", "bns", 358),
+    ("crpc_to_bnss_mapping", "new_bnss_sections", "bnss", 531),
+    ("evidence_act_to_bsa_mapping", "new_bsa_sections", "bsa", 170),
+])
+def test_every_new_section_is_accounted_for(data, table, new, prefix, last):
+    listed = {e[f"{prefix}_section"] for e in data[table] + data[new]}
+    assert listed == {str(n) for n in range(1, last + 1)}
+
+
+def test_titles_are_whole(data):
+    """Titles cut off at a line break in the source table end mid-phrase."""
+    cut = re.compile(r"(?i)^or |\b(and|or|of|to|with|by|the|under|section|intent|grave|punishable)$|[\[\]]")
+    whole = {"171", "214", "322"}  # these three really do end that way
+    for table, _, _, title_key, old_key in TABLES:
+        assert [(e[old_key], e[title_key]) for e in data[table]
+                if cut.search(e[title_key]) and e[old_key] not in whole] == []
+
+
 def test_nothing_claims_to_be_reviewed(data):
     for table, *_ in TABLES:
         assert not any(e.get("verified") or e.get("reviewed_by") for e in data[table])

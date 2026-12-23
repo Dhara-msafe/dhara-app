@@ -1652,6 +1652,8 @@ _XREF_TABLES = (
     ("new_bnss_sections",                  "New BNSS",           False, "CRPC", "crpc_section",         "BNSS", "bnss_section"),
     ("new_bsa_sections",                   "New BSA",            False, "IEA",  "evidence_act_section", "BSA",  "bsa_section"),
     ("deleted_ipc_sections",               "Deleted IPC",        True,  "IPC",  "ipc_section",          "BNS",  "bns_section"),
+    ("deleted_crpc_sections",              "Deleted CrPC",       True,  "CRPC", "crpc_section",         "BNSS", "bnss_section"),
+    ("deleted_evidence_act_sections",      "Deleted Evidence Act", True, "IEA", "evidence_act_section", "BSA",  "bsa_section"),
 )
 
 
@@ -1742,8 +1744,8 @@ def _xref_search(
         """Flatten heterogeneous entries into a single shape.
 
         A4 — classification tag is mandatory:
-          • deleted_ipc_sections entries with dead_law=True → 'dead_law'
-          • deleted_ipc_sections entries without dead_law   → 'deleted'
+          • deleted_*_sections entries with dead_law=True → 'dead_law'
+          • deleted_*_sections entries without dead_law   → 'deleted'
           • new_bns_offences entries                        → 'new'
           • all others must carry their own change_type from the file;
             entries missing a tag are skipped by the caller.
