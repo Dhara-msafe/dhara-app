@@ -49,6 +49,7 @@ import { buildLocationUploadBody } from '@/src/safety/locationUploadBody';
 import { useLocationUploadQueue } from '@/src/safety/locationUploadQueue';
 import { parseServerRoute, withRouteVersion, type ServerRoute } from '@/src/women/serverRoute';
 import { shouldSendFix } from '@/src/women/sendRule';
+import { fetchWithTimeout, valueWithin } from '@/src/utils/fetchTimeout';
 import {
   uploadOutcome, journeyIsClosed, newestFor, afterSettled, usableFor, RETRY_INTERVAL_MS,
   type UploadOutcome,
@@ -70,6 +71,8 @@ const WEB_STALE_MS      = 30_000;
 const SEND_MIN_GAP_MS   = 1_500;
 /** A40: how often a real fix is written to the on-phone store. */
 const CACHE_INTERVAL_MS = 20_000;
+/** The longest a position waits for its area name. */
+const AREA_WAIT_MS = 1_500;
 // 21 Dec 2026 (Callistus: same pace all the time, also after a missed
 // check-in): fixes every 2 s even standing still; pushUpdate sends one on 3 m
 // of movement or every 15 s (shouldSendFix), like the pocket service.
@@ -139,6 +142,7 @@ export function useJourneyGPS(
   const userIdRef = useRef<string>('anon');
   useEffect(() => { userIdRef.current = user?.id ?? 'anon'; }, [user]);
   const lastCached = useRef<number>(0);
+  const lastArea = useRef<string>('');
 
   // ── Reverse geocode a position → human-readable area string ────────────────
   // Web (7 Dec 2026): expo-location has no web reverse geocoder, so the
@@ -219,7 +223,7 @@ export function useJourneyGPS(
     if (!authToken || !journeyToken) return 'retry';
     try {
       const url = `${API_BASE}/api/journey/status/${journeyToken}/location`;
-      const resp = await fetch(onServerRouteRef.current ? withRouteVersion(url, routeVersionRef.current) : url, {
+      const resp = await fetchWithTimeout(onServerRouteRef.current ? withRouteVersion(url, routeVersionRef.current) : url, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -232,7 +236,7 @@ export function useJourneyGPS(
         body: JSON.stringify({ ...buildLocationUploadBody({ lat, lng, accuracy, area, capturedAtMs }), heartbeat: true }),
       });
       let body: unknown = null;
-      try { body = await resp.json(); } catch { /* no JSON body */ }
+      try { body = await valueWithin(resp.json(), 8_000, null); } catch { /* no JSON body */ }
       if (resp.ok && body && typeof body === 'object' && !(body as { skipped?: unknown }).skipped) {
         const chk = (body as { check?: any }).check;
         try { onServerCheckRef.current?.(chk && typeof chk.asked_at === 'string' ? chk : null); } catch { /* screen's problem */ }
@@ -324,7 +328,11 @@ export function useJourneyGPS(
         source: 'gps',
       });
     }
-    const area = await geocode(latitude, longitude);
+    // 23 Dec 2026: the area name needs the internet on many phones and can
+    // hang on a weak signal. The position never waits for it: after a moment
+    // the last known name goes with it instead.
+    const area = await valueWithin(geocode(latitude, longitude), AREA_WAIT_MS, null) ?? lastArea.current;
+    if (area && area !== 'Unknown area') lastArea.current = area;
     setState(s => ({ ...s, area: area || null, accuracy: accuracy ?? null, latitude, longitude, lastFixAt: Date.now(), tracking: true }));
     await pushUpdate(latitude, longitude, accuracy ?? 0, area, fixMs);
   }, [geocode, pushUpdate]);

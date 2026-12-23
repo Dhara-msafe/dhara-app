@@ -212,13 +212,13 @@ test('A35: "I\'m safe" waits for the server before clearing the journey', () => 
   const clear = endBlock.indexOf('await AsyncStorage.removeItem(SESSION_KEY)');
   const drop = endBlock.indexOf('setSession(null);');
   assert.ok(sent > -1 && check > sent && clear > check && drop > clear, 'order must be: send, check, then clear');
-  assert.match(endBlock, /const r = await fetch\(/);
+  assert.match(endBlock, /const r = await fetchWithTimeout\(/);
 });
 test('A35: an unconfirmed "I\'m safe" is saved as pending and returns without clearing', () => {
   const a = endBlock.indexOf("if (closeOutcome(status) !== 'done') {");
   const b = endBlock.indexOf('setCloseFailures(0);');
   const fail = endBlock.slice(a, b);
-  assert.match(fail, /const updated = \{ \.\.\.current, pendingSafe: true \};/);
+  assert.match(fail, /const updated = \{ \.\.\.current, pendingSafe: true, pendingReason: closeReasonRef\.current \?\? null \};/);
   assert.match(fail, /AsyncStorage\.setItem\(SESSION_KEY, JSON\.stringify\(updated\)\)/);
   assert.match(fail, /return;\s+\}\s+\}\s*$/);
   assert.ok(!fail.includes('setSession(null)'));

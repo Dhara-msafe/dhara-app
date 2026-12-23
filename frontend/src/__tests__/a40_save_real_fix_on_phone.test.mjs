@@ -45,7 +45,7 @@ test('the hook imports the store', () => {
 });
 
 test('each saved fix is marked as a real device fix', () => {
-  const block = hookSrc.slice(hookSrc.indexOf('void cacheLocation('), hookSrc.indexOf('const area = await geocode('));
+  const block = hookSrc.slice(hookSrc.indexOf('void cacheLocation('), hookSrc.indexOf('geocode(latitude, longitude)'));
   assert.ok(block.length > 0, 'cacheLocation call not found before the area lookup');
   assert.match(block, /source: 'gps'/);
   assert.match(block, /lat: latitude/);
@@ -54,7 +54,7 @@ test('each saved fix is marked as a real device fix', () => {
 
 test('the fix is saved before the area lookup, which can fail offline', () => {
   const save = hookSrc.indexOf('void cacheLocation(');
-  const geo  = hookSrc.indexOf('const area = await geocode(latitude, longitude);');
+  const geo  = hookSrc.indexOf('geocode(latitude, longitude)');
   const push = hookSrc.indexOf('await pushUpdate(latitude, longitude');
   assert.ok(save > -1 && geo > -1 && push > -1);
   assert.ok(save < geo && geo < push);

@@ -16,9 +16,12 @@ export const hookSource = readFileSync(join(root, 'src/hooks/useJourneyGPS.ts'),
 const js = transpile('src/hooks/useJourneyGPS.ts');
 const retryJs = transpile('src/safety/locationUploadRetry.ts');
 const bodyJs = transpile('src/safety/locationUploadBody.ts');
-function loadPure(code, Date) {
+const sendRuleJs = transpile('src/women/sendRule.ts');
+const serverRouteJs = transpile('src/women/serverRoute.ts');
+const fetchTimeoutJs = transpile('src/utils/fetchTimeout.ts');
+function loadPure(code, Date, extra = {}) {
   const module = { exports: {} };
-  vm.runInNewContext(code, { module, exports: module.exports, Date, Number, JSON, Set, Math, Infinity });
+  vm.runInNewContext(code, { module, exports: module.exports, Date, Number, JSON, Set, Math, Infinity, encodeURIComponent, ...extra });
   return module.exports;
 }
 
@@ -89,7 +92,15 @@ export function makeHarness({ os, fetchImpl }) {
   };
   const timers = [];
   const sent = [];
+  const fetchFake = async (url, init) => {
+    const call = { url, body: JSON.parse(init.body) };
+    sent.push(call);
+    return (current.impl ?? (async () => ({ status: 200, json: async () => ({ ok: true }) })))(call);
+  };
   const mods = {
+    '@/src/women/sendRule': loadPure(sendRuleJs, FakeDate),
+    '@/src/women/serverRoute': loadPure(serverRouteJs, FakeDate),
+    '@/src/utils/fetchTimeout': loadPure(fetchTimeoutJs, FakeDate, { Promise, Error, AbortController, setTimeout, clearTimeout, fetch: fetchFake }),
     '@/src/safety/locationUploadQueue': { useLocationUploadQueue: queueStore },
     '@/src/safety/locationUploadRetry': loadPure(retryJs, FakeDate),
     'react': React,
@@ -112,11 +123,7 @@ export function makeHarness({ os, fetchImpl }) {
     require: (n) => { if (!(n in mods)) throw new Error('unmocked import ' + n); return mods[n]; },
     setInterval: (fn, ms) => { const t = { fn, ms, on: true }; timers.push(t); return t; },
     clearInterval: (t) => { if (t) t.on = false; },
-    fetch: async (url, init) => {
-      const call = { url, body: JSON.parse(init.body) };
-      sent.push(call);
-      return (current.impl ?? (async () => ({ status: 200, json: async () => ({ ok: true }) })))(call);
-    },
+    fetch: fetchFake,
   });
   const { useJourneyGPS } = module.exports;
 

@@ -9,7 +9,7 @@
  * reports/notifications-2026-12-21/notifications-design-v2.png.
  * Server: backend/api/notifications_router.py.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
@@ -51,7 +51,8 @@ function look(type: string): { icon: keyof typeof Ionicons.glyphMap; tone: Tone 
     case 'circle_told': return { icon: 'megaphone-outline', tone: AMBER };
     case 'law_changed': return { icon: 'book-outline', tone: AMBER };
     case 'arrival_confirmed': return { icon: 'home-outline', tone: GREEN };
-    case 'journey_completed':
+    case 'journey_completed': return { icon: 'flag-outline', tone: NAVY };
+    case 'location_back':
     case 'silent_alert_clear': return { icon: 'checkmark-circle-outline', tone: GREEN };
     case 'invite_accepted': return { icon: 'people-outline', tone: GREEN };
     case 'invitation':
@@ -113,8 +114,8 @@ const DONE_LABEL: Record<string, string> = { opened: 'Opened', accepted: 'Accept
 
 /** What someone gets once they accept, in plain words. */
 function invitePromises(i: NotificationItem): string[] {
-  if (i.kind === 'family') return ['Trip started and arrived safely', 'Missed check-ins and help requests'];
-  return ['Trip started and arrived safely', 'Missed check-ins and help requests', 'Their live location, only during a trip'];
+  if (i.kind === 'family') return ['When they arrive', 'Missed check-ins and help requests'];
+  return ['When a trip starts and ends', 'Missed check-ins and help requests', 'Their live location, only during a trip'];
 }
 
 export default function NotificationsScreen() {
@@ -126,11 +127,18 @@ export default function NotificationsScreen() {
   const [loading, setLoading] = useState(true);
   const [busyInvite, setBusyInvite] = useState<string | null>(null);
 
+  // 23 Dec 2026: no answer from the server is not "You're all caught up", and
+  // a slow answer for one tab must not land under another.
+  const [failed, setFailed] = useState(false);
+  const loadSeq = useRef(0);
   const load = useCallback(async (s: NotificationSection = section) => {
     if (!token) return;
+    const mine = ++loadSeq.current;
     setLoading(true);
     const r = await listNotifications(token, s);
+    if (mine !== loadSeq.current) return;
     if (r) { setItems(r.items); setCounts(r.counts); }
+    setFailed(!r);
     setLoading(false);
   }, [token, section]);
 
@@ -183,7 +191,7 @@ export default function NotificationsScreen() {
           return (
             <Pressable
               key={key}
-              onPress={() => { if (!on) { setItems([]); setSection(key); } }}
+              onPress={() => { if (!on) { setItems([]); setFailed(false); setLoading(true); setSection(key); } }}
               style={(s) => [styles.segBtn, on && styles.segBtnOn, focusRingStyle(s)]}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
@@ -206,6 +214,15 @@ export default function NotificationsScreen() {
       >
         {loading && items.length === 0 ? (
           <ActivityIndicator color={c.navy} style={{ marginTop: 48 }} />
+        ) : items.length === 0 && failed ? (
+          <View style={styles.empty} testID="notifications-failed">
+            <View style={styles.emptyIcon}><Ionicons name="cloud-offline-outline" size={22} color={c.primaryMid} /></View>
+            <Text style={styles.emptyT}>Could not load your notifications</Text>
+            <Text style={styles.emptyS}>There may be new ones. Check your internet and try again.</Text>
+            <Pressable onPress={() => load()} hitSlop={10} style={(s) => [{ marginTop: 14 }, focusRingStyle(s)]} accessibilityRole="button" testID="notifications-retry">
+              <Text style={styles.markAll}>Try again</Text>
+            </Pressable>
+          </View>
         ) : items.length === 0 ? (
           <EmptyState section={section} />
         ) : section === 'invitations' ? (

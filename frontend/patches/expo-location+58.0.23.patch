@@ -1,0 +1,150 @@
+diff --git a/node_modules/expo-location/android/src/main/AndroidManifest.xml b/node_modules/expo-location/android/src/main/AndroidManifest.xml
+index e995602..e0beb6d 100644
+--- a/node_modules/expo-location/android/src/main/AndroidManifest.xml
++++ b/node_modules/expo-location/android/src/main/AndroidManifest.xml
+@@ -1,6 +1,7 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
++  <uses-permission android:name="android.permission.WAKE_LOCK" />
+ 
+   <application>
+     <service
+diff --git a/node_modules/expo-location/android/src/main/java/expo/modules/location/services/LocationTaskService.kt b/node_modules/expo-location/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
+index 8f13054..22db2c6 100644
+--- a/node_modules/expo-location/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
++++ b/node_modules/expo-location/android/src/main/java/expo/modules/location/services/LocationTaskService.kt
+@@ -54,12 +54,14 @@ class LocationTaskService : Service() {
+   }
+ 
+   fun stop() {
++    isRunning = false
+     stopForeground(STOP_FOREGROUND_REMOVE)
+     stopSelf()
+   }
+ 
+   override fun onDestroy() {
+     isPromoted = false
++    isRunning = false
+     super.onDestroy()
+   }
+ 
+@@ -74,6 +76,7 @@ class LocationTaskService : Service() {
+     val notification = buildServiceNotification(serviceOptions)
+     startForeground(mServiceId, notification)
+     isPromoted = true
++    isRunning = true
+   }
+ 
+   //region private
+@@ -160,6 +163,12 @@ class LocationTaskService : Service() {
+   companion object {
+     private const val TAG = "LocationTaskService"
+     private var sServiceId = 481756
++
++    // DHARA patch: also true when Android restarted the service by itself and
++    // no task consumer is bound to it yet.
++    @Volatile
++    var isRunning = false
++      private set
+     const val META_DATA_FOREGROUND_SERVICE_ICON_KEY: String =
+       "expo.modules.location.foreground_service_icon"
+ 
+diff --git a/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+index 8c129fc..8f1ff33 100644
+--- a/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
++++ b/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+@@ -14,6 +14,7 @@ import android.os.Build
+ import android.os.Bundle
+ import android.os.IBinder
+ import android.os.PersistableBundle
++import android.os.PowerManager
+ import android.util.Log
+ import androidx.core.content.ContextCompat
+ import com.google.android.gms.location.FusedLocationProviderClient
+@@ -124,6 +125,46 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+ 
+   override fun didExecuteJob(jobService: JobService, params: JobParameters): Boolean {
+     val data = taskManagerUtils.extractDataFromJobParams(params)
++    executeTaskWithLocationBundles(toLocationBundles(data)) { jobService.jobFinished(params, false) }
++
++    // Returning `true` indicates that the job is still running, but in async mode.
++    // In that case we're obligated to call `jobService.jobFinished` as soon as the async block finishes.
++    return true
++  }
++
++  // DHARA patch: hand fixes to the running task straight from the foreground
++  // service. Going through JobScheduler let Android hold them back (Android 16
++  // limits jobs even next to a foreground service, vendor battery managers
++  // pause them), so live location froze until the app was opened.
++  private fun deliverLocations(context: Context, data: MutableList<PersistableBundle>) {
++    if (!LocationTaskService.isRunning) {
++      taskManagerUtils.scheduleJob(context, mTask, data)
++      return
++    }
++    // A job kept the CPU awake while it ran; without one we hold it ourselves.
++    // It frees itself after DIRECT_RUN_MAX_MS if the task never reports back.
++    val wakeLock = try {
++      (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
++        ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dhara:live-location")
++        ?.apply {
++          setReferenceCounted(false)
++          acquire(DIRECT_RUN_MAX_MS)
++        }
++    } catch (e: SecurityException) {
++      null
++    }
++    executeTaskWithLocationBundles(toLocationBundles(data)) {
++      try {
++        if (wakeLock?.isHeld == true) {
++          wakeLock.release()
++        }
++      } catch (e: RuntimeException) {
++        // It timed out in between: nothing left to release.
++      }
++    }
++  }
++
++  private fun toLocationBundles(data: List<PersistableBundle?>): ArrayList<Bundle> {
+     val locationBundles = ArrayList<Bundle>()
+     for (persistableLocationBundle in data) {
+       val locationBundle = Bundle()
+@@ -135,11 +176,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+         locationBundles.add(locationBundle)
+       }
+     }
+-    executeTaskWithLocationBundles(locationBundles) { jobService.jobFinished(params, false) }
+-
+-    // Returning `true` indicates that the job is still running, but in async mode.
+-    // In that case we're obligated to call `jobService.jobFinished` as soon as the async block finishes.
+-    return true
++    return locationBundles
+   }
+ 
+   //region private
+@@ -310,7 +347,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+     }
+     if (data.isNotEmpty()) {
+       mLastReportedLocation = lastReported
+-      taskManagerUtils.scheduleJob(context, mTask, data)
++      deliverLocations(context, data)
+     }
+   }
+ 
+@@ -354,7 +391,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+       mDeferredLocations.clear()
+ 
+       // Schedule new job.
+-      taskManagerUtils.scheduleJob(context, mTask, data)
++      deliverLocations(context, data)
+     }
+   }
+ 
+@@ -407,6 +444,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+   companion object {
+     private const val TAG = "LocationTaskConsumer"
+     private const val FOREGROUND_SERVICE_KEY = "foregroundService"
++    private const val DIRECT_RUN_MAX_MS = 25_000L
+     private var sLastTimestamp: Long = 0
+     fun shouldUseForegroundService(options: Map<String?, Any?>): Boolean {
+       return options.containsKey(FOREGROUND_SERVICE_KEY)

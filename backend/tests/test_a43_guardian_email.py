@@ -360,8 +360,11 @@ class TestAlertEmails:
         with patch.object(mailer, "send_email", new=sent), \
              patch.object(mailer, "email_configured", lambda: True):
             await jr._email_linked_recipient(_link(), _journey(status="safe"),
+                                             "Priya Sharma", "arrival_confirmed")
+            await jr._email_linked_recipient(_link(), _journey(status="safe"),
                                              "Priya Sharma", "journey_completed")
         assert "arrived safely" in sent[0]["subject"]
+        assert "arrived" not in sent[1]["subject"] and "has not confirmed" in sent[1]["html"]
 
     @pytest.mark.asyncio
     async def test_a_mail_failure_never_breaks_the_journey(self, env):

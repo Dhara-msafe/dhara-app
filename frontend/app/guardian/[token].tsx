@@ -76,6 +76,7 @@ type GuardianData =
       traveller_display: string;
       status: 'safe' | string;
       closed_at: string | null;
+      arrived?: boolean;
     };
 
 type ScreenState =
@@ -295,7 +296,9 @@ export default function GuardianScreen() {
         const { data } = state;
 
         if (data.kind === 'closed') {
-          const isSafe = data.status === 'safe';
+          // 23 Dec 2026: "safe" only means they ended it; arrival is its own flag.
+          const isSafe = data.arrived === true;
+          const endedByThem = !isSafe && data.status === 'safe';
           return (
             <View
               testID="guardian-closed-card"
@@ -308,7 +311,7 @@ export default function GuardianScreen() {
                   color={isSafe ? c.verifiedGreen : c.muted}
                 />
                 <Text style={[styles.cardStatusLabel, isSafe && styles.safeTxt]}>
-                  {isSafe ? 'Arrived safely' : 'Sharing has ended'}
+                  {isSafe ? 'Arrived safely' : endedByThem ? 'Journey ended' : 'Sharing has ended'}
                 </Text>
               </View>
 
@@ -317,7 +320,7 @@ export default function GuardianScreen() {
 
               {data.closed_at && (
                 <>
-                  <Text style={styles.fieldLabel}>{isSafe ? 'Marked safe at' : 'Sharing ended at'}</Text>
+                  <Text style={styles.fieldLabel}>{isSafe ? 'Arrived at' : endedByThem ? 'Ended at' : 'Sharing ended at'}</Text>
                   <Text style={styles.fieldValue}>{_fmt(data.closed_at)}</Text>
                 </>
               )}
@@ -325,6 +328,8 @@ export default function GuardianScreen() {
               <Text style={styles.disclosureNote}>
                 {isSafe
                   ? 'The traveller confirmed they arrived safely. No further updates will be shared.'
+                  : endedByThem
+                  ? 'The traveller ended this journey from their phone. DHARA has not confirmed that they reached the destination.'
                   : 'Location sharing for this journey has been withdrawn.'}
               </Text>
             </View>

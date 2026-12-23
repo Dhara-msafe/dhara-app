@@ -66,6 +66,17 @@ async def test_unanswered_for_5_min_tells_the_circle_once():
 
 
 @pytest.mark.asyncio
+async def test_nobody_reached_never_says_the_circle_was_told():
+    import api.deadline_worker as dw
+    push = AsyncMock()
+    with patch("api.journey_router._notify_linked_recipients", AsyncMock(return_value=[])), \
+         patch("api.journey_router.mark_journey_incident", AsyncMock()), \
+         patch.object(dw, "send_push", push):
+        await dw._run_deviation(_db(_rec(recipient_link_ids=[])))
+    push.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_already_told_or_claimed_elsewhere_sends_nothing():
     import api.deadline_worker as dw
     rec = _rec()
