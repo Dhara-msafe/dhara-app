@@ -2297,6 +2297,21 @@ async def read_validated_audio(audio: UploadFile) -> tuple[bytes, str, str]:
     return data, filename, ctype
 
 
+# What the user is told when a clip had no words, by what the clip itself shows.
+# Phones with a newer app use the header and add what the phone knows (a call,
+# another app on the microphone); older apps show this text as it is.
+_NO_WORDS_TEXT = {
+    "no_sound": "Your phone's microphone sent no sound at all. Check that microphone access is on and that no call or other app is using it, then tap the mic again, or type your question.",
+    "too_short": "That was too short. Please tap the mic again and speak for at least a second.",
+    "too_quiet": "We heard only a very faint sound. Hold the phone closer, speak a little louder and tap the mic again, or type your question.",
+    "no_words": "We heard sound, but no clear words. Please tap the mic again somewhere quieter, or type your question.",
+}
+
+
+def _no_words(reason: str) -> HTTPException:
+    return HTTPException(400, _NO_WORDS_TEXT[reason], headers={"X-Dhara-Voice-Reason": reason})
+
+
 async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[str]) -> dict:
     """FastAPI-facing wrapper; delegates core logic to ``stt_engine``.
     ``audio`` must come from ``read_validated_audio``."""
@@ -2310,17 +2325,12 @@ async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[s
     if google_stt.configured() and os.getenv("STT_PROVIDER", "google").lower() != "whisper":
         try:
             text = await google_stt.transcribe(data, language)
-        except google_stt.NoSpeech:
-            logger.info("voice transcribe: no speech detected (%d bytes)", len(data))
-            raise HTTPException(
-                400,
-                "We couldn't hear any speech in that recording. Please try again, speaking close to the phone.",
-            )
+        except google_stt.NoSpeech as e:
+            # Length and loudness only, never what was said.
+            logger.info("voice transcribe: no speech detected (%d bytes, %s, %s)", len(data), ctype, e)
+            raise _no_words(e.reason)
         except ValueError:
-            raise HTTPException(
-                400,
-                "Recording was too short. Please hold the mic button and speak for at least a second.",
-            )
+            raise _no_words("too_short")
         except Exception:
             logger.exception("google transcribe failed")
             raise HTTPException(500, "Transcription failed. Please try again.")
@@ -2340,7 +2350,7 @@ async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[s
         logger.info("voice transcribe: no speech detected (%d bytes)", len(data))
         raise HTTPException(
             400,
-            "We couldn't hear any speech in that recording. Please try again, speaking close to the phone.",
+            "We couldn't hear you clearly. Tap the mic and speak close to the phone, or type your question.",
         )
     except Exception as e:
         err_msg = str(e).lower()
@@ -2358,8 +2368,13 @@ async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[s
 async def transcribe(
     audio: UploadFile = File(...),
     language: str = Form(None),
+    capture: str = Form(None),
     user: dict = Depends(current_user),
 ):
+    # What the phone's own recogniser did before this clip was sent (rounds and
+    # error codes, never words). Shape-checked, so no free text gets logged.
+    if capture and re.fullmatch(r"rounds=\d{1,4};clips=\d{1,4};quit=[01];errors=[a-z,-]{1,150}", capture):
+        logger.info("voice transcribe: phone %s", capture)
     clip = await read_validated_audio(audio)   # validate first — rejected files are never billed
     await meter_llm_use(user, "voice")
     return await whisper_transcribe(clip, language)
