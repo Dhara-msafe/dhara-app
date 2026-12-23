@@ -481,7 +481,7 @@ export default function Upgrade() {
         animationType="slide"
         onRequestClose={() => setRazorModal(false)}
       >
-        <KeyboardAvoidingView behavior="padding" style={styles.modalOverlay}>
+        <KeyboardAvoidingView behavior="padding" enabled={Platform.OS !== 'android'} style={styles.modalOverlay}>
           <View style={styles.modalCard} testID="razorpay-verify-modal">
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Confirm your Razorpay payment</Text>

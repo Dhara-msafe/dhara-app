@@ -12,10 +12,10 @@
  * apart from the keyboard inset itself.
  */
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView as RNKeyboardAvoidingView, Platform, type ViewStyle, type StyleProp } from 'react-native';
+import { KeyboardAvoidingView as RNKeyboardAvoidingView, Platform, View, type ViewStyle, type StyleProp } from 'react-native';
 import { KeyboardAvoidingView as KCKeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { UI_INPUT_INSET } from '@/src/uiV22Flags';
-import { KeyboardLiftView } from './KeyboardLiftView';
+
 
 type Props = {
   children: ReactNode;
@@ -54,10 +54,10 @@ export function KeyboardSafeView({
     );
   }
 
-  // Android (23 Dec 2026): measured on the phone itself, so it is right on
-  // every phone and keyboard (see src/ui/keyboardLift.ts).
+  // Android (23 Dec 2026): the app's root already stops above the keyboard on
+  // every phone (src/ui/keyboardPad.ts); a second lift here would double it.
   if (Platform.OS === 'android') {
-    return <KeyboardLiftView style={style} testID={testID}>{children}</KeyboardLiftView>;
+    return <View style={style} testID={testID}>{children}</View>;
   }
 
   return (

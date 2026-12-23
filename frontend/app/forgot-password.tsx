@@ -6,8 +6,7 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator, Platform } from 'react-native';
 import { crossAlert } from '@/src/utils/crossAlert';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
@@ -147,6 +146,8 @@ export default function ForgotPassword() {
   return (
     <SafeAreaView style={styles.safe} testID="forgot-password-screen">
       <KeyboardAwareScrollView
+        // Android: the app's root already stops above the keyboard (keyboardPad.ts).
+        enabled={Platform.OS !== 'android'}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}

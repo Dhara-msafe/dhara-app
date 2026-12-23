@@ -5,8 +5,7 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+  ActivityIndicator, Platform } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
@@ -139,6 +138,8 @@ export default function DeleteAccount() {
   return (
     <SafeAreaView style={styles.safe} testID="delete-account-screen">
       <KeyboardAwareScrollView
+        // Android: the app's root already stops above the keyboard (keyboardPad.ts).
+        enabled={Platform.OS !== 'android'}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         bottomOffset={24}

@@ -14,7 +14,6 @@ import { useSizeClass } from '@/src/ui/useSizeClass';
 import { VoiceSheet, driveVoiceLevel } from '@/src/chat/VoiceSheet';
 import { TypingDots } from '@/src/chat/TypingDots';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { KeyboardLiftView } from '@/src/components/KeyboardLiftView';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 // 26 Nov (Vivek): from Expo SDK 58, expo-router bundles its own React
@@ -2573,10 +2572,9 @@ export default function ChatScreen() {
       */}
       {/*
         23 Dec 2026 (Samsung keyboard, 3-button phone): the typing bar still
-        sat half under the keyboard because the lift was worked out against
-        the window height, which differs between phones. Android now uses
-        KeyboardLiftView (src/ui/keyboardLift.ts), which measures everything on
-        the phone itself. iOS and web are unchanged.
+        sat half under the keyboard. On Android the whole app now stops above
+        the keyboard (src/ui/keyboardPad.ts), so this zone needs no lift of its
+        own. iOS and web are unchanged.
       */}
       <ChatKeyboardZone style={styles.chatZone}>
         <ChatBackdrop />
@@ -3462,10 +3460,10 @@ const ASK_GUIDE: GuideStep[] = [
 ];
 
 
-/** Android: KeyboardLiftView; iOS and web: the keyboard-controller view as before. */
+/** Android: plain view (the app's root stops above the keyboard); iOS and web: as before. */
 function ChatKeyboardZone({ style, children }: { style: any; children: ReactNode }) {
   if (Platform.OS === 'android') {
-    return <KeyboardLiftView style={style} testID="chat-keyboard-zone">{children}</KeyboardLiftView>;
+    return <View style={style} testID="chat-keyboard-zone">{children}</View>;
   }
   return (
     <KeyboardAvoidingView style={style} behavior="translate-with-padding" keyboardVerticalOffset={0}>

@@ -157,7 +157,7 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
 
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={close} statusBarTranslucent>
-      <KeyboardAvoidingView style={styles.wrap} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
+      <KeyboardAvoidingView style={styles.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={Platform.OS !== 'android'}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: a }]}>
           {!GLASS_LITE && <BlurView intensity={12} tint="light" style={StyleSheet.absoluteFill} />}
           <View style={[StyleSheet.absoluteFill, { backgroundColor: GLASS_LITE ? 'rgba(14,39,64,0.45)' : 'rgba(14,39,64,0.08)' }]} />

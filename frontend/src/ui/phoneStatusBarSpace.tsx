@@ -25,11 +25,12 @@
  * Web is unchanged. Import this module before anything renders (it is
  * imported by app/_layout.tsx).
  */
-import React, { createContext, useContext, useRef, type ReactNode } from 'react';
-import { KeyboardRootContext, type Measurable } from './keyboardRoot';
+import React, { createContext, useContext, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 import { theme } from '../theme';
+import { rootBottomPad } from './keyboardPad';
+import { useAndroidKeyboardHeight } from './useAndroidKeyboardHeight';
 
 const RealInsetsContext = createContext<EdgeInsets | null>(null);
 
@@ -40,19 +41,17 @@ export function padBottom(insets: { bottom: number }, os: string = Platform.OS):
 
 export function PhoneStatusBarSpace({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  // The app's root: keyboard-aware screens measure its bottom (keyboardLift.ts).
-  const rootRef = useRef<Measurable>(null);
+  // Android: the root also stops above the keyboard (src/ui/keyboardPad.ts).
+  const keyboard = useAndroidKeyboardHeight();
   if (Platform.OS === 'web') return <View style={{ flex: 1 }}>{children}</View>;
   return (
-    <KeyboardRootContext.Provider value={rootRef}>
     <RealInsetsContext.Provider value={insets}>
-      <View ref={rootRef as any} collapsable={false} style={{ flex: 1, paddingTop: insets.top, paddingBottom: padBottom(insets), backgroundColor: theme.colors.background }}>
+      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: rootBottomPad(padBottom(insets), keyboard), backgroundColor: theme.colors.background }}>
         <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0, bottom: insets.bottom - padBottom(insets) }}>
           {children}
         </SafeAreaInsetsContext.Provider>
       </View>
     </RealInsetsContext.Provider>
-    </KeyboardRootContext.Provider>
   );
 }
 
@@ -66,12 +65,17 @@ function installModalInsets(): void {
     const Inner = RN.Modal;
     const ModalWithRealInsets = (props: any) => {
       const real = useContext(RealInsetsContext);
+      // Pop-ups get the same keyboard rule as the app's root (keyboardPad.ts):
+      // the library turns off the phone's own resizing in pop-up windows.
+      const keyboard = useAndroidKeyboardHeight();
       let children = props.children;
       if (real) {
         const pb = padBottom(real);
         children = React.createElement(SafeAreaInsetsContext.Provider, { value: { ...real, bottom: real.bottom - pb } }, children);
-        // Android: keep sheets and buttons above the phone's Home / Back buttons.
-        if (pb > 0) children = React.createElement(View, { style: { flex: 1, paddingBottom: pb } }, children);
+        // Android: keep sheets and buttons above the phone's Home / Back
+        // buttons, and above the keyboard while it is open.
+        const pad = rootBottomPad(pb, keyboard);
+        if (Platform.OS === 'android') children = React.createElement(View, { style: { flex: 1, paddingBottom: pad } }, children);
       }
       return React.createElement(Inner, { ...props }, children);
     };

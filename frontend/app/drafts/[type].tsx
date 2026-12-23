@@ -164,7 +164,9 @@ export default function DraftForm() {
         </>
       ) : (
         <>
-          <KeyboardAwareScrollView contentContainerStyle={styles.scroll} bottomOffset={24}>
+          <KeyboardAwareScrollView
+        // Android: the app's root already stops above the keyboard (keyboardPad.ts).
+        enabled={Platform.OS !== 'android'} contentContainerStyle={styles.scroll} bottomOffset={24}>
             <View style={styles.deadlineCard}>
               <Ionicons name="time-outline" size={16} color={theme.colors.error} />
               <Text style={styles.deadlineText}>{spec.deadline}</Text>

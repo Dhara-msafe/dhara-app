@@ -95,10 +95,10 @@ test('no screen is left with the no-op Android behavior', () => {
 test('the Ask tab: measured lift on Android, keyboard-controller translate-with-padding elsewhere', () => {
   // APK test 9 Dec 2026: translate-with-padding left a blank gap at the top on
   // Android. 23 Dec 2026: window-height maths fell short on some phones, so
-  // Android now uses KeyboardLiftView (src/ui/keyboardLift.ts).
+  // on Android the app's root stops above the keyboard (src/ui/keyboardPad.ts).
   const ask = read('app', '(tabs)', 'index.tsx');
   assert.match(ask, /import \{ KeyboardAvoidingView \} from 'react-native-keyboard-controller';/);
-  assert.match(ask, /<KeyboardLiftView style=\{style\}/);
+  assert.match(ask, /Platform\.OS === 'android'\) \{\s*return <View style=\{style\} testID="chat-keyboard-zone">/);
   assert.match(ask, /behavior="translate-with-padding"/);
 });
 
