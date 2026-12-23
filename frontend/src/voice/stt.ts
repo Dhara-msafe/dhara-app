@@ -114,6 +114,9 @@ export async function getConfiguredSTT(
  * selected but the transcript came back in Kannada script) so the caller can
  * warn the user before they send a silently-wrong-language query.
  */
+/** Set by the server on a clip without words: see src/voice/voiceProblem.ts. */
+export const VOICE_REASON_HEADER = 'x-dhara-voice-reason';
+
 export type WhisperTranscribeResult = {
   text: string;
   scriptMismatch: boolean;
@@ -199,6 +202,8 @@ export async function whisperTranscribeFile(
   _platformOS?: string,
   /** Injectable for tests — builds the native FormData file part. */
   _nativeFilePart: (uri: string) => Promise<unknown> = defaultNativeFilePart,
+  /** What the phone's recogniser did, for the server log. Never any words. */
+  captureStory?: string,
 ): Promise<WhisperTranscribeResult> {
   // Mic diagnosis fix: distinct sentinel for "nothing was captured" — this is
   // NOT a transcription failure, it never reaches the network, and it needs
@@ -235,6 +240,7 @@ export async function whisperTranscribeFile(
     form.append('audio', part, name);
   }
   if (languageHint) form.append('language', languageHint);
+  if (captureStory) form.append('capture', captureStory);
 
   // Network errors (no connection, DNS failure, timeout) must surface as a
   // recognisable sentinel — not a raw TypeError — so callers can show the
@@ -292,6 +298,8 @@ export async function whisperTranscribeFile(
     const err: any = new Error('__transcribe_failed__');
     err.status = res.status;
     if (serverMessage) err.serverMessage = serverMessage;
+    const reason = res.headers?.get?.(VOICE_REASON_HEADER);
+    if (reason) err.reason = reason;
     throw err;
   }
   let data: any = {};
@@ -341,7 +349,7 @@ export function sttErrorToMessage(err: unknown): string {
     return 'Microphone permission denied. Please allow microphone access in Settings.';
   if (msg === '__transcribe_failed__') {
     if (typeof serverMessage === 'string' && serverMessage.length > 0) return serverMessage;
-    return 'DHARA could not transcribe that. Please try again or type your question.';
+    return 'Something went wrong while writing down your question. Please try again, or type it.';
   }
   // Native audio upload fix: this used to be `return msg || '...'`, which
   // echoed RAW exception text (e.g. "Creating blobs from 'ArrayBuffer' and
