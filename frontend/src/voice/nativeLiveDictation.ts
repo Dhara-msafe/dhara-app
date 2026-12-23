@@ -17,13 +17,15 @@
 import { Platform } from 'react-native';
 import { dictationLocale, type LiveDictation } from './liveDictation';
 import type { MicStatus } from './voiceProblem';
-import { joinHeard, volumeToDb, startRecogniserSession } from './nativeLiveDictationCore';
+import { joinHeard, joinWavs, preferredRecogniser, volumeToDb, startRecogniserSession } from './nativeLiveDictationCore';
 
 export { joinHeard, volumeToDb };
 
 export type NativeLiveDictation = LiveDictation & {
   /** Every clip the phone saved (one per listening round), oldest first. */
   clips: () => string[];
+  /** What the recogniser did, for the server log (no words). */
+  story: () => string;
 };
 
 let brokenThisRun = false;
@@ -35,6 +37,23 @@ function mod(): any {
     return require('expo-speech-recognition').ExpoSpeechRecognitionModule ?? null;
   } catch {
     return null;
+  }
+}
+
+/** One question's clips as one file where possible (see joinWavs). */
+export async function joinClips(uris: string[], maxBytes: number): Promise<string[]> {
+  if (uris.length < 2) return uris;
+  try {
+    const { File, Paths } = await import('expo-file-system');
+    const files = uris.map((u) => new File(u));
+    const joined = joinWavs(await Promise.all(files.map((f) => f.bytes())), maxBytes);
+    if (!joined) return uris;
+    const out = new File(Paths.cache, `ask_${Date.now()}.wav`);
+    out.write(joined);
+    files.forEach((f) => { try { f.delete(); } catch {} });
+    return [out.uri];
+  } catch {
+    return uris;
   }
 }
 
@@ -77,6 +96,12 @@ export async function startNativeLiveDictation(
     volumeChangeEventOptions: { enabled: !!onLevelDb, intervalMillis: 150 },
   };
   try { if (M.supportsRecording?.()) options.recordingOptions = { persist: true }; } catch {}
+  try {
+    if (Platform.OS === 'android' && options.recordingOptions) {
+      const pick = preferredRecogniser(M.getDefaultRecognitionService()?.packageName || '', M.getSpeechRecognitionServices() || []);
+      if (pick) options.androidRecognitionServicePackage = pick;
+    }
+  } catch {}
 
   return startRecogniserSession(M, options, {
     onText,

@@ -202,6 +202,8 @@ export async function whisperTranscribeFile(
   _platformOS?: string,
   /** Injectable for tests — builds the native FormData file part. */
   _nativeFilePart: (uri: string) => Promise<unknown> = defaultNativeFilePart,
+  /** What the phone's recogniser did, for the server log. Never any words. */
+  captureStory?: string,
 ): Promise<WhisperTranscribeResult> {
   // Mic diagnosis fix: distinct sentinel for "nothing was captured" — this is
   // NOT a transcription failure, it never reaches the network, and it needs
@@ -238,6 +240,7 @@ export async function whisperTranscribeFile(
     form.append('audio', part, name);
   }
   if (languageHint) form.append('language', languageHint);
+  if (captureStory) form.append('capture', captureStory);
 
   // Network errors (no connection, DNS failure, timeout) must surface as a
   // recognisable sentinel — not a raw TypeError — so callers can show the

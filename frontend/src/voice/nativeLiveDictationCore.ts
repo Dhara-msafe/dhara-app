@@ -21,6 +21,8 @@ export type RecogniserSession = {
   abort: () => void;
   /** Every clip the phone saved (one per listening round), oldest first. */
   clips: () => string[];
+  /** What the recogniser did (rounds, error codes), for the server log. */
+  story: () => string;
 };
 
 /**
@@ -55,6 +57,9 @@ export function startRecogniserSession(
   let heardThisRun = false;
   let quickEmptyEnds = 0;
   const uris: string[] = [];
+  let rounds = 1;
+  let quit = false;
+  const errors: string[] = [];
   let waiters: Array<() => void> = [];
   const subs: Array<{ remove: () => void }> = [];
   const joined = () => joinHeard(committed, finals, interim);
@@ -75,6 +80,7 @@ export function startRecogniserSession(
   }));
   subs.push(M.addListener('error', (ev: any) => {
     const e = String(ev?.error || '');
+    if (errors.length < 6) errors.push(e);
     if (!FATAL.has(e)) return;
     fatal = true;
     if (e !== 'network') cb.onBroken?.();
@@ -85,9 +91,10 @@ export function startRecogniserSession(
     if (!heardThisRun && Date.now() - lastStart < 1000) quickEmptyEnds += 1;
     if (!stopping && !aborted && !fatal && quickEmptyEnds < 3) {
       committed = joined(); finals = ''; interim = ''; heardThisRun = false;
-      try { lastStart = Date.now(); M.start(options); return; } catch {}
+      try { lastStart = Date.now(); rounds += 1; M.start(options); return; } catch {}
     }
     const gaveUp = !stopping && !aborted;
+    quit = gaveUp;
     finish();
     if (gaveUp) cb.onGaveUp?.();
   }));
@@ -101,6 +108,7 @@ export function startRecogniserSession(
 
   return {
     clips: () => [...uris],
+    story: () => `rounds=${rounds};clips=${uris.length};quit=${quit ? 1 : 0};errors=${errors.join(',') || 'none'}`,
     stop: () => new Promise<string>((resolve) => {
       if (ended) { resolve(joined()); return; }
       stopping = true;
@@ -121,4 +129,37 @@ export function startRecogniserSession(
       finish();
     },
   };
+}
+
+/**
+ * Join the phone's clips into one, in order, so one question is one upload.
+ * Only for the plain WAV files the Android recogniser writes (44-byte header,
+ * same sound format); anything else returns null and is sent separately.
+ */
+export function joinWavs(files: Uint8Array[], maxBytes: number): Uint8Array | null {
+  const H = 44;
+  const tag = (b: Uint8Array, at: number) => String.fromCharCode(...b.subarray(at, at + 4));
+  const same = (b: Uint8Array) => b.length >= H && tag(b, 0) === 'RIFF' && tag(b, 36) === 'data'
+    && b.subarray(20, 36).every((v, i) => v === files[0][20 + i]);
+  if (files.length < 2 || !files.every(same)) return null;
+  const size = files.reduce((n, b) => n + b.length - H, 0);
+  if (size + H > maxBytes) return null;
+  const out = new Uint8Array(size + H);
+  out.set(files[0].subarray(0, H));
+  let at = H;
+  for (const b of files) { out.set(b.subarray(H), at); at += b.length - H; }
+  const view = new DataView(out.buffer);
+  view.setUint32(4, size + 36, true);
+  view.setUint32(40, size, true);
+  return out;
+}
+
+const GOOGLE = 'com.google.android.tts';
+/**
+ * Which recogniser to ask for. Google's is the one expo-speech-recognition
+ * documents for Android 13+; some phones can have another set as default
+ * (Samsung's Bixby, for example). undefined = leave the phone's choice.
+ */
+export function preferredRecogniser(current: string, installed: string[]): string | undefined {
+  return !current.startsWith('com.google.') && installed.includes(GOOGLE) ? GOOGLE : undefined;
 }

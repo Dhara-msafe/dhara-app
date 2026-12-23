@@ -2368,8 +2368,13 @@ async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[s
 async def transcribe(
     audio: UploadFile = File(...),
     language: str = Form(None),
+    capture: str = Form(None),
     user: dict = Depends(current_user),
 ):
+    # What the phone's own recogniser did before this clip was sent (rounds and
+    # error codes, never words). Shape-checked, so no free text gets logged.
+    if capture and re.fullmatch(r"rounds=\d{1,4};clips=\d{1,4};quit=[01];errors=[a-z,-]{1,150}", capture):
+        logger.info("voice transcribe: phone %s", capture)
     clip = await read_validated_audio(audio)   # validate first — rejected files are never billed
     await meter_llm_use(user, "voice")
     return await whisper_transcribe(clip, language)

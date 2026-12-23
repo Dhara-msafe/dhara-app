@@ -42,7 +42,7 @@ import { useUserProfile } from '@/src/userProfile';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
 import { startLiveDictation, type LiveDictation } from '@/src/voice/liveDictation';
-import { readMicStatus, startNativeLiveDictation, type NativeLiveDictation } from '@/src/voice/nativeLiveDictation';
+import { joinClips, readMicStatus, startNativeLiveDictation, type NativeLiveDictation } from '@/src/voice/nativeLiveDictation';
 import { createMicWatch, isNothingHeard, nothingHeardError, transcribeClips, voiceFailureTitle, voiceReasonOf, voiceReasonText } from '@/src/voice/voiceProblem';
 import { joinHeard } from '@/src/voice/nativeLiveDictationCore';
 import { getConfiguredSTT, whisperTranscribeFile, sttErrorToMessage, VOICE_REASON_HEADER, MAX_AUDIO_BYTES, AUDIO_TOO_LARGE_MESSAGE } from '@/src/voice/stt';
@@ -1792,7 +1792,8 @@ export default function ChatScreen() {
         // What still has to go to the server: every clip the recogniser kept
         // if it heard no words, plus whatever was recorded after it quit.
         const saved = live.clips();
-        const toSend = heard ? [] : [...saved];
+        const toSend = heard ? [] : await joinClips(saved, MAX_AUDIO_BYTES);
+        const story = live.story();
         let silentTakeover = false;
         if (takeover && await takeover) {
           const { uri, verdict } = await stopClipRecorder();
@@ -1807,7 +1808,7 @@ export default function ChatScreen() {
         let mismatch: { detected: string | null } | null = null;
         if (toSend.length && token) {
           try {
-            const result = await transcribeClips(toSend, (u) => whisperTranscribeFile(API_BASE, token, u, language?.code));
+            const result = await transcribeClips(toSend, (u) => whisperTranscribeFile(API_BASE, token, u, language?.code, undefined, undefined, undefined, story));
             heard = joinHeard(heard, result.text, '');
             mismatch = result.scriptMismatch ? { detected: result.detectedScript } : null;
           } catch (e) {

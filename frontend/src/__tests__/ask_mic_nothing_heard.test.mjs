@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createMicWatch, isNothingHeard, transcribeClips, nothingHeardError, voiceFailureTitle, voiceReasonOf, voiceReasonText } from '../voice/voiceProblem.ts';
-import { startRecogniserSession } from '../voice/nativeLiveDictationCore.ts';
+import { joinWavs, preferredRecogniser, startRecogniserSession } from '../voice/nativeLiveDictationCore.ts';
 
 /** Stand-in for expo-speech-recognition: same events, driven by the test. */
 function fakePhone() {
@@ -126,4 +126,38 @@ test('connection, server and limit problems have their own titles', () => {
   assert.equal(voiceFailureTitle(new Error('__network_error__')), "Couldn't reach DHARA");
   assert.equal(voiceFailureTitle({ status: 500 }), 'A problem on our side');
   assert.equal(voiceFailureTitle({ status: 429, serverMessage: 'x' }), 'Daily limit reached');
+});
+
+function wav(samples, rate = 16000) {
+  const b = Buffer.alloc(44 + samples.length * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28);
+  b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(samples.length * 2, 40);
+  samples.forEach((v, i) => b.writeInt16LE(v, 44 + i * 2));
+  return new Uint8Array(b);
+}
+test('the pieces of one question are joined into one valid recording', () => {
+  assert.deepEqual(joinWavs([wav([1, 2]), wav([]), wav([3])], 1e6), wav([1, 2, 3]));
+  assert.equal(joinWavs([wav([1]), wav([2], 8000)], 1e6), null);          // different sound format
+  assert.equal(joinWavs([wav([1]), new Uint8Array(60)], 1e6), null);      // not a WAV
+  assert.equal(joinWavs([wav([1, 2]), wav([3])], 48), null);              // too big for one upload
+});
+
+test("Google's recogniser is asked for only when the phone defaults to another one", () => {
+  const g = 'com.google.android.tts'; const s = 'com.samsung.android.bixby.agent';
+  assert.equal(preferredRecogniser(s, [s, g]), g);
+  assert.equal(preferredRecogniser(s, [s]), undefined);
+  assert.equal(preferredRecogniser('com.google.android.as', [g]), undefined);
+});
+
+test('the log line about the recogniser has the shape the server accepts', () => {
+  const py = readFileSync(new URL('../../../backend/api/chat_router.py', import.meta.url), 'utf8');
+  const shape = new RegExp(`^${py.match(/re\.fullmatch\(r"(rounds=[^"]+)"/)[1]}$`);
+  const M = fakePhone();
+  const s = begin(M);
+  assert.match(s.story(), shape);
+  M.emit('error', { error: 'no-speech' }); M.endRound('file://a.wav');
+  M.emit('error', { error: 'network' }); M.endRound('file://b.wav');
+  assert.equal(s.story(), 'rounds=2;clips=2;quit=1;errors=no-speech,network');
+  assert.match(s.story(), shape);
 });
