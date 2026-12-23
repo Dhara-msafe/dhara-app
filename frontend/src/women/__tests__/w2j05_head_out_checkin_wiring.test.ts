@@ -54,7 +54,7 @@ function read(relPath: string): string {
  * is captured whole, not cut off at the first inner `)`). */
 function extractFetchCalls(src: string): string[] {
   const calls: string[] = [];
-  const startRe = /fetch\(/g;
+  const startRe = /fetch(?:WithTimeout)?\(/g;
   let m: RegExpExecArray | null;
   while ((m = startRe.exec(src))) {
     let depth = 1;

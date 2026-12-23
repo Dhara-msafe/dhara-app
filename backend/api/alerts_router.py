@@ -46,6 +46,7 @@ _TITLES = {
     "arrival_confirmed":     "Arrived safely",
     "journey_completed":     "Journey completed",
     "location_unavailable":  "Location temporarily unavailable",
+    "location_back":         "Back online",
     "not_moving":            "Not moving",
     "sharing_ended":         "Location sharing has ended",
 }
@@ -58,6 +59,7 @@ _ALERT_COLOURS = {
     "help_requested": "#C62828", "silent_alert": "#C62828", "missed_checkin": "#E08A00",
     "route_deviation": "#E08A00", "location_unavailable": "#C62828", "not_moving": "#E08A00",
     "arrival_confirmed": "#1E8E4A", "journey_completed": "#1E8E4A", "silent_alert_clear": "#1E8E4A",
+    "location_back": "#1E8E4A",
 }
 
 
@@ -79,8 +81,11 @@ def circle_push_text(type_: str, owner_name: str) -> tuple[str, str]:
                             f"You can follow it live in DHARA until {who} arrives."),
         "route_deviation": (f"↪️ {who} may be off route",
                             f"{who} is going a different way and hasn't answered for 5 minutes. Open DHARA to see where they are, then call {who}."),
-        "location_unavailable": (f"📍 No location from {who}",
-                                 f"{who}'s phone has stopped sending its location. Open DHARA to see the last place, then call {who}."),
+        # 23 Dec 2026: usually weak signal, so say that; "location_back"
+        # follows by itself when the phone is online again.
+        "location_unavailable": (f"📍 No signal from {who}'s phone",
+                                 f"It may be a weak-signal area. DHARA will tell you when {who} is back online. Open DHARA to see the last place, or call {who} if you are worried."),
+        "location_back": (f"📶 {who} is back online", f"{who}'s live location is updating again."),
         "not_moving": (f"⏸ {who} hasn't moved for a while",
                        f"{who} has not moved for over 15 minutes and hasn't answered. Open DHARA to see where they are, then call {who}."),
         "arrival_confirmed": (f"✅ {who} arrived safely", f"{who} has reached. No action needed."),
@@ -105,6 +110,7 @@ _TYPE_PERMISSION_KEY = {
     "journey_status":       "journey_status",
     "sharing_ended":        "journey_status",
     "location_unavailable": "journey_status",
+    "location_back":        "journey_status",   # 23 Dec 2026: ends a location_unavailable
     "missed_checkin":       "missed_checkin",
     # 18 Dec 2026 (Callistus): sent again, by deadline_worker, when she goes
     # a different way and does not answer "Are you okay?" within 5 minutes.
@@ -361,7 +367,7 @@ async def list_alerts(filter: str = "all", user: dict = Depends(current_user)):
         q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "silent_alert", "silent_alert_clear", "location_unavailable", "not_moving"]}
         q["cancelled_at"] = {"$exists": False}   # a cancelled silent alert is history, not active
     elif filter == "completed":
-        q["type"] = {"$in": ["arrival_confirmed", "journey_completed", "sharing_ended"]}
+        q["type"] = {"$in": ["arrival_confirmed", "journey_completed", "sharing_ended", "location_back"]}
     alerts = [a async for a in db.safety_alerts.find(q).sort("created_at", -1).limit(200)]
 
     # Server-side enforcement: fetch the LIVE link/permission record for

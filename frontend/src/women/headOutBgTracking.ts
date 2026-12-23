@@ -29,8 +29,9 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { storage } from '@/src/utils/storage';
 import { API_BASE } from '@/src/auth';
-import { onJourneyFix, clearJourneyAlertTarget, heldRouteVersion, adoptServerRoute, askNotMoving } from '@/src/women/headOutJourneyAlerts';
+import { onJourneyFix, clearJourneyAlertTarget, heldRouteVersion, adoptServerRoute, askNotMoving, flushPendingAnswer } from '@/src/women/headOutJourneyAlerts';
 import { parseServerRoute, withRouteVersion } from './serverRoute';
+import { fetchWithTimeout, valueWithin } from '../utils/fetchTimeout';
 
 export const HEADOUT_BG_TRACKING = process.env.EXPO_PUBLIC_HEADOUT_BG_TRACKING === 'true';
 
@@ -47,9 +48,11 @@ export { shouldSendFix, STILL_HEARTBEAT_MS };
  * notification call in deep sleep would hold up every later fix). */
 const UPLOAD_TIMEOUT_MS = 10_000;
 const STEP_TIMEOUT_MS = 8_000;
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
-  return Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
-}
+const PENDING_TIMEOUT_MS = 14_000;
+/** When the fix now being sent started, or null. Older than BUSY_MAX_MS = stuck: ignore it. */
+let busySince: number | null = null;
+const BUSY_MAX_MS = 30_000;
+const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T | undefined> => valueWithin(p, ms, undefined);
 
 // Same key auth.tsx uses (secure store) — read-only here, never copied out.
 const AUTH_TOKEN_KEY = 'gk_token';
@@ -127,60 +130,71 @@ async function stopUpdates(): Promise<void> {
 if (bgSupported()) {
   TaskManager.defineTask(BG_TASK, async ({ data, error }) => {
     if (error) return;
-    const ctx = await readCtx();
-    const now = Date.now();
-    if (shouldAutoStop(ctx, new Date(now).toISOString())) {
-      await stopUpdates();                       // timeout / no journey: self-stop
-      return;
-    }
-    const locations = (data as { locations?: Array<any> } | undefined)?.locations ?? [];
-    const latest = locations[locations.length - 1];
-    if (!latest) return;
-    let authToken: string | null = null;
-    try { authToken = await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null); } catch { /* stay null */ }
-    if (!authToken || !ctx) return;              // signed out mid-journey: upload nothing
-    const lat = latest.coords?.latitude, lng = latest.coords?.longitude;
-    let lastSent: { lat: number; lng: number; at: number; t?: string } | null = null;
-    try { lastSent = JSON.parse((await AsyncStorage.getItem(K_LAST_SENT)) ?? 'null'); } catch { /* none */ }
-    if (lastSent && lastSent.t !== ctx.journeyToken) lastSent = null;
-    if (typeof lat === 'number' && typeof lng === 'number' && !shouldSendFix(lastSent, lat, lng, now)) return;
-    try {
-      // 21 Dec 2026: say which route this phone holds; the server sends back
-      // the one it re-planned, so the lock-screen checks follow it too.
-      const routeV = (await withTimeout(heldRouteVersion(ctx.journeyToken), STEP_TIMEOUT_MS)) ?? '';
-      const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = setTimeout(() => ac?.abort(), UPLOAD_TIMEOUT_MS);
-      let resp: Response;
-      try {
-        resp = await fetch(withRouteVersion(`${API_BASE}/api/journey/status/${ctx.journeyToken}/location`, routeV), {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
-          body: JSON.stringify({ ...buildLocationBody(latest, now), heartbeat: true }),
-          ...(ac ? { signal: ac.signal } : {}),
-        });
-      } finally { clearTimeout(timer); }
-      if (typeof lat === 'number' && typeof lng === 'number') {
-        AsyncStorage.setItem(K_LAST_SENT, JSON.stringify({ lat, lng, at: now, t: ctx.journeyToken })).catch(() => {});
-      }
-      if (resp.ok) {
-        const answer = await withTimeout(resp.json().catch(() => null), STEP_TIMEOUT_MS);
-        const sr = parseServerRoute(answer);
-        if (sr) await withTimeout(adoptServerRoute(ctx.journeyToken, sr, now), STEP_TIMEOUT_MS);
-        // 21 Dec 2026: the server asks "Are you okay?" (not moving): loud on
-        // the trip card in the pocket, once per question.
-        const chk = (answer as { check?: { kind?: string; asked_at?: string } } | null)?.check;
-        if (chk?.kind === 'not_moving' && typeof chk.asked_at === 'string') {
-          await withTimeout(askNotMoving(ctx.journeyToken, chk.asked_at), STEP_TIMEOUT_MS);
-        }
-      }
-    } catch { /* offline: the next fix retries; nothing is queued on-device */ }
-    // 12 Dec 2026: arrival / different-way prompts on the lock screen. Judged
-    // on the phone from the same fix, so it works offline too.
-    await withTimeout(onJourneyFix(ctx.journeyToken, {
-      lat: latest.coords?.latitude, lng: latest.coords?.longitude,
-      accuracy: latest.coords?.accuracy ?? null,
-    }), STEP_TIMEOUT_MS);
+    // 23 Dec 2026: one location at a time. On a weak signal each one can take
+    // seconds; letting them pile up made them all go out in one late burst.
+    // The next fix is 2 s away, so skipping one loses nothing. Judged by the
+    // clock, not a timer: timers can be paused in the pocket.
+    const startedAt = Date.now();
+    if (busySince != null && startedAt - busySince < BUSY_MAX_MS) return;
+    busySince = startedAt;
+    try { await handleFix(data); } finally { if (busySince === startedAt) busySince = null; }
   });
+}
+
+async function handleFix(data: unknown): Promise<void> {
+  const ctx = await readCtx();
+  const now = Date.now();
+  if (shouldAutoStop(ctx, new Date(now).toISOString())) {
+    await stopUpdates();                       // timeout / no journey: self-stop
+    return;
+  }
+  const locations = (data as { locations?: Array<any> } | undefined)?.locations ?? [];
+  const latest = locations[locations.length - 1];
+  if (!latest) return;
+  let authToken: string | null = null;
+  try { authToken = await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null); } catch { /* stay null */ }
+  if (!authToken || !ctx) return;              // signed out mid-journey: upload nothing
+  // 23 Dec 2026: a tap made with no signal goes first. After "I'm safe" no
+  // location leaves the phone any more, told or not (same as in the app).
+  const pending = await withTimeout(flushPendingAnswer(ctx.journeyToken).catch(() => 'none' as const), PENDING_TIMEOUT_MS);
+  if (pending === undefined || pending === 'safe') return;   // no answer in time: the next fix asks again
+  const lat = latest.coords?.latitude, lng = latest.coords?.longitude;
+  let lastSent: { lat: number; lng: number; at: number; t?: string } | null = null;
+  try { lastSent = JSON.parse((await AsyncStorage.getItem(K_LAST_SENT)) ?? 'null'); } catch { /* none */ }
+  if (lastSent && lastSent.t !== ctx.journeyToken) lastSent = null;
+  if (typeof lat === 'number' && typeof lng === 'number' && !shouldSendFix(lastSent, lat, lng, now)) return;
+  try {
+    // 21 Dec 2026: say which route this phone holds; the server sends back
+    // the one it re-planned, so the lock-screen checks follow it too.
+    const routeV = (await withTimeout(heldRouteVersion(ctx.journeyToken), STEP_TIMEOUT_MS)) ?? '';
+    const resp = await fetchWithTimeout(withRouteVersion(`${API_BASE}/api/journey/status/${ctx.journeyToken}/location`, routeV), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify({ ...buildLocationBody(latest, now), heartbeat: true }),
+    }, UPLOAD_TIMEOUT_MS);
+    if (typeof lat === 'number' && typeof lng === 'number') {
+      AsyncStorage.setItem(K_LAST_SENT, JSON.stringify({ lat, lng, at: now, t: ctx.journeyToken })).catch(() => {});
+    }
+    if (resp.ok) {
+      const answer = await withTimeout(resp.json().catch(() => null), STEP_TIMEOUT_MS);
+      const sr = parseServerRoute(answer);
+      if (sr) await withTimeout(adoptServerRoute(ctx.journeyToken, sr, now), STEP_TIMEOUT_MS);
+      // 21 Dec 2026: the server asks "Are you okay?" (not moving): loud on
+      // the trip card in the pocket, once per question.
+      const chk = (answer as { check?: { kind?: string; asked_at?: string } } | null)?.check;
+      if (chk?.kind === 'not_moving' && typeof chk.asked_at === 'string') {
+        await withTimeout(askNotMoving(ctx.journeyToken, chk.asked_at), STEP_TIMEOUT_MS);
+      }
+    }
+  } catch { /* offline: the next fix retries; nothing is queued on-device */ }
+  // A waiting "help" keeps the trip card to itself until it is sent.
+  if (pending === 'help_waiting') return;
+  // 12 Dec 2026: arrival / different-way prompts on the lock screen. Judged
+  // on the phone from the same fix, so it works offline too.
+  await withTimeout(onJourneyFix(ctx.journeyToken, {
+    lat: latest.coords?.latitude, lng: latest.coords?.longitude,
+    accuracy: latest.coords?.accuracy ?? null,
+  }), STEP_TIMEOUT_MS);
 }
 
 /**

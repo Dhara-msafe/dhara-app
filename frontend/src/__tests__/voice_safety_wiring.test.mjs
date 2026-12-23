@@ -101,6 +101,6 @@ test('the cancelled alert is no longer red and explains itself', () => {
 
 test('the "I\'m safe" message has its own green shield and words', () => {
   assert.match(list, /case 'silent_alert_clear': return 'shield-checkmark';/);
-  assert.match(list, /'sharing_ended', 'silent_alert_clear'\]/);
+  assert.match(list, /'sharing_ended', 'silent_alert_clear'[,\]]/);
   assert.match(detail, /silent_alert_clear: +\(n\) => `\$\{n\} says they are safe\./);
 });

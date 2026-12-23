@@ -1148,6 +1148,9 @@ def _env_int(name: str, default: int) -> int:
 STOP_ASK_MIN = _env_int("HEADOUT_STOP_ASK_MIN", 10)
 STOP_ANSWER_MIN = _env_int("HEADOUT_STOP_ANSWER_MIN", 5)
 SILENT_ALERT_MIN = _env_int("HEADOUT_SILENT_ALERT_MIN", 3)
+# 23 Dec 2026: her circle is still told after SILENT_ALERT_MIN, but a short
+# silence is nearly always weak signal. The live page stays calm until this.
+SILENT_URGENT_MIN = _env_int("HEADOUT_SILENT_URGENT_MIN", 10)
 STOP_MOVE_M = 40.0
 STOP_IGNORE_NEAR_START_M = 200.0
 
@@ -1360,6 +1363,12 @@ async def _server_reroute(token: str, lat: float, lng: float, dest_lat: float, d
     return bool(getattr(res, "modified_count", 0))
 
 
+def _location_back_done(t: asyncio.Task) -> None:
+    _reroute_tasks.discard(t)
+    if not t.cancelled() and t.exception():
+        logger.warning("location_back alert failed: %s", t.exception())
+
+
 @router.patch("/journey/status/{token}/location", status_code=200)
 async def update_location(token: str, body: LocationIn, user: dict = Depends(current_user),
                           route_v: Optional[str] = None):
@@ -1469,6 +1478,16 @@ async def update_location(token: str, body: LocationIn, user: dict = Depends(cur
             t.add_done_callback(_reroute_tasks.discard)
     except Exception as e:
         logger.warning("server reroute check failed: %s", e)
+    if extra.get("silent_alerted_for", "") is None and rec.get("auto_notify_on_no_response", True) \
+            and not rec.get("help_alert_at"):
+        # Her circle was told "no signal": tell them it is over, without
+        # holding up this upload. Keyed on that silence, so it goes once.
+        t = asyncio.create_task(_notify_linked_recipients(
+            {"id": user["id"], "name": user.get("name") or "A DHARA user"},
+            {**rec, "last_location": location_doc}, "location_back",
+            idempotency_suffix=rec["silent_alerted_for"]))
+        _reroute_tasks.add(t)
+        t.add_done_callback(_location_back_done)
     out = {
         "ok": True,
         "updated_at":  location_doc["updated_at"],
@@ -2092,6 +2111,9 @@ _LIVE_SIG_FIELDS = {"_id": 0, "status": 1, "safe_at": 1, "sharing_revoked_at": 1
                     "expected_checkin_at": 1, "expires_at": 1, "help_alert_at": 1,
                     "deviation_asked_at": 1, "deviation_answered_at": 1,
                     "missed_checkin_notified_at": 1, "last_location.updated_at": 1,
+                    # Everything _live_version reads must be here, or the wait
+                    # ends at once and the page asks again and again.
+                    "stop_asked_at": 1, "stop_alerted_for": 1, "silent_alerted_for": 1,
                     "route.computed_at": 1,
                     "recipient_link_ids": 1}
 
@@ -2152,7 +2174,9 @@ async def guardian_live_data(token: str, v: Optional[str] = None, wait: int = 0)
             body["stopped"] = {"since": (rec.get("still_anchor") or {}).get("since") or rec.get("stop_asked_at"),
                                "told": rec.get("stop_alerted_for") == rec.get("stop_asked_at")}
         if rec.get("silent_alerted_for"):
-            body["silent"] = {"since": rec.get("silent_alerted_for")}
+            quiet_s = _age_seconds(rec["silent_alerted_for"], now)
+            body["silent"] = {"since": rec["silent_alerted_for"],
+                              "urgent": quiet_s is None or quiet_s >= SILENT_URGENT_MIN * 60}
     if rec.get("destination_lat") is not None and rec.get("destination_lng") is not None:
         body["destination_point"] = {"lat": rec["destination_lat"], "lng": rec["destination_lng"],
                                      "radius_m": rec.get("radius_meters")}
@@ -2266,7 +2290,7 @@ function segDist(p,a,b){var r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;va
 function offRoute(d){if(!d.position||!d.route||!d.route.points||d.route.points.length<2)return false;var p=d.position,best=1e12,pts=d.route.points;for(var i=1;i<pts.length;i++){best=Math.min(best,segDist(p,{lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]}))}
  if(d.destination_point&&dist(p,d.destination_point)<=Math.max(300,d.destination_point.radius_m||0))return false;return best>Math.max(500,2*(p.accuracy||0))}
 function dur(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return m+' min';return Math.floor(m/60)+' hr '+(m%60)+' min'}
-function banner(cls,txt){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=cls==='bad'?(last&&last.phase==='off_route'?'Off route':'Needs help'):cls.indexOf('quiet')>=0?'No new update':cls==='warn'?'Check in with them':'Live'}
+function banner(cls,txt,chip){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=chip||'Live'}
 function loadMaps(){if(!KEY){return}
  window.__dharaMap=function(){mapsReady=true;map=new google.maps.Map($('map'),{zoom:13,center:{lat:20.59,lng:78.96},disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});if(last)draw(last)};
  var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){};document.head.appendChild(s)}
@@ -2326,23 +2350,27 @@ function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=f
   if(fitted){var bd=map.getBounds();if(bd&&!bd.contains(q))map.panTo(q)}}
  if(any&&!fitted){map.fitBounds(b,{top:130,bottom:190,left:30,right:30});fitted=true}}
 function closed(t,sub){['map','top','sheet'].forEach(function(i){$(i).classList.add('hide')});$('ctitle').textContent=t;$('csub').textContent=sub;$('closed').classList.remove('hide');return false}
-function render(d){last=d;var name=d.name||'Your contact';var off=offRoute(d);
+function render(d){var was=last;last=d;var name=d.name||'Your contact';var off=offRoute(d);
  if(d.phase==='none')return closed('Nothing to show','This link is not active. The journey may have ended, or the person may have changed who they share with.');
  if(d.phase==='arrived')return closed(name+' has arrived safely',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
  if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
  $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');$('sub').textContent='Started '+clock(d.started_at)+' · updates by itself';
  $('dest').textContent=d.destination||'the destination';setTxt('exp',clock(d.expected_at));
- var told=!!(d.silent||(d.stopped&&d.stopped.told));
- var danger=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route'||off||told||!!d.stopped);
+ // 23 Dec 2026: a short silence is nearly always weak signal, so it is said
+ // calmly and clears by itself. It turns red only when it lasts.
+ var gone=!!(d.silent&&d.silent.urgent),told=!!(gone||(d.stopped&&d.stopped.told));
+ if(was&&was.silent&&!d.silent)toast('📶 Back online · live again');
+ var danger=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route'||off||!!d.silent||told||!!d.stopped);
  var loud=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route'||told);if(loud&&!danger0)beep();danger0=loud;
- if(d.phase==='help')banner('bad','🆘 Asked for help at '+clock(d.help_at)+'. Call '+name+' now; if no answer, call 112.');
- else if(d.silent)banner('bad','📍 No location from '+name+' since '+clock(d.silent.since)+'. Their phone may be off or taken. This is the last place we know. Call '+name+' now; if no answer, call 112.');
- else if(d.stopped&&d.stopped.told)banner('bad','⏸ '+name+' has not moved since '+clock(d.stopped.since)+' and has not answered. Call '+name+' now; if no answer, call 112.');
- else if(d.phase==='off_route')banner('bad','↪️ '+name+' may be off route and has not answered since '+clock(d.off_route_since)+'. Call '+name+' now; if no answer, call 112.');
- else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach '+name+'.');
- else if(d.stopped)banner('warn','⏸ Not moving since '+clock(d.stopped.since)+'. '+name+' has been asked if they are okay.');
- else if(off)banner('warn','↪️ Off the planned route. Maybe a detour; you may want to call '+name+'.');
- else if(d.position&&d.position.age_seconds>=120)banner('warn quiet','No new location for '+Math.round(d.position.age_seconds/60)+' min. Their phone may be offline or out of battery. This is the last place we know.');
+ if(d.phase==='help')banner('bad','🆘 Asked for help at '+clock(d.help_at)+'. Call '+name+' now; if no answer, call 112.','Needs help');
+ else if(gone)banner('bad','📍 No location from '+name+' since '+clock(d.silent.since)+'. Their phone may be off, out of battery or without signal. This is the last place we know. Call '+name+' now; if no answer, call 112.','No signal');
+ else if(d.stopped&&d.stopped.told)banner('bad','⏸ '+name+' has not moved since '+clock(d.stopped.since)+' and has not answered. Call '+name+' now; if no answer, call 112.','Not moving');
+ else if(d.phase==='off_route')banner('bad','↪️ '+name+' may be off route and has not answered since '+clock(d.off_route_since)+'. Call '+name+' now; if no answer, call 112.','Off route');
+ else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach '+name+'.'+(d.silent?' No signal from their phone since '+clock(d.silent.since)+'.':''),'Not checked in');
+ else if(d.silent)banner('warn','📶 No signal from '+name+' since '+clock(d.silent.since)+'. They may be passing through a weak-signal area. This is the last place we know; it updates by itself when their phone is back online.','No signal');
+ else if(d.stopped)banner('warn','⏸ Not moving since '+clock(d.stopped.since)+'. '+name+' has been asked if they are okay.','Not moving');
+ else if(off)banner('warn','↪️ Off the planned route. Maybe a detour; you may want to call '+name+'.','Off route');
+ else if(d.position&&d.position.age_seconds>=120)banner('warn quiet','No new location for '+Math.round(d.position.age_seconds/60)+' min. Their phone may be offline or out of battery. This is the last place we know.','No new update');
  else banner('ok','');
  $('call').classList.toggle('hide',!loud);
  if(d.position){setTxt('age',ago(d.position.age_seconds)+(d.position.age_seconds>=60?' ⚠︎':''));var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
