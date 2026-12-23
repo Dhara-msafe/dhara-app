@@ -24,7 +24,7 @@ const PRIMARY_MSG: Record<string, (owner: string) => string> = {
   silent_alert:          (n) => `${n} sent you a silent alert and may need help. Try to reach them now.`,
   silent_alert_clear:    (n) => `${n} says they are safe. The silent alert was a false alarm. If you are still worried, try to reach them.`,
   journey_started:       (n) => `${n} started a journey and shared it with you.`,
-  journey_completed:     (n) => `${n} completed their journey safely.`,
+  journey_completed:     (n) => `${n} ended their journey. DHARA has not confirmed that they reached the destination.`,
   arrival_confirmed:     (n) => `${n} arrived safely at their destination.`,
   location_unavailable:  (n) => `No signal from ${n}'s phone. It may be a weak-signal area.`,
   location_back:         (n) => `${n}'s phone is back online and the live location is updating again.`,
@@ -35,8 +35,8 @@ const PRIMARY_MSG: Record<string, (owner: string) => string> = {
 // Journey status as the receiver should read it (the server stores codes).
 const STATUS_LABEL: Record<string, string> = {
   in_progress: 'Journey in progress',
-  safe: 'Marked safe',
-  completed: 'Journey completed',
+  safe: 'Journey ended',
+  completed: 'Journey ended',
   revoked: 'Sharing ended',
 };
 function journeyStatusLabel(status?: string | null): string {

@@ -68,7 +68,7 @@ test('23 Dec: every Head Out notification button is mirrored on the screen; in-a
   const bg = readFileSync(join('src', 'women', 'headOutJourneyAlerts.ts'), 'utf8');
   assert.match(bg, /emitAction\('fine', journeyToken\)/);
   assert.match(bg, /emitAction\('not_yet', journeyToken\)/);
-  assert.match(bg, /if \(sent\) \{\s*await clearPending\(journeyToken\);\s*await emitAction\('help_sent', journeyToken\)/);
+  assert.match(bg, /if \(sent !== 'failed'\) \{\s*await clearPending\(journeyToken\);\s*if \(sent === 'sent'\) await emitAction\('help_sent', journeyToken\)/);
   assert.match(bg, /await emitAction\('closed', journeyToken\)/);
   assert.match(bg, /reportFineWithRetry/);
   // Pocket re-route keeps the trip card's time right.

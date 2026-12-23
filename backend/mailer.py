@@ -261,6 +261,7 @@ def _email_type(subject: str) -> str:
         ("started a journey", "Head Out: trip started"),
         ("not checked in", "Head Out: not checked in"),
         ("arrived safely", "Head Out: arrived safely"),
+        ("ended their journey", "Head Out: ended before arriving"),
         ("added you as family", "Family Journey: invite"),
         ("asked for help", "Asked for help"),
         ("accepted your", "Invite accepted"),
@@ -607,6 +608,19 @@ def guardian_journey_safe_email(*, owner_name: str, contact_name: str) -> tuple[
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
         f"<b>{escape(owner_name)}</b> has marked the trip as safe. The journey is over and the "
         "location is no longer being shared.</td></tr>"
+        f"{_circle_note(owner_name)}"
+    )
+    return subject, _shell(inner, notice=True)
+
+
+def guardian_journey_ended_email(*, owner_name: str, contact_name: str) -> tuple[str, str]:
+    """23 Dec 2026: she ended the journey, but nothing shows she arrived."""
+    subject = f"{owner_name} ended their journey"
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
+        f"<b>{escape(owner_name)}</b> ended the journey from their phone, so the location is no "
+        "longer being shared. DHARA has not confirmed that they reached the destination.</td></tr>"
         f"{_circle_note(owner_name)}"
     )
     return subject, _shell(inner, notice=True)

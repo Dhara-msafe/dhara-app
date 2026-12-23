@@ -231,7 +231,8 @@ ALERT_TEMPLATES: dict[str, str] = {
     "journey_started": "dhara_journey_started",
     "missed_checkin": "dhara_missed_checkin",
     "help_requested": "dhara_help_requested",
-    "journey_completed": "dhara_arrived_safe",
+    # 23 Dec 2026: ended by her, NOT arrived: never "arrived safely".
+    "journey_completed": "dhara_sharing_ended",
     "arrival_confirmed": "dhara_arrived_safe",
     # 17 Dec 2026: Stop sharing went to the circle as an app notification only.
     "sharing_ended": "dhara_sharing_ended",

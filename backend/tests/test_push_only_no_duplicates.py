@@ -116,7 +116,7 @@ async def test_help_double_tap_sends_once_then_again_after_window(env):
     db, tok, pushes = env
     r1 = await jr.report_help_requested(tok, user=OWNER)
     r2 = await jr.report_help_requested(tok, user=OWNER)
-    assert r1 == {"ok": True} and r2.get("deduplicated")
+    assert r1 == {"ok": True, "told": 2} and r2.get("deduplicated")
     assert pushes.await_count == 2                            # 2 people, once each
     await db.safety_journeys.update_one({"token": tok}, {"$set": {
         "help_alert_at": _iso(-jr.HELP_DEDUPE_WINDOW_S - 5)}})

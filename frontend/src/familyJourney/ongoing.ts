@@ -9,7 +9,7 @@
  *   [✓ Check in] [I've arrived] [Stop]
  *
  * - Check in: restarts the server's missed check-in timer, updates in place.
- * - I've arrived: tells the people she chose (server), then a short
+ * - I've arrived: asks once more, then tells the people she chose (server), then a short
  *   "Arrived · Amma has been told" note replaces the pinned one.
  * - Stop: asks once more ([Keep going] [Stop]); the second Stop ends the
  *   journey on the server. Nobody is messaged about a stop.
@@ -35,6 +35,10 @@ const CAT_RUNNING = 'fj-running';
 const CAT_STOP = 'fj-stop-confirm';
 const ACT_CHECKIN = 'fj_checkin';
 const ACT_ARRIVED = 'fj_arrived';
+/** 23 Dec 2026: family trips have no location to check, so a stray tap must
+ *  not tell the family she arrived: it asks once more. */
+const ACT_ARRIVED_YES = 'fj_arrived_yes';
+const CAT_ARRIVED = 'family-journey-arrived';
 const ACT_STOP = 'fj_stop';
 const ACT_STOP_YES = 'fj_stop_yes';
 const ACT_KEEP = 'fj_keep';
@@ -81,6 +85,10 @@ async function ensureSetup(): Promise<void> {
     { identifier: ACT_CHECKIN, buttonTitle: '✓ Check in', options: { opensAppToForeground: false } },
     { identifier: ACT_ARRIVED, buttonTitle: "I've arrived", options: { opensAppToForeground: false } },
     { identifier: ACT_STOP, buttonTitle: 'Stop', options: { opensAppToForeground: false } },
+  ]);
+  await Notifications.setNotificationCategoryAsync(CAT_ARRIVED, [
+    { identifier: ACT_KEEP, buttonTitle: 'Not yet', options: { opensAppToForeground: false } },
+    { identifier: ACT_ARRIVED_YES, buttonTitle: "Yes, I've arrived", options: { opensAppToForeground: false } },
   ]);
   await Notifications.setNotificationCategoryAsync(CAT_STOP, [
     { identifier: ACT_KEEP, buttonTitle: 'Keep going', options: { opensAppToForeground: false } },
@@ -187,11 +195,14 @@ export async function handleOngoingResponse(resp: Notifications.NotificationResp
       await patchJourney(ctx.uid, { lastCheckinAt: Date.now(), serverDeadline: next.deadline }, 'checkin');
       await showOngoing(next, `✓ Checked in at ${clock(Date.now())}`);
     } else if (action === ACT_ARRIVED) {
-      await server(`${ctx.serverToken}/safe`, 'PATCH', { reason: 'arrived' });
+      await post('Have you arrived?', ctx.arrivalNames.length
+        ? `${joinNames(ctx.arrivalNames)} will be told you arrived, and the trip ends.` : 'This ends the trip.', CAT_ARRIVED, true);
+    } else if (action === ACT_ARRIVED_YES) {
+      const r = await server(`${ctx.serverToken}/safe`, 'PATCH', { reason: 'arrived' });
       const t = Date.now();
       await patchJourney(ctx.uid, { arrivedAt: t, status: 'ended', endedAt: t, endReason: 'arrived' }, 'arrived');
       await AsyncStorage.removeItem(K_CTX);
-      const told = ctx.arrivalNames.length ? `${joinNames(ctx.arrivalNames)} ${ctx.arrivalNames.length > 1 ? 'have' : 'has'} been told.` : 'Nobody needed to be told.';
+      const told = ctx.arrivalNames.length && r?.told !== 0 ? `${joinNames(ctx.arrivalNames)} ${ctx.arrivalNames.length > 1 ? 'have' : 'has'} been told.` : ctx.arrivalNames.length ? 'Your family could not be told. Please message them.' : 'Nobody needed to be told.';
       await post('✅ Arrived', `${told} Tap to see your trip summary.`, null, false);
     } else if (action === ACT_STOP) {
       await post('Stop this journey?', 'Nobody is messaged. Tap Stop again to confirm.', CAT_STOP, true);

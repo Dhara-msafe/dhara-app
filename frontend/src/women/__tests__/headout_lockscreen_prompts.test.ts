@@ -150,15 +150,14 @@ test('wiring: lock-screen text names no place; help opens the app; arrived sends
   const alerts = readFileSync('src/women/headOutJourneyAlerts.ts', 'utf8');
   assert.match(alerts, /identifier: ACT_HELP, buttonTitle: 'I need help', options: \{ opensAppToForeground: true \}/);
   assert.match(alerts, /identifier: ACT_ARRIVED, buttonTitle: "I've arrived safely", options: \{ opensAppToForeground: false \}/);
-  assert.match(alerts, /reason: 'arrived' \| null = 'arrived'/);
-  assert.match(alerts, /JSON\.stringify\(reason \? \{ reason \} : \{\}\)/);
+  assert.match(alerts, /JSON\.stringify\(reason \? \{ reason, at_destination: true \} : \{\}\)/);
   assert.doesNotMatch(alerts, /destination\}|\$\{target\.|destinationLabel/);
   const bg = readFileSync('src/women/headOutBgTracking.ts', 'utf8');
   assert.match(bg, /await (withTimeout\()?onJourneyFix\(ctx\.journeyToken/);
   assert.match(bg, /clearJourneyAlertTarget\(\)/);
   const screen = readFileSync('app/women/head-out/index.tsx', 'utf8');
   assert.match(screen, /onPress=\{\(\) => \{ void endSession\('arrived'\); \}\}/);
-  assert.match(screen, /reason: closeReasonRef\.current \?\? 'safe'/);
+  assert.match(screen, /closeReasonRef\.current === 'arrived'\s*\? \{ reason: 'arrived', at_destination: true \} : \{ reason: 'safe' \}/);
   const push = readFileSync('src/push.ts', 'utf8');
   // 21 Dec 2026: foreground pushes show their real text; Head Out prompts untouched.
   assert.match(push, /if \(data\.dharaJourney\) return;/);

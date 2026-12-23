@@ -47,13 +47,14 @@ const alerts = await import('../headOutJourneyAlerts');
 
 const phone = G.__phone;
 let online = true;
+let reply: any = {};
 let calls: { path: string; body: any }[] = [];
 let hang: (() => Promise<any>) | null = null;
 G.fetch = async (url: string, init: any = {}) => {
   if (hang) return hang();
   if (!online) throw new TypeError('Network request failed');
   calls.push({ path: new URL(url).pathname.split('/').pop()!, body: init.body ? JSON.parse(init.body) : null });
-  return { ok: true, status: 200, json: async () => ({ ok: true }) };
+  return { ok: true, status: 200, json: async () => ({ ok: true, ...reply }) };
 };
 let step = 0;
 const fix = () => phone.tasks[bg.BG_TASK]({ data: { locations: [{ coords: { latitude: 17.4 + 0.001 * ++step, longitude: 78.5, accuracy: 8 }, timestamp: Date.now() }] } });
@@ -84,7 +85,7 @@ const session = () => JSON.parse(phone.store.get('ws_head_out_session') ?? 'null
 
 beforeEach(() => {
   phone.store.clear(); phone.cards.length = 0; phone.running = true;
-  online = true; hang = null; calls = []; step = 0;
+  online = true; hang = null; calls = []; step = 0; reply = {};
   phone.store.set('headout_bg_tracking_ctx_v1', JSON.stringify({ journeyToken: 'J', autoStopAt: new Date(Date.now() + 3.6e6).toISOString(), startedAt: '' }));
   phone.store.set('ws_head_out_session', JSON.stringify({ journeyToken: 'J' }));
 });
@@ -131,24 +132,26 @@ test('close to check-in time or at the destination, the second tap is not taken 
     assert.ok(!paths().includes('safe'), stage); assert.ok(session());
   }
   later(); await press(0);
-  assert.ok(paths().includes('safe'), 'a real tap later still checks her in');
+  assert.ok(!paths().includes('safe')); assert.equal(buttons()[2], 'Yes, end it');
+  await press(2);
+  assert.deepEqual(calls.at(-1), { path: 'safe', body: {} }, 'ended before the destination: never "arrived"');
 });
 
 test('"I\'ve arrived" away from the destination asks first; No keeps sharing, Yes ends it', async () => {
   trip(far); await alerts.answeredOkayInApp('J'); await ask(); await press(0); later();
   await press(0);
-  assert.deepEqual(buttons(), ['No, keep sharing', "Yes, I've arrived"]);
+  assert.deepEqual(buttons(), ['No, keep sharing', '+15 min', 'Yes, end it']);
   assert.ok(!paths().includes('safe'));
   await press(0); assert.ok(session()); later();
-  await press(0); await press(1);
-  assert.deepEqual(calls.at(-1), { path: 'safe', body: { reason: 'arrived' } });
+  await press(0); await press(2);
+  assert.deepEqual(calls.at(-1), { path: 'safe', body: {} }, 'her circle is never told she arrived');
   assert.equal(session(), null);
 });
 
 test('"I\'ve arrived" at the destination still ends the journey with one tap', async () => {
   trip(near); await ask(); await press(0); later();
   await press(0);
-  assert.deepEqual(calls.at(-1), { path: 'safe', body: { reason: 'arrived' } });
+  assert.deepEqual(calls.at(-1), { path: 'safe', body: { reason: 'arrived', at_destination: true } });
 });
 
 test('no signal: a second tap is not kept as "arrived" and does not end it later', async () => {
@@ -183,4 +186,46 @@ test('when the question runs out the normal card comes back, with the same guard
 test('a button on any notification does not also open its page', () => {
   const push = readFileSync(join(root, 'src/push.ts'), 'utf8');
   assert.equal(push.match(/actionIdentifier !== Notifications\.DEFAULT_ACTION_IDENTIFIER/g)?.length, 2);
+});
+
+test('"I\'m safe": arrived only at the destination, also when she was there and left again', async () => {
+  trip(near, { stage: 'arrived' }); await alerts.answeredOkayInApp('J'); await ask(); await press(0); later();
+  await press(0);
+  assert.deepEqual(calls.at(-1), { path: 'safe', body: { reason: 'arrived', at_destination: true } });
+  phone.store.set('ws_head_out_session', JSON.stringify({ journeyToken: 'J' })); calls = [];
+  phone.store.set('headout_alert_state_v1', JSON.stringify({ arrivedNotifiedAtMs: Date.now() - 6e5 }));
+  trip(far, { stage: 'missed' }); await ask(); await press(0); later(); await press(0); await press(2);
+  assert.deepEqual(calls.at(-1), { path: 'safe', body: {} });
+});
+
+test('an old place does not count as being at the destination', async () => {
+  trip(near, { lastAt: Date.now() - 20 * 60_000 }); await ask(); await press(0); later();
+  await press(0);
+  assert.equal(buttons()[2], 'Yes, end it'); assert.ok(!paths().includes('safe'));
+});
+
+test('the last card says only what the server confirmed', async () => {
+  for (const [r, says] of [[{ told: 2, arrived: true }, /told you arrived/], [{ told: 2, arrived: false }, /told the journey ended/], [{ told: 0 }, /^Location sharing has stopped/], [{}, /^Location sharing has stopped/]] as const) {
+    phone.store.set('ws_head_out_session', JSON.stringify({ journeyToken: 'J' }));
+    trip(near); await ask(); await press(0); later(); reply = r;
+    await press(0);
+    assert.match(card().body, says);
+  }
+});
+
+test('help: "sent" only when someone could be told', async () => {
+  const help = async () => { trip(far); await ask(); await press(0); later(); await press(1); await press(0); };
+  reply = { told: 0 }; await help();
+  assert.match(card().title, /Nobody was told.*112/);
+  reply = { told: 1 }; await help();
+  assert.match(card().title, /Help alert sent/);
+});
+
+test('"your circle is told" is only said when that will happen', async () => {
+  trip(far); await ask();
+  assert.match(card().body, /trusted circle is told in 5 minutes/);
+  const t = JSON.parse(phone.store.get('headout_alert_target_v1'));
+  phone.store.set('headout_alert_target_v1', JSON.stringify({ ...t, autoNotify: false }));
+  await ask();
+  assert.doesNotMatch(card().body, /circle/);
 });
