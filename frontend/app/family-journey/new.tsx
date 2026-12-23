@@ -6,7 +6,7 @@
  * collects no location, so nothing here needs a precise timestamp.
  */
 import React, { useCallback, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { Ionicons } from '@expo/vector-icons';
@@ -78,6 +78,8 @@ export default function NewJourney() {
     <View style={fjStyles.root} testID="fj-new-screen">
       <JourneyHeader title={j.status === 'active' ? 'Change the plan' : 'Plan a journey'} subtitle="Your family hears only what you choose" />
       <KeyboardAwareScrollView
+        // Android: the app's root already stops above the keyboard (keyboardPad.ts).
+        enabled={Platform.OS !== 'android'}
         contentContainerStyle={fjStyles.body}
         bottomOffset={24}
         showsVerticalScrollIndicator={false}
