@@ -1638,45 +1638,71 @@ def _load_xref(force_reload: bool = False) -> dict:
     return _XREF_DATA
 
 
-def _xref_search(q: str = "", ipc: str = "", bns: str = "") -> list[dict]:
+# A bare section number: 302, 498A, 376DB, 318(4), 193(2)(a)
+_SECTION_NUMBER_RE = re.compile(r"^\d+[A-Z]{0,3}(\(\w+\))*$")
+
+
+def _section_matches(query: str, value) -> bool:
+    """True when `value` is the section asked for, or a sub-section of it.
+
+    "302" matches 302 and 302(1), never 1302, 30 or 302A: a lettered section
+    is a different section of the Act, not a part of the plain number.
+    """
+    if value is None:
+        return False
+    v = str(value).upper().replace(" ", "")
+    return v == query or v.startswith(f"{query}(")
+
+
+def _xref_search(
+    q: str = "", ipc: str = "", bns: str = "", withheld: list | None = None,
+) -> list[dict]:
     """
     Search the IPC↔BNS cross-reference file.
     Matches on:
-      - Exact/partial IPC section (ipc param or q starts with a digit)
-      - Exact/partial BNS section (bns param)
+      - Old section number, exact or its sub-sections (ipc param, or q when q
+        is a section number)
+      - New section number, exact or its sub-sections (bns param, or q when q
+        is a section number). An entry found ONLY by its new number is returned
+        only when its correspondence is approved: listing it would otherwise
+        reveal the very old→new pair that the gate withholds.
       - Keyword search in offence + what_changed fields
-    Returns a normalised list of result dicts, deduped, max 25.
+    Returns a normalised list of result dicts, deduped, max 25, old-section
+    matches first. When `withheld` is a list, the approval reason of each entry
+    held back by the new-number rule is appended to it.
     """
     data = _load_xref()
     q_lower = q.strip().lower()
-    ipc_q  = (ipc or "").strip().upper()
-    bns_q  = (bns or "").strip().upper()
+    ipc_q  = (ipc or "").upper().replace(" ", "")
+    bns_q  = (bns or "").upper().replace(" ", "")
+    q_section = q.upper().replace(" ", "")
+    if _SECTION_NUMBER_RE.match(q_section):
+        # "302" typed as a keyword means section 302, old or new.
+        ipc_q, bns_q, q_lower = ipc_q or q_section, bns_q or q_section, ""
 
     results: list[dict] = []
 
-    def _matches(entry: dict) -> bool:
-        # Normalise fields — guard against JSON null values
-        def _s(v): return str(v).upper() if v is not None else ""
-        e_ipc    = _s(entry.get("ipc_section"))
-        e_bns    = _s(entry.get("bns_section"))
-        e_crpc   = _s(entry.get("crpc_section"))
-        e_bnss   = _s(entry.get("bnss_section"))
-        e_ea     = _s(entry.get("evidence_act_section"))
-        e_bsa    = _s(entry.get("bsa_section"))
-        e_off    = str(entry.get("offence",  entry.get("procedure", entry.get("provision", "")))).lower()
-        e_what   = str(entry.get("what_changed", "")).lower()
-        e_pun    = str(entry.get("punishment_note", "")).lower()
-        e_reason = str(entry.get("reason", "")).lower()
-        e_note   = str(entry.get("note", "")).lower()
-
-        if ipc_q and (ipc_q in e_ipc or ipc_q in e_crpc or ipc_q in e_ea):
-            return True
-        if bns_q and (bns_q in e_bns or bns_q in e_bnss or bns_q in e_bsa):
-            return True
+    def _matches(entry: dict) -> str | None:
+        """How the entry matched: "old", "new", "text", or None."""
+        if ipc_q and any(
+            _section_matches(ipc_q, entry.get(k))
+            for k in ("ipc_section", "crpc_section", "evidence_act_section")
+        ):
+            return "old"
+        if bns_q and any(
+            _section_matches(bns_q, entry.get(k))
+            for k in ("bns_section", "bnss_section", "bsa_section")
+        ):
+            return "new"
         if q_lower:
-            combined = f"{e_ipc} {e_bns} {e_crpc} {e_bnss} {e_ea} {e_bsa} {e_off} {e_what} {e_pun} {e_reason} {e_note}".lower()
-            return q_lower in combined
-        return False
+            text = " ".join(
+                str(entry.get(k) or "")
+                for k in ("offence", "procedure", "provision", "what_changed",
+                          "punishment_note", "reason", "note")
+            ).lower()
+            if q_lower in text:
+                return "text"
+        return None
 
     # P0-A targeted containment (2026-06). These (ipc_section, bns_section)
     # pairs were CONFIRMED INCORRECT by legal-truth audit against the NCRB
@@ -1833,6 +1859,7 @@ def _xref_search(q: str = "", ipc: str = "", bns: str = "") -> list[dict]:
         return _result
 
     seen: set[str] = set()
+    new_number_results: list[dict] = []
     # (key, label, is_dead_law_section)
     sources = [
         ("ipc_complete_mapping",               "IPC → BNS",        False),
@@ -1845,21 +1872,23 @@ def _xref_search(q: str = "", ipc: str = "", bns: str = "") -> list[dict]:
     ]
     for key, src_label, is_dead_section in sources:
         for entry in data.get(key, []):
-            if _matches(entry):
+            matched_by = _matches(entry)
+            if matched_by:
                 norm = _normalise(entry, src_label, is_dead_section)
                 # A4: skip entries that still have no classification tag
                 if not norm.get("change_type"):
                     continue
-                uid  = f"{norm['old_section']}|{norm['new_section']}"
+                if matched_by == "new" and norm["correspondence_approval"] != "approved":
+                    if withheld is not None:
+                        withheld.append(norm["correspondence_approval"])
+                    continue
+                # Same number in two Acts (IPC 41, CrPC 41) is two results.
+                uid  = f"{src_label}|{norm['old_section']}|{norm['new_section']}"
                 if uid not in seen:
                     seen.add(uid)
-                    results.append(norm)
-                if len(results) >= 25:
-                    break
-        if len(results) >= 25:
-            break
+                    (new_number_results if matched_by == "new" else results).append(norm)
 
-    return results
+    return (results + new_number_results)[:25]
 
 
 @api.get("/advocate/cross-reference")
@@ -1883,7 +1912,8 @@ async def cross_reference(
         raise HTTPException(400, "Supply at least one of: q, ipc, bns")
 
     data    = _load_xref()
-    results = _xref_search(q=q, ipc=ipc, bns=bns)
+    withheld: list = []
+    results = _xref_search(q=q, ipc=ipc, bns=bns, withheld=withheld)
 
     # ── Citation Guard metadata ───────────────────────────────────────────────
     is_section_search = bool(ipc.strip() or bns.strip())
@@ -1894,6 +1924,8 @@ async def cross_reference(
         "database_only":      True,
         # False when a section-mode search returns 0 results → caller shows wall
         "query_found_in_db":  len(results) > 0,
+        # Entries on file for this new section number, held back until approved
+        "withheld_count":     len(withheld),
         # True only when EVERY returned entry is marked verified in the file
         "all_entries_verified": unverified_count == 0 and len(results) > 0,
         "unverified_count":   unverified_count,

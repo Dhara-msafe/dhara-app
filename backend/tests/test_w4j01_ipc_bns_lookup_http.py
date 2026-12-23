@@ -131,3 +131,36 @@ class TestFrontendRequestShapeMatchesTheRoute:
         assert "bns=${encodeURIComponent(q)}" in src
         assert "q=${encodeURIComponent(q)}" in src
         assert "/api/advocate/cross-reference" in src
+
+
+class TestSectionNumberSearchIsExact:
+    """A section number finds that section, not every number containing it."""
+
+    def _old(self, client, **params):
+        r = client.get("/api/advocate/cross-reference", params=params)
+        assert r.status_code == 200
+        return r.json(), [x["old_section"] for x in r.json()["results"]]
+
+    @pytest.mark.parametrize("number", ["302", "420", "498A", "34"])
+    def test_old_number_returns_only_that_section(self, client, number):
+        _, old = self._old(client, ipc=number)
+        assert old and set(old) == {number}
+
+    def test_number_typed_as_keyword_finds_the_old_section_only(self, client):
+        # Used to list IPC 298 first, because its unapproved new number is 302.
+        _, old = self._old(client, q="302")
+        assert old == ["302"]
+
+    def test_unapproved_pair_is_not_revealed_by_new_number(self, client):
+        data, old = self._old(client, bns="103")
+        assert old == []
+        assert data["citation_guard"]["withheld_count"] > 0
+
+    def test_same_number_in_two_acts_gives_both(self, client):
+        data, _ = self._old(client, ipc="41")
+        assert {"IPC → BNS", "CrPC → BNSS"} <= {x["source"] for x in data["results"]}
+
+    def test_section_matcher(self):
+        m = server_module._section_matches
+        assert m("318", "318(4)") and m("302", "302")
+        assert not m("302", "302A") and not m("30", "302") and not m("302", None)
