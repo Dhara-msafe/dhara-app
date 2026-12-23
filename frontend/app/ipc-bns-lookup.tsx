@@ -70,6 +70,8 @@ interface XRef {
 interface CitationGuard {
   database_only:        boolean;
   query_found_in_db:    boolean;
+  /** Entries on file for the new section number searched, not yet approved. */
+  withheld_count?:      number;
   all_entries_verified: boolean;
   unverified_count:     number;
   total_in_db:          number;
@@ -79,6 +81,7 @@ interface CitationGuard {
 // ── Change-type display config ────────────────────────────────────────────────
 const CHANGE_META: Record<string, { label: string; bg: string; color: string }> = {
   renumbering_only:                { label: 'Renumbered',      bg: '#EEF5FF', color: '#0D436B' },
+  text_changed:                    { label: 'Wording changed', bg: '#FFF7ED', color: '#9A3412' },
   renumbering_plus_relocation:     { label: 'Relocated',       bg: '#EDFAF2', color: '#087951' },
   wording_change_same_effect:      { label: 'Minor Wording',   bg: '#FFF7ED', color: '#9A3412' },
   substantive_change:              { label: 'Substantive ⚠',   bg: '#FFF4E6', color: '#8A6A1E' },
@@ -252,6 +255,30 @@ function NotInDatabaseWall({ sectionQuery, totalInDb }: { sectionQuery: string; 
   );
 }
 
+// ── On file, but not confirmed: the new section number has an unapproved entry ──
+function NotConfirmedWall({ sectionQuery }: { sectionQuery: string }) {
+  return (
+    <View style={w.wall} testID="section-not-confirmed">
+      <View style={w.iconWrap}>
+        <Ionicons name="lock-closed-outline" size={32} color="#0D436B" />
+      </View>
+      <Text style={w.title}>We haven&rsquo;t confirmed section {sectionQuery} yet</Text>
+      <Text style={w.body}>
+        A legal reviewer still has to check which old section it replaces, so we
+        are not showing a match.
+      </Text>
+      <View style={w.actionBox}>
+        <Ionicons name="book-outline" size={16} color={NAVY} />
+        <Text style={w.actionText}>
+          Check the official Act at{' '}
+          <Text style={{ fontFamily: 'InterBold'}}>indiacode.nic.in</Text>
+          {' '}or ask an advocate.
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 // ── Guard C: Unverified caution banner ────────────────────────────────────────
 function UnverifiedBanner() {
   return (
@@ -329,11 +356,13 @@ function ResultCard({ item }: { item: XRef }) {
   const meta      = changeMeta(item.change_type);
   // Guard B: a withheld card has no trustworthy new_section to display
   const hasNewSec = !isWithheld && hasBnsEquivalent(item.new_section);
+  // An offence new in the BNS has no old section. It is never "deleted".
+  const isNewOffence = item.change_type === 'new';
 
   return (
     // NF-UI-REV-02: the whole card used to be ONE Pressable (expand/collapse)
     // that also contained the "Ask DHARA" button (inside NotYetApprovedBanner)
-    // and the "View on India Code" link — a button nested inside a button,
+    // and the "View the government comparison table" link — a button nested inside a button,
     // invalid on web and an accessibility-tree violation. The outer card is
     // now a plain View; only the explanation toggle is a Pressable, and the
     // banner / source link are separate, un-nested Pressables.
@@ -346,7 +375,7 @@ function ResultCard({ item }: { item: XRef }) {
         onPress={() => setExpanded(e => !e)}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
-        accessibilityLabel={`${item.old_section || 'Section'} to ${isWithheld ? 'pending review' : hasNewSec ? `BNS ${item.new_section}` : 'deleted, no BNS equivalent'}.`}
+        accessibilityLabel={`${item.old_section || 'Section'} to ${isWithheld ? 'pending review' : hasNewSec ? `BNS ${item.new_section}` : isNewOffence ? 'new offence, not confirmed yet' : 'deleted, no new section'}.`}
         accessibilityHint={expanded ? 'Collapses the explanation' : 'Expands to show the explanation'}
       >
         {/* Guard C: unverified banner — only shown when NOT withheld, to avoid
@@ -380,7 +409,7 @@ function ResultCard({ item }: { item: XRef }) {
             color={isWithheld ? '#1E5BD0' : hasNewSec ? NAVY : '#C73236'}
             style={{ marginTop: 14 }}
           />
-          <View style={[rc.secBox, !hasNewSec && !isWithheld && rc.secBoxDeleted, isWithheld && rc.secBoxWithheld]}>
+          <View style={[rc.secBox, !hasNewSec && !isWithheld && !isNewOffence && rc.secBoxDeleted, isWithheld && rc.secBoxWithheld]}>
             <Text style={rc.secLabel}>{isWithheld ? 'Status' : hasNewSec ? 'New Section' : 'Status'}</Text>
             {isWithheld
               ? <Text style={[rc.secNum, { color: '#1E5BD0', fontFamily: 'Inter', fontSize: 12, lineHeight: 16 }]}>
@@ -388,8 +417,12 @@ function ResultCard({ item }: { item: XRef }) {
                 </Text>
               : hasNewSec
                 ? <Text style={rc.secNum}>{item.new_section}</Text>
+                : isNewOffence
+                ? <Text style={[rc.secNum, { color: '#1E5BD0', fontFamily: 'Inter', fontSize: 12, lineHeight: 16 }]}>
+                    New offence{'\n'}Not confirmed yet
+                  </Text>
                 : <Text style={[rc.secNum, { color: '#C73236', fontFamily: 'Inter', fontSize: 12, lineHeight: 16 }]}>
-                    Deleted{'\n'}No BNS equiv.
+                    Deleted{'\n'}No new section
                   </Text>
             }
           </View>
@@ -425,10 +458,10 @@ function ResultCard({ item }: { item: XRef }) {
           onPress={() => openExternal(item.source_link!)}
           hitSlop={10}
           accessibilityRole="link"
-          accessibilityLabel="View on India Code"
+          accessibilityLabel="View the government comparison table"
         >
           <Ionicons name="open-outline" size={12} color={theme.colors.primary} />
-          <Text style={rc.srcLinkTxt}>View on India Code</Text>
+          <Text style={rc.srcLinkTxt}>View the government comparison table</Text>
         </Pressable>
       )}
     </View>
@@ -511,9 +544,10 @@ export default function IpcBnsLookup() {
 
   const isSectionSearch = mode === 'ipc' || mode === 'bns';
   // Guard A: section search with zero results
-  const showWall    = searched && !loading && isSectionSearch && guard?.query_found_in_db === false;
+  const showNotConfirmed = searched && !loading && results.length === 0 && (guard?.withheld_count ?? 0) > 0;
+  const showWall    = searched && !loading && !showNotConfirmed && isSectionSearch && guard?.query_found_in_db === false;
   // A3: explicit no-results for BOTH keyword and section mode
-  const showNoMatch = searched && !loading && !showWall && results.length === 0;
+  const showNoMatch = searched && !loading && !showNotConfirmed && !showWall && results.length === 0;
   const showResults = searched && !loading && results.length > 0;
   const totalInDb   = guard?.total_in_db ?? 655;
 
@@ -613,6 +647,8 @@ export default function IpcBnsLookup() {
               <Text style={s.errorTxt}>{error}</Text>
             </View>
           )}
+
+          {showNotConfirmed && <NotConfirmedWall sectionQuery={lastQuery} />}
 
           {/* Guard A wall */}
           {showWall && <NotInDatabaseWall sectionQuery={lastQuery} totalInDb={totalInDb} />}

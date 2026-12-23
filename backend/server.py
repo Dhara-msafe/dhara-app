@@ -1638,45 +1638,90 @@ def _load_xref(force_reload: bool = False) -> dict:
     return _XREF_DATA
 
 
-def _xref_search(q: str = "", ipc: str = "", bns: str = "") -> list[dict]:
+# A bare section number: 302, 498A, 376DB, 318(4), 193(2)(a)
+_SECTION_NUMBER_RE = re.compile(r"^\d+[A-Z]{0,3}(\(\w+\))*$")
+
+
+# Every table the lookup serves:
+# (key, label, deleted-section table?, old Act, old field, new Act, new field)
+_XREF_TABLES = (
+    ("ipc_complete_mapping",               "IPC → BNS",          False, "IPC",  "ipc_section",          "BNS",  "bns_section"),
+    ("crpc_to_bnss_mapping",               "CrPC → BNSS",        False, "CRPC", "crpc_section",         "BNSS", "bnss_section"),
+    ("evidence_act_to_bsa_mapping",        "Evidence Act → BSA", False, "IEA",  "evidence_act_section", "BSA",  "bsa_section"),
+    ("new_bns_offences_no_ipc_equivalent", "New BNS",            False, "IPC",  "ipc_section",          "BNS",  "bns_section"),
+    ("new_bnss_sections",                  "New BNSS",           False, "CRPC", "crpc_section",         "BNSS", "bnss_section"),
+    ("new_bsa_sections",                   "New BSA",            False, "IEA",  "evidence_act_section", "BSA",  "bsa_section"),
+    ("deleted_ipc_sections",               "Deleted IPC",        True,  "IPC",  "ipc_section",          "BNS",  "bns_section"),
+    ("deleted_crpc_sections",              "Deleted CrPC",       True,  "CRPC", "crpc_section",         "BNSS", "bnss_section"),
+    ("deleted_evidence_act_sections",      "Deleted Evidence Act", True, "IEA", "evidence_act_section", "BSA",  "bsa_section"),
+)
+
+
+def _new_section_number(entry: dict, new_key: str) -> str:
+    """Section and sub-section together: "318" + "(4)" -> "318(4)"."""
+    section = str(entry.get(new_key) or "")
+    sub = str(entry.get(new_key.replace("_section", "_subsection")) or "")
+    return f"{section}{sub}" if sub.startswith("(") or not sub else f"{section} {sub}"
+
+
+def _section_matches(query: str, value) -> bool:
+    """True when `value` is the section asked for, or a sub-section of it.
+
+    "302" matches 302 and 302(1), never 1302, 30 or 302A: a lettered section
+    is a different section of the Act, not a part of the plain number.
+    """
+    if value is None:
+        return False
+    v = str(value).upper().replace(" ", "")
+    return v == query or v.startswith(f"{query}(")
+
+
+def _xref_search(
+    q: str = "", ipc: str = "", bns: str = "", withheld: list | None = None,
+) -> list[dict]:
     """
     Search the IPC↔BNS cross-reference file.
     Matches on:
-      - Exact/partial IPC section (ipc param or q starts with a digit)
-      - Exact/partial BNS section (bns param)
+      - Old section number, exact or its sub-sections (ipc param, or q when q
+        is a section number)
+      - New section number, exact or its sub-sections (bns param, or q when q
+        is a section number). An entry found ONLY by its new number is returned
+        only when its correspondence is approved: listing it would otherwise
+        reveal the very old→new pair that the gate withholds.
       - Keyword search in offence + what_changed fields
-    Returns a normalised list of result dicts, deduped, max 25.
+    Returns a normalised list of result dicts, deduped, max 25, old-section
+    matches first. When `withheld` is a list, the approval reason of each entry
+    held back by the new-number rule is appended to it.
     """
     data = _load_xref()
     q_lower = q.strip().lower()
-    ipc_q  = (ipc or "").strip().upper()
-    bns_q  = (bns or "").strip().upper()
+    ipc_q  = (ipc or "").upper().replace(" ", "")
+    bns_q  = (bns or "").upper().replace(" ", "")
+    q_section = q.upper().replace(" ", "")
+    if _SECTION_NUMBER_RE.match(q_section):
+        # "302" typed as a keyword means section 302, old or new.
+        ipc_q, bns_q, q_lower = ipc_q or q_section, bns_q or q_section, ""
 
     results: list[dict] = []
 
-    def _matches(entry: dict) -> bool:
-        # Normalise fields — guard against JSON null values
-        def _s(v): return str(v).upper() if v is not None else ""
-        e_ipc    = _s(entry.get("ipc_section"))
-        e_bns    = _s(entry.get("bns_section"))
-        e_crpc   = _s(entry.get("crpc_section"))
-        e_bnss   = _s(entry.get("bnss_section"))
-        e_ea     = _s(entry.get("evidence_act_section"))
-        e_bsa    = _s(entry.get("bsa_section"))
-        e_off    = str(entry.get("offence",  entry.get("procedure", entry.get("provision", "")))).lower()
-        e_what   = str(entry.get("what_changed", "")).lower()
-        e_pun    = str(entry.get("punishment_note", "")).lower()
-        e_reason = str(entry.get("reason", "")).lower()
-        e_note   = str(entry.get("note", "")).lower()
-
-        if ipc_q and (ipc_q in e_ipc or ipc_q in e_crpc or ipc_q in e_ea):
-            return True
-        if bns_q and (bns_q in e_bns or bns_q in e_bnss or bns_q in e_bsa):
-            return True
+    def _matches(entry: dict, old_key: str, new_key: str) -> str | None:
+        """How the entry matched: "old", "new", "text", or None."""
+        if ipc_q and _section_matches(ipc_q, entry.get(old_key)):
+            return "old"
+        if bns_q and (
+            _section_matches(bns_q, entry.get(new_key))
+            or _section_matches(bns_q, _new_section_number(entry, new_key))
+        ):
+            return "new"
         if q_lower:
-            combined = f"{e_ipc} {e_bns} {e_crpc} {e_bnss} {e_ea} {e_bsa} {e_off} {e_what} {e_pun} {e_reason} {e_note}".lower()
-            return q_lower in combined
-        return False
+            text = " ".join(
+                str(entry.get(k) or "")
+                for k in ("offence", "procedure", "provision", "what_changed",
+                          "punishment_note", "reason", "note")
+            ).lower()
+            if q_lower in text:
+                return "text"
+        return None
 
     # P0-A targeted containment (2026-06). These (ipc_section, bns_section)
     # pairs were CONFIRMED INCORRECT by legal-truth audit against the NCRB
@@ -1692,12 +1737,15 @@ def _xref_search(q: str = "", ipc: str = "", bns: str = "") -> list[dict]:
         ("155", "199"), ("166A", "202"), ("168", "205"), ("255", "199"),
     }
 
-    def _normalise(entry: dict, source: str, is_dead_law_section: bool = False) -> dict:
+    def _normalise(
+        entry: dict, source: str, is_dead_law_section: bool,
+        old_act: str, old_key: str, new_act: str, new_key: str,
+    ) -> dict:
         """Flatten heterogeneous entries into a single shape.
 
         A4 — classification tag is mandatory:
-          • deleted_ipc_sections entries with dead_law=True → 'dead_law'
-          • deleted_ipc_sections entries without dead_law   → 'deleted'
+          • deleted_*_sections entries with dead_law=True → 'dead_law'
+          • deleted_*_sections entries without dead_law   → 'deleted'
           • new_bns_offences entries                        → 'new'
           • all others must carry their own change_type from the file;
             entries missing a tag are skipped by the caller.
@@ -1717,16 +1765,8 @@ def _xref_search(q: str = "", ipc: str = "", bns: str = "") -> list[dict]:
             is replaced with an honest notice — this can only ever affect
             those specific wrong pairs, never any other record.
         """
-        old_sec = (
-            entry.get("ipc_section")  or
-            entry.get("crpc_section") or
-            entry.get("evidence_act_section") or ""
-        )
-        new_sec = (
-            entry.get("bns_section")  or
-            entry.get("bnss_section") or
-            entry.get("bsa_section")  or "—"
-        )
+        old_sec = entry.get(old_key) or ""
+        new_sec = _new_section_number(entry, new_key) or "—"
 
         # Determine change_type, respecting A4 mandatory-tag rule
         if is_dead_law_section:
@@ -1763,9 +1803,9 @@ def _xref_search(q: str = "", ipc: str = "", bns: str = "") -> list[dict]:
                 from engine.approval_evidence import _CANONICAL_SCHEMA_VERSION  # noqa: F401
                 _canonical_record: dict | None = {
                     "schema_version":  "v1",
-                    "source_act":      "IPC",
+                    "source_act":      old_act,
                     "source_section":  str(old_sec).upper(),
-                    "target_act":      "BNS",
+                    "target_act":      new_act,
                     "target_section":  str(new_sec).upper(),
                     "offence_text":    _offence_text,
                     "punishment_text": _punishment_text,
@@ -1773,8 +1813,8 @@ def _xref_search(q: str = "", ipc: str = "", bns: str = "") -> list[dict]:
             except Exception:
                 _canonical_record = None
             _gate_result = _xref_check_corr(
-                f"IPC:{str(old_sec).upper()}",
-                f"BNS:{str(new_sec).upper()}",
+                f"{old_act}:{str(old_sec).upper()}",
+                f"{new_act}:{str(new_sec).upper()}",
                 canonical_record=_canonical_record,
             )
             _corr_approval = _gate_result.reason
@@ -1833,33 +1873,27 @@ def _xref_search(q: str = "", ipc: str = "", bns: str = "") -> list[dict]:
         return _result
 
     seen: set[str] = set()
-    # (key, label, is_dead_law_section)
-    sources = [
-        ("ipc_complete_mapping",               "IPC → BNS",        False),
-        ("bns_to_ipc_mapping",                 "IPC → BNS",        False),
-        ("reverse_lookup_ipc_to_bns",          "IPC → BNS",        False),
-        ("crpc_to_bnss_mapping",               "CrPC → BNSS",      False),
-        ("evidence_act_to_bsa_mapping",        "Evidence Act → BSA", False),
-        ("new_bns_offences_no_ipc_equivalent", "New BNS",          False),
-        ("deleted_ipc_sections",               "Deleted IPC",      True),
-    ]
-    for key, src_label, is_dead_section in sources:
+    new_number_results: list[dict] = []
+    for key, src_label, is_dead_section, *acts in _XREF_TABLES:
+        _, old_key, _, new_key = acts
         for entry in data.get(key, []):
-            if _matches(entry):
-                norm = _normalise(entry, src_label, is_dead_section)
+            matched_by = _matches(entry, old_key, new_key)
+            if matched_by:
+                norm = _normalise(entry, src_label, is_dead_section, *acts)
                 # A4: skip entries that still have no classification tag
                 if not norm.get("change_type"):
                     continue
-                uid  = f"{norm['old_section']}|{norm['new_section']}"
+                if matched_by == "new" and norm["correspondence_approval"] != "approved":
+                    if withheld is not None:
+                        withheld.append(norm["correspondence_approval"])
+                    continue
+                # Same number in two Acts (IPC 41, CrPC 41) is two results.
+                uid  = f"{src_label}|{norm['old_section']}|{norm['new_section']}"
                 if uid not in seen:
                     seen.add(uid)
-                    results.append(norm)
-                if len(results) >= 25:
-                    break
-        if len(results) >= 25:
-            break
+                    (new_number_results if matched_by == "new" else results).append(norm)
 
-    return results
+    return (results + new_number_results)[:25]
 
 
 @api.get("/advocate/cross-reference")
@@ -1883,7 +1917,8 @@ async def cross_reference(
         raise HTTPException(400, "Supply at least one of: q, ipc, bns")
 
     data    = _load_xref()
-    results = _xref_search(q=q, ipc=ipc, bns=bns)
+    withheld: list = []
+    results = _xref_search(q=q, ipc=ipc, bns=bns, withheld=withheld)
 
     # ── Citation Guard metadata ───────────────────────────────────────────────
     is_section_search = bool(ipc.strip() or bns.strip())
@@ -1894,16 +1929,13 @@ async def cross_reference(
         "database_only":      True,
         # False when a section-mode search returns 0 results → caller shows wall
         "query_found_in_db":  len(results) > 0,
+        # Entries on file for this new section number, held back until approved
+        "withheld_count":     len(withheld),
         # True only when EVERY returned entry is marked verified in the file
         "all_entries_verified": unverified_count == 0 and len(results) > 0,
         "unverified_count":   unverified_count,
         "total_in_db":        sum(
-            len(data.get(k, [])) for k in (
-                "ipc_complete_mapping",
-                "bns_to_ipc_mapping", "reverse_lookup_ipc_to_bns",
-                "crpc_to_bnss_mapping", "evidence_act_to_bsa_mapping",
-                "new_bns_offences_no_ipc_equivalent", "deleted_ipc_sections",
-            )
+            len(data.get(table[0], [])) for table in _XREF_TABLES
         ),
         # Surface the audit trail for the caller
         "bare_act_audit_count": len(data.get("metadata", {}).get("bare_act_audit", [])),
