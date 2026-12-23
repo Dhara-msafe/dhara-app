@@ -2173,9 +2173,13 @@ async def guardian_live_data(token: str, v: Optional[str] = None, wait: int = 0)
         if rec.get("stop_asked_at"):
             body["stopped"] = {"since": (rec.get("still_anchor") or {}).get("since") or rec.get("stop_asked_at"),
                                "told": rec.get("stop_alerted_for") == rec.get("stop_asked_at")}
-        if rec.get("silent_alerted_for"):
+        seen = rec.get("last_location") or {}
+        # Only while that last point is still the newest one we have. "since"
+        # is when it was taken, the same time "Last seen" on the page counts from.
+        if rec.get("silent_alerted_for") and rec["silent_alerted_for"] == (
+                seen.get("received_at") or seen.get("updated_at")):
             quiet_s = _age_seconds(rec["silent_alerted_for"], now)
-            body["silent"] = {"since": rec["silent_alerted_for"],
+            body["silent"] = {"since": seen.get("updated_at") or rec["silent_alerted_for"],
                               "urgent": quiet_s is None or quiet_s >= SILENT_URGENT_MIN * 60}
     if rec.get("destination_lat") is not None and rec.get("destination_lng") is not None:
         body["destination_point"] = {"lat": rec["destination_lat"], "lng": rec["destination_lng"],
@@ -2269,12 +2273,12 @@ a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decorati
  <div class="stats">
   <div class="st"><div class="k" id="etak">Arriving in</div><div class="v" id="eta">–</div></div>
   <div class="st"><div class="k">Expected by</div><div class="v" id="exp">–</div></div>
-  <div class="st"><div class="k">Updated</div><div class="v" id="age">–</div></div>
+  <div class="st"><div class="k" id="agek">Updated</div><div class="v" id="age">–</div></div>
  </div>
  <div class="btns" id="btns"><a class="btn gm hide" id="gmaps" target="_blank" rel="noopener">Directions</a><a class="btn call hide" id="call" href="tel:112">Call 112</a></div>
  <button class="snd" id="sndbtn" type="button">🔔 Turn on sound alerts</button>
  <button class="info" id="infobtn" type="button">About this page</button>
- <div class="more hide" id="more"><p class="hide" id="gmnote" style="margin:0 0 6px"><b>Directions</b> appears only when help may be needed (Help pressed, check-in missed, or off the planned route). It opens Google Maps to their position <b>right now</b>. Google Maps will not follow it: keep this page open for the live position.</p>
+ <div class="more hide" id="more"><p class="hide" id="gmnote" style="margin:0 0 6px"><b>Directions</b> appears only when it may be needed (Help pressed, check-in missed, off the planned route, not moving, or no signal). It opens Google Maps to the place shown on this page. Google Maps will not follow it: keep this page open for the live position.</p>
  <p style="margin:0">Going to <b id="dest">–</b>. Shared with you as a trusted contact, only while the journey is open. Please do not forward this link. Dhara · MSafe Solutions</p></div>
 </div>
 <div class="toast" id="toast">Route updated</div>
@@ -2284,7 +2288,7 @@ var KEY=__MAPS_KEY__;var TOKEN=location.pathname.split('/').filter(Boolean).pop(
 var map,me,acc,dest,ring,line,done,fitted=false,mapsReady=false,last=null,path=null,routeSig=null,lastTrim=0,danger0=false,audio=null;
 function $(i){return document.getElementById(i)}
 function clock(iso){if(!iso)return'–';try{return new Date(iso).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})}catch(e){return'–'}}
-function ago(s){if(s==null)return'–';if(s<60)return'just now';if(s<3600)return Math.round(s/60)+' min ago';return Math.round(s/3600)+' hr ago'}
+function ago(s){if(s==null)return'–';if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+' min ago';return Math.floor(s/3600)+' hr ago'}
 function dist(a,b){var R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r;var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)*Math.sin(dn/2);return 2*R*Math.asin(Math.sqrt(x))}
 function segDist(p,a,b){var r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;var ax=(a.lng-p.lng)*k,ay=(a.lat-p.lat)*m,bx=(b.lng-p.lng)*k,by=(b.lat-p.lat)*m,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0;var x=ax+t*dx,y=ay+t*dy;return Math.sqrt(x*x+y*y)}
 function offRoute(d){if(!d.position||!d.route||!d.route.points||d.route.points.length<2)return false;var p=d.position,best=1e12,pts=d.route.points;for(var i=1;i<pts.length;i++){best=Math.min(best,segDist(p,{lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]}))}
@@ -2330,10 +2334,12 @@ function glideTo(s2){var q=s2.pt;if(!shown||dist(shown,q)>2000||document.hidden)
   var a=pts[k],b=pts[k+1],u=segs[k]?Math.min(1,want/segs[k]):1;shown={lat:a.lat+(b.lat-a.lat)*u,lng:a.lng+(b.lng-a.lng)*u};
   if(segs[k]>2)arrow(bear(a,b));place(shown);if(f<1)anim=requestAnimationFrame(step);else anim=null}
  anim=requestAnimationFrame(step)}
-function toast(txt){var t=$('toast');t.textContent=txt;t.classList.add('on');setTimeout(function(){t.classList.remove('on')},4000)}
+var toastT=null;function untoast(){clearTimeout(toastT);$('toast').classList.remove('on')}
+function toast(txt){var t=$('toast');clearTimeout(toastT);t.textContent=txt;t.classList.add('on');toastT=setTimeout(untoast,4000)}
 function beep(){try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,700])}catch(e){}
  try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();var t=audio.currentTime;
   [0,0.35,0.7].forEach(function(o){var g=audio.createGain(),v=audio.createOscillator();v.type='square';v.frequency.value=880;g.gain.setValueAtTime(0.0001,t+o);g.gain.exponentialRampToValueAtTime(0.25,t+o+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+o+0.25);v.connect(g);g.connect(audio.destination);v.start(t+o);v.stop(t+o+0.27)})}catch(e){}}
+function g0(old){$('gmaps').textContent=old?'Go to last place':'Directions'}
 function setTxt(id,txt){var el=$(id);if(el.textContent===txt)return;el.style.opacity=0;setTimeout(function(){el.textContent=txt;el.style.opacity=1},160)}
 function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=false;
  if(d.route&&d.route.points){var sig=d.route.points.length+':'+d.route.points[0]+':'+d.route.points[d.route.points.length-1];
@@ -2354,30 +2360,37 @@ function render(d){var was=last;last=d;var name=d.name||'Your contact';var off=o
  if(d.phase==='none')return closed('Nothing to show','This link is not active. The journey may have ended, or the person may have changed who they share with.');
  if(d.phase==='arrived')return closed(name+' has arrived safely',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
  if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
- $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');$('sub').textContent='Started '+clock(d.started_at)+' · updates by itself';
+ $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');
+ // One status for the whole page: "stale" = the place shown is old. Then
+ // nothing on the page may read as live (time left, "just now", "Back online").
+ var age=d.position?d.position.age_seconds:null,stale=!!(d.silent||(age!=null&&age>=120));
+ var nosig=d.silent?' No signal from their phone since '+clock(d.silent.since)+'.':'';
+ $('sub').textContent='Started '+clock(d.started_at)+(!d.position?' · waiting for location':stale?' · waiting for an update':' · updates by itself');
  $('dest').textContent=d.destination||'the destination';setTxt('exp',clock(d.expected_at));
  // 23 Dec 2026: a short silence is nearly always weak signal, so it is said
  // calmly and clears by itself. It turns red only when it lasts.
  var gone=!!(d.silent&&d.silent.urgent),told=!!(gone||(d.stopped&&d.stopped.told));
- if(was&&was.silent&&!d.silent)toast('📶 Back online · live again');
  var danger=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route'||off||!!d.silent||told||!!d.stopped);
  var loud=(d.phase==='help'||d.phase==='missed'||d.phase==='off_route'||told);if(loud&&!danger0)beep();danger0=loud;
- if(d.phase==='help')banner('bad','🆘 Asked for help at '+clock(d.help_at)+'. Call '+name+' now; if no answer, call 112.','Needs help');
+ if(stale||loud)untoast();else if(was&&was.silent&&d.position)toast('📶 Back online · live again');
+ if(d.phase==='help')banner('bad','🆘 Asked for help at '+clock(d.help_at)+'.'+nosig+' Call '+name+' now; if no answer, call 112.','Needs help');
  else if(gone)banner('bad','📍 No location from '+name+' since '+clock(d.silent.since)+'. Their phone may be off, out of battery or without signal. This is the last place we know. Call '+name+' now; if no answer, call 112.','No signal');
- else if(d.stopped&&d.stopped.told)banner('bad','⏸ '+name+' has not moved since '+clock(d.stopped.since)+' and has not answered. Call '+name+' now; if no answer, call 112.','Not moving');
- else if(d.phase==='off_route')banner('bad','↪️ '+name+' may be off route and has not answered since '+clock(d.off_route_since)+'. Call '+name+' now; if no answer, call 112.','Off route');
- else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach '+name+'.'+(d.silent?' No signal from their phone since '+clock(d.silent.since)+'.':''),'Not checked in');
- else if(d.silent)banner('warn','📶 No signal from '+name+' since '+clock(d.silent.since)+'. They may be passing through a weak-signal area. This is the last place we know; it updates by itself when their phone is back online.','No signal');
- else if(d.stopped)banner('warn','⏸ Not moving since '+clock(d.stopped.since)+'. '+name+' has been asked if they are okay.','Not moving');
- else if(off)banner('warn','↪️ Off the planned route. Maybe a detour; you may want to call '+name+'.','Off route');
- else if(d.position&&d.position.age_seconds>=120)banner('warn quiet','No new location for '+Math.round(d.position.age_seconds/60)+' min. Their phone may be offline or out of battery. This is the last place we know.','No new update');
+ else if(d.stopped&&d.stopped.told)banner('bad','⏸ '+name+' has not moved since '+clock(d.stopped.since)+' and has not answered.'+nosig+' Call '+name+' now; if no answer, call 112.','Not moving');
+ else if(d.phase==='off_route')banner('bad','↪️ '+name+' may be off route and has not answered since '+clock(d.off_route_since)+'.'+nosig+' Call '+name+' now; if no answer, call 112.','Off route');
+ else if(d.phase==='missed')banner('warn','Not checked in by '+clock(d.expected_at)+'. Try to reach '+name+'.'+nosig,'Not checked in');
+ else if(d.silent)banner('warn','📶 No signal from '+name+'’s phone since '+clock(d.silent.since)+'. It may be a weak-signal area. This is the last place we know.','No signal');
+ else if(d.stopped&&!stale)banner('warn','⏸ Not moving since '+clock(d.stopped.since)+'. '+name+' has been asked if they are okay.','Not moving');
+ else if(off&&!stale)banner('warn','↪️ Off the planned route. Maybe a detour; you may want to call '+name+'.','Off route');
+ else if(!d.position)banner('warn quiet','Waiting for the first location from '+name+'’s phone.','Waiting');
+ else if(stale)banner('warn quiet','No new location for '+Math.floor(age/60)+' min. This is the last place we know.','No new update');
  else banner('ok','');
  $('call').classList.toggle('hide',!loud);
- if(d.position){setTxt('age',ago(d.position.age_seconds)+(d.position.age_seconds>=60?' ⚠︎':''));var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
+ if(d.position){setTxt('agek',stale?'Last seen':'Updated');setTxt('age',ago(age));g0(stale);var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;
   if(d.destination_point){var m=dist(d.position,d.destination_point);var sp=(d.route&&d.route.distance_m&&d.route.duration_s)?d.route.distance_m/d.route.duration_s:8;
    var r0=d.route&&d.route.duration_s&&d.route.from_lat!=null?dist({lat:d.route.from_lat,lng:d.route.from_lng},d.destination_point):0;
-   var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m);setTxt('eta',near?'Nearly there':dur(r0>1?d.route.duration_s*Math.min(2,m/r0):m*1.3/sp));setTxt('etak',near?'Arriving':'In · '+(m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m')+' left')}}
- else{$('age').textContent='Waiting';$('eta').textContent=d.route&&d.route.duration_s?'~'+dur(d.route.duration_s):'–'}
+   var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m),far=m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
+   if(stale){setTxt('etak','At last place');setTxt('eta',near?'Near the end':far+' left')}else{setTxt('eta',near?'Nearly there':dur(r0>1?d.route.duration_s*Math.min(2,m/r0):m*1.3/sp));setTxt('etak',near?'Arriving':'In · '+far+' left')}}}
+ else{$('etak').textContent='Arriving in';$('agek').textContent='Updated';$('age').textContent='Waiting';$('eta').textContent=d.route&&d.route.duration_s?'~'+dur(d.route.duration_s):'–'}
  $('gmaps').classList.toggle('hide',!(danger&&d.position));$('gmnote').classList.toggle('hide',!danger);
  draw(d);return true}
 $('sndbtn').onclick=function(){beep();this.textContent='🔔 Sound alerts on';this.disabled=true};
@@ -2385,6 +2398,10 @@ $('infobtn').onclick=function(){var m=$('more');m.classList.toggle('hide');this.
 // 20 Dec 2026: ask with the version we have; the server answers the moment
 // a new point (or anything else) arrives, so there is no 4-second wait.
 var V=null;
-function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data'+(V?'?wait=1&v='+encodeURIComponent(V):''),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){V=d.v||null;if(render(d))setTimeout(tick,V?150:3000)}).catch(function(){V=null;$('age').textContent='Reconnecting…';setTimeout(tick,4000)})}
+function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data'+(V?'?wait=1&v='+encodeURIComponent(V):''),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){V=d.v||null;fails=0;if(render(d))setTimeout(tick,V?150:3000)}).catch(function(){V=null;fails++;if(fails>1&&last)lost();setTimeout(tick,4000)})}
+// The VIEWER's own connection is down: say so, never "Live". An alert that is
+// already showing stays.
+var fails=0;function lost(){untoast();$('sub').textContent='This page is offline · reconnecting';setTxt('age','Reconnecting…');setTxt('etak','Arriving in');setTxt('eta','–');
+ if(!danger0)banner('warn quiet','Your own internet connection seems to be down. This is the last we received.','Reconnecting')}
 loadMaps();tick();
 </script></body></html>"""

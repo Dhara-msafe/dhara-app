@@ -29,8 +29,18 @@ async def _data(rec):
 
 @pytest.mark.asyncio
 async def test_silence_is_urgent_only_after_ten_minutes():
-    assert (await _data(_rec(silent_alerted_for=_ago(4))))["silent"]["urgent"] is False
-    assert (await _data(_rec(silent_alerted_for=_ago(11))))["silent"]["urgent"] is True
+    def silent(minutes, taken=None):
+        got = _ago(minutes)
+        return _rec(silent_alerted_for=got, last_location={
+            "lat": 12.9, "lng": 77.6, "received_at": got, "updated_at": taken or got})
+    assert (await _data(silent(4)))["silent"]["urgent"] is False
+    assert (await _data(silent(11)))["silent"]["urgent"] is True
+    # the banner time and "Last seen" count from the same moment
+    taken = _ago(6)
+    body = await _data(silent(4, taken))
+    assert body["silent"]["since"] == taken and 355 <= body["position"]["age_seconds"] <= 365
+    # a newer point has arrived: never "no signal" next to a fresh position
+    assert "silent" not in await _data(_rec(silent_alerted_for=_ago(4)))
     assert "silent" not in await _data(_rec())
 
 
@@ -83,3 +93,14 @@ def test_back_online_is_quiet_and_app_only():
     # the first alert no longer sounds like an emergency, but stays loud
     _, body = ar.circle_push_text("location_unavailable", "Asha K")
     assert "weak-signal" in body and "location_unavailable" in ar.URGENT_ALERT_TYPES
+
+
+def test_live_page_never_mixes_live_and_old():
+    """One "stale" status drives the time left, "Last seen", the header and
+    the "Back online" note, so an old place is never shown as live."""
+    import api.journey_router as jr
+    src = jr._LIVE_PAGE
+    assert "stale=!!(d.silent||(age!=null&&age>=120))" in src
+    assert "if(stale||loud)untoast();" in src
+    assert "setTxt('agek',stale?'Last seen':'Updated')" in src
+    assert "if(stale){setTxt('etak','At last place')" in src
