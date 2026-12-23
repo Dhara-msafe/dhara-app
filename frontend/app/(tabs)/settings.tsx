@@ -111,7 +111,7 @@ export default function Settings() {
     }
   };
 
-  // "Send test notification" — round-trips the SuprSend relay so the user (or
+  // "Send test notification" — sends one through DHARA's server so the user (or
   // an operator on a device build) can verify their token was registered and
   // the backend can reach them. Rate-limited server-side to 1/min per user.
   const onSendTestPush = async () => {
@@ -128,12 +128,12 @@ export default function Settings() {
       } else if (j?.status === 'sent') {
         crossAlert(
           'Test notification sent',
-          'You should see a Dhara notification within a few seconds. If nothing arrives, verify permissions are on and that this is a real device build (Expo Go cannot receive push).',
+          'It should arrive within a few seconds. If it doesn\'t, check that notifications are allowed for DHARA in your phone\'s settings.',
         );
       } else {
         crossAlert(
           'Could not send test',
-          j?.reason || 'The push relay is not reachable from this environment. This is expected in the dev pod; try again after deploying to a real Android build.',
+          j?.reason || 'Turn on push notifications above and try again.',
         );
       }
     } catch (e: any) {

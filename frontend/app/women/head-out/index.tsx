@@ -554,6 +554,9 @@ export default function HeadOut() {
   // close ("I'm safe") says the journey was completed. Kept in a ref so an
   // automatic retry of a failed close still sends the same reason.
   const closeReasonRef = useRef<'arrived' | null>(null);
+  // 23 Dec 2026: never carried over, so an "I arrived" that was still waiting
+  // when one journey closed can't mark the next journey as arrived.
+  useEffect(() => { closeReasonRef.current = null; }, [journeyToken]);
   const endSession = useCallback(async (reason?: unknown) => {
     if (reason === 'arrived' || createSessionRef.current?.pendingReason === 'arrived') closeReasonRef.current = 'arrived';
     // A35: this used to send "safe" once and clear the journey on the phone
@@ -573,7 +576,8 @@ export default function HeadOut() {
         const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/safe`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
-          body: JSON.stringify({ reason: closeReasonRef.current ?? 'safe' }),
+          body: JSON.stringify(closeReasonRef.current === 'arrived'
+            ? { reason: 'arrived', at_destination: true } : { reason: 'safe' }),
         });
         status = r.status;
       } catch { /* no reply: stays null and is retried */ }
@@ -810,7 +814,8 @@ export default function HeadOut() {
       const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/help`, {
         method: 'POST', headers: { Authorization: `Bearer ${authToken}` },
       });
-      ok = r.ok;
+      // told = 0: the server has it, but there was no one it could tell.
+      ok = r.ok && (await r.json().catch(() => null))?.told !== 0;
     } catch { /* ok stays false */ }
     helpInFlightRef.current = false;
     setHelpReqState(ok ? 'sent' : 'failed');
@@ -1324,10 +1329,10 @@ export default function HeadOut() {
       eta: etaRoute,
       remindMin: session?.remindBeforeMins ?? null,
       dueAtMs: alertDueAtMs,
-      autoNotify: session?.autoNotifyOnNoResponse !== false,
+      autoNotify: session?.autoNotifyOnNoResponse !== false && selectedRecipients.length > 0,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [journeyToken, sharingOver, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute, etaRoute, alertDueKey, session?.autoNotifyOnNoResponse, session?.remindBeforeMins]);
+  }, [journeyToken, sharingOver, hasDestCoord, session?.latitude, session?.longitude, arrivalRadius, alertRoute, etaRoute, alertDueKey, session?.autoNotifyOnNoResponse, selectedRecipients.length, session?.remindBeforeMins]);
 
   // Only trust a fix that is recent AND at least as precise as the arrival radius.
   const fixIsFresh = gps.lastFixAt != null && Date.now() - gps.lastFixAt < OFFLINE_THRESHOLD_MS;
@@ -1782,7 +1787,9 @@ export default function HeadOut() {
                 </Pressable>
               )}
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
-                {session.autoNotifyOnNoResponse === false
+                {selectedRecipients.length === 0
+                  ? 'No one is following this journey, so nobody will be told. In danger, call 112.'
+                  : session.autoNotifyOnNoResponse === false
                   ? 'Your Trusted Circle is not told about this automatically. They\'re only notified if you tap "Need help".'
                   : 'If you don\'t answer in 5 minutes, your Trusted Circle is told you haven\'t moved, with your live location. Moving on or tapping "I\'m okay" stops that.'}
               </Text>
@@ -2037,7 +2044,9 @@ export default function HeadOut() {
                 </Pressable>
               )}
               <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
-                {session.autoNotifyOnNoResponse === false
+                {selectedRecipients.length === 0
+                  ? 'No one is following this journey, so nobody will be told. In danger, call 112.'
+                  : session.autoNotifyOnNoResponse === false
                   ? 'Your Trusted Circle is not told about this automatically — you chose "Do nothing" for missed responses in Step 3. They\'re only notified if you tap "Need help" above.'
                   : 'If you don\'t answer in 5 minutes, your Trusted Circle is told you may be off route, with your live location. Tap "I\'m okay" to stop that.'}
               </Text>
@@ -2342,7 +2351,7 @@ export default function HeadOut() {
                   {helpReqState === 'failed' ? (
                     <>
                       <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.disclosureNote, { color: '#C73236' }]} testID="headout-help-failed-note">
-                        Could not reach DHARA. Your circle was NOT told. Call 112 now.
+                        Your circle was NOT told. Call 112 now, or try again.
                       </Text>
                       <Pressable
                         testID="headout-help-failed-emergency"

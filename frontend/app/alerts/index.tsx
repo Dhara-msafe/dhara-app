@@ -30,7 +30,7 @@ function iconFor(type: string): any {
     case 'silent_alert': return 'warning';
     case 'silent_alert_clear': return 'shield-checkmark';
     case 'journey_started': return 'navigate';
-    case 'journey_completed': return 'checkmark-circle';
+    case 'journey_completed': return 'flag';
     case 'arrival_confirmed': return 'checkmark-circle';
     case 'location_unavailable': return 'cloud-offline';
     case 'location_back': return 'cloud-done';

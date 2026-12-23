@@ -17,7 +17,7 @@ iso = lambda m: (NOW + timedelta(minutes=m)).isoformat()  # noqa: E731
 
 def _rec(**kw):
     rec = {
-        "token": "tok", "user_id": "u1", "status": "in_progress", "sharing_revoked_at": None, "safe_at": None,
+        "token": "tok", "recipient_link_ids": ["L1"], "user_id": "u1", "status": "in_progress", "sharing_revoked_at": None, "safe_at": None,
         "expected_checkin_at": iso(30), "expires_at": iso(600), "auto_notify_on_no_response": True,
         "destination_lat": 18.02, "destination_lng": 79.5, "radius_meters": 100,
         "first_location": {"lat": 18.0, "lng": 79.5}, "heartbeat_capable": True,

@@ -253,7 +253,7 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
         from mailer import (
             email_configured, send_email,
             guardian_journey_started_email, guardian_missed_checkin_email,
-            guardian_journey_safe_email, guardian_help_email,
+            guardian_journey_safe_email, guardian_journey_ended_email, guardian_help_email,
         )
         if not email_configured() or not ge.may_email(address):
             return False
@@ -316,6 +316,10 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
                 asked_at=_local_clock(datetime.now(timezone.utc).isoformat()),
                 last_area=(last or {}).get("area"),
                 view_url=view_url,
+            )
+        elif type_ == "journey_completed":
+            subject, html = guardian_journey_ended_email(
+                owner_name=owner_name, contact_name=contact_name,
             )
         else:
             subject, html = guardian_journey_safe_email(
@@ -408,7 +412,11 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
         hi = wa.greeting_name(link)
         # 17 Dec 2026: Stop sharing / sharing ended, same words for Head Out
         # and Family Journey. No location, no live link (it has just ended).
-        if type_ == "sharing_ended":
+        # 23 Dec 2026: "I'm safe" before the destination says the same, never
+        # "arrived safely". Nothing more to say if she had already stopped sharing.
+        if type_ == "journey_completed" and rec.get("sharing_revoked_at"):
+            return False
+        if type_ in ("sharing_ended", "journey_completed"):
             res = await wa.send_first(
                 to_phone=number, choices=[("dhara_sharing_ended", [hi, owner_name], None)],
                 link_id=link.get("id"), alert_type=type_,
@@ -473,7 +481,7 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
             v1 = [hi, owner_name, asked, details(True)]
             choices.append(("dhara_help_requested_v2", v1, None))
             choices.append((wa.ALERT_TEMPLATES[type_], v1, None))
-        else:  # journey_completed / arrival_confirmed
+        else:  # arrival_confirmed
             arrived = _local_clock(datetime.now(timezone.utc).isoformat())
             choices.append(("dhara_arrived_safe_v3",
                             [hi, owner_name, rec.get("destination") or "their destination", arrived],
@@ -540,7 +548,8 @@ def _family_push_text(type_: str, rec: dict, user: dict) -> tuple[str, str]:
         return (f"⏰ {who} missed a check-in",
                 f"No check-in from {who} by {_local_clock(rec.get('expected_checkin_at'))} on the trip to {place}.")
     when = _local_clock(datetime.now(timezone.utc).isoformat())
-    return f"✅ {who} reached {place}", f"{who} arrived at {when}."
+    # No location in Family Journey: say what we know, that they told us so.
+    return f"✅ {who} reached {place}", f"{who} tapped \"I've arrived\" at {when}."
 
 
 async def _notify_linked_recipients(
@@ -843,7 +852,46 @@ class SafeIn(BaseModel):
     # 12 Dec 2026: which button closed the journey. "arrived" = "I arrived"
     # (in the app or on the arrival notification): her circle is told she
     # ARRIVED SAFELY. Anything else / no body = "I'm safe" (journey completed).
+    # 23 Dec 2026: a button alone is not proof; see _arrival_is_true.
     reason: Optional[str] = Field(default=None, max_length=20)
+    # The phone's own check when the button was tapped (no coordinates sent:
+    # she has said she is safe). Absent on older app builds.
+    at_destination: Optional[bool] = None
+
+
+# How far outside the arrival circle still counts as being there, plus the
+# reading's own accuracy (at most 100 m). Same slack as the phone's check.
+ARRIVAL_EXTRA_M = 150.0
+ARRIVAL_DEFAULT_RADIUS_M = 200.0
+# A place older than this no longer says where she is now.
+ARRIVAL_LAST_PLACE_MAX_S = 15 * 60
+# A place this fresh wins over what the phone says.
+ARRIVAL_LAST_PLACE_FRESH_S = 2 * 60
+
+
+def _arrival_is_true(rec: dict, at_destination: Optional[bool], now: datetime) -> bool:
+    """May her circle be told "arrived safely"? (23 Dec 2026: a journey was
+    reported as arrived with 13 to 20 minutes still to go.) Only when a
+    location shows she is at the destination. Family Journey has no location
+    at all, so there her own word stands."""
+    if rec.get("kind") == "family":
+        return True
+    if rec.get("destination_lat") is None or rec.get("destination_lng") is None:
+        return False
+    last = rec.get("last_location") or {}
+    if last.get("lat") is None or last.get("lng") is None:
+        return at_destination is True
+    try:
+        age_s = (now - datetime.fromisoformat(last.get("updated_at") or last.get("received_at"))).total_seconds()
+    except (TypeError, ValueError):
+        return at_destination is True
+    limit = (float(rec.get("radius_meters") or ARRIVAL_DEFAULT_RADIUS_M) + ARRIVAL_EXTRA_M
+             + min(float(last.get("accuracy") or 0), 100.0))
+    near = _meters_to_route(rec["destination_lat"], rec["destination_lng"],
+                            [[last["lat"], last["lng"]]]) <= limit
+    if at_destination is True:
+        return near or age_s > ARRIVAL_LAST_PLACE_FRESH_S
+    return at_destination is None and near and age_s <= ARRIVAL_LAST_PLACE_MAX_S
 
 
 @router.patch("/journey/status/{token}/safe", status_code=200)
@@ -875,12 +923,18 @@ async def mark_safe(token: str, user: dict = Depends(current_user),
         )
         return {"ok": True, "already_safe": True}
     now = datetime.now(timezone.utc)
+    said_arrived = bool(body and (body.reason or "").lower() == "arrived")
+    arrived = said_arrived and _arrival_is_true(rec, body.at_destination, now)
+    if said_arrived and not arrived:
+        logger.info("[journey] 'arrived' tapped away from the destination: circle told it ended")
     await db.safety_journeys.update_one(
         {"token": token},
         {
             "$set": {
                 "status":       "safe",
                 "safe_at":      now.isoformat(),
+                # 23 Dec 2026: every page that says "arrived" reads this.
+                "closed_reason": "arrived" if arrived else "ended",
                 "location_log": [],           # PR-2A: clear log atomically with status
             },
             "$unset": {"last_location": ""},  # PR-2A: remove last_location atomically
@@ -888,7 +942,6 @@ async def mark_safe(token: str, user: dict = Depends(current_user),
     )
     rec["status"] = "safe"
     rec["safe_at"] = now.isoformat()
-    arrived = bool(body and (body.reason or "").lower() == "arrived")
     alert_type = "arrival_confirmed" if arrived else "journey_completed"
     alerted = await _notify_linked_recipients(user, rec, alert_type)
     logger.info("[journey] closed safe (%s): %d of %d circle links alerted",
@@ -896,7 +949,9 @@ async def mark_safe(token: str, user: dict = Depends(current_user),
     # A12: the live trail is already gone (above). One anonymous line stays,
     # so the product can be counted after the journey itself is deleted.
     await _record_journey_stat(rec, "safe")
-    return {"ok": True, "safe_at": now.isoformat()}
+    # told: how many people this was raised for, so the phone never claims
+    # "your circle knows" when nobody was told.
+    return {"ok": True, "safe_at": now.isoformat(), "arrived": arrived, "told": len(alerted)}
 
 
 @router.post("/journey/status/{token}/revoke", status_code=200)
@@ -1121,10 +1176,11 @@ async def report_help_requested(token: str, user: dict = Depends(current_user)):
         return {"ok": True, "deduplicated": True}
     # Asking for help answers any open "Are you okay?" (18 Dec 2026).
     await db.safety_journeys.update_one({"token": token}, {"$set": {"deviation_asked_at": None}})
-    await _notify_linked_recipients(
+    alerted = await _notify_linked_recipients(
         user, rec, "help_requested", idempotency_suffix=now.isoformat(),
     )
-    return {"ok": True}
+    # told=0: the phone must say nobody was reached, never "help sent".
+    return {"ok": True, "told": len(alerted)}
 
 
 # ── Not moving / phone went silent (21 Dec 2026, Callistus) ────────────────
@@ -1863,6 +1919,8 @@ async def get_guardian_view(token: str, user: dict = Depends(current_user)):
             "access_level":      access_level,
             "status":            rec.get("status"),
             "closed_at":         closed_at,
+            # Only this means "arrived"; "safe" alone means she ended it.
+            "arrived":           rec.get("closed_reason") == "arrived",
             "traveller_display": rec.get("user_display"),
             "server_time":       now.isoformat(),
         }
@@ -2071,7 +2129,7 @@ async def _live_journey_for(token: str) -> tuple[Optional[dict], Optional[dict]]
 
 def _live_phase(rec: dict, now: datetime) -> str:
     if rec.get("status") == "safe" or rec.get("safe_at"):
-        return "arrived"
+        return "arrived" if rec.get("closed_reason") == "arrived" else "ended"
     if rec.get("sharing_revoked_at") or rec.get("status") != "in_progress":
         return "ended"
     exp = rec.get("expires_at")
@@ -2359,7 +2417,7 @@ function closed(t,sub){['map','top','sheet'].forEach(function(i){$(i).classList.
 function render(d){var was=last;last=d;var name=d.name||'Your contact';var off=offRoute(d);
  if(d.phase==='none')return closed('Nothing to show','This link is not active. The journey may have ended, or the person may have changed who they share with.');
  if(d.phase==='arrived')return closed(name+' has arrived safely',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
- if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
+ if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'DHARA has not confirmed that they reached the destination. Live location is no longer shared.');
  $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');
  // One status for the whole page: "stale" = the place shown is old. Then
  // nothing on the page may read as live (time left, "just now", "Back online").

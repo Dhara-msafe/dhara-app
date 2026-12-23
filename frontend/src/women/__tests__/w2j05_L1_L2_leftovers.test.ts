@@ -27,7 +27,7 @@ test('L2: Need help is always on the active card and only uses existing flows', 
   assert.match(active, /Your Trusted Circle has been asked for help with your latest shared location\./);
   // A31 rule: 'sent' is claimed only after the server said ok — never before
   // the POST, and a swallowed error must land in 'failed', not 'sent'.
-  assert.match(active, /ok = r\.ok;/);
+  assert.match(active, /ok = r\.ok && [\s\S]{0,60}told !== 0;/);
   assert.match(active, /setHelpReqState\(ok \? 'sent' : 'failed'\);/);
   assert.doesNotMatch(active, /setHelpReqState\('sent'\);/);
   assert.match(active, /setHelpReqState\('sending'\);/);
@@ -42,7 +42,7 @@ test('L2: Need help is always on the active card and only uses existing flows', 
 });
 
 test('L2 failure path: screen says the circle was NOT told and offers emergency numbers + retry', () => {
-  assert.match(active, /Could not reach DHARA\. Your circle was NOT told\. Call 112 now\./);
+  assert.match(active, /Your circle was NOT told\. Call 112 now, or try again\./);
   assert.match(active, /testID="headout-help-failed-note"/);
   assert.match(active, /testID="headout-help-failed-emergency"/);
   // Retry: the same button stays live in 'failed' and re-runs requestHelp.

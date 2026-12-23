@@ -91,7 +91,13 @@ test('a location still being sent does not pile up behind it', async () => {
   assert.equal(calls.length, 1, 'the next one goes as soon as the first is done');
 });
 
+const atDestination = () => {
+  phone.store.set('headout_alert_target_v1', JSON.stringify({ journeyToken: 'J', destLat: 17.4, destLng: 78.5, radiusM: 200 }));
+  phone.store.set('headout_live_notif_v1', JSON.stringify({ journeyToken: 'J', startDistM: 9000, lastLat: 17.4, lastLng: 78.5, lastAt: Date.now(), speedMps: 0, lastBody: '', lastPostAt: 0 }));
+};
+
 test('"I\'ve arrived" with no signal: kept, no location sent meanwhile, circle told on reconnect', async () => {
+  atDestination();
   online = false; await tap('arrived');
   assert.match(phone.cards.at(-1), /Waiting for signal/);
   assert.equal(session().pendingSafe, true);
@@ -99,10 +105,10 @@ test('"I\'ve arrived" with no signal: kept, no location sent meanwhile, circle t
   await fix(); assert.equal(calls.length, 0);
   assert.equal(phone.running, true, 'the service stays on to deliver it');
   online = true; await fix();
-  assert.deepEqual(calls, [{ path: 'safe', body: { reason: 'arrived' } }]);
+  assert.deepEqual(calls, [{ path: 'safe', body: { reason: 'arrived', at_destination: true } }]);
   assert.equal(phone.running, false);
   assert.equal(session(), null);
-  assert.match(phone.cards.at(-1), /circle knows you're safe/);
+  assert.match(phone.cards.at(-1), /Journey ended ✓/);
   await fix(); assert.equal(calls.length, 1, 'nothing more is sent after the journey ends');
 });
 
@@ -117,7 +123,9 @@ test('"Yes, send help" with no signal: says NOT sent, then sends it once by itse
 });
 
 test('"I\'m safe" after an unsent help replaces it: no late help alert', async () => {
-  online = false; await tap('help_yes'); await tap('checkin_safe');
+  online = false; await tap('help_yes');
+  phone.store.delete('headout_card_swapped_v1');   // a few seconds later, not a double tap
+  await tap('checkin_safe'); await tap('end_yes');   // no place known: it asks once more
   online = true; await fix();
   assert.deepEqual(calls.map((c) => c.path), ['safe']);
 });
