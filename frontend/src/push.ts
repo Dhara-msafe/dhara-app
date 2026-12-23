@@ -170,6 +170,9 @@ async function registerThisDevice(token: string, userId: string): Promise<boolea
  * read once with takeColdStartActionUrl(). */
 export function addNotificationTapListener(onTap: (actionUrl: string | null, inboxKey: string | null) => void) {
   return Notifications.addNotificationResponseReceivedListener((response) => {
+    // 23 Dec 2026: only a tap on the notification itself opens its page. A
+    // button (Accept, Check in...) does its own job and must not also open it.
+    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const data = (response.notification.request.content.data as any) ?? {};
     onTap(data.action_url ?? null, data.inbox_key ?? null);
   });
@@ -193,6 +196,7 @@ export async function takeColdStartActionUrl(): Promise<string | null> {
   coldStartTaken = true;
   try {
     const response = await Notifications.getLastNotificationResponseAsync();
+    if (response && response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return null;
     coldStartInboxKey = ((response?.notification.request.content.data as any)?.inbox_key as string) ?? null;
     return ((response?.notification.request.content.data as any)?.action_url as string) ?? null;
   } catch {

@@ -92,7 +92,8 @@ test('a location still being sent does not pile up behind it', async () => {
 });
 
 test('"I\'ve arrived" with no signal: kept, no location sent meanwhile, circle told on reconnect', async () => {
-  online = false; await tap('arrived');
+  // Away from the destination it asks once more first (are_you_okay_23dec).
+  online = false; await tap('arrived'); await tap('end_yes');
   assert.match(phone.cards.at(-1), /Waiting for signal/);
   assert.equal(session().pendingSafe, true);
   assert.equal(session().pendingReason, 'arrived');
@@ -117,7 +118,9 @@ test('"Yes, send help" with no signal: says NOT sent, then sends it once by itse
 });
 
 test('"I\'m safe" after an unsent help replaces it: no late help alert', async () => {
-  online = false; await tap('help_yes'); await tap('checkin_safe');
+  online = false; await tap('help_yes');
+  phone.store.delete('headout_card_swapped_v1');   // a few seconds later, not a double tap
+  await tap('checkin_safe');
   online = true; await fix();
   assert.deepEqual(calls.map((c) => c.path), ['safe']);
 });

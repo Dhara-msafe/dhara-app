@@ -7,15 +7,15 @@
  * notification with two buttons, so she can answer without opening DHARA:
  *
  *   "You've reached your destination"  [I've arrived safely] [Not yet]
- *   "Are you okay? You seem to be going a different way" [I'm safe] [I need help]
+ *   "Are you okay? You seem to be going a different way" [I'm okay] [I need help]
  *   (18 Dec 2026: no answer in 5 min = the server tells her circle.)
  *
  * - "I've arrived safely" closes the journey on the server with reason
  *   "arrived" (her circle gets "arrived safely"), stops tracking, and shows a
  *   short confirmation. No app opening needed (Android runs the action in the
  *   background through the notification task below).
- * - "Not yet" quiets the prompt for 10 minutes; "I'm safe" for 15 and tells
- *   the server, so her circle is NOT told.
+ * - "Not yet" quiets the prompt for 10 minutes; "I'm okay" for 15 and tells
+ *   the server, so her circle is NOT told. The journey carries on.
  * - "I need help" OPENS the app on a help screen, so nothing is ever sent to
  *   anyone by an accidental tap on the lock screen.
  *
@@ -25,6 +25,16 @@
  * circle was told", and "Are you okay?" (loud) when going a different way.
  * The only other one is the check-in-time alarm, scheduled so it beeps even
  * with DHARA closed; the next location fix folds it back into the card.
+ *
+ * 23 Dec 2026 (Callistus: answering "Are you okay?" ended the journey): the
+ * answer put the normal card back at once, with "I've arrived" exactly where
+ * the answer button had been, so a second tap closed the trip. Now
+ *   - "Are you okay?" is answered with "I'm okay", never the "I'm safe" that
+ *     ends a journey, and the card says the journey continues;
+ *   - for a few seconds after the buttons change, a tap on a button that ends
+ *     the journey is not taken (END_TAP_GUARD_MS);
+ *   - "I've arrived" away from the destination asks once more, with the
+ *     harmless "No, keep sharing" first.
  *
  * Lock-screen text never names the destination or a place (push.ts privacy rule).
  * Android only, like the background tracking itself; elsewhere a no-op.
@@ -62,6 +72,8 @@ const K_TARGET = 'headout_alert_target_v1';
 const K_STATE = 'headout_alert_state_v1';
 /** A tap that has not reached the server yet (see pendingAnswer.ts). */
 const K_PENDING = 'headout_pending_answer_v1';
+/** When a tap (or the end of a question) last changed the card's buttons. */
+const K_SWAPPED = 'headout_card_swapped_v1';
 const K_HANDLED = 'headout_alert_handled_v1';
 /** Last automatic re-plan from the background task: { journeyToken, at }. */
 const K_REROUTE = 'headout_bg_reroute_v1';
@@ -103,6 +115,17 @@ export const CAT_HELP_CONFIRM = 'headout-help-confirm';
 export const ACT_LIVE_HELP = 'live_help';
 export const ACT_HELP_YES = 'help_yes';
 export const ACT_HELP_CANCEL = 'help_cancel';
+/** 23 Dec 2026: "I've arrived" away from the destination asks once more. */
+export const CAT_END_CONFIRM = 'headout-end-confirm';
+export const ACT_KEEP_SHARING = 'keep_sharing';
+export const ACT_END_YES = 'end_yes';
+/** After the buttons change, a tap that would end the journey is not taken. */
+export const END_TAP_GUARD_MS = 6_000;
+/** How long "journey continues" / the "Have you arrived?" question stay. */
+const OKAY_NOTE_MS = 10_000;
+const END_CONFIRM_MS = 60_000;
+/** GPS slack around the destination before "I've arrived" asks once more. */
+const END_NEAR_EXTRA_M = 150;
 const K_LIVE = 'headout_live_notif_v1';
 /** Re-post at most this often, unless the text changed a lot (arrival). */
 const LIVE_MIN_GAP_MS = 12_000;
@@ -231,8 +254,13 @@ export async function ensureJourneyAlertSetup(): Promise<void> {
       { identifier: ACT_NOT_YET, buttonTitle: 'Not yet', options: { opensAppToForeground: false } },
     ]);
     await Notifications.setNotificationCategoryAsync(CAT_DEVIATED, [
-      { identifier: ACT_SAFE, buttonTitle: "I'm safe", options: { opensAppToForeground: false } },
+      { identifier: ACT_SAFE, buttonTitle: "I'm okay", options: { opensAppToForeground: false } },
       { identifier: ACT_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: true } },
+    ]);
+    // The harmless answer first: it lands where "I've arrived" just was.
+    await Notifications.setNotificationCategoryAsync(CAT_END_CONFIRM, [
+      { identifier: ACT_KEEP_SHARING, buttonTitle: 'No, keep sharing', options: { opensAppToForeground: false } },
+      { identifier: ACT_END_YES, buttonTitle: "Yes, I've arrived", options: { opensAppToForeground: false } },
     ]);
     // 23 Dec 2026 (Callistus's pick): I'm safe first (checks in, ends the
     // trip), "+15 min" only moves the check-in time when tapped, I need help.
@@ -264,6 +292,7 @@ async function show(title: string, body: string, categoryIdentifier?: string, ex
 
 // ── Pinned live notification ────────────────────────────────────────────────
 
+let postSeq = 0;
 async function postLive(journeyToken: string, title: string, body: string, category: string = CAT_LIVE, channelId: string = LIVE_CHANNEL_ID): Promise<void> {
   await ensureJourneyAlertSetup();
   await Notifications.scheduleNotificationAsync({
@@ -273,7 +302,7 @@ async function postLive(journeyToken: string, title: string, body: string, categ
       categoryIdentifier: category,
       // n: a fresh id per post, so a button on a later journey is never
       // mistaken for one already handled.
-      data: { dharaJourney: true, journeyToken, live: true, n: Date.now() },
+      data: { dharaJourney: true, journeyToken, live: true, n: `${Date.now()}-${++postSeq}` },
     },
     // 20 Dec 2026: same id on a louder channel = the ONE trip card beeps once
     // (arrival, "Are you okay?"); the next quiet update goes back to silent.
@@ -298,7 +327,15 @@ async function updateLive(journeyToken: string, target: StoredTarget, fix: Fix, 
   const etaSec = tripEtaSeconds(target.eta, st.pace, fix.lat, fix.lng, target.destLat, target.destLng);
   const live = liveNotificationText({ startDistM: st.startDistM, leftM, speedMps: st.speedMps, arrivalRadiusM: target.radiusM, etaSec });
   // "Are you okay?" stays on the card until she answers (or the server told her circle).
-  if (st.holdUntil && nowMs < st.holdUntil) { await AsyncStorage.setItem(K_LIVE, JSON.stringify(st)); return; }
+  if (st.holdUntil && nowMs < st.holdUntil) {
+    const now = await readJson<LiveState>(K_LIVE);
+    if (now && now.holdUntil !== st.holdUntil) return;   // answered meanwhile
+    await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
+    return;
+  }
+  // A question or note just ran out: put the normal card back even if its
+  // words are the same as before.
+  const wasHeld = !!st.holdUntil;
   st.holdUntil = null;
   const stage = checkinStageText({
     near: live.done >= 1, dueAtMs: target.dueAtMs, nowMs, autoNotify: target.autoNotify, graceMin: CHECKIN_GRACE_MIN,
@@ -308,12 +345,16 @@ async function updateLive(journeyToken: string, target: StoredTarget, fix: Fix, 
   const body = stage ? stage.body : live.body;
   const stageNow = stage?.stage ?? null;
   const changedStage = stageNow !== (st.stage ?? null);
-  const due = (title !== st.lastTitle || body !== st.lastBody)
-    && (changedStage || nowMs - st.lastPostAt >= LIVE_MIN_GAP_MS || live.done >= 1);
+  // Something (a question, a tap) took the card while this ran: leave it.
+  const latest = await readJson<LiveState>(K_LIVE);
+  if (latest && latest.journeyToken === journeyToken && latest.holdUntil && nowMs < latest.holdUntil) return;
+  const due = (wasHeld || title !== st.lastTitle || body !== st.lastBody)
+    && (wasHeld || changedStage || nowMs - st.lastPostAt >= LIVE_MIN_GAP_MS || live.done >= 1);
   if (due) {
     // One beep when she arrives (the check-in-time alarm beeps for "missed").
     // 22 Dec 2026: "Check in by T" also beeps once (it replaces the server reminder).
     const loud = changedStage && (stageNow === 'arrived' || stageNow === 'soon') && AppState.currentState !== 'active';
+    if (wasHeld) await markSwapped(journeyToken, nowMs);
     await postLive(journeyToken, title, body, stage ? CAT_LIVE_CHECKIN : CAT_LIVE, loud ? CHANNEL_ID : LIVE_CHANNEL_ID);
     // The check-in-time alarm folds back into the one trip card.
     if (changedStage && (stageNow === 'missed' || stageNow === 'told')) {
@@ -330,16 +371,47 @@ export async function clearLiveNotification(): Promise<void> {
   try { await Notifications.dismissNotificationAsync(LIVE_NOTIF_ID); } catch { /* ignore */ }
 }
 
-async function restoreLive(journeyToken: string, note?: string): Promise<void> {
+/** The card's buttons changed under her finger (see END_TAP_GUARD_MS). */
+async function markSwapped(journeyToken: string, at = Date.now()): Promise<void> {
+  try { await AsyncStorage.setItem(K_SWAPPED, JSON.stringify({ journeyToken, at })); } catch { /* ignore */ }
+}
+async function justSwapped(journeyToken: string, nowMs: number): Promise<boolean> {
+  const x = await readJson<{ journeyToken: string; at: number }>(K_SWAPPED);
+  return !!x && x.journeyToken === journeyToken && nowMs - x.at >= 0 && nowMs - x.at < END_TAP_GUARD_MS;
+}
+
+/** Is she at the place she was going to? Unknown counts as no: then
+ *  "I've arrived" asks once more instead of ending the journey. */
+async function atDestination(journeyToken: string): Promise<boolean> {
+  const t = await readJson<StoredTarget>(K_TARGET);
   const st = await readJson<LiveState>(K_LIVE);
-  if (st) { st.holdUntil = null; await AsyncStorage.setItem(K_LIVE, JSON.stringify(st)).catch(() => {}); }
+  if (!t || t.journeyToken !== journeyToken || !st || st.journeyToken !== journeyToken) return false;
+  const radius = Number.isFinite(t.radiusM) && t.radiusM > 0 ? t.radiusM : 200;
+  return haversineMeters(st.lastLat, st.lastLng, t.destLat, t.destLng) <= radius + END_NEAR_EXTRA_M;
+}
+
+async function askIfArrived(journeyToken: string, nowMs: number): Promise<void> {
+  const st = await readJson<LiveState>(K_LIVE);
+  if (st && st.journeyToken === journeyToken) {
+    st.holdUntil = nowMs + END_CONFIRM_MS;
+    await AsyncStorage.setItem(K_LIVE, JSON.stringify(st)).catch(() => {});
+  }
+  await postLive(journeyToken, 'Have you arrived? This ends your journey',
+    "You don't seem to be at your destination yet. If you end it, your trusted circle stops seeing where you are.",
+    CAT_END_CONFIRM).catch(() => {});
+}
+
+async function restoreLive(journeyToken: string, note?: string, holdMs = 0): Promise<void> {
+  await markSwapped(journeyToken);
+  const st = await readJson<LiveState>(K_LIVE);
+  if (st) { st.holdUntil = holdMs > 0 ? Date.now() + holdMs : null; await AsyncStorage.setItem(K_LIVE, JSON.stringify(st)).catch(() => {}); }
   const body = st?.lastBody ?? 'Your trusted circle can see where you are.';
   const title = note ?? st?.lastTitle ?? 'Head Out · sharing your live location';
   await postLive(journeyToken, title, body, st?.stage ? CAT_LIVE_CHECKIN : CAT_LIVE).catch(() => {});
 }
 
 /** 21 Dec 2026: the server says she hasn't moved for a while. Puts "Are you
- * okay?" on the trip card, loud, once per question (I'm safe = reportDeviation
+ * okay?" on the trip card, loud, once per question (I'm okay = reportDeviation
  * 'fine', which the server also takes as the answer). Skipped with DHARA on
  * screen: the screen shows its own card. */
 const K_STOP_ASKED = 'headout_stop_asked_v1';
@@ -355,7 +427,7 @@ export async function askNotMoving(journeyToken: string, askedAt: string, nowMs 
       await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
     }
     await postLive(journeyToken, 'Are you okay?',
-      "You haven't moved for a while. Tap I'm safe, or your trusted circle is told in 5 minutes.",
+      "You haven't moved for a while. Tap I'm okay, or your trusted circle is told in 5 minutes.",
       CAT_DEVIATED, ALERT_CHANNEL_ID);
   } catch { /* never break location upload */ }
 }
@@ -368,7 +440,7 @@ async function holdDeviation(journeyToken: string, nowMs: number): Promise<void>
     await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
   }
   await postLive(journeyToken, 'Are you okay?',
-    "You seem to be going a different way. Tap I'm safe, or your trusted circle is told in 5 minutes.",
+    "You seem to be going a different way. Tap I'm okay, or your trusted circle is told in 5 minutes.",
     CAT_DEVIATED, ALERT_CHANNEL_ID);
 }
 
@@ -410,7 +482,7 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   const journeyToken = typeof data.journeyToken === 'string' ? data.journeyToken : null;
   const fromLive = !!data.live;
   // The pinned live notification stays: only its buttons change below.
-  if (!fromLive || action === ACT_ARRIVED) { try { await Notifications.dismissNotificationAsync(id); } catch { /* ignore */ } }
+  if (!fromLive) { try { await Notifications.dismissNotificationAsync(id); } catch { /* ignore */ } }
 
   // Live notification: "I need help" asks once more right there, so a
   // pocket tap never alerts anyone; "Yes, send help" alerts her circle
@@ -420,7 +492,7 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
       'They get your live location. Tap "Yes, send help" to confirm.', CAT_HELP_CONFIRM).catch(() => {});
     return;
   }
-  if (fromLive && journeyToken && action === ACT_HELP_CANCEL) {
+  if (fromLive && journeyToken && (action === ACT_HELP_CANCEL || action === ACT_KEEP_SHARING)) {
     const waiting = pendingFor(await readJson<PendingAnswer>(K_PENDING), journeyToken, Date.now());
     if (waiting) await postPending(waiting); else await restoreLive(journeyToken);
     return;
@@ -440,20 +512,33 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   }
 
   const now = Date.now();
+  // A second tap that landed on the card's new buttons must not end the
+  // journey. The card is posted again so a real tap still counts later.
+  if (fromLive && journeyToken && (action === ACT_ARRIVED || action === ACT_CHECKIN_SAFE) && await justSwapped(journeyToken, now)) {
+    await postLive(journeyToken, content?.title ?? 'Head Out · sharing your live location', content?.body ?? '',
+      action === ACT_ARRIVED ? CAT_LIVE : CAT_LIVE_CHECKIN).catch(() => {});
+    return;
+  }
   if (action === ACT_NOT_YET || action === ACT_SAFE) {
     const state = (await readJson<AlertState>(K_STATE)) ?? emptyAlertState();
     const next = action === ACT_NOT_YET ? snoozeArrived(state, now) : acknowledgeDeviation(state, now);
     await AsyncStorage.setItem(K_STATE, JSON.stringify(next)).catch(() => {});
     if (action === ACT_SAFE && journeyToken) {
-      const ok = await reportFineWithRetry(journeyToken);
-      if (!ok) await keepPending({ journeyToken, kind: 'fine', at: Date.now() });
-      else if (fromLive) await restoreLive(journeyToken);
+      // Answer her at once: on a weak signal the server can take many seconds,
+      // and a card that doesn't react gets tapped again.
+      if (fromLive) await restoreLive(journeyToken, "Glad you're okay ✓ Your journey continues", OKAY_NOTE_MS);
       await emitAction('fine', journeyToken);
+      if (!await reportFineWithRetry(journeyToken)) await keepPending({ journeyToken, kind: 'fine', at: Date.now() });
     }
     if (action === ACT_NOT_YET && journeyToken) await emitAction('not_yet', journeyToken);
     return;
   }
-  if (action === ACT_ARRIVED && journeyToken) {
+  if (action === ACT_ARRIVED && journeyToken && fromLive && !await atDestination(journeyToken)) {
+    await askIfArrived(journeyToken, now);
+    return;
+  }
+  if ((action === ACT_ARRIVED || action === ACT_END_YES) && journeyToken) {
+    if (fromLive) { try { await Notifications.dismissNotificationAsync(id); } catch { /* ignore */ } }
     await closeArrived(journeyToken);
     return;
   }
@@ -629,7 +714,7 @@ export async function answeredOkayInApp(journeyToken: string, nowMs = Date.now()
   } catch { /* ignore */ }
 }
 
-/** "I'm safe" on "Are you okay?": a pocket tap may be on a weak signal, and a
+/** "I'm okay" on "Are you okay?": a pocket tap may be on a weak signal, and a
  *  lost answer would wrongly alert her circle, so try three times. */
 async function reportFineWithRetry(journeyToken: string): Promise<boolean> {
   for (let i = 0; i < 3; i++) {
@@ -731,6 +816,7 @@ const HELP_SENT_TITLE = '🆘 Help alert sent · your circle can see you live';
 
 async function postPending(p: PendingAnswer): Promise<void> {
   const t = PENDING_TEXT[p.kind];
+  await markSwapped(p.journeyToken);
   await postLive(p.journeyToken, t.title, t.body, CAT_LIVE).catch(() => {});
 }
 
@@ -801,7 +887,12 @@ export async function flushPendingAnswer(journeyToken: string, nowMs = Date.now(
   return 'none';
 }
 
+// Android hands one tap to both the background task and the listener when the
+// app is alive in the background; both can pass the saved list at once.
+const handledNow = new Set<string>();
 async function alreadyHandled(key: string): Promise<boolean> {
+  if (handledNow.has(key)) return true;
+  handledNow.add(key);
   try {
     const list = (await readJson<string[]>(K_HANDLED)) ?? [];
     if (list.includes(key)) return true;
