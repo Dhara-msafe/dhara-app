@@ -2462,7 +2462,12 @@ _WEBAPP_HEAD = (
 # its own safe-area padding, as the phone app does. maximum-scale=1 stops the
 # iPhone from zooming the page in when a text box is tapped.
 _WEBAPP_VIEWPORT_OLD = 'content="width=device-width, initial-scale=1, shrink-to-fit=no"'
-_WEBAPP_VIEWPORT_NEW = 'content="width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no, viewport-fit=cover"'
+# interactive-widget=resizes-content (23 Dec 2026, Android phone test): Chrome
+# on Android otherwise keeps the page full height when the keyboard opens and
+# slides it up, so the Ask header went off the top and the typing bar sat half
+# under the keyboard. With it, the page shrinks to the space above the keyboard,
+# like the phone app. iPhone Safari ignores it (app-shell.js still handles it).
+_WEBAPP_VIEWPORT_NEW = 'content="width=device-width, initial-scale=1, maximum-scale=1, shrink-to-fit=no, viewport-fit=cover, interactive-widget=resizes-content"'
 
 
 # Phone frame on laptops/desktops (19 Dec 2026): on a wide screen with a
