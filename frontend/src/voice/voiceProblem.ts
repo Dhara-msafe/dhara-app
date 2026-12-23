@@ -10,8 +10,8 @@
  */
 export type VoiceReason =
   | 'on_call'        // no sound, and the phone was in a call
-  | 'other_app'      // no sound, and another app was recording too
-  | 'mic_blocked'    // no sound, nobody else recording: the phone cut the microphone off
+  | 'other_app'      // Android silenced us while another app got the sound
+  | 'mic_blocked'    // Android silenced us and nobody else was recording
   | 'no_sound'       // no sound at all, cause not known
   | 'too_short'
   | 'too_quiet'      // sound, but far too faint
@@ -29,11 +29,11 @@ const TEXT: Record<VoiceReason, { title: string; body: string }> = {
   },
   mic_blocked: {
     title: 'Your phone is blocking the microphone',
-    body: "DHARA got no sound because the microphone is turned off on your phone. Turn on Microphone access in quick settings and try again, or type your question.",
+    body: "Your phone is not letting DHARA hear anything right now. Check that Microphone access is on in quick settings and try again, or type your question.",
   },
   no_sound: {
     title: 'No sound from your microphone',
-    body: "Your phone sent DHARA complete silence. Check that microphone access is on in your phone's quick settings and that nothing is covering the microphone, or type your question.",
+    body: "DHARA got no sound from your phone, and your phone didn't say why. Check that microphone access is on and nothing is covering the microphone, then try again, or type your question.",
   },
   too_short: {
     title: 'That was too short',
@@ -61,24 +61,30 @@ export function isVoiceReason(x: unknown): x is VoiceReason {
   return typeof x === 'string' && Object.prototype.hasOwnProperty.call(TEXT, x);
 }
 
-/** What the phone says about its microphone (patched expo-speech-recognition). */
-export type MicStatus = { recorders: number; silenced: boolean; inCall: boolean; muted: boolean };
+/** What Android says about DHARA's own recording (patched
+ * expo-speech-recognition, Android 10+). null when it can't be known. */
+export type MicStatus = {
+  /** Android is giving DHARA's recording silence instead of sound. */
+  silenced: boolean;
+  /** Someone other than that recording is really getting sound. */
+  othersRecording: boolean;
+  inCall: boolean;
+};
 
-/** Remembers anything that got in the way at any moment of one recording. */
+/** Remembers why Android silenced DHARA's own recording, if it ever did.
+ * Another app merely recording at the same time proves nothing. */
 export function createMicWatch() {
   let call = false;
   let other = false;
   let blocked = false;
   return {
     add(s: MicStatus | null | undefined) {
-      if (!s) return;
+      if (!s?.silenced) return;
       if (s.inCall) call = true;
-      // DHARA itself is one recorder; a second one is another app.
-      if (s.recorders > 1) other = true;
-      if (s.silenced || s.muted) blocked = true;
+      else if (s.othersRecording) other = true;
+      else blocked = true;
     },
-    /** Only used to explain a recording that was silent: another app that was
-     * also recording did no harm if DHARA got her voice. */
+    /** Only a recording that really was silent is explained this way. */
     explain(reason: VoiceReason): VoiceReason {
       if (reason !== 'no_sound') return reason;
       if (call) return 'on_call';

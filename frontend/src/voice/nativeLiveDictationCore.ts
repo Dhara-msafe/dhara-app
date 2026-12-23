@@ -14,6 +14,8 @@ export function volumeToDb(value: number): number {
 // Errors after which restarting only holds the microphone in a loop.
 const FATAL = new Set(['not-allowed', 'service-not-allowed', 'language-not-supported', 'audio-capture', 'network']);
 
+const STALLED_MS = 1500;
+
 export type RecogniserSession = {
   /** Stop listening and resolve with everything heard ('' if nothing). */
   stop: () => Promise<string>;
@@ -21,6 +23,9 @@ export type RecogniserSession = {
   abort: () => void;
   /** Every clip the phone saved (one per listening round), oldest first. */
   clips: () => string[];
+  /** True when the recogniser went dead before Done without saying so, which
+   * means the live words may be cut short and the saved clips say more. */
+  stalled: () => boolean;
   /** What the recogniser did (rounds, error codes), for the server log. */
   story: () => string;
 };
@@ -59,6 +64,8 @@ export function startRecogniserSession(
   const uris: string[] = [];
   let rounds = 1;
   let quit = false;
+  let lastVolumeAt = 0;
+  let stalled = false;
   const errors: string[] = [];
   let waiters: Array<() => void> = [];
   const subs: Array<{ remove: () => void }> = [];
@@ -86,12 +93,12 @@ export function startRecogniserSession(
     if (e !== 'network') cb.onBroken?.();
   }));
   subs.push(M.addListener('audioend', (ev: any) => { if (ev?.uri && !uris.includes(ev.uri)) uris.push(ev.uri); }));
-  if (cb.onLevelDb) subs.push(M.addListener('volumechange', (ev: any) => cb.onLevelDb?.(volumeToDb(ev?.value))));
+  if (cb.onLevelDb) subs.push(M.addListener('volumechange', (ev: any) => { lastVolumeAt = Date.now(); cb.onLevelDb?.(volumeToDb(ev?.value)); }));
   subs.push(M.addListener('end', () => {
     if (!heardThisRun && Date.now() - lastStart < 1000) quickEmptyEnds += 1;
     if (!stopping && !aborted && !fatal && quickEmptyEnds < 3) {
       committed = joined(); finals = ''; interim = ''; heardThisRun = false;
-      try { lastStart = Date.now(); rounds += 1; M.start(options); return; } catch {}
+      try { lastStart = Date.now(); lastVolumeAt = 0; rounds += 1; M.start(options); return; } catch {}
     }
     const gaveUp = !stopping && !aborted;
     quit = gaveUp;
@@ -108,10 +115,13 @@ export function startRecogniserSession(
 
   return {
     clips: () => [...uris],
+    stalled: () => stalled,
     story: () => `rounds=${rounds};clips=${uris.length};quit=${quit ? 1 : 0};errors=${errors.join(',') || 'none'}`,
     stop: () => new Promise<string>((resolve) => {
       if (ended) { resolve(joined()); return; }
       stopping = true;
+      // It reports the loudness several times a second for as long as it listens.
+      stalled = lastVolumeAt > 0 && Date.now() - lastVolumeAt > STALLED_MS;
       let timer: ReturnType<typeof setTimeout> | undefined;
       waiters.push(() => { if (timer) clearTimeout(timer); resolve(joined()); });
       timer = setTimeout(() => {

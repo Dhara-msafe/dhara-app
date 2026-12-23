@@ -94,18 +94,34 @@ test('Ask: plain wording, and Cancel stops the phone recogniser', () => {
   assert.match(cancel, /nativeLiveRef\.current\?\.abort\(\)/);
 });
 
-const quiet = { recorders: 1, silenced: false, inCall: false, muted: false };
-const explained = (...seen) => { const w = createMicWatch(); seen.forEach((x) => w.add({ ...quiet, ...x })); return w; };
-test('a silent recording is explained by what the phone reported', () => {
-  assert.equal(explained({}).explain('no_sound'), 'no_sound');
-  assert.equal(explained({}, { recorders: 2 }, {}).explain('no_sound'), 'other_app');
-  assert.equal(explained({ recorders: 2, inCall: true }).explain('no_sound'), 'on_call');
-  assert.equal(explained({ silenced: true }).explain('no_sound'), 'mic_blocked');
-  assert.equal(createMicWatch().explain('no_sound'), 'no_sound');
+const seen = (...xs) => { const w = createMicWatch(); xs.forEach((x) => w.add(x)); return w; };
+const st = (silenced, othersRecording = false, inCall = false) => ({ silenced, othersRecording, inCall });
+test('a silent recording is explained only when Android silenced DHARA itself', () => {
+  assert.equal(seen(st(true, true)).explain('no_sound'), 'other_app');
+  assert.equal(seen(st(true, true, true)).explain('no_sound'), 'on_call');
+  assert.equal(seen(st(true)).explain('no_sound'), 'mic_blocked');
+  // Others recording, or a call, while DHARA was NOT silenced proves nothing.
+  assert.equal(seen(st(false, true, true)).explain('no_sound'), 'no_sound');
+  assert.equal(seen(null).explain('no_sound'), 'no_sound');
 });
 
 test('another app is never blamed when there was sound', () => {
-  for (const r of ['no_words', 'too_quiet', 'too_short', 'unknown']) assert.equal(explained({ recorders: 2, inCall: true, silenced: true }).explain(r), r);
+  for (const r of ['no_words', 'too_quiet', 'too_short', 'unknown']) assert.equal(seen(st(true, true, true)).explain(r), r);
+});
+
+test('a recogniser that goes dead part-way is noticed at Done', async () => {
+  const run = async (silentFor) => {
+    const M = fakePhone(); const s = begin(M, { onLevelDb: () => {} });
+    const now = Date.now; const t0 = now();
+    M.emit('volumechange', { value: 3 });
+    M.emit('result', { results: [{ transcript: 'how do I' }], isFinal: false });
+    Date.now = () => t0 + silentFor;
+    const done = s.stop(); Date.now = now; M.endRound('file://all.wav');
+    assert.equal(await done, 'how do I');
+    return s.stalled();
+  };
+  assert.equal(await run(200), false);
+  assert.equal(await run(4000), true);
 });
 
 test('the reason survives several clips: the most telling one is kept', async () => {

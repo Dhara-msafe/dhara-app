@@ -1792,7 +1792,9 @@ export default function ChatScreen() {
         // What still has to go to the server: every clip the recogniser kept
         // if it heard no words, plus whatever was recorded after it quit.
         const saved = live.clips();
-        const toSend = heard ? [] : await joinClips(saved, MAX_AUDIO_BYTES);
+        // (or it went dead part-way, when the clips hold more than it wrote).
+        const useClips = !heard || live.stalled();
+        const toSend = useClips ? await joinClips(saved, MAX_AUDIO_BYTES) : [];
         const story = live.story();
         let silentTakeover = false;
         if (takeover && await takeover) {
@@ -1809,7 +1811,7 @@ export default function ChatScreen() {
         if (toSend.length && token) {
           try {
             const result = await transcribeClips(toSend, (u) => whisperTranscribeFile(API_BASE, token, u, language?.code, undefined, undefined, undefined, story));
-            heard = joinHeard(heard, result.text, '');
+            heard = useClips ? result.text : joinHeard(heard, result.text, '');
             mismatch = result.scriptMismatch ? { detected: result.detectedScript } : null;
           } catch (e) {
             // Words already heard live are never thrown away; she can check

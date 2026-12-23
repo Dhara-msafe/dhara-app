@@ -24,6 +24,8 @@ export { joinHeard, volumeToDb };
 export type NativeLiveDictation = LiveDictation & {
   /** Every clip the phone saved (one per listening round), oldest first. */
   clips: () => string[];
+  /** The recogniser went dead before Done: the clips say more than the live words. */
+  stalled: () => boolean;
   /** What the recogniser did, for the server log (no words). */
   story: () => string;
 };

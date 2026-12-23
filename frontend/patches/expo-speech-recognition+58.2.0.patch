@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt b/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt
-index ae17503..b34ad16 100644
+index ae17503..f45fa7c 100644
 --- a/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt
 +++ b/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt
 @@ -15,6 +15,8 @@ import java.io.File
@@ -11,7 +11,7 @@ index ae17503..b34ad16 100644
  import kotlin.concurrent.thread
  
  interface AudioRecorder {
-@@ -63,14 +65,23 @@ class ExpoAudioRecorder(
+@@ -63,14 +65,28 @@ class ExpoAudioRecorder(
      private val bufferSizeInBytes = AudioRecord.getMinBufferSize(sampleRateInHz, channelConfig, audioFormat)
  
      private var recordingThread: Thread? = null
@@ -32,10 +32,21 @@ index ae17503..b34ad16 100644
      companion object {
          private const val TAG = "ExpoAudioRecorder"
 +        private const val MAX_WAITING_PIECES = 1500
++
++        /** DHARA patch: the recording in progress, for getMicrophoneStatus. */
++        @Volatile
++        var active: AudioRecord? = null
++            private set
  
          private fun shortReverseBytes(s: Short): Int =
              java.lang.Short
-@@ -160,8 +171,9 @@ class ExpoAudioRecorder(
+@@ -155,20 +171,27 @@ class ExpoAudioRecorder(
+             }
+ 
+             this.startRecording()
++            active = this
+             isRecordingAudio = true
+ 
              // Start thread
              recordingThread =
                  thread {
@@ -46,8 +57,9 @@ index ae17503..b34ad16 100644
          }
      }
  
-@@ -169,6 +181,10 @@ class ExpoAudioRecorder(
+     override fun stop() {
          isRecordingAudio = false
++        active = null
          audioRecorder?.stop()
          stoppedAtMillis = System.currentTimeMillis()
 +        // DHARA patch: let the last piece reach the file before it is read below.
@@ -57,7 +69,7 @@ index ae17503..b34ad16 100644
          audioRecorder?.release()
          audioRecorder = null
          recordingThread = null
-@@ -200,7 +216,21 @@ class ExpoAudioRecorder(
+@@ -200,7 +223,21 @@ class ExpoAudioRecorder(
          }
      }
  
@@ -80,7 +92,7 @@ index ae17503..b34ad16 100644
          val tempFileOutputStream = FileOutputStream(tempPcmFile)
          val data = ByteArray(bufferSizeInBytes)
  
-@@ -218,18 +248,19 @@ class ExpoAudioRecorder(
+@@ -218,18 +255,19 @@ class ExpoAudioRecorder(
              when {
                  read > 0 -> {
                      try {
@@ -105,7 +117,7 @@ index ae17503..b34ad16 100644
  
                  // (this should only happen on API 22 and below)
 diff --git a/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoSpeechRecognitionModule.kt b/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoSpeechRecognitionModule.kt
-index 57be5fa..a83ba95 100644
+index 57be5fa..d6f561b 100644
 --- a/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoSpeechRecognitionModule.kt
 +++ b/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoSpeechRecognitionModule.kt
 @@ -5,6 +5,7 @@ import android.annotation.SuppressLint
@@ -116,20 +128,24 @@ index 57be5fa..a83ba95 100644
  import android.os.Build
  import android.os.Bundle
  import android.os.Handler
-@@ -236,6 +237,19 @@ class ExpoSpeechRecognitionModule : Module() {
+@@ -236,6 +237,23 @@ class ExpoSpeechRecognitionModule : Module() {
                  SpeechRecognizer.isRecognitionAvailable(appContext.reactContext!!)
              }
  
-+            // DHARA patch: what is holding the microphone right now, so a silent
-+            // recording can be explained. Android never says which app it is.
++            // DHARA patch: is Android silencing OUR recording right now, and is
++            // someone else really getting sound? null when that can't be known, so
++            // the app never blames another app on a guess.
 +            Function("getMicrophoneStatus") {
 +                val audio = appContext.reactContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-+                val recordings = audio?.activeRecordingConfigurations ?: emptyList()
++                val ours = ExpoAudioRecorder.active
++                if (audio == null || ours == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
++                    return@Function null
++                }
++                val session = ours.audioSessionId
 +                mapOf(
-+                    "recorders" to recordings.size,
-+                    "silenced" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && recordings.any { it.isClientSilenced }),
-+                    "inCall" to (audio?.mode == AudioManager.MODE_IN_CALL || audio?.mode == AudioManager.MODE_IN_COMMUNICATION),
-+                    "muted" to (audio?.isMicrophoneMute == true),
++                    "silenced" to (ours.activeRecordingConfiguration?.isClientSilenced == true),
++                    "othersRecording" to audio.activeRecordingConfigurations.any { it.clientAudioSessionId != session && !it.isClientSilenced },
++                    "inCall" to (audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION),
 +                )
 +            }
 +
