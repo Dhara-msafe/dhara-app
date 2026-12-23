@@ -26,7 +26,8 @@ const PRIMARY_MSG: Record<string, (owner: string) => string> = {
   journey_started:       (n) => `${n} started a journey and shared it with you.`,
   journey_completed:     (n) => `${n} completed their journey safely.`,
   arrival_confirmed:     (n) => `${n} arrived safely at their destination.`,
-  location_unavailable:  (n) => `${n}'s location is temporarily unavailable.`,
+  location_unavailable:  (n) => `No signal from ${n}'s phone. It may be a weak-signal area.`,
+  location_back:         (n) => `${n}'s phone is back online and the live location is updating again.`,
   sharing_ended:         (n) => `${n} has stopped sharing this journey with you.`,
   journey_status:        (n) => `Update on ${n}'s journey.`,
 };

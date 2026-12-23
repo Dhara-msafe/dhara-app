@@ -1,0 +1,19 @@
+diff --git a/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskService.java b/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskService.java
+index d5b9721..01cc632 100644
+--- a/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskService.java
++++ b/node_modules/expo-task-manager/android/src/main/java/expo/modules/taskmanager/TaskService.java
+@@ -411,9 +411,11 @@ public class TaskService implements SingletonModule, TaskServiceInterface {
+     // the app is backgrounded. Without this, JavaTimerManager pauses all
+     // timers when the Activity is paused (isPaused=true && isRunningTasks=false),
+     // causing all async JS operations (promises, setTimeout) to hang.
+-    if (isFirstEvent) {
+-      maybeStartHeadlessTask(appScopeKey);
+-    }
++    // DHARA patch: on every event, not only the first. When events overlap for
++    // longer than HEADLESS_TASK_TIMEOUT_MS (a long weak-signal stretch) the
++    // keepalive timed out and was never started again, so JS timeouts stopped.
++    // A keepalive that is still running is left alone.
++    maybeStartHeadlessTask(appScopeKey);
+ 
+     if (taskManager != null) {
+       taskManager.executeTaskWithBody(body);
