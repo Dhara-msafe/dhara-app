@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseTopics, hasOwnRightsTopic, checkedOnLabel } from '../rightsTopics.ts';
+import { parseTopics, hasOwnRightsTopic } from '../rightsTopics.ts';
+import { RIGHTS_QUESTIONS, rightsQuestion } from '../chat/rightsQuestions.ts';
 
 const topic = { id: 'fir', title: 'How to File an FIR', points: ['a'] };
 
@@ -22,9 +23,26 @@ test('every interest with its own heading has a matching card on the server', ()
   assert.equal(hasOwnRightsTopic('labor'), false);
 });
 
-test('the checked date reads as a date', () => {
-  assert.equal(checkedOnLabel('2026-10-03'), '3 Oct 2026');
-  assert.equal(checkedOnLabel('soon'), 'soon');
+test('every Rights card has its own question in every app language', () => {
+  const server = readFileSync(new URL('../../../backend/rights_topics_data.py', import.meta.url), 'utf8');
+  const ids = [...server.matchAll(/^        "id": "([\w-]+)"/gm)].map((m) => m[1]);
+  assert.equal(ids.length, 8);
+  assert.deepEqual(Object.keys(RIGHTS_QUESTIONS).sort(), [...ids].sort());
+  const langs = ['bn', 'en', 'gu', 'hi', 'kn', 'ml', 'mr', 'pa', 'ta', 'te', 'ur'];
+  for (const id of ids) {
+    assert.deepEqual(Object.keys(RIGHTS_QUESTIONS[id]).sort(), langs, id);
+    assert.equal(new Set(Object.values(RIGHTS_QUESTIONS[id])).size, langs.length, id);
+  }
+  assert.equal(rightsQuestion('arrest', 'xx'), RIGHTS_QUESTIONS.arrest.en);
+  assert.equal(rightsQuestion('nope', 'en'), null);
+});
+
+test('a Rights card opens Ask with its question sent once', () => {
+  const rights = readFileSync(new URL('../../app/(tabs)/rights.tsx', import.meta.url), 'utf8');
+  const ask = readFileSync(new URL('../../app/(tabs)/index.tsx', import.meta.url), 'utf8');
+  assert.match(rights, /params: \{ topicId: t\.id, ask: String\(Date\.now\(\)\) \}/);
+  assert.match(ask, /lastTopicAsk\.current === request/);
+  assert.match(ask, /router\.setParams\(\{ ask: '' \}\)/);
 });
 
 test('no tester wording on the Coming soon screens', () => {

@@ -42,17 +42,16 @@ test('the Ask flow citation card carries a real verified-at label, staleness and
 
 // -- id28/29 (Rights library / One right): the mockup's search box doesn't
 // exist in the app — building it would be new functionality, out of scope
-// (same call as in Batch 1). The accordion (id29) is already
-// the inline expand/collapse in rights.tsx.
+// (same call as in Batch 1). One right (id29) is answered in Ask Dhara.
 test('Rights screen has no search input to label (confirms it is out of scope, not missed)', () => {
   const rights = read('app/(tabs)/rights.tsx');
   assert.doesNotMatch(rights, /placeholder=.*[Ss]earch/);
 });
 
-test('Rights screen implements the one-right detail as an inline accordion, not a separate screen', () => {
+test('Rights screen opens Ask Dhara for a topic instead of a drop-down (owner, 24 Dec 2026)', () => {
   const rights = read('app/(tabs)/rights.tsx');
-  assert.match(rights, /setExpanded\(open \? null : t\.id\)/);
-  assert.match(rights, /accessibilityState=\{\{ expanded: open \}\}/);
+  assert.doesNotMatch(rights, /setExpanded/);
+  assert.match(rights, /pathname: '\/\(tabs\)', params: \{ topicId: t\.id/);
 });
 
 // -- id30 Dhara Engine: placeholder sample content, audited for overclaiming
