@@ -22,12 +22,15 @@ Audio is never stored or logged.
 """
 from __future__ import annotations
 
+import array
 import asyncio
 import base64
 import io
 import json
 import logging
+import math
 import os
+import sys
 import time
 from typing import Optional
 
@@ -113,6 +116,16 @@ def decode_to_pcm16k(data: bytes) -> bytes:
     return bytes(out)
 
 
+def describe_pcm(pcm: bytes) -> str:
+    """Length and loudest sample of a clip, for the log (never its content)."""
+    samples = array.array("h", pcm[: len(pcm) // 2 * 2])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    peak = max(max(samples), -min(samples)) if samples else 0
+    level = f"{20 * math.log10(peak / 32768):.0f} dB" if peak else "digital silence"
+    return f"{len(pcm) / _BYTES_PER_SECOND:.1f} s, peak {level}"
+
+
 def split_pcm(pcm: bytes, seconds: int = CHUNK_SECONDS) -> list[bytes]:
     size = seconds * _BYTES_PER_SECOND
     return [pcm[i:i + size] for i in range(0, len(pcm), size)] or [b""]
@@ -175,5 +188,5 @@ async def transcribe(audio_bytes: bytes, language: Optional[str]) -> str:
                 texts.append(await _recognize(client, piece, langs))
     text = " ".join(t for t in texts if t).strip()
     if not text:
-        raise NoSpeech()
+        raise NoSpeech(await asyncio.to_thread(describe_pcm, pcm))
     return text

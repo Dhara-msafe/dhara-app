@@ -2310,11 +2310,13 @@ async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[s
     if google_stt.configured() and os.getenv("STT_PROVIDER", "google").lower() != "whisper":
         try:
             text = await google_stt.transcribe(data, language)
-        except google_stt.NoSpeech:
-            logger.info("voice transcribe: no speech detected (%d bytes)", len(data))
+        except google_stt.NoSpeech as e:
+            # Length and loudness only: tells a silent microphone (about -90 dB)
+            # from a clip that had sound in it but no words Google recognised.
+            logger.info("voice transcribe: no speech detected (%d bytes, %s, %s)", len(data), ctype, e)
             raise HTTPException(
                 400,
-                "We couldn't hear any speech in that recording. Please try again, speaking close to the phone.",
+                "We couldn't hear you clearly. Tap the mic and speak close to the phone, or type your question.",
             )
         except ValueError:
             raise HTTPException(
@@ -2340,7 +2342,7 @@ async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[s
         logger.info("voice transcribe: no speech detected (%d bytes)", len(data))
         raise HTTPException(
             400,
-            "We couldn't hear any speech in that recording. Please try again, speaking close to the phone.",
+            "We couldn't hear you clearly. Tap the mic and speak close to the phone, or type your question.",
         )
     except Exception as e:
         err_msg = str(e).lower()

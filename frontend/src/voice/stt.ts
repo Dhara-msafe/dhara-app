@@ -313,6 +313,9 @@ export async function whisperTranscribeFile(
  *     Alert.alert('Voice error', sttErrorToMessage(err));
  *   }
  */
+export const NOTHING_HEARD_MESSAGE =
+  "We couldn't hear you clearly. Please try again, speaking close to the phone, or type your question.";
+
 export function sttErrorToMessage(err: unknown): string {
   const status = (err as any)?.status;
   const serverMessage = (err as any)?.serverMessage;
@@ -341,7 +344,7 @@ export function sttErrorToMessage(err: unknown): string {
     return 'Microphone permission denied. Please allow microphone access in Settings.';
   if (msg === '__transcribe_failed__') {
     if (typeof serverMessage === 'string' && serverMessage.length > 0) return serverMessage;
-    return 'DHARA could not transcribe that. Please try again or type your question.';
+    return 'Something went wrong while writing down your question. Please try again, or type it.';
   }
   // Native audio upload fix: this used to be `return msg || '...'`, which
   // echoed RAW exception text (e.g. "Creating blobs from 'ArrayBuffer' and

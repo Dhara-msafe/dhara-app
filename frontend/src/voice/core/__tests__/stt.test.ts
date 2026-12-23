@@ -283,7 +283,7 @@ test('sttErrorToMessage: safe serverMessage is shown verbatim', () => {
 
 test('sttErrorToMessage: generic server error without serverMessage falls back to safe generic text', () => {
   const err: any = new Error('__transcribe_failed__'); err.status = 500;
-  assert.equal(sttErrorToMessage(err), 'DHARA could not transcribe that. Please try again or type your question.');
+  assert.equal(sttErrorToMessage(err), 'Something went wrong while writing down your question. Please try again, or type it.');
 });
 
 test('sttErrorToMessage: never leaks a provider/key string or any other raw native exception text', () => {
