@@ -81,6 +81,7 @@ interface CitationGuard {
 // ── Change-type display config ────────────────────────────────────────────────
 const CHANGE_META: Record<string, { label: string; bg: string; color: string }> = {
   renumbering_only:                { label: 'Renumbered',      bg: '#EEF5FF', color: '#0D436B' },
+  text_changed:                    { label: 'Wording changed', bg: '#FFF7ED', color: '#9A3412' },
   renumbering_plus_relocation:     { label: 'Relocated',       bg: '#EDFAF2', color: '#087951' },
   wording_change_same_effect:      { label: 'Minor Wording',   bg: '#FFF7ED', color: '#9A3412' },
   substantive_change:              { label: 'Substantive ⚠',   bg: '#FFF4E6', color: '#8A6A1E' },
@@ -361,7 +362,7 @@ function ResultCard({ item }: { item: XRef }) {
   return (
     // NF-UI-REV-02: the whole card used to be ONE Pressable (expand/collapse)
     // that also contained the "Ask DHARA" button (inside NotYetApprovedBanner)
-    // and the "View on India Code" link — a button nested inside a button,
+    // and the "View the government comparison table" link — a button nested inside a button,
     // invalid on web and an accessibility-tree violation. The outer card is
     // now a plain View; only the explanation toggle is a Pressable, and the
     // banner / source link are separate, un-nested Pressables.
@@ -457,10 +458,10 @@ function ResultCard({ item }: { item: XRef }) {
           onPress={() => openExternal(item.source_link!)}
           hitSlop={10}
           accessibilityRole="link"
-          accessibilityLabel="View on India Code"
+          accessibilityLabel="View the government comparison table"
         >
           <Ionicons name="open-outline" size={12} color={theme.colors.primary} />
-          <Text style={rc.srcLinkTxt}>View on India Code</Text>
+          <Text style={rc.srcLinkTxt}>View the government comparison table</Text>
         </Pressable>
       )}
     </View>

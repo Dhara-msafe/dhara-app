@@ -1190,7 +1190,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         _hint_sec = (_ref_for_hint or {}).get("section") or ""
         if _ref_for_hint and re.search(r"bharatiya|bns|bnss|bsa", _hint_act, re.IGNORECASE):
             try:
-                _existence = db_check_bns_family_identifier(_hint_sec)
+                _existence = db_check_bns_family_identifier(_hint_sec, _hint_act)
             except Exception as e:
                 _existence = {"confirmed_existing": False, "ipc_origin_hypothesis": None}
                 logger.warning("[grounding_guard] check_bns_family_identifier failed: %s", e)

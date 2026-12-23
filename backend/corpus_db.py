@@ -301,16 +301,27 @@ def _shape(doc: dict, score: float, jflag: str | None, is_anchored: bool = False
 # Act number may explain the user's confusion). Absence from this index must
 # NEVER be read as proof of non-existence — only as "no evidence either way".
 _XREF_JSON_PATH = _Path(__file__).parent / "ipc_bns_mapping.json"
-_bns_family_existence_index: "set[str] | None" = None
+_bns_family_existence_index: "dict[str, set[str]] | None" = None
 _ipc_origin_hypothesis_index: "dict[str, dict] | None" = None
 
-_NEW_SECTION_KEYS = ("bns_section", "bnss_section", "bsa_section")
-_OLD_SECTION_KEYS = ("ipc_section", "crpc_section", "iea_section")
+_NEW_SECTION_KEYS = {"BNS": "bns_section", "BNSS": "bnss_section", "BSA": "bsa_section"}
+
+
+def _bns_family_act(act_hint: str) -> str | None:
+    """Which of the three new Acts a name refers to; None when unclear."""
+    hint = (act_hint or "").lower()
+    if "bnss" in hint or "nagarik" in hint:
+        return "BNSS"
+    if "bsa" in hint or "sakshya" in hint:
+        return "BSA"
+    if "bns" in hint or "nyaya" in hint:
+        return "BNS"
+    return None
 
 
 def _build_bns_family_indexes() -> None:
     global _bns_family_existence_index, _ipc_origin_hypothesis_index
-    _bns_family_existence_index = set()
+    _bns_family_existence_index = {act: set() for act in _NEW_SECTION_KEYS}
     _ipc_origin_hypothesis_index = {}
     if not _XREF_JSON_PATH.exists():
         return
@@ -325,24 +336,21 @@ def _build_bns_family_indexes() -> None:
         for e in entries:
             if not isinstance(e, dict):
                 continue
-            for k in _NEW_SECTION_KEYS:
+            for act, k in _NEW_SECTION_KEYS.items():
                 v = e.get(k)
                 if v:
-                    _bns_family_existence_index.add(str(v).strip().upper())
-            for k in _OLD_SECTION_KEYS:
-                old_num = e.get(k)
-                if not old_num:
-                    continue
-                new_num = e.get("bns_section") or e.get("bnss_section") or e.get("bsa_section")
-                if new_num:
-                    _ipc_origin_hypothesis_index.setdefault(str(old_num).strip().upper(), {
-                        "bns_section": str(new_num).strip(),
-                        "what_changed": e.get("what_changed", ""),
-                        "source_link": e.get("source_link", ""),
-                    })
+                    _bns_family_existence_index[act].add(str(v).strip().upper())
+            # IPC only: the hedged reply built from this says "former IPC section".
+            old_num, new_num = e.get("ipc_section"), e.get("bns_section")
+            if old_num and new_num:
+                _ipc_origin_hypothesis_index.setdefault(str(old_num).strip().upper(), {
+                    "bns_section": str(new_num).strip(),
+                    "what_changed": e.get("what_changed", ""),
+                    "source_link": e.get("source_link", ""),
+                })
 
 
-def check_bns_family_identifier(section_number: str) -> dict:
+def check_bns_family_identifier(section_number: str, act_hint: str = "") -> dict:
     """
     For a well-formed "BNS/BNSS/BSA <section_number>" reference whose exact
     legal_sections record is missing, report whether the verified
@@ -354,12 +362,19 @@ def check_bns_family_identifier(section_number: str) -> dict:
     Callers MUST treat confirmed_existing=False as "no evidence either way",
     never as "this section does not exist" — the index only covers sections
     that happen to appear in this correspondence table.
+
+    `act_hint` names the Act the user cited. The three Acts share numbers
+    (BNSS has a section 376, BNS does not), so with a hint only that Act's
+    sections count as existing.
     """
     if _bns_family_existence_index is None:
         _build_bns_family_indexes()
     sec = (section_number or "").strip().upper()
+    index = _bns_family_existence_index or {}
+    act = _bns_family_act(act_hint)
+    known = index.get(act, set()) if act else set().union(*index.values())
     return {
-        "confirmed_existing": sec in (_bns_family_existence_index or set()),
+        "confirmed_existing": sec in known,
         "ipc_origin_hypothesis": (_ipc_origin_hypothesis_index or {}).get(sec),
     }
 

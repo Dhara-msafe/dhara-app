@@ -149,7 +149,7 @@ class TestSectionNumberSearchIsExact:
     def test_number_typed_as_keyword_finds_the_old_section_only(self, client):
         # Used to list IPC 298 first, because its unapproved new number is 302.
         _, old = self._old(client, q="302")
-        assert old == ["302"]
+        assert old and set(old) == {"302"}  # IPC 302 and CrPC 302
 
     def test_unapproved_pair_is_not_revealed_by_new_number(self, client):
         data, old = self._old(client, bns="103")

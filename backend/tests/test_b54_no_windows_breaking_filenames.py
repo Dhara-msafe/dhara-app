@@ -11,7 +11,7 @@ This repo had exactly one such file: a stray, stale duplicate of
 `backend/ipc_bns_mapping.json` tracked under the literal name
 `backend/ ipc_bns_mapping.json.` (leading space, trailing period). It was
 smaller/out of date (762 lines) versus the real, actively-imported dataset
-(9,028 lines, used by build_ipc_mapping.py / server.py / corpus_db.py), and
+(9,028 lines, used by server.py / corpus_db.py), and
 nothing in the codebase referenced the malformed name -- it was dead weight,
 so it was deleted outright rather than renamed.
 
