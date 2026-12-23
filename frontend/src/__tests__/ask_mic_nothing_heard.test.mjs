@@ -161,3 +161,9 @@ test('the log line about the recogniser has the shape the server accepts', () =>
   assert.equal(s.story(), 'rounds=2;clips=2;quit=1;errors=no-speech,network');
   assert.match(s.story(), shape);
 });
+
+test('the Android recorder saves to the file first, so a stalled recogniser cannot cut the recording', () => {
+  const p = readFileSync(new URL('../../patches/expo-speech-recognition+58.2.0.patch', import.meta.url), 'utf8');
+  assert.match(p, /^-\s+outputStream\?\.write\(data, 0, read\)/m);
+  assert.match(p, /^\+\s+thread \{ feedRecogniser\(\) \}/m);
+});

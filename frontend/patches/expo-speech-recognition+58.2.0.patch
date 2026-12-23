@@ -1,3 +1,109 @@
+diff --git a/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt b/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt
+index ae17503..b34ad16 100644
+--- a/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt
++++ b/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt
+@@ -15,6 +15,8 @@ import java.io.File
+ import java.io.FileOutputStream
+ import java.io.IOException
+ import java.util.UUID
++import java.util.concurrent.LinkedBlockingQueue
++import java.util.concurrent.TimeUnit
+ import kotlin.concurrent.thread
+ 
+ interface AudioRecorder {
+@@ -63,14 +65,23 @@ class ExpoAudioRecorder(
+     private val bufferSizeInBytes = AudioRecord.getMinBufferSize(sampleRateInHz, channelConfig, audioFormat)
+ 
+     private var recordingThread: Thread? = null
++
++    @Volatile
+     private var isRecordingAudio = false
+ 
++    // DHARA patch: sound on its way to the recogniser. It used to be written to
++    // the recogniser's pipe BEFORE the file, on the same thread. The pipe holds
++    // 64 KB (2 seconds), so once the recogniser stopped reading, that write
++    // blocked for good and the saved recording ended there.
++    private val toRecogniser = LinkedBlockingQueue<ByteArray>()
++
+     /** Epoch milliseconds when the microphone stopped */
+     var stoppedAtMillis: Long? = null
+         private set
+ 
+     companion object {
+         private const val TAG = "ExpoAudioRecorder"
++        private const val MAX_WAITING_PIECES = 1500
+ 
+         private fun shortReverseBytes(s: Short): Int =
+             java.lang.Short
+@@ -160,8 +171,9 @@ class ExpoAudioRecorder(
+             // Start thread
+             recordingThread =
+                 thread {
+-                    streamAudioToPipe()
++                    captureAudio()
+                 }
++            thread { feedRecogniser() }
+         }
+     }
+ 
+@@ -169,6 +181,10 @@ class ExpoAudioRecorder(
+         isRecordingAudio = false
+         audioRecorder?.stop()
+         stoppedAtMillis = System.currentTimeMillis()
++        // DHARA patch: let the last piece reach the file before it is read below.
++        try {
++            recordingThread?.join(500)
++        } catch (_: InterruptedException) {}
+         audioRecorder?.release()
+         audioRecorder = null
+         recordingThread = null
+@@ -200,7 +216,21 @@ class ExpoAudioRecorder(
+         }
+     }
+ 
+-    private fun streamAudioToPipe() {
++    /** DHARA patch: a recogniser that stops reading can only ever block this thread. */
++    private fun feedRecogniser() {
++        try {
++            while (isRecordingAudio) {
++                val piece = toRecogniser.poll(100, TimeUnit.MILLISECONDS) ?: continue
++                outputStream?.write(piece)
++                outputStream?.flush()
++            }
++        } catch (e: IOException) {
++            Log.w(TAG, "The recogniser stopped taking audio; still recording to the file")
++        }
++        toRecogniser.clear()
++    }
++
++    private fun captureAudio() {
+         val tempFileOutputStream = FileOutputStream(tempPcmFile)
+         val data = ByteArray(bufferSizeInBytes)
+ 
+@@ -218,18 +248,19 @@ class ExpoAudioRecorder(
+             when {
+                 read > 0 -> {
+                     try {
+-                        outputStream?.write(data, 0, read)
+-                        outputStream?.flush()
+-
+                         // Write to the temp PCM file
+                         if (outputFilePath != null) {
+                             tempFileOutputStream.write(data, 0, read)
+                             tempFileOutputStream.flush()
+                         }
+                     } catch (e: IOException) {
+-                        Log.e(TAG, "Failed to write to output stream", e)
++                        Log.e(TAG, "Failed to write to the recording file", e)
+                         e.printStackTrace()
+                     }
++                    // At most 60 seconds waiting: a recogniser that far behind is not coming back.
++                    if (toRecogniser.size < MAX_WAITING_PIECES) {
++                        toRecogniser.offer(data.copyOf(read))
++                    }
+                 }
+ 
+                 // (this should only happen on API 22 and below)
 diff --git a/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoSpeechRecognitionModule.kt b/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoSpeechRecognitionModule.kt
 index 57be5fa..a83ba95 100644
 --- a/node_modules/expo-speech-recognition/android/src/main/java/expo/modules/speechrecognition/ExpoSpeechRecognitionModule.kt
