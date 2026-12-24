@@ -93,7 +93,7 @@ def test_dispatch_source_swaps_probe_key_when_theft_items_names_a_phone():
     # confirms the branch exists and is wired to swap keys / drop probes.
     src = inspect.getsource(fir_engine)
     idx = src.index('elif cp == "probe_theft_items":')
-    block = src[idx: idx + 1500]
+    block = src[idx: src.index('elif cp == "probe_transaction_ids":', idx)]
     assert "_mentions_phone(user_message)" in block
     assert "probe_stolen_phone_imei_confirmed" in block
     assert "probe_stolen_phone_imei" in block and "probe_sim_blocked" in block
