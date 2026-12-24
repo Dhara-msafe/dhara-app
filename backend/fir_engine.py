@@ -409,9 +409,9 @@ _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
         "ta": "மருத்துவமனை சென்றீர்களா? MLC உள்ளதா?",
     },
     "probe_cyber_amount": {
-        "hi": 'कितना पैसा गया, और कैसे भेजा गया?\nजैसे: UPI से ₹20,000।',
-        "mr": 'किती पैसे गेले, आणि ते कसे दिले?\nउदा: UPI ने ₹20,000.',
-        "ta": 'எவ்வளவு பணம் இழந்தீர்கள், எப்படி செலுத்தினீர்கள்?\nஉதாரணம்: UPI மூலம் ₹20,000.',
+        "hi": 'कितना पैसा गया, और किस बैंक खाते या UPI ID से गया?\nजैसे: UPI से ₹20,000, मेरे SBI खाते से जिसके आखिरी अंक 1234 हैं। आखिरी 4 अंक काफ़ी हैं।',
+        "mr": 'किती पैसे गेले, आणि कोणत्या बँक खात्यातून किंवा UPI ID वरून गेले?\nउदा: UPI ने ₹20,000, माझ्या SBI खात्यातून, शेवटचे अंक 1234. शेवटचे 4 अंक पुरेसे आहेत.',
+        "ta": 'எவ்வளவு பணம் இழந்தீர்கள், எந்த வங்கிக் கணக்கு அல்லது UPI ID-யிலிருந்து சென்றது?\nஉதாரணம்: UPI மூலம் ₹20,000, 1234 என முடியும் என் SBI கணக்கிலிருந்து. கடைசி 4 இலக்கங்கள் போதும்.',
     },
     "probe_harassment_online": {
         "hi": "क्या यह उत्पीड़न ऑनलाइन हुआ, व्यक्तिगत रूप से, या दोनों?",
@@ -1273,7 +1273,7 @@ PROBE_Q: dict[str, dict] = {
         "slot": "assault_mlc", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip",
     },
     "probe_cyber_amount": {
-        "message": "How much money was lost, and how was it paid?\nFor example: ₹20,000 by UPI.",
+        "message": "How much money was lost, and from which bank account or UPI ID did it go?\nFor example: ₹20,000 by UPI from my SBI account ending 1234. The last 4 digits are enough.",
         "slot": "cyber_amount", "input_type": INPUT_VOICE_TEXT, "skip_label": "No money was lost",
     },
     "probe_harassment_online": {
@@ -1699,7 +1699,7 @@ Return ONLY valid JSON (no markdown, no explanation) with these exact fields:
   "description": ""
 }}
 Fill a field ONLY when the citizen clearly said it. Never guess: a null field is asked later.
-theft_items: what was stolen, with value if given. cyber_amount: money lost and how it was paid.
+theft_items: what was stolen, with value if given. cyber_amount: money lost, how it was paid, and the bank account or UPI ID it went from.
 scammer_contact: phone, UPI ID, account or website of the fraudster.
 posh_employer: employer name and workplace. posh_role: the job of the citizen AND of the harasser; null if only one is given.
 harassment_mode: "Online only" / "In person only" / "Both online and in person" / null.
@@ -1898,10 +1898,8 @@ NEVER invent or substitute a different crime detail, object, or label than what 
 # prompt template and the offline fallback template never drift out of sync
 # with each other (previously the fallback omitted any such caveat at all).
 _BNS_SECTION_DISCLAIMER = (
-    "Suggested BNS sections are indicative only, drawn from DHARA's current-law "
-    "database — they have not individually passed DHARA's separate IPC↔BNS "
-    "correspondence-verification review. The investigating officer determines "
-    "final sections."
+    "The BNS sections named above are suggestions from DHARA. They are indicative only "
+    "and have not been separately verified. The investigating officer decides the final sections."
 )
 
 

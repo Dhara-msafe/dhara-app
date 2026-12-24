@@ -104,7 +104,7 @@ DETAILS: list[tuple[str, str, dict[str, str]]] = [
     ("words_or_threats", "💬", {"en": "Words or threats", "hi": "कहे गए शब्द या धमकी", "mr": "बोललेले शब्द किंवा धमकी", "ta": "சொற்கள் அல்லது மிரட்டல்"}),
     ("injury", "🏥", {"en": "Injury", "hi": "चोट", "mr": "दुखापत", "ta": "காயம்"}),
     ("assault_mlc", "🏥", {"en": "Hospital or MLC", "hi": "अस्पताल या MLC", "mr": "रुग्णालय किंवा MLC", "ta": "மருத்துவமனை அல்லது MLC"}),
-    ("cyber_amount", "💰", {"en": "Money lost and how it was paid", "hi": "कितना पैसा गया और कैसे", "mr": "गेलेले पैसे आणि कसे दिले", "ta": "இழந்த பணம், செலுத்திய முறை"}),
+    ("cyber_amount", "💰", {"en": "Money lost, and the account or UPI ID it went from", "hi": "कितना पैसा गया और किस खाते या UPI ID से", "mr": "गेलेले पैसे आणि कोणत्या खात्यातून किंवा UPI ID वरून", "ta": "இழந்த பணம், அது சென்ற கணக்கு அல்லது UPI ID"}),
     ("transaction_ids", "🧾", {"en": "Transaction ID", "hi": "लेन-देन ID", "mr": "व्यवहार ID", "ta": "பரிவர்த்தனை ID"}),
     ("consumer_company", "🏪", {"en": "Company or seller", "hi": "कंपनी या विक्रेता", "mr": "कंपनी किंवा विक्रेता", "ta": "நிறுவனம் அல்லது விற்பனையாளர்"}),
     ("consumer_order_id", "🧾", {"en": "Order or complaint number", "hi": "ऑर्डर या शिकायत नंबर", "mr": "ऑर्डर किंवा तक्रार क्रमांक", "ta": "ஆர்டர் அல்லது புகார் எண்"}),
