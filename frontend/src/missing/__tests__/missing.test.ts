@@ -136,6 +136,11 @@ test('every screen with text boxes sits in the shared page that keeps clear of t
     assert.match(read(`app/missing/${f}.tsx`), /<Page testID=/, f);
 });
 
+test('the shared map does not talk about an arrival area here', () => {
+  assert.match(read('src/missing/PlaceBox.tsx'), /<DestinationMapPicker[^>]*pinTitle=\{say\([^>]*hint=\{say\(/);
+  for (const f of ['DestinationMapPicker.tsx', 'DestinationMapPicker.web.tsx']) assert.match(read(`src/women/${f}`), /\{hint \?\? \(hasPin/);
+});
+
 test('the web opens the feature, and calls go through the outbound guard', () => {
   assert.doesNotMatch(read('src/preview/comingSoon.ts'), /'\/missing'/);
   assert.match(read('src/missing/ui.tsx'), /openExternal\(`tel:/);
