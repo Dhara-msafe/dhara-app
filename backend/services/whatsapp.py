@@ -306,7 +306,7 @@ def _lang() -> str:
 def template_languages() -> tuple[str, ...]:
     """Languages besides English whose templates Meta has approved."""
     named = re.split(r"[,\s]+", os.environ.get("WHATSAPP_TEMPLATE_LANGS", "").lower())
-    return tuple(code for code in ("hi", "te") if code in named)
+    return tuple(code for code in ("hi", "te", "ta", "kn", "ml") if code in named)
 
 
 def _graph_version() -> str:
@@ -398,7 +398,7 @@ async def send_template(
 ) -> dict:
     """Send one approved template in the reader's language, else in English.
 
-    Hindi and Telugu are tried only when WHATSAPP_TEMPLATE_LANGS names them,
+    Another language is tried only when WHATSAPP_TEMPLATE_LANGS names it,
     because Meta must approve each template in each language first. `lang` is
     given when the reader is not the person on the link (the owner). A refusal
     by Meta falls back to English, so a safety message still goes out."""

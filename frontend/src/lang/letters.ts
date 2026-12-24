@@ -1,26 +1,32 @@
 /**
- * The look of Hindi and Telugu text.
+ * The look of Hindi, Telugu, Tamil, Kannada and Malayalam text.
  *
  * Inter and Fraunces have no letters for these scripts, so the browser or phone
  * picked any font it had: thin, uneven letters, vowel signs cut off by
  * line heights made for English, and headings pulled apart by letter spacing.
- * Lines holding these scripts use Hind (Hindi) or Hind Guntur (Telugu) at the
- * same weight, with taller lines and no letter spacing.
+ * Lines holding these scripts use the family below at the same weight, with
+ * taller lines and no letter spacing.
  */
-const TELUGU = /[\u0C00-\u0C7F]/;
-const DEVANAGARI = /[\u0900-\u097F]/;
+export type LetterFamily = 'Hind' | 'HindGuntur' | 'HindMadurai' | 'AnekKannada' | 'AnekMalayalam';
+
+const SCRIPTS: [RegExp, LetterFamily][] = [
+  [/[\u0C00-\u0C7F]/, 'HindGuntur'],
+  [/[\u0B80-\u0BFF]/, 'HindMadurai'],
+  [/[\u0C80-\u0CFF]/, 'AnekKannada'],
+  [/[\u0D00-\u0D7F]/, 'AnekMalayalam'],
+  [/[\u0900-\u097F]/, 'Hind'],
+];
 
 /** Vowel signs sit above and below the letter, so lines need more room than English. */
 const LINE_ROOM = 1.5;
 
-/** Telugu letters are drawn smaller than English ones, so small text goes up one step. */
-const SMALL_TELUGU = 13;
+/** Telugu and Kannada letters are drawn smaller than English ones, so small text goes up one step. */
+const SMALL_LETTERS: LetterFamily[] = ['HindGuntur', 'AnekKannada'];
+const SMALL_SIZE = 13;
 
-/** The font family for a line, or null when the line has neither script. */
-export function letterFamily(line: string): 'Hind' | 'HindGuntur' | null {
-  if (TELUGU.test(line)) return 'HindGuntur';
-  if (DEVANAGARI.test(line)) return 'Hind';
-  return null;
+/** The font family for a line, or null when the line has none of these scripts. */
+export function letterFamily(line: string): LetterFamily | null {
+  return SCRIPTS.find(([script]) => script.test(line))?.[1] ?? null;
 }
 
 function weightOf(style: any): number {
@@ -43,7 +49,7 @@ function faceFor(weight: number): '' | 'Medium' | 'SemiBold' | 'Bold' {
 }
 
 /** The flat style changes a line in this family needs, given its own flat style. */
-export function letterStyle(family: 'Hind' | 'HindGuntur', style: any = {}): any {
+export function letterStyle(family: LetterFamily, style: any = {}): any {
   const out: any = {
     fontFamily: family + faceFor(weightOf(style)),
     // The face already carries the weight; asking twice makes a smeared fake bold.
@@ -53,7 +59,7 @@ export function letterStyle(family: 'Hind' | 'HindGuntur', style: any = {}): any
   if (style.fontStyle === 'italic') out.fontStyle = 'normal';
   let size = style.fontSize;
   if (typeof size !== 'number') return out;
-  if (family === 'HindGuntur' && size <= SMALL_TELUGU) {
+  if (SMALL_LETTERS.includes(family) && size <= SMALL_SIZE) {
     size += 1;
     out.fontSize = size;
   }

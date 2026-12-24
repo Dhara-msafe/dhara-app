@@ -5,12 +5,15 @@
  */
 import { translate } from './lang/translate';
 
-export type MessageLanguage = 'en' | 'hi' | 'te';
+export type MessageLanguage = 'en' | 'hi' | 'te' | 'ta' | 'kn' | 'ml';
 
 export const MESSAGE_LANGUAGES: { code: MessageLanguage; native: string }[] = [
   { code: 'en', native: 'English' },
   { code: 'hi', native: 'हिन्दी' },
   { code: 'te', native: 'తెలుగు' },
+  { code: 'ta', native: 'தமிழ்' },
+  { code: 'kn', native: 'ಕನ್ನಡ' },
+  { code: 'ml', native: 'മലയാളം' },
 ];
 
 export function isMessageLanguage(code: unknown): code is MessageLanguage {

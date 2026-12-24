@@ -1,8 +1,8 @@
 // DHARA fonts. Redesign v3 (26 Nov 2026): Inter is the app's text face for
 // titles and body; Fraunces is kept only for the "DHARA" wordmark. Hind stays
 // bundled for screens that still name it. Inter has no Indian-script glyphs,
-// so Tamil, Bengali etc. fall back to the phone's own Noto fonts. Hindi is
-// drawn in Hind and Telugu in its sister face Hind Guntur (src/lang/letters.ts).
+// so Bengali, Gujarati etc. fall back to the phone's own Noto fonts. Hindi,
+// Telugu, Tamil, Kannada and Malayalam have their own faces (src/lang/letters.ts).
 // Bundled locally so app boot never depends on a network fetch.
 // Usage: const [loaded] = useAppFonts();
 import { useFonts } from "expo-font";
@@ -22,6 +22,18 @@ export const useAppFonts = (): readonly [boolean, Error | null] =>
     HindGunturMedium: require("../../assets/fonts/HindGuntur-Medium.ttf"),
     HindGunturSemiBold: require("../../assets/fonts/HindGuntur-SemiBold.ttf"),
     HindGunturBold: require("../../assets/fonts/HindGuntur-Bold.ttf"),
+    HindMadurai: require("../../assets/fonts/HindMadurai-Regular.ttf"),
+    HindMaduraiMedium: require("../../assets/fonts/HindMadurai-Medium.ttf"),
+    HindMaduraiSemiBold: require("../../assets/fonts/HindMadurai-SemiBold.ttf"),
+    HindMaduraiBold: require("../../assets/fonts/HindMadurai-Bold.ttf"),
+    AnekKannada: require("../../assets/fonts/AnekKannada-Regular.ttf"),
+    AnekKannadaMedium: require("../../assets/fonts/AnekKannada-Medium.ttf"),
+    AnekKannadaSemiBold: require("../../assets/fonts/AnekKannada-SemiBold.ttf"),
+    AnekKannadaBold: require("../../assets/fonts/AnekKannada-Bold.ttf"),
+    AnekMalayalam: require("../../assets/fonts/AnekMalayalam-Regular.ttf"),
+    AnekMalayalamMedium: require("../../assets/fonts/AnekMalayalam-Medium.ttf"),
+    AnekMalayalamSemiBold: require("../../assets/fonts/AnekMalayalam-SemiBold.ttf"),
+    AnekMalayalamBold: require("../../assets/fonts/AnekMalayalam-Bold.ttf"),
     Inter: require("../../assets/fonts/Inter_400Regular.ttf"),
     InterMedium: require("../../assets/fonts/Inter_500Medium.ttf"),
     InterSemiBold: require("../../assets/fonts/Inter_600SemiBold.ttf"),

@@ -1,4 +1,4 @@
-// Hindi and Telugu lines get fonts that have their letters.
+// Lines in an Indian script get fonts that have their letters.
 // node --test src/lang/__tests__/letters.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,11 +21,14 @@ const module = { exports: {} };
 new Function('module', 'exports', code)(module, module.exports);
 const { letterFamily, letterStyle } = module.exports;
 
-test('only Hindi and Telugu lines change font', () => {
+test('each script gets its own font, English keeps its own', () => {
   assert.equal(letterFamily('సేఫ్ జర్నీ 112'), 'HindGuntur');
   assert.equal(letterFamily('मदद चाहिए'), 'Hind');
   assert.equal(letterFamily('Head Out ₹99'), null);
-  assert.equal(letterFamily('உதவி'), null);
+  assert.equal(letterFamily('உதவி'), 'HindMadurai');
+  assert.equal(letterFamily('ಸಹಾಯ'), 'AnekKannada');
+  assert.equal(letterFamily('സഹായം'), 'AnekMalayalam');
+  assert.equal(letterFamily('সাহায্য'), null);
 });
 
 test('the weight is kept, from the font name or from fontWeight', () => {
@@ -51,7 +54,7 @@ test('small Telugu text goes up one step, Hindi stays', () => {
 
 test('every font used is loaded and in the repo', () => {
   const hook = fs.readFileSync(path.join(root, 'src/hooks/use-app-fonts.ts'), 'utf8');
-  for (const family of ['Hind', 'HindGuntur']) {
+  for (const family of ['Hind', 'HindGuntur', 'HindMadurai', 'AnekKannada', 'AnekMalayalam']) {
     for (const face of ['', 'Medium', 'SemiBold', 'Bold']) {
       const m = hook.match(new RegExp(`\\b${family}${face}: require\\("\\.\\./\\.\\./(assets/fonts/[^"]+)"\\)`));
       assert.ok(m, `${family}${face} is loaded`);
