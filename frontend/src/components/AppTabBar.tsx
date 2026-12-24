@@ -75,7 +75,7 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
         onPress={() => { if (!focused) navigateToTab(route.key); }}
       >
         <Ionicons name={focused ? slot.activeIcon : slot.icon} size={23} color={focused ? c.blue : INACTIVE} />
-        <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{tr(slot.key, lang)}</Text>
+        <Text style={[styles.label, focused && styles.labelActive, isWide(tr(slot.key, lang)) && styles.labelWide]} numberOfLines={1} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{tr(slot.key, lang)}</Text>
       </Pressable>
     );
   };
@@ -135,13 +135,18 @@ export function AppTabBar({ state, navigateToTab }: TabBarProps) {
           onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })}
         >
           <Ionicons name={askFocused ? 'mic' : 'mic-outline'} size={23} color={askFocused ? c.blue : INACTIVE} />
-          <Text style={[styles.label, askFocused && styles.labelActive]} numberOfLines={1} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{tr('nav.ask', lang)}</Text>
+          <Text style={[styles.label, askFocused && styles.labelActive, isWide(tr('nav.ask', lang)) && styles.labelWide]} numberOfLines={1} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{tr('nav.ask', lang)}</Text>
         </Pressable>
         {RIGHT.map(renderTab)}
       </View>
       </View>
     </View>
   );
+}
+
+/** Tamil and Malayalam words are wide: the longer ones go down a size so the tab shows the whole word. */
+function isWide(label: string): boolean {
+  return label.length > 5 && /[\u0B80-\u0BFF\u0D00-\u0D7F]/.test(label);
 }
 
 const baseStyles = {
@@ -164,6 +169,7 @@ const baseStyles = {
   // Selected tab: a small glass drop inside the bar.
   tabActive: { backgroundColor: 'rgba(255,255,255,0.55)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
   label: { color: INACTIVE, fontSize: theme.type.tab, lineHeight: 16, fontFamily: theme.fonts.bodyMedium, textAlign: 'center', textShadowColor: 'rgba(255,255,255,0.85)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 0 } },
+  labelWide: { fontSize: 10.5, maxWidth: 80, marginHorizontal: -8 },
   labelActive: { color: c.blue, fontFamily: theme.fonts.bodyBold },
 };
 /** Text size follows the phone setting app-wide (src/ui/fontScaleCap.ts). */

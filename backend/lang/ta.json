@@ -1,6 +1,6 @@
 {
- "Trusted Circle invitation": "நம்பிக்கையானவர் அழைப்பு",
- "Trusted Circle": "நம்பிக்கையானவர்கள்",
+ "Trusted Circle invitation": "வட்டத்தில் சேர அழைப்பு",
+ "Trusted Circle": "நம்பிக்கை வட்டம்",
  "{0} needs help now": "{0} அவர்களுக்கு இப்போது உதவி தேவை",
  "{0} tapped Help on their journey. Open DHARA to see where they are, then call {1}.": "{0} பயணத்தின்போது ‘உதவி’ தட்டினார். அவர் எங்கே இருக்கிறார் என்று DHARA-வில் பார்த்து, {1} அவர்களை அழையுங்கள்.",
  "Silent alert from {0}": "{0} அனுப்பிய சைலண்ட் அலர்ட்",
@@ -66,7 +66,7 @@
  "You haven't moved for {0} minutes. Open DHARA and tap I'm okay, or your trusted circle is told in {1} minutes.": "நீங்கள் {0} நிமிடமாக நகரவில்லை. DHARA-வைத் திறந்து ‘நலமாக இருக்கிறேன்’ தட்டுங்கள், இல்லையென்றால் {1} நிமிடத்தில் நம்பிக்கையானவர்களுக்குச் சொல்வோம்.",
  "You haven't moved for {0} minutes. Open DHARA if you need help.": "நீங்கள் {0} நிமிடமாக நகரவில்லை. உதவி தேவைப்பட்டால் DHARA-வைத் திறங்கள்.",
  "You hadn't moved and didn't answer, so they have been alerted. Open DHARA to say you're okay.": "நீங்கள் நகரவில்லை, பதிலும் இல்லை, அதனால் அவர்களுக்கு அலர்ட் போனது. நலமாக இருப்பதைச் சொல்ல DHARA-வைத் திறங்கள்.",
- "{0} wants to add you to their Trusted Circle": "{0} உங்களைத் தன் நம்பிக்கையானவர்களில் சேர்க்க விரும்புகிறார்",
+ "{0} wants to add you to their Trusted Circle": "{0} உங்களைத் தன் நம்பிக்கை வட்டத்தில் சேர்க்க விரும்புகிறார்",
  "Tap OK to get {0}'s trip updates: arrived, missed check-in, help.": "{0} அவர்களின் பயணத் தகவல் பெற OK-ஐ அழுத்துங்கள்: வந்து சேர்ந்தது, செக்-இன் தவறியது, உதவி.",
  "{0} will now get your trip updates.": "இனி உங்கள் பயண அப்டேட்கள் {0} அவர்களுக்குப் போகும்.",
  "You'll now get {0}'s safety alerts in the DHARA app too.": "இனி {0} அவர்களின் பாதுகாப்பு அலர்ட்கள் DHARA ஆப்பிலும் வரும்.",

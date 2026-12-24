@@ -520,7 +520,7 @@ export default function Home() {
                   )}
                   <Ionicons name={j.icon as any} size={26} color={j.navy ? c.gold : isForYou ? primaryInterest?.color ?? c.navy : c.navy} />
                   <Text style={[styles.tileTitle, j.navy && { color: '#fff' }, isForYou && { color: primaryInterest?.color ?? c.ink }]} numberOfLines={2}>{jLabel(j.key)}</Text>
-                  <Text style={[styles.tileSub, j.navy && { color: c.onNavyMuted }]} numberOfLines={1}>{j.sub}</Text>
+                  <Text style={[styles.tileSub, j.navy && { color: c.onNavyMuted }]} numberOfLines={2}>{j.sub}</Text>
                 </Pressable>
               );
             })}

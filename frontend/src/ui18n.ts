@@ -18,7 +18,7 @@ export const UI: Record<string, L> = {
   'nav.home':    { en: 'Home',     hi: 'होम',       mr: 'होम',      ta: 'முகப்பு' },
   'nav.rights':  { en: 'Rights',   hi: 'अधिकार',    mr: 'हक्क',     ta: 'உரிமைகள்' },
   'nav.ask':     { en: 'Ask · पूछें', hi: 'पूछें',  mr: 'विचारा',   ta: 'கேள்' },
-  'nav.myfiles': { en: 'My files', hi: 'मेरी फ़ाइलें', mr: 'माझ्या फायली', ta: 'என் ஃபைல்கள்' },
+  'nav.myfiles': { en: 'My files', hi: 'मेरी फ़ाइलें', mr: 'माझ्या फायली', ta: 'ஃபைல்கள்', kn: 'ಫೈಲ್‌ಗಳು', ml: 'ഫയലുകൾ' },
   'nav.me':      { en: 'Me',       hi: 'मैं',       mr: 'मी',       ta: 'நான்' },
 
   // ── Global shell ─────────────────────────────────────────────────
@@ -37,7 +37,7 @@ export const UI: Record<string, L> = {
   'home.askSub':     { en: 'Speak — DHARA understands your language', hi: 'बोलिए, DHARA आपकी भाषा समझता है', mr: 'बोला — DHARA तुमची भाषा समजते', ta: 'பேசுங்கள், DHARA-வுக்கு உங்கள் மொழி புரியும்' },
   'home.holdToSpeak':{ en: 'Tap to speak · any Indian language', hi: 'बोलने के लिए दबाएँ · कोई भी भारतीय भाषा', mr: 'बोलण्यासाठी टॅप करा', ta: 'பேச தட்டவும் · எந்த இந்திய மொழியிலும்' },
   'home.type':       { en: 'Type', hi: 'लिखें', mr: 'टाइप करा', ta: 'டைப் செய்ய' },
-  'home.scan':       { en: 'Scan a notice', hi: 'नोटिस स्कैन करें', mr: 'नोटीस स्कॅन करा', ta: 'நோட்டீஸை ஸ்கேன் செய்ய' },
+  'home.scan':       { en: 'Scan a notice', hi: 'नोटिस स्कैन करें', mr: 'नोटीस स्कॅन करा', ta: 'நோட்டீஸ் ஸ்கேன்' },
   'home.trySaying':  { en: 'Try saying', hi: 'ऐसे कहें', mr: 'असे म्हणा', ta: 'இப்படிக் கேளுங்கள்' },
   'home.try1':       { en: '“Police won\u2019t write my FIR”', hi: '“पुलिस FIR नहीं लिख रही”' },
   'home.try2':       { en: '“Landlord won\u2019t return deposit”', hi: '“मकान मालिक जमा रकम नहीं लौटा रहा”' },
@@ -126,7 +126,7 @@ export const UI: Record<string, L> = {
   'ws.rights.sub':   { en: 'Two-sentence answers, read aloud', hi: 'दो लाइन में जवाब, बोलकर', mr: 'दोन ओळींची उत्तरे', ta: 'இரண்டு வரியில் பதில், சத்தமாகப் படித்துக் காட்டும்' },
   'ws.r.police':     { en: 'Police won\u2019t file', hi: 'पुलिस शिकायत नहीं लिख रही', mr: 'पोलिस नोंद करत नाहीत', ta: 'போலீஸ் புகாரை எடுக்கவில்லை' },
   'ws.r.violence':   { en: 'Violence at home', hi: 'घर में हिंसा', mr: 'घरात हिंसा', ta: 'வீட்டில் வன்முறை' },
-  'ws.r.thrown':     { en: 'Thrown out of home', hi: 'घर से निकाल दिया', mr: 'घराबाहेर काढले', ta: 'வீட்டை விட்டு வெளியேற்றினார்கள்' },
+  'ws.r.thrown':     { en: 'Thrown out of home', hi: 'घर से निकाल दिया', mr: 'घराबाहेर काढले', ta: 'வீட்டை விட்டு விரட்டினார்கள்' },
   'ws.r.dowry':      { en: 'Dowry demands', hi: 'दहेज की माँग', mr: 'हुंड्याची मागणी', ta: 'வரதட்சணை கேட்கிறார்கள்' },
   'ws.r.work':       { en: 'Harassment at work', hi: 'काम की जगह पर उत्पीड़न', mr: 'कामावर छळ', ta: 'வேலை இடத்தில் தொல்லை' },
   'ws.r.stalking':   { en: 'Stalking & online abuse', hi: 'पीछा करना, ऑनलाइन परेशान करना', mr: 'पाठलाग व ऑनलाइन छळ', ta: 'பின்தொடர்தல் & ஆன்லைன் தொல்லை' },
@@ -135,7 +135,7 @@ export const UI: Record<string, L> = {
   'ws.r.arrested':   { en: 'If a woman is arrested', hi: 'महिला की गिरफ़्तारी पर', mr: 'महिलेला अटक झाल्यास', ta: 'ஒரு பெண் கைது செய்யப்பட்டால்' },
   'ws.r.children':   { en: 'Children\u2019s safety', hi: 'बच्चों की सुरक्षा', mr: 'मुलांची सुरक्षा', ta: 'குழந்தைகளின் பாதுகாப்பு' },
   'ws.tools':        { en: 'Safety tools', hi: 'सेफ़्टी टूल्स', mr: 'सुरक्षा साधने', ta: 'பாதுகாப்பு டூல்ஸ்' },
-  'ws.circle':       { en: 'Trusted circle', hi: 'भरोसेमंद लोग', mr: 'विश्वासू मंडळ', ta: 'நம்பிக்கையானவர்கள்' },
+  'ws.circle':       { en: 'Trusted circle', hi: 'भरोसेमंद लोग', mr: 'विश्वासू मंडळ', ta: 'நம்பிக்கை வட்டம்' },
   'ws.circle.sub':   { en: 'No one added yet', hi: 'अभी तक कोई नहीं जोड़ा गया', mr: 'अजून कोणीही जोडलेले नाही', ta: 'இன்னும் யாரையும் சேர்க்கவில்லை' },
   'ws.circle.sub.empty': { en: 'No one added yet', hi: 'अभी तक कोई नहीं जोड़ा गया', mr: 'अजून कोणीही जोडलेले नाही', ta: 'இன்னும் யாரையும் சேர்க்கவில்லை' },
   'ws.circle.sub.count': { en: '{n} of 3 people added', hi: '3 में से {n} जोड़े गए', mr: '3 पैकी {n} जोडले', ta: '3 பேரில் {n} பேரைச் சேர்த்தீர்கள்' },
@@ -153,7 +153,7 @@ export const UI: Record<string, L> = {
   'ws.talk.sub':     { en: 'Emergency numbers (calling will be enabled in a future update)', hi: 'आपातकालीन नंबर (कॉलिंग भविष्य के अपडेट में सक्षम होगी)', mr: 'आपत्कालीन क्रमांक (कॉलिंग भविष्यातील अपडेटमध्ये सक्षम होईल)', ta: 'அவசர எண்கள் (அழைப்பு வசதி அடுத்த அப்டேட்டில் வரும்)' },
   // v2.2 phase 6 (UI_V22_P6): built only from already-approved strings —
   // the 'ws.talk.sub' prefix + the 'em.tapcall' text used on Emergency.
-  'ws.talk.sub.v22': { en: 'Emergency numbers — Tap to open dialler', hi: 'इमरजेंसी नंबर, डायलर खोलने के लिए टैप करें', mr: 'आपत्कालीन क्रमांक — डायलर उघडण्यासाठी टॅप करा', ta: 'அவசர எண்கள் — டயலரைத் திறக்க தட்டவும்' },
+  'ws.talk.sub.v22': { en: 'Emergency numbers — Tap to open dialler', hi: 'इमरजेंसी नंबर, डायलर खोलने के लिए टैप करें', mr: 'आपत्कालीन क्रमांक — डायलर उघडण्यासाठी टॅप करा', ta: 'அவசர எண்கள் — அழைக்க தட்டுங்கள்' },
   'ws.plan':         { en: 'My safety plan', hi: 'मेरा सेफ़्टी प्लान', mr: 'माझी सुरक्षा योजना', ta: 'என் பாதுகாப்புத் திட்டம்' },
   'ws.plan.sub':     { en: 'Answer 8 questions at your own pace. Nothing is shared unless you choose.', hi: '8 सवालों के जवाब आराम से दें। आपके चाहे बिना कुछ शेयर नहीं होता।', mr: '8 प्रश्नांची उत्तरे तुमच्या गतीने द्या. तुम्ही निवडल्याशिवाय काहीही शेअर होत नाही.', ta: '8 கேள்விகளுக்கு நிதானமாகப் பதில் சொல்லுங்கள். நீங்கள் விரும்பாமல் எதுவும் பகிரப்படாது.' },
   'ws.start':        { en: 'Start', hi: 'शुरू करें', mr: 'सुरू करा', ta: 'தொடங்கு' },
@@ -165,14 +165,14 @@ export const UI: Record<string, L> = {
   'hl.talk':         { en: 'Talk', hi: 'बातचीत', mr: 'बोला', ta: 'பேச' },
 
   // ── Emergency ────────────────────────────────────────────────────
-  'em.danger':       { en: 'YOU MAY BE IN DANGER', hi: 'आप खतरे में हो सकते हैं', mr: 'तुम्ही धोक्यात असू शकता', ta: 'நீங்கள் ஆபத்தில் இருக்கலாம்' },
+  'em.danger':       { en: 'YOU MAY BE IN DANGER', hi: 'आप खतरे में हो सकते हैं', mr: 'तुम्ही धोक्यात असू शकता', ta: 'ஆபத்தில் இருக்கலாம்' },
   // v2.2 design spec subtitle: "Pick one. Each button does one thing."
   'em.subtitle':     { en: 'Pick one. Each button does one thing.', hi: 'एक चुनें। हर बटन एक काम करता है।', mr: 'एक निवडा. प्रत्येक बटण एक काम करते.', ta: 'ஒன்றைத் தேர்வு செய்யுங்கள். ஒவ்வொரு பட்டனும் ஒரு வேலை மட்டும் செய்யும்.' },
   'em.quickexit':    { en: 'Quick exit', hi: 'तुरंत बाहर', mr: 'त्वरित बाहेर', ta: 'உடனே வெளியேற' },
-  'em.tapcall':      { en: 'Tap to open dialler', hi: 'डायलर खोलने के लिए टैप करें', mr: 'डायलर उघडण्यासाठी टॅप करा', ta: 'டயலரைத் திறக்க தட்டவும்' },
+  'em.tapcall':      { en: 'Tap to open dialler', hi: 'डायलर खोलने के लिए टैप करें', mr: 'डायलर उघडण्यासाठी टॅप करा', ta: 'அழைக்க தட்டுங்கள்' },
   'em.oneNumber':    { en: 'Police · ambulance · women\u2019s help — one number', hi: 'पुलिस · एम्बुलेंस · महिला मदद — एक नंबर' },
   'em.silent':       { en: 'Silent alert', hi: 'साइलेंट अलर्ट' },
-  'em.silent.sub':   { en: 'Send an alert to my circle', hi: 'मेरे लोगों को अलर्ट भेजें', mr: 'विश्वासू व्यक्तींना अलर्ट पाठवा', ta: 'என் நம்பிக்கையானவர்களுக்கு அலர்ட் அனுப்ப' },
+  'em.silent.sub':   { en: 'Send an alert to my circle', hi: 'मेरे लोगों को अलर्ट भेजें', mr: 'विश्वासू व्यक्तींना अलर्ट पाठवा', ta: 'என் ஆட்களுக்கு அலர்ட் அனுப்ப' },
   'em.record':       { en: 'Record now', hi: 'अभी रिकॉर्ड करें' },
   'em.record.sub':   { en: 'Works without network', hi: 'बिना नेटवर्क काम करता है' },
   'em.officer':      { en: 'Officer card', hi: 'अधिकारी कार्ड' },
@@ -210,7 +210,7 @@ export const UI: Record<string, L> = {
 
   // ── My files ─────────────────────────────────────────────────────
   'mf.title':        { en: 'My files', hi: 'मेरी फ़ाइलें', mr: 'माझ्या फायली', ta: 'என் ஃபைல்கள்' },
-  'mf.pin':          { en: 'Private to your account', hi: 'सिर्फ़ आपके अकाउंट में', mr: 'फक्त तुमच्या खात्यापुरते', ta: 'உங்கள் கணக்கில் மட்டும் தெரியும்' },
+  'mf.pin':          { en: 'Private to your account', hi: 'सिर्फ़ आपके अकाउंट में', mr: 'फक्त तुमच्या खात्यापुरते', ta: 'உங்களுக்கு மட்டும்' },
   'mf.active':       { en: 'Active', hi: 'चालू', mr: 'सक्रिय', ta: 'நடப்பவை' },
   'mf.evidence':     { en: 'Evidence', hi: 'सबूत', mr: 'पुरावा', ta: 'ஆதாரம்' },
   'mf.documents':    { en: 'Documents', hi: 'दस्तावेज़', mr: 'कागदपत्रे', ta: 'ஆவணங்கள்' },
@@ -234,7 +234,7 @@ export const UI: Record<string, L> = {
   'me.advocate':     { en: 'Advocates', hi: 'वकील', mr: 'वकील', ta: 'வக்கீல்கள்' },
   'me.settings':     { en: 'Settings', hi: 'सेटिंग्स', mr: 'सेटिंग्ज', ta: 'அமைப்புகள்' },
   'me.editProfile':  { en: 'Edit profile', hi: 'प्रोफ़ाइल बदलें', mr: 'प्रोफाइल संपादित करा', ta: 'புரொஃபைலைத் திருத்த' },
-  'me.trustedCircle':{ en: 'Trusted Circle', hi: 'भरोसेमंद लोग', mr: 'ट्रस्टेड सर्कल', ta: 'நம்பிக்கையானவர்கள்' },
+  'me.trustedCircle':{ en: 'Trusted Circle', hi: 'भरोसेमंद लोग', mr: 'ट्रस्टेड सर्कल', ta: 'நம்பிக்கை வட்டம்' },
   'me.safetyPhrase':{ en: 'Safety phrase & voice alert', hi: 'गुप्त वाक्य और आवाज़ अलर्ट', mr: 'सुरक्षा वाक्य आणि आवाज अलर्ट', ta: 'ரகசிய வாக்கியம் & குரல் அலர்ட்' },
   'me.familyJourney':{ en: 'Family Journey', hi: 'फ़ैमिली जर्नी', mr: 'फॅमिली जर्नी', ta: 'குடும்பப் பயணம்' },
   'me.notifications':{ en: 'Notifications', hi: 'सूचनाएँ', mr: 'सूचना', ta: 'அறிவிப்புகள்' },

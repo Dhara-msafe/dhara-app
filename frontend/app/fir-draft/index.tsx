@@ -1416,8 +1416,8 @@ ${data.bot_message}`);
                   </View>
                   <View style={styles.moduleInfo}>
                     {/* UI_V22_SWEEP: two lines at 390px instead of cutting the text off. */}
-                    <Text style={[styles.moduleLabel, isSelected && { color: mod.color }]} numberOfLines={UI_V22_SWEEP ? 2 : 1}>{mod.label}</Text>
-                    <Text style={styles.moduleSub} numberOfLines={UI_V22_SWEEP ? 3 : 1}>{mod.sublabel}</Text>
+                    <Text style={[styles.moduleLabel, isSelected && { color: mod.color }]} numberOfLines={UI_V22_SWEEP ? 3 : 1}>{mod.label}</Text>
+                    <Text style={styles.moduleSub} numberOfLines={UI_V22_SWEEP ? 5 : 1}>{mod.sublabel}</Text>
                     <Text style={[styles.moduleBns, { color: mod.color }]} numberOfLines={UI_V22_SWEEP ? 2 : 1}>{mod.bns}</Text>
                   </View>
                   {isSelected && (
