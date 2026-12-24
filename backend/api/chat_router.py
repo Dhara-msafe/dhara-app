@@ -2182,7 +2182,11 @@ async def delete_bookmark(client_id: str, user: dict = Depends(current_user)):
 # The draft text itself is assembled ON THE DEVICE from a fixed template (no LLM
 # call, so it is deterministic and costs nothing). This endpoint only meters the
 # entitlement: while DRAFTS_LIMIT_ENABLED is off, every notice is free.
-DRAFT_TYPES = {"cheque_bounce", "deposit_refund", "unpaid_salary", "sp_complaint"}
+DRAFT_TYPES = {
+    "cheque_bounce", "deposit_refund", "unpaid_salary", "sp_complaint",
+    "consumer_notice", "money_recovery", "rti_application",
+    "bank_fraud", "lost_item", "workplace_harassment", "domestic_violence",
+}
 
 
 @router.post("/drafts/consume")

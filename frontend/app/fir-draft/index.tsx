@@ -1461,6 +1461,12 @@ ${data.bot_message}`);
             })}
           </View>
 
+          <Pressable testID="fir-lost-item" style={(s) => [styles.lostRow, focusRingStyle(s)]} onPress={() => router.push('/drafts/lost_item')} accessibilityRole="button" accessibilityLabel="Lost something, not stolen? Make a lost report">
+            <Ionicons name="search-outline" size={18} color={NAVY} />
+            <Text style={styles.lostText}>Lost something, not stolen? Make a lost report</Text>
+            <Ionicons name="chevron-forward" size={18} color={MUTED} />
+          </Pressable>
+
           {/* Language picker */}
           <Text style={styles.langLabel}>Draft language</Text>
           <View style={styles.langRow}>
@@ -2460,6 +2466,8 @@ const styles = StyleSheet.create({
   langChipText: { fontSize: 12, color: MUTED, fontFamily: 'InterMedium'},
   langChipTextActive: { color: '#fff' },
   // ── Module grid ────────────────────────────────────────────────────────────
+  lostRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE, marginBottom: 16 },
+  lostText: { flex: 1, color: NAVY, fontFamily: 'InterSemiBold', fontSize: 13 },
   moduleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 22 },
   moduleCard: {
     width: '47.5%', flexDirection: 'row', alignItems: 'center', gap: 8,

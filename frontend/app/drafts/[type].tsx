@@ -9,6 +9,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { draftByType } from '@/src/drafts';
+import { handedOver } from '@/src/fir/complaintLetters';
 import { addToHistory } from '@/src/draftHistory';
 // NF-UI-REV-04 (Group E, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring. No API/routing/state changes.
@@ -32,7 +33,7 @@ export default function DraftForm() {
   const { token, user, refreshUser } = useAuth();
   const spec = useMemo(() => draftByType(String(type)), [type]);
   const [typed, setTyped] = useState<Record<string, string>>(() => {
-    if (!prefill) return {};
+    if (!prefill) return handedOver(String(type));
     try {
       const parsed = JSON.parse(String(prefill));
       return typeof parsed === 'object' && parsed ? parsed : {};
@@ -50,6 +51,7 @@ export default function DraftForm() {
   const [copied, setCopied] = useState(false);
   const [savingPdf, setSavingPdf] = useState(false);
   const hasPrefill = !!prefill;
+  const [fromComplaint] = useState(() => !prefill && Object.keys(handedOver(String(type))).length > 0);
 
   if (!spec) {
     return (
@@ -95,7 +97,7 @@ export default function DraftForm() {
       setGenerated(text);
       // Save to on-device history so the user can reopen, edit or resend this
       // exact notice later without spending another draft from the quota.
-      addToHistory({ type: spec.type, title: spec.title, text, lang: 'en' }).catch(() => {});
+      if (!spec.keepOffDevice) addToHistory({ type: spec.type, title: spec.title, text, lang: 'en' }).catch(() => {});
       refreshUser().catch(() => {});
     } catch {
       crossAlert('Could not create the notice', 'Please check your connection and try again.');
@@ -115,9 +117,12 @@ export default function DraftForm() {
     if (!generated) return;
     setSavingPdf(true);
     try {
-      await saveHtmlAsPdf(letterHtml(spec.title, generated), pdfFileName(spec.title));
+      const name = spec.keepOffDevice ? 'Application' : spec.title;
+      await saveHtmlAsPdf(letterHtml(name, generated), pdfFileName(name));
     } catch {
-      crossAlert('Could not make the PDF', 'Your notice is safe in Notice history. Please try again, or use Copy.');
+      crossAlert('Could not make the PDF', spec.keepOffDevice
+        ? 'Please try again, or use Copy. Do not leave this page yet: the letter is not kept in the app.'
+        : 'Your notice is safe in Notice history. Please try again, or use Copy.');
     } finally {
       setSavingPdf(false);
     }
@@ -159,9 +164,18 @@ export default function DraftForm() {
               <Ionicons name="information-circle-outline" size={16} color={theme.colors.onSurfaceSecondary} />
               <Text style={styles.legalDisclaimerText}>
                 This is a template for your use. Review all details before submitting.{' '}
-                DHARA does not create an advocate-client relationship.
+                DHARA does not create an advocate-client relationship.{' '}
+                If you can, show it to a lawyer or free legal aid (15100) first.
               </Text>
             </View>
+            {spec.keepOffDevice && (
+              <View style={styles.prefillBanner} testID="draft-private-note">
+                <Ionicons name="lock-closed-outline" size={16} color={theme.colors.brand} />
+                <Text style={styles.prefillBannerText}>
+                  Could someone else open this phone? This letter is not kept in the app. A PDF you save stays on the phone, so delete it after printing.
+                </Text>
+              </View>
+            )}
             <View style={styles.output} testID="draft-output">
               <Text style={styles.outputText} selectable>{generated}</Text>
             </View>
@@ -222,14 +236,31 @@ export default function DraftForm() {
               <Ionicons name="information-circle-outline" size={16} color={theme.colors.onSurfaceSecondary} />
               <Text style={styles.legalDisclaimerText}>
                 This is a template for your use. Review all details before submitting.{' '}
-                DHARA does not create an advocate-client relationship.
+                DHARA does not create an advocate-client relationship.{' '}
+                If you can, show it to a lawyer or free legal aid (15100) first.
               </Text>
             </View>
+            {spec.keepOffDevice && (
+              <View style={styles.prefillBanner} testID="draft-private-note">
+                <Ionicons name="lock-closed-outline" size={16} color={theme.colors.brand} />
+                <Text style={styles.prefillBannerText}>
+                  Could someone else open this phone? This letter is not kept in the app. A PDF you save stays on the phone, so delete it after printing.
+                </Text>
+              </View>
+            )}
+            {fromComplaint && (
+              <View style={styles.prefillBanner} testID="draft-from-complaint">
+                <Ionicons name="checkmark-circle-outline" size={16} color={theme.colors.brand} />
+                <Text style={styles.prefillBannerText}>
+                  We filled in what you told us in your police complaint. Check it, and add what is missing.
+                </Text>
+              </View>
+            )}
             {hasPrefill && (
               <View style={styles.prefillBanner} testID="draft-prefill-banner">
                 <Ionicons name="scan-outline" size={16} color={theme.colors.brand} />
                 <Text style={styles.prefillBannerText}>
-                  Some fields were filled in from your scanned document — please check each one before writing the notice.
+                  Some fields were filled in from your scanned document — please check each one before writing the letter.
                 </Text>
               </View>
             )}
@@ -250,7 +281,7 @@ export default function DraftForm() {
               </View>
             ))}
             <Text style={styles.hint}>
-              Leave a field blank and a blank line appears in the notice for you to fill by hand.
+              Leave a field blank and a blank line appears in the letter for you to fill by hand.
             </Text>
           </KeyboardAwareScrollView>
           <View style={styles.actionBar}>
@@ -260,7 +291,7 @@ export default function DraftForm() {
               onPress={onGenerate}
               disabled={busy}
               accessibilityRole="button"
-              accessibilityLabel="Write my notice"
+              accessibilityLabel="Write my letter"
               accessibilityState={{ disabled: busy, busy }}
             >
               {busy ? (
@@ -268,7 +299,7 @@ export default function DraftForm() {
               ) : (
                 <>
                   <Ionicons name="document-text-outline" size={18} color={theme.colors.onBrandSecondary} />
-                  <Text style={styles.primaryBtnText}>Write my notice</Text>
+                  <Text style={styles.primaryBtnText}>Write my letter</Text>
                 </>
               )}
             </Pressable>

@@ -1,4 +1,7 @@
 """The backup police letter, the notice types and the notice limit."""
+import re
+from pathlib import Path
+
 import fir_engine as F
 import pytest
 from config import settings
@@ -33,9 +36,12 @@ async def test_backup_letter_is_complete_in_every_language(monkeypatch, lang, na
 
 
 def test_every_notice_type_is_accepted():
+    """The list on the phone (frontend/src/drafts.ts), the server and the scanner agree."""
     from api.chat_router import DRAFT_TYPES
     from api.scan_router import TEMPLATE_FIELDS
-    assert DRAFT_TYPES == set(TEMPLATE_FIELDS)
+    source = (Path(__file__).parents[2] / "frontend/src/drafts.ts").read_text(encoding="utf-8")
+    assert DRAFT_TYPES == set(re.findall(r"^    type: '(\w+)'", source, re.M))
+    assert set(TEMPLATE_FIELDS) <= DRAFT_TYPES
 
 
 def test_no_dead_end_while_the_limit_is_off():
