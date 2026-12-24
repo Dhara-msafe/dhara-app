@@ -1,0 +1,33 @@
+/**
+ * Liquid-glass face for small surfaces (cards, tabs, buttons): a soft tint, a
+ * light band across the top and a thin bright rim, drawn behind the content.
+ *
+ * It uses no live blur, so a long list scrolls smoothly, and the light look
+ * for weak phones (glassGate) draws nothing: the parent's own flat colour
+ * stays. Put it first inside a parent that has the same borderRadius.
+ */
+import { StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { GLASS_LITE } from './glassGate';
+
+const TONES = {
+  clear: { fill: ['#FFFFFF', '#FBF5E8'], sheen: ['rgba(255,255,255,1)', 'rgba(255,255,255,0.2)'], rim: 'rgba(255,255,255,0.95)' },
+  navy: { fill: ['#1B4B80', '#082B4F'], sheen: ['rgba(255,255,255,0.34)', 'rgba(255,255,255,0.03)'], rim: 'rgba(255,255,255,0.28)' },
+  gold: { fill: ['#F4D084', '#E3AE45'], sheen: ['rgba(255,255,255,0.6)', 'rgba(255,255,255,0.08)'], rim: 'rgba(255,255,255,0.6)' },
+} as const;
+
+export function GlassFill({ radius, tone = 'clear' }: { radius: number; tone?: keyof typeof TONES }) {
+  if (GLASS_LITE) return null;
+  const t = TONES[tone];
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+      <LinearGradient colors={t.fill} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={t.sheen} style={styles.sheen} />
+      <View style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 1, borderColor: t.rim }]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheen: { position: 'absolute', top: 0, left: 0, right: 0, height: '46%', borderBottomLeftRadius: 22, borderBottomRightRadius: 22 },
+});

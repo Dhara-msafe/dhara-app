@@ -2,7 +2,7 @@ import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
-  ActivityIndicator, Modal, Alert, TouchableOpacity,
+  ActivityIndicator, Modal, Alert, TouchableOpacity, Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +19,8 @@ import {
 } from '@/src/home/complaints';
 import { useScanHistory, type ScanHistoryItem } from '@/src/home/scanHistory';
 import { FirstTip } from '@/src/guide/FirstTip';
+import { GLASS_LITE } from '@/src/ui/glassGate';
+import { GlassFill } from '@/src/ui/GlassFill';
 
 const c = theme.colors;
 
@@ -42,6 +44,14 @@ const COMPLAINTS_LABEL: Record<string, string> = { hi: 'शिकायतें
 
 /** Dark enough to read on the light chips (4.5:1 or better). */
 const ORANGE = '#A84F12';
+/** Icons sit on a navy glass tile; the light look keeps the pale tile. */
+const ICON = GLASS_LITE ? c.navy : '#FFFFFF';
+
+/** Soft lift under each glass surface. */
+const LIFT: any = Platform.select({
+  web: { boxShadow: '0 6px 18px rgba(11,29,58,0.10), 0 1px 3px rgba(11,29,58,0.06)' },
+  default: { shadowColor: '#0B1D3A', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
+});
 
 const ACTIVE_ACTIONS = [
   { id: 'archive',  icon: 'archive-outline',       label: 'Archive',              color: c.navy },
@@ -220,6 +230,7 @@ export default function MyFiles() {
 
     return (
       <View key={item.session_id} style={styles.fileCard}>
+        <GlassFill radius={20} />
         <Pressable
           style={(s) => [styles.cardBody, focusRingStyle(s)]}
           onPress={() => openCase(item)}
@@ -250,6 +261,7 @@ export default function MyFiles() {
             onPress={() => (putAway ? setItemState(item.session_id, 'active') : openCase(item))}
             accessibilityRole="button"
           >
+            <GlassFill radius={14} tone={putAway ? 'clear' : 'gold'} />
             <Text style={styles.goldBtnTxt}>{putAway ? 'Restore to active' : 'Continue'}</Text>
           </Pressable>
           <Pressable
@@ -259,6 +271,7 @@ export default function MyFiles() {
             accessibilityLabel="More options"
             hitSlop={8}
           >
+            <GlassFill radius={14} />
             <Ionicons name="ellipsis-horizontal" size={18} color={c.navy} />
           </Pressable>
         </View>
@@ -310,7 +323,8 @@ export default function MyFiles() {
         accessibilityRole="button"
         accessibilityLabel={`${complaintTitle(item)}, draft ready`}
       >
-        <View style={styles.resolvedIcon}><Ionicons name="document-text-outline" size={20} color={c.navy} /></View>
+        <GlassFill radius={20} />
+        <View style={styles.resolvedIcon}><GlassFill radius={14} tone="navy" /><Ionicons name="document-text-outline" size={20} color={ICON} /></View>
         <View style={{ flex: 1 }}>
           <Text style={styles.resolvedTitle} numberOfLines={1}>{complaintTitle(item)}</Text>
           <Text style={styles.resolvedSub}>Draft ready{date ? ` · ${date}` : ''}</Text>
@@ -329,8 +343,10 @@ export default function MyFiles() {
       accessibilityRole="button"
       accessibilityLabel={f.caption || f.filename}
     >
+      <GlassFill radius={20} />
       <View style={styles.attachChip}>
-        <Ionicons name={EVIDENCE_ICON[f.file_type || ''] || 'document-attach-outline'} size={20} color={c.navy} />
+        <GlassFill radius={14} tone="navy" />
+        <Ionicons name={EVIDENCE_ICON[f.file_type || ''] || 'document-attach-outline'} size={20} color={ICON} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.evidenceName} numberOfLines={1}>{f.caption || f.filename}</Text>
@@ -353,7 +369,8 @@ export default function MyFiles() {
         accessibilityRole="button"
         accessibilityLabel={item.summary || item.extracted_text || 'Scanned document'}
       >
-        <View style={styles.resolvedIcon}><Ionicons name="camera-outline" size={20} color={c.navy} /></View>
+        <GlassFill radius={20} />
+        <View style={styles.resolvedIcon}><GlassFill radius={14} tone="navy" /><Ionicons name="camera-outline" size={20} color={ICON} /></View>
         <View style={{ flex: 1 }}>
           <Text style={styles.resolvedTitle} numberOfLines={2}>{item.summary || item.extracted_text || 'Scanned document'}</Text>
           <Text style={styles.resolvedSub}>Scanned{date ? ` · ${date}` : ''}</Text>
@@ -365,11 +382,13 @@ export default function MyFiles() {
 
   const Empty = ({ icon, title, sub, cta, onPress }: { icon: any; title: string; sub: string; cta?: string; onPress?: () => void }) => (
     <View style={styles.empty}>
+      <GlassFill radius={20} />
       <Ionicons name={icon} size={30} color={c.onSurfaceTertiary} />
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptySub}>{sub}</Text>
       {cta && onPress && (
         <Pressable style={(s) => [styles.goldBtn, focusRingStyle(s)]} onPress={onPress} accessibilityRole="button">
+          <GlassFill radius={14} tone="gold" />
           <Text style={styles.goldBtnTxt}>{cta}</Text>
         </Pressable>
       )}
@@ -470,6 +489,7 @@ export default function MyFiles() {
 
         {/* Tabs */}
         <View style={styles.tabs}>
+          <GlassFill radius={20} />
           {tabsData.map(([id, label, n]) => (
             <Pressable
               key={id}
@@ -480,6 +500,7 @@ export default function MyFiles() {
               accessibilityLabel={`${label}, ${n}`}
               accessibilityState={{ selected: tab === id }}
             >
+              {tab === id && <GlassFill radius={15} tone="navy" />}
               <Text style={[styles.tabTxt, tab === id && styles.tabTxtActive]} numberOfLines={1}>{label} {n}</Text>
             </Pressable>
           ))}
@@ -496,6 +517,7 @@ export default function MyFiles() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: filter === f }}
               >
+                <GlassFill radius={22} tone={filter === f ? 'gold' : 'clear'} />
                 <Text style={[styles.filterTxt, filter === f && styles.filterTxtActive]}>{FILTER_LABEL[f]}</Text>
               </Pressable>
             ))}
@@ -545,7 +567,8 @@ export default function MyFiles() {
           onPress={() => setMenuItemId(null)}
         >
           {/* onStartShouldSetResponder: a tap between the rows must not close the sheet */}
-          <View style={[styles.menuSheet, { paddingBottom: insets.bottom + 20 }]} onStartShouldSetResponder={() => true}>
+          <View style={[styles.menuSheet, { marginBottom: insets.bottom + 10 }]} onStartShouldSetResponder={() => true}>
+            <GlassFill radius={28} />
             <View style={styles.menuHandle} />
             <Text style={styles.menuTitle}>File options</Text>
             {!!menuItem && <Text style={styles.menuSub} numberOfLines={1}>{complaintTitle(menuItem)}</Text>}
@@ -584,21 +607,21 @@ const styles = StyleSheet.create({
   guestNoticeTxt:{ flex: 1, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink, lineHeight: 16 },
 
   // Tabs
-  tabs:          { flexDirection: 'row', gap: 4, marginTop: 4, marginBottom: 14, padding: 4, borderRadius: 16, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
-  tab:           { flexGrow: 1, flexShrink: 1, minHeight: 44, borderRadius: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  tabs:          { ...LIFT, flexDirection: 'row', gap: 4, marginTop: 4, marginBottom: 14, padding: 4, borderRadius: 20, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
+  tab:           { flexGrow: 1, flexShrink: 1, minHeight: 44, borderRadius: 15, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   tabActive:     { backgroundColor: c.navy },
   tabTxt:        { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.ink },
   tabTxtActive:  UI_REVISION_V1 ? { color: '#fff', fontFamily: theme.fonts.bodyBold } : { color: '#fff' },
 
   // Filter bar
   filterRow:          { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, rowGap: 6, paddingBottom: 14, alignItems: 'center' },
-  filterChip:         { flexDirection: 'row', alignItems: 'center', minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
+  filterChip:         { flexDirection: 'row', alignItems: 'center', minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 22, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
   filterChipActive:   { backgroundColor: c.goldMuted, borderColor: c.gold },
   filterTxt:          { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
   filterTxtActive:    { color: c.navy, fontFamily: theme.fonts.bodySemiBold },
 
   // Card
-  fileCard:      { backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
+  fileCard:      { ...LIFT, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
   cardBody:      { flex: 1 },
   fileHead:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   fileTitle:     { flex: 1, fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
@@ -614,14 +637,14 @@ const styles = StyleSheet.create({
 
   // Card action row
   actionRow:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
-  goldBtn:       { backgroundColor: c.gold, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18 },
+  goldBtn:       { backgroundColor: c.gold, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 18 },
   goldBtnTxt:    { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy },
   cardBtn:       { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   restoreBtn:    { backgroundColor: c.surface, borderWidth: 1, borderColor: c.navy },
   // 27 Nov: Try again is navy on light screens everywhere.
   retryBtn:      { backgroundColor: c.navy, borderRadius: 14, minHeight: 48, justifyContent: 'center', paddingHorizontal: 24 },
   retryTxt:      { color: '#fff', fontSize: 14 },
-  iconBtn:       { width: 44, height: 44, borderRadius: 12, backgroundColor: c.surfaceSecondary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.lines },
+  iconBtn:       { width: 44, height: 44, borderRadius: 14, backgroundColor: c.surfaceSecondary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.lines },
 
   // Stack
   stackWrap:     { marginBottom: 2 },
@@ -636,21 +659,21 @@ const styles = StyleSheet.create({
 
   // Misc
   loadingWrap:   { paddingVertical: 50, alignItems: 'center' },
-  empty:         { alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 16, backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.lines },
+  empty:         { ...LIFT, alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 16, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.lines },
   emptyTitle:    { fontFamily: theme.fonts.displayBold, fontSize: 15, color: c.ink, textAlign: 'center', marginTop: 4 },
   emptySub:      { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, textAlign: 'center', lineHeight: 17 },
-  evidenceRow:   { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
+  evidenceRow:   { ...LIFT, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
   evidenceName:  { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
   evidenceMeta:  { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
-  attachChip:    { width: 44, height: 44, borderRadius: 12, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
-  resolvedCard:  { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
-  resolvedIcon:  { width: 44, height: 44, borderRadius: 12, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
+  attachChip:    { width: 44, height: 44, borderRadius: 14, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
+  resolvedCard:  { ...LIFT, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
+  resolvedIcon:  { width: 44, height: 44, borderRadius: 14, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
   resolvedTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
   resolvedSub:   { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
 
   // Action menu sheet
   overlay:       { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  menuSheet:     { backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 12 },
+  menuSheet:     { ...LIFT, backgroundColor: c.surface, borderRadius: 28, marginHorizontal: 10, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12 },
   menuHandle:    { width: 40, height: 4, borderRadius: 2, backgroundColor: c.lines, alignSelf: 'center', marginBottom: 18 },
   menuTitle:     { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
   menuSub:       { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, marginTop: 2, marginBottom: 8 },
