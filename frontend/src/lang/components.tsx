@@ -10,11 +10,13 @@ import React from 'react';
 import {
   Alert as RNAlert,
   Pressable as RNPressable,
+  StyleSheet,
   Text as RNText,
   TextInput as RNTextInput,
   TouchableOpacity as RNTouchableOpacity,
 } from 'react-native';
 import type { AlertButton, AlertOptions } from 'react-native';
+import { letterFamily, letterStyle } from './letters';
 import { getAppLang, useAppLang } from './store';
 import { translate } from './translate';
 
@@ -70,13 +72,29 @@ function translateProps(props: any, lang: string): any {
   return next;
 }
 
+/** The line's own words, without those of nested <Text>, which style themselves. */
+function ownWords(children: React.ReactNode): string {
+  const list = Array.isArray(children) ? children : [children];
+  return list.filter(isPiece).join('');
+}
+
+function withLetters(props: any, words: string): any {
+  const family = letterFamily(words);
+  if (!family) return props;
+  return { ...props, style: [props.style, letterStyle(family, StyleSheet.flatten(props.style) ?? {})] };
+}
+
 function withLanguage(Base: any, name: string, translatesChildren: boolean) {
   function Translated(props: any) {
     const lang = useAppLang();
     const shown = translateProps(props, lang);
     if (translatesChildren && lang !== 'en') {
       const children = translateChildren(props.children, lang);
-      if (children) return React.createElement(Base, shown, ...children);
+      if (children) return React.createElement(Base, withLetters(shown, ownWords(children)), ...children);
+    }
+    if (translatesChildren) return React.createElement(Base, withLetters(shown, ownWords(props.children)));
+    if (name === 'TextInput') {
+      return React.createElement(Base, withLetters(shown, String(shown.value || shown.placeholder || '')));
     }
     return React.createElement(Base, shown);
   }

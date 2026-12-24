@@ -231,8 +231,8 @@ def _sent(to, **kw):
 
 
 def test_an_email_follows_the_account_it_is_sent_to():
-    assert _sent("Hi@Example.com") == "आपका Dhara खाता हटा दिया गया है"
+    assert _sent("Hi@Example.com") == "आपका Dhara अकाउंट हटा दिया गया है"
     assert _sent("en@example.com") == "Your Dhara account has been deleted"
     assert _sent("nobody@example.com") == "Your Dhara account has been deleted"
     # The account is already erased, so its language is handed over.
-    assert _sent("nobody@example.com", lang="te") == "మీ Dhara ఖాతా తొలగించబడింది"
+    assert _sent("nobody@example.com", lang="te") == "మీ Dhara అకౌంట్ డిలీట్ అయింది"

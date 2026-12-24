@@ -176,7 +176,7 @@ function ScanHeader({
   };
 
   return (
-    <View style={[headerStyles.header, { paddingTop: insets.top + 6 }]}>
+    <View style={[headerStyles.header, { paddingTop: insets.top + 12 }]}>
       <Pressable
         onPress={showBack ? handleBack : undefined}
         style={[headerStyles.back, !showBack && { opacity: 0 }]}

@@ -73,7 +73,7 @@ export default function AllHelp() {
           <Pressable testID="all-help-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))} style={(st) => [{ width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }, focusRingStyle(st)]} accessibilityRole="button" accessibilityLabel="Go back">
             <Ionicons name="chevron-back" size={24} color={c.navy} />
           </Pressable>
-          <Text style={styles.title}>{tr('all.title', lang)} <Text style={styles.titleHi}>सारी मदद</Text></Text>
+          <Text style={styles.title}>{tr('all.title', lang)}{lang === 'en' ? <Text style={styles.titleHi}> सारी मदद</Text> : null}</Text>
         </View>
 
         <View style={styles.searchWrap}>

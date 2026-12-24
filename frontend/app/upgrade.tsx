@@ -86,11 +86,11 @@ export default function Upgrade() {
     },
     te: {
       headerTitle: 'Dhara Pro',
-      heroTitle: 'న్యాయవాది స్థాయి లోతైన సమాధానాలు',
-      heroSub: 'నిర్మాణాత్మకమైన, చర్య యోగ్యమైన, డ్రాఫ్ట్‌లు సహా.',
-      whatYouGet: 'మీకు ఏమి లభిస్తుంది',
-      alreadyPro: 'మీరు ఇప్పటికే Pro సభ్యుడు',
-      disclaimer: 'Pro మరింత వివరణాత్మక AI సమాధానాలు అందిస్తుంది. ఇది న్యాయ సలహా కాదు.',
+      heroTitle: 'లాయర్ ఇచ్చినట్టు వివరమైన సమాధానాలు',
+      heroSub: 'ఏం చేయాలో వరుసగా, డ్రాఫ్ట్‌లతో సహా.',
+      whatYouGet: 'మీకు ఏం వస్తుంది',
+      alreadyPro: 'మీరు ఇప్పటికే Proలో ఉన్నారు',
+      disclaimer: 'Pro ఇంకా వివరంగా AI సమాధానాలు ఇస్తుంది. ఇది లీగల్ సలహా కాదు.',
     },
     mr: {
       headerTitle: 'Dhara Pro',

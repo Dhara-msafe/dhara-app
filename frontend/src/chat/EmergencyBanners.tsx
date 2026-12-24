@@ -25,7 +25,7 @@ export function SosEmergencyBanner({ onDismiss, language }: { onDismiss: () => v
     language === 'hi' ? 'तुरंत खतरा? अभी कॉल करें' :
     language === 'mr' ? 'त्वरित धोका? कॉल करा' :
     language === 'ta' ? 'உடனடி ஆபத்து? இப்போது அழைக்கவும்' :
-    language === 'te' ? 'అత్యవసరం? ఇప్పుడు కాల్ చేయండి' :
+    language === 'te' ? 'ఎమర్జెన్సీనా? ఇప్పుడే కాల్ చేయండి' :
     language === 'bn' ? 'জরুরি বিপদ? এখনই ফোন করুন' :
     'In immediate danger? Call now';
 
