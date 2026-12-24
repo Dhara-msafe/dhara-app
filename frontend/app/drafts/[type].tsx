@@ -15,26 +15,40 @@ import { addToHistory } from '@/src/draftHistory';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { focusRingStyle } from '@/src/a11yFocus';
 
-import { shareExternal } from '@/src/outbound';
+import { shareExternal, shouldDispatch } from '@/src/outbound';
+import { letterHtml, pdfFileName } from '@/src/letterHtml';
+import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { HowToSend } from '@/src/ui/HowToSend';
 
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1.
 const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
 
+// Send only works where sharing is switched on; a button that does nothing is left out.
+const CAN_SHARE = shouldDispatch('external_share');
+
 export default function DraftForm() {
   const { type, prefill } = useLocalSearchParams<{ type: string; prefill?: string }>();
   const router = useRouter();
-  const { token, refreshUser } = useAuth();
+  const { token, user, refreshUser } = useAuth();
   const spec = useMemo(() => draftByType(String(type)), [type]);
-  const [values, setValues] = useState<Record<string, string>>(() => {
+  const [typed, setTyped] = useState<Record<string, string>>(() => {
     if (!prefill) return {};
     try {
       const parsed = JSON.parse(String(prefill));
       return typeof parsed === 'object' && parsed ? parsed : {};
     } catch { return {}; }
   });
+  // The name and number are already in the profile, so nobody types them again.
+  // Anything typed or scanned wins, also when a box is cleared.
+  const values = useMemo<Record<string, string>>(() => ({
+    ...(user && !user.is_guest && user.name && { sender_name: user.name }),
+    ...(user && !user.is_guest && user.phone && { sender_phone: user.phone }),
+    ...typed,
+  }), [user, typed]);
   const [generated, setGenerated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [savingPdf, setSavingPdf] = useState(false);
   const hasPrefill = !!prefill;
 
   if (!spec) {
@@ -45,7 +59,8 @@ export default function DraftForm() {
     );
   }
 
-  const set = (k: string, v: string) => setValues((p) => ({ ...p, [k]: v }));
+  const dateCheck = spec.dateCheck?.(values) || null;
+  const set = (k: string, v: string) => setTyped((p) => ({ ...p, [k]: v }));
 
   const onGenerate = async () => {
     if (!token) return;
@@ -96,6 +111,18 @@ export default function DraftForm() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const onSavePdf = async () => {
+    if (!generated) return;
+    setSavingPdf(true);
+    try {
+      await saveHtmlAsPdf(letterHtml(spec.title, generated), pdfFileName(spec.title));
+    } catch {
+      crossAlert('Could not make the PDF', 'Your notice is safe in Notice history. Please try again, or use Copy.');
+    } finally {
+      setSavingPdf(false);
+    }
+  };
+
   const onShare = async () => {
     if (!generated) return;
     try {
@@ -125,7 +152,7 @@ export default function DraftForm() {
           <ScrollView contentContainerStyle={styles.scroll}>
             <View style={styles.deadlineCard}>
               <Ionicons name="time-outline" size={16} color={theme.colors.error} />
-              <Text style={styles.deadlineText}>{spec.deadline}</Text>
+              <Text style={styles.deadlineText}>{dateCheck?.text || spec.deadline}</Text>
             </View>
             {/* Mandatory legal disclosure above every generated notice */}
             <View style={styles.legalDisclaimer} testID="draft-legal-disclaimer">
@@ -138,6 +165,7 @@ export default function DraftForm() {
             <View style={styles.output} testID="draft-output">
               <Text style={styles.outputText} selectable>{generated}</Text>
             </View>
+            <HowToSend steps={spec.howToSend} />
           </ScrollView>
           <View style={styles.actionBar}>
             <Pressable
@@ -151,6 +179,18 @@ export default function DraftForm() {
               <Text style={styles.secondaryBtnText}>{copied ? 'Copied' : 'Copy'}</Text>
             </Pressable>
             <Pressable
+              testID="draft-pdf"
+              style={(s) => [styles.primaryBtn, savingPdf && { opacity: 0.6 }, focusRingStyle(s)]}
+              onPress={onSavePdf}
+              disabled={savingPdf}
+              accessibilityRole="button"
+              accessibilityLabel="Save as PDF or print"
+              accessibilityState={{ disabled: savingPdf, busy: savingPdf }}
+            >
+              <Ionicons name="download-outline" size={18} color={theme.colors.onBrandSecondary} />
+              <Text style={styles.primaryBtnText}>Save PDF</Text>
+            </Pressable>
+            {CAN_SHARE && <Pressable
               testID="draft-share"
               style={(s) => [styles.primaryBtn, focusRingStyle(s)]}
               onPress={onShare}
@@ -159,7 +199,7 @@ export default function DraftForm() {
             >
               <Ionicons name="share-social-outline" size={18} color={theme.colors.onBrandSecondary} />
               <Text style={styles.primaryBtnText}>Send</Text>
-            </Pressable>
+            </Pressable>}
           </View>
         </>
       ) : (
@@ -171,6 +211,12 @@ export default function DraftForm() {
               <Ionicons name="time-outline" size={16} color={theme.colors.error} />
               <Text style={styles.deadlineText}>{spec.deadline}</Text>
             </View>
+            {dateCheck && (
+              <View style={styles.deadlineCard} testID="draft-date-check" accessibilityRole="alert">
+                <Ionicons name="calendar-outline" size={16} color={theme.colors.error} />
+                <Text style={styles.deadlineText}>{dateCheck.text}</Text>
+              </View>
+            )}
             {/* Pre-generation legal disclosure */}
             <View style={styles.legalDisclaimer}>
               <Ionicons name="information-circle-outline" size={16} color={theme.colors.onSurfaceSecondary} />

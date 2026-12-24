@@ -30,7 +30,7 @@ import httpx
 import logging
 
 from fir_texts import (
-    DETAILS, HELPLINES, detail_value, label, reply_to_english, tr_reply, type_name,
+    DETAILS, FALLBACK_LETTER, HELPLINES, detail_value, label, reply_to_english, tr_reply, type_name,
 )
 from services.llm_client import LlmChat, UserMessage, light_model, main_model
 
@@ -1883,10 +1883,14 @@ def _subject_line(desc: Optional[str]) -> str:
     as a fixed line the model must reproduce verbatim. Shared with
     _fallback_draft() so the LLM and offline-fallback letters can never
     disagree on this line."""
-    d = " ".join((desc or "Details to be provided at the time of statement").split())
+    return f"Complaint regarding {_short_text(desc or 'Details to be provided at the time of statement')}"
+
+
+def _short_text(text: str) -> str:
+    d = " ".join(text.split())
     if len(d) > 80:  # cut between words, never in the middle of one
         d = (d[:80].rsplit(" ", 1)[0] or d[:80]).rstrip(" ,.;:-") + "..."
-    return f"Complaint regarding {d}"
+    return d
 
 
 def _detail_lines(slots: dict) -> str:
@@ -1914,7 +1918,7 @@ async def generate_draft(
         (f" — {e.get('caption')}" if e.get('caption') else f" ({e.get('file_type', 'document')})")
         for i, e in enumerate(evidence_files)
     ) or "None attached at this stage"
-    date_str = datetime.now(timezone.utc).strftime("%d %B %Y")
+    date_str = _today().strftime("%d %B %Y")
 
     lang_line = (
         f"Then repeat the ENTIRE letter in {language_name}, "
@@ -1965,6 +1969,7 @@ Date of report: {date_str}
 Write the letter in English, addressed to "The Station House Officer". Under it write exactly "Police Station: ____________" so the complainant can fill it in by hand.
 Include EVERY detail listed above. Do not leave any of them out.
 Write in first person throughout.
+Close the letter with a request to register the FIR and to give a free copy of it under Section 173(2) BNSS. Then write "Yours faithfully,", a line for the signature ("Signature: ____________"), the complainant's name and the contact number.
 IMPORTANT: The letter's Subject line must read EXACTLY (verbatim, do not reword, embellish, or substitute any object/crime term in it): "Subject: {subject_line}"
 IMPORTANT: NEVER use [bracket placeholders] in the letter. If a detail is missing or not provided, write "Not provided" or omit the sentence entirely. Do not leave any square bracket text in the output.
 IMPORTANT: If Injury or Force or threat used above are stated as "no", explicitly state that none occurred (e.g. "No injuries were sustained," "No force or weapon was used"). Never imply force, a weapon, or an injury happened unless the corresponding field above says "yes".
@@ -1991,7 +1996,13 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
         return (await chat.send_message(UserMessage(text=prompt)) or "").strip()
     except Exception as e:
         logger.error(f"[generate_draft] LLM failed: {e}")
-        return _fallback_draft(slots, sec_text, ev_text, date_str, place_display)
+        letter = _fallback_draft(slots, sec_text, ev_text, date_str, place_display)
+        if language in FALLBACK_LETTER:
+            letter += (
+                f"\n\n--- {language_name.upper()} TRANSLATION ---\n\n"
+                + _fallback_translation(slots, sections, evidence_files, language)
+            )
+        return letter
 
 
 def _fallback_draft(slots: dict, sec_text: str, ev_text: str, date_str: str, loc: str) -> str:
@@ -2016,9 +2027,9 @@ I, {name}, wish to register the following complaint.
 Address: {address}
 Contact: {phone}
 
-Date: {inc_date}
-Time: {inc_time}
-Place: {loc}
+Date of incident: {inc_date}
+Time of incident: {inc_time}
+Place of incident: {loc}
 
 What happened:
 
@@ -2030,10 +2041,13 @@ Evidence attached:
 Applicable BNS sections (suggested):
 {sec_text}
 
-I request you to register this FIR and take appropriate legal action.
+I request you to register an FIR, take appropriate legal action, and give me a free copy of the FIR under Section 173(2) BNSS.
 
 Yours faithfully,
+
+Signature: ____________
 {name}
+Contact: {phone}
 Date: {date_str}
 
 ---
@@ -2041,6 +2055,51 @@ Date: {date_str}
 Present at the police station for registration under Section 173(1) BNSS.
 {_BNS_SECTION_DISCLAIMER}
 FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"""
+
+
+def _fallback_translation(slots: dict, sections: list[dict], evidence_files: list[dict], lang: str) -> str:
+    """The backup letter in the person's language. The fixed wording is
+    translated; their own words are kept exactly as they gave them."""
+    t = FALLBACK_LETTER[lang]
+    missing = t["not_given"]
+    name = slots.get("informant_name") or missing
+    phone = slots.get("informant_phone") or missing
+    desc = slots.get("description") or label("place_later", lang)
+    facts = [
+        (t["date_of"], slots.get("incident_date") or missing),
+        (t["time_of"], slots.get("incident_time") or missing),
+        (t["place_of"], _place_text(slots) or label("place_later", lang)),
+    ]
+    for slot, _icon, names in DETAILS:
+        value = detail_value(slots, slot)
+        if value:
+            yes_no = {"yes": "yes", "no": "no"}.get(value.strip().lower())
+            facts.append((names.get(lang) or names["en"], label(yes_no, lang) if yes_no else value))
+    files = [
+        f"• {i}. {e.get('filename') or 'File'}" + (f" — {e['caption']}" if e.get("caption") else "")
+        for i, e in enumerate(evidence_files or [], 1)
+    ] or [f"• {t['no_files']}"]
+    laws = [
+        f"• BNS {s['section_number']}: {_translate_bns_heading(s['section_number'], s['section_heading'], lang)}"
+        for s in sections or []
+    ] or [f"• {t['officer_decides']}"]
+    return "\n".join([
+        t["to"], t["officer"], f"{t['station']}: ____________", "",
+        f"{t['subject']}: {_short_text(desc)}", "",
+        t["sir"], "",
+        t["intro"], "",
+        f"{t['name']}: {name}",
+        f"{label('address', lang)}: {slots.get('informant_address') or missing}",
+        f"{label('phone', lang)}: {phone}", "",
+        f"{label('story', lang)}:", "", desc, "",
+        *[f"{k}: {v}" for k, v in facts], "",
+        f"{label('files', lang)}:", *files, "",
+        f"{label('sections', lang)}:", *laws, label("sections_note", lang), "",
+        t["request"], "",
+        t["faithfully"], "",
+        f"{t['signature']}: ____________", name, f"{t['date']}: {_today().strftime('%d/%m/%Y')}", "",
+        t["draft_note"],
+    ])
 
 
 # ─── Summary builder ──────────────────────────────────────────────────────────

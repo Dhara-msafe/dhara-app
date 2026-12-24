@@ -29,6 +29,11 @@ export type DraftSpec = {
   deadline: string;
   fields: DraftField[];
   build: (v: Record<string, string>) => string;
+  /** What the person does with the finished notice. Shown beside the letter,
+   *  never inside it, so it is not copied or printed for the other side. */
+  howToSend: string[];
+  /** A date check on what was typed, e.g. the last day to send. */
+  dateCheck?: (v: Record<string, string>) => { late: boolean; text: string } | null;
 };
 
 const today = () =>
@@ -37,6 +42,39 @@ const today = () =>
 const val = (v: Record<string, string>, k: string, fallback = '____________') =>
   (v[k] || '').trim() || fallback;
 
+/** 150000 becomes 1,50,000. Anything that is not a plain number stays as typed. */
+const money = (v: Record<string, string>, k: string) => {
+  const typed = (v[k] || '').trim().replace(/^(₹|rs\.?)\s*/i, '');
+  return /^\d+$/.test(typed) ? Number(typed).toLocaleString('en-IN') : typed || '______';
+};
+
+const longDate = (d: Date) =>
+  d.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+
+/** Reads a day-first date such as 12-05-2026 or 12/5/26. */
+export function parseDayFirst(text: string | undefined): Date | null {
+  const m = (text || '').trim().match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{2}|\d{4})$/);
+  if (!m) return null;
+  const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3].length === 2 ? `20${m[3]}` : m[3])];
+  const d = new Date(year, month - 1, day);
+  return d.getDate() === day && d.getMonth() === month - 1 ? d : null;
+}
+
+/** The cheque notice has to be sent within 30 days of the return memo. */
+function chequeDeadline(v: Record<string, string>): { late: boolean; text: string } | null {
+  const memo = parseDayFirst(v.return_date);
+  if (!memo) return null;
+  const last = new Date(memo.getFullYear(), memo.getMonth(), memo.getDate() + 30);
+  const now = new Date();
+  const late = new Date(now.getFullYear(), now.getMonth(), now.getDate()) > last;
+  return {
+    late,
+    text: late
+      ? `The 30 days ended on ${longDate(last)}. A cheque bounce case may not be possible with this notice. Speak to a lawyer before you send it. Free legal aid: 15100.`
+      : `Send this notice by ${longDate(last)}.`,
+  };
+}
+
 export const DRAFTS: DraftSpec[] = [
   {
     type: 'cheque_bounce',
@@ -44,7 +82,7 @@ export const DRAFTS: DraftSpec[] = [
     subtitle: 'Statutory notice to the person who gave you the bounced cheque',
     icon: 'card-outline',
     deadline:
-      'Must reach the drawer within 30 DAYS of the bank return memo. The drawer then gets 15 days to pay before you can file the complaint.',
+      'Send it within 30 DAYS of getting the bank return memo. The other person then has 15 days from receiving it to pay, before you can file the complaint.',
     fields: [
       { key: 'sender_name', label: 'Your full name', placeholder: 'Ramesh Kumar' },
       { key: 'sender_address', label: 'Your address', placeholder: 'House no, street, city, PIN', multiline: true },
@@ -70,17 +108,17 @@ To:
 ${val(v, 'receiver_name')}
 ${val(v, 'receiver_address')}
 
-Sub: Demand for payment of ₹${val(v, 'amount', '______')} against dishonoured cheque no. ${val(v, 'cheque_no', '______')}
+Sub: Demand for payment of ₹${money(v, 'amount')} against dishonoured cheque no. ${val(v, 'cheque_no', '______')}
 
 Sir / Madam,
 
-1. You issued cheque no. ${val(v, 'cheque_no', '______')} dated ${val(v, 'cheque_date', '__________')} for ₹${val(v, 'amount', '______')} drawn on ${val(v, 'bank_name')} in my favour, towards discharge of your legally enforceable liability for ${val(v, 'liability')}.
+1. You issued cheque no. ${val(v, 'cheque_no', '______')} dated ${val(v, 'cheque_date', '__________')} for ₹${money(v, 'amount')} drawn on ${val(v, 'bank_name')} in my favour, towards discharge of your legally enforceable liability for ${val(v, 'liability')}.
 
 2. The said cheque was presented for payment within its validity period and was returned unpaid by the bank on ${val(v, 'return_date', '__________')} with the remark "${val(v, 'return_reason', '______')}". The bank's return memo is with me.
 
 3. The dishonour of the cheque constitutes an offence under Section 138 of the Negotiable Instruments Act, 1881.
 
-4. By this notice, served within thirty days of my receiving information of the dishonour as required by clause (b) of the proviso to Section 138, I call upon you to pay the sum of ₹${val(v, 'amount', '______')} to me WITHIN FIFTEEN DAYS of receipt of this notice.
+4. By this notice${chequeDeadline(v)?.late ? '' : ', given within thirty days of my receiving information of the dishonour from the bank as required by clause (b) of the proviso to Section 138'}, I call upon you to pay the sum of ₹${money(v, 'amount')} to me WITHIN FIFTEEN DAYS of receipt of this notice.
 
 5. If you fail to pay within the said fifteen days, I shall be constrained to initiate criminal proceedings against you under Section 138 read with Section 142 of the Negotiable Instruments Act, 1881, before the competent court, and to seek interim compensation under Section 143A, entirely at your risk, cost and consequences.
 
@@ -88,10 +126,14 @@ Sir / Madam,
 
 Yours faithfully,
 
-${val(v, 'sender_name')}
-(Signature)
-
-SEND BY: registered post with acknowledgement due AND by email/WhatsApp. Keep the postal receipt, the acknowledgement card and the bank return memo — these three documents are your proof of the 30-day compliance.`,
+Signature: ____________
+${val(v, 'sender_name')}`,
+    howToSend: [
+      'Sign it and send it by registered post with acknowledgement due. Send a copy by email or WhatsApp too.',
+      'Keep the postal receipt, the acknowledgement card and the bank return memo. They prove you sent it in time.',
+      'If they do not pay within 15 days of receiving it, the complaint must be filed within one month after that. Speak to a lawyer early.',
+    ],
+    dateCheck: chequeDeadline,
   },
   {
     type: 'deposit_refund',
@@ -123,28 +165,31 @@ To:
 ${val(v, 'landlord_name')}
 ${val(v, 'landlord_address')}
 
-Sub: Refund of security deposit of ₹${val(v, 'deposit', '______')} for the premises ${val(v, 'premises')}
+Sub: Refund of security deposit of ₹${money(v, 'deposit')} for the premises ${val(v, 'premises')}
 
 Sir / Madam,
 
-1. I was your tenant in the premises ${val(v, 'premises')} at a monthly rent of ₹${val(v, 'rent', '______')} and had paid you a security deposit of ₹${val(v, 'deposit', '______')}.
+1. I was your tenant in the premises ${val(v, 'premises')} at a monthly rent of ₹${money(v, 'rent')} and had paid you a security deposit of ₹${money(v, 'deposit')}.
 
-2. I handed over vacant and peaceful possession of the premises to you on ${val(v, 'vacate_date', '__________')} along with the keys. The premises were handed over in the same condition, subject to normal wear and tear.
+2. I handed over vacant and peaceful possession of the premises to you on ${val(v, 'vacate_date', '__________')}.
 
 3. My dues towards rent and utilities as on the date of handover are: ${val(v, 'dues', 'NIL')}.
 
-4. Under the tenancy agreement and the state tenancy law applicable to these premises, the security deposit is refundable on handover of vacant possession after deducting only lawful dues. Despite my repeated requests, the deposit has not been refunded to me.
+4. Under the tenancy agreement and the state tenancy law applicable to these premises, the security deposit is refundable on handover of vacant possession after deducting only lawful dues. The deposit has not been refunded to me so far.
 
-5. I therefore call upon you to refund ₹${val(v, 'deposit', '______')}, less only the dues stated in paragraph 3, WITHIN FIFTEEN DAYS of receipt of this notice, by bank transfer or cheque in my name.
+5. I therefore call upon you to refund ₹${money(v, 'deposit')}, less only the dues stated in paragraph 3, WITHIN FIFTEEN DAYS of receipt of this notice, by bank transfer or cheque in my name. If you claim any other deduction, please give me a written account of it with the bills within the same period.
 
 6. If the amount is not refunded within the said period, I shall be constrained to approach the Rent Authority / Rent Controller and the appropriate civil forum for recovery of the deposit with interest and costs, entirely at your risk and cost.
 
 Yours faithfully,
 
-${val(v, 'sender_name')}
-(Signature)
-
-SEND BY: registered post with acknowledgement due AND by email/WhatsApp. Attach the rent agreement, the deposit payment proof and the handover photos or acknowledgement.`,
+Signature: ____________
+${val(v, 'sender_name')}`,
+    howToSend: [
+      'Sign it and send it by registered post with acknowledgement due. Send a copy by email or WhatsApp too.',
+      'Attach copies of the rent agreement, proof that you paid the deposit, and photos or a note from the day you moved out.',
+      'Keep the originals and the postal receipt.',
+    ],
   },
   {
     type: 'unpaid_salary',
@@ -178,26 +223,29 @@ The Employer / Authorised Signatory
 ${val(v, 'employer_name')}
 ${val(v, 'employer_address')}
 
-Sub: Non-payment of wages of ₹${val(v, 'amount', '______')} for ${val(v, 'period')}
+Sub: Non-payment of wages of ₹${money(v, 'amount')} for ${val(v, 'period')}
 
 Sir / Madam,
 
-1. I joined your establishment on ${val(v, 'joining_date', '__________')} as ${val(v, 'designation')} at a monthly wage of ₹${val(v, 'monthly_wage', '______')}. Employment status: ${val(v, 'exit_status')}.
+1. I joined your establishment on ${val(v, 'joining_date', '__________')} as ${val(v, 'designation')} at a monthly wage of ₹${money(v, 'monthly_wage')}. Employment status: ${val(v, 'exit_status')}.
 
-2. My wages for ${val(v, 'period')}, amounting in total to ₹${val(v, 'amount', '______')}, have not been paid to me despite repeated oral requests.
+2. My wages for ${val(v, 'period')}, amounting in total to ₹${money(v, 'amount')}, have not been paid to me.
 
-3. Under Section 17 of the Code on Wages, 2019, wages of a monthly-paid employee must be paid before the expiry of the seventh day of the succeeding month, and where the employment has ended by removal, dismissal, retrenchment or resignation, all wages payable must be paid within two working days.
+3. Under Section 17 of the Code on Wages, 2019, wages of a monthly-paid employee must be paid before the expiry of the seventh day of the succeeding month, and where the employment has ended by removal, dismissal, retrenchment, resignation or closure of the establishment, the wages payable must be paid within two working days.
 
-4. I therefore call upon you to pay the said sum of ₹${val(v, 'amount', '______')} to me, along with all other amounts lawfully due (including any statutory bonus, gratuity and leave encashment), WITHIN SEVEN DAYS of receipt of this notice.
+4. I therefore call upon you to pay the said sum of ₹${money(v, 'amount')} to me, along with all other amounts lawfully due (including any statutory bonus, gratuity and leave encashment), WITHIN SEVEN DAYS of receipt of this notice.
 
-5. If payment is not made within the said period, I shall file a claim before the authority appointed under Section 45 of the Code on Wages, 2019, and a grievance on the SAMADHAN portal of the Ministry of Labour & Employment, seeking the amount due together with compensation, which the authority may award up to ten times the amount found due, entirely at your risk and cost.
+5. If payment is not made within the said period, I shall file a claim before the authority appointed under Section 45 of the Code on Wages, 2019, seeking the amount due together with compensation, which may extend to ten times the claim determined, entirely at your risk and cost.
 
 Yours faithfully,
 
-${val(v, 'sender_name')}
-(Signature)
-
-SEND BY: registered post with acknowledgement due AND by email to the HR/company email. Keep your appointment letter, payslips, bank statement and attendance proof — file a claim online at samadhan.labour.gov.in if the employer does not pay.`,
+Signature: ____________
+${val(v, 'sender_name')}`,
+    howToSend: [
+      'Sign it and send it by registered post with acknowledgement due. Email a copy to the HR or company email too.',
+      'Keep your appointment letter, payslips, bank statement and attendance proof.',
+      'If the employer does not pay, go to the labour office for your area. The central labour ministry also takes complaints at samadhan.labour.gov.in.',
+    ],
   },
   {
     type: 'sp_complaint',
@@ -209,6 +257,8 @@ SEND BY: registered post with acknowledgement due AND by email to the HR/company
     fields: [
       { key: 'sender_name', label: 'Your full name', placeholder: 'Priya Nair' },
       { key: 'sender_address', label: 'Your address', placeholder: 'Address, city, PIN', multiline: true },
+      { key: 'sender_phone', label: 'Your mobile number', placeholder: '9876543210', keyboard: 'numeric' },
+      { key: 'district', label: 'District or city', placeholder: 'Pune' },
       { key: 'station_name', label: 'Police station that refused', placeholder: 'XYZ Police Station' },
       { key: 'incident_date', label: 'Date of the incident', placeholder: '01-05-2026' },
       { key: 'incident_place', label: 'Place of the incident', placeholder: 'Near MG Road bus stop' },
@@ -220,32 +270,41 @@ SEND BY: registered post with acknowledgement due AND by email to the HR/company
 
 Date: ${today()}
 
-To:
-The Superintendent of Police
+From:
+${val(v, 'sender_name')}
+${val(v, 'sender_address')}
+Mobile: ${val(v, 'sender_phone')}
 
-Sub: Refusal to register FIR at ${val(v, 'station_name')} — request to register complaint under Section 173, BNSS, 2023
+To:
+The Superintendent of Police / Deputy Commissioner of Police
+${val(v, 'district')}
+
+Sub: Complaint under Section 173(4), BNSS, 2023 — refusal to register my FIR at ${val(v, 'station_name')}
 
 Sir / Madam,
 
-1. I am a resident of ${val(v, 'sender_address')}.
+1. I, ${val(v, 'sender_name')}, live at the address given above.
 
-2. On ${val(v, 'incident_date', '__________')} at ${val(v, 'incident_place')}, the following offence occurred: ${val(v, 'offence_desc')}.
+2. Date of the incident: ${val(v, 'incident_date', '__________')}. Place: ${val(v, 'incident_place')}. What happened: ${val(v, 'offence_desc').replace(/[.\s]+$/, '')}.
 
-3. On ${val(v, 'refusal_date', '__________')}, I approached ${val(v, 'station_name')} to lodge a complaint regarding the above${v.officer_name ? ` (before ${val(v, 'officer_name')})` : ''}, but the station refused / failed to register my First Information Report.
+3. On ${val(v, 'refusal_date', '__________')}, I approached ${val(v, 'station_name')} to lodge a complaint regarding the above${v.officer_name ? ` (before ${val(v, 'officer_name')})` : ''}, but my First Information Report was not registered.
 
-4. Under Section 173 of the Bharatiya Nagarik Suraksha Sanhita, 2023, every police station is bound to register information disclosing a cognizable offence, irrespective of the area of occurrence — this is also known as a Zero FIR. Under Section 175 BNSS, I am entitled to approach your office directly where a station refuses to act.
+4. Under Section 173(1) of the Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS), information about a cognizable offence can be given to a police station irrespective of the area where the offence was committed (Zero FIR). Where the officer in charge refuses to record it, Section 173(4) BNSS allows me to send the substance of the information to you in writing and by post. I am doing so by this letter.
 
-5. I therefore request you to direct the Station House Officer of ${val(v, 'station_name')} to register my FIR without further delay, and to confirm the FIR number to me in writing.
+5. I therefore request you to have my FIR registered and investigated without further delay, and to give me a free copy of it as provided in Section 173(2) BNSS.
 
 6. I am willing to provide any further details or appear in person as required.
 
 Yours faithfully,
 
-${val(v, 'sender_name')}
-(Signature)
-Contact: ____________
-
-SEND BY: registered post with acknowledgement due, AND hand-deliver a copy to the SP's office requesting a receiving stamp. You may also submit this online via your state police citizen portal or the National Cyber Crime / e-FIR portal where available. Keep a copy for your records.`,
+Signature: ____________
+${val(v, 'sender_name')}`,
+    howToSend: [
+      'Sign it and send it by registered post with acknowledgement due to the SP. In a big city, send it to the Deputy Commissioner of Police (DCP) for your area.',
+      'You can also hand in a copy at the SP office. Ask for a stamp with the date on your own copy.',
+      'Attach a copy of the complaint you gave at the police station and any proof you have.',
+      'If the SP does not act either, you can apply to the Magistrate. Free legal aid can help you: 15100.',
+    ],
   },
 ];
 

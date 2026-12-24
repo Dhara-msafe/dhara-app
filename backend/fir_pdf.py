@@ -19,7 +19,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +33,7 @@ except ImportError:  # the letter still prints, but some letters won't join
 _FONT_DIR = Path(__file__).parent / "assets" / "fonts"
 _TAMIL = re.compile(r"[\u0b80-\u0bff]")
 _EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\ufe0e\ufe0f\u200d]+ ?")
+_TRANSLATION = re.compile(r"^-{3}\s*.+ TRANSLATION\s*-{3}$")
 _ready = False
 
 
@@ -51,7 +52,7 @@ def _register_fonts() -> None:
 def _paragraph(text: str, bold: bool = False, **style) -> Paragraph:
     text = text.replace("\u2194", "/").replace("\u2192", "to")  # arrows the fonts lack
     family = "HindMadurai" if _TAMIL.search(text) else "Hind"
-    look = {"fontSize": 10.5, "leading": 17, "spaceAfter": 5, **style}
+    look = {"fontSize": 10, "leading": 13.5, "spaceAfter": 1.5, **style}
     return Paragraph(
         escape(_EMOJI.sub("", text), quote=False),
         ParagraphStyle(
@@ -71,7 +72,12 @@ def build_fir_pdf(draft: str, evidence_files: list[dict]) -> bytes:
         Spacer(1, 0.4 * cm),
     ]
     for line in draft.split("\n"):
-        story.append(_paragraph(line) if line.strip() else Spacer(1, 0.25 * cm))
+        if _TRANSLATION.match(line.strip()):  # the second language gets its own page
+            story.append(PageBreak())
+        elif line.strip() == "---":
+            story.append(Spacer(1, 0.3 * cm))
+        else:
+            story.append(_paragraph(line) if line.strip() else Spacer(1, 0.16 * cm))
     if evidence_files:
         story.append(Spacer(1, 0.3 * cm))
         story.append(_paragraph("EVIDENCE ANNEX", bold=True, fontSize=11, spaceBefore=12))
@@ -83,6 +89,6 @@ def build_fir_pdf(draft: str, evidence_files: list[dict]) -> bytes:
     buf = io.BytesIO()
     SimpleDocTemplate(
         buf, pagesize=A4, title="FIR Citizen Draft",
-        rightMargin=2 * cm, leftMargin=2 * cm, topMargin=2 * cm, bottomMargin=2 * cm,
+        rightMargin=2 * cm, leftMargin=2 * cm, topMargin=1.6 * cm, bottomMargin=1.6 * cm,
     ).build(story)
     return buf.getvalue()

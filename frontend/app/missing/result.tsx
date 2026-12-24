@@ -17,6 +17,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { answersKey, clearSupport, loadSupport, mapUrl, MissingPhoto, MissingSupport, photoForPdf, photoRequest } from '@/src/missing/support';
 import rightsData    from '@/src/content/missing_rights.json';
+import { missingLetterHtml } from '@/src/missing/letter';
+import { pdfFileName } from '@/src/letterHtml';
+import { saveHtmlAsPdf } from '@/src/letterPdf';
 import { indiaEntity } from '@/src/operatorIdentity';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { focusRingStyle } from '@/src/a11yFocus';
@@ -32,86 +35,6 @@ const BG = theme.colors.background;
 function t(obj: Record<string, string> | undefined, lang: Lang): string {
   if (!obj) return '';
   return obj[lang] || obj['en'] || '';
-}
-
-// ── Build the HTML for the complaint draft ────────────────────────────────────
-function buildDraftHtml(answers: Record<string, string>, lang: Lang, support: MissingSupport | null, photos: string[]): string {
-  const missingName = answers['missing_name'] || 'Unknown';
-  const ts = new Date().toLocaleString();
-
-  const fieldLabels: Record<string, Record<Lang, string>> = {
-    missing_name:        { en: 'Name of Missing Person', hi: 'लापता व्यक्ति का नाम', mr: 'बेपत्ता व्यक्तीचे नाव' },
-    age:                 { en: 'Age', hi: 'आयु', mr: 'वय' },
-    relationship:        { en: 'Relationship to Complainant', hi: 'शिकायतकर्ता से संबंध', mr: 'तक्रारदाराशी नाते' },
-    last_seen_date:      { en: 'Last Seen — Date & Time', hi: 'अंतिम बार देखा — तिथि और समय', mr: 'शेवटचे पाहिले — तारीख आणि वेळ' },
-    last_seen_place:     { en: 'Last Seen — Place', hi: 'अंतिम बार देखा — स्थान', mr: 'शेवटचे पाहिले — ठिकाण' },
-    physical_description:{ en: 'Physical Description', hi: 'शारीरिक विवरण', mr: 'शारीरिक वर्णन' },
-    distinguishing_marks:{ en: 'Identifying Marks', hi: 'पहचान चिह्न', mr: 'ओळखण्याची खूण' },
-    last_known_contact:  { en: 'Last Known Contact', hi: 'अंतिम ज्ञात संपर्क', mr: 'शेवटचा ज्ञात संपर्क' },
-    possible_destination:{ en: 'Possible Destination', hi: 'संभावित स्थान', mr: 'संभाव्य ठिकाण' },
-    reason_if_known:     { en: 'Reason (if known)', hi: 'कारण (यदि ज्ञात)', mr: 'कारण (माहीत असल्यास)' },
-    previous_missing:    { en: 'Previously Missing?', hi: 'पहले लापता?', mr: 'यापूर्वी बेपत्ता?' },
-    mobile_or_vehicle:   { en: 'Mobile / Vehicle', hi: 'मोबाइल / वाहन', mr: 'मोबाईल / वाहन' },
-    police_station:      { en: 'Police Station', hi: 'पुलिस थाना', mr: 'पोलीस ठाणे' },
-    reporter_name:       { en: "Complainant's Name", hi: 'शिकायतकर्ता का नाम', mr: 'तक्रारदाराचे नाव' },
-    reporter_address:    { en: "Complainant's Address", hi: 'शिकायतकर्ता का पता', mr: 'तक्रारदाराचा पत्ता' },
-    reporter_mobile:     { en: "Complainant's Mobile", hi: 'शिकायतकर्ता का मोबाइल', mr: 'तक्रारदाराचा मोबाईल' },
-  };
-
-  const fieldRows = Object.entries(fieldLabels)
-    .filter(([k]) => answers[k] && answers[k] !== '—' && answers[k] !== 'confirmed')
-    .map(([k, labels]) => `
-      <tr>
-        <td style="padding:8px 12px;background:#f5f5f5;font-size:12px;color:#666;width:40%;vertical-align:top;font-weight:600;">
-          ${(labels[lang] || labels['en']).toUpperCase()}
-        </td>
-        <td style="padding:8px 12px;font-size:14px;color:#111;vertical-align:top;">
-          ${String(answers[k]).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-        </td>
-      </tr>
-    `).join('');
-
-  const location = support?.location;
-  const annex = `${location ? `<h2>Confirmed last-seen location</h2><p>${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}${location.accuracy ? ` (GPS accuracy ±${Math.round(location.accuracy)} m)` : ''}</p><p><a href="${mapUrl(location)}">View on map</a></p><p>Confirmed by the complainant. Not live tracking.</p>` : ''}
-    ${photos.length ? `<h2>Attached photographs</h2>${photos.map((src, i) => `<figure style="break-inside:avoid"><img src="${src}" style="max-width:100%;max-height:360px;object-fit:contain"/><figcaption>Photo ${i + 1}</figcaption></figure>`).join('')}` : ''}`;
-  return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8"/>
-<title>DHARA Missing Person Complaint</title>
-<style>
-  body { font-family: Arial, sans-serif; margin: 24px; color: #111; }
-  h1   { color: #082B4F; font-size: 20px; margin-bottom: 4px; }
-  .disclaimer {
-    background: #FFF4E6; border-left: 4px solid #E8B956;
-    padding: 12px; font-size: 12px; color: #555; margin-bottom: 20px; line-height: 1.6;
-  }
-  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-  tr { border-bottom: 1px solid #eee; }
-  .footer { margin-top: 24px; font-size: 11px; color: #888; }
-</style>
-</head>
-<body>
-  <h1>${lang === 'hi' ? 'लापता व्यक्ति की शिकायत' : lang === 'mr' ? 'बेपत्ता व्यक्तीची तक्रार' : 'Missing Person Complaint'}</h1>
-  <p style="color:#666;font-size:13px;">Prepared by DHARA · ${ts}</p>
-
-  <div class="disclaimer">
-    <strong>IMPORTANT:</strong> DHARA has prepared this draft to help you.
-    This document has not been submitted to the police. You must submit it yourself
-    at your local police station. Call 112 for immediate police assistance.
-  </div>
-
-  <table>
-    ${fieldRows}
-  </table>
-  ${annex}
-
-  <div class="footer">
-    DHARA_MissingPerson_${missingName.replace(/[^\p{L}\p{N}_-]/gu, '_').slice(0, 20)}_${Date.now()}.pdf<br/>
-    © DHARA · ${indiaEntity} · For citizen assistance only
-  </div>
-</body>
-</html>`;
 }
 
 // ── Rights Card Component ─────────────────────────────────────────────────────
@@ -177,8 +100,6 @@ export default function MissingResultScreen() {
 
   const [answers,   setAnswers]   = useState<Record<string, string>>({});
   const [loading,   setLoading]   = useState(true);
-  const [pdfUri,    setPdfUri]    = useState<string | null>(null);
-  const [pdfName,   setPdfName]   = useState('');
   const [genError,  setGenError]  = useState('');
   const [generating, setGenerating] = useState(false);
   const [support, setSupport] = useState<MissingSupport | null>(null);
@@ -187,7 +108,7 @@ export default function MissingResultScreen() {
   // Load answers from device storage
   useFocusEffect(useCallback(() => {
     let active = true;
-    setLoading(true); setPdfUri(null); setGenError('');
+    setLoading(true); setGenError('');
     (async () => {
       if (!userId || !token) throw new Error('Please sign in to view your complaint.');
       const raw = await AsyncStorage.getItem(answersKey(userId));
@@ -199,8 +120,7 @@ export default function MissingResultScreen() {
   }, [userId, token]));
 
   const missingName = answers['missing_name'] || 'Unknown';
-  const ts = new Date().toISOString().replace(/[:.]/g, '').slice(0, 15);
-  const filename = `DHARA_MissingPerson_${missingName.replace(/\s+/g, '_').slice(0, 20)}_${ts}.pdf`;
+  const filename = pdfFileName(`Missing person ${missingName}`);
 
   // ── Generate PDF on-device ──────────────────────────────────────────────
   const generatePdf = useCallback(async () => {
@@ -211,44 +131,17 @@ export default function MissingResultScreen() {
       const current = await loadSupport(userId);
       const files: MissingPhoto[] = current.photosAttached ? await (await photoRequest(current.draftId, token)).json() : [];
       const images = await Promise.all(files.map(photo => photoForPdf(current.draftId, photo, token)));
-      const html = buildDraftHtml(answers, lang, current, images);
-
-      if (Platform.OS === 'web') {
-        // Web: open a new tab with the HTML content — user can Ctrl+P → Save as PDF
-        const blob = new Blob([html], { type: 'text/html' });
-        const url  = URL.createObjectURL(blob);
-        window.open(url, '_blank');
-        setPdfUri(url);
-      } else {
-        // Native: use expo-print to create PDF file on device
-        const Print = await import('expo-print');
-        const result = await Print.printToFileAsync({ html, base64: false });
-        setPdfUri(result.uri);
-      }
-      setPdfName(filename);
+      const html = missingLetterHtml({
+        answers, lang, photos: images, company: indiaEntity,
+        location: current.location, locationUrl: current.location && mapUrl(current.location),
+      });
+      await saveHtmlAsPdf(html, filename);
     } catch (err: any) {
       setGenError(err?.message || 'PDF generation failed');
     } finally {
       setGenerating(false);
     }
   }, [answers, lang, filename, userId, token]);
-
-  // ── Share PDF ──────────────────────────────────────────────────────────
-  const sharePdf = async () => {
-    if (!pdfUri) return;
-    if (Platform.OS === 'web') {
-      window.open(pdfUri, '_blank');
-    } else {
-      try {
-        const Sharing = await import('expo-sharing');
-        if (await Sharing.isAvailableAsync()) {
-          await Sharing.shareAsync(pdfUri, { mimeType: 'application/pdf', dialogTitle: pdfName });
-        }
-      } catch {
-        Alert.alert('Share unavailable', 'PDF saved to: ' + pdfUri);
-      }
-    }
-  };
 
   // ── Share Rights Card as image ─────────────────────────────────────────
   const shareRightsCard = async () => {
@@ -287,27 +180,6 @@ ${card.rights.map(r => `<div class="panel"><div class="phead">${t(r.heading, lan
       }
     }
   };
-
-  // ── Print complaint ────────────────────────────────────────────────────
-  const handlePrint = useCallback(async () => {
-    if (!answers.missing_name) {
-      Alert.alert('No data', 'Complete the interview before printing.');
-      return;
-    }
-    const current = await loadSupport(userId!);
-    const html = buildDraftHtml(answers, lang, current, []);
-    if (Platform.OS === 'web') {
-      const blob = new Blob([html], { type: 'text/html' });
-      window.open(URL.createObjectURL(blob), '_blank');
-    } else {
-      try {
-        const Print = await import('expo-print');
-        await Print.printAsync({ html });
-      } catch {
-        Alert.alert('Print unavailable', 'Use Generate PDF instead.');
-      }
-    }
-  }, [answers, lang, userId, support]);
 
   if (loading) {
     return (
@@ -361,16 +233,16 @@ ${card.rights.map(r => `<div class="panel"><div class="phead">${t(r.heading, lan
         </View>
 
         {/* PDF generation */}
-        {!pdfUri && !generating && (
+        {!generating && (
           <Pressable
             testID="missing-generate-pdf"
             style={(st) => [s.primaryBtn, focusRingStyle(st)]}
             onPress={generatePdf}
             accessibilityRole="button"
-            accessibilityLabel="Generate PDF"
+            accessibilityLabel="Save the complaint as a PDF or print it"
           >
             <Text style={s.primaryBtnText}>
-              {lang === 'hi' ? 'PDF तैयार करें' : lang === 'mr' ? 'PDF तयार करा' : 'Generate PDF'}
+              {lang === 'hi' ? 'PDF सहेजें या प्रिंट करें' : lang === 'mr' ? 'PDF जतन करा किंवा प्रिंट करा' : 'Save as PDF or print'}
             </Text>
           </Pressable>
         )}
@@ -389,35 +261,6 @@ ${card.rights.map(r => `<div class="panel"><div class="phead">${t(r.heading, lan
             <Text testID="missing-pdf-error" accessibilityRole="alert" style={s.errorText}>{genError}</Text>
           </View>
         ) : null}
-
-        {pdfUri && (
-          <Pressable
-            testID="missing-share-pdf"
-            style={(st) => [s.primaryBtn, focusRingStyle(st)]}
-            onPress={sharePdf}
-            accessibilityRole="button"
-            accessibilityLabel="Download or share PDF"
-          >
-            <Text style={s.primaryBtnText}>
-              {lang === 'hi' ? '⬇ PDF डाउनलोड / शेयर करें' : lang === 'mr' ? '⬇ PDF डाउनलोड / शेअर करा' : '⬇ Download / Share PDF'}
-            </Text>
-          </Pressable>
-        )}
-
-        {/* Print button */}
-        {Object.keys(answers).length > 0 && !loading && (
-          <Pressable
-            testID="missing-print"
-            style={(st) => [s.primaryBtn, { backgroundColor: '#087951' }, focusRingStyle(st)]}
-            onPress={handlePrint}
-            accessibilityRole="button"
-            accessibilityLabel="Print complaint"
-          >
-            <Text style={s.primaryBtnText}>
-              {lang === 'hi' ? 'प्रिंट करें' : lang === 'mr' ? 'प्रिंट करा' : 'Print Complaint'}
-            </Text>
-          </Pressable>
-        )}
 
         {/* Device-only notice */}
         <View style={s.privacyCard}>

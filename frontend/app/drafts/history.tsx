@@ -11,7 +11,10 @@ import { draftByType } from '@/src/drafts';
 import { DraftHistoryItem, loadHistory, removeFromHistory } from '@/src/draftHistory';
 import { formatDateDMY } from '@/src/dateFormat';
 
-import { shareExternal } from '@/src/outbound';
+import { shareExternal, shouldDispatch } from '@/src/outbound';
+import { letterHtml, pdfFileName } from '@/src/letterHtml';
+import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { HowToSend } from '@/src/ui/HowToSend';
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels.
 // Also fixes a nested-Pressable structural issue (delete button was a
@@ -19,6 +22,8 @@ import { shareExternal } from '@/src/outbound';
 // same visual layout, same onCopy/onShare/onDelete/toggle logic.
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { focusRingStyle } from '@/src/a11yFocus';
+const CAN_SHARE = shouldDispatch('external_share');
+
 /** Every notice a user generated, kept on-device so it can be reopened,
  * edited (copy → paste into a fresh form) and re-sent later without
  * spending another draft from the free/Pro quota. */
@@ -42,6 +47,14 @@ export default function DraftHistoryScreen() {
 
   const onShare = async (item: DraftHistoryItem) => {
     try { await shareExternal({ message: item.text }); } catch {}
+  };
+
+  const onSavePdf = async (item: DraftHistoryItem) => {
+    try {
+      await saveHtmlAsPdf(letterHtml(item.title, item.text), pdfFileName(item.title));
+    } catch {
+      crossAlert('Could not make the PDF', 'Please try again, or use Copy.');
+    }
   };
 
   const onDelete = (item: DraftHistoryItem) => {
@@ -119,6 +132,7 @@ export default function DraftHistoryScreen() {
                   <Text style={styles.expand}>{open ? 'Tap to collapse' : 'Tap to read in full'}</Text>
                 </Pressable>
 
+                {open && spec && <View style={{ marginTop: theme.spacing.md }}><HowToSend steps={spec.howToSend} /></View>}
                 {open && (
                   <View style={styles.actionRow}>
                     <Pressable
@@ -132,6 +146,16 @@ export default function DraftHistoryScreen() {
                       <Text style={styles.secondaryBtnText}>{copiedId === item.id ? 'Copied' : 'Copy'}</Text>
                     </Pressable>
                     <Pressable
+                      testID={`draft-history-pdf-${item.id}`}
+                      style={(s) => [styles.primaryBtn, focusRingStyle(s)]}
+                      onPress={() => onSavePdf(item)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Save as PDF or print"
+                    >
+                      <Ionicons name="download-outline" size={16} color={theme.colors.onBrandSecondary} />
+                      <Text style={styles.primaryBtnText}>Save PDF</Text>
+                    </Pressable>
+                    {CAN_SHARE && <Pressable
                       testID={`draft-history-share-${item.id}`}
                       style={(s) => [styles.primaryBtn, focusRingStyle(s)]}
                       onPress={() => onShare(item)}
@@ -140,7 +164,7 @@ export default function DraftHistoryScreen() {
                     >
                       <Ionicons name="share-social-outline" size={16} color={theme.colors.onBrandSecondary} />
                       <Text style={styles.primaryBtnText}>Send again</Text>
-                    </Pressable>
+                    </Pressable>}
                   </View>
                 )}
               </View>

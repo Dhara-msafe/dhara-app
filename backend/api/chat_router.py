@@ -27,7 +27,7 @@ from dependencies import (
 )
 from config.settings import (
     SERVER_CHAT_PROVIDER, SERVER_CHAT_MODEL, EMERGENT_LLM_KEY, LANGUAGES,
-    PRO_FREE_SAMPLES, DRAFTS_FREE,
+    PRO_FREE_SAMPLES, DRAFTS_FREE, DRAFTS_LIMIT_ENABLED, drafts_remaining,
     PRO_PRICE_INR, PRO_PRICE_LABEL, PRO_PRICE_USD, PRO_PRICE_USD_LABEL,
 )
 from script_guard import check_script_mismatch
@@ -2181,8 +2181,8 @@ async def delete_bookmark(client_id: str, user: dict = Depends(current_user)):
 # ---------- Ready-to-send notice drafts ----------
 # The draft text itself is assembled ON THE DEVICE from a fixed template (no LLM
 # call, so it is deterministic and costs nothing). This endpoint only meters the
-# entitlement: the first draft is free, after that it is a Pro feature.
-DRAFT_TYPES = {"cheque_bounce", "deposit_refund", "unpaid_salary"}
+# entitlement: while DRAFTS_LIMIT_ENABLED is off, every notice is free.
+DRAFT_TYPES = {"cheque_bounce", "deposit_refund", "unpaid_salary", "sp_complaint"}
 
 
 @router.post("/drafts/consume")
@@ -2191,7 +2191,7 @@ async def consume_draft(payload: dict, user: dict = Depends(current_user)):
     if draft_type not in DRAFT_TYPES:
         raise HTTPException(400, "Unknown draft type")
     used = int(user.get("drafts_used", 0))
-    if not user.get("is_pro") and used >= DRAFTS_FREE:
+    if DRAFTS_LIMIT_ENABLED and not user.get("is_pro") and used >= DRAFTS_FREE:
         raise HTTPException(
             status_code=402,
             detail={
@@ -2221,7 +2221,7 @@ async def consume_draft(payload: dict, user: dict = Depends(current_user)):
         "ok": True,
         "draft_type": draft_type,
         "drafts_used": used,
-        "drafts_remaining": max(0, DRAFTS_FREE - used),
+        "drafts_remaining": drafts_remaining(used),
     }
 
 # ---------- Voice ----------

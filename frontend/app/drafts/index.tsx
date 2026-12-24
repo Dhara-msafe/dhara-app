@@ -36,7 +36,7 @@ export default function DraftsList() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={styles.intro}>
           Fill a short form and Dhara writes the full legal notice for you — with the correct
-          deadlines. Copy it, send it by registered post, and keep the receipt.
+          deadlines. Save it as a PDF, sign it, send it by registered post, and keep the receipt.
         </Text>
 
         <View style={styles.quotaCard} testID="drafts-quota">
@@ -44,9 +44,9 @@ export default function DraftsList() {
           <Text style={styles.quotaText}>
             {isPro
               ? 'Dhara Pro · unlimited notices'
-              : remaining > 0
-                ? PRO_UPGRADE_ENABLED ? `${remaining} free notice left · unlimited with Pro` : `${remaining} free notice left`
-                : PRO_UPGRADE_ENABLED ? 'Free notice used · upgrade to Pro for unlimited notices' : 'Free notice used · more become available with your plan'}
+              : !PRO_UPGRADE_ENABLED
+                ? 'Free to use. Write as many notices as you need.'
+                : remaining > 0 ? `${remaining} free notice left · unlimited with Pro` : 'Free notice used · upgrade to Pro for unlimited notices'}
           </Text>
         </View>
 
