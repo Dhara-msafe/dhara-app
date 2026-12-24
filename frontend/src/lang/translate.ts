@@ -213,6 +213,19 @@ export function translate(text: string, code: string): string {
   return lead + found + tail;
 }
 
+/** "📝 Mobile: 98... (from your profile)": a picture, our label and what the person told us. */
+const ROW = /^(\p{Extended_Pictographic}\uFE0F? )([A-Z][^:]{1,60}):(?: (.+?))?(?: \((from your profile)\))?$/u;
+
+/** One row of the summary. The label changes; the person's own words do not. */
+function translateRow(line: string, code: string): string {
+  const table = tableFor(code);
+  const [, picture, label, value, note] = (table && ROW.exec(line)) || [];
+  const name = label && table!.exact.get(keyOf(label));
+  if (!name) return line;
+  const from = note ? ` (${table!.exact.get(note) ?? note})` : '';
+  return `${picture}${name}:${value ? ` ${slotWords(table!, value)}` : ''}${from}`;
+}
+
 /**
  * A message put together from several of our own lines, such as a question in
  * the police complaint interview. Each line is changed on its own, and lines in
@@ -222,7 +235,13 @@ export function translateLines(text: string, code: string): string {
   if (code === 'en') return text;
   const whole = tableFor(code)?.exact.get(keyOf(text));
   if (whole !== undefined) return whole;
-  return text.split('\n').map((line) => translate(line, code)).join('\n');
+  return text.split('\n').map((line) => {
+    // The note at the end of a row is ours too, so it must not count as the person's words.
+    const row = line.endsWith(' (from your profile)') ? translateRow(line, code) : line;
+    if (row !== line) return row;
+    const shown = translate(line, code);
+    return shown === line ? translateRow(line, code) : shown;
+  }).join('\n');
 }
 
 /**

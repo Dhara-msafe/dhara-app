@@ -147,3 +147,16 @@ test('dates show the month in the language, only in our own lines', () => {
   assert.equal(translate('Theft · 3 May', 'hi'), 'चोरी · 3 मई');
   assert.equal(translate('He came on 24 Dec 2026', 'te'), 'He came on 24 Dec 2026');
 });
+
+test('the complaint summary has its labels in the language and the answers as written', () => {
+  for (const code of ['te', 'pa', 'or', 'as', 'ne']) {
+    const w = words(code);
+    const story = 'Two men took my phone near the bus stand';
+    assert.equal(
+      translateLines(`💬 What happened: ${story}\n⚠️ Force or threat used: yes\n📝 Mobile: 98 (from your profile)\n📋 Law sections suggested:`, code),
+      `💬 ${w['What happened']}: ${story}\n⚠️ ${w['Force or threat used']}: ${w.yes}\n📝 ${w.Mobile}: 98 (${w['from your profile']})\n📋 ${w['Law sections suggested']}:`,
+    );
+    assert.equal(translateLines('📝 Complainant: Asha (from your profile)', code), `📝 ${w.Complainant}: Asha (${w['from your profile']})`);
+    assert.equal(translateLines('📝 My own note: yes', code), '📝 My own note: yes');
+  }
+});
