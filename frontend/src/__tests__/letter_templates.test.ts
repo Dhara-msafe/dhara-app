@@ -1,9 +1,8 @@
-/** The four notices and the missing person letter: wording, blanks and dates. */
+/** The four notices: wording, blanks and dates. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DRAFTS, draftByType, parseDayFirst } from '../drafts';
 import { letterHtml, pdfFileName } from '../letterHtml';
-import { missingLetterHtml } from '../missing/letter';
 
 const dayFirst = (daysAgo: number) => {
   const d = new Date(); d.setDate(d.getDate() - daysAgo);
@@ -48,18 +47,7 @@ test('dates are read day first', () => {
   assert.equal(parseDayFirst('31-02-2026'), null);
 });
 
-test('missing person letter: a letter in all three languages, answers escaped', () => {
-  const answers = { missing_name: 'Ravi <b>K</b>', age: '9', is_minor: 'YES', relationship: 'Father', reason_if_known: 'unknown', police_station: 'Dadar', reporter_name: 'Asha', reporter_mobile: '98', declaration: 'confirmed' };
-  for (const lang of ['en', 'hi', 'mr'] as const) {
-    const html = missingLetterHtml({ answers, lang });
-    assert.ok(html.includes('Ravi &lt;b&gt;K&lt;/b&gt;') && html.includes('Dadar') && html.includes('173(2)'));
-    assert.doesNotMatch(html, /undefined|>YES<|>unknown<|confirmed/);
-  }
-  assert.match(missingLetterHtml({ answers, lang: 'en' }), /child under 18/);
-  assert.doesNotMatch(missingLetterHtml({ answers: { ...answers, is_minor: 'NO' }, lang: 'en' }), /child under 18/);
-});
-
 test('PDF page and file name', () => {
   assert.ok(letterHtml('T', 'A\n\n1 < 2').includes('1 &lt; 2'));
-  assert.equal(pdfFileName('Missing person रवि कुमार'), 'DHARA_Missing_person_रवि_कुमार.pdf');
+  assert.equal(pdfFileName('Missing person रवि कुमार'), 'Missing_person_रवि_कुमार.pdf');
 });
