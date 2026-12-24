@@ -56,6 +56,13 @@ test('answers stay with the letter they were meant for', () => {
   assert.deepEqual(handedOver('lost_item'), {});
 });
 
+test('the money trail is a UPI ID, never the caller\'s phone number or email', () => {
+  const to = (scammer_contact: string) => letterFor(['cyber_fraud'], { cyber_amount: 'Rs 500', scammer_contact })!.answers.paid_to;
+  assert.equal(to('9812345678'), undefined);
+  assert.equal(to('cheat@okaxis'), 'cheat@okaxis');
+  assert.equal(to('cheat@gmail.com'), undefined);
+});
+
 test('a stolen phone is noticed', () => {
   assert.equal(phoneStolen({ incident_types: ['theft'], slots: { theft_items: 'Samsung phone' } }), true);
   assert.equal(phoneStolen({ incident_types: ['theft'], slots: { theft_items: 'gold chain' } }), false);

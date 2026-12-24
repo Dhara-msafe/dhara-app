@@ -148,7 +148,7 @@ export default function DraftForm() {
         >
           <Ionicons name="chevron-back" size={26} color={theme.colors.navy} />
         </Pressable>
-        <Text style={styles.h1} numberOfLines={1}>{spec.title}</Text>
+        <Text style={styles.h1} numberOfLines={2}>{spec.title}</Text>
         <View style={{ width: 26 }} />
       </View>
 

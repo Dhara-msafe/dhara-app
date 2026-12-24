@@ -684,7 +684,8 @@ Internal Committee / Local Committee
 ${val(v, 'employer')}
 
 Complainant: ${val(v, 'sender_name')}, ${val(v, 'job')}
-Respondent: ${val(v, 'respondent')}, ${val(v, 'respondent_job')}
+Respondent: ${val(v, 'respondent')}
+Role at work: ${val(v, 'respondent_job')}
 
 Sir / Madam,
 

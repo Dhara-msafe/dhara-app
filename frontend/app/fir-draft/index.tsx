@@ -1463,7 +1463,7 @@ ${data.bot_message}`);
 
           <Pressable testID="fir-lost-item" style={(s) => [styles.lostRow, focusRingStyle(s)]} onPress={() => router.push('/drafts/lost_item')} accessibilityRole="button" accessibilityLabel="Lost something, not stolen? Make a lost report">
             <Ionicons name="search-outline" size={18} color={NAVY} />
-            <Text style={styles.lostText}>Lost something, not stolen? Make a lost report</Text>
+            <Text style={styles.lostText}>Lost something, not stolen?</Text>
             <Ionicons name="chevron-forward" size={18} color={MUTED} />
           </Pressable>
 

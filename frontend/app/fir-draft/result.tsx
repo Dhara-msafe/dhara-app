@@ -66,11 +66,17 @@ export default function FIRResult() {
       setDraftLoading(false);
       return;
     }
+    // Runs again once the sign-in is read back after a page reload: the first
+    // try, made without it, must not leave its error on the screen.
+    let current = true;
     const fetchDraft = async () => {
+      setDraftError('');
+      setDraftLoading(true);
       try {
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
         const res = await fetch(`${API_BASE}/api/fir/session/${sessionId}/draft`, { headers });
+        if (!current) return;
         if (res.status === 403) {
           setDraftError('Access denied. This draft belongs to another account.');
           return;
@@ -86,12 +92,13 @@ export default function FIRResult() {
         await AsyncStorage.removeItem('fir_draft_state').catch(() => {});
         await AsyncStorage.removeItem('gk_fir_session').catch(() => {});
       } catch (e: any) {
-        setDraftError('Could not load your draft. Please check your connection and try again.');
+        if (current) setDraftError('Could not load your draft. Please check your connection and try again.');
       } finally {
-        setDraftLoading(false);
+        if (current) setDraftLoading(false);
       }
     };
     fetchDraft();
+    return () => { current = false; };
   }, [sessionId, token]);
 
   // Issue 9: Section drawer state

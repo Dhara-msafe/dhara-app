@@ -75,7 +75,7 @@ export function extraLetter(c: ComplaintSession): ExtraLetter | null {
       why: 'For a woman: ask the court for safety, a place to stay and money. A police complaint does not give these.',
       answers: known({
         ...about(c), respondent: answer(c, 'accused'),
-        incidents: joined(story, answer(c, 'dv_duration') && `this has been happening: ${answer(c, 'dv_duration')}`),
+        incidents: [story.replace(/[.\s]+$/, ''), answer(c, 'dv_duration') && `How long it has been happening: ${answer(c, 'dv_duration')}`].filter(Boolean).join('. '),
       }),
     };
   }
@@ -94,6 +94,8 @@ export function extraLetter(c: ComplaintSession): ExtraLetter | null {
   }
   const money = answer(c, 'cyber_amount');
   const transaction = answer(c, 'transaction_ids');
+  // A phone number says who called, not where the money went; a UPI ID does.
+  const paidTo = answer(c, 'scammer_contact').match(/[\w.-]+@[a-z]{2,}(?![\w.])/i)?.[0] || '';
   if (types.has('cyber_fraud') && (money || transaction)) {
     return {
       type: 'bank_fraud',
@@ -102,7 +104,7 @@ export function extraLetter(c: ComplaintSession): ExtraLetter | null {
       why: 'Call 1930 and your bank now. Then give this letter to ask for your money back.',
       answers: known({
         ...about(c), txn_date: when(c), amount: amountIn(money), account: accountIn(money),
-        txn_id: transaction, paid_to: answer(c, 'scammer_contact'), how: story,
+        txn_id: transaction, paid_to: paidTo, how: story,
       }),
     };
   }
