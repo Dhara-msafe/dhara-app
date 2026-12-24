@@ -1,0 +1,73 @@
+// node --test src/lang/__tests__/translate.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const require = createRequire(path.join(root, 'package.json'));
+const babel = require('@babel/core');
+const words = (code) => JSON.parse(fs.readFileSync(path.join(root, `src/lang/words/${code}.json`), 'utf8'));
+
+function load() {
+  const file = path.join(root, 'src/lang/translate.ts');
+  const { code } = babel.transformSync(fs.readFileSync(file, 'utf8'), {
+    filename: file, babelrc: false, configFile: false,
+    presets: [require.resolve('@babel/preset-typescript')],
+    plugins: [require.resolve('@babel/plugin-transform-modules-commonjs')],
+  });
+  const module = { exports: {} };
+  new Function('module', 'exports', 'require', code)(module, module.exports, createRequire(file));
+  return module.exports.translate;
+}
+const translate = load();
+
+test('known lines change, English and unknown lines do not', () => {
+  assert.equal(translate('Sign in', 'te'), words('te')['Sign in']);
+  assert.equal(translate('Sign in', 'en'), 'Sign in');
+  assert.equal(translate('Sign in', 'ur'), 'Sign in');
+  assert.equal(translate('The landlord kept my deposit.', 'hi'), 'The landlord kept my deposit.');
+});
+
+test('curly quotes, spacing and outer spaces do not matter', () => {
+  assert.equal(translate("Women's Shield", 'te'), translate('Women\u2019s Shield', 'te'));
+  assert.equal(translate(' Sign in ', 'hi'), ` ${words('hi')['Sign in']} `);
+});
+
+test('names are kept inside a translated line', () => {
+  const shown = translate('Welcome, Ravi $& Kumar', 'te');
+  assert.ok(shown.includes('Ravi $& Kumar'));
+  assert.notEqual(shown, 'Welcome, Ravi $& Kumar');
+});
+
+test('English keeps its own name, so anyone can find it on the language screen', () => {
+  for (const code of ['hi', 'te']) assert.equal(translate('English', code), 'English');
+});
+
+test('a language code from outside the list never throws', () => {
+  for (const code of ['', 'constructor', '__proto__']) assert.equal(translate('Sign in', code), 'Sign in');
+});
+
+for (const code of ['hi', 'te']) {
+  test(`${code}: every line is filled in and keeps its {0} slots`, () => {
+    for (const [en, out] of Object.entries(words(code))) {
+      assert.ok(out.trim(), en);
+      const slots = (s) => [...new Set(s.match(/\{\d\}/g) || [])].sort().join();
+      assert.equal(slots(out), slots(en), en);
+    }
+  });
+}
+
+test('babel sends react-native Text to the translated one, and keeps the rest', () => {
+  const run = (rel, code) => babel.transformSync(code, {
+    filename: path.join(root, rel), babelrc: false, configFile: false,
+    plugins: [path.join(root, 'scripts/babel-app-language.js')],
+  }).code;
+  const screen = run('app/women/x.js', "import { View, Text as T } from 'react-native';");
+  assert.match(screen, /import \{ View \} from ['"]react-native['"]/);
+  assert.match(screen, /import \{ Text as T \} from ['"]\.\.\/\.\.\/src\/lang\/components['"]/);
+  assert.doesNotMatch(run('src/lang/components.js', "import { Text } from 'react-native';"), /lang\/components/);
+  assert.doesNotMatch(run('node_modules/p/i.js', "import { Text } from 'react-native';"), /lang\/components/);
+});

@@ -16,7 +16,7 @@ export type ConsentLang = {
   continue_button: string; read_full: string; disclaimer: string;
 };
 
-export const CONSENT_META = {"notice_version": "2026-10-01", "owner_india": indiaEntity, "status": "DRAFT - English reviewed for content; Hindi and Marathi need native-speaker check; all versions need privacy counsel review before launch", "placeholders": ["{{GRIEVANCE_OFFICER_NAME}}", "{{GRIEVANCE_EMAIL}}", "{{DATA_LOCATION}}"]} as const;
+export const CONSENT_META = {"notice_version": "2026-10-01", "owner_india": indiaEntity, "status": "DRAFT - English reviewed for content; Hindi, Marathi and Telugu need native-speaker check; all versions need privacy counsel review before launch", "placeholders": ["{{GRIEVANCE_OFFICER_NAME}}", "{{GRIEVANCE_EMAIL}}", "{{DATA_LOCATION}}"]} as const;
 
 export const consentStrings: Record<string, ConsentLang> = {
   "en": {
@@ -114,5 +114,38 @@ export const consentStrings: Record<string, ConsentLang> = {
     "continue_button": "पुढे चला",
     "read_full": "संपूर्ण गोपनीयता धोरण वाचा",
     "disclaimer": "धारा कायदेशीर माहिती देते, कायदेशीर सल्ला नाही."
+  },
+  // 24 Dec 2026: Telugu. Needs a native-speaker and privacy counsel check, like Hindi and Marathi.
+  "te": {
+    "title": "మీ గోప్యత",
+    "intro": "Dhara మీ చట్టపరమైన హక్కులు అర్థం చేసుకోవడానికి, పోలీసు ఫిర్యాదు డ్రాఫ్ట్ తయారు చేయడానికి సహాయం చేస్తుంది. దీని కోసం మాకు మీ నుండి కొంత సమాచారం కావాలి. మేము ఏమి తీసుకుంటామో, ఎందుకో ఇక్కడ ఉంది.",
+    "collect_heading": "మేము ఏమి తీసుకుంటాం, ఎందుకు",
+    "collect_items": [
+      "మీ పేరు, ఈమెయిల్ చిరునామా, ఫోన్ నంబర్ - మీ ఖాతా తెరవడానికి, సైన్ ఇన్ చేయడానికి, ఖాతాను భద్రంగా ఉంచడానికి.",
+      "మీ ప్రశ్నలు, వాయిస్ రికార్డింగ్‌లు - మీ న్యాయ ప్రశ్నలను అర్థం చేసుకుని సమాధానం ఇవ్వడానికి. వాయిస్‌ను టెక్స్ట్‌గా మారుస్తాం, రికార్డింగ్‌ను ఉంచుకోము.",
+      "మీరు ఇచ్చే ఫిర్యాదు వివరాలు - పేర్లు, తేదీలు, ప్రదేశాలు, ఏం జరిగిందో - మీ FIR డ్రాఫ్ట్ తయారు చేయడానికి మాత్రమే.",
+      "చెల్లింపు వివరాలు - మా చెల్లింపు భాగస్వామి చూసుకుంటారు. మీ కార్డు లేదా UPI వివరాలను మేము నిల్వ చేయము."
+    ],
+    "not_do_heading": "మేము ఎప్పుడూ చేయనివి",
+    "not_do_items": [
+      "మీ సమాచారాన్ని మేము ఎప్పుడూ అమ్మము.",
+      "మీ ఫిర్యాదును పోలీసులకు గానీ మరెవరికీ గానీ మేము ఎప్పుడూ ఇవ్వము. దాన్ని దాఖలు చేయాలా వద్దా అనేది మీరే నిర్ణయిస్తారు.",
+      "AI మోడళ్లకు శిక్షణ ఇవ్వడానికి మీ ఫిర్యాదు వివరాలను మేము ఎప్పుడూ వాడము."
+    ],
+    "storage": "మీ సమాచారం {{DATA_LOCATION}}లో భద్రంగా నిల్వ ఉంటుంది, అవసరమైనంత కాలం మాత్రమే ఉంచుతాం. మీరు దాన్ని ఎప్పుడైనా తొలగించవచ్చు.",
+    "rights_heading": "మీ హక్కులు",
+    "rights_body": "ప్రొఫైల్ > నా డేటాలో మీరు మీ సమాచారాన్ని చూడవచ్చు, డౌన్‌లోడ్ చేయవచ్చు, సరిచేయవచ్చు లేదా తొలగించవచ్చు, మీ సమ్మతిని వెనక్కి తీసుకోవచ్చు. సమ్మతి ఇవ్వడం ఎంత సులభమో, వెనక్కి తీసుకోవడం కూడా అంతే సులభం.",
+    "grievance": "ప్రశ్నలు లేదా ఫిర్యాదులు: {{GRIEVANCE_OFFICER_NAME}}, ఫిర్యాదుల అధికారి, {{GRIEVANCE_EMAIL}}. మీకు సంతృప్తి లేకపోతే, డేటా ప్రొటెక్షన్ బోర్డ్ ఆఫ్ ఇండియాకు ఫిర్యాదు చేయవచ్చు.",
+    "age_label": "నాకు 18 ఏళ్లు లేదా ఎక్కువ",
+    "age_under_label": "నాకు 18 ఏళ్లలోపు",
+    "age_under_message": "Dharaని సెటప్ చేయడానికి మీ తల్లిదండ్రులు లేదా సంరక్షకుల సహాయం అడగండి. అత్యవసర హెల్ప్‌లైన్లు, మీ హక్కులు తెలుసుకోండి విభాగాలను ఖాతా లేకుండా కూడా వాడవచ్చు.",
+    "terms_checkbox": "వినియోగ నిబంధనలకు నేను అంగీకరిస్తున్నాను",
+    "data_checkbox": "నా ప్రశ్నలకు సమాధానం ఇవ్వడానికి, నా ఫిర్యాదు డ్రాఫ్ట్ తయారు చేయడానికి పైన చెప్పిన విధంగా Dhara నా సమాచారాన్ని వాడటానికి నేను అంగీకరిస్తున్నాను",
+    "optional_heading": "ఐచ్ఛికం - మీరు వద్దని చెప్పవచ్చు",
+    "optional_analytics": "మీరెవరో తెలియని వాడక సమాచారాన్ని పంచుకుని Dharaని మెరుగుపరచడంలో సహాయపడండి",
+    "optional_updates": "చట్ట అవగాహన సూచనలు, అప్‌డేట్‌లను SMS లేదా WhatsApp ద్వారా నాకు పంపండి",
+    "continue_button": "కొనసాగించండి",
+    "read_full": "పూర్తి గోప్యతా విధానం చదవండి",
+    "disclaimer": "Dhara చట్టపరమైన సమాచారం ఇస్తుంది, న్యాయ సలహా కాదు."
   }
 };

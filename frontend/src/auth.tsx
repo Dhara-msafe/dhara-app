@@ -30,6 +30,7 @@ import { useLocationUploadQueue } from './safety/locationUploadQueue';
 import { registerGuestScope, touchGuestScope } from './women/guestScopeRegistry';
 import { clearLocationCache } from './safety/locationCache';
 import { languageForCode } from './languages';
+import { setAppLang } from './lang/store';
 import { crossAlert } from './utils/crossAlert';
 
 // Required for iOS to properly complete the auth session
@@ -96,6 +97,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [language, setLanguageState] = useState<Language>(DEFAULT_LANG);
+  // Every Text and button in the app follows this language (src/lang).
+  useEffect(() => { setAppLang(language?.code || 'en'); }, [language?.code]);
   // Keep <html lang> in step with the selected language so screen readers pronounce web content correctly.
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined' && language?.code) {
