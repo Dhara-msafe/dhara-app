@@ -9,7 +9,7 @@ import * as Location from 'expo-location';
 import { DestinationMapPicker } from '../women/DestinationMapPicker';
 import { fetchPlacesTextSearch, type NearbyPlace } from '../women/api';
 import type { MissingLocation } from './support';
-import { Body, Btn, LinkRow, Notice, TextBox } from './ui';
+import { Btn, LinkRow, Notice, TextBox } from './ui';
 import type { VoiceTyping } from './useVoiceTyping';
 import type { Say } from './words';
 
@@ -68,9 +68,8 @@ export function PlaceBox({ label, value, onText, location, onLocation, voice, to
       {found.map((p, i) => <LinkRow key={p.place_id} testID={`missing-place-${i}`} icon="location-outline" title={p.name} sub={p.address}
         onPress={() => { onText([p.name, p.address].filter(Boolean).join(', ')); put({ latitude: p.latitude, longitude: p.longitude, source: 'manual' }); }} />)}
       {!!location && <>
-        <DestinationMapPicker testID="missing-map" latitude={location.latitude} longitude={location.longitude} radiusMeters={100} mapHeight={240} recenterKey={recenter}
+        <DestinationMapPicker testID="missing-map" latitude={location.latitude} longitude={location.longitude} radiusMeters={100} mapHeight={240} pinTitle={say('Last seen: place')} hint={say('Move the pin if it is not on the right place.')} recenterKey={recenter}
           onPositionChange={(latitude, longitude) => onLocation({ latitude, longitude, source: 'manual' })} {...{ onInteractionChange: onMapTouch }} />
-        <Body>{say('Move the pin if it is not on the right place.')}</Body>
         <Btn testID="missing-place-clear" kind="light" icon="close" label={say('Remove the pin')} onPress={() => onLocation(undefined)} />
       </>}
     </View>
