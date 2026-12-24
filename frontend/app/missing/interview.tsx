@@ -1,362 +1,120 @@
 /**
- * Missing Person — Interview Screen (18 questions: MP1-MP14, RP1-RP4)
+ * Missing Person: the questions, one short page at a time.
  *
- * DATA POLICY (enforced):
- *  - All answers stored ONLY in AsyncStorage with 'missing_draft_' key prefix
- *  - No answers sent to any server endpoint
- *  - Server receives ONLY the analytics event name, no payload
+ * Who, when and where come first and are enough for a complaint. Looks,
+ * clothes, health and phone are optional, and each of those pages can go
+ * straight to the complaint.
  *
- * Route: /missing/interview
+ * DATA POLICY: answers are saved only on this device (src/missing/useMissing).
+ * Route: /missing/interview?step=who&from=check
  */
-import { useState, useCallback, useEffect, useRef } from 'react';
-import {
-  View, Text, Pressable, TextInput, ScrollView, StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
-import { KeyboardSafeView } from '@/src/components/KeyboardSafeView';
-import { SafeAreaView } from '@/src/ui/SafeAreaView';
-import { useRouter } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useAuth } from '@/src/auth';
-import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { theme } from '@/src/theme';
-import { answersKey } from '@/src/missing/support';
-import interviewData from '@/src/content/missing_interview.json';
-import { UI_REVISION_V1 } from '@/src/designRevision';
-import { v22SectionLabel } from '@/src/v22SectionLabel';
-
-type Lang = 'en' | 'hi' | 'mr';
+import {
+  DETAIL_STEPS, hasChoice, isChild, missingBasics, QUICK_STEPS, stepById, stepFields, toggleChoice, type Field, type StepId,
+} from '@/src/missing/model';
+import { PlaceBox } from '@/src/missing/PlaceBox';
+import { Body, Btn, CallBtn, Card, Choices, DateBox, Gate, H1, LinkRow, Notice, Page, Progress, TextBox, Warn, ui } from '@/src/missing/ui';
+import { useMissing } from '@/src/missing/useMissing';
+import { useVoiceTyping } from '@/src/missing/useVoiceTyping';
 
 const NAVY = theme.colors.primary;
-const GOLD = theme.colors.gold;
 const RED = theme.colors.error;
 const BG = theme.colors.background;
 
-function t(obj: Record<string, string> | undefined, lang: Lang): string {
-  if (!obj) return '';
-  return obj[lang] || obj['en'] || '';
-}
-
-// ── Analytics stub — fires event name only, no payload ────────────────────────
-async function trackMissingCompleted() {
-  try {
-    const prefs = await AsyncStorage.getItem('gk_consent_prefs');
-    const parsed = prefs ? JSON.parse(prefs) : {};
-    if (!parsed.analytics) return;
-    console.log('[analytics] missing_completed');  // wire PostHog here
-  } catch { /* silent */ }
-}
-
-type Question = {
-  id: string;
-  order: number;
-  type: string;
-  field: string;
-  label: Record<string, string>;
-  placeholder?: Record<string, string>;
-  text?: Record<string, string>;
-  options?: { id: string; text: Record<string, string> }[];
-  is_minor_check?: boolean;
-  if_yes_show?: Record<string, string>;
-};
-
 export default function MissingInterviewScreen() {
-  const { language: rawLang, token, user } = useAuth();
-  const userId = user?.id;
-  const lang: Lang = (['en', 'hi', 'mr'].includes(rawLang.code) ? rawLang.code : 'en') as Lang;
+  const params = useLocalSearchParams<{ step?: string; from?: string }>();
+  const step = stepById(params.step);
+  const editing = params.from === 'check';
   const router = useRouter();
+  const m = useMissing();
+  const { answers, support, say } = m;
+  const voice = useVoiceTyping(m.token, m.voiceLang);
+  const [tried, setTried] = useState(false);
+  const [mapActive, setMapActive] = useState(false);
+  const [showMore, setShowMore] = useState(false);
 
-  const questions = interviewData.questions as unknown as Question[];
+  const hasPin = !!support?.location;
+  const quick = QUICK_STEPS.includes(step.id);
+  const order: StepId[] = quick ? QUICK_STEPS : DETAIL_STEPS;
+  const at = order.indexOf(step.id);
+  const need = missingBasics(answers, hasPin, step.id);
+  const answered = stepFields(step).some((f) => answers[f.key]);
+  const moreOpen = showMore || !!step.more?.fields.some((f) => answers[f.key]);
 
-  const [qIdx,       setQIdx]       = useState(0);
-  const [answers,    setAnswers]     = useState<Record<string, string>>({});
-  const [inputVal,   setInputVal]    = useState('');
-  const [saving,     setSaving]      = useState(false);
-  const [minorAlert, setMinorAlert]  = useState(false);
-  const [loadError, setLoadError] = useState('');
-  const [initializing, setInitializing] = useState(true);
-  const submitting = useRef(false);
-  useEffect(() => {
-    if (!userId) { setInitializing(false); return; }
-    AsyncStorage.getItem(answersKey(userId)).then(raw => {
-      if (!raw) return;
-      const saved = JSON.parse(raw); setAnswers(saved);
-      const next = questions.findIndex(q => !saved[q.field]);
-      setQIdx(next < 0 ? questions.length - 1 : next);
-    }).catch(() => setLoadError('Could not read your saved answers. Please return and retry.')).finally(() => setInitializing(false));
-  }, [userId, questions]);
+  // Safe when this page was opened directly: go to the page before, not out.
+  const back = () => {
+    if (router.canGoBack()) { router.back(); return; }
+    router.replace(at > 0 ? `/missing/interview?step=${order[at - 1]}` : quick ? '/missing' : '/missing/choose');
+  };
 
-  const currentQ  = questions[qIdx] ?? null;
-  const progress  = questions.length > 0 ? ((qIdx) / questions.length) * 100 : 0;
+  const next = () => {
+    if (need.length) { setTried(true); return; }
+    if (editing) { back(); return; }
+    if (at + 1 < order.length) router.push(`/missing/interview?step=${order[at + 1]}`);
+    else router.push(quick ? '/missing/choose' : '/missing/attachments');
+  };
 
-  // ── Save answer to AsyncStorage (device only) — must be before any return ─
-  const saveToDevice = useCallback(async (updatedAnswers: Record<string, string>) => {
-    if (!userId) throw new Error('Please sign in again.');
-    await AsyncStorage.setItem(answersKey(userId), JSON.stringify(updatedAnswers));
-  }, [userId]);
-
-  // ── Submit an answer ──────────────────────────────────────────────────────
-  const submitAnswer = useCallback(async (field: string, value: string) => {
-    if (!value.trim() || submitting.current) return;
-    submitting.current = true;
-    setLoadError('');
-    const updated = { ...answers, [field]: value.trim() };
-    try { await saveToDevice(updated); }
-    catch { setLoadError('Your answer was not saved. Please try again.'); submitting.current = false; return; }
-    setAnswers(updated); setInputVal('');
-
-    // Minor alert check (after MP9)
-    if (field === 'is_minor' && value === 'YES') {
-      setMinorAlert(true);
+  const field = (f: Field) => {
+    if (f.when && !f.when(answers)) return null;
+    const label = say(f.label);
+    const bad = tried && need.includes(f.key);
+    const value = answers[f.key] ?? '';
+    if (f.kind === 'choice') {
+      return <Choices key={f.key} testID={`missing-field-${f.key}`} label={label} say={say} bad={bad} options={f.options!}
+        value={f.options!.filter((o) => hasChoice(answers, f.key, o))} onPick={(o) => m.patch({ [f.key]: toggleChoice(answers[f.key], o, f.multi) })} />;
     }
-
-    if (qIdx + 1 >= questions.length) {
-      // All questions answered — navigate to result
-      setSaving(true);
-      await trackMissingCompleted();
-      setSaving(false);
-      router.push('/missing/result');
-    } else {
-      setQIdx(i => i + 1);
+    if (f.kind === 'date') return <DateBox key={f.key} id={f.key} label={label} say={say} bad={bad} value={value} onChange={(v) => m.patch({ [f.key]: v })} />;
+    if (f.kind === 'place') {
+      return <PlaceBox key={f.key} label={label} say={say} bad={bad} voice={voice} token={m.token} value={value} location={support?.location}
+        onText={(v) => m.patch({ [f.key]: v })} onLocation={(location) => m.patchSupport({ location })} onMapTouch={setMapActive} />;
     }
-    submitting.current = false;
-  }, [answers, qIdx, questions.length, saveToDevice, router]);
-
-  // Registration gate — show prompt if not logged in (after all hooks)
-  if (!token) {
-    return (
-      <SafeAreaView style={st.safe} edges={[]}>
-        <Pressable testID="missing-interview-back" onPress={() => router.back()} style={st.back} accessibilityRole="button" accessibilityLabel="Go back">
-          <Ionicons name="chevron-back" size={24} color={NAVY} />
-        </Pressable>
-        <View style={st.gateCard}>
-          <Text style={st.gateTitle}>
-            {lang === 'hi' ? 'खाता आवश्यक है' : lang === 'mr' ? 'खाते आवश्यक आहे' : 'Account Required'}
-          </Text>
-          <Text style={st.gateBody}>
-            {lang === 'hi'
-              ? 'कृपया शिकायत तैयार करने के लिए साइन इन करें।'
-              : lang === 'mr'
-              ? 'कृपया तक्रार तयार करण्यासाठी साइन इन करा.'
-              : 'Please sign in to prepare the complaint.'}
-          </Text>
-          <Pressable style={st.primaryBtn} onPress={() => router.replace('/login')}>
-            <Text style={st.primaryBtnText}>
-              {lang === 'hi' ? 'साइन इन करें' : lang === 'mr' ? 'साइन इन करा' : 'Sign In'}
-            </Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (saving || initializing) {
-    return (
-      <SafeAreaView style={st.safe} edges={[]}>
-        <View style={st.centred}>
-          <ActivityIndicator size="large" color={NAVY} />
-          <Text style={st.savingText}>
-            {lang === 'hi' ? 'सहेजा जा रहा है...' : lang === 'mr' ? 'जतन होत आहे...' : 'Saving…'}
-          </Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (!currentQ) return null;
-
-  // Section heading
-  const section = currentQ.id.startsWith('RP')
-    ? (lang === 'hi' ? 'आपकी जानकारी' : lang === 'mr' ? 'तुमची माहिती' : 'About You (Complainant)')
-    : (lang === 'hi' ? 'लापता व्यक्ति की जानकारी' : lang === 'mr' ? 'बेपत्ता व्यक्तीची माहिती' : 'About the Missing Person');
+    return <TextBox key={f.key} id={f.key} label={label} say={say} bad={bad} voice={voice} value={value} onChange={(v) => m.patch({ [f.key]: v })}
+      hint={f.hint && say(f.hint)} number={f.number} long={f.long} />;
+  };
 
   return (
-    <SafeAreaView testID="missing-interview-screen" style={st.safe} edges={['bottom']}>
-      <KeyboardSafeView
-        style={{ flex: 1 }}
-        behavior="padding"
-        keyboardVerticalOffset={80}
-      >
-        <ScrollView contentContainerStyle={st.scroll} keyboardShouldPersistTaps="handled">
-          {/* Header */}
-          <Pressable testID="missing-interview-back" onPress={() => router.back()} style={st.back} accessibilityRole="button" accessibilityLabel="Go back">
-            <Ionicons name="chevron-back" size={24} color={NAVY} />
-          </Pressable>
-
-          {/* Progress */}
-          <View style={st.progressRow}>
-            <View style={st.progressBar}>
-              <View style={[st.progressFill, { width: `${progress}%` as any }]} />
-            </View>
-            <Text style={st.progressText}>{qIdx + 1}/{questions.length}</Text>
-          </View>
-
-          {/* Section label */}
-          <Text testID="missing-interview-section" style={st.sectionLabel}>{section}</Text>
-          {loadError ? <Text testID="missing-interview-error" accessibilityRole="alert" style={st.error}>{loadError}</Text> : null}
-          <Pressable testID="missing-interview-attachments" style={st.attachmentBtn} onPress={() => router.push('/missing/attachments')}><Ionicons name="attach" size={20} color={NAVY} /><Text style={st.attachmentText}>Photos & last-seen GPS (optional)</Text></Pressable>
-
-          {/* Minor alert banner */}
-          {minorAlert && (
-            <View style={st.minorBanner}>
-              <Text style={st.minorBannerText}>
-                {t((interviewData.questions.find(q => q.id === 'MP9') as any)?.if_yes_show, lang)}
-              </Text>
-              <Pressable onPress={() => setMinorAlert(false)} style={st.dismissBtn}>
-                <Text style={st.dismissText}>✕</Text>
-              </Pressable>
-            </View>
-          )}
-
-          {/* Question bubble */}
-          <View style={st.qBubble}>
-            <Text testID="missing-question" style={st.qText}>{t(currentQ.label, lang)}</Text>
-          </View>
-
-          {/* Declaration */}
-          {currentQ.type === 'declaration' && currentQ.text && (
-            <>
-              <Text style={st.declarationText}>{t(currentQ.text, lang)}</Text>
-              <Pressable testID="missing-confirm-declaration" style={st.primaryBtn} onPress={() => submitAnswer(currentQ.field, 'confirmed')}>
-                <Text style={st.primaryBtnText}>
-                  {lang === 'hi' ? '✓ मैं सहमत हूँ' : lang === 'mr' ? '✓ मी सहमत आहे' : '✓ I Agree & Confirm'}
-                </Text>
-              </Pressable>
-            </>
-          )}
-
-          {/* Single choice */}
-          {currentQ.type === 'single_choice' && currentQ.options && (
-            <View style={{ marginTop: 12 }}>
-              {currentQ.options.map(opt => (
-                <Pressable
-                  key={opt.id}
-                  testID={`missing-option-${opt.id}`}
-                  style={st.optionBtn}
-                  onPress={() => submitAnswer(currentQ.field, opt.id)}
-                >
-                  <Text style={st.optionText}>{t(opt.text, lang)}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-
-          {/* Text input */}
-          {currentQ.type === 'text' && (
-            <View style={st.inputRow}>
-              <TextInput
-                testID="missing-answer-input"
-                style={st.textInput}
-                placeholder={t(currentQ.placeholder, lang) || '…'}
-                placeholderTextColor="#AAA"
-                value={inputVal}
-                onChangeText={setInputVal}
-                multiline={currentQ.field === 'physical_description' || currentQ.field === 'reporter_address'}
-                numberOfLines={currentQ.field === 'physical_description' ? 3 : 1}
-                returnKeyType="next"
-                onSubmitEditing={() => submitAnswer(currentQ.field, inputVal)}
-              />
-              <Pressable
-                testID="missing-next-question"
-                style={[st.nextBtn, !inputVal.trim() && st.nextBtnDisabled]}
-                onPress={() => submitAnswer(currentQ.field, inputVal)}
-                disabled={!inputVal.trim()}
-              >
-                <Text style={st.nextBtnText}>→</Text>
-              </Pressable>
-            </View>
-          )}
-
-          {/* Data protection notice */}
-          <View style={st.privacyNote}>
-            <Text style={st.privacyText}>
-              {lang === 'hi'
-                ? 'यह जानकारी केवल इस डिवाइस पर सहेजी जाती है।'
-                : lang === 'mr'
-                ? 'ही माहिती फक्त या डिव्हाइसवर जतन केली जाते.'
-                : 'This answer is saved on this device only.'}
-            </Text>
-          </View>
-        </ScrollView>
-      </KeyboardSafeView>
-    </SafeAreaView>
+    <Page testID="missing-interview-screen" title={say(quick ? 'Missing person' : 'More details')} onBack={back} backTestID="missing-interview-back" scrollEnabled={!mapActive}
+      alert={tried && need.length > 0 && <Notice testID="missing-need">{say('Please fill the parts marked in red. The police need them to start.')}</Notice>}
+      footer={!!m.token && !m.loading && (editing
+        ? <Btn testID="missing-done" label={say('Done')} onPress={next} grow />
+        : <>
+          <Btn testID="missing-step-back" kind="light" icon="chevron-back" label={say('Back')} onPress={back} />
+          <Btn testID="missing-next" label={say(quick || answered ? 'Next' : 'Skip')} onPress={next} grow />
+        </>)}>
+      <Gate loading={m.loading} signedIn={!!m.token} say={say}>
+        {!editing && <Progress part={(at + 1) / (quick ? order.length : order.length + 1)}
+          text={say(quick ? 'Step {a} of {b}' : 'Extra {a} of {b}', { a: at + 1, b: quick ? order.length : order.length + 1 })} />}
+        <View style={s.heading}><H1 testID="missing-step-title">{say(step.title)}</H1>{!!step.sub && <Body>{say(step.sub)}</Body>}</View>
+        {m.saveError && <Notice testID="missing-save-error">{say('Your last answer could not be saved on this device. Please try again.')}</Notice>}
+        {!!voice.notice && <Notice testID="missing-voice-notice">{say(voice.notice)}</Notice>}
+        {step.fields.map(field)}
+        {step.id === 'who' && isChild(answers) && (
+          <Warn testID="missing-child-note">
+            <Text style={ui.warnText}>{say('{name} is under 18. Please also call Childline.')}</Text>
+            <View style={ui.row}><CallBtn number="1098" label={say('Childline, for a missing child')} red /></View>
+          </Warn>
+        )}
+        {(answers.threat === 'Yes' && step.id === 'when') && <Danger text={say('This may be a crime. Please call the police now and tell them this.')} label={say('Police and emergency')} />}
+        {step.id === 'health' && (answers.self_harm === 'Yes' || hasChoice(answers, 'health', 'Needs daily medicine')) && <Danger label={say('Police and emergency')}
+          text={say(answers.self_harm === 'Yes' ? '{name} may be in danger. Please call the police now and tell them this.' : '{name} needs medicine every day. Please call the police now and tell them this.')} />}
+        {!!step.more && (moreOpen
+          ? <Card testID="missing-more-open" style={s.extra}><Body>{say('All of these are optional.')}</Body>{step.more.fields.map(field)}</Card>
+          : <LinkRow testID="missing-more" title={say(step.more.label)} sub={say(step.more.hint)} onPress={() => setShowMore(true)} />)}
+        {!quick && !editing && <Btn testID="missing-make-now" kind="light" icon="document-text-outline" label={say('Make my complaint now')} onPress={() => router.push('/missing/station')} />}
+      </Gate>
+    </Page>
   );
 }
 
-const st = StyleSheet.create({
-  attachmentBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, minHeight: 44, borderRadius: 12, backgroundColor: theme.colors.navySoft, marginBottom: 16 },
-  attachmentText: { color: NAVY, fontSize: 12, fontFamily: 'InterSemiBold', flexShrink: 1 },
-  error: { color: RED, fontFamily: 'Inter', fontSize: 13, lineHeight: 18, marginBottom: 14 },
-  safe:           { flex: 1, backgroundColor: BG },
-  scroll:         { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 60 },
-  centred:        { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
+const Danger = ({ text, label }: { text: string; label: string }) => (
+  <Warn><Text style={[ui.warnText, s.danger]}>{text}</Text><View style={ui.row}><CallBtn number="112" label={label} red /></View></Warn>
+);
 
-  back:           { marginBottom: 8, marginLeft: -12, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  backText:       { color: NAVY, fontSize: 13, fontFamily: 'InterSemiBold'},
-
-  progressRow:    { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  progressBar:    { flex: 1, height: 4, backgroundColor: '#E6DFD1', borderRadius: 2, marginRight: 10 },
-  progressFill:   { height: 4, backgroundColor: GOLD, borderRadius: 2 },
-  // UI-revision pilot (reversible via UI_REVISION_V1): #999 measured ~2.9:1
-  // against this screen's backgrounds, below the 4.5:1 minimum for normal
-  // text — both uses are small (11-12px) so the stricter threshold applies.
-  progressText:   { fontFamily: 'Inter', fontSize: 12, color: UI_REVISION_V1 ? theme.colors.onSurfaceTertiary : '#999', minWidth: 38, textAlign: 'right' },
-
-  sectionLabel:   v22SectionLabel({ fontSize: 12, fontFamily: 'InterBold', color: UI_REVISION_V1 ? theme.colors.onSurfaceTertiary : '#999', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }),
-
-  minorBanner:    {
-    backgroundColor: '#FFF0F0', borderRadius: 10, padding: 14, marginBottom: 16,
-    borderLeftWidth: 4, borderLeftColor: RED, flexDirection: 'row', alignItems: 'flex-start',
-  },
-  minorBannerText: { flex: 1, fontSize: 12, color: RED, lineHeight: 17, fontFamily: 'InterSemiBold'},
-  dismissBtn:     { marginLeft: 8, padding: 4 },
-  dismissText:    { color: RED, fontFamily: 'Inter', fontSize: 14 },
-
-  qBubble:        { backgroundColor: NAVY, borderRadius: 16, padding: 18, marginBottom: 16 },
-  qText:          { fontSize: 15, fontFamily: 'InterSemiBold', color: '#FFF', lineHeight: 23 },
-
-  declarationText: {
-    fontFamily: 'Inter', fontSize: 12, color: '#555', lineHeight: 18, marginBottom: 16,
-    backgroundColor: '#FFF', borderRadius: 10, padding: 14,
-    borderWidth: 1, borderColor: '#E6DFD1',
-  },
-
-  optionBtn:      {
-    backgroundColor: '#FFF', borderRadius: 12, paddingVertical: 16, paddingHorizontal: 18,
-    marginBottom: 10, borderWidth: 1.5, borderColor: '#E6DFD1',
-  },
-  optionText:     { fontFamily: 'Inter', fontSize: 13, color: '#222', lineHeight: 19 },
-
-  inputRow:       { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 8 },
-  textInput:      {
-    flex: 1, backgroundColor: '#FFF', borderWidth: 1.5, borderColor: '#DDD',
-    borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, fontFamily: 'Inter', fontSize: 13, color: '#111',
-  },
-  nextBtn:        {
-    backgroundColor: NAVY, borderRadius: 12, width: 52, height: 52,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  nextBtnDisabled: { backgroundColor: '#CCC' },
-  nextBtnText:    { color: '#FFF', fontSize: 17, fontFamily: 'InterBold'},
-
-  primaryBtn:     {
-    backgroundColor: NAVY, borderRadius: 12, paddingVertical: 16,
-    alignItems: 'center', marginBottom: 12,
-  },
-  primaryBtnText: { color: '#FFF', fontFamily: 'InterBold', fontSize: 14 },
-
-  privacyNote:    {
-    marginTop: 12, paddingHorizontal: 4, paddingVertical: 6,
-    flexDirection: 'row', alignItems: 'center',
-  },
-  // UI-revision pilot (reversible via UI_REVISION_V1): #AAA measured ~2.3:1
-  // on white, well below 4.5:1 — this is the privacy-notice text, so
-  // legibility matters more than most, not less.
-  privacyText:    { fontFamily: 'Inter', fontSize: 12, color: UI_REVISION_V1 ? theme.colors.onSurfaceTertiary : '#AAA', lineHeight: 16 },
-
-  savingText:     { color: NAVY, fontSize: 14, fontFamily: 'InterSemiBold'},
-
-  gateCard:       { margin: 20, backgroundColor: '#FFF', borderRadius: 16, padding: 18 },
-  gateTitle:      { fontSize: 17, fontFamily: 'InterBold', color: NAVY, marginBottom: 12 },
-  gateBody:       { fontFamily: 'Inter', fontSize: 13, color: '#555', lineHeight: 19, marginBottom: 18 },
+const s = StyleSheet.create({
+  heading: { gap: 2, backgroundColor: BG },
+  extra: { borderColor: NAVY },
+  danger: { color: RED },
 });

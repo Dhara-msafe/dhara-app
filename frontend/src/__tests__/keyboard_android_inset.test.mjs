@@ -32,8 +32,8 @@ const CONVERTED = [
   [['app', 'fir-draft', 'index.tsx'], 'translate-with-padding'],
   [['app', '(tabs)', 'lookup.tsx'], 'padding'],
   [['app', 'ipc-bns-lookup.tsx'], 'padding'],
-  [['app', 'missing', 'interview.tsx'], 'padding'],
-  [['app', 'missing', 'attachments.tsx'], 'padding'],
+  // Every missing person screen with a text box is drawn by its shared Page.
+  [['src', 'missing', 'ui.tsx'], 'padding'],
   [['app', 'notetaker', 'index.tsx'], 'padding'],
   [['app', 'notetaker', 'consultation', 'new.tsx'], 'padding'],
   [['app', 'voter-roll', 'form.tsx'], 'padding'],

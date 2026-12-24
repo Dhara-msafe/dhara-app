@@ -90,6 +90,10 @@ export interface Props {
    * so every existing call site is unaffected; pass a larger value for a
    * full-screen map step (e.g. the arrival-radius wizard screen). */
   mapHeight?: number;
+  /** Words for a screen that is not about an arrival area: the pin's name and
+   *  the line under the map. */
+  pinTitle?: string;
+  hint?: string;
   /** 12 Dec 2026: true while her first location fix is still on its way.
    * With no destination pin yet, a "Finding your location…" panel shows
    * instead of the map, so it never opens on a far-away default spot (Delhi)
@@ -111,6 +115,8 @@ export function DestinationMapPicker({
   onInteractionChange,
   testID,
   mapHeight = 220,
+  pinTitle,
+  hint,
   waitingForLocation = false,
 }: Props) {
   // react-native-maps MapView is a class component; cast to any keeps
@@ -240,7 +246,7 @@ export function DestinationMapPicker({
         pitchEnabled={false}
         onPress={handleMapPress}
         accessible
-        accessibilityLabel="Destination map — tap the map or drag the pin to set your planned arrival area"
+        accessibilityLabel={hint ?? 'Destination map — tap the map or drag the pin to set your planned arrival area'}
       >
         <Marker
           testID="destination-map-picker-marker"
@@ -248,8 +254,8 @@ export function DestinationMapPicker({
           draggable
           onDragStart={touch(true)}
           onDragEnd={(e: any) => { handleDragEnd(e); onInteractionChange?.(false); }}
-          title="Planned destination"
-          description="Planned arrival area — drag or tap map to adjust"
+          title={pinTitle ?? 'Planned destination'}
+          description={hint ?? 'Planned arrival area — drag or tap map to adjust'}
           pinColor="#082B4F"
         />
         {/* Radius circle: PLANNED ARRIVAL AREA, not active geofencing.
@@ -284,9 +290,9 @@ export function DestinationMapPicker({
       </View>
 
       <Text style={styles.hint} testID="destination-map-picker-hint">
-        {hasPin
+        {hint ?? (hasPin
           ? 'Drag the pin or tap the map to adjust your planned arrival area.'
-          : 'Drag the pin or tap the map to set a planned arrival area.'}
+          : 'Drag the pin or tap the map to set a planned arrival area.')}
       </Text>
     </View>
   );

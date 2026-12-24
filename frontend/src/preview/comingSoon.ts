@@ -43,20 +43,6 @@ export const COMING_SOON: ComingSoonEntry[] = [
     icon: 'scan-outline',
   },
   {
-    routes: ['/missing'],
-    title: 'Report a missing person',
-    reason: 'Photo upload and the guided interview are being moved to our own servers.',
-    icon: 'person-outline',
-  },
-  {
-    // 16 Dec 2026: Evidence locker turned on for web. It keeps recordings
-    // encrypted on this device (IndexedDB on web) and needs no server storage.
-    routes: ['/myfiles'],
-    title: 'My files',
-    reason: 'Secure file storage is being moved to our own servers.',
-    icon: 'lock-closed-outline',
-  },
-  {
     routes: ['/notetaker', '/intake', '/intake-view', '/intakes', '/lawyer-home', '/advocate-register'],
     title: 'Advocate tools',
     reason: 'Consultation notes and client intake are being moved to our own servers.',
