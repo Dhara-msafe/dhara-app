@@ -30,7 +30,6 @@ import { letterHtml, pdfFileName } from '@/src/letterHtml';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
 import { crossAlert } from '@/src/utils/crossAlert';
 import { FirstTip } from '@/src/guide/FirstTip';
-import { GlassFill } from '@/src/ui/GlassFill';
 
 const c = theme.colors;
 
@@ -336,7 +335,6 @@ export default function MyFiles() {
             onPress={() => (putAway ? setItemState(item.session_id, 'active') : openCase(item))}
             accessibilityRole="button"
           >
-            {!putAway && <GlassFill radius={14} tone="gold" />}
             <Text style={styles.goldBtnTxt}>{putAway ? 'Restore to active' : 'Continue'}</Text>
           </Pressable>
           <Pressable
@@ -441,7 +439,6 @@ export default function MyFiles() {
       </Pressable>
       <View style={styles.actionRow}>
         <Pressable style={(s) => [styles.goldBtn, styles.cardBtn, focusRingStyle(s)]} onPress={() => router.push(report.route as never)} accessibilityRole="button" testID="myfiles-missing-continue">
-          <GlassFill radius={14} tone="gold" />
           <Text style={styles.goldBtnTxt}>Continue</Text>
         </Pressable>
         <Pressable style={styles.iconBtn} onPress={reportMenu} disabled={!!busyId} accessibilityRole="button" accessibilityLabel="More options" testID="myfiles-menu-missing" hitSlop={8}>
@@ -469,7 +466,6 @@ export default function MyFiles() {
       <Text style={styles.emptySub}>{sub}</Text>
       {cta && onPress && (
         <Pressable style={(s) => [styles.goldBtn, focusRingStyle(s)]} onPress={onPress} accessibilityRole="button">
-          <GlassFill radius={14} tone="gold" />
           <Text style={styles.goldBtnTxt}>{cta}</Text>
         </Pressable>
       )}

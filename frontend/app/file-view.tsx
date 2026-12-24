@@ -20,7 +20,6 @@ import { fetchBlobUrl, saveRemoteFile } from '@/src/home/savedFile';
 import { photoRequest, photoUrl, type MissingPhoto } from '@/src/missing/support';
 import { openExternal } from '@/src/outbound';
 import { theme } from '@/src/theme';
-import { GlassFill } from '@/src/ui/GlassFill';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { crossAlert } from '@/src/utils/crossAlert';
@@ -160,7 +159,6 @@ function Action({ id, icon, label, onPress, gold, color = c.navy, busy, disabled
   return (
     <Pressable testID={`file-view-${id}`} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       style={(st) => [s.action, gold && s.actionGold, focusRingStyle(st)]}>
-      {gold && <GlassFill radius={14} tone="gold" />}
       {busy ? <ActivityIndicator size="small" color={color} /> : <Ionicons name={icon} size={18} color={color} />}
       <Text style={[s.actionTxt, { color }]}>{label}</Text>
     </Pressable>
