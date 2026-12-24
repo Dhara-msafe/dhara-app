@@ -31,7 +31,7 @@ export const AUTO_HEADER_ROUTES: readonly string[] = [
   // header (useAutoHeaderShown in ScreenHeader / JourneyHeader).
   '/edit-profile', '/women/trusted-circle', '/alerts', '/family-journey',
   // 21 Dec 2026: bell on Home -> Notifications (New / Invitations / Completed).
-  '/notifications',
+  '/notifications', '/file-view',
 ];
 
 /** Only for a signed-in person: Language is also the first-launch screen,

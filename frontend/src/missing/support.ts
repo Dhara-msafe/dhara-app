@@ -18,9 +18,14 @@ export const answersKey = (userId: string) => `missing_answers_${userId}`;
 const supportKey = (userId: string) => `missing_support_${userId}`;
 export const mapUrl = (location: MissingLocation) => `https://www.google.com/maps/search/?api=1&query=${location.latitude},${location.longitude}`;
 
-export async function loadSupport(userId: string): Promise<MissingSupport> {
+/** Reads only: null when no report was started on this device. */
+export async function readSupport(userId: string): Promise<MissingSupport | null> {
   const raw = await AsyncStorage.getItem(supportKey(userId));
-  if (raw) return JSON.parse(raw);
+  return raw ? JSON.parse(raw) : null;
+}
+export async function loadSupport(userId: string): Promise<MissingSupport> {
+  const saved = await readSupport(userId);
+  if (saved) return saved;
   const support = { draftId: `missing-${Date.now()}-${Math.random().toString(36).slice(2, 12)}` };
   await saveSupport(userId, support);
   return support;
@@ -52,6 +57,17 @@ export async function closeReport(userId: string, token: string): Promise<void> 
 }
 
 // Temporary in-memory representation for PDF rendering, never persisted as base64.
+/** The person's photos, ready to print in a letter. `most` stops early when only the first is needed. */
+export async function letterPhotos(support: MissingSupport | null | undefined, token: string, most = 3): Promise<string[]> {
+  if (!support?.photosAttached) return [];
+  try {
+    const files: MissingPhoto[] = await (await photoRequest(support.draftId, token)).json();
+    return await Promise.all(files.slice(0, most).map((photo) => photoForPdf(support.draftId, photo, token)));
+  } catch {
+    throw new Error('The photos could not be loaded. Check your internet and try again, or make the letter without them.');
+  }
+}
+
 export async function photoForPdf(draftId: string, photo: MissingPhoto, token: string): Promise<string> {
   if (Platform.OS === 'web') {
     const blob = await (await photoRequest(draftId, token, photo.file_id)).blob();

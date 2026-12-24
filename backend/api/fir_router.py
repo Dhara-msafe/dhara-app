@@ -22,7 +22,7 @@ from fir_engine import (
     create_session, process_turn,
     STAGE_COMPLETED, STAGE_SAFETY_GATE,
 )
-from fir_storage import init_storage, upload_evidence, download_evidence
+from fir_storage import init_storage, upload_evidence, download_evidence, delete_raw_object_strict
 
 router = APIRouter()
 
@@ -52,6 +52,18 @@ async def _get_owned_session(session_id: str, user: Optional[dict], projection: 
         if owner_id != user["id"]:
             raise HTTPException(403, "Access denied")
     return doc
+
+
+async def _remove_stored_file(storage_path: Optional[str]) -> None:
+    """Remove one file from storage. A file that is already gone is fine; any
+    other failure is reported, so nothing is called deleted when it is not."""
+    if not storage_path:
+        return
+    try:
+        await delete_raw_object_strict(storage_path)
+    except Exception as exc:
+        logger.warning(f"[fir] storage delete failed: {exc}")
+        raise HTTPException(503, "The file could not be deleted right now. Please try again.") from exc
 
 
 class FirDraftIn(BaseModel):
@@ -245,7 +257,12 @@ async def fir_create_session(body: FirSessionIn, user: Optional[dict] = Depends(
 @router.post("/fir/session/{session_id}/turn")
 async def fir_session_turn(session_id: str, body: FirTurnIn, user: Optional[dict] = Depends(current_user_optional)):
     """Process one conversation turn in the FIR interview engine."""
-    await _get_owned_session(session_id, user, {"_id": 0, "user_id": 1})
+    session = await _get_owned_session(session_id, user, {"_id": 0, "user_id": 1, "status": 1})
+    # Answering in a paused complaint makes it active again. Only opening it
+    # ("resume") does not, and "not_safe" is what pauses it.
+    if session.get("status") == "paused" and body.action not in ("resume", "not_safe"):
+        await db.fir_sessions.update_one(
+            {"session_id": session_id, "status": "paused"}, {"$set": {"status": "active"}})
     # Propagate selectedLanguage into the session on every turn so language changes
     # mid-session are honoured immediately (language sync fix).
     if body.language:
@@ -331,8 +348,8 @@ async def fir_list_sessions(user_id: str, user: Optional[dict] = Depends(current
         if user_id != user["id"]:
             raise HTTPException(403, "Access denied")
     docs = await db.fir_sessions.find(
-        {"user_id": user_id}, {"_id": 0, "narrative_turns": 0}
-    ).sort("updated_at", -1).to_list(20)
+        {"user_id": user_id, "status": {"$ne": "cancelled"}}, {"_id": 0, "narrative_turns": 0}
+    ).sort("updated_at", -1).to_list(200)
     return docs
 
 
@@ -340,6 +357,21 @@ async def fir_list_sessions(user_id: str, user: Optional[dict] = Depends(current
 async def fir_get_session(session_id: str, user: Optional[dict] = Depends(current_user_optional)):
     """Get a FIR session by session_id."""
     return await _get_owned_session(session_id, user)
+
+
+@router.delete("/fir/session/{session_id}")
+async def fir_delete_session(session_id: str, user: Optional[dict] = Depends(current_user_optional)):
+    """Delete a complaint for good: its proof files first, then the complaint.
+
+    If a file cannot be removed the complaint is kept, so the person can try
+    again and no file is ever left behind without an owner."""
+    session = await _get_owned_session(session_id, user)
+    for ev in session.get("evidence_files") or []:
+        await _remove_stored_file(ev.get("storage_path"))
+        await db.fir_sessions.update_one(
+            {"session_id": session_id}, {"$pull": {"evidence_files": {"file_id": ev.get("file_id")}}})
+    await db.fir_sessions.delete_one({"session_id": session_id})
+    return {"ok": True, "deleted_session_id": session_id}
 
 
 # ── P0-Fix1: Secure draft retrieval — no PII in URL ───────────────────────────
@@ -460,17 +492,12 @@ async def fir_back_session(session_id: str, user: Optional[dict] = Depends(curre
 @router.delete("/fir/session/{session_id}/evidence/{file_id}")
 async def fir_delete_evidence(session_id: str, file_id: str, user: Optional[dict] = Depends(current_user_optional)):
     """Remove an evidence file from a session."""
-    from fir_storage import delete_evidence as _del_ev
     session = await _get_owned_session(session_id, user)
     ev_list = session.get("evidence_files", [])
     ev = next((e for e in ev_list if e.get("file_id") == file_id), None)
     if not ev:
         raise HTTPException(404, "File not found")
-    # Best-effort delete from object storage
-    try:
-        await _del_ev(ev.get("storage_path", ""))
-    except Exception as exc:
-        logger.warning(f"[fir_delete_evidence] storage delete failed: {exc}")
+    await _remove_stored_file(ev.get("storage_path"))
     # Remove from DB
     await db.fir_sessions.update_one(
         {"session_id": session_id},

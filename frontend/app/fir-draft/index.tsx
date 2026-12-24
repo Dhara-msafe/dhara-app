@@ -796,7 +796,7 @@ export default function FirDraftScreen() {
         method: 'DELETE',
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
-      if (!res.ok) throw new Error('Remove failed');
+      if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
       setEvidenceFiles(prev => prev.filter(f => f.file_id !== fileId));
     } catch {
       setVoiceNotice('The file was not removed. Please try again.');

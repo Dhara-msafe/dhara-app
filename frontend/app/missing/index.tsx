@@ -13,8 +13,8 @@ import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
-import { firstOpenStep } from '@/src/missing/model';
-import { Body, Btn, CallBtn, Card, H2, LinkRow, Notice, ui } from '@/src/missing/ui';
+import { reportProgress } from '@/src/missing/model';
+import { Body, Btn, CallBtn, Card, H2, LinkRow, Notice, Warn, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
 
 const NAVY = theme.colors.primary;
@@ -27,19 +27,16 @@ export default function MissingEntryScreen() {
   useEffect(() => { trackEvent('missing_person_flow_started'); }, []);
 
   const saved = !loading && !!answers.missing_name;
-  const filed = !!support?.followUp?.firNumber;
-  const open = firstOpenStep(answers, !!support?.location);
-  const next = filed ? '/missing/follow-up' : open ? `/missing/interview?step=${open}` : answers.declaration ? '/missing/result' : '/missing/choose';
-  const status = filed ? 'FIR saved' : answers.declaration ? 'Complaint ready' : 'Complaint started';
+  const { status, route: next } = reportProgress(answers, !!support?.location, !!support?.followUp?.firNumber);
 
   return (
     <SafeAreaView testID="missing-entry-screen" style={s.safe} edges={['bottom']}>
       <PageTitleRow title={say('Missing person')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} backTestID="missing-entry-back" testID="missing-title-row" />
       <ScrollView contentContainerStyle={s.scroll}>
         <View style={s.column}>
-          <View style={ui.warn}>
+          <Warn>
             <Text style={s.urgent}>{say('If there is danger, call the police now. Do not wait.')}</Text>
-          </View>
+          </Warn>
           <View style={ui.wrapRow}>
             <CallBtn number="112" label={say('Police and emergency')} red />
             <CallBtn number="1098" label={say('Childline, for a missing child')} />
