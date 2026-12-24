@@ -73,6 +73,7 @@ import { traceEvent } from '@/src/activityTrace';
 
 import { SosEmergencyBanner, EmergencyCallShortcut } from '@/src/chat/EmergencyBanners';
 import { rightsQuestion } from '@/src/chat/rightsQuestions';
+import { takeForAsk } from '@/src/chat/noticeQuestion';
 import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS, ASK_TOPICS } from '@/src/chat/suggestions';
 import {
   stripStreamMarkdown, nextStepFor, detectFirIntent, civilComplaintAction, splitVerdict, generateId,
@@ -2412,6 +2413,16 @@ export default function ChatScreen() {
     // Clear the SOS emergency banner when starting a fresh conversation.
     setHasSosBanner(false);
   }, []);
+
+  // "Ask DHARA about this" on a scanned notice: a new conversation with the
+  // question in the typing box. The person reads it and sends it.
+  useEffect(() => {
+    if (!focused) return;
+    const question = takeForAsk();
+    if (!question) return;
+    startNewChat();
+    setInput(question);
+  }, [focused, startNewChat]);
 
   // A Rights card opens Ask with its own question already sent, in a new
   // conversation. Two steps: the new conversation must be on screen (new

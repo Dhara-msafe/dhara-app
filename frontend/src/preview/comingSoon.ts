@@ -2,9 +2,8 @@
  * Preview "coming soon" gate.
  *
  * The independent DHARA build (off Emergent) does not yet have every backend
- * piece: there is no AI key (chat, drafting, scan, notetaker, translation),
- * file storage still points at Emergent, email is not set up, and the eCourts
- * token and in-app billing are missing. In a preview build those screens would
+ * piece: the notetaker and live translation are not moved, and the eCourts token
+ * and in-app billing are missing. In a preview build those screens would
  * only show errors, so they show a "Coming soon" screen instead.
  *
  * Turned on only by EXPO_PUBLIC_PREVIEW_COMING_SOON=true (the web preview).
@@ -25,7 +24,7 @@ export type ComingSoonEntry = {
 
 export const COMING_SOON: ComingSoonEntry[] = [
   {
-    routes: ['/session', '/history', '/engine'],
+    routes: ['/session', '/history'],
     title: 'Ask DHARA (AI legal help)',
     reason: 'The AI assistant is being moved to our own servers.',
     icon: 'chatbubbles-outline',
@@ -35,12 +34,6 @@ export const COMING_SOON: ComingSoonEntry[] = [
     title: 'Action plan',
     reason: 'Step-by-step plans for your problem are being prepared.',
     icon: 'list-outline',
-  },
-  {
-    routes: ['/scan'],
-    title: 'Scan a notice',
-    reason: 'Reading documents needs the AI assistant and file storage, both being moved.',
-    icon: 'scan-outline',
   },
   {
     routes: ['/notetaker', '/intake', '/intake-view', '/intakes', '/lawyer-home', '/advocate-register'],
