@@ -3765,7 +3765,7 @@
  "Nothing is being recorded. Allow microphone access for DHARA in your phone settings (on a computer, in the browser’s site settings), then tap Record again.": "कुछ रिकॉर्ड नहीं हो रहा। फ़ोन की सेटिंग्स में (कंप्यूटर पर ब्राउज़र की साइट सेटिंग्स में) DHARA को माइक की अनुमति दें, फिर रिकॉर्ड दबाएँ।",
  "This recording was not saved": "यह रिकॉर्डिंग सेव नहीं हुई",
  "If audio was captured, DHARA will try to save it again the next time you open Evidence Locker, but that is not guaranteed. Keep this screen open and record again if you can.": "अगर कुछ रिकॉर्ड हुआ है, तो अगली बार सबूत लॉकर खोलने पर DHARA उसे फिर सेव करने की कोशिश करेगा, पर यह पक्का नहीं है। हो सके तो यह स्क्रीन खुली रखें और फिर रिकॉर्ड करें।",
- "Join me on DHARA, the free app that explains your legal rights and keeps you safe. Sign up with my Dhara ID {0}: {1}": "DHARA पर मेरे साथ जुड़ें। यह मुफ़्त ऐप आपके कानूनी अधिकार समझाता है और आपको सुरक्षित रखता है। मेरी Dhara ID {0} से साइन अप करें: {1}",
+ "Join me on DHARA, the free app that explains your legal rights and keeps you safe. Sign up with my Dhara ID {0}:": "DHARA पर मेरे साथ जुड़ें। यह मुफ़्त ऐप आपके कानूनी अधिकार समझाता है और आपको सुरक्षित रखता है। मेरी Dhara ID {0} से साइन अप करें:",
  "DHARA cannot tell yet whether they have seen it.": "उन्होंने देखा या नहीं, यह DHARA अभी नहीं बता सकता।",
  "DHARA's server has raised the alert. {0}": "DHARA के सर्वर ने अलर्ट भेज दिया है। {0}",
  "Alert raised for {0} of {1} person. {2}": "{1} में से {0} व्यक्ति को अलर्ट भेजा। {2}",
@@ -4074,7 +4074,7 @@
  "Choose a template to send to your client": "मुवक्किल को भेजने के लिए फ़ॉर्म चुनें",
  "Complete": "पूरा",
  "Expired": "समय खत्म",
- "Please fill in your case details using this secure link: {0}": "इस सुरक्षित लिंक से अपने मामले की जानकारी भरें: {0}",
+ "Please fill in your case details using this secure link:": "इस सुरक्षित लिंक से अपने मामले की जानकारी भरें:",
  "Link copied! {0}": "लिंक कॉपी हो गया! {0}",
  "Could not create the intake link. Please check your connection and try again.": "फ़ॉर्म का लिंक नहीं बना। इंटरनेट देखकर फिर कोशिश करें।",
  "✓ Reviewed": "✓ जाँचा गया",
@@ -5250,5 +5250,12 @@
  "Thu": "गुरु",
  "Fri": "शुक्र",
  "Sat": "शनि",
- "Sun": "रवि"
+ "Sun": "रवि",
+ "Message language": "मैसेज की भाषा",
+ "Send messages to them in": "उन्हें मैसेज किस भाषा में भेजें",
+ "Emails go in this language. WhatsApp messages are in English for now.": "ईमेल इसी भाषा में जाएंगे। WhatsApp मैसेज अभी अंग्रेज़ी में जाते हैं।",
+ "Messages: in the language they chose in DHARA": "मैसेज: उसी भाषा में जो उन्होंने DHARA में चुनी है",
+ "Could not save the language. Please try again.": "भाषा सेव नहीं हो पाई। कृपया फिर से कोशिश करें।",
+ "Which language should the message be in?": "मैसेज किस भाषा में होना चाहिए?",
+ "Pick the one they read easily.": "वह चुनें जो वे आसानी से पढ़ते हैं।"
 }

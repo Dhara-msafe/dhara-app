@@ -30,6 +30,7 @@ import { useLocationUploadQueue } from './safety/locationUploadQueue';
 import { registerGuestScope, touchGuestScope } from './women/guestScopeRegistry';
 import { clearLocationCache } from './safety/locationCache';
 import { languageForCode } from './languages';
+import { languageFromAddress } from './messageLanguage';
 import { setAppLang } from './lang/store';
 import { rememberAppLang } from './lang/outside';
 import { crossAlert } from './utils/crossAlert';
@@ -184,6 +185,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const profileLang = hydratedUser && !hydratedUser.is_guest ? languageForCode(hydratedUser.language) : null;
       if (profileLang) setLanguageState(profileLang);
       else if (l) setLanguageState(JSON.parse(l));
+      // Opened from a link someone shared in this language (?lang=te).
+      else if (Platform.OS === 'web') {
+        const linkLang = languageForCode(languageFromAddress(window.location?.search));
+        if (linkLang) setLanguageState(linkLang);
+      }
       if (a !== null) setAutoSpeakState(a === '1');
       if (v !== null) {
         const n = parseFloat(v);

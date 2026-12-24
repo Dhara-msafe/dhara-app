@@ -3871,7 +3871,7 @@
  "Nothing is being recorded. Allow microphone access for DHARA in your phone settings (on a computer, in the browser’s site settings), then tap Record again.": "ఏదీ రికార్డ్ కావడం లేదు. ఫోన్ సెట్టింగ్స్‌లో (కంప్యూటర్‌లో అయితే బ్రౌజర్ సైట్ సెట్టింగ్స్‌లో) DHARAకు మైక్ పర్మిషన్ ఇచ్చి, మళ్లీ రికార్డ్ నొక్కండి.",
  "This recording was not saved": "ఈ రికార్డింగ్ సేవ్ కాలేదు",
  "If audio was captured, DHARA will try to save it again the next time you open Evidence Locker, but that is not guaranteed. Keep this screen open and record again if you can.": "ఏదైనా రికార్డ్ అయి ఉంటే, తర్వాత ఆధారాల లాకర్ తెరిచినప్పుడు DHARA మళ్లీ సేవ్ చేయడానికి ప్రయత్నిస్తుంది, కానీ అది గ్యారంటీ కాదు. వీలైతే ఈ స్క్రీన్ తెరిచి ఉంచి మళ్లీ రికార్డ్ చేయండి.",
- "Join me on DHARA, the free app that explains your legal rights and keeps you safe. Sign up with my Dhara ID {0}: {1}": "నాతో పాటు DHARAలో చేరండి. ఇది మీ లీగల్ హక్కులు వివరించి, మిమ్మల్ని సేఫ్‌గా ఉంచే ఫ్రీ యాప్. నా Dhara ID {0}తో సైన్ అప్ చేయండి: {1}",
+ "Join me on DHARA, the free app that explains your legal rights and keeps you safe. Sign up with my Dhara ID {0}:": "నాతో పాటు DHARAలో చేరండి. ఇది మీ లీగల్ హక్కులు వివరించి, మిమ్మల్ని సేఫ్‌గా ఉంచే ఫ్రీ యాప్. నా Dhara ID {0}తో సైన్ అప్ చేయండి:",
  "DHARA cannot tell yet whether they have seen it.": "వాళ్లు చూశారో లేదో DHARA ఇంకా చెప్పలేదు.",
  "DHARA's server has raised the alert. {0}": "DHARA సర్వర్ అలర్ట్ పంపింది. {0}",
  "Alert raised for {0} of {1} person. {2}": "{1} మందిలో {0} మనిషికి అలర్ట్ వెళ్లింది. {2}",
@@ -4180,7 +4180,7 @@
  "Choose a template to send to your client": "మీ క్లయింట్‌కు పంపే ఫామ్ ఎంచుకోండి",
  "Complete": "పూర్తయింది",
  "Expired": "టైమ్ అయిపోయింది",
- "Please fill in your case details using this secure link: {0}": "ఈ సెక్యూర్ లింక్‌లో మీ కేసు వివరాలు నింపండి: {0}",
+ "Please fill in your case details using this secure link:": "ఈ సెక్యూర్ లింక్‌లో మీ కేసు వివరాలు నింపండి:",
  "Link copied! {0}": "లింక్ కాపీ అయింది! {0}",
  "Could not create the intake link. Please check your connection and try again.": "ఫామ్ లింక్ తయారు కాలేదు. ఇంటర్నెట్ చూసుకుని మళ్లీ ప్రయత్నించండి.",
  "✓ Reviewed": "✓ చెక్ అయింది",
@@ -5354,5 +5354,12 @@
  "Thu": "గురు",
  "Fri": "శుక్ర",
  "Sat": "శని",
- "Sun": "ఆది"
+ "Sun": "ఆది",
+ "Message language": "మెసేజ్ భాష",
+ "Send messages to them in": "వాళ్లకు ఏ భాషలో మెసేజ్ పంపాలి",
+ "Emails go in this language. WhatsApp messages are in English for now.": "ఈమెయిల్స్ ఈ భాషలో వెళ్తాయి. WhatsApp మెసేజ్‌లు ప్రస్తుతానికి ఇంగ్లిష్‌లో వెళ్తాయి.",
+ "Messages: in the language they chose in DHARA": "మెసేజ్‌లు: వాళ్లు DHARAలో ఎంచుకున్న భాషలో",
+ "Could not save the language. Please try again.": "భాష సేవ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.",
+ "Which language should the message be in?": "మెసేజ్ ఏ భాషలో ఉండాలి?",
+ "Pick the one they read easily.": "వాళ్లు సులభంగా చదివే భాష ఎంచుకోండి."
 }

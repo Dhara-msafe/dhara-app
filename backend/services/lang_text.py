@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 
@@ -27,6 +28,8 @@ logger = logging.getLogger("lang_text")
 
 LANG_DIR = Path(__file__).resolve().parent.parent / "lang"
 LANGUAGES = ("hi", "te")
+# What a person can be written to in: the choice shown where someone is added.
+MESSAGE_LANGUAGES = ("en", *LANGUAGES)
 
 _SLOT = re.compile(r"\{(\d)\}")
 # Icons around a line ("🆘 Asha needs help now") are kept as they are.
@@ -112,6 +115,21 @@ def say(text: str, lang: str | None) -> str:
         return text
 
 
+def say_part(text: str, lang: str | None) -> str:
+    """A changing part of a message: a time, or a few of our own sentences."""
+    try:
+        words = _words(lang or "en")
+        if not words or not text:
+            return text
+        value = words.value(str(text))
+        if value != text:
+            return value
+        return " ".join(words.say(s) for s in re.split(r"(?<=[.?!])\s+(?=[A-Z])", str(text)))
+    except Exception as e:
+        logger.warning("[lang_text] part left in English: %s", type(e).__name__)
+        return text
+
+
 def push_data(data: dict, lang: str | None) -> dict:
     """The push payload with its title and message in `lang`."""
     if not lang or lang == "en":
@@ -143,8 +161,37 @@ def email(subject: str, html: str, lang: str | None) -> tuple[str, str]:
 
 # ── Web pages opened from an email or WhatsApp link ─────────────────────────
 #
-# The reader may have no account, so these follow the language their phone's
-# browser asks for. Word lists: backend/lang/pages/<code>.json.
+# The reader may have no account, so these follow, in this order: the language
+# they tap on the page (?lang=), the one chosen for them when they were added
+# (the page calls use_language), the one their browser asks for.
+# Word lists: backend/lang/pages/<code>.json.
+
+_page_language: ContextVar[str | None] = ContextVar("page_language", default=None)
+LANGUAGE_NAMES = {"en": "English", "hi": "हिन्दी", "te": "తెలుగు"}
+
+
+def use_language(*codes: str | None) -> None:
+    """Show this page in the first of `codes` we have, not the browser's."""
+    for code in codes:
+        if code in MESSAGE_LANGUAGES:
+            _page_language.set(code)
+            return
+
+
+def language_links(query: str = "") -> str:
+    """A row of links that reopen the page in another language. Looking changes
+    nothing; the answer form carries the language they read it in."""
+    links = " · ".join(
+        f'<a href="?{query}lang={code}" lang="{code}" style="color:#0B2A4A">{name}</a>'
+        for code, name in LANGUAGE_NAMES.items())
+    return f'<nav style="text-align:center;font-size:15px;line-height:32px;margin:0 0 14px">{links}</nav>'
+
+
+def language_field() -> str:
+    """Hidden form field with the language this page is shown in, when one was
+    chosen. The answer page is shown in it and it is saved for later messages."""
+    code = _page_language.get()
+    return f'<input type="hidden" name="lang" value="{code}">' if code else ""
 
 _BLOCK = re.compile(r"(<(title|h1|p|li|button)\b[^>]*>)([^<]+)(</\2>)")
 
@@ -202,8 +249,9 @@ class ReaderLanguageRoute(APIRoute):
         handler = super().get_route_handler()
 
         async def in_reader_language(request: Request) -> Response:
+            _page_language.set(None)
             response = await handler(request)
-            lang = browser_language(request.headers.get("accept-language"))
+            lang = _page_language.get() or browser_language(request.headers.get("accept-language"))
             if lang == "en" or not isinstance(response, HTMLResponse):
                 return response
             headers = {k: v for k, v in response.headers.items()
@@ -227,13 +275,31 @@ async def languages_of(db, user_ids: list[str]) -> dict[str, str]:
         return {}
 
 
-async def language_of_email(db, address: str) -> str:
-    """The language of the account with this email; English when there is none
-    (someone invited by email has not told us their language)."""
+async def language_of_email(db, address: str, chosen: str | None = None) -> str:
+    """The language of the account with this email. Without an account: `chosen`,
+    the language picked for this person when they were added, else English."""
     try:
         row = await db.users.find_one(
             {"email": (address or "").strip().lower()}, {"_id": 0, "language": 1})
-        return (row or {}).get("language") or "en"
+        return (row or {}).get("language") or chosen or "en"
+    except Exception as e:
+        logger.warning("[lang_text] language lookup failed: %s", type(e).__name__)
+        return chosen or "en"
+
+
+async def language_of_link(db, link_id: str | None) -> str:
+    """The language for someone in a trusted circle: their own account's, else
+    the one picked for them when they were added, else English."""
+    if not link_id:
+        return "en"
+    try:
+        link = await db.trusted_circle_links.find_one(
+            {"id": link_id}, {"_id": 0, "contact_language": 1, "invitee_user_id": 1}) or {}
+        if link.get("invitee_user_id"):
+            row = await db.users.find_one({"id": link["invitee_user_id"]}, {"_id": 0, "language": 1})
+            if (row or {}).get("language"):
+                return row["language"]
+        return link.get("contact_language") or "en"
     except Exception as e:
         logger.warning("[lang_text] language lookup failed: %s", type(e).__name__)
         return "en"

@@ -160,5 +160,15 @@
  "Your DHARA PIN was changed": "आपका DHARA PIN बदल दिया गया",
  "Hi {0}, your PIN in the DHARA app was just changed.": "नमस्ते {0}, DHARA ऐप में आपका PIN अभी बदला गया है।",
  "If this wasn't you, open DHARA and reset your PIN with a code.": "अगर यह आपने नहीं किया, तो DHARA खोलें और कोड से अपना PIN फिर से सेट करें।",
- "Safety alert": "सुरक्षा अलर्ट"
+ "Safety alert": "सुरक्षा अलर्ट",
+ "Not shared with you": "आपसे शेयर नहीं है",
+ "Not shared": "शेयर नहीं है",
+ "Not known yet": "अभी पता नहीं",
+ "Last known area: {0}.": "आखिरी पता इलाका: {0}।",
+ "Follow it live: {0}": "लाइव देखें: {0}",
+ "Location: {0}.": "लोकेशन: {0}",
+ "No location is shared with you for this journey.": "इस सफ़र की लोकेशन आपसे शेयर नहीं है।",
+ "No location is shared with you for this trip.": "इस सफ़र की लोकेशन आपसे शेयर नहीं है।",
+ "If you cannot reach them and are worried, call 112.": "बात न हो पाए और चिंता हो तो 112 पर कॉल करें।",
+ "their destination": "अपनी मंज़िल"
 }

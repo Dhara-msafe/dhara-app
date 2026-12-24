@@ -20,6 +20,7 @@ import { MODE_META, modeNote, buildPreview, type PreviewMode } from '@/src/famil
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): visible keyboard-focus
 // ring + missing a11y labels. No journey/contact-permission logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
+import { PersonLanguageRow } from '@/src/components/MessageLanguage';
 import { AddPersonSheet, CIRCLE_MAX } from '@/src/familyJourney/AddPersonSheet';
 import { getCircle } from '@/src/women/api';
 import { samePhone } from '@/src/women/circleSync';
@@ -228,6 +229,14 @@ export default function JourneyContacts() {
                   <Text style={styles.waitNote}>Saved on this phone only, so DHARA can&rsquo;t message them. Remove and add them again to send the OK message.</Text>
                 ) : null}
 
+                {ct.linkId ? (
+                  <PersonLanguageRow
+                    link={{ id: ct.linkId, contact_language: ct.contactLanguage, invitee_user_id: ct.inviteeUserId ?? null }}
+                    token={token}
+                    style={styles.language}
+                  />
+                ) : null}
+
                 {sel ? (
                   <View style={styles.modes}>
                     <View style={fjStyles.pill}>
@@ -319,6 +328,7 @@ const styles = StyleSheet.create({
   badgeOff: { backgroundColor: c.surfaceSecondary },
   badgeTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12 },
   waitNote: { fontFamily: theme.fonts.body, fontSize: 13, color: c.onSurfaceSecondary, marginTop: 8, marginLeft: 38 },
+  language: { marginTop: 8, marginLeft: 38 },
   waitNoteStrong: { fontFamily: theme.fonts.bodySemiBold, color: '#1E5E3A' },
   link: { fontFamily: theme.fonts.bodySemiBold, color: c.navy, textDecorationLine: 'underline' },
   addMsg: { backgroundColor: '#E8F5EE', borderRadius: 12, padding: 12 },

@@ -4,6 +4,7 @@
  * circle) — this governs the separate, authenticated, in-app linking layer.
  */
 import { API_BASE } from '../apiBase';
+import type { MessageLanguage } from '../messageLanguage';
 import { uploadForm } from '../utils/upload';
 
 const base = `${API_BASE}/api`;
@@ -69,6 +70,8 @@ export type Permissions = { journey_status: boolean; expected_arrival: boolean; 
 export type InviteLink = {
   id: string; owner_id: string; owner_name: string; contact_name: string; contact_phone: string;
   relationship: string | null;
+  /** 24 Dec 2026: the language DHARA writes to them in, until they have an account. */
+  contact_language?: string | null;
   invitee_user_id: string | null; permissions: Permissions; status: string; muted: boolean;
   created_at: string; responded_at: string | null;
   /** 'family' when added from Family Journey (16 Dec 2026). */
@@ -89,6 +92,8 @@ export async function inviteContact(
     relationship?: string;
     /** 16 Dec 2026: 'family' = added from Family Journey (family wording + one-tap OK). */
     kind?: 'family';
+    /** The language DHARA writes to this person in. */
+    language?: MessageLanguage;
   },
 ): Promise<{ ok: boolean; id: string; matched_existing_user: boolean; invited_by_email?: boolean; email_pending?: boolean; invited_by_whatsapp?: boolean; invited_by_push?: boolean }> {
   const r = await fetch(`${base}/trusted-circle/invite`, {
@@ -142,6 +147,13 @@ export async function updateLinkPermissions(token: string, id: string, patch: Pa
   });
   if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.detail || 'Could not update permissions');
   return (await r.json()).permissions;
+}
+/** Owner-only: the language DHARA writes to this person in from now on. */
+export async function updateLinkLanguage(token: string, id: string, language: MessageLanguage): Promise<void> {
+  const r = await fetch(`${base}/trusted-circle/invitations/${id}/language`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json', ...authHeaders(token) }, body: JSON.stringify({ language }),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.detail || 'Could not save the language');
 }
 export async function listAcceptedRecipients(token: string): Promise<InviteLink[]> {
   try {

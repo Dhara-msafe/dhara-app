@@ -120,7 +120,7 @@ function _safeParse<T>(raw: string | null, fallback: T): T {
 }
 
 /** linkId: the server invitation this person belongs to (15 Dec 2026, one circle list). */
-export type Contact = { id: string; name: string; phone: string; email?: string; relationship?: string; notify?: boolean; linkId?: string };
+export type Contact = { id: string; name: string; phone: string; email?: string; relationship?: string; notify?: boolean; linkId?: string; language?: string };
 
 export async function getCircle(): Promise<Contact[]> {
   await _quarantineLegacyOnce(CIRCLE_KEY);

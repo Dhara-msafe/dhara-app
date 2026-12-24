@@ -24,7 +24,7 @@ KEPT = re.compile(r"DHARA|Dhara|WhatsApp|MSafe Solutions|STOP|OK|Google Maps|Ash
 
 
 def left_in_english(html: str) -> list[str]:
-    html = re.sub(r"<(style|script)\b.*?</\1>", "", html, flags=re.S)
+    html = re.sub(r"<(style|script|nav)\b.*?</\1>", "", html, flags=re.S)
     text = re.sub(r"&\w+;|&#\w+;", " ", re.sub(r"<[^>]+>", "\n", html))
     return [t.strip() for t in text.split("\n") if re.search(r"[A-Za-z]{2,}", KEPT.sub("", t))]
 
@@ -178,5 +178,14 @@ def test_the_live_page_turns_every_line(lang, name):
 
 
 def test_english_readers_get_the_same_live_page():
-    page = asyncio.run(jr.guardian_live_page("t")).body.decode()
+    with patch.object(jr, "_live_journey_for", AsyncMock(return_value=(None, None))):
+        page = asyncio.run(jr.guardian_live_page("t")).body.decode()
     assert "var WORDS=null," in page and "__WORDS__" not in page
+
+
+@pytest.mark.parametrize("found, words", [
+    (AsyncMock(return_value=({}, {"contact_language": "te"})), True), (AsyncMock(side_effect=RuntimeError), False)])
+def test_the_live_page_uses_the_chosen_language_and_always_opens(found, words):
+    with patch.object(jr, "_live_journey_for", found):
+        page = asyncio.run(jr.guardian_live_page("t")).body.decode()
+    assert ("var WORDS=null," not in page) == words

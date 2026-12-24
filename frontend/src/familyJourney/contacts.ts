@@ -13,6 +13,7 @@ export type LinkState = 'accepted' | 'pending' | 'none';
 export type PickableContact = {
   id: string; name: string; phone: string; source: ContactSource;
   linkId?: string; linkState: LinkState; kind?: string | null;
+  contactLanguage?: string | null; inviteeUserId?: string | null;
 };
 
 function normalisePhone(p: string) {
@@ -37,6 +38,7 @@ export async function loadPickableContacts(token: string | null): Promise<Pickab
     out.push({
       id: `device:${ct.id}`, name: ct.name, phone: ct.phone, source: 'device',
       linkId: l?.id, linkState: (l?.status as LinkState) || 'none', kind: l?.kind,
+      contactLanguage: l?.contact_language, inviteeUserId: l?.invitee_user_id,
     });
   }
 
@@ -49,6 +51,7 @@ export async function loadPickableContacts(token: string | null): Promise<Pickab
       out.push({
         id: `invite:${link.id}`, name: link.contact_name, phone: link.contact_phone, source: 'invite',
         linkId: link.id, linkState: link.status as LinkState, kind: link.kind,
+        contactLanguage: link.contact_language, inviteeUserId: link.invitee_user_id,
       });
     }
   }

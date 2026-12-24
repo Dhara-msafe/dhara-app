@@ -11,6 +11,8 @@ import { INTAKE_TEMPLATES, IntakeTemplate } from '@/src/intakeTemplates';
 import { ADVOCATE_MODE_ENABLED } from '@/src/advocateMode/flags';
 import { useAdvocateProfile } from '@/src/advocateMode/useAdvocateProfile';
 
+import { MessageLanguageChoice, MessageLanguageSheet } from '@/src/components/MessageLanguage';
+import { linkIn, messageIn, startingMessageLanguage, type MessageLanguage } from '@/src/messageLanguage';
 import { shareExternal } from '@/src/outbound';
 const NAVY = theme.colors.primary;
 const GOLD = theme.colors.gold;
@@ -48,7 +50,7 @@ export default function Intakes() {
   // screen is the advocate-facing one.)
   if (!ADVOCATE_MODE_ENABLED) return <Redirect href="/(tabs)/home" />;
 
-  const { token, user } = useAuth();
+  const { token, user, language } = useAuth();
   const router = useRouter();
   // B-121: this screen only checked the build flag, not whether the
   // signed-in user actually has an advocate profile -- a citizen account
@@ -58,6 +60,10 @@ export default function Intakes() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
+  // 24 Dec 2026: the language the client gets the message and the form in.
+  const [pickedLang, setPickedLang] = useState<MessageLanguage | null>(null);
+  const clientLang = pickedLang ?? startingMessageLanguage(language?.code);
+  const [resendUrl, setResendUrl] = useState<string | null>(null);
 
   const loadIntakes = useCallback(async () => {
     if (!user?.id || !token) return;
@@ -70,6 +76,16 @@ export default function Intakes() {
   }, [user?.id, token]);
 
   useEffect(() => { loadIntakes(); }, [loadIntakes]);
+
+  const sendLink = async (intakeUrl: string, code: MessageLanguage) => {
+    const url = linkIn(intakeUrl, code);
+    if (Platform.OS !== 'web') {
+      await shareExternal({ message: `${messageIn('Please fill in your case details using this secure link:', code)}\n${url}`, url });
+    } else {
+      await Clipboard.setStringAsync(url);
+      alert(`Link copied!\n${url}`);
+    }
+  };
 
   const createIntake = async (tmpl: IntakeTemplate) => {
     if (!user?.id || !token) return;
@@ -84,12 +100,7 @@ export default function Intakes() {
       if (!r.ok) throw new Error('Failed');
       const { intake_url } = await r.json();
       await loadIntakes();
-      if (Platform.OS !== 'web') {
-        await shareExternal({ message: `Please fill in your case details using this secure link:\n${intake_url}`, url: intake_url });
-      } else {
-        await Clipboard.setStringAsync(intake_url);
-        alert(`Link copied!\n${intake_url}`);
-      }
+      await sendLink(intake_url, clientLang);
     } catch {
       // NF-08: this used to fail silently (the + button looked dead).
       alert('Could not create the intake link. Please check your connection and try again.');
@@ -98,14 +109,13 @@ export default function Intakes() {
   };
 
   // NF-08: a pending intake had no way to get its link again.
-  const resendLink = async (intake_url: string) => {
-    if (!intake_url) return;
-    if (Platform.OS !== 'web') {
-      await shareExternal({ message: `Please fill in your case details using this secure link:\n${intake_url}`, url: intake_url });
-    } else {
-      await Clipboard.setStringAsync(intake_url);
-      alert(`Link copied!\n${intake_url}`);
-    }
+  const resendLink = async (code: MessageLanguage) => {
+    const url = resendUrl;
+    setResendUrl(null);
+    if (!url) return;
+    // iPhones cannot open the share sheet while another sheet is closing.
+    if (Platform.OS === 'ios') await new Promise((done) => setTimeout(done, 450));
+    await sendLink(url, code);
   };
 
   // B-121: resolve the lock before rendering anything advocate-facing.
@@ -142,7 +152,7 @@ export default function Intakes() {
               style={s.row}
               onPress={() => item.status === 'complete'
                 ? router.push(`/intake-view/${item.intake_token}` as any)
-                : resendLink(item.intake_url)}
+                : setResendUrl(item.intake_url || null)}
             >
               <View style={{ flex: 1 }}>
                 <Text style={s.rowName}>{item.client_name || 'Awaiting client'}</Text>
@@ -167,6 +177,7 @@ export default function Intakes() {
         <View style={s.sheet}>
           <Text style={s.sheetTitle}>Select Case Type</Text>
           <Text style={s.sheetSub}>Choose a template to send to your client</Text>
+          <MessageLanguageChoice value={clientLang} onChange={setPickedLang} testID="intake-language" />
           {INTAKE_TEMPLATES.map(tmpl => (
             <Pressable key={tmpl.id} style={s.templateCard} onPress={() => createIntake(tmpl)}>
               <View style={[s.templateIcon, { backgroundColor: tmpl.color + '18' }]}>
@@ -181,6 +192,7 @@ export default function Intakes() {
           ))}
         </View>
       </Modal>
+      <MessageLanguageSheet visible={!!resendUrl} onPick={(code) => { void resendLink(code); }} onClose={() => setResendUrl(null)} testID="intake-resend-language" />
     </SafeAreaView>
   );
 }

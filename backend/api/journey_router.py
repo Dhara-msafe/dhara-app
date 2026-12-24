@@ -26,7 +26,7 @@ from typing import Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Depends, Body, Request
 from fastapi.responses import HTMLResponse
-from services.lang_text import ReaderLanguageRoute, browser_language, live_page_words
+from services.lang_text import ReaderLanguageRoute, browser_language, live_page_words, use_language
 from html import escape as html_escape
 from pydantic import BaseModel, Field, field_validator
 
@@ -272,7 +272,8 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
                 kind=kind, owner_name=owner_name, contact_name=link.get("contact_name") or "",
                 place=rec.get("destination") or "the place", when=when,
             )
-            await send_email(to=address, subject=subject, html=html, channel=EMAIL)
+            await send_email(to=address, subject=subject, html=html, channel=EMAIL,
+                             chosen_lang=link.get("contact_language"))
             logger.info("[journey] family email sent (%s)", type_)
             return True
 
@@ -326,7 +327,8 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
             subject, html = guardian_journey_safe_email(
                 owner_name=owner_name, contact_name=contact_name,
             )
-        await send_email(to=address, subject=subject, html=html, channel=EMAIL)
+        await send_email(to=address, subject=subject, html=html, channel=EMAIL,
+                             chosen_lang=link.get("contact_language"))
         logger.info("[journey] guardian email sent (%s)", type_)
         return True
     except Exception as e:
@@ -2041,6 +2043,7 @@ async def guardian_email_view(token: str):
     )
 
     link = await db.trusted_circle_links.find_one({"view_token_hash": hash_token(token)})
+    use_language((link or {}).get("contact_language"))
     if not link or link.get("status") != "accepted":
         return nothing
     if not (link.get("permissions") or {}).get("temp_location"):
@@ -2262,8 +2265,14 @@ async def guardian_live_data(token: str, v: Optional[str] = None, wait: int = 0)
 
 @router.get("/guardian/live/{token}", response_class=HTMLResponse, include_in_schema=False)
 async def guardian_live_page(token: str, request: Request = None):
-    """The page itself is the same for every token: it reads .../data."""
-    lang = browser_language(request and request.headers.get("accept-language"))
+    """The page is the same for every token but for its language: the one chosen
+    for this person, else the browser's. It reads .../data."""
+    try:
+        _rec, link = await _live_journey_for(token)
+    except Exception as e:   # the page must open even when the lookup fails
+        logger.warning("[journey] live page language lookup failed: %s", type(e).__name__)
+        link = None
+    lang = (link or {}).get("contact_language") or browser_language(request and request.headers.get("accept-language"))
     key = (os.environ.get("GOOGLE_MAPS_WEB_API_KEY") or "").strip()
     words = json.dumps(live_page_words(lang), ensure_ascii=False)
     return HTMLResponse(_LIVE_PAGE.replace("__MAPS_KEY__", json.dumps(key)).replace("__WORDS__", words),

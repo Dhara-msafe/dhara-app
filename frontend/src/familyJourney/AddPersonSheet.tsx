@@ -28,6 +28,9 @@ import { PhoneNumberInput } from '../ui/PhoneNumberInput';
 import { fullPhoneProblem, toE164 } from '../phoneCountry';
 import { mergeCircle, samePhone } from '../women/circleSync';
 import { pickContact, CONTACT_PICKER_AVAILABLE } from '../women/pickContact';
+import { MessageLanguageChoice } from '../components/MessageLanguage';
+import { useAuth } from '../auth';
+import { startingMessageLanguage } from '../messageLanguage';
 import { inviteContact, listInvitations, type Permissions } from '../trustedCircle/api';
 
 const c = theme.colors;
@@ -53,6 +56,9 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [relationship, setRelationship] = useState('');
+  const { language: appLanguage } = useAuth();
+  const startLang = startingMessageLanguage(appLanguage?.code);
+  const [msgLang, setMsgLang] = useState(startLang);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const phoneRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -65,7 +71,7 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
   const nativeDriver = Platform.OS !== 'web';
   useEffect(() => {
     if (visible) {
-      setMounted(true); setStatus('');
+      setMounted(true); setStatus(''); setMsgLang(startLang);
       a.setValue(0);
       Animated.timing(a, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }).start();
     } else if (mounted) {
@@ -121,6 +127,7 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
           name: name.trim(), phone: number, email: email.trim(), permissions: DEFAULT_PERMS,
           relationship: relationship.trim() || undefined,
           kind: 'family',
+          language: msgLang,
         });
         const links = await listInvitations(token, 'sent');
         await saveCircle(mergeCircle(links as any, await getCircle()));
@@ -132,7 +139,7 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
           ? `${first} was added. We sent them a message on ${ways.length > 1 ? `${ways.slice(0, -1).join(', ')} and ${ways[ways.length - 1]}` : ways[0]} to tap OK.`
           : `${first} was added. They will get a message to tap OK.`;
       } else {
-        const ct: Contact = { id: Date.now().toString(), name: name.trim(), phone: number, notify: true, email: email.trim() };
+        const ct: Contact = { id: Date.now().toString(), name: name.trim(), phone: number, notify: true, email: email.trim(), language: msgLang };
         if (relationship.trim()) ct.relationship = relationship.trim();
         await saveCircle([...local, ct]);
         message = `${ct.name} was added to your Trusted circle.`;
@@ -189,6 +196,7 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
                 keyboardType="email-address" autoCapitalize="none" style={styles.input} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => relRef.current?.focus()} accessibilityLabel="Email address, required" />
               <TextInput ref={relRef} testID="fj-add-relationship" value={relationship} onChangeText={setRelationship} placeholder="Relationship, e.g. Mother (optional)" placeholderTextColor={c.muted}
                 style={styles.input} returnKeyType="done" onSubmitEditing={add} accessibilityLabel="Relationship, optional" />
+              <MessageLanguageChoice value={msgLang} onChange={setMsgLang} testID="fj-add-language" />
               {!!status && <Text style={styles.status} accessibilityLiveRegion="polite" testID="fj-add-status">{status}</Text>}
               <Pressable onPress={add} disabled={busy} style={(s) => [styles.addBtn, busy && { opacity: 0.7 }, focusRingStyle(s)]} testID="fj-add-save" accessibilityRole="button" accessibilityLabel="Add and choose">
                 {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.addTxt}>Add to my trip</Text>}
