@@ -90,6 +90,10 @@ export interface Props {
   testID?: string;
   /** Map height in px. Defaults to 220 (the original embedded-preview size). */
   mapHeight?: number;
+  /** Words for a screen that is not about an arrival area: the pin's name and
+   *  the line under the map. */
+  pinTitle?: string;
+  hint?: string;
 }
 
 const USER_DOT_OPTIONS: google.maps.CircleOptions = {
@@ -123,6 +127,8 @@ export function DestinationMapPicker({
   onLocateMe,
   testID,
   mapHeight = 220,
+  pinTitle,
+  hint,
   waitingForLocation = false,
 }: Props) {
   const hasPin = isValidCoord(latitude, longitude);
@@ -213,8 +219,7 @@ export function DestinationMapPicker({
           <Text style={styles.hint}>Map preview isn&apos;t available right now.</Text>
         </View>
         <Text style={styles.hint} testID="destination-map-picker-hint">
-          You can still set a planned arrival area without the map — pick a saved place above, or continue;
-          a pin isn&apos;t required to head out.
+          {hint ? '' : 'You can still set a planned arrival area without the map — pick a saved place above, or continue; a pin isn\u2019t required to head out.'}
         </Text>
       </View>
     );
@@ -246,7 +251,7 @@ export function DestinationMapPicker({
           position={markerPos}
           draggable
           onDragEnd={handleDragEnd}
-          title="Planned destination"
+          title={pinTitle ?? 'Planned destination'}
         />
         {/* Live position: a blue dot with its accuracy ring, updated as the
             position changes. Display only — nothing is uploaded. */}
@@ -286,9 +291,9 @@ export function DestinationMapPicker({
       )}
       </View>
       <Text style={styles.hint} testID="destination-map-picker-hint">
-        {hasPin
+        {hint ?? (hasPin
           ? 'Drag the pin or click the map to adjust your planned arrival area.'
-          : 'Click the map or drag the pin to set your planned arrival area.'}
+          : 'Click the map or drag the pin to set your planned arrival area.')}
       </Text>
     </View>
   );
