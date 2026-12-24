@@ -143,6 +143,12 @@ function find(table: Table, text: string): string | null {
     const inner = lookup(table, body);
     if (inner !== null) return `${number ?? ''}${inner}${sign ?? ''}`;
   }
+  // "Change: Your details", "Speak: Where might Asha have gone?": read aloud for a button and what it is for.
+  const label = /^(Add|Change|Speak): (.+)$/.exec(text);
+  if (label) {
+    const [verb, about] = [lookup(table, label[1]), lookup(table, label[2])];
+    if (verb !== null && about !== null) return `${verb}: ${about}`;
+  }
   for (const joint of [' — ', ' · ', ', ']) {
     const parts = text.split(joint);
     if (parts.length < 2) continue;

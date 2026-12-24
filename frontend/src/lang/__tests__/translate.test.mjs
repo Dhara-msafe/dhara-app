@@ -122,6 +122,15 @@ test('our own lines joined with a dot or a comma are all changed', () => {
   assert.equal(translate('Theft · My own words', 'te'), 'Theft · My own words');
 });
 
+test('a spoken button label is changed on both sides of the colon', () => {
+  for (const code of ['te', 'ta', 'kn', 'ml']) {
+    assert.doesNotMatch(translate('Change: Your details', code), /[a-z]/);
+    assert.doesNotMatch(translate('Speak: Where might Asha have gone?', code).replace('Asha', ''), /[a-z]/);
+    assert.doesNotMatch(translate('Where might the person have gone?', code), /[a-z]/);
+  }
+  assert.equal(translate('Change: my red bag', 'te'), 'Change: my red bag');
+});
+
 test('what a screen reader says on switches, icons and views is changed too', () => {
   const run = (code) => babel.transformSync(code, {
     filename: path.join(root, 'app/x.js'), babelrc: false, configFile: false,
