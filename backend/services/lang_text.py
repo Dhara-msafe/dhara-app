@@ -27,7 +27,7 @@ from fastapi.routing import APIRoute
 logger = logging.getLogger("lang_text")
 
 LANG_DIR = Path(__file__).resolve().parent.parent / "lang"
-LANGUAGES = ("hi", "te", "ta", "kn", "ml")
+LANGUAGES = ("hi", "te", "ta", "kn", "ml", "mr", "bn", "gu")
 # What a person can be written to in: the choice shown where someone is added.
 MESSAGE_LANGUAGES = ("en", *LANGUAGES)
 
@@ -168,7 +168,8 @@ def email(subject: str, html: str, lang: str | None) -> tuple[str, str]:
 
 _page_language: ContextVar[str | None] = ContextVar("page_language", default=None)
 LANGUAGE_NAMES = {"en": "English", "hi": "हिन्दी", "te": "తెలుగు",
-                  "ta": "தமிழ்", "kn": "ಕನ್ನಡ", "ml": "മലയാളം"}
+                  "ta": "தமிழ்", "kn": "ಕನ್ನಡ", "ml": "മലയാളം",
+                  "mr": "मराठी", "bn": "বাংলা", "gu": "ગુજરાતી"}
 
 
 def use_language(*codes: str | None) -> None:

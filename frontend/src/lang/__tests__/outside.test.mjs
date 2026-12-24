@@ -71,7 +71,7 @@ test('the trip card, its progress line and the check-in texts are translated', a
     live.deadlineAlertText({ dueAtMs: due, graceMin: 2 }),
     live.deadlineAlertText({ dueAtMs: due, graceMin: 2, autoNotify: false }),
   ];
-  for (const code of ['hi', 'te', 'ta', 'kn', 'ml']) {
+  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu']) {
     phone.set('dhara.lang.outside.v1', code);
     const { say } = await load('src/lang/outside.ts').outsideWords();
     for (const t of texts) {
@@ -93,7 +93,7 @@ test('every fixed notification line and button in the code has a translation', (
     for (const m of fs.readFileSync(path.join(root, f), 'utf8').matchAll(/\bsay\((?:'([^']+)'|"([^"]+)")\)/g)) {
       seen += 1;
       const en = m[1] ?? m[2];
-      for (const code of ['hi', 'te', 'ta', 'kn', 'ml']) assert.notEqual(translate(en, code), en, `${code} is missing: ${en}`);
+      for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu']) assert.notEqual(translate(en, code), en, `${code} is missing: ${en}`);
     }
   }
   assert.ok(seen > 25, `only ${seen} lines found`);

@@ -247,7 +247,7 @@ must change too.
 | `WHATSAPP_PHONE_NUMBER_ID` | WhatsApp Manager > Phone numbers > the sending number > **Phone number ID** (a long number, not the phone number itself). |
 | `PILOT_WHATSAPP_NUMBERS` | Optional while testing: only these numbers get real messages, separated by commas, e.g. `+91 98765 43210, +91 91234 56780`. Remove it to message everyone. |
 | `WHATSAPP_TEMPLATE_LANG` | Optional, default `en`. |
-| `WHATSAPP_TEMPLATE_LANGS` | Leave unset until Meta has approved the templates in Hindi (`hi`), Telugu (`te`), Tamil (`ta`), Kannada (`kn`) or Malayalam (`ml`), then list the approved ones, for example `hi,te`. People then get the language chosen for them; anything not approved still goes out in English. |
+| `WHATSAPP_TEMPLATE_LANGS` | Leave unset until Meta has approved the templates in Hindi (`hi`), Telugu (`te`), Tamil (`ta`), Kannada (`kn`), Malayalam (`ml`), Marathi (`mr`), Bengali (`bn`) or Gujarati (`gu`), then list the approved ones, for example `hi,te`. People then get the language chosen for them; anything not approved still goes out in English. |
 | `WHATSAPP_GRAPH_VERSION` | Optional, default `v24.0`. |
 | `PUBLIC_BASE_URL` | Must already be set (https address of the server) — the invitation and "see where they are" links are built on it. Without it no WhatsApp invitation is sent. |
 

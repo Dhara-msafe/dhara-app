@@ -1,8 +1,8 @@
 // DHARA fonts. Redesign v3 (26 Nov 2026): Inter is the app's text face for
 // titles and body; Fraunces is kept only for the "DHARA" wordmark. Hind stays
 // bundled for screens that still name it. Inter has no Indian-script glyphs,
-// so Bengali, Gujarati etc. fall back to the phone's own Noto fonts. Hindi,
-// Telugu, Tamil, Kannada and Malayalam have their own faces (src/lang/letters.ts).
+// so Punjabi, Odia etc. fall back to the phone's own Noto fonts. The languages
+// the whole app is in have their own faces (src/lang/letters.ts).
 // Bundled locally so app boot never depends on a network fetch.
 // Usage: const [loaded] = useAppFonts();
 import { useFonts } from "expo-font";
@@ -34,6 +34,14 @@ export const useAppFonts = (): readonly [boolean, Error | null] =>
     AnekMalayalamMedium: require("../../assets/fonts/AnekMalayalam-Medium.ttf"),
     AnekMalayalamSemiBold: require("../../assets/fonts/AnekMalayalam-SemiBold.ttf"),
     AnekMalayalamBold: require("../../assets/fonts/AnekMalayalam-Bold.ttf"),
+    HindSiliguri: require("../../assets/fonts/HindSiliguri-Regular.ttf"),
+    HindSiliguriMedium: require("../../assets/fonts/HindSiliguri-Medium.ttf"),
+    HindSiliguriSemiBold: require("../../assets/fonts/HindSiliguri-SemiBold.ttf"),
+    HindSiliguriBold: require("../../assets/fonts/HindSiliguri-Bold.ttf"),
+    HindVadodara: require("../../assets/fonts/HindVadodara-Regular.ttf"),
+    HindVadodaraMedium: require("../../assets/fonts/HindVadodara-Medium.ttf"),
+    HindVadodaraSemiBold: require("../../assets/fonts/HindVadodara-SemiBold.ttf"),
+    HindVadodaraBold: require("../../assets/fonts/HindVadodara-Bold.ttf"),
     Inter: require("../../assets/fonts/Inter_400Regular.ttf"),
     InterMedium: require("../../assets/fonts/Inter_500Medium.ttf"),
     InterSemiBold: require("../../assets/fonts/Inter_600SemiBold.ttf"),

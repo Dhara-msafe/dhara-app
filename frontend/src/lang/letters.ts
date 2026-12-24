@@ -1,5 +1,5 @@
 /**
- * The look of Hindi, Telugu, Tamil, Kannada and Malayalam text.
+ * The look of text in Indian scripts.
  *
  * Inter and Fraunces have no letters for these scripts, so the browser or phone
  * picked any font it had: thin, uneven letters, vowel signs cut off by
@@ -7,13 +7,16 @@
  * Lines holding these scripts use the family below at the same weight, with
  * taller lines and no letter spacing.
  */
-export type LetterFamily = 'Hind' | 'HindGuntur' | 'HindMadurai' | 'AnekKannada' | 'AnekMalayalam';
+export type LetterFamily = 'Hind' | 'HindGuntur' | 'HindMadurai' | 'AnekKannada' | 'AnekMalayalam'
+  | 'HindSiliguri' | 'HindVadodara';
 
 const SCRIPTS: [RegExp, LetterFamily][] = [
   [/[\u0C00-\u0C7F]/, 'HindGuntur'],
   [/[\u0B80-\u0BFF]/, 'HindMadurai'],
   [/[\u0C80-\u0CFF]/, 'AnekKannada'],
   [/[\u0D00-\u0D7F]/, 'AnekMalayalam'],
+  [/[\u0980-\u09FF]/, 'HindSiliguri'],
+  [/[\u0A80-\u0AFF]/, 'HindVadodara'],
   [/[\u0900-\u097F]/, 'Hind'],
 ];
 

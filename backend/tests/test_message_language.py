@@ -189,7 +189,7 @@ def test_the_language_they_read_in_is_saved_when_they_accept(url, action, lang, 
 
 @pytest.mark.parametrize("owner, status, lang, code", [
     ("o1", "accepted", "te", 200), ("o1", "pending", "en", 200),
-    ("someone", "accepted", "te", 403), ("o1", "revoked", "te", 400), ("o1", "accepted", "kn", 200), ("o1", "accepted", "bn", 422)])
+    ("someone", "accepted", "te", 403), ("o1", "revoked", "te", 400), ("o1", "accepted", "kn", 200), ("o1", "accepted", "pa", 422)])
 def test_only_the_owner_changes_the_language(owner, status, lang, code):
     app = FastAPI()
     app.include_router(tc.router, prefix="/api")

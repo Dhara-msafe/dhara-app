@@ -17,7 +17,7 @@ from api import journey_router as jr
 from api import trusted_circle_router as tc
 from services import lang_text
 
-CODES = ("hi", "te", "ta", "kn", "ml")
+CODES = ("hi", "te", "ta", "kn", "ml", "mr", "bn", "gu")
 SLOT = re.compile(r"\{\d\}")
 # Words that stay in English on purpose.
 KEPT = re.compile(r"DHARA|Dhara|WhatsApp|MSafe Solutions|STOP|OK|Google Maps|Asha|\b[AP]M\b")

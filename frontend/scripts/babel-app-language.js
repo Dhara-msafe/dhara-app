@@ -2,12 +2,15 @@
  * Points `import { Text, ... } from 'react-native'` in our own screens at
  * src/lang/components, which shows the app's words in the chosen language.
  * On everything else (<View>, <Switch>, icons) it puts src/lang/spoken around
- * the accessibilityLabel, which is what a screen reader says.
+ * the accessibilityLabel, which is what a screen reader says, and around the
+ * title and description of a map <Marker>.
  * Packages in node_modules and src/lang itself are left alone.
  */
 const path = require('path');
 
 const NAMES = new Set(['Text', 'TextInput', 'Pressable', 'TouchableOpacity', 'Alert']);
+const SPOKEN_PROPS = new Set(['accessibilityLabel']);
+const MARKER_PROPS = new Set(['accessibilityLabel', 'title', 'description']);
 const ROOT = path.resolve(__dirname, '..');
 const TARGET = path.join(ROOT, 'src', 'lang', 'components');
 const SPOKEN = path.join(ROOT, 'src', 'lang', 'spoken');
@@ -51,8 +54,9 @@ module.exports = function appLanguage({ types: t }) {
           JSXOpeningElement(element) {
             const { name, attributes } = element.node;
             if (t.isJSXIdentifier(name) && NAMES.has(name.name)) return;
+            const props = t.isJSXIdentifier(name, { name: 'Marker' }) ? MARKER_PROPS : SPOKEN_PROPS;
             for (const attr of attributes) {
-              if (!t.isJSXAttribute(attr) || attr.name.name !== 'accessibilityLabel' || !attr.value) continue;
+              if (!t.isJSXAttribute(attr) || !props.has(attr.name.name) || !attr.value) continue;
               spoken = spoken || program.scope.generateUidIdentifier('spoken');
               const value = t.isJSXExpressionContainer(attr.value) ? attr.value.expression : attr.value;
               attr.value = t.jsxExpressionContainer(t.callExpression(t.cloneNode(spoken), [value]));
