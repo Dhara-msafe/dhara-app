@@ -1,8 +1,8 @@
 // DHARA fonts. Redesign v3 (26 Nov 2026): Inter is the app's text face for
 // titles and body; Fraunces is kept only for the "DHARA" wordmark. Hind stays
-// bundled for screens that still name it. Inter has no Indian-script glyphs,
-// so Punjabi, Odia etc. fall back to the phone's own Noto fonts. The languages
-// the whole app is in have their own faces (src/lang/letters.ts).
+// bundled for screens that still name it. Inter has no Indian-script glyphs;
+// the languages the whole app is in have their own faces (src/lang/letters.ts),
+// the others fall back to the phone's own Noto fonts.
 // Bundled locally so app boot never depends on a network fetch.
 // Usage: const [loaded] = useAppFonts();
 import { useFonts } from "expo-font";
@@ -42,6 +42,14 @@ export const useAppFonts = (): readonly [boolean, Error | null] =>
     HindVadodaraMedium: require("../../assets/fonts/HindVadodara-Medium.ttf"),
     HindVadodaraSemiBold: require("../../assets/fonts/HindVadodara-SemiBold.ttf"),
     HindVadodaraBold: require("../../assets/fonts/HindVadodara-Bold.ttf"),
+    AnekGurmukhi: require("../../assets/fonts/AnekGurmukhi-Regular.ttf"),
+    AnekGurmukhiMedium: require("../../assets/fonts/AnekGurmukhi-Medium.ttf"),
+    AnekGurmukhiSemiBold: require("../../assets/fonts/AnekGurmukhi-SemiBold.ttf"),
+    AnekGurmukhiBold: require("../../assets/fonts/AnekGurmukhi-Bold.ttf"),
+    AnekOdia: require("../../assets/fonts/AnekOdia-Regular.ttf"),
+    AnekOdiaMedium: require("../../assets/fonts/AnekOdia-Medium.ttf"),
+    AnekOdiaSemiBold: require("../../assets/fonts/AnekOdia-SemiBold.ttf"),
+    AnekOdiaBold: require("../../assets/fonts/AnekOdia-Bold.ttf"),
     Inter: require("../../assets/fonts/Inter_400Regular.ttf"),
     InterMedium: require("../../assets/fonts/Inter_500Medium.ttf"),
     InterSemiBold: require("../../assets/fonts/Inter_600SemiBold.ttf"),

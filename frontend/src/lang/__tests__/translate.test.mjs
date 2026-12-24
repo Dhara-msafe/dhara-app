@@ -52,14 +52,14 @@ test('names are kept inside a translated line', () => {
 });
 
 test('English keeps its own name, so anyone can find it on the language screen', () => {
-  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu']) assert.equal(translate('English', code), 'English');
+  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne']) assert.equal(translate('English', code), 'English');
 });
 
 test('a short line with a changing part does not touch ordinary sentences', () => {
   assert.notEqual(translate('Call Priya Sharma', 'te'), 'Call Priya Sharma');
   assert.notEqual(translate('From Aditi Kumar', 'hi'), 'From Aditi Kumar');
   assert.notEqual(translate('10 min', 'hi'), '10 min');
-  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu']) {
+  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne']) {
     for (const line of ['From the date of the notice, you have 15 days.', 'Call your bank and block the card', 'To file a case, visit the court']) {
       assert.equal(translate(line, code), line);
     }
@@ -70,7 +70,7 @@ test('a language code from outside the list never throws', () => {
   for (const code of ['', 'constructor', '__proto__']) assert.equal(translate('Sign in', code), 'Sign in');
 });
 
-for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu']) {
+for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne']) {
   test(`${code}: every line is filled in and keeps its {0} slots`, () => {
     for (const [en, out] of Object.entries(words(code))) {
       assert.ok(out.trim(), en);

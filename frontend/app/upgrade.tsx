@@ -116,6 +116,22 @@ export default function Upgrade() {
       alreadyPro: 'તમે પહેલેથી Pro માં છો',
       disclaimer: 'Pro વધુ વિગતવાર AI જવાબ આપે છે. આ કાનૂની સલાહ નથી.',
     },
+    ne: {
+      headerTitle: 'Dhara Pro',
+      heroTitle: 'वकिलजस्तै विस्तृत जवाफ',
+      heroSub: 'के गर्ने एक-एक गरी, ड्राफ्टसहित।',
+      whatYouGet: 'तपाईंले के पाउनुहुन्छ',
+      alreadyPro: 'तपाईं पहिल्यै Pro मा हुनुहुन्छ',
+      disclaimer: 'Pro ले अझ विस्तृत AI जवाफ दिन्छ। यो कानुनी सल्लाह होइन।',
+    },
+    as: {
+      headerTitle: 'Dhara Pro',
+      heroTitle: 'উকীলৰ দৰে বিতং উত্তৰ',
+      heroSub: 'কি কৰিব খোজে খোজে, ড্ৰাফ্টৰ সৈতে।',
+      whatYouGet: 'আপুনি কি পাব',
+      alreadyPro: 'আপুনি আগৰে পৰা Pro ত আছে',
+      disclaimer: 'Proৱে আৰু বিতং AI উত্তৰ দিয়ে। এইটো আইনী পৰামৰ্শ নহয়।',
+    },
     kn: {
       headerTitle: 'Dhara Pro',
       heroTitle: 'ವಕೀಲರು ಹೇಳಿದಂತೆ ವಿವರವಾದ ಉತ್ತರಗಳು',
@@ -134,11 +150,11 @@ export default function Upgrade() {
     },
     pa: {
       headerTitle: 'Dhara Pro',
-      heroTitle: 'ਵਕੀਲ ਪੱਧਰੀ ਡੂੰਘੇ ਜਵਾਬ',
-      heroSub: 'ਢਾਂਚਾਗਤ, ਕਾਰਜਯੋਗ, ਖਰੜੇ ਸਮੇਤ।',
+      heroTitle: 'ਵਕੀਲ ਵਰਗੇ ਵੇਰਵੇ ਵਾਲੇ ਜਵਾਬ',
+      heroSub: 'ਕੀ ਕਰਨਾ ਹੈ ਕਦਮ-ਕਦਮ, ਡਰਾਫ਼ਟ ਸਮੇਤ।',
       whatYouGet: 'ਤੁਹਾਨੂੰ ਕੀ ਮਿਲਦਾ ਹੈ',
-      alreadyPro: 'ਤੁਸੀਂ ਪਹਿਲਾਂ ਤੋਂ Pro ਮੈਂਬਰ ਹੋ',
-      disclaimer: 'Pro ਵਧੇਰੇ ਵਿਸਤ੍ਰਿਤ AI ਜਵਾਬ ਦਿੰਦਾ ਹੈ। ਇਹ ਕਾਨੂੰਨੀ ਸਲਾਹ ਨਹੀਂ ਹੈ।',
+      alreadyPro: 'ਤੁਸੀਂ ਪਹਿਲਾਂ ਹੀ Pro ਵਿੱਚ ਹੋ',
+      disclaimer: 'Pro ਹੋਰ ਵੇਰਵੇ ਨਾਲ AI ਜਵਾਬ ਦਿੰਦਾ ਹੈ। ਇਹ ਕਾਨੂੰਨੀ ਸਲਾਹ ਨਹੀਂ ਹੈ।',
     },
     ur: {
       headerTitle: 'Dhara Pro',
@@ -150,11 +166,11 @@ export default function Upgrade() {
     },
     or: {
       headerTitle: 'Dhara Pro',
-      heroTitle: 'ଓକିଲ ସ୍ତରୀୟ ଗଭୀର ଉତ୍ତର',
-      heroSub: 'ସଂରଚିତ, କ୍ରିୟାଯୋଗ୍ୟ, ଡ୍ରାଫ୍ଟ ସହ।',
-      whatYouGet: 'ଆପଣ କ\'ଣ ପାଇବେ',
-      alreadyPro: 'ଆପଣ ପୂର୍ବରୁ Pro ସଦସ୍ୟ',
-      disclaimer: 'Pro ଅଧିକ ବିସ୍ତୃତ AI ଉତ୍ତର ଦେଇଥାଏ। ଏହା ଆଇନ ପରାମର୍ଶ ନୁହେଁ।',
+      heroTitle: 'ଓକିଲଙ୍କ ଭଳି ବିସ୍ତୃତ ଉତ୍ତର',
+      heroSub: 'କ\'ଣ କରିବେ ଧାପେ ଧାପେ, ଡ୍ରାଫ୍ଟ ସହ।',
+      whatYouGet: 'ଆପଣଙ୍କୁ କ\'ଣ ମିଳିବ',
+      alreadyPro: 'ଆପଣ ଆଗରୁ Proରେ ଅଛନ୍ତି',
+      disclaimer: 'Pro ଅଧିକ ବିସ୍ତୃତ AI ଉତ୍ତର ଦିଏ। ଏହା ଆଇନ ପରାମର୍ଶ ନୁହେଁ।',
     },
   };
 

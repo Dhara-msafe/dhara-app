@@ -35,6 +35,6 @@ def test_numbers_stay_the_same_and_only_the_held_points_are_english(lang):
 
 
 def test_a_language_we_do_not_have_still_says_so():
-    card = localize_topic(TOPICS[0], "pa")
+    card = localize_topic(TOPICS[0], "xx")
     assert card["localized"] is False and card["fallback_notice"]
     assert card["points"] == TOPICS[0]["points"]

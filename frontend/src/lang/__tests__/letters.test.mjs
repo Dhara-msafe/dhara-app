@@ -30,7 +30,10 @@ test('each script gets its own font, English keeps its own', () => {
   assert.equal(letterFamily('സഹായം'), 'AnekMalayalam');
   assert.equal(letterFamily('সাহায্য'), 'HindSiliguri');
   assert.equal(letterFamily('મદદ'), 'HindVadodara');
-  assert.equal(letterFamily('ਮਦਦ'), null);
+  assert.equal(letterFamily('ਮਦਦ'), 'AnekGurmukhi');
+  assert.equal(letterFamily('ସାହାଯ୍ୟ'), 'AnekOdia');
+  assert.equal(letterFamily('সহায় ৰাখক'), 'HindSiliguri');
+  assert.equal(letterFamily('مدد'), null);
 });
 
 test('the weight is kept, from the font name or from fontWeight', () => {
@@ -56,7 +59,7 @@ test('small Telugu text goes up one step, Hindi stays', () => {
 
 test('every font used is loaded and in the repo', () => {
   const hook = fs.readFileSync(path.join(root, 'src/hooks/use-app-fonts.ts'), 'utf8');
-  for (const family of ['Hind', 'HindGuntur', 'HindMadurai', 'AnekKannada', 'AnekMalayalam', 'HindSiliguri', 'HindVadodara']) {
+  for (const family of ['Hind', 'HindGuntur', 'HindMadurai', 'AnekKannada', 'AnekMalayalam', 'HindSiliguri', 'HindVadodara', 'AnekGurmukhi', 'AnekOdia']) {
     for (const face of ['', 'Medium', 'SemiBold', 'Bold']) {
       const m = hook.match(new RegExp(`\\b${family}${face}: require\\("\\.\\./\\.\\./(assets/fonts/[^"]+)"\\)`));
       assert.ok(m, `${family}${face} is loaded`);
