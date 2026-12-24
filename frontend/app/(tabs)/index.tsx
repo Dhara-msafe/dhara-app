@@ -72,6 +72,7 @@ import { activateCover } from '@/src/women/coverState';
 import { traceEvent } from '@/src/activityTrace';
 
 import { SosEmergencyBanner, EmergencyCallShortcut } from '@/src/chat/EmergencyBanners';
+import { rightsQuestion } from '@/src/chat/rightsQuestions';
 import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS, ASK_TOPICS } from '@/src/chat/suggestions';
 import {
   stripStreamMarkdown, nextStepFor, detectFirIntent, civilComplaintAction, splitVerdict, generateId,
@@ -126,7 +127,7 @@ export default function ChatScreen() {
   // Phase 1: shared evidence recorder from provider (needed for safety trigger)
   const { startTriggerRecording, stopTriggerRecording, getOwner: getEvidenceOwner } = useEvidenceRecorder();
   const router = useRouter();
-  const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string; fromTour?: string }>();
+  const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string; ask?: string; fromTour?: string }>();
   const focused = useIsFocused();
   const lastMicEntry = useRef<string | undefined>(undefined);
   const micStartingRef = useRef(false);
@@ -2411,6 +2412,34 @@ export default function ChatScreen() {
     // Clear the SOS emergency banner when starting a fresh conversation.
     setHasSosBanner(false);
   }, []);
+
+  // A Rights card opens Ask with its own question already sent, in a new
+  // conversation. Two steps: the new conversation must be on screen (new
+  // session id, old answer stopped) before the question goes out in it.
+  const lastTopicAsk = useRef<string | undefined>(undefined);
+  const [pendingAsk, setPendingAsk] = useState<string | null>(null);
+  useEffect(() => {
+    const request = entryParams.ask;
+    if (!focused || !request || !token || lastTopicAsk.current === request) return;
+    lastTopicAsk.current = request;
+    // Cleared at once, so a page refresh does not ask again.
+    router.setParams({ ask: '' });
+    const question = rightsQuestion(entryParams.topicId, language.code);
+    if (!question) return;
+    setAskGuideDeferred(true);
+    // Same card again while its answer is still on screen: show that answer
+    // instead of spending another of the day's questions on it. Errors and
+    // refusals are one short line, so those are asked again.
+    const answered = messages[1];
+    if (messages[0]?.content === question && (streaming || (answered && !answered.stopped && answered.content.length > 120))) return;
+    startNewChat();
+    setPendingAsk(question);
+  }, [focused, entryParams.ask, entryParams.topicId, token, language.code, messages, streaming, router, startNewChat]);
+  useEffect(() => {
+    if (!pendingAsk || streaming) return;
+    setPendingAsk(null);
+    send(pendingAsk);
+  }, [pendingAsk, streaming, send]);
 
   const activeSuggestions = (() => {
     if (entryParams.topicId && TOPIC_SUGGESTIONS[entryParams.topicId]) {

@@ -33,7 +33,7 @@ export const COMING_SOON: ComingSoonEntry[] = [
   {
     routes: ['/fir-draft', '/drafts', '/action-plan'],
     title: 'FIR and legal drafts',
-    reason: 'Drafting uses the AI assistant, which is being moved to our own servers.',
+    reason: 'Soon you can prepare a police complaint or legal notice here, by voice or text.',
     icon: 'document-text-outline',
   },
   {
