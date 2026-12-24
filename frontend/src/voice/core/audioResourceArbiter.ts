@@ -30,7 +30,8 @@ export type MicOwner =
   | 'fir_draft_mic'
   | 'intake_mic'
   | 'interpreter_mic'
-  | 'notetaker_mic';
+  | 'notetaker_mic'
+  | 'missing_mic';
 
 export type MicClaim = {
   readonly id: number;

@@ -3,7 +3,16 @@ import { Platform } from 'react-native';
 import { API_BASE } from '../auth';
 
 export type MissingLocation = { latitude: number; longitude: number; accuracy?: number; source: 'gps' | 'manual' };
-export type MissingSupport = { draftId: string; location?: MissingLocation; photosAttached?: boolean };
+/** What happened after the letter was handed in. Kept on the device. */
+export type MissingFollowUp = {
+  firNumber?: string; firOfficer?: string; firSavedAt?: string;
+  notes?: { at: string; text: string }[];
+};
+export type MissingSupport = {
+  draftId: string; location?: MissingLocation; photosAttached?: boolean; firPhoto?: boolean;
+  station?: { name: string; phone?: string | null };
+  followUp?: MissingFollowUp;
+};
 export type MissingPhoto = { file_id: string; filename: string; size: number };
 export const answersKey = (userId: string) => `missing_answers_${userId}`;
 const supportKey = (userId: string) => `missing_support_${userId}`;
@@ -18,6 +27,8 @@ export async function loadSupport(userId: string): Promise<MissingSupport> {
 }
 export const saveSupport = (userId: string, data: MissingSupport) => AsyncStorage.setItem(supportKey(userId), JSON.stringify(data));
 export const clearSupport = (userId: string) => AsyncStorage.multiRemove([supportKey(userId), answersKey(userId)]);
+/** The photo of the FIR is kept apart, so it never goes into the complaint. */
+export const firBundle = (draftId: string) => `${draftId}-fir`;
 export const photoUrl = (draftId: string, id?: string) => `${API_BASE}/api/missing/${draftId}/photos${id ? '/' + id : ''}`;
 export async function photoRequest(draftId: string, token: string, id?: string, init?: RequestInit) {
   const response = await fetch(photoUrl(draftId, id), { ...init, headers: { Authorization: `Bearer ${token}` } });
@@ -26,6 +37,18 @@ export async function photoRequest(draftId: string, token: string, id?: string, 
     throw new Error(typeof body.detail === 'string' ? body.detail : 'Could not load photos. Please try again.');
   }
   return response;
+}
+
+/** Takes every photo of this report out of the app, then clears the answers.
+ *  Photos first: if that fails, the report stays so it can be tried again. */
+export async function closeReport(userId: string, token: string): Promise<void> {
+  const support = await loadSupport(userId);
+  const bundles = [support.photosAttached && support.draftId, support.firPhoto && firBundle(support.draftId)].filter(Boolean) as string[];
+  for (const bundle of bundles) {
+    const photos: MissingPhoto[] = await (await photoRequest(bundle, token)).json();
+    for (const photo of photos) await photoRequest(bundle, token, photo.file_id, { method: 'DELETE' });
+  }
+  await clearSupport(userId);
 }
 
 // Temporary in-memory representation for PDF rendering, never persisted as base64.
