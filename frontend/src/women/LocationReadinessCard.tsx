@@ -26,6 +26,8 @@ import * as Device from 'expo-device';
 import * as IntentLauncher from 'expo-intent-launcher';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { theme } from '@/src/theme';
+import { useAppLang } from '@/src/lang/store';
+import { translate } from '@/src/lang/translate';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { HEADOUT_BG_TRACKING } from '@/src/women/headOutBgTracking';
@@ -100,6 +102,7 @@ export async function readReadiness(): Promise<ReadinessSnapshot> {
 }
 
 export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID?: string }) {
+  const lang = useAppLang();
   // Web preview/demo only: a fake phone state can be injected to show the pop-up.
   const demo: ReadinessSnapshot | undefined = Platform.OS === 'web' ? (globalThis as any).__DHARA_READINESS_DEMO__ : undefined;
   const native = Platform.OS === 'android' || Platform.OS === 'ios';
@@ -257,7 +260,7 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
                     <View key={i} style={styles.stepRow}>
                       <View style={styles.stepNo}><Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.stepNoText}>{i + 1}</Text></View>
                       <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.stepText}>
-                        {boldParts(step).map((p, j) => (
+                        {boldParts(translate(step, lang)).map((p, j) => (
                           <Text key={j} style={p.bold ? styles.stepBold : undefined}>{p.text}</Text>
                         ))}
                       </Text>

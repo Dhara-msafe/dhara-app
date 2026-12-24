@@ -213,16 +213,20 @@ async def _send_via_gmail(*, to: str, subject: str, html: str) -> str | None:
         raise HTTPException(502, "Could not send the email. Please try again.")
 
 
-async def send_email(*, to: str, subject: str, html: str, channel: str | None = None) -> str | None:
+async def send_email(*, to: str, subject: str, html: str, channel: str | None = None,
+                     lang: str | None = None) -> str | None:
     """Sends via _send_email_now and writes one masked row to email_log
     (address masked, subject, sent/simulated/failed) for the admin
-    dashboard. Logging never stops or changes the send."""
+    dashboard. Logging never stops or changes the send.
+
+    Write `html` in English: it goes out in the language of the reader's own
+    account. `lang` is only for a reader whose account is already gone."""
     from services.outbound_guard import should_send, RESET_EMAIL
     outcome = "sent"
     try:
         if email_configured() and not should_send(channel or RESET_EMAIL):
             outcome = "simulated"
-        result = await _send_email_now(to=to, subject=subject, html=html, channel=channel)
+        result = await _send_email_now(to=to, subject=subject, html=html, channel=channel, lang=lang)
         return result
     except Exception as e:
         outcome = f"failed: {getattr(e, 'status_code', '') or type(e).__name__}"
@@ -274,7 +278,24 @@ def _email_type(subject: str) -> str:
     return "Other"
 
 
-async def _send_email_now(*, to: str, subject: str, html: str, channel: str | None = None) -> str | None:
+async def _in_readers_language(to: str, subject: str, html: str, lang: str | None) -> tuple[str, str]:
+    """The email in the language of the reader's own account. English when they
+    have no account, or when anything goes wrong."""
+    try:
+        from services import lang_text
+        if not lang:
+            from dependencies import db
+            lang = await lang_text.language_of_email(db, to)
+        own = lang_text.email(subject, html, lang)
+        _assert_safe_email(*own)
+        return own
+    except Exception as e:
+        logger.warning(f"Email kept in English: {type(e).__name__}")
+        return subject, html
+
+
+async def _send_email_now(*, to: str, subject: str, html: str, channel: str | None = None,
+                          lang: str | None = None) -> str | None:
     """Internal helper. `html` always comes from a template in this module.
 
     `channel` says which outbound policy governs this message. Account mail
@@ -284,6 +305,7 @@ async def _send_email_now(*, to: str, subject: str, html: str, channel: str | No
     if not email_configured():
         raise HTTPException(503, "Email is not configured on this server.")
     _assert_safe_email(subject, html)
+    subject, html = await _in_readers_language(to, subject, html, lang)
     from services.outbound_guard import record_simulated, should_send, RESET_EMAIL
     if not should_send(channel or RESET_EMAIL):
         # QA / closed-testing-not-live: the message is kept only in this DB's

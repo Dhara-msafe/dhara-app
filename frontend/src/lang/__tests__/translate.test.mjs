@@ -36,6 +36,15 @@ test('curly quotes, spacing and outer spaces do not matter', () => {
   assert.equal(translate(' Sign in ', 'hi'), ` ${words('hi')['Sign in']} `);
 });
 
+test('a number in front, a sign at the end, and "Title — Button" are kept around the words', () => {
+  const te = words('te');
+  assert.equal(translate('1. Call 1930 now', 'te'), `1. ${te['Call 1930 now']}`);
+  assert.equal(translate('Change PIN ›', 'te'), `${te['Change PIN']} ›`);
+  assert.equal(translate('Trusted circle — Manage', 'te'), `${te['Trusted circle']} — ${te.Manage}`);
+  assert.equal(translate('Trusted circle — something else', 'te'), 'Trusted circle — something else');
+  assert.equal(translate('1. Go to the nearest court', 'te'), '1. Go to the nearest court');
+});
+
 test('names are kept inside a translated line', () => {
   const shown = translate('Welcome, Ravi $& Kumar', 'te');
   assert.ok(shown.includes('Ravi $& Kumar'));

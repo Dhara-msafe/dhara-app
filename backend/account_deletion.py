@@ -250,8 +250,9 @@ def delete_on_text(due_iso: str) -> str:
         return "in 30 days"
 
 
-async def _mail(fn_name: str, to: str, **kw) -> None:
-    """Best effort: an email problem must never block the delete or sign-in."""
+async def _mail(fn_name: str, to: str, lang: str | None = None, **kw) -> None:
+    """Best effort: an email problem must never block the delete or sign-in.
+    `lang` is needed only once the account itself is gone."""
     if not to or "@" not in to:
         return
     try:
@@ -259,7 +260,7 @@ async def _mail(fn_name: str, to: str, **kw) -> None:
         if not mailer.email_configured():
             return
         subject, html = getattr(mailer, fn_name)(**kw)
-        await mailer.send_email(to=to, subject=subject, html=html)
+        await mailer.send_email(to=to, subject=subject, html=html, **({"lang": lang} if lang else {}))
     except Exception as e:
         logger.warning("[account_deletion] %s email failed: %s", fn_name, type(e).__name__)
 
@@ -322,7 +323,7 @@ async def run_due_deletions(db, now: datetime | None = None, limit: int = 200) -
              "$or": [{"deletion_claimed_at": {"$exists": False}},
                      {"deletion_claimed_at": {"$lt": stale_claim}}]},
             {"$set": {"deletion_claimed_at": now.isoformat()}},
-            projection={"_id": 0, "id": 1, "email": 1, "name": 1},
+            projection={"_id": 0, "id": 1, "email": 1, "name": 1, "language": 1},
         )
         if not user:
             break
@@ -333,7 +334,8 @@ async def run_due_deletions(db, now: datetime | None = None, limit: int = 200) -
                 await unregister_device(user["id"])
             except Exception:
                 pass
-            await _mail("account_deleted_email", user.get("email", ""), name=user.get("name") or "")
+            await _mail("account_deleted_email", user.get("email", ""), lang=user.get("language"),
+                        name=user.get("name") or "")
             done += 1
         except Exception as e:
             logger.warning("[account_deletion] scheduled delete failed for %s: %s", user["id"], type(e).__name__)

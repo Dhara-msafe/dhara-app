@@ -48,6 +48,7 @@ import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { storage } from '@/src/utils/storage';
+import { outsideWords } from '../lang/outside';
 import { API_BASE } from '@/src/auth';
 import { fetchWithTimeout } from '@/src/utils/fetchTimeout';
 import { closeOutcome } from '@/src/safety/journeyAlarm';
@@ -194,10 +195,11 @@ async function scheduleDeadlineAlert(t: StoredTarget): Promise<void> {
   await cancelDeadlineAlert();
   if (due == null || due <= Date.now() + 5_000) return;
   const text = deadlineAlertText({ dueAtMs: due, graceMin: CHECKIN_GRACE_MIN, autoNotify: t.autoNotify });
+  const { say } = await outsideWords();
   await Notifications.scheduleNotificationAsync({
     identifier: DEADLINE_NOTIF_ID,
     content: {
-      title: text.title, body: text.body, sound: 'default',
+      title: say(text.title), body: say(text.body), sound: 'default',
       categoryIdentifier: CAT_DEADLINE,
       data: { dharaJourney: true, journeyToken: t.journeyToken, deadline: true, n: due },
     },
@@ -220,25 +222,28 @@ export async function clearJourneyAlertTarget(): Promise<void> {
 
 // ── Channel + buttons ───────────────────────────────────────────────────────
 
-let setupDone = false;
+/** The language the channels and buttons were last written in. */
+let setupLang: string | null = null;
 export async function ensureJourneyAlertSetup(): Promise<void> {
-  if (!journeyAlertsSupported() || setupDone) return;
+  if (!journeyAlertsSupported()) return;
+  const { lang, say } = await outsideWords();
+  if (setupLang === lang) return;
   try {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Journey check-ins',
+      name: say('Journey check-ins'),
       importance: Notifications.AndroidImportance.HIGH,
       sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
     });
     await Notifications.setNotificationChannelAsync(LIVE_CHANNEL_ID, {
-      name: 'Live journey (pinned)',
+      name: say('Live journey (pinned)'),
       importance: Notifications.AndroidImportance.DEFAULT,
       sound: null,
       enableVibrate: false,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
     await Notifications.setNotificationChannelAsync(ALERT_CHANNEL_ID, {
-      name: 'Going a different way',
+      name: say('Going a different way'),
       importance: Notifications.AndroidImportance.MAX,
       sound: 'default',
       enableVibrate: true,
@@ -246,48 +251,49 @@ export async function ensureJourneyAlertSetup(): Promise<void> {
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
     await Notifications.setNotificationCategoryAsync(CAT_LIVE, [
-      { identifier: ACT_ARRIVED, buttonTitle: "I've arrived", options: { opensAppToForeground: false } },
-      { identifier: ACT_LIVE_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: false } },
+      { identifier: ACT_ARRIVED, buttonTitle: say("I've arrived"), options: { opensAppToForeground: false } },
+      { identifier: ACT_LIVE_HELP, buttonTitle: say('I need help'), options: { opensAppToForeground: false } },
     ]);
     await Notifications.setNotificationCategoryAsync(CAT_HELP_CONFIRM, [
-      { identifier: ACT_HELP_YES, buttonTitle: 'Yes, send help', options: { opensAppToForeground: false } },
-      { identifier: ACT_HELP_CANCEL, buttonTitle: 'Cancel', options: { opensAppToForeground: false } },
+      { identifier: ACT_HELP_YES, buttonTitle: say('Yes, send help'), options: { opensAppToForeground: false } },
+      { identifier: ACT_HELP_CANCEL, buttonTitle: say('Cancel'), options: { opensAppToForeground: false } },
     ]);
     await Notifications.setNotificationCategoryAsync(CAT_ARRIVED, [
-      { identifier: ACT_ARRIVED, buttonTitle: "I've arrived safely", options: { opensAppToForeground: false } },
-      { identifier: ACT_NOT_YET, buttonTitle: 'Not yet', options: { opensAppToForeground: false } },
+      { identifier: ACT_ARRIVED, buttonTitle: say("I've arrived safely"), options: { opensAppToForeground: false } },
+      { identifier: ACT_NOT_YET, buttonTitle: say('Not yet'), options: { opensAppToForeground: false } },
     ]);
     await Notifications.setNotificationCategoryAsync(CAT_DEVIATED, [
-      { identifier: ACT_SAFE, buttonTitle: "I'm okay", options: { opensAppToForeground: false } },
-      { identifier: ACT_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: true } },
+      { identifier: ACT_SAFE, buttonTitle: say("I'm okay"), options: { opensAppToForeground: false } },
+      { identifier: ACT_HELP, buttonTitle: say('I need help'), options: { opensAppToForeground: true } },
     ]);
     // The harmless answer first: it lands where "I've arrived" just was.
     await Notifications.setNotificationCategoryAsync(CAT_END_CONFIRM, [
-      { identifier: ACT_KEEP_SHARING, buttonTitle: 'No, keep sharing', options: { opensAppToForeground: false } },
-      { identifier: ACT_ADD15, buttonTitle: '+15 min', options: { opensAppToForeground: false } },
-      { identifier: ACT_END_YES, buttonTitle: 'Yes, end it', options: { opensAppToForeground: false } },
+      { identifier: ACT_KEEP_SHARING, buttonTitle: say('No, keep sharing'), options: { opensAppToForeground: false } },
+      { identifier: ACT_ADD15, buttonTitle: say('+15 min'), options: { opensAppToForeground: false } },
+      { identifier: ACT_END_YES, buttonTitle: say('Yes, end it'), options: { opensAppToForeground: false } },
     ]);
     // 23 Dec 2026 (Callistus's pick): I'm safe first (checks in, ends the
     // trip), "+15 min" only moves the check-in time when tapped, I need help.
     await Notifications.setNotificationCategoryAsync(CAT_LIVE_CHECKIN, [
-      { identifier: ACT_CHECKIN_SAFE, buttonTitle: "I'm safe", options: { opensAppToForeground: false } },
-      { identifier: ACT_ADD15, buttonTitle: '+15 min', options: { opensAppToForeground: false } },
-      { identifier: ACT_LIVE_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: false } },
+      { identifier: ACT_CHECKIN_SAFE, buttonTitle: say("I'm safe"), options: { opensAppToForeground: false } },
+      { identifier: ACT_ADD15, buttonTitle: say('+15 min'), options: { opensAppToForeground: false } },
+      { identifier: ACT_LIVE_HELP, buttonTitle: say('I need help'), options: { opensAppToForeground: false } },
     ]);
     await Notifications.setNotificationCategoryAsync(CAT_DEADLINE, [
-      { identifier: ACT_CHECKIN_SAFE, buttonTitle: "I'm safe", options: { opensAppToForeground: false } },
-      { identifier: ACT_ADD15, buttonTitle: '+15 min', options: { opensAppToForeground: false } },
-      { identifier: ACT_HELP, buttonTitle: 'I need help', options: { opensAppToForeground: true } },
+      { identifier: ACT_CHECKIN_SAFE, buttonTitle: say("I'm safe"), options: { opensAppToForeground: false } },
+      { identifier: ACT_ADD15, buttonTitle: say('+15 min'), options: { opensAppToForeground: false } },
+      { identifier: ACT_HELP, buttonTitle: say('I need help'), options: { opensAppToForeground: true } },
     ]);
-    setupDone = true;
+    setupLang = lang;
   } catch { /* try again next time */ }
 }
 
 async function show(title: string, body: string, categoryIdentifier?: string, extra?: Record<string, unknown>, channelId = CHANNEL_ID) {
   await ensureJourneyAlertSetup();
+  const { say } = await outsideWords();
   await Notifications.scheduleNotificationAsync({
     content: {
-      title, body, sound: 'default',
+      title: say(title), body: say(body), sound: 'default',
       ...(categoryIdentifier ? { categoryIdentifier } : {}),
       data: { dharaJourney: true, ...(extra ?? {}) },
     },
@@ -300,10 +306,11 @@ async function show(title: string, body: string, categoryIdentifier?: string, ex
 let postSeq = 0;
 async function postLive(journeyToken: string, title: string, body: string, category: string = CAT_LIVE, channelId: string = LIVE_CHANNEL_ID): Promise<void> {
   await ensureJourneyAlertSetup();
+  const { say } = await outsideWords();
   await Notifications.scheduleNotificationAsync({
     identifier: LIVE_NOTIF_ID,
     content: {
-      title, body, sticky: true, autoDismiss: false, sound: false,
+      title: say(title), body: say(body), sticky: true, autoDismiss: false, sound: false,
       categoryIdentifier: category,
       // n: a fresh id per post, so a button on a later journey is never
       // mistaken for one already handled.

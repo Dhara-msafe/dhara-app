@@ -192,7 +192,7 @@ export default function MyDataScreen() {
           <DataRow label="Phone"      value={profile.phone ? profile.phone.replace(/\d(?=\d{4})/g, '•') : '—'} />
           <DataRow label="Language"   value={profile.language?.toUpperCase() || 'EN'} />
           <DataRow label="Joined"     value={profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-IN') : '—'} />
-          <DataRow label="Plan"       value={profile.is_pro ? 'Pro' : 'Basic (free)'} last />
+          <DataRow label="Your plan"  value={profile.is_pro ? 'Pro' : 'Basic (free)'} last />
         </SectionCard>
 
         {/* ── Consent ── */}

@@ -41,13 +41,13 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * of an ordinary sentence ("From the date of the notice, ...").
  */
 function isLoose(key: string): boolean {
-  const fixed = key.replace(/\{\d\}/g, '').replace(/\s+/g, '');
+  const fixed = key.replace(/\{\d\}/g, '').replace(/[\s.,:;]+/g, '');
   return /^[A-Za-z]{1,7}$/.test(fixed);
 }
 
 /** A name, number, time or address, rather than part of a sentence. */
 function isNameLike(value: string): boolean {
-  return value.length <= 60 && value.split(' ').every((w) => !/^[a-z]/.test(w) || w === 'and' || w.includes('@'));
+  return value.length <= 60 && value.split(' ').every((w) => !/^[a-z]{2}/.test(w) || w === 'and' || w.includes('@'));
 }
 
 function buildTable(words: Words): Table {
@@ -105,12 +105,30 @@ function lookup(table: Table, text: string): string | null {
   return result;
 }
 
+/** "2. Keep the evidence", "Change PIN ›": a number in front, a sign at the end. */
+const EDGES = /^(\d{1,2}\. )?(.*?)( [✓✗›→])?$/;
+
+/** The line itself, then the line without its number or sign, then "Title — Button". */
+function find(table: Table, text: string): string | null {
+  const whole = lookup(table, text);
+  if (whole !== null) return whole;
+  const [, number, body, sign] = EDGES.exec(text) ?? [];
+  if (number || sign) {
+    const inner = lookup(table, body);
+    if (inner !== null) return `${number ?? ''}${inner}${sign ?? ''}`;
+  }
+  const parts = text.split(' — ');
+  if (parts.length !== 2) return null;
+  const both = parts.map((p) => table.exact.get(keyOf(p)));
+  return both[0] !== undefined && both[1] !== undefined ? both.join(' — ') : null;
+}
+
 /** `text` in the language `code`, or `text` itself when there is no translation. */
 export function translate(text: string, code: string): string {
   if (code === 'en') return text;
   const table = tableFor(code);
   if (!table) return text;
-  const found = lookup(table, text);
+  const found = find(table, text.trim());
   if (found === null) return text;
   // Keep the spaces around the line: they separate it from its neighbours.
   const lead = /^\s*/.exec(text)![0];

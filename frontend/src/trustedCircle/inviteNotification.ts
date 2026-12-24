@@ -15,22 +15,26 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { storage } from '../utils/storage';
 import { API_BASE } from '../apiBase';
+import { outsideWords } from '../lang/outside';
 
 import { INVITE_CATEGORY, ACT_INVITE_ACCEPT, ACT_INVITE_DECLINE, inviteAnswer, inviteResultText } from './inviteButtons';
 export { INVITE_CATEGORY, ACT_INVITE_ACCEPT, ACT_INVITE_DECLINE, inviteAnswer, inviteResultText };
 const AUTH_TOKEN_KEY = 'gk_token';
 const K_DONE = 'dhara_invite_actions_done_v1';
 
-let setupDone = false;
+/** The language the buttons were last written in. */
+let setupLang: string | null = null;
 /** Registers the two buttons. Safe to call many times. */
 export async function ensureInviteCategory(): Promise<void> {
-  if (setupDone || Platform.OS !== 'android') return;
+  if (Platform.OS !== 'android') return;
+  const { lang, say } = await outsideWords();
+  if (setupLang === lang) return;
   try {
     await Notifications.setNotificationCategoryAsync(INVITE_CATEGORY, [
-      { identifier: ACT_INVITE_ACCEPT, buttonTitle: 'Accept', options: { opensAppToForeground: false } },
-      { identifier: ACT_INVITE_DECLINE, buttonTitle: 'Decline', options: { opensAppToForeground: false } },
+      { identifier: ACT_INVITE_ACCEPT, buttonTitle: say('Accept'), options: { opensAppToForeground: false } },
+      { identifier: ACT_INVITE_DECLINE, buttonTitle: say('Decline'), options: { opensAppToForeground: false } },
     ]);
-    setupDone = true;
+    setupLang = lang;
   } catch { /* try again next time */ }
 }
 
@@ -70,10 +74,11 @@ export async function handleInviteResponse(resp: Notifications.NotificationRespo
   } catch { /* ok stays false */ }
   const owner = typeof data.owner_name === 'string' ? data.owner_name : null;
   const note = inviteResultText(answer, ok, owner);
+  const { say } = await outsideWords();
   try {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: note.title, body: note.body, sound: false,
+        title: say(note.title), body: say(note.body), sound: false,
         data: ok ? { action_url: answer === 'accept' ? '/notifications' : null } : { action_url: `/invite/${linkId}` },
       },
       trigger: null,
