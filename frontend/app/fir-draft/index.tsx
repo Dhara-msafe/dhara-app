@@ -377,10 +377,12 @@ export default function FirDraftScreen() {
             } else {
               await AsyncStorage.removeItem(FIR_SESSION_KEY);
             }
-          } else {
+          } else if (res.status === 404) {
+            // Only when it is really gone. A refusal while sign-in is still
+            // loading used to delete the link to a saved complaint.
             await AsyncStorage.removeItem(FIR_SESSION_KEY);
           }
-        } catch { /* session gone */ }
+        } catch { /* offline: keep it for next time */ }
       }
       setCheckingResume(false);
     };
