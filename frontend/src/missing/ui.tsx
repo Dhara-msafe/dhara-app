@@ -1,8 +1,8 @@
 /**
  * The look of the missing person screens: the app's plain cream page, with
- * liquid glass only on cards, buttons, boxes and the bar at the bottom.
- * The glass is GlassFill, the same as My files. The flat colours set on each
- * surface here are what a weak phone shows instead.
+ * calm flat cards and boxes. Glass (GlassFill) is only on the main buttons and
+ * the bar at the bottom, so that the next step stands out. A weak phone shows
+ * their flat colours instead.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -12,7 +12,7 @@ import { KeyboardSafeView } from '@/src/components/KeyboardSafeView';
 import { focusRingStyle } from '../a11yFocus';
 import { openExternal } from '../outbound';
 import { theme } from '../theme';
-import { GlassFill, type GlassTone } from '../ui/GlassFill';
+import { GlassFill } from '../ui/GlassFill';
 import { PageTitleRow } from '../ui/PageTitleRow';
 import { SafeAreaView } from '../ui/SafeAreaView';
 import { formatDate, monthGrid, parseDate } from './model';
@@ -21,11 +21,12 @@ import type { VoiceTyping } from './useVoiceTyping';
 
 const c = theme.colors;
 export type IconName = keyof typeof Ionicons.glyphMap;
-/** Under every clear glass surface: its flat colour, fine edge and soft lift. */
-const glass: ViewStyle = {
+/** Every card, box and answer chip: a flat colour with a fine edge. */
+const plain: ViewStyle = {
   backgroundColor: '#FFFDF8', borderWidth: 1, borderColor: 'rgba(8,43,79,0.14)',
-  shadowColor: '#0B1D3A', shadowOpacity: 0.11, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2,
 };
+/** The bar at the bottom floats over the page. */
+const lift: ViewStyle = { shadowColor: '#0B1D3A', shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 };
 
 /** A whole page: title in the shared bar, scrolling content, buttons at the bottom. */
 export function Page({ title, onBack, backTestID, testID, children, footer, alert, scrollEnabled = true }: {
@@ -41,29 +42,24 @@ export function Page({ title, onBack, backTestID, testID, children, footer, aler
         <ScrollView scrollEnabled={scrollEnabled} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           <View style={s.column}>{children}</View>
         </ScrollView>
-        {!!footer && <View style={s.footerWrap}>{alert}<View style={[glass, s.footer]}><GlassFill radius={28} />{footer}</View></View>}
+        {!!footer && <View style={s.footerWrap}>{alert}<View style={[plain, lift, s.footer]}><GlassFill radius={28} />{footer}</View></View>}
       </KeyboardSafeView>
     </SafeAreaView>
   );
 }
 
 export const Card = ({ children, style, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) =>
-  <View testID={testID} style={[glass, s.card, style]}><GlassFill radius={20} />{children}</View>;
+  <View testID={testID} style={[plain, s.card, style]}>{children}</View>;
 export const H1 = ({ children, testID }: { children: React.ReactNode; testID?: string }) => <Text testID={testID} accessibilityRole="header" style={s.h1}>{children}</Text>;
 export const H2 = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.h2}>{children}</Text>;
 export const Body = ({ children, testID }: { children: React.ReactNode; testID?: string }) => <Text testID={testID} style={s.body}>{children}</Text>;
 export const Notice = ({ children, testID }: { children: React.ReactNode; testID?: string }) =>
-  <View style={s.notice} accessibilityRole="alert"><GlassFill radius={14} tone="sand" /><Text testID={testID} style={s.noticeText}>{children}</Text></View>;
+  <View style={s.notice} accessibilityRole="alert"><Text testID={testID} style={s.noticeText}>{children}</Text></View>;
 
 /** A red warning. */
 export const Warn = ({ children, testID }: { children: React.ReactNode; testID?: string }) =>
-  <View testID={testID} style={s.warn}><GlassFill radius={18} tone="rose" />{children}</View>;
-/** A small navy glass tile behind an icon. */
-export const IconTile = ({ name }: { name: IconName }) =>
-  <View style={s.tile}><GlassFill radius={13} tone="navy" /><Ionicons name={name} size={20} color="#FFFFFF" /></View>;
-
+  <View testID={testID} style={s.warn}>{children}</View>;
 export type BtnKind = 'navy' | 'light' | 'red' | 'green';
-const BTN_TONE: Record<BtnKind, GlassTone> = { navy: 'navy', light: 'clear', red: 'red', green: 'green' };
 export function Btn({ label, onPress, kind = 'navy', icon, disabled = false, busy = false, testID, grow = false }: {
   label: string; onPress: () => void; kind?: BtnKind; icon?: IconName; disabled?: boolean; busy?: boolean; testID: string; grow?: boolean;
 }) {
@@ -71,9 +67,9 @@ export function Btn({ label, onPress, kind = 'navy', icon, disabled = false, bus
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy} onPress={onPress}
-      style={(st) => [s.btn, kind === 'light' ? glass : { backgroundColor: kind === 'red' ? c.error : kind === 'green' ? c.success : c.navy },
+      style={(st) => [s.btn, kind === 'light' ? plain : { backgroundColor: kind === 'red' ? c.error : kind === 'green' ? c.success : c.navy },
         grow && s.flex, (disabled || st.pressed) && s.dim, focusRingStyle(st)]}>
-      <GlassFill radius={24} tone={BTN_TONE[kind]} />
+      {kind !== 'light' && <GlassFill radius={24} tone={kind} />}
       {busy ? <ActivityIndicator color={ink} /> : <>
         {!!icon && <Ionicons name={icon} size={19} color={ink} />}
         <Text style={[s.btnText, { color: ink }]}>{label}</Text>
@@ -86,9 +82,8 @@ export function Btn({ label, onPress, kind = 'navy', icon, disabled = false, bus
 export function LinkRow({ title, sub, onPress, testID, icon }: { title: string; sub?: string; onPress: () => void; testID: string; icon?: IconName }) {
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={sub ? `${title}. ${sub}` : title} onPress={onPress}
-      style={(st) => [glass, s.link, st.pressed && s.dim, focusRingStyle(st)]}>
-      <GlassFill radius={20} />
-      {!!icon && <IconTile name={icon} />}
+      style={(st) => [plain, s.link, st.pressed && s.dim, focusRingStyle(st)]}>
+      {!!icon && <Ionicons name={icon} size={22} color={c.navy} />}
       <View style={s.flex}><Text style={s.h2}>{title}</Text>{!!sub && <Text style={s.body}>{sub}</Text>}</View>
       <Ionicons name="chevron-forward" size={20} color={c.navy} />
     </Pressable>
@@ -100,7 +95,6 @@ export function CallBtn({ number, label, red = false }: { number: string; label:
     <Pressable testID={`missing-call-${number}`} accessibilityRole="button" accessibilityLabel={`${number}, ${label}`}
       onPress={() => { openExternal(`tel:${number}`).catch(() => {}); }}
       style={(st) => [s.call, { backgroundColor: red ? c.error : c.navy }, st.pressed && s.dim, focusRingStyle(st)]}>
-      <GlassFill radius={20} tone={red ? 'red' : 'navy'} />
       <Ionicons name="call" size={20} color="#FFFFFF" />
       <View style={s.flex}><Text style={s.callNumber}>{number}</Text><Text style={s.callLabel}>{label}</Text></View>
     </Pressable>
@@ -118,7 +112,7 @@ export function Tick({ label, on, onPress, testID, disabled }: { label: string; 
 }
 
 export const Steps = ({ items }: { items: string[] }) => <View style={s.steps}>{items.map((item, i) => (
-  <View key={item} style={s.step}><View style={s.stepNo}><GlassFill radius={12} tone="gold" /><Text style={s.stepNoText}>{i + 1}</Text></View><Text style={s.stepText}>{item}</Text></View>
+  <View key={item} style={s.step}><View style={s.stepNo}><Text style={s.stepNoText}>{i + 1}</Text></View><Text style={s.stepText}>{item}</Text></View>
 ))}</View>;
 
 export function Choices({ label, options, value, onPick, say, testID, bad }: {
@@ -131,8 +125,7 @@ export function Choices({ label, options, value, onPick, say, testID, bad }: {
         const on = value.includes(o);
         return (
           <Pressable key={o} testID={`${testID}-${o.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} accessibilityRole="button" accessibilityState={{ selected: on }} aria-pressed={on}
-            onPress={() => onPick(o)} style={(st) => [glass, s.chip, on && s.chipOn, focusRingStyle(st)]}>
-            <GlassFill radius={22} tone={on ? 'navy' : 'clear'} />
+            onPress={() => onPick(o)} style={(st) => [plain, s.chip, on && s.chipOn, focusRingStyle(st)]}>
             <Text style={[s.chipText, on && s.chipTextOn]}>{say(o)}</Text>
           </Pressable>
         );
@@ -152,8 +145,7 @@ export function TextBox({ id, label, value, onChange, voice, say, hint, number =
   return (
     <View>
       <Text style={[s.label, bad && s.labelBad]}>{label}</Text>
-      <View style={[glass, s.box, long && s.boxLong, bad && s.boxBad, listening && s.boxOn]}>
-        <GlassFill radius={16} />
+      <View style={[plain, s.box, long && s.boxLong, bad && s.boxBad, listening && s.boxOn]}>
         <TextInput testID={`missing-field-${id}`} accessibilityLabel={label} value={value} onChangeText={onChange} style={[s.input, long && s.inputLong]}
           multiline={long} placeholder={hint} placeholderTextColor={c.muted} keyboardType={number ? 'phone-pad' : 'default'}
           maxLength={long ? 2000 : 300} onSubmitEditing={onSubmit} returnKeyType={onSubmit ? 'search' : 'default'} />
@@ -187,7 +179,7 @@ export function DateBox({ id, label, value, onChange, say, bad }: {
   const other = !!value && value !== today && value !== yesterday;
   const chip = (key: string, text: string, on: boolean, press: () => void) => (
     <Pressable key={key} testID={`missing-date-${id}-${key}`} accessibilityRole="button" accessibilityState={{ selected: on }} aria-pressed={on} onPress={press}
-      style={(st) => [glass, s.chip, on && s.chipOn, focusRingStyle(st)]}><GlassFill radius={22} tone={on ? 'navy' : 'clear'} /><Text style={[s.chipText, on && s.chipTextOn]}>{text}</Text></Pressable>
+      style={(st) => [plain, s.chip, on && s.chipOn, focusRingStyle(st)]}><Text style={[s.chipText, on && s.chipTextOn]}>{text}</Text></Pressable>
   );
   return (
     <View>
@@ -198,8 +190,7 @@ export function DateBox({ id, label, value, onChange, say, bad }: {
         {chip('pick', other ? value : say('Pick a date'), other, () => setOpen((o) => !o))}
       </View>
       {open && (
-        <View testID={`missing-calendar-${id}`} style={[glass, s.card, s.calendar]}>
-          <GlassFill radius={20} />
+        <View testID={`missing-calendar-${id}`} style={[plain, s.card, s.calendar]}>
           <View style={s.calHead}>
             <Pressable testID={`missing-calendar-${id}-prev`} accessibilityRole="button" accessibilityLabel={say('Month before')} onPress={() => move(-1)} style={s.calMove}><Ionicons name="chevron-back" size={20} color={c.navy} /></Pressable>
             <Text style={s.h2}>{`${String(view.m + 1).padStart(2, '0')} / ${view.y}`}</Text>
@@ -272,7 +263,6 @@ const s = StyleSheet.create({
   body: { color: '#44566A', fontFamily: 'Inter', fontSize: 15, lineHeight: 21 },
   notice: { backgroundColor: c.goldMuted, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: 'rgba(200,150,50,0.3)' },
   warn: { backgroundColor: '#FFECEC', borderRadius: 18, padding: 14, gap: 10, borderWidth: 1, borderColor: '#F3C4C4' },
-  tile: { width: 38, height: 38, borderRadius: 13, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
   noticeText: { color: c.ink, fontFamily: 'InterMedium', fontSize: 15, lineHeight: 21 },
   btn: { minHeight: 50, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   btnText: { fontFamily: 'InterBold', fontSize: 16, textAlign: 'center', flexShrink: 1 },
@@ -298,8 +288,7 @@ const s = StyleSheet.create({
   boxLong: { alignItems: 'flex-end', paddingRight: 6, paddingBottom: 6 },
   boxBad: { borderColor: c.error, borderWidth: 1.5 },
   boxOn: { borderColor: c.gold, borderWidth: 1.5 },
-  // zIndex keeps the typed words above the glass on the web.
-  input: { position: 'relative', zIndex: 1, flex: 1, minWidth: 0, minHeight: 48, color: c.ink, fontFamily: 'Inter', fontSize: 16, paddingVertical: 10, ...Platform.select({ web: { outlineStyle: 'none' } as object, default: {} }) },
+  input: { flex: 1, minWidth: 0, minHeight: 48, color: c.ink, fontFamily: 'Inter', fontSize: 16, paddingVertical: 10, ...Platform.select({ web: { outlineStyle: 'none' } as object, default: {} }) },
   inputLong: { minHeight: 104, textAlignVertical: 'top' },
   mic: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   micLong: { backgroundColor: c.goldSoft },

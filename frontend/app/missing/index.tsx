@@ -8,14 +8,16 @@
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { firstOpenStep } from '@/src/missing/model';
-import { Body, Btn, CallBtn, Card, H2, IconTile, LinkRow, Notice, Warn, ui } from '@/src/missing/ui';
+import { Body, Btn, CallBtn, Card, H2, LinkRow, Notice, Warn, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
 
+const NAVY = theme.colors.primary;
 const RED = theme.colors.error;
 const BG = theme.colors.background;
 
@@ -44,7 +46,7 @@ export default function MissingEntryScreen() {
           </View>
           <Card>
             <View style={s.right}>
-              <IconTile name="shield-checkmark" />
+              <Ionicons name="shield-checkmark" size={24} color={NAVY} />
               <View style={ui.flex}>
                 <H2>{say('You do not have to wait 24 hours')}</H2>
                 <Body>{say('Police must register an FIR at once for any missing person, child or adult.')}</Body>
