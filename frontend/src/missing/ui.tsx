@@ -1,8 +1,6 @@
 /**
  * The look of the missing person screens: the app's plain cream page, with
- * calm flat cards and boxes. Glass (GlassFill) is only on the main buttons and
- * the bar at the bottom, so that the next step stands out. A weak phone shows
- * their flat colours instead.
+ * flat cards, boxes and buttons. No glass or shine on these screens.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -12,7 +10,6 @@ import { KeyboardSafeView } from '@/src/components/KeyboardSafeView';
 import { focusRingStyle } from '../a11yFocus';
 import { openExternal } from '../outbound';
 import { theme } from '../theme';
-import { GlassFill } from '../ui/GlassFill';
 import { PageTitleRow } from '../ui/PageTitleRow';
 import { SafeAreaView } from '../ui/SafeAreaView';
 import { formatDate, monthGrid, parseDate } from './model';
@@ -25,8 +22,6 @@ export type IconName = keyof typeof Ionicons.glyphMap;
 const plain: ViewStyle = {
   backgroundColor: '#FFFDF8', borderWidth: 1, borderColor: 'rgba(8,43,79,0.14)',
 };
-/** The bar at the bottom floats over the page. */
-const lift: ViewStyle = { shadowColor: '#0B1D3A', shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 };
 
 /** A whole page: title in the shared bar, scrolling content, buttons at the bottom. */
 export function Page({ title, onBack, backTestID, testID, children, footer, alert, scrollEnabled = true }: {
@@ -42,7 +37,7 @@ export function Page({ title, onBack, backTestID, testID, children, footer, aler
         <ScrollView scrollEnabled={scrollEnabled} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           <View style={s.column}>{children}</View>
         </ScrollView>
-        {!!footer && <View style={s.footerWrap}>{alert}<View style={[plain, lift, s.footer]}><GlassFill radius={28} />{footer}</View></View>}
+        {!!footer && <View style={s.footerBar}><View style={s.footerWrap}>{alert}<View style={s.footer}>{footer}</View></View></View>}
       </KeyboardSafeView>
     </SafeAreaView>
   );
@@ -69,7 +64,6 @@ export function Btn({ label, onPress, kind = 'navy', icon, disabled = false, bus
       disabled={disabled || busy} onPress={onPress}
       style={(st) => [s.btn, kind === 'light' ? plain : { backgroundColor: kind === 'red' ? c.error : kind === 'green' ? c.success : c.navy },
         grow && s.flex, (disabled || st.pressed) && s.dim, focusRingStyle(st)]}>
-      {kind !== 'light' && <GlassFill radius={24} tone={kind} />}
       {busy ? <ActivityIndicator color={ink} /> : <>
         {!!icon && <Ionicons name={icon} size={19} color={ink} />}
         <Text style={[s.btnText, { color: ink }]}>{label}</Text>
@@ -255,8 +249,9 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 14 },
-  footerWrap: { gap: 8, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10, width: '100%', maxWidth: 664, alignSelf: 'center' },
-  footer: { flexDirection: 'row', gap: 8, padding: 8, borderRadius: 28 },
+  footerBar: { borderTopWidth: 1, borderTopColor: 'rgba(8,43,79,0.1)', backgroundColor: c.background },
+  footerWrap: { gap: 8, paddingHorizontal: 16, paddingVertical: 10, width: '100%', maxWidth: 672, alignSelf: 'center' },
+  footer: { flexDirection: 'row', gap: 10 },
   card: { borderRadius: 20, padding: 14, gap: 10 },
   h1: { color: c.navy, fontFamily: 'InterExtraBold', fontSize: 24, lineHeight: 30, letterSpacing: -0.4 },
   h2: { color: c.navy, fontFamily: 'InterBold', fontSize: 16, lineHeight: 22 },
