@@ -236,3 +236,20 @@ def test_an_email_follows_the_account_it_is_sent_to():
     assert _sent("nobody@example.com") == "Your Dhara account has been deleted"
     # The account is already erased, so its language is handed over.
     assert _sent("nobody@example.com", lang="te") == "మీ Dhara అకౌంట్ డిలీట్ అయింది"
+
+
+@pytest.mark.parametrize("lang", [x for x in LANGS if x not in ("hi", "mr", "ta")])
+def test_the_complaint_summary_has_no_english_labels(lang):
+    """The check-before-the-letter screen; the person's own words stay as written."""
+    import fir_engine
+    from fir_texts import DETAILS, REPLIES, TYPE_NAMES
+    slots = {slot: "yes" for slot, _, _ in DETAILS}
+    slots |= {"incident_date": "24-12-2026", "incident_place_text": "MG Road", "description": "MY STORY",
+              "force_used": "Yes, force was used", "informant_name": "ASHA", "informant_phone": "1"}
+    laws = [{"section_number": n, "section_heading": ""} for v in fir_engine.INCIDENT_SECTIONS.values() for n in v]
+    shown = fir_engine._build_summary(slots, laws, list(TYPE_NAMES), lang, ["f"], ["informant_name"])
+    assert "MY STORY" in shown and "ASHA" in shown
+    left = re.sub(r"MY STORY|ASHA|MG Road|\b(SIM|IMEI|MLC|UPI|ID|ICC|BNS|FIR)(?![A-Za-z])", "", shown)
+    assert not re.findall(r"[A-Za-z]{2,}", left), shown
+    for reply in REPLIES:
+        assert lang_text.say(reply, lang) != reply, reply

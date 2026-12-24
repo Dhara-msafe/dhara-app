@@ -30,8 +30,9 @@ import httpx
 import logging
 
 from fir_texts import (
-    DETAILS, FALLBACK_LETTER, HELPLINES, detail_value, label, reply_to_english, tr_reply, type_name,
+    DETAILS, FALLBACK_LETTER, HELPLINES, REPLIES, detail_value, label, reply_to_english, tr_reply, type_name,
 )
+from services.lang_text import say
 from services.llm_client import LlmChat, UserMessage, light_model, main_model
 
 logger = logging.getLogger("fir_engine")
@@ -2182,24 +2183,38 @@ def _build_summary(
     evidence_files: Optional[list] = None, from_profile: Optional[list] = None,
 ) -> str:
     """Everything the person told us, on one screen, to check before the letter."""
+    def tr(text: str) -> str:
+        # fir_texts has hi/mr/ta. The other app languages come from backend/lang.
+        # Only our own words go through here, never what the person wrote.
+        return text if language in ("en", "hi", "mr", "ta") else say(text, language)
+
+    def _reply(value: str) -> str:
+        return tr(tr_reply(value, language)) if value in REPLIES else str(value)
+
+    def lab(key: str) -> str:
+        # "Type" alone also reads as "type something" in the word lists.
+        if key == "type" and tr("Incident type") != "Incident type":
+            return tr("Incident type")
+        return tr(label(key, language))
+
     lines: list[str] = []
     when = ", ".join(str(slots[k]) for k in ("incident_date", "incident_time") if slots.get(k))
     if when:
-        lines.append(f"\U0001f4c5 {label('when', language)}: {when}")
+        lines.append(f"\U0001f4c5 {lab('when')}: {when}")
     place = _place_text(slots)
     if place:
-        lines.append(f"\U0001f4cd {label('where', language)}: {place[:250]}")
+        lines.append(f"\U0001f4cd {lab('where')}: {place[:250]}")
     elif slots.get("incident_gps_address") or slots.get("incident_place_text"):
-        lines.append(f"\U0001f4cd {label('where', language)}: {label('place_later', language)}")
+        lines.append(f"\U0001f4cd {lab('where')}: {lab('place_later')}")
     shown_types = _shown_types(incident_types, sections)
     if shown_types:
-        names = ", ".join(type_name(t, language) for t in shown_types)
-        lines.append(f"\u2696\ufe0f {label('type', language)}: {names[:1].upper() + names[1:]}")
+        names = ", ".join(tr(type_name(t, language)) for t in shown_types)
+        lines.append(f"\u2696\ufe0f {lab('type')}: {names[:1].upper() + names[1:]}")
     story = " ".join(str(slots.get("description") or "").split())
     if story:
         if len(story) > 500:
             story = story[:500].rsplit(" ", 1)[0] + "..."
-        lines.append(f"\U0001f4ac {label('story', language)}: {story}")
+        lines.append(f"\U0001f4ac {lab('story')}: {story}")
     # B-75: the summary used to omit what was actually stolen ("Stolen items").
     # It now lists every answer, from the same table the letter uses.
     for slot, icon, names_by_lang in DETAILS:
@@ -2207,18 +2222,18 @@ def _build_summary(
         if not value:
             continue
         if value in ("yes", "no"):
-            value = label(value, language)
-        name = names_by_lang.get(language) or names_by_lang["en"]
-        lines.append(f"{icon} {name}: {str(tr_reply(value, language))[:200]}")
+            value = lab(value)
+        name = tr(names_by_lang.get(language) or names_by_lang["en"])
+        lines.append(f"{icon} {name}: {_reply(value)[:200]}")
     if evidence_files:
-        lines.append(f"\U0001f4ce {label('files', language)}: {len(evidence_files)}")
+        lines.append(f"\U0001f4ce {lab('files')}: {len(evidence_files)}")
     for slot, key in (("informant_name", "you"), ("informant_phone", "phone"), ("informant_address", "address")):
         if slots.get(slot):
-            note = f" ({label('from_profile', language)})" if slot in (from_profile or []) else ""
-            lines.append(f"\U0001f4dd {label(key, language)}: {slots[slot]}{note}")
+            note = f" ({lab('from_profile')})" if slot in (from_profile or []) else ""
+            lines.append(f"\U0001f4dd {lab(key)}: {slots[slot]}{note}")
     if sections:
         sec_list = "\n".join(f"• BNS {s['section_number']}: {s['section_heading']}" for s in sections[:6])
-        lines.append(f"\n\U0001f4cb {label('sections', language)}:\n{sec_list}\n{label('sections_note', language)}")
+        lines.append(f"\n\U0001f4cb {lab('sections')}:\n{sec_list}\n{lab('sections_note')}")
     return "\n".join(lines) or "Summary not available"
 
 
