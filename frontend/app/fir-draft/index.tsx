@@ -38,6 +38,8 @@ import { classifyFact } from '@/src/voice/factClassifier';
 import { VoiceNotice } from '@/src/components/VoiceNotice';
 import { trackEvent } from '@/src/analytics';
 import { dateValidationError } from '@/src/dateValidation';
+import { getAppLang, useAppLang } from '@/src/lang/store';
+import { translateLines } from '@/src/lang/translate';
 import { splitBold, stripBold } from '@/src/chat/boldMarkdown';
 import { theme } from '@/src/theme';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
@@ -330,6 +332,8 @@ export default function FirDraftScreen() {
     const init = async () => {
       const savedLang = await AsyncStorage.getItem(FIR_LANG_KEY);
       if (savedLang) setLanguage(savedLang);
+      // No choice yet: start in the app's language when the draft can be written in it.
+      else if (FIR_LANGUAGES.some((l) => l.code === getAppLang())) setLanguage(getAppLang());
       // v3.3: If a resumeId was passed from home screen, auto-resume
       if (params.resumeId) {
         setSavedSessionId(params.resumeId);
@@ -1206,7 +1210,10 @@ ${data.bot_message}`);
     // B-119: bot messages carry **bold** markdown markers for the on-screen
     // bubble; TTS has no notion of "bold", so strip them here rather than
     // reading the literal asterisks aloud.
-    const text = stripBold(rawText);
+    const text = stripBold(translateLines(rawText, getAppLang()));
+    // The voice follows the words on screen: the interview's English lines are
+    // shown in the app's language.
+    const voiceLang = language === 'en' && /[\u0900-\u0DFF]/.test(text) ? getAppLang() : language;
     if (speakingIdRef.current === msgId && speakerRef.current?.playbackBlocked) {
       speakerRef.current.retryPlayback();
       return;
@@ -1245,7 +1252,7 @@ ${data.bot_message}`);
     const speaker = new ChunkedSpeaker({
       apiBase: API_BASE,
       token,
-      language: language || 'en',
+      language: voiceLang || 'en',
       group: msgId,
       rate: 1.0,
       writeAudio: async (buf: ArrayBuffer, index: number) => {
@@ -1779,7 +1786,7 @@ function renderInlineBold(text: string): React.ReactNode {
 }
 
 function MessageBubble({
-  role, text, msgId, onSpeak, isSpeaking, isTtsLoading,
+  role, text: written, msgId, onSpeak, isSpeaking, isTtsLoading,
 }: {
   role: 'bot' | 'user'; text: string;
   msgId?: string;
@@ -1788,6 +1795,8 @@ function MessageBubble({
   isTtsLoading?: boolean;
 }) {
   const isBot = role === 'bot';
+  const lang = useAppLang();
+  const text = isBot ? translateLines(written, lang) : written;
   return (
     <View style={[styles.bubbleWrap, isBot ? styles.bubbleWrapBot : styles.bubbleWrapUser]}>
       {isBot && (

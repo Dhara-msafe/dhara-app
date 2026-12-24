@@ -18,7 +18,11 @@ type Words = Record<string, string>;
 const WORDS: Record<string, Words> = { hi, te };
 
 type Pattern = { re: RegExp; order: number[]; out: string; loose: boolean };
-type Table = { exact: Map<string, string>; patterns: Pattern[]; cache: Map<string, string | null> };
+type Table = {
+  exact: Map<string, string>; patterns: Pattern[]; cache: Map<string, string | null>;
+  /** "{0} and {1}", for two names inside a line. */
+  pair: string | null;
+};
 
 const CACHE_MAX = 2000;
 /** Longer text is an answer or a document, never a label with a changing part. */
@@ -53,10 +57,16 @@ function isNameLike(value: string): boolean {
 function buildTable(words: Words): Table {
   const exact = new Map<string, string>();
   const patterns: Pattern[] = [];
+  let pair: string | null = null;
   for (const [en, out] of Object.entries(words)) {
     const key = keyOf(en);
     if (!/\{\d\}/.test(key)) {
       exact.set(key, out);
+      continue;
+    }
+    // On its own this would fit almost any line, so it only joins names.
+    if (key === '{0} and {1}') {
+      pair = out;
       continue;
     }
     const order: number[] = [];
@@ -73,13 +83,23 @@ function buildTable(words: Words): Table {
   }
   // Most fixed text first, so a specific line wins over a loose one.
   patterns.sort((a, b) => b.re.source.length - a.re.source.length);
-  return { exact, patterns, cache: new Map() };
+  return { exact, patterns, cache: new Map(), pair };
 }
 
 const tables: Record<string, Table> = {};
 function tableFor(code: string): Table | null {
   if (!Object.prototype.hasOwnProperty.call(WORDS, code)) return null;
   return (tables[code] ??= buildTable(WORDS[code]));
+}
+
+/** "theft, robbery": a list of our own words is changed word by word. "Asha and Ravi": only the "and". */
+function slotWords(table: Table, value: string): string {
+  const whole = table.exact.get(value);
+  if (whole !== undefined) return whole;
+  const items = value.split(', ').map((item) => table.exact.get(item));
+  if (items.length > 1 && items.every((item) => item !== undefined)) return items.join(', ');
+  const names = table.pair && isNameLike(value) ? /^(.+) and (.+)$/.exec(value) : null;
+  return names ? table.pair!.replace('{0}', () => names[1]).replace('{1}', () => names[2]) : value;
 }
 
 function lookup(table: Table, text: string): string | null {
@@ -96,7 +116,7 @@ function lookup(table: Table, text: string): string | null {
     if (!m) continue;
     if (p.loose && !m.slice(1).every((v) => table.exact.has(v) || isNameLike(v))) continue;
     const values: Record<number, string> = {};
-    p.order.forEach((slot, i) => { values[slot] = table.exact.get(m[i + 1]) ?? m[i + 1]; });
+    p.order.forEach((slot, i) => { values[slot] = slotWords(table, m[i + 1]); });
     result = p.out.replace(/\{(\d)\}/g, (_, n) => values[Number(n)] ?? '');
     break;
   }
@@ -134,4 +154,47 @@ export function translate(text: string, code: string): string {
   const lead = /^\s*/.exec(text)![0];
   const tail = /\s*$/.exec(text)![0];
   return lead + found + tail;
+}
+
+/**
+ * A message put together from several of our own lines, such as a question in
+ * the police complaint interview. Each line is changed on its own, and lines in
+ * the person's words stay as they are.
+ */
+export function translateLines(text: string, code: string): string {
+  if (code === 'en') return text;
+  const whole = tableFor(code)?.exact.get(keyOf(text));
+  if (whole !== undefined) return whole;
+  return text.split('\n').map((line) => translate(line, code)).join('\n');
+}
+
+/**
+ * The spoken label of a card, "Title. Second line, Tag": the card's own lines
+ * joined together. Changed only when every part is one of our lines or a tag
+ * such as "BNS 303–310".
+ */
+export function translateLabel(text: string, code: string): string {
+  const whole = translate(text, code);
+  const table = code === 'en' ? null : tableFor(code);
+  if (whole !== text || !table) return whole;
+  const parts = text.split(/(, |\. )/);
+  const out: string[] = [];
+  for (let i = 0; i < parts.length;) {
+    // The longest run that is one of our lines, because a line can hold a comma.
+    let end = parts.length;
+    let found: string | undefined;
+    for (; end > i; end -= 2) {
+      const run = parts.slice(i, end).join('');
+      found = table.exact.get(keyOf(run)) ?? table.exact.get(keyOf(`${run}.`));
+      if (found !== undefined) break;
+    }
+    if (found === undefined) {
+      if (/[a-z]{3}/.test(parts[i])) return text;
+      found = parts[i];
+      end = i + 1;
+    }
+    out.push(found, parts[end] === '. ' && /[.।]$/.test(found) ? ' ' : parts[end] ?? '');
+    i = end + 1;
+  }
+  return out.join('');
 }

@@ -43,6 +43,7 @@ from html import escape
 
 from dependencies import db, current_user, logger
 from services import guardian_email as ge
+from services.lang_text import ReaderLanguageRoute
 from services.whatsapp import to_e164
 
 INVITE_TOKEN_DAYS = 30   # links in email inboxes expire after this many days
@@ -53,7 +54,7 @@ except Exception:   # pragma: no cover — push relay optional in some envs
     async def send_push(*a, **kw):  # type: ignore
         return None
 
-router = APIRouter()
+router = APIRouter(route_class=ReaderLanguageRoute)
 
 
 class PermissionsIn(BaseModel):

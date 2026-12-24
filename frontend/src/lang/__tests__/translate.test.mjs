@@ -20,9 +20,9 @@ function load() {
   });
   const module = { exports: {} };
   new Function('module', 'exports', 'require', code)(module, module.exports, createRequire(file));
-  return module.exports.translate;
+  return module.exports;
 }
-const translate = load();
+const { translate, translateLabel, translateLines } = load();
 
 test('known lines change, English and unknown lines do not', () => {
   assert.equal(translate('Sign in', 'te'), words('te')['Sign in']);
@@ -80,6 +80,17 @@ for (const code of ['hi', 'te']) {
   });
 }
 
+test('the spoken label of a card is changed part by part, or not at all', () => {
+  assert.equal(translateLabel('Theft. Stolen items, BNS 303–310', 'te'), 'దొంగతనం. పోయిన వస్తువులు, BNS 303–310');
+  assert.equal(translateLabel('Theft. A line nobody translated', 'te'), 'Theft. A line nobody translated');
+});
+
+test('an unused react-native import does not take a used one away with it', () => {
+  const file = path.join(root, 'app/complaints.tsx');
+  const { code } = babel.transformFileSync(file, { caller: { name: 'metro', platform: 'web', bundler: 'metro' } });
+  assert.match(code, /exports\/ScrollView/);
+});
+
 test('babel sends react-native Text to the translated one, and keeps the rest', () => {
   const run = (rel, code) => babel.transformSync(code, {
     filename: path.join(root, rel), babelrc: false, configFile: false,
@@ -90,4 +101,16 @@ test('babel sends react-native Text to the translated one, and keeps the rest', 
   assert.match(screen, /import \{ Text as T \} from ['"]\.\.\/\.\.\/src\/lang\/components['"]/);
   assert.doesNotMatch(run('src/lang/components.js', "import { Text } from 'react-native';"), /lang\/components/);
   assert.doesNotMatch(run('node_modules/p/i.js', "import { Text } from 'react-native';"), /lang\/components/);
+});
+
+test('names and lists inside a line are joined the way the language does it', () => {
+  assert.equal(translate('Notice written on 5 Dec', 'hi'), '5 Dec को लिखा नोटिस');
+  assert.equal(translate('⚖️ Type: Theft, Robbery', 'te'), '⚖️ ఏ రకం: దొంగతనం, దోపిడీ');
+  assert.equal(translate('Asha and Ravi', 'te'), 'Asha and Ravi', 'two names alone are left as they are');
+});
+
+test('a police complaint message is changed line by line, never the person\'s own words', () => {
+  const message = '📍 Where: Near the temple, Guntur\n\nHe took my bag and ran.\n\nIs that correct?';
+  assert.equal(translateLines(message, 'te'), '📍 ఎక్కడ: Near the temple, Guntur\n\nHe took my bag and ran.\n\nఇది కరెక్టేనా?');
+  assert.equal(translateLines(message, 'en'), message);
 });

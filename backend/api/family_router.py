@@ -22,10 +22,11 @@ from pydantic import BaseModel
 
 from dependencies import db, current_user_optional, logger
 from services import guardian_email as ge
+from services.lang_text import ReaderLanguageRoute
 from services.whatsapp import to_e164
 from api.trusted_circle_router import _link_by_invite_token, _notify_owner_accepted
 
-router = APIRouter()
+router = APIRouter(route_class=ReaderLanguageRoute)
 
 
 def _first(name: Optional[str], fallback: str) -> str:

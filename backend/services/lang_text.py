@@ -19,6 +19,10 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from fastapi import Request, Response
+from fastapi.responses import HTMLResponse
+from fastapi.routing import APIRoute
+
 logger = logging.getLogger("lang_text")
 
 LANG_DIR = Path(__file__).resolve().parent.parent / "lang"
@@ -35,7 +39,9 @@ _LINK = re.compile(r"(<a\b[^>]*>)([^<]*)(</a>)")
 
 
 def _key(text: str) -> str:
-    return re.sub(r"\s+", " ", text.replace("&#x27;", "'").replace("&quot;", '"')).strip()
+    for code, sign in (("&#x27;", "'"), ("&quot;", '"'), ("&rsquo;", "’"), ("&ldquo;", "“"), ("&rdquo;", "”")):
+        text = text.replace(code, sign)
+    return re.sub(r"\s+", " ", text).strip()
 
 
 class _Words:
@@ -133,6 +139,79 @@ def email(subject: str, html: str, lang: str | None) -> tuple[str, str]:
     except Exception as e:
         logger.warning("[lang_text] email left in English: %s", type(e).__name__)
         return subject, html
+
+
+# ── Web pages opened from an email or WhatsApp link ─────────────────────────
+#
+# The reader may have no account, so these follow the language their phone's
+# browser asks for. Word lists: backend/lang/pages/<code>.json.
+
+_BLOCK = re.compile(r"(<(title|h1|p|li|button)\b[^>]*>)([^<]+)(</\2>)")
+
+
+@lru_cache(maxsize=None)
+def _page_words(lang: str) -> dict:
+    return json.loads((LANG_DIR / "pages" / f"{lang}.json").read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=None)
+def _page_lines(lang: str) -> _Words:
+    return _Words(_page_words(lang)["pages"])
+
+
+def browser_language(accept_language: str | None) -> str:
+    """The first language of an Accept-Language header, if we have it."""
+    first = re.split(r"[,;]", accept_language or "")[0].strip().lower()
+    code = first.split("-")[0]
+    return code if code in LANGUAGES else "en"
+
+
+def page(html: str, lang: str) -> str:
+    """A small web page in `lang`. Links, styles and form values are not touched."""
+    if lang not in LANGUAGES:
+        return html
+    try:
+        words = _page_lines(lang)
+
+        def block(m: re.Match) -> str:
+            open_, tag, text, close = m.groups()
+            if tag == "title":
+                head, dot, brand = text.rpartition(" · ")
+                return open_ + words.say(head) + dot + brand + close
+            return open_ + words.say(text) + close
+
+        return _BLOCK.sub(block, html.replace('<html lang="en">', f'<html lang="{lang}">', 1))
+    except Exception as e:
+        logger.warning("[lang_text] page left in English: %s", type(e).__name__)
+        return html
+
+
+def live_page_words(lang: str) -> dict | None:
+    """The live journey page writes its own text, so it gets its word list."""
+    try:
+        return _page_words(lang)["live"] if lang in LANGUAGES else None
+    except Exception as e:
+        logger.warning("[lang_text] live page left in English: %s", type(e).__name__)
+        return None
+
+
+class ReaderLanguageRoute(APIRoute):
+    """Sends a router's HTML pages in the reader's browser language."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def in_reader_language(request: Request) -> Response:
+            response = await handler(request)
+            lang = browser_language(request.headers.get("accept-language"))
+            if lang == "en" or not isinstance(response, HTMLResponse):
+                return response
+            headers = {k: v for k, v in response.headers.items()
+                       if k not in ("content-length", "content-type")}
+            return HTMLResponse(page(response.body.decode("utf-8"), lang),
+                                status_code=response.status_code, headers=headers)
+
+        return in_reader_language
 
 
 async def languages_of(db, user_ids: list[str]) -> dict[str, str]:

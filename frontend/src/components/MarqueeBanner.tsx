@@ -10,6 +10,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Animated, StyleSheet, ScrollView, Platform } from 'react-native';
 import { theme } from '../theme';
+import { useAppLang } from '../lang/store';
+import { translate } from '../lang/translate';
 
 const ITEMS = [
   'Dhara answers drawn exclusively from official sources',
@@ -57,7 +59,9 @@ function ensureWebKeyframes() {
 }
 
 export function MarqueeBanner({ speed = 52, variant = 'dark', lead, testID }: Props) {
-  const SINGLE = lead ? lead + SEP + BASE_AFTER_LEAD : BASE_SINGLE;
+  const lang = useAppLang();
+  const SINGLE = (lead ? lead + SEP + BASE_AFTER_LEAD : BASE_SINGLE)
+    .split(SEP).map((item) => translate(item, lang)).join(SEP);
   const translateX = useRef(new Animated.Value(0)).current;
   const [singleWidth, setSingleWidth] = useState(0);
   const animRef = useRef<Animated.CompositeAnimation | null>(null);

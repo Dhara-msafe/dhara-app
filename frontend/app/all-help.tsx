@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { tr } from '@/src/ui18n';
+import { translate } from '@/src/lang/translate';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { UI_V22_P8, UI_V22_S6 } from '@/src/uiV22Flags';
 import { focusRingStyle } from '@/src/a11yFocus';
@@ -60,9 +61,9 @@ export default function AllHelp() {
     const q = query.trim().toLowerCase();
     if (!q) return byCategory;
     return byCategory
-      .map(g => ({ ...g, cards: g.cards.filter(c2 => c2.title.toLowerCase().includes(q) || c2.sub.toLowerCase().includes(q)) }))
+      .map(g => ({ ...g, cards: g.cards.filter(c2 => `${c2.title}\n${c2.sub}\n${translate(c2.title, lang)}\n${translate(c2.sub, lang)}`.toLowerCase().includes(q)) }))
       .filter(g => g.cards.length > 0);
-  }, [groups, filter, query]);
+  }, [groups, filter, query, lang]);
   const noResults = query.trim().length > 0 && filtered.length === 0;
 
   return (

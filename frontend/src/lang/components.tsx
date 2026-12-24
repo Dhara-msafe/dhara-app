@@ -18,7 +18,7 @@ import {
 import type { AlertButton, AlertOptions } from 'react-native';
 import { letterFamily, letterStyle } from './letters';
 import { getAppLang, useAppLang } from './store';
-import { translate } from './translate';
+import { translate, translateLabel } from './translate';
 
 const isPiece = (c: unknown): c is string | number => typeof c === 'string' || typeof c === 'number';
 const isBlank = (c: unknown) => c === null || c === undefined || typeof c === 'boolean';
@@ -64,7 +64,7 @@ function translateProps(props: any, lang: string): any {
   for (const name of LINE_PROPS) {
     const value = props[name];
     if (typeof value !== 'string') continue;
-    const shown = translate(value, lang);
+    const shown = name === 'placeholder' ? translate(value, lang) : translateLabel(value, lang);
     if (shown === value) continue;
     if (next === props) next = { ...props };
     next[name] = shown;
