@@ -227,7 +227,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
       if (dl.status === 200) {
         const canShare = await Sharing.isAvailableAsync();
         if (canShare) {
-          await Sharing.shareAsync(dl.uri, { mimeType: 'application/pdf', dialogTitle: 'Save FIR Draft PDF' });
+          await Sharing.shareAsync(dl.uri, { mimeType: 'application/pdf', dialogTitle: 'Save complaint PDF' });
         } else {
           Alert.alert('Saved', 'PDF saved to device.');
         }
@@ -334,6 +334,13 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
 
         {/* Action buttons */}
         <View style={styles.actions}>
+          {/* v3.3: PDF download */}
+          <Pressable testID="fir-result-export-pdf" style={(s) => [styles.actionBtn, styles.actionBtnPdf, focusRingStyle(s)]} onPress={handleDownloadPdf} disabled={downloadingPdf} accessibilityRole="button" accessibilityLabel="Download PDF" accessibilityState={{ disabled: downloadingPdf, busy: downloadingPdf }}>
+            {downloadingPdf
+              ? <ActivityIndicator size="small" color="#fff" />
+              : <Ionicons name="download-outline" size={20} color="#fff" />}
+            <Text style={[styles.actionBtnText, { color: '#fff' }]}>Download PDF</Text>
+          </Pressable>
           <Pressable testID="fir-result-copy" style={(s) => [styles.actionBtn, focusRingStyle(s)]} onPress={handleCopy} accessibilityRole="button" accessibilityLabel={copyDone ? 'Copied' : 'Copy text'}>
             <Ionicons name={copyDone ? 'checkmark-circle' : 'copy-outline'} size={20} color={NAVY} />
             <Text style={styles.actionBtnText}>{copyDone ? 'Copied!' : 'Copy Text'}</Text>
@@ -347,13 +354,6 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
           <Pressable testID="fir-result-export-text" style={(s) => [styles.actionBtn, focusRingStyle(s)]} onPress={handleExport} accessibilityRole="button" accessibilityLabel="Export as text file">
             <Ionicons name="download-outline" size={20} color={NAVY} />
             <Text style={styles.actionBtnText}>Export .txt</Text>
-          </Pressable>
-          {/* v3.3: PDF download */}
-          <Pressable testID="fir-result-export-pdf" style={(s) => [styles.actionBtn, styles.actionBtnPdf, focusRingStyle(s)]} onPress={handleDownloadPdf} disabled={downloadingPdf} accessibilityRole="button" accessibilityLabel="Export PDF" accessibilityState={{ disabled: downloadingPdf, busy: downloadingPdf }}>
-            {downloadingPdf
-              ? <ActivityIndicator size="small" color="#fff" />
-              : <Ionicons name="document-attach-outline" size={20} color="#fff" />}
-            <Text style={[styles.actionBtnText, { color: '#fff' }]}>Export PDF</Text>
           </Pressable>
           {/* Print */}
           <Pressable testID="fir-result-print" style={(s) => [styles.actionBtn, styles.actionBtnPrint, focusRingStyle(s)]} onPress={handlePrint} accessibilityRole="button" accessibilityLabel="Print">

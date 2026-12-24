@@ -3,6 +3,7 @@
 Extracted from server.py (Phase 1 Modularization).
 Depends on: dependencies.py, config/settings.py
 """
+import asyncio
 import io
 import uuid
 import datetime
@@ -512,8 +513,24 @@ async def fir_get_pdf(session_id: str, user: Optional[dict] = Depends(current_us
     if not draft:
         raise HTTPException(400, "No draft generated yet. Please complete the interview first.")
 
+    files = list(session.get("evidence_files", []))
+
+    async def _fetch(ev: dict):
+        # Photos and PDFs are printed inside the document. A file that cannot
+        # be read stays in the list, so the letter itself is never held up.
+        kind = (ev.get("content_type") or "").lower()
+        if not (kind.startswith("image/") or kind == "application/pdf") or not ev.get("storage_path"):
+            return None
+        try:
+            data, _ = await asyncio.wait_for(download_evidence(ev["storage_path"]), timeout=20)
+            return ev.get("file_id"), data
+        except Exception as exc:
+            logger.warning(f"[fir_get_pdf] could not read {ev.get('file_id')}: {exc}")
+            return None
+
+    contents = dict(pair for pair in await asyncio.gather(*map(_fetch, files)) if pair)
     return _Resp(
-        content=build_fir_pdf(draft, list(session.get("evidence_files", []))),
+        content=await asyncio.to_thread(build_fir_pdf, draft, files, contents),
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'attachment; filename="FIR_Draft_{session_id[:8]}.pdf"',
