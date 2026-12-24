@@ -28,6 +28,7 @@ import { langOf, sayer } from '@/src/missing/words';
 import { loadHistory, removeFromHistory, type DraftHistoryItem } from '@/src/draftHistory';
 import { letterHtml, pdfFileName } from '@/src/letterHtml';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { comingSoonFor } from '@/src/preview/comingSoon';
 import { crossAlert } from '@/src/utils/crossAlert';
 import { FirstTip } from '@/src/guide/FirstTip';
 
@@ -52,6 +53,8 @@ const COMPLAINTS_LABEL: Record<string, string> = { hi: 'शिकायतें
 
 /** Dark enough to read on the light chips (4.5:1 or better). */
 const ORANGE = '#A84F12';
+/** The web version does not offer new complaints yet, so do not invite one there. */
+const CAN_START = !comingSoonFor('/engine');
 const RED = '#C73236';
 /** Flat cards, the same as the missing person screens. */
 const FLAT = { backgroundColor: '#FFFDF8', borderWidth: 1, borderColor: 'rgba(8,43,79,0.14)' } as const;
@@ -492,7 +495,7 @@ export default function MyFiles() {
   const renderActiveTab = () => {
     const showReport = !!report && (filter === 'All' || filter === 'Active');
     const emptyLabels: Record<Filter, [string, string]> = {
-      All:      ['No cases in progress', 'Start a complaint and DHARA will walk you through it, step by step.'],
+      All:      ['No cases in progress', CAN_START ? 'Start a complaint and DHARA will walk you through it, step by step.' : 'All your in-progress cases will appear here.'],
       Active:   ['No active cases',      'All your in-progress cases will appear here.'],
       Paused:   ['No paused cases',      'Cases you pause will appear here.'],
       Archived: ['Nothing archived yet', 'Archive completed or old cases to keep things tidy.'],
@@ -509,7 +512,7 @@ export default function MyFiles() {
             icon="folder-open-outline"
             title={title}
             sub={sub}
-            cta={filter === 'All' ? 'Start a complaint' : undefined}
+            cta={filter === 'All' && CAN_START ? 'Start a complaint' : undefined}
             onPress={filter === 'All' ? () => router.push('/engine') : undefined}
           />
         )}
