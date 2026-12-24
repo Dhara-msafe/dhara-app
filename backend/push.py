@@ -244,9 +244,11 @@ async def _claim_idempotency(db, key: str) -> bool:
         return True  # store hiccup: better a rare duplicate than a lost safety alert
 
 
-async def send_push(recipients: list[str], data: dict, idempotency_key: str | None = None) -> None:
+async def send_push(recipients: list[str], data: dict, idempotency_key: str | None = None,
+                    lang: str | None = None) -> None:
     """Send `data` (must include title and message) to every registered
-    Android device of each user_id in `recipients`.
+    Android device of each user_id in `recipients`. `lang` is the language
+    picked for these people, instead of the one saved on their account.
 
     Raises RuntimeError if FCM is not configured or every send failed, so the
     caller's try/except can log it. Partial failures are logged, not raised.
@@ -290,6 +292,8 @@ async def send_push(recipients: list[str], data: dict, idempotency_key: str | No
     # for the bell stays English: the app translates it on screen.
     from services import lang_text
     languages = await lang_text.languages_of(db, list({d.get("user_id") for d in devices}))
+    if lang:
+        languages = {d.get("user_id"): lang for d in devices}
     texts = {lang: lang_text.push_data(data, lang) for lang in {"en", *languages.values()}}
 
     access = await _access_token()

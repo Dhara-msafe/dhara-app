@@ -44,7 +44,8 @@ from html import escape
 from dependencies import db, current_user, logger
 from services import guardian_email as ge
 from services.lang_text import (
-    MESSAGE_LANGUAGES, ReaderLanguageRoute, language_field, language_links, use_language,
+    ReaderLanguageRoute, for_link, language_field, language_links, picked_language, push_for_link, read_in,
+    use_language,
 )
 from services.whatsapp import to_e164
 
@@ -93,7 +94,8 @@ class MuteIn(BaseModel):
 
 
 class LanguageIn(BaseModel):
-    language: str = Field(..., pattern=r"^(en|hi|te)$")
+    # None: back to the language the person chose in DHARA.
+    language: Optional[str] = Field(..., pattern=r"^(en|hi|te)$")
 
 
 class PermissionsPatchIn(BaseModel):
@@ -123,6 +125,7 @@ def _public_link(link: dict) -> dict:
         "contact_email": link.get("contact_email"),
         "relationship": link.get("relationship"),
         "contact_language": link.get("contact_language"),
+        "chosen_language": link.get("chosen_language"),
         "invitee_user_id": link.get("invitee_user_id"),
         "permissions": link.get("permissions", {}),
         "status": link["status"],
@@ -223,7 +226,7 @@ async def _send_invite_email(link: dict, invite_token: str) -> bool:
             expire_days=INVITE_TOKEN_DAYS,
         )
         await send_email(to=address, subject=subject, html=html, channel=EMAIL,
-                         chosen_lang=link.get("contact_language"))
+                         **for_link(link))
         return True
     except Exception as e:
         logger.warning("[trusted_circle] invitation email failed: %s", e)
@@ -290,7 +293,7 @@ async def send_family_invite(link: dict, invite_token: str,
                     ok_url=ok_url, expire_days=INVITE_TOKEN_DAYS,
                 )
                 await send_email(to=address, subject=subject, html=html, channel=EMAIL,
-                                 chosen_lang=link.get("contact_language"))
+                                 **for_link(link))
                 out["email"] = True
     except Exception as e:
         logger.warning("[family] invite email failed: %s", type(e).__name__)
@@ -327,6 +330,7 @@ async def send_family_invite(link: dict, invite_token: str,
                     "inbox": "0",   # listed under Invitations from the link itself
                 },
                 idempotency_key=f"fam_invite:{link['id']}:{ge.hash_token(invite_token)[:12]}",
+                **push_for_link(link),
             )
             out["push"] = True
         except Exception as e:
@@ -343,7 +347,7 @@ async def _link_by_invite_token(token: str) -> Optional[dict]:
 async def email_invitation_page(token: str, r: Optional[str] = None, lang: Optional[str] = None):
     """A44: the page the invitation email links to. No app, no account."""
     link = await _link_by_invite_token(token)
-    use_language(lang, (link or {}).get("contact_language"))
+    use_language(lang, picked_language(link))
     if not link or link.get("status") in ("revoked", "left"):
         return _page(
             "This invitation is no longer open",
@@ -428,7 +432,7 @@ async def email_invitation_respond(token: str = Form(...), action: str = Form(..
     account. The answer is a POST, so opening the link cannot answer for them
     and no mail scanner can accept on their behalf."""
     link = await _link_by_invite_token(token)
-    use_language(lang, (link or {}).get("contact_language"))
+    use_language(lang, picked_language(link))
     if not link or link.get("status") in ("revoked", "left"):
         return _page("This invitation is no longer open",
                      "<p>Nothing has been shared with you.</p>")
@@ -446,7 +450,7 @@ async def email_invitation_respond(token: str = Form(...), action: str = Form(..
                       "whatsapp_consent_at": now if wa_e164 else None,
                       "whatsapp_stopped_at": None,
                       # The language they read the page in is their own choice.
-                      **({"contact_language": lang} if lang in MESSAGE_LANGUAGES else {})}},
+                      **read_in(link, lang)}},
         )
         logger.info("[trusted_circle] an email invitation was accepted")
         await _notify_owner_accepted(link, link.get("contact_name") or "")
@@ -866,7 +870,12 @@ async def update_language(link_id: str, body: LanguageIn, user: dict = Depends(c
         raise HTTPException(403, "Not your trusted circle")
     if link["status"] not in ACTIVE_STATUSES:
         raise HTTPException(400, f"Cannot change the language on a {link['status']} link")
-    await db.trusted_circle_links.update_one({"id": link_id}, {"$set": {"contact_language": body.language}})
+    # Someone with an account has a language of their own: this choice is kept
+    # apart from it, so it can be taken back.
+    field = "chosen_language" if link.get("invitee_user_id") else "contact_language"
+    if body.language is None and field == "contact_language":
+        raise HTTPException(400, "Choose a language for this person")
+    await db.trusted_circle_links.update_one({"id": link_id}, {"$set": {field: body.language}})
     return {"ok": True, "language": body.language}
 
 

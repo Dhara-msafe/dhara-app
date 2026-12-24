@@ -72,6 +72,8 @@ export type InviteLink = {
   relationship: string | null;
   /** 24 Dec 2026: the language DHARA writes to them in, until they have an account. */
   contact_language?: string | null;
+  /** The owner's choice for someone with an account; null = their own language. */
+  chosen_language?: string | null;
   invitee_user_id: string | null; permissions: Permissions; status: string; muted: boolean;
   created_at: string; responded_at: string | null;
   /** 'family' when added from Family Journey (16 Dec 2026). */
@@ -148,8 +150,9 @@ export async function updateLinkPermissions(token: string, id: string, patch: Pa
   if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.detail || 'Could not update permissions');
   return (await r.json()).permissions;
 }
-/** Owner-only: the language DHARA writes to this person in from now on. */
-export async function updateLinkLanguage(token: string, id: string, language: MessageLanguage): Promise<void> {
+/** Owner-only: the language DHARA writes to this person in from now on.
+ *  null: the language they chose in DHARA (only for someone with an account). */
+export async function updateLinkLanguage(token: string, id: string, language: MessageLanguage | null): Promise<void> {
   const r = await fetch(`${base}/trusted-circle/invitations/${id}/language`, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json', ...authHeaders(token) }, body: JSON.stringify({ language }),
   });

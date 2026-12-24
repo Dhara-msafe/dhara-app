@@ -21,7 +21,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 import * as Clipboard from 'expo-clipboard';
 import { inviteMessage } from '@/src/referral';
 import { MessageLanguageSheet } from '@/src/components/MessageLanguage';
-import type { MessageLanguage } from '@/src/messageLanguage';
+import { startingMessageLanguage, type MessageLanguage } from '@/src/messageLanguage';
 import { TourMenu } from '@/src/guide/TourMenu';
 import { FirstTip } from '@/src/guide/FirstTip';
 
@@ -248,7 +248,7 @@ export default function Me() {
           <Text style={styles.signoutTxt}>{tr('me.signout', lang)}</Text>
         </Pressable>
       </ScrollView>
-      <MessageLanguageSheet visible={inviteAsk} onPick={(code) => { void shareInvite(code); }} onClose={() => setInviteAsk(false)} testID="invite-language" />
+      <MessageLanguageSheet initial={startingMessageLanguage(language?.code)} visible={inviteAsk} onPick={(code) => { void shareInvite(code); }} onClose={() => setInviteAsk(false)} testID="invite-language" />
       <TourMenu visible={tourOpen} onClose={() => setTourOpen(false)} />
     </View>
   );

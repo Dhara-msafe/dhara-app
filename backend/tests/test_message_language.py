@@ -199,3 +199,68 @@ def test_only_the_owner_changes_the_language(owner, status, lang, code):
         res = TestClient(app).patch("/api/trusted-circle/invitations/l1/language", json={"language": lang})
     assert res.status_code == code
     assert db.trusted_circle_links.update_one.await_count == (1 if code == 200 else 0)
+
+
+# ── Someone who already has an account ──────────────────────────────────────
+
+@pytest.mark.parametrize("account, lang, code, saved", [
+    ("u1", "te", 200, {"chosen_language": "te"}),
+    ("u1", None, 200, {"chosen_language": None}),     # back to their own language
+    (None, "te", 200, {"contact_language": "te"}),
+    (None, None, 400, None)])
+def test_a_choice_for_someone_with_an_account_is_kept_apart(account, lang, code, saved):
+    app = FastAPI()
+    app.include_router(tc.router, prefix="/api")
+    app.dependency_overrides[tc.current_user] = lambda: {"id": "o1"}
+    db = fake_db(open_link(status="accepted", invitee_user_id=account))
+    with patch.object(tc, "db", db):
+        res = TestClient(app).patch("/api/trusted-circle/invitations/l1/language", json={"language": lang})
+    assert res.status_code == code
+    if saved:
+        assert db.trusted_circle_links.update_one.await_args.args[1] == {"$set": saved}
+
+
+def test_the_owners_choice_beats_the_account_until_taken_back():
+    link = {"invitee_user_id": "u1", "contact_language": "en", "chosen_language": "te"}
+    assert asyncio.run(lang_text.language_of_link(fake_db(link, {"language": "hi"}), "l1")) == "te"
+    assert lang_text.for_link(link)["lang"] == "te" and lang_text.push_for_link(link) == {"lang": "te"}
+    link["chosen_language"] = None
+    assert asyncio.run(lang_text.language_of_link(fake_db(link, {"language": "hi"}), "l1")) == "hi"
+    assert lang_text.for_link(link)["lang"] is None and lang_text.push_for_link(link) == {}
+
+
+def test_what_they_read_in_replaces_the_owners_choice():
+    assert lang_text.read_in({"chosen_language": "te"}, "hi") == {"contact_language": "hi", "chosen_language": "hi"}
+    assert lang_text.read_in({}, "hi") == {"contact_language": "hi"}
+    assert lang_text.read_in({"chosen_language": "te"}, None) == {}
+
+
+def test_the_alert_on_their_phone_follows_the_owners_choice(monkeypatch):
+    import push
+    bodies = []
+
+    class Client:
+        def __init__(self, **_kw): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *_a): return False
+        async def post(self, _url, json):
+            bodies.append(str(json))
+            return MagicMock(status_code=200)
+
+    db = MagicMock()
+    db.push_devices.find.return_value.to_list = AsyncMock(
+        return_value=[{"user_id": "u1", "token": "t", "platform": "android"}])
+    for name, value in {
+        "_db": lambda: db, "_ensure_indexes": AsyncMock(), "_access_token": AsyncMock(return_value="x"),
+        "_project_id": lambda: "p", "push_configured": lambda: True,
+        "split_recipients": lambda _c, people: (people, []),
+    }.items():
+        monkeypatch.setattr(push, name, value)
+    monkeypatch.setattr(push.httpx, "AsyncClient", Client)
+    monkeypatch.setattr("services.inbox.record", AsyncMock())
+    monkeypatch.setattr(lang_text, "languages_of", AsyncMock(return_value={"u1": "hi"}))
+    data = {"title": "Trusted Circle invitation", "message": "Asha wants to add you to their Trusted Circle"}
+    asyncio.run(push.send_push(["u1"], data))
+    asyncio.run(push.send_push(["u1"], data, lang="te"))
+    assert any("\u0900" <= ch <= "\u0963" for ch in bodies[0])
+    assert any("\u0c00" <= ch <= "\u0c7f" for ch in bodies[1])

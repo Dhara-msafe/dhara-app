@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from dependencies import db, current_user_optional, logger
 from services import guardian_email as ge
 from services.lang_text import (
-    MESSAGE_LANGUAGES, ReaderLanguageRoute, language_field, language_links, use_language,
+    ReaderLanguageRoute, language_field, language_links, picked_language, read_in, use_language,
 )
 from services.whatsapp import to_e164
 from api.trusted_circle_router import _link_by_invite_token, _notify_owner_accepted
@@ -68,8 +68,7 @@ async def _accept(link: dict, user: Optional[dict] = None, lang: Optional[str] =
         "whatsapp_consent_at": now if wa_e164 else None,
         "whatsapp_stopped_at": None,
     }
-    if lang in MESSAGE_LANGUAGES:   # the language they read the page in
-        sets["contact_language"] = lang
+    sets.update(read_in(link, lang))   # the language they read the page in
     # Tapped OK inside the DHARA app while signed in: link their account, so
     # trip alerts reach them as app notifications.
     if user and user.get("id") and user["id"] != link.get("owner_id"):
@@ -140,7 +139,7 @@ def _closed_page(state: str, owner: str, already: bool = False) -> HTMLResponse:
 @router.get("/family/ok/{token}", response_class=HTMLResponse, include_in_schema=False)
 async def family_ok_page(token: str, lang: Optional[str] = None):
     link = await _link_by_invite_token(token)
-    use_language(lang, (link or {}).get("contact_language"))
+    use_language(lang, picked_language(link))
     owner = _first((link or {}).get("owner_name"), "Your family member")
     state = _state(link)
     if state != "open":
@@ -167,7 +166,7 @@ async def family_ok_respond(token: str = Form(...), action: str = Form(...),
                             lang: Optional[str] = Form(None)):
     """A POST, so opening the link (or a mail scanner) can never answer."""
     link = await _link_by_invite_token(token)
-    use_language(lang, (link or {}).get("contact_language"))
+    use_language(lang, picked_language(link))
     owner = _first((link or {}).get("owner_name"), "Your family member")
     state = _state(link)
     if state != "open":

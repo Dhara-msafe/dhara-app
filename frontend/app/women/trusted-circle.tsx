@@ -537,7 +537,7 @@ export default function TrustedCircle() {
                 <PersonLanguageRow
                   link={inv}
                   token={authToken}
-                  onSaved={(code) => setSentInvites(cur => cur.map(l => l.id === inv.id ? { ...l, contact_language: code } : l))}
+                  onSaved={(change) => setSentInvites(cur => cur.map(l => l.id === inv.id ? { ...l, ...change } : l))}
                   style={styles.languageRow}
                 />
               )}

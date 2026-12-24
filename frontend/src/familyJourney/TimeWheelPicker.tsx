@@ -45,7 +45,7 @@ const PAD = ((VISIBLE - 1) / 2) * ITEM_H;
 // 36 px tall while the scrolling and snapping still used 44 px: the hour,
 // minute and AM/PM columns drifted out of the band on the APK.
 const ROW_SIZE = { height: ITEM_H } as const;
-const BAND_SIZE = { top: PAD, height: ITEM_H } as const;
+export const BAND_SIZE = { top: PAD, height: ITEM_H } as const;
 
 export type WheelTime = { hour: number; minute: number; pm: boolean };
 
@@ -122,7 +122,7 @@ function tick() {
 }
 
 // ── One scrolling wheel ────────────────────────────────────────────────────
-function Wheel({ items, index, onChange, label, testID, width }: {
+export function Wheel({ items, index, onChange, label, testID, width }: {
   items: string[]; index: number; onChange: (i: number) => void; label: string; testID: string; width: number;
 }) {
   const ref = useRef<ScrollViewInstance>(null);
@@ -492,7 +492,8 @@ export function TimeField({ label, value, placeholder, onChange, defaultTime, op
   );
 }
 
-const styles = StyleSheet.create({
+/** The glass card, band and buttons, shared with the language wheel. */
+export const wheelStyles = StyleSheet.create({
   backdropWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22 },
   backdropTint: { backgroundColor: GLASS_LITE ? 'rgba(14,39,64,0.45)' : 'rgba(14,39,64,0.06)' },
   card: {
@@ -568,3 +569,4 @@ const styles = StyleSheet.create({
   fieldTxt: { flex: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 15, color: c.ink },
   fieldPlaceholder: { fontFamily: theme.fonts.body, fontSize: 14, color: c.muted },
 });
+const styles = wheelStyles;

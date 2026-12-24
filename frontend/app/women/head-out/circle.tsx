@@ -335,7 +335,7 @@ export default function TrustedCircleAndRules() {
                       <PersonLanguageRow
                         link={link}
                         token={authToken}
-                        onSaved={(code) => setAccepted(cur => cur.map(l => l.id === link.id ? { ...l, contact_language: code } : l))}
+                        onSaved={(change) => setAccepted(cur => cur.map(l => l.id === link.id ? { ...l, ...change } : l))}
                       />
                     </View>
                   )}
@@ -357,7 +357,7 @@ export default function TrustedCircleAndRules() {
                   <PersonLanguageRow
                     link={link}
                     token={authToken}
-                    onSaved={(code) => setPending(cur => cur.map(l => l.id === link.id ? { ...l, contact_language: code } : l))}
+                    onSaved={(change) => setPending(cur => cur.map(l => l.id === link.id ? { ...l, ...change } : l))}
                   />
                 </View>
               </View>

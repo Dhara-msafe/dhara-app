@@ -287,14 +287,44 @@ async def language_of_email(db, address: str, chosen: str | None = None) -> str:
         return chosen or "en"
 
 
+def picked_language(link: dict | None) -> str | None:
+    """The language picked for someone in a trusted circle. `chosen_language` is
+    the owner's choice for a person who has an account, so it also beats the
+    language saved there; `contact_language` only counts without an account."""
+    return (link or {}).get("chosen_language") or (link or {}).get("contact_language")
+
+
+def read_in(link: dict, lang: str | None) -> dict:
+    """What to save when they accept on a page they read in `lang`: it is their
+    own choice, so it also replaces one the owner made for them."""
+    if lang not in MESSAGE_LANGUAGES:
+        return {}
+    return {"contact_language": lang, **({"chosen_language": lang} if link.get("chosen_language") else {})}
+
+
+def for_link(link: dict | None) -> dict:
+    """What send_email needs to write to this person in the right language."""
+    link = link or {}
+    return {"lang": link.get("chosen_language"), "chosen_lang": link.get("contact_language")}
+
+
+def push_for_link(link: dict | None) -> dict:
+    """The same for send_push, which already knows the account's language."""
+    chosen = (link or {}).get("chosen_language")
+    return {"lang": chosen} if chosen else {}
+
+
 async def language_of_link(db, link_id: str | None) -> str:
-    """The language for someone in a trusted circle: their own account's, else
-    the one picked for them when they were added, else English."""
+    """The language for someone in a trusted circle: the owner's choice for a
+    person with an account, else that account's own, else the one picked for
+    them when they were added, else English."""
     if not link_id:
         return "en"
     try:
         link = await db.trusted_circle_links.find_one(
-            {"id": link_id}, {"_id": 0, "contact_language": 1, "invitee_user_id": 1}) or {}
+            {"id": link_id}, {"_id": 0, "contact_language": 1, "chosen_language": 1, "invitee_user_id": 1}) or {}
+        if link.get("chosen_language"):
+            return link["chosen_language"]
         if link.get("invitee_user_id"):
             row = await db.users.find_one({"id": link["invitee_user_id"]}, {"_id": 0, "language": 1})
             if (row or {}).get("language"):

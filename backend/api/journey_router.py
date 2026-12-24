@@ -26,7 +26,9 @@ from typing import Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Depends, Body, Request
 from fastapi.responses import HTMLResponse
-from services.lang_text import ReaderLanguageRoute, browser_language, live_page_words, use_language
+from services.lang_text import (
+    ReaderLanguageRoute, browser_language, for_link, live_page_words, picked_language, use_language,
+)
 from html import escape as html_escape
 from pydantic import BaseModel, Field, field_validator
 
@@ -273,7 +275,7 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
                 place=rec.get("destination") or "the place", when=when,
             )
             await send_email(to=address, subject=subject, html=html, channel=EMAIL,
-                             chosen_lang=link.get("contact_language"))
+                             **for_link(link))
             logger.info("[journey] family email sent (%s)", type_)
             return True
 
@@ -328,7 +330,7 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
                 owner_name=owner_name, contact_name=contact_name,
             )
         await send_email(to=address, subject=subject, html=html, channel=EMAIL,
-                             chosen_lang=link.get("contact_language"))
+                             **for_link(link))
         logger.info("[journey] guardian email sent (%s)", type_)
         return True
     except Exception as e:
@@ -2043,7 +2045,7 @@ async def guardian_email_view(token: str):
     )
 
     link = await db.trusted_circle_links.find_one({"view_token_hash": hash_token(token)})
-    use_language((link or {}).get("contact_language"))
+    use_language(picked_language(link))
     if not link or link.get("status") != "accepted":
         return nothing
     if not (link.get("permissions") or {}).get("temp_location"):
@@ -2272,7 +2274,7 @@ async def guardian_live_page(token: str, request: Request = None):
     except Exception as e:   # the page must open even when the lookup fails
         logger.warning("[journey] live page language lookup failed: %s", type(e).__name__)
         link = None
-    lang = (link or {}).get("contact_language") or browser_language(request and request.headers.get("accept-language"))
+    lang = picked_language(link) or browser_language(request and request.headers.get("accept-language"))
     key = (os.environ.get("GOOGLE_MAPS_WEB_API_KEY") or "").strip()
     words = json.dumps(live_page_words(lang), ensure_ascii=False)
     return HTMLResponse(_LIVE_PAGE.replace("__MAPS_KEY__", json.dumps(key)).replace("__WORDS__", words),

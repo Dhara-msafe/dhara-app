@@ -5357,9 +5357,13 @@
  "Sun": "ఆది",
  "Message language": "మెసేజ్ భాష",
  "Send messages to them in": "వాళ్లకు ఏ భాషలో మెసేజ్ పంపాలి",
- "Emails go in this language. WhatsApp messages are in English for now.": "ఈమెయిల్స్ ఈ భాషలో వెళ్తాయి. WhatsApp మెసేజ్‌లు ప్రస్తుతానికి ఇంగ్లిష్‌లో వెళ్తాయి.",
- "Messages: in the language they chose in DHARA": "మెసేజ్‌లు: వాళ్లు DHARAలో ఎంచుకున్న భాషలో",
  "Could not save the language. Please try again.": "భాష సేవ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.",
  "Which language should the message be in?": "మెసేజ్ ఏ భాషలో ఉండాలి?",
- "Pick the one they read easily.": "వాళ్లు సులభంగా చదివే భాష ఎంచుకోండి."
+ "Pick the one they read easily.": "వాళ్లు సులభంగా చదివే భాష ఎంచుకోండి.",
+ "Their choice": "వాళ్ల ఛాయిస్",
+ "DHARA writes to them in this language. WhatsApp messages are in English for now.": "DHARA వాళ్లకు ఈ భాషలో మెసేజ్ పంపుతుంది. WhatsApp మెసేజ్‌లు ప్రస్తుతానికి ఇంగ్లిష్‌లో వెళ్తాయి.",
+ "DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.": "వాళ్లు యాప్‌లో ఎంచుకున్న భాషలో DHARA మెసేజ్ పంపుతుంది. WhatsApp మెసేజ్‌లు ప్రస్తుతానికి ఇంగ్లిష్‌లో వెళ్తాయి.",
+ "Message language: {0}": "మెసేజ్ భాష: {0}",
+ "Message language {0}": "మెసేజ్ భాష {0}",
+ "Message language: {0}. Change": "మెసేజ్ భాష: {0}. మార్చండి"
 }

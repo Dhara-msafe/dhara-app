@@ -231,7 +231,7 @@ export default function JourneyContacts() {
 
                 {ct.linkId ? (
                   <PersonLanguageRow
-                    link={{ id: ct.linkId, contact_language: ct.contactLanguage, invitee_user_id: ct.inviteeUserId ?? null }}
+                    link={{ id: ct.linkId, contact_language: ct.contactLanguage, chosen_language: ct.chosenLanguage, invitee_user_id: ct.inviteeUserId ?? null }}
                     token={token}
                     style={styles.language}
                   />

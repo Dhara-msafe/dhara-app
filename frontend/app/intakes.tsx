@@ -177,7 +177,7 @@ export default function Intakes() {
         <View style={s.sheet}>
           <Text style={s.sheetTitle}>Select Case Type</Text>
           <Text style={s.sheetSub}>Choose a template to send to your client</Text>
-          <MessageLanguageChoice value={clientLang} onChange={setPickedLang} testID="intake-language" />
+          <MessageLanguageChoice value={clientLang} onChange={setPickedLang} shared testID="intake-language" />
           {INTAKE_TEMPLATES.map(tmpl => (
             <Pressable key={tmpl.id} style={s.templateCard} onPress={() => createIntake(tmpl)}>
               <View style={[s.templateIcon, { backgroundColor: tmpl.color + '18' }]}>
@@ -192,7 +192,7 @@ export default function Intakes() {
           ))}
         </View>
       </Modal>
-      <MessageLanguageSheet visible={!!resendUrl} onPick={(code) => { void resendLink(code); }} onClose={() => setResendUrl(null)} testID="intake-resend-language" />
+      <MessageLanguageSheet initial={clientLang} visible={!!resendUrl} onPick={(code) => { void resendLink(code); }} onClose={() => setResendUrl(null)} testID="intake-resend-language" />
     </SafeAreaView>
   );
 }

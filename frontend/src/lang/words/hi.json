@@ -5253,9 +5253,13 @@
  "Sun": "रवि",
  "Message language": "मैसेज की भाषा",
  "Send messages to them in": "उन्हें मैसेज किस भाषा में भेजें",
- "Emails go in this language. WhatsApp messages are in English for now.": "ईमेल इसी भाषा में जाएंगे। WhatsApp मैसेज अभी अंग्रेज़ी में जाते हैं।",
- "Messages: in the language they chose in DHARA": "मैसेज: उसी भाषा में जो उन्होंने DHARA में चुनी है",
  "Could not save the language. Please try again.": "भाषा सेव नहीं हो पाई। कृपया फिर से कोशिश करें।",
  "Which language should the message be in?": "मैसेज किस भाषा में होना चाहिए?",
- "Pick the one they read easily.": "वह चुनें जो वे आसानी से पढ़ते हैं।"
+ "Pick the one they read easily.": "वह चुनें जो वे आसानी से पढ़ते हैं।",
+ "Their choice": "उनकी पसंद",
+ "DHARA writes to them in this language. WhatsApp messages are in English for now.": "DHARA उन्हें इसी भाषा में मैसेज भेजता है। WhatsApp मैसेज अभी अंग्रेज़ी में जाते हैं।",
+ "DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.": "DHARA उन्हें उसी भाषा में मैसेज भेजता है जो उन्होंने ऐप में चुनी है। WhatsApp मैसेज अभी अंग्रेज़ी में जाते हैं।",
+ "Message language: {0}": "मैसेज की भाषा: {0}",
+ "Message language {0}": "मैसेज की भाषा {0}",
+ "Message language: {0}. Change": "मैसेज की भाषा: {0}. बदलें"
 }
