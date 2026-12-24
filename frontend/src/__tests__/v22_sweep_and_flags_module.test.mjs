@@ -34,10 +34,10 @@ test('sweep flag defaults OFF', () => {
   assert.match(read('src', 'uiV22Flags.ts'), /export const UI_V22_SWEEP = process\.env\.EXPO_PUBLIC_UI_V22_SWEEP === 'true';/);
 });
 
-test('FIR draft tiles: title, description and BNS line may use two lines', () => {
+test('FIR draft tiles: title and BNS line may use two lines, the description three (longer in Telugu)', () => {
   const s = read('app', 'fir-draft', 'index.tsx');
-  for (const field of ['mod.label', 'mod.sublabel', 'mod.bns']) {
-    assert.match(s, new RegExp(`numberOfLines=\\{UI_V22_SWEEP \\? 2 : 1\\}>\\{${field.replace('.', '\\.')}\\}`), `${field} must wrap with the flag`);
+  for (const [field, lines] of [['mod.label', 2], ['mod.sublabel', 3], ['mod.bns', 2]]) {
+    assert.match(s, new RegExp(`numberOfLines=\\{UI_V22_SWEEP \\? ${lines} : 1\\}>\\{${field.replace('.', '\\.')}\\}`), `${field} must wrap with the flag`);
   }
   // Tiles grow with the text (minHeight, not a fixed height).
   assert.match(s, /moduleCard: \{[\s\S]*?minHeight: 66,/);

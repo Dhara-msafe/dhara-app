@@ -9,6 +9,8 @@
  * NOTE: all legal substance (section numbers, rights text, helpline numbers)
  * comes from the backend corpus / service directory — never authored here.
  */
+import { translate } from './lang/translate';
+
 type L = { en: string; hi?: string; mr?: string; ta?: string; [k: string]: string | undefined };
 
 export const UI: Record<string, L> = {
@@ -242,9 +244,9 @@ export const UI: Record<string, L> = {
   'me.signout':      { en: 'Sign out', hi: 'साइन आउट', mr: 'साइन आउट', ta: 'வெளியேறு' },
 };
 
-/** Translate a UI key for the given language code. Falls back to English. */
+/** Translate a UI key for the given language code. Falls back to the app's word list, then to English. */
 export function tr(key: string, lang: string): string {
   const m = UI[key];
   if (!m) return key;
-  return (m as any)[lang] ?? m.en ?? key;
+  return m[lang] ?? translate(m.en, lang);
 }

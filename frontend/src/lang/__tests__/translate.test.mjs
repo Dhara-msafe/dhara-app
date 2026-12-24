@@ -114,3 +114,20 @@ test('a police complaint message is changed line by line, never the person\'s ow
   assert.equal(translateLines(message, 'te'), '📍 ఎక్కడ: Near the temple, Guntur\n\nHe took my bag and ran.\n\nఇది కరెక్టేనా?');
   assert.equal(translateLines(message, 'en'), message);
 });
+
+test('our own lines joined with a dot or a comma are all changed', () => {
+  assert.equal(translate('Criminal Law, Family Law', 'te'), 'క్రిమినల్ లా, ఫ్యామిలీ లా');
+  assert.equal(translate('Theft · Robbery', 'te'), 'దొంగతనం · దోపిడీ');
+  assert.equal(translate('Theft · My own words', 'te'), 'Theft · My own words');
+});
+
+test('what a screen reader says on switches, icons and views is changed too', () => {
+  const run = (code) => babel.transformSync(code, {
+    filename: path.join(root, 'app/x.js'), babelrc: false, configFile: false,
+    plugins: [require.resolve('@babel/plugin-syntax-jsx'), path.join(root, 'scripts/babel-app-language.js')],
+  }).code;
+  const out = run("import { Switch } from 'react-native'; const a = <Switch accessibilityLabel=\"Light mode\" />;");
+  assert.match(out, /import \{ spoken as _spoken \} from ['"]\.\.\/src\/lang\/spoken['"]/);
+  assert.match(out, /accessibilityLabel=\{_spoken\("Light mode"\)\}/);
+  assert.doesNotMatch(run("import { Text } from 'react-native'; const a = <Text accessibilityLabel=\"x\" />;"), /spoken/);
+});

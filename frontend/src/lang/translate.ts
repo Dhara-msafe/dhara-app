@@ -125,10 +125,10 @@ function lookup(table: Table, text: string): string | null {
   return result;
 }
 
-/** "2. Keep the evidence", "Change PIN ›": a number in front, a sign at the end. */
-const EDGES = /^(\d{1,2}\. )?(.*?)( [✓✗›→])?$/;
+/** "2. Keep the evidence", "🔒 Are you safe?", "Change PIN ›": a number or picture in front, a sign at the end. */
+const EDGES = /^(\d{1,2}\. |[•↩] |\p{Extended_Pictographic}\uFE0F? )?(.*?)( [✓✗›→])?$/u;
 
-/** The line itself, then the line without its number or sign, then "Title — Button". */
+/** The line itself, then the line without its number or sign, then "Title — Button" "Theft · Robbery" or "Criminal Law, Family Law". */
 function find(table: Table, text: string): string | null {
   const whole = lookup(table, text);
   if (whole !== null) return whole;
@@ -137,10 +137,13 @@ function find(table: Table, text: string): string | null {
     const inner = lookup(table, body);
     if (inner !== null) return `${number ?? ''}${inner}${sign ?? ''}`;
   }
-  const parts = text.split(' — ');
-  if (parts.length !== 2) return null;
-  const both = parts.map((p) => table.exact.get(keyOf(p)));
-  return both[0] !== undefined && both[1] !== undefined ? both.join(' — ') : null;
+  for (const joint of [' — ', ' · ', ', ']) {
+    const parts = text.split(joint);
+    if (parts.length < 2) continue;
+    const shown = parts.map((p) => table.exact.get(keyOf(p)));
+    if (shown.every((p) => p !== undefined)) return shown.join(joint);
+  }
+  return null;
 }
 
 /** `text` in the language `code`, or `text` itself when there is no translation. */

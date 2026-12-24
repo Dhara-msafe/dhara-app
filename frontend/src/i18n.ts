@@ -8,6 +8,8 @@
  * Pattern: t('tab.ask', language.code)  →  'पूछें'  (falls back to English)
  */
 
+import { translate } from './lang/translate';
+
 export type I18nKey =
   | 'tab.ask'
   | 'tab.vote'
@@ -147,5 +149,5 @@ const TR: Record<I18nKey, LangMap> = {
 export function t(key: I18nKey, langCode: string): string {
   const map = TR[key];
   if (!map) return key;
-  return map[langCode] ?? map['en'] ?? key;
+  return map[langCode] ?? translate(map['en'] ?? key, langCode);
 }

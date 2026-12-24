@@ -17,6 +17,8 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
+import { useAppLang } from '@/src/lang/store';
+import { translate } from '@/src/lang/translate';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { respondInvitation } from '@/src/trustedCircle/api';
 import {
@@ -269,6 +271,8 @@ function NoteRow({ item, section, first, onPress }: {
   const done = section === 'completed';
   const { icon, tone } = look(item.type);
   const title = plainTitle(item.title);
+  const lang = useAppLang();
+  const say = (line: string) => translate(line, lang);
   const live = !done && !!item.action_url && item.action_url.includes('live=1');
   const sub = done
     ? `${DONE_LABEL[item.done || 'opened'] || 'Opened'}${item.read_at ? ` · ${clock(new Date(item.read_at))}` : ''}`
@@ -278,7 +282,7 @@ function NoteRow({ item, section, first, onPress }: {
       onPress={onPress}
       style={(s) => [styles.row, !first && styles.rowDivider, s.pressed && styles.rowPressed, focusRingStyle(s)]}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${item.message}${done ? '' : ', unread'}`}
+      accessibilityLabel={`${say(title)}. ${say(item.message)}${done ? '' : `, ${say('unread')}`}`}
       testID={`notification-row-${item.id}`}
     >
       {!done ? <View style={styles.unreadDot} /> : null}

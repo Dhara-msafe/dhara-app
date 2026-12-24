@@ -1,6 +1,8 @@
 /**
  * Points `import { Text, ... } from 'react-native'` in our own screens at
  * src/lang/components, which shows the app's words in the chosen language.
+ * On everything else (<View>, <Switch>, icons) it puts src/lang/spoken around
+ * the accessibilityLabel, which is what a screen reader says.
  * Packages in node_modules and src/lang itself are left alone.
  */
 const path = require('path');
@@ -8,6 +10,11 @@ const path = require('path');
 const NAMES = new Set(['Text', 'TextInput', 'Pressable', 'TouchableOpacity', 'Alert']);
 const ROOT = path.resolve(__dirname, '..');
 const TARGET = path.join(ROOT, 'src', 'lang', 'components');
+const SPOKEN = path.join(ROOT, 'src', 'lang', 'spoken');
+const pathTo = (file, target) => {
+  const source = path.relative(path.dirname(file), target).split(path.sep).join('/');
+  return source.startsWith('.') ? source : `./${source}`;
+};
 const inside = (file, dir) => file.startsWith(path.join(ROOT, dir) + path.sep);
 
 module.exports = function appLanguage({ types: t }) {
@@ -31,15 +38,32 @@ module.exports = function appLanguage({ types: t }) {
           }
           if (!ours.length) continue;
           changed = true;
-          let source = path.relative(path.dirname(file), TARGET).split(path.sep).join('/');
-          if (!source.startsWith('.')) source = `./${source}`;
-          const added = t.importDeclaration(ours, t.stringLiteral(source));
+          const added = t.importDeclaration(ours, t.stringLiteral(pathTo(file, TARGET)));
           if (rest.length) {
             node.node.specifiers = rest;
             node.insertAfter(added);
           } else {
             node.replaceWith(added);
           }
+        }
+        let spoken = null;
+        program.traverse({
+          JSXOpeningElement(element) {
+            const { name, attributes } = element.node;
+            if (t.isJSXIdentifier(name) && NAMES.has(name.name)) return;
+            for (const attr of attributes) {
+              if (!t.isJSXAttribute(attr) || attr.name.name !== 'accessibilityLabel' || !attr.value) continue;
+              spoken = spoken || program.scope.generateUidIdentifier('spoken');
+              const value = t.isJSXExpressionContainer(attr.value) ? attr.value.expression : attr.value;
+              attr.value = t.jsxExpressionContainer(t.callExpression(t.cloneNode(spoken), [value]));
+            }
+          },
+        });
+        if (spoken) {
+          changed = true;
+          program.unshiftContainer('body', t.importDeclaration(
+            [t.importSpecifier(spoken, t.identifier('spoken'))], t.stringLiteral(pathTo(file, SPOKEN)),
+          ));
         }
         // Later steps drop unused imports by position. Without this they use the
         // old positions and can drop a used one (ScrollView on the complaints page).
