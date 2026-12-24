@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { API_BASE, useAuth } from '../auth';
+import { inUse, useFileStates } from './fileStates';
 
 export type EvidenceFile = {
   file_id: string; filename: string; file_type?: string; content_type?: string;
@@ -35,8 +36,11 @@ export function complaintProgress(item: Complaint) {
   return { label: isDraftReady(item) ? LABELS.completed : (LABELS[item.stage] || 'Interview in progress'), step: isDraftReady(item) ? 6 : item.stage === 'gps_confirm' ? 3 : item.stage === 'correction' || item.stage === 'draft' ? 5 : Math.max(1, index + 1), total: 6 };
 }
 
-export function useComplaints() {
+/** Complaints put in Archived or Trash stay out, except in My files, which
+ *  asks for all of them. */
+export function useComplaints({ all = false }: { all?: boolean } = {}) {
   const { user, token } = useAuth();
+  const { states, ready } = useFileStates(user?.id);
   const [items, setItems] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -59,7 +63,8 @@ export function useComplaints() {
   // Retry deliberately changes the callback identity to restart the focused request.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, token, attempt]));
-  return { items, loading, error, retry: () => setAttempt(v => v + 1) };
+  const shown = useMemo(() => all ? items : items.filter(i => inUse(states[i.session_id])), [all, items, states]);
+  return { items: shown, setItems, loading: loading || !ready, error, retry: () => setAttempt(v => v + 1) };
 }
 
 // Same data source as useComplaints(), but refetches on a plain mount/dependency
@@ -69,6 +74,7 @@ export function useComplaints() {
 // to, so they must use this variant instead.
 export function useComplaintsPassive() {
   const { user, token } = useAuth();
+  const { states } = useFileStates(user?.id);
   const [items, setItems] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -84,5 +90,6 @@ export function useComplaintsPassive() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; controller.abort(); };
   }, [user?.id, token]);
-  return { items, loading };
+  const shown = useMemo(() => items.filter(i => inUse(states[i.session_id])), [items, states]);
+  return { items: shown, loading };
 }
