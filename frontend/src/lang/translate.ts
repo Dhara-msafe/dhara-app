@@ -82,7 +82,8 @@ function buildTable(words: Words): Table {
     patterns.push({ re: new RegExp(`^${source}$`), order, out, loose: isLoose(key) });
   }
   // Most fixed text first, so a specific line wins over a loose one.
-  patterns.sort((a, b) => b.re.source.length - a.re.source.length);
+  const fixed = (p: Pattern) => p.re.source.split('(.+?)').join('').length;
+  patterns.sort((a, b) => fixed(b) - fixed(a));
   return { exact, patterns, cache: new Map(), pair };
 }
 
