@@ -85,6 +85,8 @@ function withLanguage(Base: any, name: string, translatesChildren: boolean) {
 }
 
 export const Text = withLanguage(RNText, 'Text', true) as unknown as typeof RNText;
+/** For words that must stay exactly as written, such as a message as it will be sent. */
+export const TextAsWritten = RNText;
 export const TextInput = withLanguage(RNTextInput, 'TextInput', false) as unknown as typeof RNTextInput;
 export const Pressable = withLanguage(RNPressable, 'Pressable', false) as unknown as typeof RNPressable;
 export const TouchableOpacity =

@@ -17,7 +17,7 @@ import te from './words/te.json';
 type Words = Record<string, string>;
 const WORDS: Record<string, Words> = { hi, te };
 
-type Pattern = { re: RegExp; order: number[]; out: string };
+type Pattern = { re: RegExp; order: number[]; out: string; loose: boolean };
 type Table = { exact: Map<string, string>; patterns: Pattern[]; cache: Map<string, string | null> };
 
 const CACHE_MAX = 2000;
@@ -35,6 +35,20 @@ function keyOf(s: string): string {
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * "Call {0}" or "From {0}": so little fixed text that it also fits the start
+ * of an ordinary sentence ("From the date of the notice, ...").
+ */
+function isLoose(key: string): boolean {
+  const fixed = key.replace(/\{\d\}/g, '').replace(/\s+/g, '');
+  return /^[A-Za-z]{1,7}$/.test(fixed);
+}
+
+/** A name, number, time or address, rather than part of a sentence. */
+function isNameLike(value: string): boolean {
+  return value.length <= 60 && value.split(' ').every((w) => !/^[a-z]/.test(w) || w === 'and' || w.includes('@'));
+}
 
 function buildTable(words: Words): Table {
   const exact = new Map<string, string>();
@@ -55,7 +69,7 @@ function buildTable(words: Words): Table {
         return '(.+?)';
       })
       .join('');
-    patterns.push({ re: new RegExp(`^${source}$`), order, out });
+    patterns.push({ re: new RegExp(`^${source}$`), order, out, loose: isLoose(key) });
   }
   // Most fixed text first, so a specific line wins over a loose one.
   patterns.sort((a, b) => b.re.source.length - a.re.source.length);
@@ -80,6 +94,7 @@ function lookup(table: Table, text: string): string | null {
   for (const p of table.patterns) {
     const m = p.re.exec(key);
     if (!m) continue;
+    if (p.loose && !m.slice(1).every((v) => table.exact.has(v) || isNameLike(v))) continue;
     const values: Record<number, string> = {};
     p.order.forEach((slot, i) => { values[slot] = table.exact.get(m[i + 1]) ?? m[i + 1]; });
     result = p.out.replace(/\{(\d)\}/g, (_, n) => values[Number(n)] ?? '');
