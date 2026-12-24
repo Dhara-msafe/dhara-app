@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { isRtlLayout } from '@/src/lang/direction';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 // 26 Nov (Vivek): expo-file-system 58 made write/writeBytes run in the background
@@ -1123,7 +1124,9 @@ export default function FirDraftScreen() {
     onPanResponderMove: (_: GestureResponderEvent, gs: PanResponderGestureState) => {
       // Once locked, the gesture is done — ignore any further finger movement.
       if (lockedRef.current) return;
-      const { dx, dy } = gs;
+      const { dy } = gs;
+      // In a right-to-left layout the mic is on the left, so cancel is a drag to the right.
+      const dx = isRtlLayout() ? -gs.dx : gs.dx;
       // A predominantly-upward drag locks the recording hands-free; a
       // predominantly-leftward drag cancels it — whichever axis the user is
       // actually moving on wins, exactly like WhatsApp's own mic gesture.
@@ -2203,7 +2206,7 @@ function TextInputArea({
                 isRecording && styles.micBtnActive,
                 isRecording && {
                   transform: [
-                    { translateX: slideX || 0 },
+                    { translateX: slideX ? (isRtlLayout() ? Animated.multiply(slideX, -1) : slideX) : 0 },
                     { translateY: slideY || 0 },
                     { scale: micPulse || 1 },
                   ],

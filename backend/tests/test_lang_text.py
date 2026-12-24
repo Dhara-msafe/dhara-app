@@ -155,7 +155,7 @@ def test_a_name_cannot_add_tags_or_borrow_a_line():
     assert "<a " not in h and "&lt;a href=" in h
 
 
-@pytest.mark.parametrize("lang", ["en", "ur", "", None, "../hi"])
+@pytest.mark.parametrize("lang", ["en", "xx", "", None, "../hi"])
 def test_other_languages_stay_english(lang):
     subject, html = mailer.password_reset_otp_email(name="Ravi", code="1", minutes=10)
     assert lang_text.email(subject, html, lang) == (subject, html)

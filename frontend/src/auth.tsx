@@ -31,6 +31,7 @@ import { registerGuestScope, touchGuestScope } from './women/guestScopeRegistry'
 import { clearLocationCache } from './safety/locationCache';
 import { languageForCode } from './languages';
 import { languageFromAddress } from './messageLanguage';
+import { applyDirection } from './lang/direction';
 import { setAppLang } from './lang/store';
 import { rememberAppLang } from './lang/outside';
 import { crossAlert } from './utils/crossAlert';
@@ -100,7 +101,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [language, setLanguageState] = useState<Language>(DEFAULT_LANG);
   // Every Text and button in the app follows this language (src/lang).
-  useEffect(() => { setAppLang(language?.code || 'en'); }, [language?.code]);
+  useEffect(() => {
+    setAppLang(language?.code || 'en');
+    applyDirection(language?.code || 'en');
+  }, [language?.code]);
   // So do notifications the phone draws while the app is closed.
   useEffect(() => { if (!loading) void rememberAppLang(language?.code || 'en'); }, [loading, language?.code]);
   // Keep <html lang> in step with the selected language so screen readers pronounce web content correctly.

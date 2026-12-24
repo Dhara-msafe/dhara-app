@@ -8,7 +8,7 @@
  * taller lines and no letter spacing.
  */
 export type LetterFamily = 'Hind' | 'HindGuntur' | 'HindMadurai' | 'AnekKannada' | 'AnekMalayalam'
-  | 'HindSiliguri' | 'HindVadodara' | 'AnekGurmukhi' | 'AnekOdia';
+  | 'HindSiliguri' | 'HindVadodara' | 'AnekGurmukhi' | 'AnekOdia' | 'NotoSansArabic';
 
 const SCRIPTS: [RegExp, LetterFamily][] = [
   [/[\u0C00-\u0C7F]/, 'HindGuntur'],
@@ -20,13 +20,14 @@ const SCRIPTS: [RegExp, LetterFamily][] = [
   [/[\u0A00-\u0A7F]/, 'AnekGurmukhi'],
   [/[\u0B00-\u0B7F]/, 'AnekOdia'],
   [/[\u0900-\u097F]/, 'Hind'],
+  [/[\u0600-\u06FF]/, 'NotoSansArabic'],
 ];
 
 /** Vowel signs sit above and below the letter, so lines need more room than English. */
 const LINE_ROOM = 1.5;
 
-/** Telugu, Kannada, Punjabi and Odia letters are drawn smaller than English ones, so small text goes up one step. */
-const SMALL_LETTERS: LetterFamily[] = ['HindGuntur', 'AnekKannada', 'AnekGurmukhi', 'AnekOdia'];
+/** Telugu, Kannada, Punjabi, Odia and Urdu letters are drawn smaller than English ones, so small text goes up one step. */
+const SMALL_LETTERS: LetterFamily[] = ['HindGuntur', 'AnekKannada', 'AnekGurmukhi', 'AnekOdia', 'NotoSansArabic'];
 const SMALL_SIZE = 13;
 
 /** The font family for a line, or null when the line has none of these scripts. */
@@ -70,6 +71,9 @@ export function letterStyle(family: LetterFamily, style: any = {}): any {
   }
   if (typeof style.lineHeight === 'number') {
     out.lineHeight = Math.max(style.lineHeight, Math.ceil(size * LINE_ROOM));
+  } else if (family === 'NotoSansArabic') {
+    // Left to itself this font leaves a gap of a whole line between lines.
+    out.lineHeight = Math.ceil(size * LINE_ROOM);
   }
   return out;
 }

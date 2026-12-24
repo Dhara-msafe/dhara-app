@@ -48,7 +48,7 @@ test('with the app closed, the last chosen language is used', async () => {
 });
 
 test('English and unknown languages stay as written', async () => {
-  for (const code of ['en', 'ur']) {
+  for (const code of ['en', 'xx']) {
     phone.set('dhara.lang.outside.v1', code);
     const { say } = await load('src/lang/outside.ts').outsideWords();
     assert.equal(say('Are you okay?'), 'Are you okay?');
@@ -71,7 +71,7 @@ test('the trip card, its progress line and the check-in texts are translated', a
     live.deadlineAlertText({ dueAtMs: due, graceMin: 2 }),
     live.deadlineAlertText({ dueAtMs: due, graceMin: 2, autoNotify: false }),
   ];
-  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne']) {
+  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne', 'ur', 'sd', 'mai', 'kok']) {
     phone.set('dhara.lang.outside.v1', code);
     const { say } = await load('src/lang/outside.ts').outsideWords();
     for (const t of texts) {
@@ -93,7 +93,7 @@ test('every fixed notification line and button in the code has a translation', (
     for (const m of fs.readFileSync(path.join(root, f), 'utf8').matchAll(/\bsay\((?:'([^']+)'|"([^"]+)")\)/g)) {
       seen += 1;
       const en = m[1] ?? m[2];
-      for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne']) assert.notEqual(translate(en, code), en, `${code} is missing: ${en}`);
+      for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne', 'ur', 'sd', 'mai', 'kok']) assert.notEqual(translate(en, code), en, `${code} is missing: ${en}`);
     }
   }
   assert.ok(seen > 25, `only ${seen} lines found`);

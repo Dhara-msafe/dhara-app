@@ -23,9 +23,15 @@ import pa from './words/pa.json';
 import orWords from './words/or.json';
 import asWords from './words/as.json';
 import ne from './words/ne.json';
+import ur from './words/ur.json';
+import sd from './words/sd.json';
+import mai from './words/mai.json';
+import kok from './words/kok.json';
+
+import { isRtlLanguage } from './rtl';
 
 type Words = Record<string, string>;
-const WORDS: Record<string, Words> = { hi, te, ta, kn, ml, mr, bn, gu, pa, or: orWords, as: asWords, ne };
+const WORDS: Record<string, Words> = { hi, te, ta, kn, ml, mr, bn, gu, pa, or: orWords, as: asWords, ne, ur, sd, mai, kok };
 
 type Pattern = { re: RegExp; order: number[]; out: string; loose: boolean };
 type Table = {
@@ -103,19 +109,22 @@ function tableFor(code: string): Table | null {
   return (tables[code] ??= buildTable(WORDS[code]));
 }
 
+/** The comma of the language: Urdu lists use its own. */
+const jointIn = (joint: string, code: string) => (joint === ', ' && isRtlLanguage(code) ? '، ' : joint);
+
 /** "theft, robbery": a list of our own words is changed word by word. "Asha and Ravi": only the "and". */
-function slotWords(table: Table, value: string): string {
+function slotWords(table: Table, value: string, code: string): string {
   const whole = table.exact.get(value);
   if (whole !== undefined) return whole;
   for (const joint of [', ', ' · ']) {
     const items = value.split(joint).map((item) => table.exact.get(item));
-    if (items.length > 1 && items.every((item) => item !== undefined)) return items.join(joint);
+    if (items.length > 1 && items.every((item) => item !== undefined)) return items.join(jointIn(joint, code));
   }
   const names = table.pair && isNameLike(value) ? /^(.+) and (.+)$/.exec(value) : null;
   return names ? table.pair!.replace('{0}', () => names[1]).replace('{1}', () => names[2]) : value;
 }
 
-function lookup(table: Table, text: string): string | null {
+function lookup(table: Table, text: string, code: string): string | null {
   const key = keyOf(text);
   const exact = table.exact.get(key);
   if (exact !== undefined) return exact;
@@ -129,7 +138,7 @@ function lookup(table: Table, text: string): string | null {
     if (!m) continue;
     if (p.loose && !m.slice(1).every((v) => table.exact.has(v) || isNameLike(v))) continue;
     const values: Record<number, string> = {};
-    p.order.forEach((slot, i) => { values[slot] = slotWords(table, m[i + 1]); });
+    p.order.forEach((slot, i) => { values[slot] = slotWords(table, m[i + 1], code); });
     result = p.out.replace(/\{(\d)\}/g, (_, n) => values[Number(n)] ?? '');
     break;
   }
@@ -142,25 +151,25 @@ function lookup(table: Table, text: string): string | null {
 const EDGES = /^(\d{1,2}\. |[•↩] |\p{Extended_Pictographic}\uFE0F? )?(.*?)( [✓✗›→])?$/u;
 
 /** The line itself, then the line without its number or sign, then "Title — Button" "Theft · Robbery" or "Criminal Law, Family Law". */
-function find(table: Table, text: string): string | null {
-  const whole = lookup(table, text);
+function find(table: Table, text: string, code: string): string | null {
+  const whole = lookup(table, text, code);
   if (whole !== null) return whole;
   const [, number, body, sign] = EDGES.exec(text) ?? [];
   if (number || sign) {
-    const inner = lookup(table, body);
-    if (inner !== null) return `${number ?? ''}${inner}${sign ?? ''}`;
+    const inner = lookup(table, body, code);
+    if (inner !== null) return `${number ?? ''}${inner}${sign === ' →' && isRtlLanguage(code) ? ' ←' : sign ?? ''}`;
   }
   // "Change: Your details", "Speak: Where might Asha have gone?": read aloud for a button and what it is for.
   const label = /^(Add|Change|Speak): (.+)$/.exec(text);
   if (label) {
-    const [verb, about] = [lookup(table, label[1]), lookup(table, label[2])];
+    const [verb, about] = [lookup(table, label[1], code), lookup(table, label[2], code)];
     if (verb !== null && about !== null) return `${verb}: ${about}`;
   }
   for (const joint of [' — ', ' · ', ', ']) {
     const parts = text.split(joint);
     if (parts.length < 2) continue;
     const shown = parts.map((p) => table.exact.get(keyOf(p)));
-    if (shown.every((p) => p !== undefined)) return shown.join(joint);
+    if (shown.every((p) => p !== undefined)) return shown.join(jointIn(joint, code));
   }
   return null;
 }
@@ -179,6 +188,10 @@ const MONTHS: Record<string, string[]> = {
   or: ['ଜାନୁଆରୀ', 'ଫେବୃଆରୀ', 'ମାର୍ଚ୍ଚ', 'ଅପ୍ରେଲ', 'ମଇ', 'ଜୁନ', 'ଜୁଲାଇ', 'ଅଗଷ୍ଟ', 'ସେପ୍ଟେମ୍ବର', 'ଅକ୍ଟୋବର', 'ନଭେମ୍ବର', 'ଡିସେମ୍ବର'],
   as: ['জানুৱাৰী', 'ফেব্ৰুৱাৰী', 'মাৰ্চ', 'এপ্ৰিল', 'মে’', 'জুন', 'জুলাই', 'আগষ্ট', 'ছেপ্টেম্বৰ', 'অক্টোবৰ', 'নৱেম্বৰ', 'ডিচেম্বৰ'],
   ne: ['जनवरी', 'फेब्रुअरी', 'मार्च', 'अप्रिल', 'मे', 'जुन', 'जुलाई', 'अगस्ट', 'सेप्टेम्बर', 'अक्टोबर', 'नोभेम्बर', 'डिसेम्बर'],
+  ur: ['جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون', 'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر'],
+  sd: ['جنوري', 'فيبروري', 'مارچ', 'اپريل', 'مئي', 'جون', 'جولاءِ', 'آگسٽ', 'سيپٽمبر', 'آڪٽوبر', 'نومبر', 'ڊسمبر'],
+  mai: ['जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
+  kok: ['जानेवारी', 'फेब्रुवारी', 'मार्च', 'एप्रील', 'मे', 'जून', 'जुलय', 'ऑगस्ट', 'सप्टेंबर', 'ऑक्टोबर', 'नोव्हेंबर', 'डिसेंबर'],
 };
 const MONTH_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MONTH = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
@@ -199,9 +212,9 @@ export function translate(text: string, code: string): string {
   // A date on its own, or after a dot, is not in the word list.
   const parts = line.split(' · ');
   const last = parts.length > 1 && ONLY_DATE.test(parts[parts.length - 1]) ? ` · ${parts.pop()}` : '';
-  let found = find(table, line);
+  let found = find(table, line, code);
   if (found === null && last) {
-    const front = find(table, parts.join(' · '));
+    const front = find(table, parts.join(' · '), code);
     if (front !== null) found = front + last;
   }
   if (found === null && ONLY_DATE.test(line)) found = line;
@@ -223,7 +236,7 @@ function translateRow(line: string, code: string): string {
   const name = label && table!.exact.get(keyOf(label));
   if (!name) return line;
   const from = note ? ` (${table!.exact.get(note) ?? note})` : '';
-  return `${picture}${name}:${value ? ` ${slotWords(table!, value)}` : ''}${from}`;
+  return `${picture}${name}:${value ? ` ${slotWords(table!, value, code)}` : ''}${from}`;
 }
 
 /**
@@ -269,7 +282,7 @@ export function translateLabel(text: string, code: string): string {
       found = parts[i];
       end = i + 1;
     }
-    out.push(found, parts[end] === '. ' && /[.।]$/.test(found) ? ' ' : parts[end] ?? '');
+    out.push(found, parts[end] === '. ' && /[.।۔]$/.test(found) ? ' ' : parts[end] ?? '');
     i = end + 1;
   }
   return out.join('');

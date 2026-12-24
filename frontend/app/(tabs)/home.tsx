@@ -11,6 +11,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { loadVisibleRecordings } from '@/src/women/evidenceStore';
 import { setEvidenceAutoRecord, type EvidenceAutoAction } from '@/src/women/evidenceAutoRecord';
 import { Ionicons } from '@expo/vector-icons';
+import { isRtlLayout } from '@/src/lang/direction';
 import { AppHeader, Panel, Body, Tile, TileGrid, Button, ButtonRow } from '@/src/ui/kit';
 import { isCoverActive } from '@/src/women/coverState';
 import { isShieldHiddenOnHome, onShieldHiddenChange } from '@/src/women/discreetHome';
@@ -255,7 +256,7 @@ export default function Home() {
               <View style={styles.profileWho}>
                 <Text style={styles.dayGreeting} numberOfLines={1} testID="home-day-greeting">{tr(dayGreeting(hour), lang)}</Text>
                 <Text style={[styles.greeting, { fontSize: size.title - 2 }]} numberOfLines={1} testID="home-greeting">
-                  {firstName ? `${tr('home.greeting', lang)}, ${firstName}` : tr('home.greeting', lang)}
+                  {firstName ? `${tr('home.greeting', lang)}${isRtlLayout() ? '،' : ','} ${firstName}` : tr('home.greeting', lang)}
                 </Text>
               </View>
               {/* 21 Dec 2026 (owner): the alerts bell lives in the navy header.

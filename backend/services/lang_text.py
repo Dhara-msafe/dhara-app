@@ -27,7 +27,7 @@ from fastapi.routing import APIRoute
 logger = logging.getLogger("lang_text")
 
 LANG_DIR = Path(__file__).resolve().parent.parent / "lang"
-LANGUAGES = ("hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or", "as", "ne")
+LANGUAGES = ("hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or", "as", "ne", "ur", "sd", "mai", "kok")
 # What a person can be written to in: the choice shown where someone is added.
 MESSAGE_LANGUAGES = ("en", *LANGUAGES)
 
@@ -173,7 +173,11 @@ LANGUAGE_NAMES = {"en": "English", "hi": "हिन्दी", "te": "తెల�
                   "pa": "ਪੰਜਾਬੀ",
                   "or": "ଓଡ଼ିଆ",
                   "as": "অসমীয়া",
-                  "ne": "नेपाली"}
+                  "ne": "नेपाली",
+                  "ur": "اردو",
+                  "sd": "سنڌي",
+                  "mai": "मैथिली",
+                  "kok": "कोंकणी"}
 
 
 def use_language(*codes: str | None) -> None:

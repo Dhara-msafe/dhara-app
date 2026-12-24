@@ -16,6 +16,7 @@ import { TypingDots } from '@/src/chat/TypingDots';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
+import { isRtlLayout } from '@/src/lang/direction';
 // 26 Nov (Vivek): from Expo SDK 58, expo-router bundles its own React
 // Navigation; the separate @react-navigation/native package has no navigation
 // object here, so its useIsFocused crashed the Ask screen. Use expo-router's.
@@ -2279,7 +2280,9 @@ export default function ChatScreen() {
       // Once locked, the gesture is done — ignore any further finger movement.
       if (lockedRef.current) return;
 
-      const { dx, dy } = gs;
+      const { dy } = gs;
+      // In a right-to-left layout the mic is on the left, so cancel is a drag to the right.
+      const dx = isRtlLayout() ? -gs.dx : gs.dx;
       // A predominantly-upward drag locks the recording hands-free; a
       // predominantly-leftward drag cancels it. Whichever axis the user is
       // actually moving on wins, exactly like WhatsApp's own mic gesture.
@@ -3378,7 +3381,7 @@ export default function ChatScreen() {
                   recording ? styles.micRecording : styles.mic,
                   recording && {
                     transform: [
-                      { translateX: slideX },
+                      { translateX: isRtlLayout() ? Animated.multiply(slideX, -1) : slideX },
                       { translateY: slideY },
                       { scale: micPulse },
                     ],

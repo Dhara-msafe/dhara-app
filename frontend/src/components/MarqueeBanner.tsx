@@ -10,6 +10,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Animated, StyleSheet, ScrollView, Platform } from 'react-native';
 import { theme } from '../theme';
+import { isRtlLayout } from '../lang/direction';
 import { useAppLang } from '../lang/store';
 import { translate } from '../lang/translate';
 
@@ -49,17 +50,21 @@ interface Props {
 // The row is exactly two copies wide, so -50% is one full pass.
 const WEB = Platform.OS === 'web';
 const WEB_ANIM = 'dhara-marquee';
+const WEB_ANIM_RTL = 'dhara-marquee-rtl';
 function ensureWebKeyframes() {
   const doc: any = (globalThis as any).document;
   if (!doc || doc.getElementById(WEB_ANIM)) return;
   const el = doc.createElement('style');
   el.id = WEB_ANIM;
-  el.textContent = `@keyframes ${WEB_ANIM}{from{transform:translateX(0)}to{transform:translateX(-50%)}}`;
+  el.textContent = `@keyframes ${WEB_ANIM}{from{transform:translateX(0)}to{transform:translateX(-50%)}}`
+    + `@keyframes ${WEB_ANIM_RTL}{from{transform:translateX(0)}to{transform:translateX(50%)}}`;
   doc.head.appendChild(el);
 }
 
 export function MarqueeBanner({ speed = 52, variant = 'dark', lead, testID }: Props) {
   const lang = useAppLang();
+  // An Urdu line starts at the right, so the strip moves to the right.
+  const rtl = isRtlLayout();
   const SINGLE = (lead ? lead + SEP + BASE_AFTER_LEAD : BASE_SINGLE)
     .split(SEP).map((item) => translate(item, lang)).join(SEP);
   const translateX = useRef(new Animated.Value(0)).current;
@@ -86,7 +91,7 @@ export function MarqueeBanner({ speed = 52, variant = 'dark', lead, testID }: Pr
 
     const anim = Animated.loop(
       Animated.timing(translateX, {
-        toValue: -singleWidth,
+        toValue: rtl ? singleWidth : -singleWidth,
         duration,
         useNativeDriver: true,
       })
@@ -97,7 +102,7 @@ export function MarqueeBanner({ speed = 52, variant = 'dark', lead, testID }: Pr
     return () => {
       animRef.current?.stop();
     };
-  }, [singleWidth, speed, translateX]);
+  }, [singleWidth, speed, translateX, rtl]);
 
   return (
     <View
@@ -139,7 +144,7 @@ export function MarqueeBanner({ speed = 52, variant = 'dark', lead, testID }: Pr
           style={[styles.row, WEB
             ? ({
                 width: singleWidth * 2,
-                animationName: WEB_ANIM,
+                animationName: rtl ? WEB_ANIM_RTL : WEB_ANIM,
                 animationDuration: `${Math.round((singleWidth / speed) * 1000)}ms`,
                 animationTimingFunction: 'linear',
                 animationIterationCount: 'infinite',

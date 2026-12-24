@@ -11,23 +11,24 @@ const require = createRequire(path.join(root, 'package.json'));
 const babel = require('@babel/core');
 const words = (code) => JSON.parse(fs.readFileSync(path.join(root, `src/lang/words/${code}.json`), 'utf8'));
 
-function load() {
-  const file = path.join(root, 'src/lang/translate.ts');
+function load(name) {
+  const file = path.join(root, `src/lang/${name}.ts`);
   const { code } = babel.transformSync(fs.readFileSync(file, 'utf8'), {
     filename: file, babelrc: false, configFile: false,
     presets: [require.resolve('@babel/preset-typescript')],
     plugins: [require.resolve('@babel/plugin-transform-modules-commonjs')],
   });
   const module = { exports: {} };
-  new Function('module', 'exports', 'require', code)(module, module.exports, createRequire(file));
+  const need = (id) => (id.endsWith('.json') ? createRequire(file)(id) : load(path.basename(id)));
+  new Function('module', 'exports', 'require', code)(module, module.exports, need);
   return module.exports;
 }
-const { translate, translateLabel, translateLines } = load();
+const { translate, translateLabel, translateLines } = load('translate');
 
 test('known lines change, English and unknown lines do not', () => {
   assert.equal(translate('Sign in', 'te'), words('te')['Sign in']);
   assert.equal(translate('Sign in', 'en'), 'Sign in');
-  assert.equal(translate('Sign in', 'ur'), 'Sign in');
+  assert.equal(translate('Sign in', 'xx'), 'Sign in');
   assert.equal(translate('The landlord kept my deposit.', 'hi'), 'The landlord kept my deposit.');
 });
 
@@ -52,14 +53,14 @@ test('names are kept inside a translated line', () => {
 });
 
 test('English keeps its own name, so anyone can find it on the language screen', () => {
-  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne']) assert.equal(translate('English', code), 'English');
+  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne', 'ur', 'sd', 'mai', 'kok']) assert.equal(translate('English', code), 'English');
 });
 
 test('a short line with a changing part does not touch ordinary sentences', () => {
   assert.notEqual(translate('Call Priya Sharma', 'te'), 'Call Priya Sharma');
   assert.notEqual(translate('From Aditi Kumar', 'hi'), 'From Aditi Kumar');
   assert.notEqual(translate('10 min', 'hi'), '10 min');
-  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne']) {
+  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne', 'ur', 'sd', 'mai', 'kok']) {
     for (const line of ['From the date of the notice, you have 15 days.', 'Call your bank and block the card', 'To file a case, visit the court']) {
       assert.equal(translate(line, code), line);
     }
@@ -70,7 +71,7 @@ test('a language code from outside the list never throws', () => {
   for (const code of ['', 'constructor', '__proto__']) assert.equal(translate('Sign in', code), 'Sign in');
 });
 
-for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne']) {
+for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne', 'ur', 'sd', 'mai', 'kok']) {
   test(`${code}: every line is filled in and keeps its {0} slots`, () => {
     for (const [en, out] of Object.entries(words(code))) {
       assert.ok(out.trim(), en);
@@ -159,4 +160,9 @@ test('the complaint summary has its labels in the language and the answers as wr
     assert.equal(translateLines('📝 Complainant: Asha (from your profile)', code), `📝 ${w.Complainant}: Asha (${w['from your profile']})`);
     assert.equal(translateLines('📝 My own note: yes', code), '📝 My own note: yes');
   }
+});
+
+test('the arrow at the end of a line points forward in Urdu too', () => {
+  assert.equal(translate('Sign in →', 'ur'), `${words('ur')['Sign in']} ←`);
+  assert.equal(translate('Sign in →', 'hi'), `${words('hi')['Sign in']} →`);
 });

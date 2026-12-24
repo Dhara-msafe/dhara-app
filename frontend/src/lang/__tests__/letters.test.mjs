@@ -33,7 +33,8 @@ test('each script gets its own font, English keeps its own', () => {
   assert.equal(letterFamily('ਮਦਦ'), 'AnekGurmukhi');
   assert.equal(letterFamily('ସାହାଯ୍ୟ'), 'AnekOdia');
   assert.equal(letterFamily('সহায় ৰাখক'), 'HindSiliguri');
-  assert.equal(letterFamily('مدد'), null);
+  assert.equal(letterFamily('توهان ٺيڪ آهيو؟'), 'NotoSansArabic');
+  assert.equal(letterFamily('مدد'), 'NotoSansArabic');
 });
 
 test('the weight is kept, from the font name or from fontWeight', () => {
@@ -49,6 +50,10 @@ test('lines get room for vowel signs, and no letter spacing', () => {
   assert.equal(s.letterSpacing, 0);
   assert.equal(letterStyle('Hind', { fontSize: 14, lineHeight: 30 }).lineHeight, 30);
   assert.equal('lineHeight' in letterStyle('Hind', { fontSize: 14 }), false);
+});
+
+test('the Arabic font always gets a line height, as its own is twice the size of the letters', () => {
+  assert.equal(letterStyle('NotoSansArabic', { fontSize: 20 }).lineHeight, 30);
 });
 
 test('small Telugu text goes up one step, Hindi stays', () => {

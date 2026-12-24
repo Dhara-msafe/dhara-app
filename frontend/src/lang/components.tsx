@@ -9,6 +9,7 @@
 import React from 'react';
 import {
   Alert as RNAlert,
+  Platform,
   Pressable as RNPressable,
   StyleSheet,
   Text as RNText,
@@ -17,6 +18,7 @@ import {
 } from 'react-native';
 import type { AlertButton, AlertOptions } from 'react-native';
 import { letterFamily, letterStyle } from './letters';
+import { ARABIC_LETTERS, isRtlLanguage } from './rtl';
 import { getAppLang, useAppLang } from './store';
 import { translate, translateLabel } from './translate';
 
@@ -84,17 +86,43 @@ function withLetters(props: any, words: string): any {
   return { ...props, style: [props.style, letterStyle(family, StyleSheet.flatten(props.style) ?? {})] };
 }
 
+/** Marks the next letters as right-to-left, even when the line starts with "FIR" or "112". */
+const RTL_MARK = '\u200F';
+
+/** An Urdu line reads from the right whatever it starts with; other lines keep to the side of the page. */
+function withDirection(props: any, words: string, lang: string): any {
+  const arabic = ARABIC_LETTERS.test(words);
+  if (Platform.OS !== 'web') return arabic ? { ...props, style: [props.style, { writingDirection: 'rtl' }] } : props;
+  if (!arabic && !isRtlLanguage(lang)) return props;
+  const align = (StyleSheet.flatten(props.style) as any)?.textAlign;
+  if (arabic || !/[A-Za-z0-9]/.test(words)) {
+    const next = arabic ? { ...props, dir: 'rtl' } : { ...props };
+    if (!align) next.style = [props.style, { textAlign: 'start' }];
+    return next;
+  }
+  // A phone number, an email or a name in English letters on a right-to-left page: it reads from
+  // the left ("+91 98...", "100%") but sits on the side where the page starts.
+  const next = { ...props, dir: 'ltr' };
+  if (!align || align === 'start') next.style = [props.style, { textAlign: 'right' }];
+  else if (align === 'end') next.style = [props.style, { textAlign: 'left' }];
+  return next;
+}
+
 function withLanguage(Base: any, name: string, translatesChildren: boolean) {
   function Translated(props: any) {
     const lang = useAppLang();
     const shown = translateProps(props, lang);
     if (translatesChildren && lang !== 'en') {
       const children = translateChildren(props.children, lang);
-      if (children) return React.createElement(Base, withLetters(shown, ownWords(children)), ...children);
+      if (children) {
+        const words = ownWords(children);
+        if (Platform.OS !== 'web' && ARABIC_LETTERS.test(words)) children.unshift(RTL_MARK);
+        return React.createElement(Base, withLetters(withDirection(shown, words, lang), words), ...children);
+      }
     }
-    if (translatesChildren) return React.createElement(Base, withLetters(shown, ownWords(props.children)));
-    if (name === 'TextInput') {
-      return React.createElement(Base, withLetters(shown, String(shown.value || shown.placeholder || '')));
+    if (translatesChildren || name === 'TextInput') {
+      const words = translatesChildren ? ownWords(props.children) : String(shown.value || shown.placeholder || '');
+      return React.createElement(Base, withLetters(withDirection(shown, words, lang), words));
     }
     return React.createElement(Base, shown);
   }

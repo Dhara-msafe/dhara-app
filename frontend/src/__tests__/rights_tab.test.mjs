@@ -28,7 +28,7 @@ test('every Rights card has its own question in every app language', () => {
   const ids = [...server.matchAll(/^        "id": "([\w-]+)"/gm)].map((m) => m[1]);
   assert.equal(ids.length, 8);
   assert.deepEqual(Object.keys(RIGHTS_QUESTIONS).sort(), [...ids].sort());
-  const langs = ['as', 'bn', 'en', 'gu', 'hi', 'kn', 'ml', 'mr', 'ne', 'or', 'pa', 'ta', 'te', 'ur'];
+  const langs = ['as', 'bn', 'en', 'gu', 'hi', 'kn', 'kok', 'mai', 'ml', 'mr', 'ne', 'or', 'pa', 'sd', 'ta', 'te', 'ur'];
   for (const id of ids) {
     assert.deepEqual(Object.keys(RIGHTS_QUESTIONS[id]).sort(), langs, id);
     assert.equal(new Set(Object.values(RIGHTS_QUESTIONS[id])).size, langs.length, id);
