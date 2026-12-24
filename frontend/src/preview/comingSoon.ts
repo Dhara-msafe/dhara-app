@@ -31,10 +31,10 @@ export const COMING_SOON: ComingSoonEntry[] = [
     icon: 'chatbubbles-outline',
   },
   {
-    routes: ['/fir-draft', '/drafts', '/action-plan'],
-    title: 'FIR and legal drafts',
-    reason: 'Soon you can prepare a police complaint or legal notice here, by voice or text.',
-    icon: 'document-text-outline',
+    routes: ['/action-plan'],
+    title: 'Action plan',
+    reason: 'Step-by-step plans for your problem are being prepared.',
+    icon: 'list-outline',
   },
   {
     routes: ['/scan'],

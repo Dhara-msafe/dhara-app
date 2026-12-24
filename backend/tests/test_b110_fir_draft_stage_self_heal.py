@@ -93,7 +93,7 @@ def _base_session(stage: str) -> dict:
 async def run():
     # ── 1. The actual bug: a session wedged at stage="draft" must NOT hit
     #       the "Unknown stage" catch-all, and must produce a real draft. ──
-    async def fake_generate_draft(slots, sections, evidence_files, language, language_name, llm_key):
+    async def fake_generate_draft(slots, sections, evidence_files, language, language_name, llm_key, **_):
         return "FAKE DRAFT TEXT — generated on retry"
 
     orig_generate_draft = fir_engine.generate_draft
@@ -152,7 +152,7 @@ async def run():
     # ── 2. Regression guard: the normal STAGE_READ_BACK -> generate flow is
     #       untouched by this fix (still goes draft -> completed in one hop
     #       when nothing interrupts it). ──
-    async def fake_generate_draft_2(slots, sections, evidence_files, language, language_name, llm_key):
+    async def fake_generate_draft_2(slots, sections, evidence_files, language, language_name, llm_key, **_):
         return "NORMAL FLOW DRAFT TEXT"
 
     fir_engine.generate_draft = fake_generate_draft_2

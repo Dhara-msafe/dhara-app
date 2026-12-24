@@ -3,6 +3,7 @@
 Extracted from server.py (Phase 1 Modularization).
 Depends on: dependencies.py, config/settings.py
 """
+import asyncio
 import io
 import uuid
 import datetime
@@ -249,6 +250,7 @@ async def fir_create_session(body: FirSessionIn, user: Optional[dict] = Depends(
         language=body.language,
         session_location_start=body.session_location_start,
         incident_type=body.incident_type,
+        user=user,
     )
 
 
@@ -432,7 +434,7 @@ async def fir_pause_session(session_id: str, user: Optional[dict] = Depends(curr
 @router.post("/fir/session/{session_id}/back")
 async def fir_back_session(session_id: str, user: Optional[dict] = Depends(current_user_optional)):
     """Go back one probe step, restoring the previous question and clearing its answer."""
-    from fir_engine import PROBE_Q
+    from fir_engine import PROBE_Q, _tp, localise_response
     session = await _get_owned_session(session_id, user)
 
     probe_history = list(session.get("probe_history", []))
@@ -448,11 +450,15 @@ async def fir_back_session(session_id: str, user: Optional[dict] = Depends(curre
     slots = dict(session.get("slots", {}))
     if slot_key:
         slots[slot_key] = last_entry.get("value")  # restore (may be None)
+    if probe == "probe_place_text":
+        slots["incident_gps"] = slots["incident_gps_address"] = None
+    elif probe == "probe_date":
+        slots["incident_time"] = None  # asked in the same question
 
     # Put current probe back into pending queue, make last_probe the current
     current = session.get("current_probe")
     pending = list(session.get("pending_probes", []))
-    if current:
+    if current and current != probe and session.get("stage") == "probe":
         pending.insert(0, current)
 
     now = _dt.now(timezone.utc).isoformat()
@@ -468,15 +474,18 @@ async def fir_back_session(session_id: str, user: Optional[dict] = Depends(curre
         }}
     )
     pdef = PROBE_Q.get(probe, {}) if probe else {}
-    return {
+    language = session.get("language", "en")
+    return localise_response({
         "ok": True,
         "probe_key": probe,
-        "bot_message": pdef.get("message", "Previous question:"),
+        "bot_message": _tp(probe, language) if probe in PROBE_Q else "Previous question:",
         "input_type": pdef.get("input_type", "text"),
         "quick_replies": pdef.get("quick_replies", []),
         "skip_label": pdef.get("skip_label"),
         "stage": "probe",
-    }
+        "probe_progress_done": len(probe_history),
+        "probe_progress_total": max(session.get("probe_max_total", 0), len(probe_history) + 1 + len(pending)),
+    }, language)
 
 
 # ── v3.3: Delete evidence file ────────────────────────────────────────────────
@@ -523,77 +532,32 @@ async def fir_update_evidence_caption(session_id: str, file_id: str, body: Evide
 @router.get("/fir/session/{session_id}/draft.pdf")
 async def fir_get_pdf(session_id: str, user: Optional[dict] = Depends(current_user_optional)):
     """Generate and return a PDF of the FIR draft."""
-    import io
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
-    from reportlab.lib.units import cm
     from fastapi.responses import Response as _Resp
+    from fir_pdf import build_fir_pdf
 
     session = await _get_owned_session(session_id, user)
     draft = (session.get("draft") or "").strip()
     if not draft:
         raise HTTPException(400, "No draft generated yet. Please complete the interview first.")
 
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buf, pagesize=A4,
-        rightMargin=2 * cm, leftMargin=2 * cm,
-        topMargin=2 * cm, bottomMargin=2 * cm,
-    )
-    styles = getSampleStyleSheet()
-    title_style = ParagraphStyle(
-        "DharaTitle", parent=styles["Heading1"],
-        fontSize=15, spaceAfter=8, leading=20,
-    )
-    body_style = ParagraphStyle(
-        "DharaBody", parent=styles["Normal"],
-        fontSize=10.5, leading=16, spaceAfter=6,
-    )
-    warn_style = ParagraphStyle(
-        "DharaWarn", parent=styles["Normal"],
-        fontSize=9, leading=14, textColor=(0.6, 0, 0), spaceAfter=4,
-    )
+    files = list(session.get("evidence_files", []))
 
-    story = [
-        Paragraph("DHARA — FIR Citizen Draft", title_style),
-        Paragraph(
-            "<i>⚠ This is a citizen draft — NOT a registered FIR. "
-            "Present this document at the nearest police station.</i>",
-            warn_style,
-        ),
-        Spacer(1, 0.4 * cm),
-    ]
-    for line in draft.split("\n"):
-        safe = line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        if safe.strip():
-            story.append(Paragraph(safe, body_style))
-        else:
-            story.append(Spacer(1, 0.25 * cm))
+    async def _fetch(ev: dict):
+        # Photos and PDFs are printed inside the document. A file that cannot
+        # be read stays in the list, so the letter itself is never held up.
+        kind = (ev.get("content_type") or "").lower()
+        if not (kind.startswith("image/") or kind == "application/pdf") or not ev.get("storage_path"):
+            return None
+        try:
+            data, _ = await asyncio.wait_for(download_evidence(ev["storage_path"]), timeout=20)
+            return ev.get("file_id"), data
+        except Exception as exc:
+            logger.warning(f"[fir_get_pdf] could not read {ev.get('file_id')}: {exc}")
+            return None
 
-    # ── Issue 17: Evidence Annex with captions ────────────────────────────────
-    evidence_files = list(session.get("evidence_files", []))
-    if evidence_files:
-        heading_style = ParagraphStyle(
-            "DharaHeading", parent=styles["Heading2"],
-            fontSize=11, spaceBefore=12, spaceAfter=6, leading=16,
-        )
-        story.append(Spacer(1, 0.3 * cm))
-        story.append(Paragraph("EVIDENCE ANNEX", heading_style))
-        for i, ev in enumerate(evidence_files):
-            fname = (ev.get("filename") or "File").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            caption = (ev.get("caption") or "").strip()
-            ftype = ev.get("file_type", "document")
-            if caption:
-                exhibit_line = f"<b>Exhibit {i+1}:</b> {fname} — {caption}"
-            else:
-                exhibit_line = f"<b>Exhibit {i+1}:</b> {fname} ({ftype})"
-            story.append(Paragraph(exhibit_line, body_style))
-
-    doc.build(story)
-    buf.seek(0)
+    contents = dict(pair for pair in await asyncio.gather(*map(_fetch, files)) if pair)
     return _Resp(
-        content=buf.read(),
+        content=await asyncio.to_thread(build_fir_pdf, draft, files, contents),
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'attachment; filename="FIR_Draft_{session_id[:8]}.pdf"',

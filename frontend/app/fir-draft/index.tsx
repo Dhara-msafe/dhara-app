@@ -39,6 +39,7 @@ import { VoiceNotice } from '@/src/components/VoiceNotice';
 import { trackEvent } from '@/src/analytics';
 import { dateValidationError } from '@/src/dateValidation';
 import { splitBold, stripBold } from '@/src/chat/boldMarkdown';
+import { webGeolocationSupported, webGetCurrentPosition } from '@/src/location/webGeolocation';
 import { theme } from '@/src/theme';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import FirSectionDrawer, { SectionItem, DroppedSection } from '@/src/components/FirSectionDrawer';
@@ -144,6 +145,12 @@ const INCIDENT_MODULES = [
   },
 ] as const;
 
+/** Letters that need no complaint interview. */
+const OTHER_LETTERS = [
+  { route: '/drafts/lost_item', testID: 'fir-lost-item', icon: 'search-outline', title: 'Lost something, not stolen?', sub: 'Make a report for a lost phone or document' },
+  { route: '/drafts', testID: 'fir-ready-notices', icon: 'documents-outline', title: 'Ready notices', sub: 'Letters for unpaid salary, deposit, cheque, refund, RTI and more' },
+] as const;
+
 type ModuleKey = typeof INCIDENT_MODULES[number]['key'];
 
 // Allowed file types for evidence upload
@@ -188,6 +195,11 @@ interface TurnResponse {
   // S1-5: which probe is active, so the input area knows when to run
   // client-side date validation before sending.
   probe_key?: string;
+  // What each quick reply does, in the same order, so the buttons work in
+  // every language and not only when their English words are recognised.
+  quick_actions?: string[];
+  // The place question can also be answered with "Use my location".
+  gps_option?: boolean;
 }
 interface UploadedFile {
   file_id: string;
@@ -202,6 +214,24 @@ const MODULE_ICONS: Record<string, React.ComponentProps<typeof Ionicons>['name']
   '💻': 'laptop-outline', '🏠': 'home-outline', '📱': 'phone-portrait-outline',
   '👔': 'briefcase-outline', '💳': 'card-outline', '❓': 'help-circle-outline',
 };
+
+// Words around the conversation, in the four languages the interview speaks.
+const UI_TEXT = {
+  useLocation: { en: "I'm at the place now: use my location", hi: 'मैं अभी वहीं हूँ: मेरी लोकेशन लें', mr: 'मी आत्ता तिथेच आहे: माझे लोकेशन घ्या', ta: 'நான் இப்போது அங்கேயே இருக்கிறேன்: என் இருப்பிடத்தைப் பயன்படுத்து' },
+  locating: { en: 'Finding your location…', hi: 'लोकेशन ढूँढ रहे हैं…', mr: 'लोकेशन शोधत आहोत…', ta: 'இருப்பிடம் தேடுகிறது…' },
+  saveLater: { en: 'Save & continue later', hi: 'सेव करें, बाद में जारी रखें', mr: 'सेव्ह करा, नंतर सुरू ठेवा', ta: 'சேமித்து பிறகு தொடரவும்' },
+  goingBack: { en: 'Going back...', hi: 'पिछला सवाल', mr: 'मागील प्रश्न', ta: 'முந்தைய கேள்வி' },
+  placeholder: { en: 'Type your response here…', hi: 'यहाँ लिखें…', mr: 'इथे लिहा…', ta: 'இங்கே எழுதுங்கள்…' },
+  addFiles: { en: 'Add Files', hi: 'फ़ाइल जोड़ें', mr: 'फाइल जोडा', ta: 'கோப்பு சேர்' },
+  done: { en: 'Done', hi: 'हो गया', mr: 'झाले', ta: 'முடிந்தது' },
+  viewDraft: { en: 'View Your FIR Draft', hi: 'अपना FIR मसौदा देखें', mr: 'तुमचा FIR मसुदा पहा', ta: 'உங்கள் FIR வரைவைப் பார்க்கவும்' },
+  emergencyTitle: { en: 'Emergency Numbers', hi: 'आपातकालीन नंबर', mr: 'आपत्कालीन क्रमांक', ta: 'அவசர எண்கள்' },
+  emergencyHint: { en: 'If you are in immediate danger, please call for help first.', hi: 'अगर आप अभी ख़तरे में हैं, तो पहले मदद के लिए फ़ोन करें।', mr: 'तुम्ही आत्ता धोक्यात असाल, तर आधी मदतीसाठी फोन करा.', ta: 'நீங்கள் இப்போது ஆபத்தில் இருந்தால், முதலில் உதவிக்கு அழையுங்கள்.' },
+  safeContinue: { en: "I'm safe now \u2014 continue filing", hi: 'मैं अब सुरक्षित हूँ, जारी रखें', mr: 'मी आता सुरक्षित आहे, सुरू ठेवा', ta: 'நான் இப்போது பாதுகாப்பாக இருக்கிறேன், தொடரவும்' },
+  exitSaved: { en: 'Exit for now (session saved)', hi: 'अभी बाहर जाएँ (सब सेव है)', mr: 'आत्ता बाहेर पडा (सर्व सेव्ह आहे)', ta: 'இப்போது வெளியேறு (சேமிக்கப்பட்டது)' },
+} satisfies Record<string, Record<'en' | 'hi' | 'mr' | 'ta', string>>;
+const ui = (key: keyof typeof UI_TEXT, language?: string): string =>
+  (UI_TEXT[key] as Record<string, string>)[language ?? 'en'] ?? UI_TEXT[key].en;
 
 function msgId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -219,6 +249,8 @@ export default function FirDraftScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputType, setInputType] = useState<string>('quick_reply');
   const [quickReplies, setQuickReplies] = useState<string[]>(["Yes, I'm safe", "No, I need help"]);
+  const [quickActions, setQuickActions] = useState<string[]>([]);
+  const [gpsOption, setGpsOption] = useState(false);
   const [skipLabel, setSkipLabel] = useState<string | undefined>(undefined);
   const [probeKey, setProbeKey] = useState<string | undefined>(undefined); // S1-5: active probe, for client-side date validation
   const [draft, setDraft] = useState<string | null>(null);
@@ -227,6 +259,7 @@ export default function FirDraftScreen() {
   const [evidenceFiles, setEvidenceFiles] = useState<UploadedFile[]>([]);
   const [uploadingEvidence, setUploadingEvidence] = useState(false);
   const [gpsAvailable, setGpsAvailable] = useState(Platform.OS !== 'web');
+  const [locating, setLocating] = useState(false);
   // v3.3: New state
   const [currentStage, setCurrentStage] = useState<string>('safety_gate');
   const [showEmergencyScreen, setShowEmergencyScreen] = useState(false);
@@ -350,10 +383,12 @@ export default function FirDraftScreen() {
             } else {
               await AsyncStorage.removeItem(FIR_SESSION_KEY);
             }
-          } else {
+          } else if (res.status === 404) {
+            // Only when it is really gone. A refusal while sign-in is still
+            // loading used to delete the link to a saved complaint.
             await AsyncStorage.removeItem(FIR_SESSION_KEY);
           }
-        } catch { /* session gone */ }
+        } catch { /* offline: keep it for next time */ }
       }
       setCheckingResume(false);
     };
@@ -399,8 +434,10 @@ export default function FirDraftScreen() {
     setCurrentStage(res.stage || '');
     setInputType(res.input_type || 'text');
     setQuickReplies(res.quick_replies || []);
+    setQuickActions(res.quick_actions || []);
+    setGpsOption(!!res.gps_option);
     setSkipLabel(res.skip_label);
-    setProbeKey((res as any).probe_key);
+    setProbeKey(res.probe_key);
     if (res.draft) setDraft(res.draft);
     // v3.4: Update probe progress counter "Q X/Y"
     if (res.probe_progress_done !== undefined && res.probe_progress_total !== undefined) {
@@ -439,6 +476,7 @@ export default function FirDraftScreen() {
   // ── Create session ─────────────────────────────────────────────────────────
   const startSession = async () => {
     if (!language) return;
+    setResumeError(null);
     setIsLoading(true);
     setSessionStarted(true);
     setMessages([]);
@@ -458,7 +496,11 @@ export default function FirDraftScreen() {
 
       const res = await fetch(`${API_BASE}/api/fir/session`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          // Signed in: the server fills in the name and mobile number.
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           user_id: user?.id || `anon-${Date.now()}`,
           language,
@@ -474,7 +516,8 @@ export default function FirDraftScreen() {
       await AsyncStorage.setItem(FIR_SESSION_KEY, data.session_id);
       applyTurn(data);
     } catch {
-      Alert.alert('Error', 'Could not start session. Please check your connection.');
+      // On the page, not in a pop-up: the web app shows no pop-ups.
+      setResumeError('Could not start your complaint. Please check your connection and try again.');
       setSessionStarted(false);
     } finally {
       setIsLoading(false);
@@ -522,39 +565,32 @@ export default function FirDraftScreen() {
 
       // v3.4: Restore FULL conversation thread (all narrative_turns, using .message key)
       const turns: any[] = sess.narrative_turns || [];
+      const textOf = (t: any): string => t?.message || t?.content || t?.text || '';
+      // The server asks the last question again below, so don't show it twice.
+      const lastTurn = turns[turns.length - 1];
+      const repeated = lastTurn?.role === 'bot' ? textOf(turns.pop()) : '';
       turns.forEach((t: any) => {
-        const text = t.message || t.content || t.text || '';
+        const text = textOf(t);
         if (text) addMessage(t.role as 'bot' | 'user', text);
       });
 
       // Resume with current probe (adds "Welcome back!" message via backend)
-      const currentProbe = sess.current_probe;
-      if (currentProbe) {
-        // Fetch the probe definition via a "continue" turn
-        const tRes = await fetch(`${API_BASE}/api/fir/session/${sid}/turn`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({ action: 'resume' }),
-        });
-        if (tRes.ok) {
-          const tData: TurnResponse = await tRes.json();
-          applyTurn(tData);
-        } else {
-          addMessage('bot', 'Welcome back! Please continue from where you left off.');
-          setInputType('voice_or_text');
-        }
+      // The server knows what to show for every step, including the safety
+      // question and the final check, so always ask it instead of guessing.
+      const tRes = await fetch(`${API_BASE}/api/fir/session/${sid}/turn`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ action: 'resume' }),
+      });
+      if (tRes.ok) {
+        const tData: TurnResponse = await tRes.json();
+        applyTurn(tData);
       } else {
-        // Session may already be at section_suggest or later — just restore UI.
-        // B-109: this branch has no fresh turn from the backend (no current
-        // probe to re-ask), so it guesses the input type from the stage
-        // alone. free_narrative is the only stage reachable here that the
-        // backend itself ever answers with input_type 'voice_or_text'
-        // (STAGE_CORRECTION, STAGE_SECTION_SUGGEST, etc. are deliberately
-        // text/quick-reply only) -- keep this guess in sync with that.
-        setInputType(sess.stage === 'free_narrative' ? 'voice_or_text' : 'text');
+        addMessage('bot', repeated || 'Welcome back! Please continue from where you left off.');
+        setInputType(sess.stage === 'free_narrative' || sess.stage === 'probe' ? 'voice_or_text' : 'text');
       }
 
       // B-107/B-80: restore any voice-transcribed/typed answer that was
@@ -590,12 +626,14 @@ export default function FirDraftScreen() {
     action?: string,
   ) => {
     if (!sessionId || isLoading) return;
-    if (userMsg) addMessage('user', userMsg);
-    else if (action === 'skip') addMessage('user', skipLabel || 'Skip');
+    let sentId: string | undefined;
+    if (userMsg) sentId = addMessage('user', userMsg);
+    else if (action === 'skip') sentId = addMessage('user', skipLabel || 'Skip');
     else if (action === 'upload_done') addMessage('user', `${evidenceFiles.length} file(s) uploaded`);
 
     setIsLoading(true);
     setTextInput('');
+    setVoiceNotice(null);
     try {
       const body: any = {};
       if (userMsg) body.user_message = userMsg;
@@ -613,11 +651,14 @@ export default function FirDraftScreen() {
       const data: TurnResponse = await res.json();
       applyTurn(data);
     } catch {
-      Alert.alert('Error', 'Something went wrong. Please try again.');
+      // Give the answer back, so nobody has to write it a second time.
+      if (sentId) setMessages(prev => prev.filter(m => m.id !== sentId));
+      if (userMsg && inputType !== 'quick_reply' && inputType !== 'confirm') setTextInput(userMsg);
+      setVoiceNotice('That did not send. Please check your connection and try again.');
     } finally {
       setIsLoading(false);
     }
-  }, [sessionId, isLoading, skipLabel, evidenceFiles.length, addMessage, applyTurn, token]);
+  }, [sessionId, isLoading, skipLabel, inputType, evidenceFiles.length, addMessage, applyTurn, token]);
 
   // S1-5: Client-side date pre-check — instant feedback (no round trip) when
   // the active probe is asking for the incident date and the citizen typed
@@ -639,41 +680,41 @@ export default function FirDraftScreen() {
 
   // ── GPS capture ────────────────────────────────────────────────────────────
   const handleGetGPS = async () => {
-    // GPS not supported on web — fall back silently to typed input
-    if (!Location) {
-      setGpsAvailable(false);
-      return;
-    }
-    let { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
-      if (!canAskAgain) {
-        Alert.alert(
-          'Location Permission Required',
-          'GPS access is needed to pinpoint the incident location. Please enable it in Settings.',
-          [
-            { text: 'Open Settings', onPress: () => Linking.openSettings() },
-            { text: 'Skip GPS', onPress: () => sendTurn(undefined, undefined, 'skip') },
-          ],
-        );
-      } else {
-        Alert.alert('Permission Denied', 'GPS permission was denied.', [
-          { text: 'Skip GPS', onPress: () => sendTurn(undefined, undefined, 'skip') },
-        ]);
+    const noLocation = 'Could not get your location. Please type the place instead.';
+    // An older saved complaint may still be on the separate GPS question,
+    // where "typing it" means showing the text box.
+    const typeInstead = (message: string) => { setGpsAvailable(false); setVoiceNotice(message); };
+    setVoiceNotice(null);
+    if (Location) {
+      const { status, canAskAgain } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        typeInstead('Location is not allowed. Please type the place instead.');
+        if (!canAskAgain) {
+          Alert.alert(
+            'Location is off for DHARA',
+            'You can turn it on in Settings, or just type the place.',
+            [
+              { text: 'Open Settings', onPress: () => Linking.openSettings() },
+              { text: 'Type the place', style: 'cancel' },
+            ],
+          );
+        }
+        return;
       }
+    } else if (!webGeolocationSupported()) {
+      typeInstead(noLocation);
       return;
     }
-    setIsLoading(true);
-    addMessage('user', 'Getting GPS location…');
+    setLocating(true);
     try {
-      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      await sendTurn(
-        undefined,
-        { lat: loc.coords.latitude, lng: loc.coords.longitude },
-        undefined,
-      );
+      const loc = Location
+        ? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
+        : await webGetCurrentPosition();
+      await sendTurn(undefined, { lat: loc.coords.latitude, lng: loc.coords.longitude }, undefined);
     } catch {
-      Alert.alert('GPS Error', 'Could not get location. Please try again.');
+      typeInstead(noLocation);
     } finally {
+      setLocating(false);
     }
   };
 
@@ -691,14 +732,16 @@ export default function FirDraftScreen() {
 
       setUploadingEvidence(true);
       const uploaded: UploadedFile[] = [];
+      const problems: string[] = [];
+      setVoiceNotice(null);
+      if (assets.length > 10 - evidenceFiles.length) problems.push('You can add up to 10 files.');
       for (const asset of assets.slice(0, 10 - evidenceFiles.length)) {
         // v3.3: File type validation
         const ext = (asset.name?.split('.').pop() || '').toLowerCase();
         const mime = asset.mimeType || '';
         const allowed = ALLOWED_EXT.includes(ext) || ALLOWED_MIME.includes(mime);
         if (!allowed) {
-          Alert.alert('Unsupported File', `"${asset.name}" is not supported.
-Allowed: JPG, PNG, HEIC, MP4, MOV, PDF, DOC, DOCX`);
+          problems.push(`"${asset.name}" can't be added. Use a photo, video, PDF or Word file.`);
           continue;
         }
         try {
@@ -718,7 +761,7 @@ Allowed: JPG, PNG, HEIC, MP4, MOV, PDF, DOC, DOCX`);
           });
           // v3.3: 413 error
           if (res.status === 413) {
-            Alert.alert('File Too Large', `"${asset.name}" exceeds the size limit (20 MB). Please compress the file and try again.`);
+            problems.push(`"${asset.name}" is too big. The limit is 20 MB.`);
             continue;
           }
           if (res.ok) {
@@ -730,8 +773,11 @@ Allowed: JPG, PNG, HEIC, MP4, MOV, PDF, DOC, DOCX`);
                 content_type: asset.mimeType,
               });
             }
+          } else {
+            problems.push(`"${asset.name}" was not added. Please try again.`);
           }
         } catch (e) {
+          problems.push(`"${asset.name}" was not added. Please check your connection and try again.`);
           console.warn('Evidence upload failed for', asset.name, e);
         }
       }
@@ -739,8 +785,9 @@ Allowed: JPG, PNG, HEIC, MP4, MOV, PDF, DOC, DOCX`);
         setEvidenceFiles(prev => [...prev, ...uploaded]);
         addMessage('user', `Uploaded: ${uploaded.map(f => f.filename).join(', ')}`);
       }
+      if (problems.length > 0) setVoiceNotice(problems.join('\n'));
     } catch (err) {
-      Alert.alert('Upload failed', 'Please try again.');
+      setVoiceNotice('The file was not added. Please try again.');
       console.warn('Evidence upload error:', err);
     } finally {
       setUploadingEvidence(false);
@@ -758,7 +805,7 @@ Allowed: JPG, PNG, HEIC, MP4, MOV, PDF, DOC, DOCX`);
       if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
       setEvidenceFiles(prev => prev.filter(f => f.file_id !== fileId));
     } catch {
-      Alert.alert('Error', 'Could not remove file. Please try again.');
+      setVoiceNotice('The file was not removed. Please try again.');
     }
   };
 
@@ -1138,15 +1185,22 @@ Allowed: JPG, PNG, HEIC, MP4, MOV, PDF, DOC, DOCX`);
       if (!res.ok) return;
       const data = await res.json();
       if (data.ok) {
-        addMessage('bot', `↩ Going back...
+        addMessage('bot', `↩ ${ui('goingBack', language)}
 
 ${data.bot_message}`);
         setCurrentStage(data.stage || 'probe');
         setInputType(data.input_type || 'text');
         setQuickReplies(data.quick_replies || []);
+        setQuickActions([]);
+        setGpsOption(!!data.gps_option);
         setSkipLabel(data.skip_label);
+        setProbeKey(data.probe_key);
+        if (data.probe_progress_total) {
+          setProbeCurrentNum(data.probe_progress_done + 1);
+          setProbeTotal(data.probe_progress_total);
+        }
       }
-    } catch { /* ignore */ }
+    } catch { setVoiceNotice('Could not go back. Please check your connection and try again.'); }
     finally { setIsLoading(false); }
   };
 
@@ -1376,17 +1430,8 @@ ${data.bot_message}`);
             <Text style={styles.welcomeIcon}>⚖️</Text>
             <Text style={styles.welcomeTitle}>Prepare your FIR draft</Text>
             <Text style={styles.welcomeSubtitle}>
-              I will guide you step by step through a conversation to prepare a
-              formal complaint letter ready to present at the police station.
+              Answer a few short questions. You get a complaint letter to take to the police.
             </Text>
-            <View style={styles.welcomeFeatures}>
-              {['Bilingual draft (English + your language)', 'GPS-pinned incident location', 'Evidence attachment support', 'BNS section suggestions'].map((f) => (
-                <View key={f} style={styles.featureRow}>
-                  <Text style={styles.featureDot}>✓</Text>
-                  <Text style={styles.featureText}>{f}</Text>
-                </View>
-              ))}
-            </View>
           </View>
 
           {/* ── Incident Module Picker ────────────────────────────────── */}
@@ -1420,6 +1465,19 @@ ${data.bot_message}`);
                 </Pressable>
               );
             })}
+          </View>
+
+          <View style={styles.otherRows}>
+            {OTHER_LETTERS.map((o) => (
+              <Pressable key={o.route} testID={o.testID} style={(s) => [styles.otherRow, focusRingStyle(s)]} onPress={() => router.push(o.route)} accessibilityRole="button" accessibilityLabel={`${o.title} ${o.sub}`}>
+                <Ionicons name={o.icon} size={20} color={NAVY} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.otherTitle}>{o.title}</Text>
+                  <Text style={styles.moduleSub}>{o.sub}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={MUTED} />
+              </Pressable>
+            ))}
           </View>
 
           {/* Language picker */}
@@ -1475,10 +1533,11 @@ ${data.bot_message}`);
       {showEmergencyScreen && (
         <EmergencyOverlay
           numbers={emergencyNumbers}
+          language={language}
           onContinue={() => {
             setShowEmergencyScreen(false);
-            // If still in safety_gate, advance to narrative
-            if (currentStage === 'safety_gate') {
+            // They said they are safe: carry on, with the story they already told.
+            if (currentStage === 'safety_gate' || currentStage === 'free_narrative') {
               sendTurn(undefined, undefined, 'continue_safe');
             }
           }}
@@ -1574,7 +1633,7 @@ ${data.bot_message}`);
           {/* v3.3: Save & Continue Later link */}
           {sessionId && !isLoading && inputType !== 'done' && (
             <Pressable style={(s) => [styles.saveLaterRow, focusRingStyle(s)]} onPress={handlePause} accessibilityRole="button" accessibilityLabel="Save and continue later">
-              <Text style={styles.saveLaterText}>Save & continue later</Text>
+              <Text style={styles.saveLaterText}>{ui('saveLater', language)}</Text>
             </Pressable>
           )}
         </ScrollView>
@@ -1586,22 +1645,19 @@ ${data.bot_message}`);
               <QuickReplyChips
                 replies={quickReplies}
                 skipLabel={skipLabel}
-                currentStage={currentStage}
+                dangerIndex={quickActions.indexOf('not_safe')}
                 onSelect={(reply) => {
-                  const lc = reply.toLowerCase();
-                  // v3.3: Safety gate button detection
-                  if (currentStage === 'safety_gate' && (lc.includes('no') || lc.includes('need help'))) {
-                    sendTurn(undefined, undefined, 'not_safe');
-                  } else if (lc.includes("safe now") && lc.includes("continue")) {
-                    setShowEmergencyScreen(false);
-                    sendTurn(undefined, undefined, 'continue_safe');
-                  } else if (lc.includes('exit for now')) {
+                  const does = quickActions[quickReplies.indexOf(reply)];
+                  if (does === 'exit') {
                     handlePause();
+                  } else if (does === 'not_safe' || does === 'continue_safe') {
+                    setShowEmergencyScreen(false);
+                    sendTurn(undefined, undefined, does);
                   } else {
                     sendTurn(reply);
                   }
                 }}
-                onSkip={() => sendTurn(skipLabel || 'Skip')}
+                onSkip={() => sendTurn(undefined, undefined, 'skip')}
               />
             )}
 
@@ -1641,8 +1697,28 @@ ${data.bot_message}`);
               </View>
             )}
 
+            {gpsOption && !isRecording && (
+              <Pressable
+                testID="fir-use-location"
+                style={(s) => [styles.useLocationBtn, focusRingStyle(s)]}
+                onPress={handleGetGPS}
+                disabled={locating}
+                accessibilityRole="button"
+                accessibilityLabel="Use my location"
+                accessibilityState={{ busy: locating }}
+              >
+                {locating
+                  ? <ActivityIndicator size="small" color={NAVY} />
+                  : <Ionicons name="location-outline" size={18} color={NAVY} />}
+                <Text style={styles.useLocationText}>
+                  {ui(locating ? 'locating' : 'useLocation', language)}
+                </Text>
+              </Pressable>
+            )}
+
             {(inputType === 'text' || inputType === 'voice_or_text') && (
               <TextInputArea
+                language={language}
                 value={textInput}
                 onChange={setTextInput}
                 onSend={handleTextSend}
@@ -1684,6 +1760,7 @@ ${data.bot_message}`);
                  the place could not be spoken here — it now uses the same
                  voice wiring as the normal composer. */
               <TextInputArea
+                language={language}
                 value={textInput}
                 onChange={setTextInput}
                 onSend={handleTextSend}
@@ -1713,6 +1790,7 @@ ${data.bot_message}`);
 
             {inputType === 'evidence' && (
               <EvidenceWidget
+                language={language}
                 files={evidenceFiles}
                 uploading={uploadingEvidence}
                 onPick={handlePickEvidence}
@@ -1744,7 +1822,7 @@ ${data.bot_message}`);
                 accessibilityLabel="View your FIR draft"
               >
                 <Ionicons name="document-text-outline" size={22} color="#fff" />
-                <Text style={styles.viewDraftBtnText}>View Your FIR Draft</Text>
+                <Text style={styles.viewDraftBtnText}>{ui('viewDraft', language)}</Text>
               </Pressable>
             )}
           </View>
@@ -1851,12 +1929,12 @@ function TypingIndicator() {
 }
 
 function QuickReplyChips({
-  replies, skipLabel, onSelect, onSkip, currentStage,
-}: { replies: string[]; skipLabel?: string; onSelect: (r: string) => void; onSkip: () => void; currentStage?: string }) {
+  replies, skipLabel, onSelect, onSkip, dangerIndex,
+}: { replies: string[]; skipLabel?: string; onSelect: (r: string) => void; onSkip: () => void; dangerIndex: number }) {
   return (
     <View style={styles.chipsWrap}>
-      {replies.map(r => {
-        const isNoBtn = currentStage === 'safety_gate' && (r.toLowerCase().includes('no') || r.toLowerCase().includes('need help'));
+      {replies.map((r, i) => {
+        const isNoBtn = i === dangerIndex;
         return (
           <Pressable
             key={r}
@@ -1883,8 +1961,9 @@ function TextInputArea({
   isRecording, transcribing, onStartRecord, onStopRecord,
   onAttach, attachedFiles, onRemoveAttach, onCaptionChange,
   locked, slideCancelled, slideX, slideY, micPulse, waveBars, holdElapsed,
-  onLockedCancel, onLockedFinish, micPanHandlers,
+  onLockedCancel, onLockedFinish, micPanHandlers, language,
 }: {
+  language: string;
   value: string; onChange: (v: string) => void; onSend: (v: string) => void;
   onSkip?: () => void; skipLabel?: string;
   showVoice: boolean; isRecording: boolean; transcribing: boolean;
@@ -2078,7 +2157,7 @@ function TextInputArea({
               style={styles.textBox}
               value={value}
               onChangeText={onChange}
-              placeholder="Type your response here…"
+              placeholder={ui('placeholder', language)}
               placeholderTextColor={MUTED}
               multiline
               maxLength={2000}
@@ -2173,8 +2252,9 @@ function GPSWidget({
 }
 
 function EvidenceWidget({
-  files, uploading, onPick, onDone, onSkip, skipLabel, onRemove, onCaptionChange,
+  files, uploading, onPick, onDone, onSkip, skipLabel, onRemove, onCaptionChange, language,
 }: {
+  language: string;
   files: UploadedFile[]; uploading: boolean;
   onPick: () => void; onDone: () => void; onSkip: () => void;
   skipLabel?: string;
@@ -2250,12 +2330,12 @@ function EvidenceWidget({
             ? <ActivityIndicator size="small" color={NAVY} />
             : <Ionicons name="attach" size={20} color={NAVY} />}
           <Text style={styles.evidenceAddText}>
-            {uploading ? 'Uploading…' : `Add Files${files.length > 0 ? ` (${files.length})` : ''}`}
+            {uploading ? 'Uploading…' : `${ui('addFiles', language)}${files.length > 0 ? ` (${files.length})` : ''}`}
           </Text>
         </Pressable>
         {files.length > 0 && (
           <Pressable style={(s) => [styles.evidenceDoneBtn, focusRingStyle(s)]} onPress={onDone} accessibilityRole="button" accessibilityLabel={`Done, ${files.length} file${files.length === 1 ? '' : 's'}`}>
-            <Text style={styles.evidenceDoneText}>Done ({files.length})</Text>
+            <Text style={styles.evidenceDoneText}>{ui('done', language)} ({files.length})</Text>
           </Pressable>
         )}
       </View>
@@ -2283,8 +2363,8 @@ function ConfirmButtons({
 
 // ── Emergency Overlay (v3.3) ─────────────────────────────────────────────────
 function EmergencyOverlay({
-  numbers, onContinue, onExit,
-}: { numbers: Array<{label: string; number: string}>; onContinue: () => void; onExit: () => void }) {
+  numbers, language, onContinue, onExit,
+}: { numbers: Array<{label: string; number: string}>; language: string; onContinue: () => void; onExit: () => void }) {
   const handleCall = (num: string) => {
     openExternal(`tel:${num}`).catch(() =>
       Alert.alert('Cannot call', `Please manually dial ${num}`)
@@ -2293,9 +2373,9 @@ function EmergencyOverlay({
   return (
     <View style={eStyles.overlay}>
       <View style={eStyles.card}>
-        <Text style={eStyles.title}>⚠️ Emergency Numbers</Text>
+        <Text style={eStyles.title}>⚠️ {ui('emergencyTitle', language)}</Text>
         <Text style={eStyles.subtitle}>
-          If you are in immediate danger, please call for help first.
+          {ui('emergencyHint', language)}
         </Text>
         {numbers.map(n => (
           <Pressable key={n.number} style={(s) => [eStyles.callBtn, focusRingStyle(s)]} onPress={() => handleCall(n.number)} accessibilityRole="button" accessibilityLabel={`Call ${n.label}, ${n.number}`}>
@@ -2306,11 +2386,11 @@ function EmergencyOverlay({
             </View>
           </Pressable>
         ))}
-        <Pressable style={(s) => [eStyles.continueBtn, focusRingStyle(s)]} onPress={onContinue} accessibilityRole="button" accessibilityLabel="I'm safe now, continue filing">
-          <Text style={eStyles.continueBtnText}>{"I'm safe now \u2014 continue filing"}</Text>
+        <Pressable style={(s) => [eStyles.continueBtn, focusRingStyle(s)]} onPress={onContinue} accessibilityRole="button" accessibilityLabel={ui('safeContinue', language)} testID="fir-emergency-continue">
+          <Text style={eStyles.continueBtnText}>{ui('safeContinue', language)}</Text>
         </Pressable>
-        <Pressable style={(s) => [eStyles.exitBtn, focusRingStyle(s)]} onPress={onExit} accessibilityRole="button" accessibilityLabel="Exit for now, session saved">
-          <Text style={eStyles.exitBtnText}>Exit for now (session saved)</Text>
+        <Pressable style={(s) => [eStyles.exitBtn, focusRingStyle(s)]} onPress={onExit} accessibilityRole="button" accessibilityLabel={ui('exitSaved', language)}>
+          <Text style={eStyles.exitBtnText}>{ui('exitSaved', language)}</Text>
         </Pressable>
       </View>
     </View>
@@ -2387,11 +2467,7 @@ const styles = StyleSheet.create({
   },
   welcomeIcon: { fontSize: 32, marginBottom: 12 },
   welcomeTitle: { fontSize: 17, fontFamily: 'InterBold', color: NAVY, textAlign: 'center', marginBottom: 8 },
-  welcomeSubtitle: { fontFamily: 'Inter', fontSize: 13, color: MUTED, textAlign: 'center', lineHeight: 18, marginBottom: 16 },
-  welcomeFeatures: { width: '100%', gap: 8 },
-  featureRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  featureDot: { fontSize: 13, color: GREEN, fontFamily: 'InterBold', width: 16 },
-  featureText: { fontFamily: 'Inter', fontSize: 12, color: NAVY, flex: 1 },
+  welcomeSubtitle: { fontFamily: 'Inter', fontSize: 13, color: MUTED, textAlign: 'center', lineHeight: 20 },
   langLabel: { fontSize: 13, fontFamily: 'InterSemiBold', color: NAVY, marginBottom: 10 },
   langRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
   langChip: {
@@ -2403,6 +2479,9 @@ const styles = StyleSheet.create({
   langChipText: { fontSize: 12, color: MUTED, fontFamily: 'InterMedium'},
   langChipTextActive: { color: '#fff' },
   // ── Module grid ────────────────────────────────────────────────────────────
+  otherRows: { gap: 10, marginBottom: 22 },
+  otherRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE },
+  otherTitle: { color: NAVY, fontFamily: 'InterSemiBold', fontSize: 13 },
   moduleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 22 },
   moduleCard: {
     width: '47.5%', flexDirection: 'row', alignItems: 'center', gap: 8,
@@ -2455,10 +2534,11 @@ const styles = StyleSheet.create({
   bubbleWrapUser: { justifyContent: 'flex-end' },
   botAvatar: {
     width: 32, height: 32, borderRadius: 16,
-    backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: CREAM, borderWidth: 1, borderColor: BORDER,
+    alignItems: 'center', justifyContent: 'center',
     marginBottom: 2,
   },
-  botAvatarText: { fontSize: 13 },
+  botAvatarText: { fontSize: 14, color: NAVY },
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 },
   bubbleBot: { backgroundColor: NAVY, borderBottomLeftRadius: 4 },
   bubbleUser: { backgroundColor: CREAM, borderBottomRightRadius: 4 },
@@ -2550,6 +2630,12 @@ const styles = StyleSheet.create({
   // GPS widget
   widgetWrap: { paddingBottom: 4, gap: 8 },
   widgetHint: { fontFamily: 'Inter', fontSize: 12, color: MUTED, textAlign: 'center' },
+  useLocationBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    marginHorizontal: 12, marginBottom: 8, minHeight: 44, paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 12, borderWidth: 1, borderColor: BORDER, backgroundColor: CREAM,
+  },
+  useLocationText: { color: NAVY, fontSize: 13, fontFamily: 'InterBold', flexShrink: 1 },
   gpsBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     backgroundColor: NAVY, borderRadius: 12, paddingVertical: 14,
