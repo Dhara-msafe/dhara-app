@@ -1104,11 +1104,11 @@ _BNS_HEADING_TRANS: dict[str, dict[str, str]] = {
     "101": {"hi": "हत्या", "mr": "खून", "ta": "கொலை", "te": "హత్య", "kn": "ಕೊಲೆ"},
     "109": {"hi": "हत्या का प्रयास", "mr": "खुनाचा प्रयत्न", "ta": "கொலை முயற்சி", "te": "హత్యా ప్రయత్నం", "kn": "ಕೊಲೆ ಪ್ರಯತ್ನ"},
     "115": {"hi": "स्वैच्छिक चोट", "mr": "ऐच्छिक दुखापत", "ta": "விருப்பமான காயம்", "te": "స్వచ్ఛంద గాయం", "kn": "ಸ್ವಯಂಪ್ರೇರಿತ ಗಾಯ"},
-    "117": {"hi": "स्वैच्छिक चोट का प्रयास", "mr": "ऐच्छिक दुखापत करण्याचा प्रयत्न", "ta": "காயப்படுத்தும் முயற்சி"},
+    "117": {"hi": "स्वेच्छा से गंभीर चोट पहुँचाना", "mr": "इच्छापूर्वक गंभीर दुखापत करणे", "ta": "வேண்டுமென்றே கடுமையான காயம் ஏற்படுத்துதல்"},
     "303": {"hi": "चोरी", "mr": "चोरी", "ta": "திருட்டு", "te": "దొంగతనం", "kn": "ಕಳ್ಳತನ"},
-    "304": {"hi": "घर में चोरी", "mr": "घरफोडी", "ta": "வீட்டு திருட்டு", "te": "ఇంట్లో దొంగతనం", "kn": "ಮನೆ ಕಳ್ಳತನ"},
-    "309": {"hi": "लूट", "mr": "दरोडा", "ta": "கொள்ளை", "te": "దోపిడీ", "kn": "ದರೋಡೆ"},
-    "310": {"hi": "डकैती", "mr": "जमावाने दरोडा", "ta": "கும்பல் கொள்ளை", "te": "దొంగల ముఠా దోపిడీ", "kn": "ಡಕಾಯಿತಿ"},
+    "304": {"hi": "झपटमारी", "mr": "हिसकावून नेणे (स्नॅचिंग)", "ta": "பறித்துச் செல்லுதல்"},
+    "309": {"hi": "लूट", "mr": "जबरी चोरी", "ta": "கொள்ளை", "te": "దోపిడీ", "kn": "ದರೋಡೆ"},
+    "310": {"hi": "डकैती", "mr": "दरोडा", "ta": "கும்பல் கொள்ளை", "te": "దొంగల ముఠా దోపిడీ", "kn": "ಡಕಾಯಿತಿ"},
     "316": {"hi": "आपराधिक विश्वासघात", "mr": "फौजदारी विश्वासघात", "ta": "நம்பிக்கை துரோகம்", "te": "నమ్మకద్రోహం", "kn": "ನಂಬಿಕೆ ದ್ರೋಹ"},
     "318": {"hi": "धोखाधड़ी", "mr": "फसवणूक", "ta": "மோசடி", "te": "మోసం", "kn": "ವಂಚನೆ"},
     "351": {"hi": "आपराधिक धमकी", "mr": "फौजदारी धमकी", "ta": "குற்றவியல் மிரட்டல்", "te": "నేర బెదిరింపు", "kn": "ಕ್ರಿಮಿನಲ್ ಬೆದರಿಕೆ"},
@@ -1421,6 +1421,35 @@ INCIDENT_SECTIONS: dict[str, list[str]] = {
     "murder":             ["101", "109"],
     "other":              [],
 }
+# A section in this table is suggested only when the person's own words
+# mention the fact it depends on. The letter goes out over their signature,
+# so it must not name grievous hurt, voyeurism, stalking, touching or a
+# threat that they never described.
+_NEEDS_WORDS: dict[str, tuple[str, ...]] = {
+    "117": ("fractur", "broken bone", "bone broke", "broke my", "broke her", "broke his", "dislocat",
+            "lost a tooth", "lost my tooth", "teeth broke", "tooth broke", "lost sight", "lost hearing",
+            "हड्डी", "फ्रैक्चर", "हाड", "எலும்பு"),
+    "74": ("touch", "grop", "molest", "grab", "pull", "push", "hugg", "kiss", "forced himself",
+           "छुआ", "छेड़", "पकड़", "स्पर्श", "हात लाव", "தொட்ட"),
+    "77": ("voyeur", "secretly record", "secretly film", "hidden camera", "spy cam", "recorded me",
+           "filmed me", "took photos of me", "took my photo", "took my video", "bathroom", "changing room",
+           "वीडियो बना", "फोटो खींच", "व्हिडिओ काढ", "फोटो काढ"),
+    "78": ("stalk", "follow", "keeps calling", "keeps messaging", "repeatedly call", "repeatedly messag",
+           "watching me", "waits outside", "पीछा", "पाठलाग", "பின்தொடர"),
+    "351": ("threat", "blackmail", "warned me", "will kill", "kill me", "harm me", "ruin my",
+            "धमक", "धमकी", "மிரட்ட"),
+}
+_NEEDS_WORDS_FOR: set[str] = {"assault", "sexual_harassment", "posh"}
+
+
+def _stated(slots: dict, section: str) -> bool:
+    """True when the person's own answers mention what this section needs."""
+    said = " ".join(
+        str(slots.get(k) or "") for k in ("description", "injury", "assault_mlc", "words_or_threats", "harassment_mode")
+    ).lower()
+    return any(w in said for w in _NEEDS_WORDS[section])
+
+
 # Sections dropped when user confirmed NO injury
 _INJURY_REQUIRED: set[str] = {"115", "117", "124"}
 # Sections dropped when user confirmed NO property loss
@@ -1797,7 +1826,10 @@ async def suggest_sections(
     # Gather candidate section IDs
     candidates: set[str] = set()
     for t in incident_types:
-        candidates.update(INCIDENT_SECTIONS.get(t, []))
+        for sec_id in INCIDENT_SECTIONS.get(t, []):
+            if t in _NEEDS_WORDS_FOR and sec_id in _NEEDS_WORDS and not _stated(slots, sec_id):
+                continue
+            candidates.add(sec_id)
 
     # ── Consistency check with reason tracking ────────────────────────────
     dropped_ids: list[dict] = []

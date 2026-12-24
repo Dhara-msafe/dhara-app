@@ -307,7 +307,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
           <Ionicons name="information-circle" size={18} color={NAVY} />
           <Text style={styles.zeroFirText}>
             <Text style={{ fontFamily: 'InterBold'}}>Zero FIR Right: </Text>
-            You can file this FIR at ANY police station in India. They are legally required to accept it (Section 173(1) BNSS).
+            You can give this complaint at any police station in India, even if the incident happened in another area (Section 173(1) BNSS).
           </Text>
         </View>
 
@@ -367,7 +367,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
           <Text style={styles.stepsTitle}>What to do next</Text>
           {[
             'Print or save this draft on your phone.',
-            'Visit the nearest police station (any station accepts Zero FIR).',
+            'Go to the nearest police station. It does not have to be the one for the area where it happened.',
             'Give this document to the Station House Officer (SHO).',
             "Insist on getting a copy of the registered FIR — it's your right.",
             'Note the FIR number and officer\'s name for your records.',
