@@ -63,8 +63,10 @@ test('File a complaint has no Advocate Register reference (fraud-help nav not re
 test('Missing person and Missing interview use the shared v2.2 theme tokens, not a one-off palette', () => {
   const missing = read('app/missing/index.tsx');
   const interview = read('app/missing/interview.tsx');
+  // The opening page takes its navy from the shared pieces in src/missing/ui.tsx.
+  assert.match(read('src/missing/ui.tsx'), /const c = theme\.colors;/);
+  assert.match(interview, /const NAVY = theme\.colors\.primary;/);
   for (const f of [missing, interview]) {
-    assert.match(f, /const NAVY = theme\.colors\.primary;/);
     assert.match(f, /const RED = theme\.colors\.error;/);
     assert.match(f, /const BG = theme\.colors\.background;/);
   }

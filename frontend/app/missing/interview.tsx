@@ -16,7 +16,7 @@ import {
   DETAIL_STEPS, hasChoice, isChild, missingBasics, QUICK_STEPS, stepById, stepFields, toggleChoice, type Field, type StepId,
 } from '@/src/missing/model';
 import { PlaceBox } from '@/src/missing/PlaceBox';
-import { Body, Btn, CallBtn, Card, Choices, DateBox, Gate, H1, LinkRow, Notice, Page, Progress, TextBox, ui } from '@/src/missing/ui';
+import { Body, Btn, CallBtn, Card, Choices, DateBox, Gate, H1, LinkRow, Notice, Page, Progress, TextBox, Warn, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
 import { useVoiceTyping } from '@/src/missing/useVoiceTyping';
 
@@ -92,10 +92,10 @@ export default function MissingInterviewScreen() {
         {!!voice.notice && <Notice testID="missing-voice-notice">{say(voice.notice)}</Notice>}
         {step.fields.map(field)}
         {step.id === 'who' && isChild(answers) && (
-          <View style={ui.warn} testID="missing-child-note">
+          <Warn testID="missing-child-note">
             <Text style={ui.warnText}>{say('{name} is under 18. Please also call Childline.')}</Text>
             <View style={ui.row}><CallBtn number="1098" label={say('Childline, for a missing child')} red /></View>
-          </View>
+          </Warn>
         )}
         {(answers.threat === 'Yes' && step.id === 'when') && <Danger text={say('This may be a crime. Please call the police now and tell them this.')} label={say('Police and emergency')} />}
         {step.id === 'health' && (answers.self_harm === 'Yes' || hasChoice(answers, 'health', 'Needs daily medicine')) && <Danger label={say('Police and emergency')}
@@ -110,7 +110,7 @@ export default function MissingInterviewScreen() {
 }
 
 const Danger = ({ text, label }: { text: string; label: string }) => (
-  <View style={ui.warn}><Text style={[ui.warnText, s.danger]}>{text}</Text><View style={ui.row}><CallBtn number="112" label={label} red /></View></View>
+  <Warn><Text style={[ui.warnText, s.danger]}>{text}</Text><View style={ui.row}><CallBtn number="112" label={label} red /></View></Warn>
 );
 
 const s = StyleSheet.create({

@@ -8,16 +8,14 @@
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { firstOpenStep } from '@/src/missing/model';
-import { Body, Btn, CallBtn, Card, H2, LinkRow, Notice, ui } from '@/src/missing/ui';
+import { Body, Btn, CallBtn, Card, H2, IconTile, LinkRow, Notice, Warn, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
 
-const NAVY = theme.colors.primary;
 const RED = theme.colors.error;
 const BG = theme.colors.background;
 
@@ -37,16 +35,16 @@ export default function MissingEntryScreen() {
       <PageTitleRow title={say('Missing person')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} backTestID="missing-entry-back" testID="missing-title-row" />
       <ScrollView contentContainerStyle={s.scroll}>
         <View style={s.column}>
-          <View style={ui.warn}>
+          <Warn>
             <Text style={s.urgent}>{say('If there is danger, call the police now. Do not wait.')}</Text>
-          </View>
+          </Warn>
           <View style={ui.wrapRow}>
             <CallBtn number="112" label={say('Police and emergency')} red />
             <CallBtn number="1098" label={say('Childline, for a missing child')} />
           </View>
           <Card>
             <View style={s.right}>
-              <Ionicons name="shield-checkmark" size={24} color={NAVY} />
+              <IconTile name="shield-checkmark" />
               <View style={ui.flex}>
                 <H2>{say('You do not have to wait 24 hours')}</H2>
                 <Body>{say('Police must register an FIR at once for any missing person, child or adult.')}</Body>
