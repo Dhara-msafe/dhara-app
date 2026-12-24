@@ -34,17 +34,25 @@ type ItemState = 'active' | 'archived' | 'trashed' | 'deleted';
 type Filter = 'All' | 'Active' | 'Paused' | 'Archived' | 'Trash';
 
 const FILTERS: Filter[] = ['All', 'Active', 'Paused', 'Archived', 'Trash'];
+/** The first tab and this filter were both called "Active"; each now says what it holds. */
+const FILTER_LABEL: Record<Filter, string> = {
+  All: 'All', Active: 'In progress', Paused: 'Paused', Archived: 'Archived', Trash: 'Trash',
+};
+const COMPLAINTS_LABEL: Record<string, string> = { hi: 'शिकायतें', mr: 'तक्रारी', ta: 'புகார்கள்' };
+
+/** Dark enough to read on the light chips (4.5:1 or better). */
+const ORANGE = '#A84F12';
 
 const ACTIVE_ACTIONS = [
   { id: 'archive',  icon: 'archive-outline',       label: 'Archive',              color: c.navy },
   { id: 'save',     icon: 'download-outline',       label: 'Save to device',       color: c.navy },
-  { id: 'trash',    icon: 'trash-outline',          label: 'Move to trash',        color: '#E07B39' },
+  { id: 'trash',    icon: 'trash-outline',          label: 'Move to trash',        color: ORANGE },
   { id: 'delete',   icon: 'close-circle-outline',   label: 'Delete permanently',   color: '#C73236' },
 ] as const;
 
 const ARCHIVED_ACTIONS = [
   { id: 'restore',  icon: 'refresh-outline',        label: 'Restore to active',    color: c.navy },
-  { id: 'trash',    icon: 'trash-outline',          label: 'Move to trash',        color: '#E07B39' },
+  { id: 'trash',    icon: 'trash-outline',          label: 'Move to trash',        color: ORANGE },
   { id: 'delete',   icon: 'close-circle-outline',   label: 'Delete permanently',   color: '#C73236' },
 ] as const;
 
@@ -142,11 +150,6 @@ export default function MyFiles() {
       ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : null;
   };
 
-  const globalIndex = useCallback(
-    (item: Complaint) => activeCases.findIndex((i) => i.session_id === item.session_id) + 1,
-    [activeCases],
-  );
-
   // ── Stacking ──────────────────────────────────────────────────────────────
   /**
    * Returns display rows: either a single Complaint or a stack group.
@@ -158,7 +161,7 @@ export default function MyFiles() {
     const filtered = getFiltered();
     const shouldStack = filter === 'All' || filter === 'Active';
 
-    if (!shouldStack) return filtered.map((item) => ({ type: 'single', item }));
+    if (!shouldStack) return filtered.map((item): Row => ({ type: 'single', item }));
 
     // Group by title
     const groups: Record<string, Complaint[]> = {};
@@ -200,25 +203,23 @@ export default function MyFiles() {
 
   // ── Tabs ──────────────────────────────────────────────────────────────────
   const tabsData: [string, string, number][] = [
-    ['active',    tr('mf.active',    lang), activeCases.filter((i) => { const st = itemStates[i.session_id]; return !st || st === 'active'; }).length],
+    ['active',    COMPLAINTS_LABEL[lang] || 'Complaints', activeCases.filter((i) => { const st = itemStates[i.session_id]; return !st || st === 'active'; }).length],
     ['evidence',  tr('mf.evidence',  lang), evidence.length],
     ['documents', tr('mf.documents', lang), readyCases.length + scans.length],
   ];
 
   // ── Renders ───────────────────────────────────────────────────────────────
-  const renderCard = (item: Complaint, forceShowInStack = false) => {
+  const renderCard = (item: Complaint) => {
     const progress = complaintProgress(item);
     const date = dateOf(item);
-    const num  = globalIndex(item);
     const paused = item.status === 'paused';
+    const state = itemStates[item.session_id];
+    const putAway = state === 'archived' || state === 'trashed';
+    const pill = state === 'trashed' ? 'Trash' : state === 'archived' ? 'Archived'
+      : paused ? 'Paused' : tr('mf.ontrack', lang);
 
     return (
       <View key={item.session_id} style={styles.fileCard}>
-        {/* Number badge */}
-        <View style={styles.numBadge} pointerEvents="none">
-          <Text style={styles.numBadgeTxt}>#{num}</Text>
-        </View>
-
         <Pressable
           style={(s) => [styles.cardBody, focusRingStyle(s)]}
           onPress={() => openCase(item)}
@@ -227,19 +228,15 @@ export default function MyFiles() {
           accessibilityLabel={`${complaintTitle(item)}, step ${progress.step} of ${progress.total}`}
         >
           <View style={styles.fileHead}>
-            <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={styles.fileTitle} numberOfLines={1}>{complaintTitle(item)}</Text>
-              <Text style={styles.fileSub}>
-                {progress.label} · {tr('mf.step', lang)} {progress.step} of {progress.total}
-                {date ? ` · ${date}` : ''}
-              </Text>
-            </View>
-            <View style={[styles.statusPill, paused && styles.statusPillPaused]}>
-              <Text style={[styles.statusTxt, paused && styles.statusTxtPaused]}>
-                {paused ? 'Paused' : tr('mf.ontrack', lang)}
-              </Text>
+            <Text style={styles.fileTitle} numberOfLines={2}>{complaintTitle(item)}</Text>
+            <View style={[styles.statusPill, paused && styles.statusPillPaused, putAway && styles.statusPillAway]}>
+              <Text style={[styles.statusTxt, paused && styles.statusTxtPaused, putAway && styles.statusTxtAway]}>{pill}</Text>
             </View>
           </View>
+          <Text style={styles.fileSub}>
+            {progress.label} · {tr('mf.step', lang)} {progress.step} of {progress.total}
+            {date ? ` · ${date.replace(' ', '\u00A0')}` : ''}
+          </Text>
 
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${(progress.step / progress.total) * 100}%` }]} />
@@ -249,11 +246,11 @@ export default function MyFiles() {
         {/* Action row */}
         <View style={styles.actionRow}>
           <Pressable
-            style={(s) => [styles.goldBtn, focusRingStyle(s)]}
-            onPress={() => openCase(item)}
+            style={(s) => [styles.goldBtn, styles.cardBtn, putAway && styles.restoreBtn, focusRingStyle(s)]}
+            onPress={() => (putAway ? setItemState(item.session_id, 'active') : openCase(item))}
             accessibilityRole="button"
           >
-            <Text style={styles.goldBtnTxt}>Continue</Text>
+            <Text style={styles.goldBtnTxt}>{putAway ? 'Restore to active' : 'Continue'}</Text>
           </Pressable>
           <Pressable
             style={styles.iconBtn}
@@ -276,11 +273,11 @@ export default function MyFiles() {
 
     return (
       <View key={title} style={styles.stackWrap}>
-        {/* Shadow layers for the stack visual */}
-        {!isExpanded && items.length >= 2 && <View style={[styles.fileCard, styles.stackShadow2]} pointerEvents="none" />}
-        {!isExpanded && items.length >= 3 && <View style={[styles.fileCard, styles.stackShadow3]} pointerEvents="none" />}
-
         {display.map((item) => renderCard(item))}
+
+        {/* Card edges peeking out below: there are more like this one */}
+        {!isExpanded && <View style={styles.stackEdge} pointerEvents="none" />}
+        {!isExpanded && <View style={[styles.stackEdge, styles.stackEdge2]} pointerEvents="none" />}
 
         {/* Expand / collapse strip */}
         <Pressable
@@ -333,13 +330,13 @@ export default function MyFiles() {
       accessibilityLabel={f.caption || f.filename}
     >
       <View style={styles.attachChip}>
-        <Ionicons name={EVIDENCE_ICON[f.file_type || ''] || 'document-attach-outline'} size={16} color={c.navy} />
+        <Ionicons name={EVIDENCE_ICON[f.file_type || ''] || 'document-attach-outline'} size={20} color={c.navy} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.evidenceName} numberOfLines={1}>{f.caption || f.filename}</Text>
         <Text style={styles.evidenceMeta} numberOfLines={1}>{complaintTitle(f.session)}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={c.onSurfaceTertiary} />
+      <Ionicons name="chevron-forward" size={20} color={c.onSurfaceTertiary} />
     </Pressable>
   );
 
@@ -358,7 +355,7 @@ export default function MyFiles() {
       >
         <View style={styles.resolvedIcon}><Ionicons name="camera-outline" size={20} color={c.navy} /></View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.resolvedTitle} numberOfLines={1}>{item.summary || item.extracted_text || 'Scanned document'}</Text>
+          <Text style={styles.resolvedTitle} numberOfLines={2}>{item.summary || item.extracted_text || 'Scanned document'}</Text>
           <Text style={styles.resolvedSub}>Scanned{date ? ` · ${date}` : ''}</Text>
         </View>
         <Ionicons name="chevron-forward" size={20} color={c.onSurfaceTertiary} />
@@ -442,6 +439,8 @@ export default function MyFiles() {
     );
   };
 
+  const menuItem = cases.find((i) => i.session_id === menuItemId);
+
   // ── Root render ───────────────────────────────────────────────────────────
   return (
     <View style={styles.root}>
@@ -470,7 +469,7 @@ export default function MyFiles() {
         )}
 
         {/* Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+        <View style={styles.tabs}>
           {tabsData.map(([id, label, n]) => (
             <Pressable
               key={id}
@@ -481,14 +480,14 @@ export default function MyFiles() {
               accessibilityLabel={`${label}, ${n}`}
               accessibilityState={{ selected: tab === id }}
             >
-              <Text style={[styles.tabTxt, tab === id && styles.tabTxtActive]}>{label} {n}</Text>
+              <Text style={[styles.tabTxt, tab === id && styles.tabTxtActive]} numberOfLines={1}>{label} {n}</Text>
             </Pressable>
           ))}
-        </ScrollView>
+        </View>
 
         {/* Filter bar — active tab only */}
-        {tab === 'active' && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+        {tab === 'active' && activeCases.some((i) => itemStates[i.session_id] !== 'deleted') && (
+          <View style={styles.filterRow}>
             {FILTERS.map((f) => (
               <Pressable
                 key={f}
@@ -497,12 +496,10 @@ export default function MyFiles() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: filter === f }}
               >
-                {f === 'Trash'    && <Ionicons name="trash-outline"   size={12} color={filter === f ? '#fff' : c.muted} style={{ marginRight: 4 }} />}
-                {f === 'Archived' && <Ionicons name="archive-outline" size={12} color={filter === f ? '#fff' : c.muted} style={{ marginRight: 4 }} />}
-                <Text style={[styles.filterTxt, filter === f && styles.filterTxtActive]}>{f}</Text>
+                <Text style={[styles.filterTxt, filter === f && styles.filterTxtActive]}>{FILTER_LABEL[f]}</Text>
               </Pressable>
             ))}
-          </ScrollView>
+          </View>
         )}
 
         {/* Tab content */}
@@ -547,9 +544,11 @@ export default function MyFiles() {
           activeOpacity={1}
           onPress={() => setMenuItemId(null)}
         >
-          <View style={[styles.menuSheet, { paddingBottom: insets.bottom + 20 }]}>
+          {/* onStartShouldSetResponder: a tap between the rows must not close the sheet */}
+          <View style={[styles.menuSheet, { paddingBottom: insets.bottom + 20 }]} onStartShouldSetResponder={() => true}>
             <View style={styles.menuHandle} />
             <Text style={styles.menuTitle}>File options</Text>
+            {!!menuItem && <Text style={styles.menuSub} numberOfLines={1}>{complaintTitle(menuItem)}</Text>}
 
             {actionsFor().map((action, i, arr) => (
               <View key={action.id}>
@@ -563,7 +562,6 @@ export default function MyFiles() {
                     <Ionicons name={action.icon as any} size={20} color={action.color} />
                   </View>
                   <Text style={[styles.menuLabel, { color: action.color }]}>{action.label}</Text>
-                  <Ionicons name="chevron-forward" size={16} color={c.onSurfaceTertiary} />
                 </Pressable>
                 {i < arr.length - 1 && <View style={styles.menuDivider} />}
               </View>
@@ -578,46 +576,48 @@ export default function MyFiles() {
 // ─────────────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   root:          { flex: 1, backgroundColor: c.background },
-  headRow:       { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingRight: 4 },
-  title:         { fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.ink },
+  headRow:       { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 },
+  title:         { flexShrink: 1, fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.ink },
   pin:           { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.goldMuted, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   pinTxt:        { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.darkGold },
-  guestNotice:   { flexDirection: 'row', gap: 10, backgroundColor: c.goldMuted, borderRadius: 14, padding: 14, marginTop: 14, alignItems: 'flex-start' },
+  guestNotice:   { flexDirection: 'row', gap: 10, backgroundColor: c.goldMuted, borderRadius: 14, padding: 14, marginBottom: 12, alignItems: 'flex-start' },
   guestNoticeTxt:{ flex: 1, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink, lineHeight: 16 },
 
   // Tabs
-  tabs:          { gap: 10, paddingVertical: 16 },
-  tab:           { backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 999, paddingHorizontal: 18, paddingVertical: UI_REVISION_V1 ? 14 : 9 },
-  tabActive:     { backgroundColor: c.navy, borderColor: c.navy },
+  tabs:          { flexDirection: 'row', gap: 4, marginTop: 4, marginBottom: 14, padding: 4, borderRadius: 16, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
+  tab:           { flexGrow: 1, flexShrink: 1, minHeight: 44, borderRadius: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  tabActive:     { backgroundColor: c.navy },
   tabTxt:        { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.ink },
   tabTxtActive:  UI_REVISION_V1 ? { color: '#fff', fontFamily: theme.fonts.bodyBold } : { color: '#fff' },
 
   // Filter bar
-  filterRow:          { gap: 8, paddingBottom: 16, alignItems: 'center' },
-  filterChip:         { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
-  filterChipActive:   { backgroundColor: c.navy, borderColor: c.navy },
+  filterRow:          { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, rowGap: 6, paddingBottom: 14, alignItems: 'center' },
+  filterChip:         { flexDirection: 'row', alignItems: 'center', minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
+  filterChipActive:   { backgroundColor: c.goldMuted, borderColor: c.gold },
   filterTxt:          { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
-  filterTxtActive:    { color: '#fff', fontFamily: theme.fonts.bodySemiBold },
+  filterTxtActive:    { color: c.navy, fontFamily: theme.fonts.bodySemiBold },
 
   // Card
-  fileCard:      { backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.lines, padding: 18, marginBottom: 14 },
+  fileCard:      { backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
   cardBody:      { flex: 1 },
-  numBadge:      { position: 'absolute', top: 12, left: 14, backgroundColor: c.navySoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
-  numBadgeTxt:   { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.navy },
-  fileHead:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 18 },
-  fileTitle:     { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
-  fileSub:       { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
-  statusPill:    { backgroundColor: c.successSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  fileHead:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  fileTitle:     { flex: 1, fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
+  fileSub:       { fontFamily: theme.fonts.body, fontSize: 12, lineHeight: 17, color: c.muted, marginTop: 4 },
+  statusPill:    { backgroundColor: c.successSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   statusPillPaused: { backgroundColor: '#FFF3E8' },
+  statusPillAway:   { backgroundColor: c.surfaceTertiary },
   statusTxt:     { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.verifiedGreen },
-  statusTxtPaused:  { color: '#E07B39' },
-  progressTrack: { height: 6, borderRadius: 3, backgroundColor: c.surfaceTertiary, marginTop: 14, overflow: 'hidden' },
+  statusTxtPaused:  { color: ORANGE },
+  statusTxtAway:    { color: c.ink },
+  progressTrack: { height: 6, borderRadius: 3, backgroundColor: c.surfaceTertiary, marginTop: 12, overflow: 'hidden' },
   progressFill:  { height: 6, borderRadius: 3, backgroundColor: c.gold },
 
   // Card action row
-  actionRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
+  actionRow:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
   goldBtn:       { backgroundColor: c.gold, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18 },
   goldBtnTxt:    { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy },
+  cardBtn:       { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  restoreBtn:    { backgroundColor: c.surface, borderWidth: 1, borderColor: c.navy },
   // 27 Nov: Try again is navy on light screens everywhere.
   retryBtn:      { backgroundColor: c.navy, borderRadius: 14, minHeight: 48, justifyContent: 'center', paddingHorizontal: 24 },
   retryTxt:      { color: '#fff', fontSize: 14 },
@@ -625,13 +625,13 @@ const styles = StyleSheet.create({
 
   // Stack
   stackWrap:     { marginBottom: 2 },
-  stackShadow2:  { position: 'absolute', top: 7, left: 7, right: 7, zIndex: 0, opacity: 0.5 },
-  stackShadow3:  { position: 'absolute', top: 14, left: 14, right: 14, zIndex: -1, opacity: 0.3 },
-  stackToggle:   { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginBottom: 18, marginTop: -4, paddingVertical: 7, paddingHorizontal: 16, backgroundColor: c.navySoft, borderRadius: 999 },
+  stackEdge:     { height: 8, marginTop: -12, marginBottom: 12, marginHorizontal: 14, borderWidth: 1, borderTopWidth: 0, borderColor: c.lines, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, backgroundColor: c.surface },
+  stackEdge2:    { marginHorizontal: 28 },
+  stackToggle:   { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', minHeight: 44, marginBottom: 14, paddingHorizontal: 16, backgroundColor: c.navySoft, borderRadius: 999 },
   stackToggleTxt:{ fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.navy },
 
   // Hint row
-  hintRow:       { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginTop: -4, marginBottom: 8 },
+  hintRow:       { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginTop: 2, marginBottom: 8 },
   hintTxt:       { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
 
   // Misc
@@ -639,11 +639,11 @@ const styles = StyleSheet.create({
   empty:         { alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 16, backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.lines },
   emptyTitle:    { fontFamily: theme.fonts.displayBold, fontSize: 15, color: c.ink, textAlign: 'center', marginTop: 4 },
   emptySub:      { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, textAlign: 'center', lineHeight: 17 },
-  evidenceRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.lines, padding: 14, marginBottom: 10 },
-  evidenceName:  { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink },
+  evidenceRow:   { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
+  evidenceName:  { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
   evidenceMeta:  { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
-  attachChip:    { width: 36, height: 36, borderRadius: 999, backgroundColor: c.surfaceSecondary, alignItems: 'center', justifyContent: 'center' },
-  resolvedCard:  { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 14 },
+  attachChip:    { width: 44, height: 44, borderRadius: 12, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
+  resolvedCard:  { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
   resolvedIcon:  { width: 44, height: 44, borderRadius: 12, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
   resolvedTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
   resolvedSub:   { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
@@ -652,9 +652,10 @@ const styles = StyleSheet.create({
   overlay:       { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
   menuSheet:     { backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 12 },
   menuHandle:    { width: 40, height: 4, borderRadius: 2, backgroundColor: c.lines, alignSelf: 'center', marginBottom: 18 },
-  menuTitle:     { fontFamily: theme.fonts.displayBold, fontSize: 15, color: c.ink, marginBottom: 16 },
-  menuRow:       { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
+  menuTitle:     { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
+  menuSub:       { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, marginTop: 2, marginBottom: 8 },
+  menuRow:       { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
   menuIcon:      { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  menuLabel:     { flex: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 13 },
+  menuLabel:     { flex: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 14 },
   menuDivider:   { height: 1, backgroundColor: c.lines, marginLeft: 56 },
 });

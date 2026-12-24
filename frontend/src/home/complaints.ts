@@ -18,7 +18,7 @@ const STAGES = ['safety_gate', 'free_narrative', 'probe', 'section_suggest', 're
 const LABELS: Record<string, string> = {
   safety_gate: 'Safety check', free_narrative: 'Your account of events', probe: 'Incident details',
   gps_confirm: 'Confirming the location', section_suggest: 'Review legal sections',
-  read_back: 'Review your statement', draft: 'Preparing your draft', completed: 'Draft ready',
+  read_back: 'Review your statement', correction: 'Review your statement', draft: 'Preparing your draft', completed: 'Draft ready',
 };
 export function complaintProgress(item: Complaint) {
   const index = STAGES.indexOf(item.stage);
@@ -32,7 +32,7 @@ export function complaintProgress(item: Complaint) {
   // primaryProgress.label) for the very same case. Checking isDraftReady()
   // first here keeps label and step -- and the tag and body text on screen
   // -- always in agreement.
-  return { label: isDraftReady(item) ? LABELS.completed : (LABELS[item.stage] || 'Interview in progress'), step: isDraftReady(item) ? 6 : item.stage === 'gps_confirm' ? 3 : Math.max(1, index + 1), total: 6 };
+  return { label: isDraftReady(item) ? LABELS.completed : (LABELS[item.stage] || 'Interview in progress'), step: isDraftReady(item) ? 6 : item.stage === 'gps_confirm' ? 3 : item.stage === 'correction' || item.stage === 'draft' ? 5 : Math.max(1, index + 1), total: 6 };
 }
 
 export function useComplaints() {
