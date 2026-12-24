@@ -96,8 +96,10 @@ function tableFor(code: string): Table | null {
 function slotWords(table: Table, value: string): string {
   const whole = table.exact.get(value);
   if (whole !== undefined) return whole;
-  const items = value.split(', ').map((item) => table.exact.get(item));
-  if (items.length > 1 && items.every((item) => item !== undefined)) return items.join(', ');
+  for (const joint of [', ', ' · ']) {
+    const items = value.split(joint).map((item) => table.exact.get(item));
+    if (items.length > 1 && items.every((item) => item !== undefined)) return items.join(joint);
+  }
   const names = table.pair && isNameLike(value) ? /^(.+) and (.+)$/.exec(value) : null;
   return names ? table.pair!.replace('{0}', () => names[1]).replace('{1}', () => names[2]) : value;
 }

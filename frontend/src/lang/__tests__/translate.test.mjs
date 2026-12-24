@@ -118,6 +118,7 @@ test('a police complaint message is changed line by line, never the person\'s ow
 test('our own lines joined with a dot or a comma are all changed', () => {
   assert.equal(translate('Criminal Law, Family Law', 'te'), 'క్రిమినల్ లా, ఫ్యామిలీ లా');
   assert.equal(translate('Theft · Robbery', 'te'), 'దొంగతనం · దోపిడీ');
+  assert.doesNotMatch(translate('Show 3 more in Theft · Robbery', 'te'), /Theft|Robbery/);
   assert.equal(translate('Theft · My own words', 'te'), 'Theft · My own words');
 });
 
