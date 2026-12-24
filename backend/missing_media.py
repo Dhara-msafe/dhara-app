@@ -10,7 +10,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel
 from requests import HTTPError
 
-from fir_storage import download_evidence, upload_evidence
+from dependencies import logger
+from fir_storage import delete_raw_object_strict, download_evidence, upload_evidence
 
 MAX_BYTES = 5 * 1024 * 1024
 
@@ -19,6 +20,11 @@ class PhotoOut(BaseModel):
     file_id: str
     filename: str
     size: int
+
+
+class SavedPhotoOut(PhotoOut):
+    draft_id: str
+    added_at: str = ''
 
 
 def normalize_photo(data):
@@ -44,6 +50,19 @@ def create_missing_media_router(db, current_user):
         if not re.fullmatch(r'[A-Za-z0-9-]{8,80}', draft_id):
             raise HTTPException(422, 'Invalid draft identifier.')
         return f"{user['id']}:{draft_id}"
+
+    @router.get('/photos', response_model=list[SavedPhotoOut])
+    async def list_all_photos(user=Depends(current_user)):
+        """Every missing-person photo of this account, for My files. Covers the
+        report photos and the separate "<draft_id>-fir" set (photo of the FIR)."""
+        prefix = f"{user['id']}:"
+        bundles = await db.missing_media.find(
+            {'user_id': user['id']}, {'photos': 1, 'created_at': 1}
+        ).sort('created_at', -1).to_list(200)
+        return [
+            SavedPhotoOut(**p, draft_id=b['_id'].removeprefix(prefix), added_at=b.get('created_at') or '')
+            for b in bundles for p in b.get('photos', [])
+        ]
 
     @router.get('/{draft_id}/photos', response_model=list[PhotoOut])
     async def list_photos(draft_id: str, user=Depends(current_user)):
@@ -95,10 +114,21 @@ def create_missing_media_router(db, current_user):
             'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
 
     @router.delete('/{draft_id}/photos/{file_id}', status_code=204)
-    async def detach_photo(draft_id: str, file_id: str, user=Depends(current_user)):
-        # Storage has no delete API: detach and revoke reads; do not claim erasure.
+    async def delete_photo(draft_id: str, file_id: str, user=Depends(current_user)):
+        # The stored file goes first. If that fails the photo stays listed, so
+        # the person can try again and nothing is called deleted when it is not.
+        key = bundle_key(user, draft_id)
+        bundle = await db.missing_media.find_one({'_id': key}, {'_id': 0, 'photos': 1})
+        photo = next((p for p in (bundle or {}).get('photos', []) if p['file_id'] == file_id), None)
+        if not photo:
+            raise HTTPException(404, 'Photo not found.')
+        try:
+            await delete_raw_object_strict(photo['storage_path'])
+        except Exception as exc:
+            logger.warning(f'[missing] photo delete failed: {exc}')
+            raise HTTPException(503, 'Photo could not be deleted. Please try again.') from exc
         result = await db.missing_media.update_one(
-            {'_id': bundle_key(user, draft_id), 'photos.file_id': file_id},
+            {'_id': key, 'photos.file_id': file_id},
             {'$pull': {'photos': {'file_id': file_id}}, '$inc': {'count': -1}})
         if not result.matched_count:
             raise HTTPException(404, 'Photo not found.')

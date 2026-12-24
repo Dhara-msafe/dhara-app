@@ -33,7 +33,7 @@ export const COMING_SOON: ComingSoonEntry[] = [
   {
     routes: ['/fir-draft', '/drafts', '/action-plan'],
     title: 'FIR and legal drafts',
-    reason: 'Drafting uses the AI assistant, which is being moved to our own servers.',
+    reason: 'Soon you can prepare a police complaint or legal notice here, by voice or text.',
     icon: 'document-text-outline',
   },
   {
@@ -41,14 +41,6 @@ export const COMING_SOON: ComingSoonEntry[] = [
     title: 'Scan a notice',
     reason: 'Reading documents needs the AI assistant and file storage, both being moved.',
     icon: 'scan-outline',
-  },
-  {
-    // 16 Dec 2026: Evidence locker turned on for web. It keeps recordings
-    // encrypted on this device (IndexedDB on web) and needs no server storage.
-    routes: ['/myfiles'],
-    title: 'My files',
-    reason: 'Secure file storage is being moved to our own servers.',
-    icon: 'lock-closed-outline',
   },
   {
     routes: ['/notetaker', '/intake', '/intake-view', '/intakes', '/lawyer-home', '/advocate-register'],

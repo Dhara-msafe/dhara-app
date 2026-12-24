@@ -1,6 +1,6 @@
 /**
  * The look of the missing person screens: the app's plain cream page, with
- * soft glass only on cards, buttons, boxes and the bar at the bottom.
+ * flat cards, boxes and buttons. No glass or shine on these screens.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -10,7 +10,6 @@ import { KeyboardSafeView } from '@/src/components/KeyboardSafeView';
 import { focusRingStyle } from '../a11yFocus';
 import { openExternal } from '../outbound';
 import { theme } from '../theme';
-import { glassSurface } from '../ui/glass';
 import { PageTitleRow } from '../ui/PageTitleRow';
 import { SafeAreaView } from '../ui/SafeAreaView';
 import { formatDate, monthGrid, parseDate } from './model';
@@ -19,8 +18,10 @@ import type { VoiceTyping } from './useVoiceTyping';
 
 const c = theme.colors;
 export type IconName = keyof typeof Ionicons.glyphMap;
-const glass = glassSurface(0.86);
-const edge = { borderColor: 'rgba(8,43,79,0.12)' };
+/** Every card, box and answer chip: a flat colour with a fine edge. */
+const plain: ViewStyle = {
+  backgroundColor: '#FFFDF8', borderWidth: 1, borderColor: 'rgba(8,43,79,0.14)',
+};
 
 /** A whole page: title in the shared bar, scrolling content, buttons at the bottom. */
 export function Page({ title, onBack, backTestID, testID, children, footer, alert, scrollEnabled = true }: {
@@ -36,20 +37,23 @@ export function Page({ title, onBack, backTestID, testID, children, footer, aler
         <ScrollView scrollEnabled={scrollEnabled} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           <View style={s.column}>{children}</View>
         </ScrollView>
-        {!!footer && <View style={s.footerWrap}>{alert}<View style={[glass, edge, s.footer]}>{footer}</View></View>}
+        {!!footer && <View style={s.footerBar}><View style={s.footerWrap}>{alert}<View style={s.footer}>{footer}</View></View></View>}
       </KeyboardSafeView>
     </SafeAreaView>
   );
 }
 
 export const Card = ({ children, style, testID }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) =>
-  <View testID={testID} style={[glass, edge, s.card, style]}>{children}</View>;
+  <View testID={testID} style={[plain, s.card, style]}>{children}</View>;
 export const H1 = ({ children, testID }: { children: React.ReactNode; testID?: string }) => <Text testID={testID} accessibilityRole="header" style={s.h1}>{children}</Text>;
 export const H2 = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.h2}>{children}</Text>;
 export const Body = ({ children, testID }: { children: React.ReactNode; testID?: string }) => <Text testID={testID} style={s.body}>{children}</Text>;
 export const Notice = ({ children, testID }: { children: React.ReactNode; testID?: string }) =>
   <View style={s.notice} accessibilityRole="alert"><Text testID={testID} style={s.noticeText}>{children}</Text></View>;
 
+/** A red warning. */
+export const Warn = ({ children, testID }: { children: React.ReactNode; testID?: string }) =>
+  <View testID={testID} style={s.warn}>{children}</View>;
 export type BtnKind = 'navy' | 'light' | 'red' | 'green';
 export function Btn({ label, onPress, kind = 'navy', icon, disabled = false, busy = false, testID, grow = false }: {
   label: string; onPress: () => void; kind?: BtnKind; icon?: IconName; disabled?: boolean; busy?: boolean; testID: string; grow?: boolean;
@@ -58,7 +62,7 @@ export function Btn({ label, onPress, kind = 'navy', icon, disabled = false, bus
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy} onPress={onPress}
-      style={(st) => [s.btn, kind === 'light' ? [glass, edge] : { backgroundColor: kind === 'red' ? c.error : kind === 'green' ? c.success : c.navy },
+      style={(st) => [s.btn, kind === 'light' ? plain : { backgroundColor: kind === 'red' ? c.error : kind === 'green' ? c.success : c.navy },
         grow && s.flex, (disabled || st.pressed) && s.dim, focusRingStyle(st)]}>
       {busy ? <ActivityIndicator color={ink} /> : <>
         {!!icon && <Ionicons name={icon} size={19} color={ink} />}
@@ -72,7 +76,7 @@ export function Btn({ label, onPress, kind = 'navy', icon, disabled = false, bus
 export function LinkRow({ title, sub, onPress, testID, icon }: { title: string; sub?: string; onPress: () => void; testID: string; icon?: IconName }) {
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={sub ? `${title}. ${sub}` : title} onPress={onPress}
-      style={(st) => [glass, edge, s.link, st.pressed && s.dim, focusRingStyle(st)]}>
+      style={(st) => [plain, s.link, st.pressed && s.dim, focusRingStyle(st)]}>
       {!!icon && <Ionicons name={icon} size={22} color={c.navy} />}
       <View style={s.flex}><Text style={s.h2}>{title}</Text>{!!sub && <Text style={s.body}>{sub}</Text>}</View>
       <Ionicons name="chevron-forward" size={20} color={c.navy} />
@@ -115,7 +119,7 @@ export function Choices({ label, options, value, onPick, say, testID, bad }: {
         const on = value.includes(o);
         return (
           <Pressable key={o} testID={`${testID}-${o.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} accessibilityRole="button" accessibilityState={{ selected: on }} aria-pressed={on}
-            onPress={() => onPick(o)} style={(st) => [glass, edge, s.chip, on && s.chipOn, focusRingStyle(st)]}>
+            onPress={() => onPick(o)} style={(st) => [plain, s.chip, on && s.chipOn, focusRingStyle(st)]}>
             <Text style={[s.chipText, on && s.chipTextOn]}>{say(o)}</Text>
           </Pressable>
         );
@@ -135,7 +139,7 @@ export function TextBox({ id, label, value, onChange, voice, say, hint, number =
   return (
     <View>
       <Text style={[s.label, bad && s.labelBad]}>{label}</Text>
-      <View style={[glass, edge, s.box, long && s.boxLong, bad && s.boxBad, listening && s.boxOn]}>
+      <View style={[plain, s.box, long && s.boxLong, bad && s.boxBad, listening && s.boxOn]}>
         <TextInput testID={`missing-field-${id}`} accessibilityLabel={label} value={value} onChangeText={onChange} style={[s.input, long && s.inputLong]}
           multiline={long} placeholder={hint} placeholderTextColor={c.muted} keyboardType={number ? 'phone-pad' : 'default'}
           maxLength={long ? 2000 : 300} onSubmitEditing={onSubmit} returnKeyType={onSubmit ? 'search' : 'default'} />
@@ -169,7 +173,7 @@ export function DateBox({ id, label, value, onChange, say, bad }: {
   const other = !!value && value !== today && value !== yesterday;
   const chip = (key: string, text: string, on: boolean, press: () => void) => (
     <Pressable key={key} testID={`missing-date-${id}-${key}`} accessibilityRole="button" accessibilityState={{ selected: on }} aria-pressed={on} onPress={press}
-      style={(st) => [glass, edge, s.chip, on && s.chipOn, focusRingStyle(st)]}><Text style={[s.chipText, on && s.chipTextOn]}>{text}</Text></Pressable>
+      style={(st) => [plain, s.chip, on && s.chipOn, focusRingStyle(st)]}><Text style={[s.chipText, on && s.chipTextOn]}>{text}</Text></Pressable>
   );
   return (
     <View>
@@ -180,7 +184,7 @@ export function DateBox({ id, label, value, onChange, say, bad }: {
         {chip('pick', other ? value : say('Pick a date'), other, () => setOpen((o) => !o))}
       </View>
       {open && (
-        <View testID={`missing-calendar-${id}`} style={[glass, edge, s.card, s.calendar]}>
+        <View testID={`missing-calendar-${id}`} style={[plain, s.card, s.calendar]}>
           <View style={s.calHead}>
             <Pressable testID={`missing-calendar-${id}-prev`} accessibilityRole="button" accessibilityLabel={say('Month before')} onPress={() => move(-1)} style={s.calMove}><Ionicons name="chevron-back" size={20} color={c.navy} /></Pressable>
             <Text style={s.h2}>{`${String(view.m + 1).padStart(2, '0')} / ${view.y}`}</Text>
@@ -230,7 +234,6 @@ export const ui = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   flex: { flex: 1 },
-  warn: { backgroundColor: '#FFECEC', borderRadius: 18, padding: 14, gap: 10, borderWidth: 1, borderColor: '#F6CFCF' },
   warnText: { color: '#94191E', fontFamily: 'InterSemiBold', fontSize: 15, lineHeight: 21 },
   small: { color: c.muted, fontFamily: 'Inter', fontSize: 13, lineHeight: 18, textAlign: 'center' },
   answer: { gap: 1, paddingVertical: 5 },
@@ -246,13 +249,15 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 14 },
-  footerWrap: { gap: 8, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 10, width: '100%', maxWidth: 664, alignSelf: 'center' },
-  footer: { flexDirection: 'row', gap: 8, padding: 8, borderRadius: 28 },
+  footerBar: { borderTopWidth: 1, borderTopColor: 'rgba(8,43,79,0.1)', backgroundColor: c.background },
+  footerWrap: { gap: 8, paddingHorizontal: 16, paddingVertical: 10, width: '100%', maxWidth: 672, alignSelf: 'center' },
+  footer: { flexDirection: 'row', gap: 10 },
   card: { borderRadius: 20, padding: 14, gap: 10 },
   h1: { color: c.navy, fontFamily: 'InterExtraBold', fontSize: 24, lineHeight: 30, letterSpacing: -0.4 },
   h2: { color: c.navy, fontFamily: 'InterBold', fontSize: 16, lineHeight: 22 },
   body: { color: '#44566A', fontFamily: 'Inter', fontSize: 15, lineHeight: 21 },
-  notice: { backgroundColor: c.goldMuted, borderRadius: 14, padding: 12 },
+  notice: { backgroundColor: c.goldMuted, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: 'rgba(200,150,50,0.3)' },
+  warn: { backgroundColor: '#FFECEC', borderRadius: 18, padding: 14, gap: 10, borderWidth: 1, borderColor: '#F3C4C4' },
   noticeText: { color: c.ink, fontFamily: 'InterMedium', fontSize: 15, lineHeight: 21 },
   btn: { minHeight: 50, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   btnText: { fontFamily: 'InterBold', fontSize: 16, textAlign: 'center', flexShrink: 1 },

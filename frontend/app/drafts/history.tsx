@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, FlatList, Pressable } from 'react-native';
 import { crossAlert } from '@/src/utils/crossAlert';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { theme } from '@/src/theme';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
@@ -12,6 +12,8 @@ import { DraftHistoryItem, loadHistory, removeFromHistory } from '@/src/draftHis
 import { formatDateDMY } from '@/src/dateFormat';
 
 import { shareExternal } from '@/src/outbound';
+import { letterHtml, pdfFileName } from '@/src/letterHtml';
+import { saveHtmlAsPdf } from '@/src/letterPdf';
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels.
 // Also fixes a nested-Pressable structural issue (delete button was a
@@ -25,7 +27,9 @@ import { focusRingStyle } from '@/src/a11yFocus';
 export default function DraftHistoryScreen() {
   const router = useRouter();
   const [items, setItems] = useState<DraftHistoryItem[]>([]);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // My files opens one notice directly: /drafts/history?open=<id>
+  const { open: openFirst } = useLocalSearchParams<{ open?: string }>();
+  const [openId, setOpenId] = useState<string | null>(openFirst || null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -42,6 +46,11 @@ export default function DraftHistoryScreen() {
 
   const onShare = async (item: DraftHistoryItem) => {
     try { await shareExternal({ message: item.text }); } catch {}
+  };
+
+  const onSave = (item: DraftHistoryItem) => {
+    saveHtmlAsPdf(letterHtml(item.title, item.text), pdfFileName(item.title))
+      .catch(() => crossAlert('Could not save the PDF', 'Please try again, or use Copy.'));
   };
 
   const onDelete = (item: DraftHistoryItem) => {
@@ -120,6 +129,16 @@ export default function DraftHistoryScreen() {
                 </Pressable>
 
                 {open && (
+                  <>
+                  <Pressable
+                    testID={`draft-history-save-${item.id}`}
+                    style={(s) => [styles.secondaryBtn, styles.saveBtn, focusRingStyle(s)]}
+                    onPress={() => onSave(item)}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="download-outline" size={16} color={theme.colors.brand} />
+                    <Text style={styles.secondaryBtnText}>Save PDF</Text>
+                  </Pressable>
                   <View style={styles.actionRow}>
                     <Pressable
                       testID={`draft-history-copy-${item.id}`}
@@ -142,6 +161,7 @@ export default function DraftHistoryScreen() {
                       <Text style={styles.primaryBtnText}>Send again</Text>
                     </Pressable>
                   </View>
+                  </>
                 )}
               </View>
             );
@@ -184,6 +204,7 @@ const styles = StyleSheet.create({
     borderWidth: 2, borderColor: theme.colors.brand, borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing.md, minHeight: UI_REVISION_V1 ? 48 : 40, flex: 1,
   },
+  saveBtn: { flex: 0, marginTop: theme.spacing.md },
   secondaryBtnText: { color: theme.colors.brand, fontFamily: 'InterExtraBold', fontSize: 12 },
   primaryBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,

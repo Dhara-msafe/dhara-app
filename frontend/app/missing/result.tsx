@@ -13,7 +13,7 @@ import { theme } from '@/src/theme';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
 import { complaintHtml, letterFileName } from '@/src/missing/letter';
 import { LetterView } from '@/src/missing/LetterView';
-import { mapUrl, type MissingPhoto, photoForPdf, photoRequest } from '@/src/missing/support';
+import { letterPhotos, mapUrl } from '@/src/missing/support';
 import { Body, Btn, Card, Gate, H1, H2, LinkRow, Notice, Page, Steps, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
 
@@ -29,14 +29,8 @@ export default function MissingResultScreen() {
     if (!userId || !token) throw new Error('Please sign in to view your complaint.');
     if (!userId || !token || !answers.missing_name) throw new Error('Please fill who, when and where first.');
     let photos: string[] = [];
-    if (support?.photosAttached && !skipPhotos) {
-      try {
-        const files: MissingPhoto[] = await (await photoRequest(support.draftId, token)).json();
-        photos = await Promise.all(files.map((photo) => photoForPdf(support.draftId, photo, token)));
-      } catch {
-        setWithoutPhotos(true);
-        throw new Error('The photos could not be loaded. Check your internet and try again, or make the letter without them.');
-      }
+    if (!skipPhotos) {
+      try { photos = await letterPhotos(support, token); } catch (e) { setWithoutPhotos(true); throw e; }
     }
     return complaintHtml({ answers, lang, say, photos, location: support?.location, locationUrl: support?.location && mapUrl(support.location) });
   }

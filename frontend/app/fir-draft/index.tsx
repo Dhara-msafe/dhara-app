@@ -755,10 +755,11 @@ Allowed: JPG, PNG, HEIC, MP4, MOV, PDF, DOC, DOCX`);
   const handleRemoveEvidence = async (fileId: string) => {
     if (!sessionId) return;
     try {
-      await fetch(`${API_BASE}/api/fir/session/${sessionId}/evidence/${fileId}`, {
+      const res = await fetch(`${API_BASE}/api/fir/session/${sessionId}/evidence/${fileId}`, {
         method: 'DELETE',
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
+      if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
       setEvidenceFiles(prev => prev.filter(f => f.file_id !== fileId));
     } catch {
       Alert.alert('Error', 'Could not remove file. Please try again.');
