@@ -13,7 +13,7 @@ import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
-import { firstOpenStep } from '@/src/missing/model';
+import { reportProgress } from '@/src/missing/model';
 import { Body, Btn, CallBtn, Card, H2, LinkRow, Notice, Warn, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
 
@@ -27,10 +27,7 @@ export default function MissingEntryScreen() {
   useEffect(() => { trackEvent('missing_person_flow_started'); }, []);
 
   const saved = !loading && !!answers.missing_name;
-  const filed = !!support?.followUp?.firNumber;
-  const open = firstOpenStep(answers, !!support?.location);
-  const next = filed ? '/missing/follow-up' : open ? `/missing/interview?step=${open}` : answers.declaration ? '/missing/result' : '/missing/choose';
-  const status = filed ? 'FIR saved' : answers.declaration ? 'Complaint ready' : 'Complaint started';
+  const { status, route: next } = reportProgress(answers, !!support?.location, !!support?.followUp?.firNumber);
 
   return (
     <SafeAreaView testID="missing-entry-screen" style={s.safe} edges={['bottom']}>

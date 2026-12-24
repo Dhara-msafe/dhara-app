@@ -39,5 +39,5 @@ export function useScanHistory() {
   // Retry deliberately changes the callback identity to restart the focused request.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, token, attempt]));
-  return { items, loading, error, retry: () => setAttempt(v => v + 1) };
+  return { items, setItems, loading, error, retry: () => setAttempt(v => v + 1) };
 }

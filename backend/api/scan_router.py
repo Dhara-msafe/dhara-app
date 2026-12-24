@@ -25,7 +25,7 @@ from dotenv import load_dotenv
 
 from dependencies import db, logger, current_user, current_user_optional
 from services.ai_gateway import send_vision_with_fallback, SCAN_SPEC
-from fir_storage import upload_evidence, download_evidence
+from fir_storage import upload_evidence, download_evidence, delete_raw_object_strict
 
 load_dotenv()
 
@@ -285,3 +285,21 @@ async def scan_history_detail(scan_id: str, user: dict = Depends(current_user)):
     doc["photo_base64"] = photo_base64
     doc.pop("photo_storage_path", None)
     return doc
+
+
+@router.delete("/scan/history/detail/{scan_id}")
+async def scan_history_delete(scan_id: str, user: dict = Depends(current_user)):
+    """Delete one saved scan for good: the photo first, then the record."""
+    doc = await db.scan_history.find_one({"id": scan_id}, {"_id": 0, "user_id": 1, "photo_storage_path": 1})
+    if not doc:
+        raise HTTPException(404, "Scan not found")
+    if doc.get("user_id") != user["id"]:
+        raise HTTPException(403, "Access denied")
+    if doc.get("photo_storage_path"):
+        try:
+            await delete_raw_object_strict(doc["photo_storage_path"])
+        except Exception as exc:
+            logger.warning(f"[scan] photo delete failed for {scan_id}: {exc}")
+            raise HTTPException(503, "The scan could not be deleted right now. Please try again.") from exc
+    await db.scan_history.delete_one({"id": scan_id, "user_id": user["id"]})
+    return {"ok": True, "deleted_scan_id": scan_id}

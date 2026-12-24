@@ -18,9 +18,14 @@ export const answersKey = (userId: string) => `missing_answers_${userId}`;
 const supportKey = (userId: string) => `missing_support_${userId}`;
 export const mapUrl = (location: MissingLocation) => `https://www.google.com/maps/search/?api=1&query=${location.latitude},${location.longitude}`;
 
-export async function loadSupport(userId: string): Promise<MissingSupport> {
+/** Reads only: null when no report was started on this device. */
+export async function readSupport(userId: string): Promise<MissingSupport | null> {
   const raw = await AsyncStorage.getItem(supportKey(userId));
-  if (raw) return JSON.parse(raw);
+  return raw ? JSON.parse(raw) : null;
+}
+export async function loadSupport(userId: string): Promise<MissingSupport> {
+  const saved = await readSupport(userId);
+  if (saved) return saved;
   const support = { draftId: `missing-${Date.now()}-${Math.random().toString(36).slice(2, 12)}` };
   await saveSupport(userId, support);
   return support;
