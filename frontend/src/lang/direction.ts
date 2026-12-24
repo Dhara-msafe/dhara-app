@@ -5,13 +5,12 @@
  * starts, so there the turn shows the next time the app is opened.
  */
 import { I18nManager, Platform } from 'react-native';
-import { isRtlLanguage } from './rtl';
+import { isRtlLanguage, isRtlLayout, setLayoutCheck } from './rtl';
 import { getAppLang } from './store';
 
-/** True while screens are laid out from right to left. */
-export function isRtlLayout(): boolean {
-  return Platform.OS === 'web' ? isRtlLanguage(getAppLang()) : I18nManager.isRTL;
-}
+export { isRtlLayout };
+
+setLayoutCheck(() => (Platform.OS === 'web' ? isRtlLanguage(getAppLang()) : I18nManager.isRTL));
 
 /** Called when the chosen language changes. */
 export function applyDirection(code: string): void {
