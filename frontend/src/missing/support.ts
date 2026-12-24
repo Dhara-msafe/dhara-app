@@ -52,6 +52,17 @@ export async function closeReport(userId: string, token: string): Promise<void> 
 }
 
 // Temporary in-memory representation for PDF rendering, never persisted as base64.
+/** The person's photos, ready to print in a letter. `most` stops early when only the first is needed. */
+export async function letterPhotos(support: MissingSupport | null | undefined, token: string, most = 3): Promise<string[]> {
+  if (!support?.photosAttached) return [];
+  try {
+    const files: MissingPhoto[] = await (await photoRequest(support.draftId, token)).json();
+    return await Promise.all(files.slice(0, most).map((photo) => photoForPdf(support.draftId, photo, token)));
+  } catch {
+    throw new Error('The photos could not be loaded. Check your internet and try again, or make the letter without them.');
+  }
+}
+
 export async function photoForPdf(draftId: string, photo: MissingPhoto, token: string): Promise<string> {
   if (Platform.OS === 'web') {
     const blob = await (await photoRequest(draftId, token, photo.file_id)).blob();

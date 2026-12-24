@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
 import { letterFileName, spLetterHtml } from '@/src/missing/letter';
 import { LetterView } from '@/src/missing/LetterView';
+import { letterPhotos } from '@/src/missing/support';
 import { Body, Btn, CallBtn, Card, DateBox, Gate, H1, H2, Notice, Page, Steps, TextBox, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
 import { useVoiceTyping } from '@/src/missing/useVoiceTyping';
@@ -17,13 +18,23 @@ export default function MissingRefusedScreen() {
   const [open, setOpen] = useState(false);
   const [html, setHtml] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState<'save' | 'read' | null>(null);
+  const [withoutPhoto, setWithoutPhoto] = useState(false);
   // These boxes are about the visit, not the complaint: its "true" tick stays.
   const patch = (change: Record<string, string>) => { setHtml(''); m.patch({ ...change, declaration: answers.declaration ?? '' }); };
-  const letter = () => spLetterHtml({ answers, lang, say });
-  const save = async () => {
-    setError('');
-    try { await saveHtmlAsPdf(letter(), letterFileName('Letter_to_SP', answers.missing_name)); }
-    catch { setError('The letter could not be made. Please try again.'); }
+  const run = async (kind: 'save' | 'read', skipPhoto = false) => {
+    if (kind === 'read' && html) { setHtml(''); return; }
+    setBusy(kind); setError(''); setWithoutPhoto(false);
+    try {
+      let photos: string[] = [];
+      if (token && !skipPhoto) {
+        try { photos = await letterPhotos(m.support, token, 1); } catch (e) { setWithoutPhoto(true); throw e; }
+      }
+      const letter = spLetterHtml({ answers, lang, say, photos });
+      if (kind === 'read') setHtml(letter);
+      else await saveHtmlAsPdf(letter, letterFileName('Letter_to_SP', answers.missing_name));
+    } catch (e: any) { setError(e?.message || 'The letter could not be made. Please try again.'); }
+    finally { setBusy(null); }
   };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/missing/result'));
 
@@ -47,9 +58,10 @@ export default function MissingRefusedScreen() {
             <TextBox id="refused_officer" label={say('Name and rank of the officer')} say={say} voice={voice} value={answers.refused_officer ?? ''} onChange={(v) => patch({ refused_officer: v })} />
             <TextBox id="refused_reason" label={say('What did they say?')} say={say} voice={voice} long value={answers.refused_reason ?? ''} onChange={(v) => patch({ refused_reason: v })} />
             <TextBox id="sp_district" label={say('District or city of the police office')} say={say} voice={voice} value={answers.sp_district ?? ''} onChange={(v) => patch({ sp_district: v })} />
-            <Btn testID="missing-sp-save" icon="download-outline" label={say('Save as PDF or print')} onPress={save} />
-            <Btn testID="missing-sp-read" kind="light" icon={html ? 'eye-off-outline' : 'eye-outline'} label={say(html ? 'Hide it' : 'Read it')} onPress={() => setHtml(html ? '' : letter())} />
-            {!!error && <Notice>{say(error)}</Notice>}
+            <Btn testID="missing-sp-save" icon="download-outline" label={say('Save as PDF or print')} busy={busy === 'save'} disabled={!!busy} onPress={() => run('save')} />
+            <Btn testID="missing-sp-read" kind="light" icon={html ? 'eye-off-outline' : 'eye-outline'} label={say(html ? 'Hide it' : 'Read it')} busy={busy === 'read'} disabled={!!busy} onPress={() => run('read')} />
+            {!!error && <Notice testID="missing-sp-error">{say(error)}</Notice>}
+            {withoutPhoto && <Btn testID="missing-sp-no-photo" kind="light" label={say('Make it without photos')} onPress={() => run('save', true)} />}
             {!!html && <LetterView html={html} title={say('Write to the Superintendent of Police')} />}
           </>}
         </Card>
