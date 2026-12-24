@@ -1898,7 +1898,7 @@ NEVER invent or substitute a different crime detail, object, or label than what 
 # prompt template and the offline fallback template never drift out of sync
 # with each other (previously the fallback omitted any such caveat at all).
 _BNS_SECTION_DISCLAIMER = (
-    "The BNS sections named above are suggestions from DHARA. They are indicative only "
+    "The BNS sections named above are suggestions only. They are indicative "
     "and have not been separately verified. The investigating officer decides the final sections."
 )
 

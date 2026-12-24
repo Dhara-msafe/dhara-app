@@ -117,7 +117,7 @@ def build_fir_pdf(draft: str, evidence_files: list[dict], contents: dict[str, by
     contents = contents or {}
     _register_fonts()
     story = [
-        _paragraph("DHARA — FIR Citizen Draft", bold=True, fontSize=15, leading=21, spaceAfter=8),
+        _paragraph("Police Complaint (Citizen Draft)", bold=True, fontSize=15, leading=21, spaceAfter=8),
         _paragraph(
             "This is a citizen draft — NOT a registered FIR. "
             "Present this document at the nearest police station.",
@@ -155,7 +155,7 @@ def build_fir_pdf(draft: str, evidence_files: list[dict], contents: dict[str, by
 
     buf = io.BytesIO()
     SimpleDocTemplate(
-        buf, pagesize=A4, title="FIR Citizen Draft",
+        buf, pagesize=A4, title="Police Complaint (Citizen Draft)",
         rightMargin=2 * cm, leftMargin=2 * cm, topMargin=1.6 * cm, bottomMargin=1.6 * cm,
     ).build(story)
     return _with_pdf_pages(buf.getvalue(), pdfs) if pdfs else buf.getvalue()

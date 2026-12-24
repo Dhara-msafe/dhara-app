@@ -140,7 +140,7 @@ h2{color:#082B4F;font-size:18px;margin-bottom:4px;}
 .warn{background:#FFF4E6;border-left:4px solid #E8B956;padding:10px;font-size:12px;color:#555;margin-bottom:16px;}
 pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New',monospace;}</style>
 </head><body>
-<h2>FIR Complaint Draft — DHARA</h2>
+<h2>Police Complaint Draft</h2>
 <div class="warn"><strong>CITIZEN DRAFT — NOT A REGISTERED FIR.</strong> Present at any police station for official registration under Section 173(1) BNSS.</div>
 <pre>${draftText.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
 </body></html>`;
@@ -163,7 +163,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
     if (!draftText) return;
     setSharing(true);
     try {
-      await shareExternal({ message: draftText, title: 'FIR Complaint Draft (DHARA)' });
+      await shareExternal({ message: draftText, title: 'Police Complaint Draft' });
     } catch {
       Alert.alert('Share failed', 'Could not share the draft.');
     } finally {
@@ -178,7 +178,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
       const blob = new Blob([draftText], { type: 'text/plain' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'FIR_Draft_DHARA.txt';
+      a.href = url; a.download = 'Police_Complaint_Draft.txt';
       a.click();
       URL.revokeObjectURL(url);
       return;

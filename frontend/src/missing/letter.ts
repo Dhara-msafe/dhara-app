@@ -71,9 +71,9 @@ const TEXT = {
   unknown: { en: 'Not known', hi: 'पता नहीं', mr: 'माहीत नाही' },
   none: { en: 'None', hi: 'कोई नहीं', mr: 'काहीही नाही' },
   note: {
-    en: 'Draft prepared with DHARA. It has not been sent to the police. Sign it and hand it in at a police station. In an emergency call 112. For a missing child also call 1098.',
-    hi: 'यह मसौदा DHARA की मदद से बना है। यह पुलिस को नहीं भेजा गया है। हस्ताक्षर करके इसे थाने में दें। आपात स्थिति में 112 पर कॉल करें। बच्चा लापता हो तो 1098 पर भी कॉल करें।',
-    mr: 'हा मसुदा DHARA च्या मदतीने तयार केला आहे. तो पोलिसांना पाठवलेला नाही. सही करून पोलीस ठाण्यात द्या. आणीबाणीत 112 वर कॉल करा. मूल बेपत्ता असल्यास 1098 वरही कॉल करा.',
+    en: 'This is a draft. It has not been sent to the police. Sign it and hand it in at a police station. In an emergency call 112. For a missing child also call 1098.',
+    hi: 'यह एक मसौदा है। यह पुलिस को नहीं भेजा गया है। हस्ताक्षर करके इसे थाने में दें। आपात स्थिति में 112 पर कॉल करें। बच्चा लापता हो तो 1098 पर भी कॉल करें।',
+    mr: 'हा एक मसुदा आहे. तो पोलिसांना पाठवलेला नाही. सही करून पोलीस ठाण्यात द्या. आणीबाणीत 112 वर कॉल करा. मूल बेपत्ता असल्यास 1098 वरही कॉल करा.',
   },
 };
 
@@ -87,7 +87,7 @@ export function missingLetterHtml(input: {
   photos?: string[];
   company?: string;
 }): string {
-  const { answers, lang, location, locationUrl, photos = [], company } = input;
+  const { answers, lang, location, locationUrl, photos = [] } = input;
   const say = (t: T) => t[lang] || t.en;
   const clean = (key: string) => {
     const v = (answers[key] || '').trim();
@@ -139,6 +139,6 @@ ${point ? `<tr><th>${say(TEXT.location)}</th><td>${point}${location?.accuracy ? 
 <p>${say(TEXT.signature)}: ${BLANK}${BLANK}</p>
 <p>${show('reporter_name')}<br/>${say(TEXT.address)}: ${show('reporter_address')}<br/>${say(TEXT.mobile)}: ${show('reporter_mobile')}</p></div>
 ${photos.length ? `<h2>${say(TEXT.photos)}</h2>${photos.map((src, i) => `<figure><img src="${src}"/><figcaption>${say(TEXT.photo)} ${i + 1}</figcaption></figure>`).join('')}` : ''}
-<div class="note">${say(TEXT.note)}${company ? ` © DHARA · ${escapeHtml(company)}` : ''}</div>
+<div class="note">${say(TEXT.note)}</div>
 </body></html>`;
 }
