@@ -9,33 +9,49 @@ import * as Clipboard from 'expo-clipboard';
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { draftByType } from '@/src/drafts';
+import { handedOver } from '@/src/fir/complaintLetters';
 import { addToHistory } from '@/src/draftHistory';
 // NF-UI-REV-04 (Group E, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring. No API/routing/state changes.
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { focusRingStyle } from '@/src/a11yFocus';
 
-import { shareExternal } from '@/src/outbound';
+import { shareExternal, shouldDispatch } from '@/src/outbound';
+import { letterHtml, pdfFileName } from '@/src/letterHtml';
+import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { HowToSend } from '@/src/ui/HowToSend';
 
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1.
 const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
 
+// Send only works where sharing is switched on; a button that does nothing is left out.
+const CAN_SHARE = shouldDispatch('external_share');
+
 export default function DraftForm() {
   const { type, prefill } = useLocalSearchParams<{ type: string; prefill?: string }>();
   const router = useRouter();
-  const { token, refreshUser } = useAuth();
+  const { token, user, refreshUser } = useAuth();
   const spec = useMemo(() => draftByType(String(type)), [type]);
-  const [values, setValues] = useState<Record<string, string>>(() => {
-    if (!prefill) return {};
+  const [typed, setTyped] = useState<Record<string, string>>(() => {
+    if (!prefill) return handedOver(String(type));
     try {
       const parsed = JSON.parse(String(prefill));
       return typeof parsed === 'object' && parsed ? parsed : {};
     } catch { return {}; }
   });
+  // The name and number are already in the profile, so nobody types them again.
+  // Anything typed or scanned wins, also when a box is cleared.
+  const values = useMemo<Record<string, string>>(() => ({
+    ...(user && !user.is_guest && user.name && { sender_name: user.name }),
+    ...(user && !user.is_guest && user.phone && { sender_phone: user.phone }),
+    ...typed,
+  }), [user, typed]);
   const [generated, setGenerated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [savingPdf, setSavingPdf] = useState(false);
   const hasPrefill = !!prefill;
+  const [fromComplaint] = useState(() => !prefill && Object.keys(handedOver(String(type))).length > 0);
 
   if (!spec) {
     return (
@@ -45,7 +61,8 @@ export default function DraftForm() {
     );
   }
 
-  const set = (k: string, v: string) => setValues((p) => ({ ...p, [k]: v }));
+  const dateCheck = spec.dateCheck?.(values) || null;
+  const set = (k: string, v: string) => setTyped((p) => ({ ...p, [k]: v }));
 
   const onGenerate = async () => {
     if (!token) return;
@@ -80,7 +97,7 @@ export default function DraftForm() {
       setGenerated(text);
       // Save to on-device history so the user can reopen, edit or resend this
       // exact notice later without spending another draft from the quota.
-      addToHistory({ type: spec.type, title: spec.title, text, lang: 'en' }).catch(() => {});
+      if (!spec.keepOffDevice) addToHistory({ type: spec.type, title: spec.title, text, lang: 'en' }).catch(() => {});
       refreshUser().catch(() => {});
     } catch {
       crossAlert('Could not create the notice', 'Please check your connection and try again.');
@@ -94,6 +111,21 @@ export default function DraftForm() {
     await Clipboard.setStringAsync(generated);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const onSavePdf = async () => {
+    if (!generated) return;
+    setSavingPdf(true);
+    try {
+      const name = spec.keepOffDevice ? 'Application' : spec.title;
+      await saveHtmlAsPdf(letterHtml(name, generated), pdfFileName(name));
+    } catch {
+      crossAlert('Could not make the PDF', spec.keepOffDevice
+        ? 'Please try again, or use Copy. Do not leave this page yet: the letter is not kept in the app.'
+        : 'Your notice is safe in Notice history. Please try again, or use Copy.');
+    } finally {
+      setSavingPdf(false);
+    }
   };
 
   const onShare = async () => {
@@ -116,7 +148,7 @@ export default function DraftForm() {
         >
           <Ionicons name="chevron-back" size={26} color={theme.colors.navy} />
         </Pressable>
-        <Text style={styles.h1} numberOfLines={1}>{spec.title}</Text>
+        <Text style={styles.h1} numberOfLines={2}>{spec.title}</Text>
         <View style={{ width: 26 }} />
       </View>
 
@@ -125,19 +157,29 @@ export default function DraftForm() {
           <ScrollView contentContainerStyle={styles.scroll}>
             <View style={styles.deadlineCard}>
               <Ionicons name="time-outline" size={16} color={theme.colors.error} />
-              <Text style={styles.deadlineText}>{spec.deadline}</Text>
+              <Text style={styles.deadlineText}>{dateCheck?.text || spec.deadline}</Text>
             </View>
             {/* Mandatory legal disclosure above every generated notice */}
             <View style={styles.legalDisclaimer} testID="draft-legal-disclaimer">
               <Ionicons name="information-circle-outline" size={16} color={theme.colors.onSurfaceSecondary} />
               <Text style={styles.legalDisclaimerText}>
                 This is a template for your use. Review all details before submitting.{' '}
-                DHARA does not create an advocate-client relationship.
+                DHARA does not create an advocate-client relationship.{' '}
+                If you can, show it to a lawyer or free legal aid (15100) first.
               </Text>
             </View>
+            {spec.keepOffDevice && (
+              <View style={styles.prefillBanner} testID="draft-private-note">
+                <Ionicons name="lock-closed-outline" size={16} color={theme.colors.brand} />
+                <Text style={styles.prefillBannerText}>
+                  Could someone else open this phone? This letter is not kept in the app. A PDF you save stays on the phone, so delete it after printing.
+                </Text>
+              </View>
+            )}
             <View style={styles.output} testID="draft-output">
               <Text style={styles.outputText} selectable>{generated}</Text>
             </View>
+            <HowToSend steps={spec.howToSend} />
           </ScrollView>
           <View style={styles.actionBar}>
             <Pressable
@@ -151,6 +193,18 @@ export default function DraftForm() {
               <Text style={styles.secondaryBtnText}>{copied ? 'Copied' : 'Copy'}</Text>
             </Pressable>
             <Pressable
+              testID="draft-pdf"
+              style={(s) => [styles.primaryBtn, savingPdf && { opacity: 0.6 }, focusRingStyle(s)]}
+              onPress={onSavePdf}
+              disabled={savingPdf}
+              accessibilityRole="button"
+              accessibilityLabel="Save as PDF or print"
+              accessibilityState={{ disabled: savingPdf, busy: savingPdf }}
+            >
+              <Ionicons name="download-outline" size={18} color={theme.colors.onBrandSecondary} />
+              <Text style={styles.primaryBtnText}>Save PDF</Text>
+            </Pressable>
+            {CAN_SHARE && <Pressable
               testID="draft-share"
               style={(s) => [styles.primaryBtn, focusRingStyle(s)]}
               onPress={onShare}
@@ -159,7 +213,7 @@ export default function DraftForm() {
             >
               <Ionicons name="share-social-outline" size={18} color={theme.colors.onBrandSecondary} />
               <Text style={styles.primaryBtnText}>Send</Text>
-            </Pressable>
+            </Pressable>}
           </View>
         </>
       ) : (
@@ -171,19 +225,42 @@ export default function DraftForm() {
               <Ionicons name="time-outline" size={16} color={theme.colors.error} />
               <Text style={styles.deadlineText}>{spec.deadline}</Text>
             </View>
+            {dateCheck && (
+              <View style={styles.deadlineCard} testID="draft-date-check" accessibilityRole="alert">
+                <Ionicons name="calendar-outline" size={16} color={theme.colors.error} />
+                <Text style={styles.deadlineText}>{dateCheck.text}</Text>
+              </View>
+            )}
             {/* Pre-generation legal disclosure */}
             <View style={styles.legalDisclaimer}>
               <Ionicons name="information-circle-outline" size={16} color={theme.colors.onSurfaceSecondary} />
               <Text style={styles.legalDisclaimerText}>
                 This is a template for your use. Review all details before submitting.{' '}
-                DHARA does not create an advocate-client relationship.
+                DHARA does not create an advocate-client relationship.{' '}
+                If you can, show it to a lawyer or free legal aid (15100) first.
               </Text>
             </View>
+            {spec.keepOffDevice && (
+              <View style={styles.prefillBanner} testID="draft-private-note">
+                <Ionicons name="lock-closed-outline" size={16} color={theme.colors.brand} />
+                <Text style={styles.prefillBannerText}>
+                  Could someone else open this phone? This letter is not kept in the app. A PDF you save stays on the phone, so delete it after printing.
+                </Text>
+              </View>
+            )}
+            {fromComplaint && (
+              <View style={styles.prefillBanner} testID="draft-from-complaint">
+                <Ionicons name="checkmark-circle-outline" size={16} color={theme.colors.brand} />
+                <Text style={styles.prefillBannerText}>
+                  We filled in what you told us in your police complaint. Check it, and add what is missing.
+                </Text>
+              </View>
+            )}
             {hasPrefill && (
               <View style={styles.prefillBanner} testID="draft-prefill-banner">
                 <Ionicons name="scan-outline" size={16} color={theme.colors.brand} />
                 <Text style={styles.prefillBannerText}>
-                  Some fields were filled in from your scanned document — please check each one before writing the notice.
+                  Some fields were filled in from your scanned document — please check each one before writing the letter.
                 </Text>
               </View>
             )}
@@ -204,7 +281,7 @@ export default function DraftForm() {
               </View>
             ))}
             <Text style={styles.hint}>
-              Leave a field blank and a blank line appears in the notice for you to fill by hand.
+              Leave a field blank and a blank line appears in the letter for you to fill by hand.
             </Text>
           </KeyboardAwareScrollView>
           <View style={styles.actionBar}>
@@ -214,7 +291,7 @@ export default function DraftForm() {
               onPress={onGenerate}
               disabled={busy}
               accessibilityRole="button"
-              accessibilityLabel="Write my notice"
+              accessibilityLabel="Write my letter"
               accessibilityState={{ disabled: busy, busy }}
             >
               {busy ? (
@@ -222,7 +299,7 @@ export default function DraftForm() {
               ) : (
                 <>
                   <Ionicons name="document-text-outline" size={18} color={theme.colors.onBrandSecondary} />
-                  <Text style={styles.primaryBtnText}>Write my notice</Text>
+                  <Text style={styles.primaryBtnText}>Write my letter</Text>
                 </>
               )}
             </Pressable>

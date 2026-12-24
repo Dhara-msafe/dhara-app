@@ -29,6 +29,9 @@ from typing import Optional
 import httpx
 import logging
 
+from fir_texts import (
+    DETAILS, FALLBACK_LETTER, HELPLINES, detail_value, label, reply_to_english, tr_reply, type_name,
+)
 from services.llm_client import LlmChat, UserMessage, light_model, main_model
 
 logger = logging.getLogger("fir_engine")
@@ -172,10 +175,41 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
         "ta": "நான் பாதுகாப்பாக இருக்கிறேன் — தொடரவும்",
     },
     "thanks_sharing": {
-        "en": "Thank you for sharing that. I can see this involves {types_str}.\n\nI have a few clarifying questions to complete your complaint.\n\n{suffix}",
+        "en": "Thank you for telling me. I've noted this as {types_str}.\n\nJust a few questions to complete your complaint.\n\n{suffix}",
         "hi": "साझा करने के लिए धन्यवाद। मैं देख सकता हूँ कि यह {types_str} से संबंधित है।\n\nआपकी शिकायत पूरी करने के लिए कुछ सवाल हैं।\n\n{suffix}",
         "mr": "सांगितल्याबद्दल धन्यवाद. हे {types_str} शी संबंधित आहे.\n\nतक्रार पूर्ण करण्यासाठी काही प्रश्न आहेत.\n\n{suffix}",
         "ta": "பகிர்ந்துகொண்டதற்கு நன்றி. இது {types_str} தொடர்பானது.\n\nபுகாரை முழுமையாக்க சில கேள்விகள் கேட்கிறேன்.\n\n{suffix}",
+    },
+    "hello": {
+        "en": "Hello! I'm DHARA, your legal assistant.\nI'll help you write your police complaint, one step at a time.",
+        "hi": "नमस्ते! मैं DHARA हूँ, आपकी कानूनी सहायक।\nमैं पुलिस शिकायत लिखने में एक-एक कदम पर आपकी मदद करूँगी।",
+        "mr": "नमस्कार! मी DHARA, तुमची कायदेशीर सहाय्यक.\nपोलीस तक्रार लिहिण्यात मी एक-एक पाऊल तुमची मदत करेन.",
+        "ta": "வணக்கம்! நான் DHARA, உங்கள் சட்ட உதவியாளர்.\nகாவல்துறை புகாரை எழுத படிப்படியாக உதவுகிறேன்.",
+    },
+    "bad_time": {
+        "en": "That time doesn't look valid. Please type it like 2:30 PM.",
+        "hi": "यह समय सही नहीं लग रहा। कृपया ऐसे लिखें: 2:30 PM।",
+        "mr": "ही वेळ बरोबर वाटत नाही. कृपया असे लिहा: 2:30 PM.",
+        "ta": "இந்த நேரம் சரியாக இல்லை. இப்படி எழுதுங்கள்: 2:30 PM.",
+    },
+    "updated": {
+        "en": "Done, I've updated that.",
+        "hi": "हो गया, मैंने बदल दिया है।",
+        "mr": "झाले, मी बदल केला आहे.",
+        "ta": "மாற்றிவிட்டேன்.",
+    },
+    "not_updated": {
+        "en": "I couldn't tell what to change. Please say it like: \"change my name to Asha\".",
+        "hi": "समझ नहीं आया कि क्या बदलना है। ऐसे लिखें: \"मेरा नाम आशा कर दें\"।",
+        "mr": "काय बदलायचे ते समजले नाही. असे लिहा: \"माझे नाव आशा करा\".",
+        "ta": "எதை மாற்ற வேண்டும் என்று புரியவில்லை. இப்படி எழுதுங்கள்: \"என் பெயரை ஆஷா என மாற்றவும்\".",
+    },
+    # Used when the story fits none of the listed types ("other").
+    "thanks_plain": {
+        "en": "Thank you for telling me. Just a few questions to complete your complaint.\n\n{suffix}",
+        "hi": "बताने के लिए धन्यवाद। शिकायत पूरी करने के लिए बस कुछ सवाल हैं।\n\n{suffix}",
+        "mr": "सांगितल्याबद्दल धन्यवाद. तक्रार पूर्ण करण्यासाठी फक्त काही प्रश्न आहेत.\n\n{suffix}",
+        "ta": "சொன்னதற்கு நன்றி. புகாரை முடிக்க சில கேள்விகள் மட்டும்.\n\n{suffix}",
     },
     "welcome_back": {
         "en": "Welcome back! Continuing from where you left off.\n\n{suffix}",
@@ -276,10 +310,10 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
         "ta": "திரும்பு",
     },
     "summary_correct": {
-        "en": "Here is a summary of your complaint:\n\n{summary}\n\nIs everything correct? Shall I generate your FIR draft?",
-        "hi": "यहाँ आपकी शिकायत का सारांश है:\n\n{summary}\n\nक्या सब कुछ सही है? क्या मैं FIR मसौदा तैयार करूँ?",
-        "mr": "तुमच्या तक्रारीचा सारांश:\n\n{summary}\n\nसर्व काही बरोबर आहे का? FIR मसुदा तयार करू का?",
-        "ta": "உங்கள் புகாரின் சுருக்கம்:\n\n{summary}\n\nஎல்லாம் சரியா? FIR டிராஃப்ட்டை உருவாக்கட்டுமா?",
+        "en": "Please check your complaint:\n\n{summary}\n\nIs everything correct? Shall I write your FIR draft?",
+        "hi": "कृपया अपनी शिकायत जाँच लें:\n\n{summary}\n\nक्या सब कुछ सही है? क्या मैं FIR मसौदा तैयार करूँ?",
+        "mr": "कृपया तुमची तक्रार तपासा:\n\n{summary}\n\nसर्व काही बरोबर आहे का? FIR मसुदा तयार करू का?",
+        "ta": "உங்கள் புகாரைச் சரிபார்க்கவும்:\n\n{summary}\n\nஎல்லாம் சரியா? FIR டிராஃப்ட்டை உருவாக்கட்டுமா?",
     },
     "yes_generate": {
         "en": "Yes, generate my draft",
@@ -340,9 +374,9 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
 # Probe question translations (hi / mr / ta only; falls back to English PROBE_Q["message"])
 _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
     "probe_date": {
-        "hi": "यह कब हुआ? (तिथि और वर्ष यदि संभव हो)",
-        "mr": "हे केव्हा झाले? (तारीख आणि वर्ष शक्य असल्यास)",
-        "ta": "இது எப்போது நடந்தது? (தேதி மற்றும் ஆண்டு சாத்தியமாயின்)",
+        "hi": 'यह कब हुआ?\nतारीख और लगभग समय बताएं, जैसे "कल शाम 7 बजे"।',
+        "mr": 'हे केव्हा झाले?\nतारीख आणि अंदाजे वेळ सांगा, जसे "काल संध्याकाळी 7 वाजता".',
+        "ta": 'இது எப்போது நடந்தது?\nதேதியும் தோராயமான நேரமும் சொல்லுங்கள், உதாரணம் "நேற்று மாலை 7 மணி".',
     },
     "probe_time": {
         "hi": "यह लगभग किस समय हुआ?",
@@ -350,9 +384,9 @@ _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
         "ta": "இது தோராயமாக எத்தனை மணிக்கு நடந்தது?",
     },
     "probe_place_text": {
-        "hi": "यह कहाँ हुआ? (क्षेत्र / सड़क / शहर / राज्य)",
-        "mr": "हे कुठे झाले? (परिसर / रस्ता / शहर / राज्य)",
-        "ta": "இது எங்கே நடந்தது? (பகுதி / தெரு / நகரம் / மாநிலம்)",
+        "hi": 'यह कहाँ हुआ?\nइलाका और शहर बताएं, और कोई पहचान जैसे लैंडमार्क या बस नंबर।',
+        "mr": 'हे कुठे झाले?\nपरिसर आणि शहर सांगा, आणि एखादी खूण जसे लँडमार्क किंवा बस क्रमांक.',
+        "ta": 'இது எங்கே நடந்தது?\nபகுதி, நகரம், மற்றும் அடையாளம் (அருகிலுள்ள இடம் அல்லது பேருந்து எண்) சொல்லுங்கள்.',
     },
     "probe_place_gps": {
         "hi": "क्या आप GPS से सटीक घटना स्थान बताना चाहेंगे?\n(पुलिस को सटीक स्थान पहचानने में मदद करता है — वैकल्पिक)",
@@ -360,14 +394,14 @@ _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
         "ta": "GPS மூலம் துல்லியமான சம்பவ இடத்தை குறிக்க விரும்புகிறீர்களா?\n(விருப்பத்தேர்வு)",
     },
     "probe_theft_items": {
-        "hi": "वास्तव में क्या चोरी हुआ? प्रत्येक वस्तु और अनुमानित मूल्य बताएं।",
-        "mr": "नक्की काय चोरी झाले? प्रत्येक वस्तू आणि अंदाजे मूल्य सांगा.",
-        "ta": "சரியாக என்ன திருடப்பட்டது? ஒவ்வொரு பொருளையும் அதன் மதிப்பையும் சொல்லுங்கள்.",
+        "hi": 'क्या चोरी हुआ और उसकी लगभग कीमत क्या थी?\nजैसे: फ़ोन ₹20,000, पर्स में ₹3,000।',
+        "mr": 'काय चोरीला गेले आणि त्याची अंदाजे किंमत किती?\nउदा: फोन ₹20,000, पाकिटात ₹3,000.',
+        "ta": 'என்ன திருடப்பட்டது, அதன் மதிப்பு தோராயமாக எவ்வளவு?\nஉதாரணம்: தொலைபேசி ₹20,000, பர்ஸில் ₹3,000.',
     },
     "probe_injury": {
-        "hi": "क्या कोई शारीरिक रूप से घायल हुआ? किसी को चिकित्सा सहायता की जरूरत पड़ी?",
-        "mr": "कोणी शारीरिकदृष्ट्या जखमी झाले का? कोणाला वैद्यकीय मदत लागली का?",
-        "ta": "யாரேனும் உடல் ரீதியாக காயமடைந்தார்களா?",
+        "hi": 'क्या किसी को चोट लगी?',
+        "mr": 'कोणाला दुखापत झाली का?',
+        "ta": 'யாருக்காவது காயம் ஏற்பட்டதா?',
     },
     "probe_assault_mlc": {
         "hi": "क्या आप अस्पताल या डॉक्टर के पास गए? क्या Medico-Legal Certificate (MLC) है?",
@@ -375,9 +409,9 @@ _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
         "ta": "மருத்துவமனை சென்றீர்களா? MLC உள்ளதா?",
     },
     "probe_cyber_amount": {
-        "hi": "कितना पैसा खोया? (₹ में)\nकौन सा प्लेटफॉर्म? (UPI / बैंक / वेबसाइट / ऐप)",
-        "mr": "किती पैसे गेले? (₹ मध्ये)\nकोणते प्लॅटफॉर्म? (UPI / बँक / वेबसाइट / ऐप)",
-        "ta": "எவ்வளவு பணம் இழந்தீர்கள்? (₹)\nஎந்த தளம்? (UPI / வங்கி / வலைதளம் / ஆப்)",
+        "hi": 'कितना पैसा गया, और किस बैंक खाते या UPI ID से गया?\nजैसे: UPI से ₹20,000, मेरे SBI खाते से जिसके आखिरी अंक 1234 हैं। आखिरी 4 अंक काफ़ी हैं।',
+        "mr": 'किती पैसे गेले, आणि कोणत्या बँक खात्यातून किंवा UPI ID वरून गेले?\nउदा: UPI ने ₹20,000, माझ्या SBI खात्यातून, शेवटचे अंक 1234. शेवटचे 4 अंक पुरेसे आहेत.',
+        "ta": 'எவ்வளவு பணம் இழந்தீர்கள், எந்த வங்கிக் கணக்கு அல்லது UPI ID-யிலிருந்து சென்றது?\nஉதாரணம்: UPI மூலம் ₹20,000, 1234 என முடியும் என் SBI கணக்கிலிருந்து. கடைசி 4 இலக்கங்கள் போதும்.',
     },
     "probe_harassment_online": {
         "hi": "क्या यह उत्पीड़न ऑनलाइन हुआ, व्यक्तिगत रूप से, या दोनों?",
@@ -385,14 +419,14 @@ _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
         "ta": "இந்த தொல்லை ஆன்லைனில் நடந்ததா, நேரடியாகவா, இல்லை இரண்டுமா?",
     },
     "probe_accused": {
-        "hi": "क्या आप जानते हैं कि यह किसने किया? (नाम, उम्र, पहचान, या संबंध — या 'पता नहीं' लिखें)",
-        "mr": "हे कोणी केले हे तुम्हाला माहीत आहे का? (नाव, वय, वर्णन — किंवा 'माहीत नाही' लिहा)",
-        "ta": "யார் இதை செய்தார்கள் என்று தெரியுமா? (பெயர், வயது — அல்லது 'தெரியாது' சொல்லுங்கள்)",
+        "hi": 'क्या आप जानते हैं यह किसने किया?\nनाम, या वे कैसे दिखते थे।',
+        "mr": 'हे कोणी केले माहीत आहे का?\nनाव, किंवा ते कसे दिसत होते.',
+        "ta": 'இதைச் செய்தது யார் என்று தெரியுமா?\nபெயர், அல்லது அவர்களின் தோற்றம்.',
     },
     "probe_witnesses": {
-        "hi": "क्या कोई गवाह थे? (नाम और संपर्क नंबर यदि उपलब्ध हो)",
-        "mr": "काही साक्षीदार होते का? (नाव आणि संपर्क क्रमांक उपलब्ध असल्यास)",
-        "ta": "சாட்சிகள் இருந்தார்களா? (பெயர்கள் மற்றும் தொடர்பு எண்கள் கிடைத்தால்)",
+        "hi": 'क्या किसी और ने यह देखा?\nअगर हाँ, तो उनके नाम या फ़ोन नंबर, अगर हों।',
+        "mr": 'आणखी कोणी हे पाहिले का?\nहो असल्यास, त्यांची नावे किंवा फोन नंबर, असल्यास.',
+        "ta": 'வேறு யாராவது பார்த்தார்களா?\nஆம் எனில், அவர்களின் பெயர் அல்லது தொலைபேசி எண், இருந்தால்.',
     },
     "probe_witnesses_detail": {
         "hi": "गवाह मौजूद थे — क्या आप उनके नाम या संपर्क नंबर बता सकते हैं?",
@@ -438,9 +472,9 @@ _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
     # theft-items answer already named a phone -- doesn't re-ask "Was a
     # phone stolen?", just asks for the IMEI directly.
     "probe_stolen_phone_imei_confirmed": {
-        "hi": "आपने बताया कि फोन चोरी हुआ — IMEI नंबर पता है? (*#06# डायल करें)",
-        "mr": "तुम्ही सांगितले की फोन चोरी झाला — IMEI नंबर माहीत आहे का? (*#06# डायल करा)",
-        "ta": "ஃபோன் திருடப்பட்டது எனக் குறிப்பிட்டீர்கள் — IMEI எண் தெரியுமா? (*#06# அழையுங்கள்)",
+        "hi": 'क्या चोरी हुए फ़ोन का IMEI नंबर पता है? इससे पुलिस उसे ढूँढ सकती है।\nयह फ़ोन के डिब्बे या बिल पर लिखा होता है।',
+        "mr": 'चोरीला गेलेल्या फोनचा IMEI नंबर माहीत आहे का? त्यामुळे पोलिसांना तो शोधता येतो.\nतो फोनच्या बॉक्सवर किंवा बिलावर असतो.',
+        "ta": 'திருடப்பட்ட தொலைபேசியின் IMEI எண் தெரியுமா? அதைக் கண்டுபிடிக்க காவல்துறைக்கு உதவும்.\nஅது தொலைபேசியின் பெட்டி அல்லது ரசீதில் இருக்கும்.',
     },
     "probe_sim_blocked": {
         "hi": "क्या SIM ब्लॉक किया? (Airtel 121 / Jio 198 / BSNL 1500 पर कॉल करें)",
@@ -458,9 +492,9 @@ _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
         "ta": "Transaction ID(s) அல்லது UTR எண்களைப் பகிர்ந்துகொள்ளுங்கள்.",
     },
     "probe_scammer_contact": {
-        "hi": "ठग के संपर्क विवरण हैं? (फोन, ईमेल, UPI ID, वेबसाइट — जो भी हो)",
-        "mr": "फसवणूक करणाऱ्याचे संपर्क तपशील आहेत का? (फोन, ईमेल, UPI ID)",
-        "ta": "மோசடி செய்தவரின் தொடர்பு விவரங்கள் உள்ளதா? (ஃபோன், மின்னஞ்சல், UPI ID)",
+        "hi": 'जिसने यह किया, उसके बारे में कुछ पता है?\nनाम, फ़ोन नंबर, UPI ID, खाता या वेबसाइट, जो भी हो।',
+        "mr": 'ज्याने हे केले त्याबद्दल काही माहिती आहे का?\nनाव, फोन नंबर, UPI ID, खाते किंवा वेबसाइट, जे असेल ते.',
+        "ta": 'இதைச் செய்தவர் பற்றி ஏதாவது தெரியுமா?\nபெயர், தொலைபேசி எண், UPI ID, கணக்கு அல்லது இணையதளம்.',
     },
     "probe_dv_duration": {
         "hi": "यह कब से हो रहा है? (उदा: 3 महीने, 2 साल)",
@@ -488,9 +522,9 @@ _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
         "ta": "ICC யிடம் ஏற்கனவே புகாரளித்தீர்களா?",
     },
     "probe_consumer_company": {
-        "hi": "शामिल कंपनी या प्लेटफॉर्म का नाम?",
-        "mr": "सहभागी कंपनी किंवा प्लॅटफॉर्मचे नाव?",
-        "ta": "சம்பந்தப்பட்ட நிறுவனம் அல்லது தளம்?",
+        "hi": 'कौन सी कंपनी या विक्रेता था?\nऑर्डर नंबर, फ़ोन नंबर या वेबसाइट हो तो वह भी बताएं।',
+        "mr": 'कोणती कंपनी किंवा विक्रेता होता?\nऑर्डर नंबर, फोन नंबर किंवा वेबसाइट असल्यास तेही सांगा.',
+        "ta": 'எந்த நிறுவனம் அல்லது விற்பனையாளர்?\nஆர்டர் எண், தொலைபேசி எண், இணையதளம் இருந்தால் சேர்க்கவும்.',
     },
     "probe_consumer_order_id": {
         "hi": "ऑर्डर ID, Transaction संदर्भ, या शिकायत नंबर?",
@@ -568,6 +602,10 @@ _EMERGENCY_NARRATIVE_KW = [
     "someone following me", "following me right now", "being followed now",
     # Distress phrases
     "please call police", "running away", "he is outside",
+    # Hindi / Marathi / Tamil: calls for help only, so an ordinary past-tense
+    # story does not trigger it.
+    "मुझे बचाओ", "मुझे बचा लो", "अभी मार रहा", "मार डालेगा", "मला वाचवा",
+    "मारून टाकेल", "என்னைக் காப்பாற்ற", "என்னை காப்பாற்ற", "கொன்றுவிடுவான்",
 ]
 
 
@@ -780,6 +818,13 @@ _PLACEHOLDER_PHONE = [
 ]
 
 
+def _today() -> date:
+    """Today in India. The server runs on UTC, so between midnight and 5:30 AM
+    IST its own date is still yesterday's, and "today" was refused as a future
+    date or written into the letter one day early."""
+    return (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).date()
+
+
 def _date_validation_error(text: str) -> Optional[str]:
     """
     DHARA-B009 / S1-5: Reject impossible calendar dates (e.g. 32/13/2026) and
@@ -799,7 +844,7 @@ def _date_validation_error(text: str) -> Optional[str]:
         parsed = date(y_i, mo_i, d_i)
     except ValueError:
         return "That date doesn't look valid — please check the day and month (e.g. 15/03/2026)."
-    if parsed > date.today():
+    if parsed > _today():
         return "That date is in the future — the incident date can't be after today. Please re-check (e.g. 15/03/2026)."
     return None
 
@@ -864,6 +909,8 @@ def _is_valid_phone(text: str) -> bool:
             return False
     # Extract digits only
     digits = re.sub(r"\D", "", text)
+    if len(digits) == 12 and digits.startswith("91"):  # +91 in front
+        digits = digits[2:]
     # Indian mobile: 10 digits, starts with 6-9
     if len(digits) == 10 and digits[0] in "6789":
         return True
@@ -900,7 +947,7 @@ def _has_date_conflict(narrative: str, extracted_date: Optional[str]) -> Optiona
     """
     if not extracted_date:
         return None
-    today = date.today()
+    today = _today()
     today_str = today.isoformat()  # YYYY-MM-DD
     today_fmt = today.strftime("%d %B %Y")
 
@@ -958,7 +1005,7 @@ def _has_date_conflict(narrative: str, extracted_date: Optional[str]) -> Optiona
 
 def _fmt_date_human(date_str: Optional[str]) -> Optional[str]:
     """B-119 fix: extract_slots_llm() is instructed (see _make_extract_sys())
-    to put incident_date in ISO form (date.today().isoformat(), e.g.
+    to put incident_date in ISO form (_today().isoformat(), e.g.
     "2026-11-15") when the narrative says 'today'/'yesterday'. That raw ISO
     string was then dropped straight into the "I calculated the incident
     happened on **...**" confirmation message instead of the human-readable
@@ -1057,11 +1104,11 @@ _BNS_HEADING_TRANS: dict[str, dict[str, str]] = {
     "101": {"hi": "हत्या", "mr": "खून", "ta": "கொலை", "te": "హత్య", "kn": "ಕೊಲೆ"},
     "109": {"hi": "हत्या का प्रयास", "mr": "खुनाचा प्रयत्न", "ta": "கொலை முயற்சி", "te": "హత్యా ప్రయత్నం", "kn": "ಕೊಲೆ ಪ್ರಯತ್ನ"},
     "115": {"hi": "स्वैच्छिक चोट", "mr": "ऐच्छिक दुखापत", "ta": "விருப்பமான காயம்", "te": "స్వచ్ఛంద గాయం", "kn": "ಸ್ವಯಂಪ್ರೇರಿತ ಗಾಯ"},
-    "117": {"hi": "स्वैच्छिक चोट का प्रयास", "mr": "ऐच्छिक दुखापत करण्याचा प्रयत्न", "ta": "காயப்படுத்தும் முயற்சி"},
+    "117": {"hi": "स्वेच्छा से गंभीर चोट पहुँचाना", "mr": "इच्छापूर्वक गंभीर दुखापत करणे", "ta": "வேண்டுமென்றே கடுமையான காயம் ஏற்படுத்துதல்"},
     "303": {"hi": "चोरी", "mr": "चोरी", "ta": "திருட்டு", "te": "దొంగతనం", "kn": "ಕಳ್ಳತನ"},
-    "304": {"hi": "घर में चोरी", "mr": "घरफोडी", "ta": "வீட்டு திருட்டு", "te": "ఇంట్లో దొంగతనం", "kn": "ಮನೆ ಕಳ್ಳತನ"},
-    "309": {"hi": "लूट", "mr": "दरोडा", "ta": "கொள்ளை", "te": "దోపిడీ", "kn": "ದರೋಡೆ"},
-    "310": {"hi": "डकैती", "mr": "जमावाने दरोडा", "ta": "கும்பல் கொள்ளை", "te": "దొంగల ముఠా దోపిడీ", "kn": "ಡಕಾಯಿತಿ"},
+    "304": {"hi": "झपटमारी", "mr": "हिसकावून नेणे (स्नॅचिंग)", "ta": "பறித்துச் செல்லுதல்"},
+    "309": {"hi": "लूट", "mr": "जबरी चोरी", "ta": "கொள்ளை", "te": "దోపిడీ", "kn": "ದರೋಡೆ"},
+    "310": {"hi": "डकैती", "mr": "दरोडा", "ta": "கும்பல் கொள்ளை", "te": "దొంగల ముఠా దోపిడీ", "kn": "ಡಕಾಯಿತಿ"},
     "316": {"hi": "आपराधिक विश्वासघात", "mr": "फौजदारी विश्वासघात", "ta": "நம்பிக்கை துரோகம்", "te": "నమ్మకద్రోహం", "kn": "ನಂಬಿಕೆ ದ್ರೋಹ"},
     "318": {"hi": "धोखाधड़ी", "mr": "फसवणूक", "ta": "மோசடி", "te": "మోసం", "kn": "ವಂಚನೆ"},
     "351": {"hi": "आपराधिक धमकी", "mr": "फौजदारी धमकी", "ta": "குற்றவியல் மிரட்டல்", "te": "నేర బెదిరింపు", "kn": "ಕ್ರಿಮಿನಲ್ ಬೆದರಿಕೆ"},
@@ -1168,8 +1215,11 @@ def _is_negative(text: str) -> bool:
 _PHONE_MENTION_RE = re.compile(r"\b(phone|mobile|iphone|smartphone|handset|cell\s*phone)s?\b", re.IGNORECASE)
 
 
+_PHONE_WORDS = ("फोन", "फ़ोन", "मोबाइल", "मोबाईल", "போன்", "தொலைபேசி", "மொபைல்")
+
+
 def _mentions_phone(text: Optional[str]) -> bool:
-    return bool(text) and bool(_PHONE_MENTION_RE.search(text))
+    return bool(text) and bool(_PHONE_MENTION_RE.search(text) or any(w in text for w in _PHONE_WORDS))
 
 
 # B-75: the "Q X/Y" counter's total was recomputed fresh every turn from
@@ -1192,15 +1242,15 @@ async def _progress_total(db, sid: str, prior_max: int, done_count: int, remaini
 # ─── Probe question definitions ───────────────────────────────────────────────
 PROBE_Q: dict[str, dict] = {
     "probe_date": {
-        "message": "When did this happen? (date and year if possible)",
-        "slot": "incident_date", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip",
+        "message": "When did this happen?\nThe date and a rough time, like \"yesterday, 7 pm\".",
+        "slot": "incident_date", "input_type": INPUT_VOICE_TEXT, "skip_label": "I don't remember",
     },
     "probe_time": {
-        "message": "At approximately what time did this happen?",
-        "slot": "incident_time", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip",
+        "message": "About what time did this happen?",
+        "slot": "incident_time", "input_type": INPUT_VOICE_TEXT, "skip_label": "I don't remember",
     },
     "probe_place_text": {
-        "message": "Where did this happen? (area / street / city / state)",
+        "message": "Where did this happen?\nThe area and city, and anything that helps find it, like a landmark or bus number.",
         "slot": "incident_place_text", "input_type": INPUT_VOICE_TEXT,
     },
     "probe_place_gps": {
@@ -1210,21 +1260,21 @@ PROBE_Q: dict[str, dict] = {
     },
     # ── Incident-specific ─────────────────────────────────────────────────────
     "probe_theft_items": {
-        "message": "What exactly was stolen? List each item with approximate value.\nE.g., \"iPhone 14 — ₹80,000, wallet with ₹3,000 cash\"",
+        "message": "What was stolen, and roughly what was it worth?\nFor example: phone ₹20,000, wallet with ₹3,000.",
         "slot": "theft_items", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip",
     },
     "probe_injury": {
-        "message": "Was anyone physically injured? Did anyone need medical attention?",
+        "message": "Was anyone hurt?",
         "slot": "injury", "input_type": INPUT_QUICK_REPLY,
         "quick_replies": ["Yes — injuries occurred", "No — no injuries"],
     },
     "probe_assault_mlc": {
-        "message": "Did you go to a hospital or doctor? Do you have a Medico-Legal Certificate (MLC)?",
+        "message": "Did you go to a hospital or doctor?\nIf you have the hospital paper (Medico-Legal Certificate, MLC), please mention it.",
         "slot": "assault_mlc", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip",
     },
     "probe_cyber_amount": {
-        "message": "How much money was lost? (₹ amount)\nWhat platform was used? (UPI / bank transfer / website / app)",
-        "slot": "cyber_amount", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip",
+        "message": "How much money was lost, and from which bank account or UPI ID did it go?\nFor example: ₹20,000 by UPI from my SBI account ending 1234. The last 4 digits are enough.",
+        "slot": "cyber_amount", "input_type": INPUT_VOICE_TEXT, "skip_label": "No money was lost",
     },
     "probe_harassment_online": {
         "message": "Did this harassment happen online, in person, or both?",
@@ -1233,11 +1283,11 @@ PROBE_Q: dict[str, dict] = {
     },
     # ── Common optional slots ─────────────────────────────────────────────────
     "probe_accused": {
-        "message": "Do you know who did this?\nName, age, appearance, or relationship — or say \"Not known\".",
+        "message": "Do you know who did this?\nA name, or what they looked like.",
         "slot": "accused", "input_type": INPUT_VOICE_TEXT, "skip_label": "Not known",
     },
     "probe_witnesses": {
-        "message": "Were there any witnesses?\nNames and contact numbers if available.",
+        "message": "Did anyone else see it?\nIf yes, their names or phone numbers, if you have them.",
         "slot": "witnesses", "input_type": INPUT_VOICE_TEXT, "skip_label": "No witnesses",
     },
     "probe_witnesses_detail": {
@@ -1246,33 +1296,33 @@ PROBE_Q: dict[str, dict] = {
         "skip_label": "Not available right now",
     },
     "probe_evidence": {
-        "message": "Do you have evidence to attach?\n(Photos, videos, screenshots, medical reports, receipts — up to 10 files)",
+        "message": "Do you have any photos, videos, bills or screenshots to add?\nUp to 10 files.",
         "slot": None, "input_type": INPUT_EVIDENCE,
         "skip_label": "No evidence to upload",
     },
     # ── Informant details (always required for the final draft) ───────────────
     "probe_informant_name": {
-        "message": "Almost done! I need your personal details for the FIR.\n\nYour full name (as it will appear on the complaint):",
+        "message": "Almost done. What is your full name?",
         "slot": "informant_name", "input_type": INPUT_VOICE_TEXT,
     },
     "probe_informant_address": {
-        "message": "Your full address (house/flat number, street, area, city, PIN code):",
+        "message": "What is your full address?\nHouse number, street, area, city and PIN code.",
         "slot": "informant_address", "input_type": INPUT_VOICE_TEXT,
     },
     "probe_informant_phone": {
-        "message": "Your mobile number (the police can reach you on this):",
+        "message": "What mobile number can the police reach you on?",
         # B-109 (21 Nov retest): mic offered on the phone question too. Safe:
         # a transcript lands in the editable composer before it is sent, and
         # spoken digits are normalised by _spoken_phone_to_digits().
         "slot": "informant_phone", "input_type": INPUT_VOICE_TEXT,
     },
     "probe_informant_phone_retry": {
-        "message": "That doesn't look like a valid mobile number — the police will need to reach you.\nPlease enter a 10-digit Indian mobile number:",
+        "message": "That number doesn't look right. Please type your 10-digit mobile number.",
         "slot": "informant_phone", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip — I'll share it at the station",
     },
     # ── New incident-specific probes ──────────────────────────────────────────
     "probe_force_used": {
-        "message": "Was any force, threat, or weapon used?\n(e.g., pushed, threatened, shown a weapon, snatched by force)",
+        "message": "Did they use force, a threat or a weapon?\nFor example: pushed you or showed a knife.",
         "slot": "force_used", "input_type": INPUT_QUICK_REPLY,
         "quick_replies": ["Yes, force was used", "No, no force"],
     },
@@ -1287,7 +1337,7 @@ PROBE_Q: dict[str, dict] = {
     # phone stolen?" with a skip label that would otherwise contradict what
     # they just said.
     "probe_stolen_phone_imei_confirmed": {
-        "message": "You mentioned a phone was stolen — do you know its IMEI number?\n(Dial *#06# or check Settings → About. Helps police trace and block the device)",
+        "message": "Do you know the stolen phone's IMEI number? It helps the police trace it.\nIt is printed on the phone's box or bill.",
         "slot": "stolen_phone_imei", "input_type": INPUT_TEXT,
         "skip_label": "Don't know IMEI",
     },
@@ -1302,12 +1352,12 @@ PROBE_Q: dict[str, dict] = {
         "skip_label": "No additional details",
     },
     "probe_transaction_ids": {
-        "message": "Please share the transaction ID(s) or UTR/reference number(s) from your bank or UPI app.\n(Check your SMS, email, or app history — helps police trace the fraud)",
+        "message": "Do you have the transaction ID or UTR number?\nIt is in the bank SMS or in your payment app.",
         "slot": "transaction_ids", "input_type": INPUT_TEXT,
         "skip_label": "Don't have them right now",
     },
     "probe_scammer_contact": {
-        "message": "Do you have any contact details of the scammer?\n(Phone number, email, UPI ID, website URL, bank account number — share whatever you have)",
+        "message": "Do you know anything about the person who did this?\nA name, phone number, UPI ID, account or website. Anything helps.",
         "slot": "scammer_contact", "input_type": INPUT_TEXT,
         "skip_label": "Don't have any contact details",
     },
@@ -1317,27 +1367,27 @@ PROBE_Q: dict[str, dict] = {
         "slot": "dv_duration", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip",
     },
     "probe_dv_children": {
-        "message": "Are there children (under 18) in the household affected by this?\n(You don't need to share their names — this helps the magistrate under the DV Act)",
+        "message": "Are there children under 18 at home who are affected?\nYou don't need to share their names.",
         "slot": "dv_children", "input_type": INPUT_QUICK_REPLY,
         "quick_replies": ["Yes, children are affected", "No children involved"],
     },
     # ── POSH / Workplace Harassment specific ─────────────────────────────────
     "probe_posh_employer": {
-        "message": "What is the name of your employer/company and your workplace address?",
+        "message": "What is your company's name, and where is the office?",
         "slot": "posh_employer", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip",
     },
     "probe_posh_role": {
-        "message": "What is your role at the company, and what is the harasser's designation or role?",
+        "message": "What is your job there, and what is the job of the person who did this?",
         "slot": "posh_role", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip",
     },
     "probe_posh_icc": {
-        "message": "Has this already been reported to your company's Internal Complaints Committee (ICC) under the POSH Act, 2013?",
+        "message": "Have you already told your company's Internal Complaints Committee (ICC)?",
         "slot": "posh_icc", "input_type": INPUT_QUICK_REPLY,
         "quick_replies": ["Yes — ICC complaint filed", "No — filing directly with police", "No ICC at my workplace"],
     },
     # ── Consumer / Banking Fraud specific ────────────────────────────────────
     "probe_consumer_company": {
-        "message": "What is the name of the company or platform involved?\n(e.g., Amazon, Flipkart, HDFC Bank, Paytm, local shop)",
+        "message": "Which company or seller was it?\nAdd the order number, phone number or website if you have them.",
         "slot": "consumer_company", "input_type": INPUT_VOICE_TEXT, "skip_label": "Skip",
     },
     "probe_consumer_order_id": {
@@ -1371,6 +1421,35 @@ INCIDENT_SECTIONS: dict[str, list[str]] = {
     "murder":             ["101", "109"],
     "other":              [],
 }
+# A section in this table is suggested only when the person's own words
+# mention the fact it depends on. The letter goes out over their signature,
+# so it must not name grievous hurt, voyeurism, stalking, touching or a
+# threat that they never described.
+_NEEDS_WORDS: dict[str, tuple[str, ...]] = {
+    "117": ("fractur", "broken bone", "bone broke", "broke my", "broke her", "broke his", "dislocat",
+            "lost a tooth", "lost my tooth", "teeth broke", "tooth broke", "lost sight", "lost hearing",
+            "हड्डी", "फ्रैक्चर", "हाड", "எலும்பு"),
+    "74": ("touch", "grop", "molest", "grab", "pull", "push", "hugg", "kiss", "forced himself",
+           "छुआ", "छेड़", "पकड़", "स्पर्श", "हात लाव", "தொட்ட"),
+    "77": ("voyeur", "secretly record", "secretly film", "hidden camera", "spy cam", "recorded me",
+           "filmed me", "took photos of me", "took my photo", "took my video", "bathroom", "changing room",
+           "वीडियो बना", "फोटो खींच", "व्हिडिओ काढ", "फोटो काढ"),
+    "78": ("stalk", "follow", "keeps calling", "keeps messaging", "repeatedly call", "repeatedly messag",
+           "watching me", "waits outside", "पीछा", "पाठलाग", "பின்தொடர"),
+    "351": ("threat", "blackmail", "warned me", "will kill", "kill me", "harm me", "ruin my",
+            "धमक", "धमकी", "மிரட்ட"),
+}
+_NEEDS_WORDS_FOR: set[str] = {"assault", "sexual_harassment", "posh"}
+
+
+def _stated(slots: dict, section: str) -> bool:
+    """True when the person's own answers mention what this section needs."""
+    said = " ".join(
+        str(slots.get(k) or "") for k in ("description", "injury", "assault_mlc", "words_or_threats", "harassment_mode")
+    ).lower()
+    return any(w in said for w in _NEEDS_WORDS[section])
+
+
 # Sections dropped when user confirmed NO injury
 _INJURY_REQUIRED: set[str] = {"115", "117", "124"}
 # Sections dropped when user confirmed NO property loss
@@ -1381,86 +1460,192 @@ _PROPERTY_REQUIRED: set[str] = {"303", "309", "310"}
 _FORCE_REQUIRED: set[str] = {"309"}
 
 
+def _is_label(text: Optional[str], key: str) -> bool:
+    """True when text is the button `key` in any language."""
+    t = (text or "").strip().lower()
+    return bool(t) and t in {v.strip().lower() for v in _STATIC_TRANS.get(key, {}).values()}
+
+
+def _said_no(value) -> bool:
+    """True only for an actual "no". An empty slot is not a "no": the old
+    str(None) check read "None" as one and dropped the theft sections."""
+    return isinstance(value, str) and _is_negative(value)
+
+
+_ONLINE_TYPES = {"cyber_fraud", "consumer_fraud"}
+
+
+def _online_only(incident_types: list[str]) -> bool:
+    kinds = set(incident_types) - {"other"}
+    return bool(kinds) and kinds <= _ONLINE_TYPES
+
+
+def _apply_known_facts(slots: dict, incident_types: list[str]) -> list[str]:
+    """Follow the same rules for facts read from the story as for answers:
+    theft with force is also robbery, and nothing phone-related is asked when
+    the stolen items include no phone."""
+    types = list(incident_types)
+    if "theft" in types and slots.get("force_used") == "yes" and "robbery" not in types:
+        types.append("robbery")
+    if slots.get("theft_items") and not _mentions_phone(slots["theft_items"]) \
+            and slots.get("stolen_phone_imei") is None:
+        slots["stolen_phone_imei"] = "N/A — no phone reported stolen"
+    return types
+
+
+def _own_phone_stolen(slots: dict, from_profile: list[str]) -> bool:
+    """The profile number may be the SIM that was just stolen. Forget it, so
+    the police are given a number the person can answer."""
+    if "informant_phone" in from_profile and _mentions_phone(slots.get("theft_items")):
+        from_profile.remove("informant_phone")
+        slots["informant_phone"] = None
+        return True
+    return False
+
+
 def _build_probe_queue(
     slots: dict, incident_types: list[str],
     date_conflict_msg: Optional[str] = None,
     relative_date_display: Optional[str] = None,
 ) -> list[str]:
-    """Build ordered probe queue from missing slots + incident types."""
+    """Questions still needed, in order. Only asks what the story, the profile
+    and earlier answers did not already give, and never the same thing twice.
+
+    People reach this in distress, so related questions are asked together:
+    date with time, place with its landmark and location button, company with
+    its order number. A date worked out from "today" or "yesterday" is checked
+    in the summary instead of in a question of its own."""
+    has = lambda key: slots.get(key) not in (None, "")  # noqa: E731
+    types = set(incident_types)
+    online = _online_only(incident_types)
+    taken = bool(types & {"theft", "robbery"})
     q: list[str] = []
-    # Date: conflict, relative confirmation, or ask fresh
-    if date_conflict_msg and not slots.get("incident_date"):
+
+    if not has("incident_date"):
         q.append("probe_date")
-    elif relative_date_display and slots.get("incident_date") and not slots.get("date_confirmed"):
-        q.append("probe_date_confirm")
-    elif not slots.get("incident_date"):
-        q.append("probe_date")
-    if not slots.get("incident_time"):
+    elif not has("incident_time"):
         q.append("probe_time")
-    if not slots.get("incident_place_text"):
+    if not has("incident_place_text"):
         q.append("probe_place_text")
-    q.append("probe_place_gps")  # always offered
-    # ── Incident-specific ────────────────────────────────────────────────────
-    if "theft" in incident_types and not slots.get("theft_items"):
-        q.append("probe_theft_items")
-    if "theft" in incident_types and slots.get("force_used") is None:
-        q.append("probe_force_used")
-    if "theft" in incident_types and slots.get("stolen_phone_imei") is None:
-        q.append("probe_stolen_phone_imei")
-    if "theft" in incident_types and slots.get("sim_blocked") is None:
-        q.append("probe_sim_blocked")
-    if "theft" in incident_types and slots.get("incident_place_detail") is None:
-        q.append("probe_incident_place_detail")
-    if any(t in incident_types for t in ("assault", "robbery")):
-        if slots.get("injury") is None:
+
+    if taken:
+        if not has("theft_items"):
+            q.append("probe_theft_items")
+        if "robbery" not in types and not has("force_used"):
+            q.append("probe_force_used")
+        if not has("stolen_phone_imei"):
+            q.append("probe_stolen_phone_imei_confirmed" if _mentions_phone(slots.get("theft_items"))
+                     else "probe_stolen_phone_imei")
+    if types & {"assault", "robbery"}:
+        if not has("injury"):
             q.append("probe_injury")
-        q.append("probe_assault_mlc")
-    if "cyber_fraud" in incident_types and not slots.get("cyber_amount"):
-        q.append("probe_cyber_amount")
-    if "cyber_fraud" in incident_types and not slots.get("transaction_ids"):
-        q.append("probe_transaction_ids")
-    if "cyber_fraud" in incident_types and not slots.get("scammer_contact"):
-        q.append("probe_scammer_contact")
-    if "harassment" in incident_types and slots.get("harassment_mode") is None:
-        q.append("probe_harassment_online")
-    if "sexual_harassment" in incident_types and slots.get("harassment_mode") is None:
-        q.append("probe_harassment_online")
-    # ── Domestic Violence specific ────────────────────────────────────────────
-    if "domestic_violence" in incident_types:
-        if not slots.get("dv_duration"):
-            q.append("probe_dv_duration")
-        if slots.get("dv_children") is None:
-            q.append("probe_dv_children")
-    # ── POSH / Workplace Harassment specific ──────────────────────────────────
-    if "posh" in incident_types:
-        if not slots.get("posh_employer"):
-            q.append("probe_posh_employer")
-        if not slots.get("posh_role"):
-            q.append("probe_posh_role")
-        if slots.get("posh_icc") is None:
-            q.append("probe_posh_icc")
-    # ── Consumer / Banking Fraud specific ─────────────────────────────────────
-    if "consumer_fraud" in incident_types:
-        if not slots.get("consumer_company"):
-            q.append("probe_consumer_company")
-        if not slots.get("consumer_order_id"):
-            q.append("probe_consumer_order_id")
-        if not slots.get("cyber_amount"):
+        elif slots.get("injury") == "yes" and not has("assault_mlc"):
+            q.append("probe_assault_mlc")
+    if types & _ONLINE_TYPES:
+        if "consumer_fraud" in types:
+            if not has("consumer_company"):
+                q.append("probe_consumer_company")
+            elif not has("consumer_order_id"):
+                q.append("probe_consumer_order_id")
+        if not has("cyber_amount"):
             q.append("probe_cyber_amount")
-        if not slots.get("transaction_ids"):
+        if not has("transaction_ids"):
             q.append("probe_transaction_ids")
-        if not slots.get("scammer_contact"):
+        if "consumer_fraud" not in types and not has("scammer_contact"):
             q.append("probe_scammer_contact")
-    # Common optional
-    if not slots.get("accused"):
-        q.append("probe_accused")
-    if not slots.get("witnesses"):
-        q.append("probe_witnesses")
-    # Evidence (always offered)
+    if types & {"harassment", "sexual_harassment"} and "posh" not in types and not has("harassment_mode"):
+        q.append("probe_harassment_online")
+    if "domestic_violence" in types:
+        if not has("dv_duration"):
+            q.append("probe_dv_duration")
+        if not has("dv_children"):
+            q.append("probe_dv_children")
+    if "posh" in types:
+        if not has("posh_employer"):
+            q.append("probe_posh_employer")
+        if not has("posh_role"):
+            q.append("probe_posh_role")
+        if not has("posh_icc"):
+            q.append("probe_posh_icc")
+    if not online:
+        if not has("accused"):
+            q.append("probe_accused")
+        if not has("witnesses"):
+            q.append("probe_witnesses")
     q.append("probe_evidence")
-    # Informant details (always required)
-    q.extend(["probe_informant_name", "probe_informant_address", "probe_informant_phone"])
-    return q
+    if not has("informant_name"):
+        q.append("probe_informant_name")
+    if not has("informant_address"):
+        q.append("probe_informant_address")
+    if not has("informant_phone"):
+        q.append("probe_informant_phone")
+    return list(dict.fromkeys(q))
+
+
+_TIME_RE = re.compile(
+    r"(?:\b(?:at|around|about|by)\s+)?"
+    r"(\b\d{1,2}[:.]\d{2}(?!\d|[./-]\d)\s*(?:am|pm|a\.m\.?|p\.m\.?)?"
+    r"|\b\d{1,2}\s*(?:am|pm|a\.m\.?|p\.m\.?)(?![a-z])"
+    r"|\b\d{1,2}\s*o'?clock"
+    r"|(?:सुबह|दोपहर|शाम|रात|सकाळी|दुपारी|संध्याकाळी|रात्री)(?:\s+को)?\s*\d{1,2}(?:[:.]\d{2})?\s*(?:बजे|वाजता)?"
+    r"|(?:காலை|மதியம்|மாலை|இரவு)\s*\d{1,2}(?:[:.]\d{2})?\s*(?:மணிக்கு|மணி)?"
+    r"|\d{1,2}(?:[:.]\d{2})?\s*(?:बजे|वाजता|மணிக்கு|மணி))",
+    re.IGNORECASE,
+)
+
+
+def _split_date_time(text: str) -> tuple[str, Optional[str]]:
+    """'20/12/2026 7:30 PM' -> ('20/12/2026', '7:30 PM'). A dotted date such
+    as 20.12.2026 is left alone. No time found -> (text, None)."""
+    t = (text or "").strip()
+    masked = re.sub(r"\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b", lambda x: "x" * len(x.group()), t)
+    found = _TIME_RE.search(masked)
+    if not found:
+        return t, None
+    when = t[found.start(1):found.end(1)].strip()
+    rest = re.sub(r"\s{2,}", " ", t[:found.start()] + " " + t[found.end():]).strip(" ,.-")
+    return rest, when
+
+
+_RELATIVE_DAYS = [
+    (2, ("day before yesterday", "परसों", "परवा", "நேற்று முன்தினம்")),
+    (1, ("yesterday", "last night", "कल", "काल", "நேற்று")),
+    (0, ("today", "tonight", "this morning", "this evening", "आज", "இன்று")),
+]
+
+
+def _absolute_date(text: str) -> str:
+    """'yesterday evening' -> '23 December 2026, evening', so the letter never
+    says "yesterday". Hindi "कल" can also mean tomorrow, but an incident is
+    always in the past. Anything else is returned unchanged."""
+    t = (text or "").strip()
+    try:
+        return datetime.strptime(t, "%Y-%m-%d").strftime("%d %B %Y")
+    except ValueError:
+        pass
+    low = t.lower()
+    for days, words in _RELATIVE_DAYS:
+        for w in words:
+            if low == w or low.startswith((w + " ", w + ",")):
+                day = (_today() - timedelta(days=days)).strftime("%d %B %Y")
+                part = {"last night": "night", "tonight": "night", "this morning": "morning",
+                        "this evening": "evening"}.get(w, "")
+                rest = t[len(w):].strip(" ,.")
+                extra = " ".join(x for x in (part, rest) if x)
+                return f"{day}, {extra}" if extra else day
+    return t
+
+
+def _place_text(slots: dict) -> Optional[str]:
+    """The place in the person's own words, with the shared location beside
+    it. The location used to replace the words, which lost the landmark."""
+    typed = slots.get("incident_place_text")
+    typed = str(typed).strip() if typed and _is_valid_place_response(str(typed)) else None
+    addr = slots.get("incident_gps_address")
+    addr = str(addr).strip() if addr and _is_valid_place_response(str(addr)) else None
+    if typed and addr and typed != addr:
+        return f"{typed} (location shared: {addr})"
+    return typed or addr
 
 
 # ─── Nominatim reverse geocoding ─────────────────────────────────────────────
@@ -1483,7 +1668,7 @@ async def reverse_geocode(lat: float, lng: float) -> Optional[str]:
 
 # ─── LLM slot extraction ──────────────────────────────────────────────────────
 def _make_extract_sys() -> str:
-    today_str = date.today().strftime("%d %B %Y")
+    today_str = _today().strftime("%d %B %Y")
     return f"""You are a legal intake assistant for Indian FIR complaints.
 Extract structured information from an incident narrative.
 Return ONLY valid JSON (no markdown, no explanation) with these exact fields:
@@ -1496,15 +1681,37 @@ Return ONLY valid JSON (no markdown, no explanation) with these exact fields:
   "injury": null,
   "property_loss": null,
   "words_or_threats": null,
+  "force_used": null,
+  "theft_items": null,
+  "stolen_phone_imei": null,
+  "cyber_amount": null,
+  "transaction_ids": null,
+  "scammer_contact": null,
+  "consumer_company": null,
+  "consumer_order_id": null,
+  "harassment_mode": null,
+  "dv_duration": null,
+  "dv_children": null,
+  "posh_employer": null,
+  "posh_role": null,
+  "posh_icc": null,
   "incident_types": [],
   "description": ""
 }}
+Fill a field ONLY when the citizen clearly said it. Never guess: a null field is asked later.
+theft_items: what was stolen, with value if given. cyber_amount: money lost, how it was paid, and the bank account or UPI ID it went from.
+scammer_contact: phone, UPI ID, account or website of the fraudster.
+posh_employer: employer name and workplace. posh_role: the job of the citizen AND of the harasser; null if only one is given.
+harassment_mode: "Online only" / "In person only" / "Both online and in person" / null.
+dv_duration: how long the violence has gone on. dv_children: "Yes, children are affected" / "No children involved" / null.
+posh_icc: "Yes — ICC complaint filed" / "No ICC at my workplace" / null.
 For incident_types use ONLY these exact strings (choose all that apply):
 ["theft","robbery","assault","harassment","sexual_harassment","stalking","cyber_fraud","domestic_violence","posh","consumer_fraud","murder","other"]
-For injury/property_loss: "yes" / "no" / null (null = not clearly mentioned)
-DATES: Today's date is {today_str}. When no year is specified in the narrative, assume the current year {date.today().year}.
-If the narrative says 'today', set incident_date to today's date: {date.today().isoformat()}.
-If the narrative says 'yesterday', set incident_date to {(date.today() - timedelta(days=1)).isoformat()} (yesterday).
+For injury/property_loss/force_used: "yes" / "no" / null (null = not clearly mentioned).
+force_used is "yes" when someone was pushed, hit, threatened, shown a weapon or something was snatched from them by force.
+DATES: Today's date is {today_str}. When no year is specified in the narrative, assume the current year {_today().year}.
+If the narrative says 'today', set incident_date to today's date: {_today().isoformat()}.
+If the narrative says 'yesterday', set incident_date to {(_today() - timedelta(days=1)).isoformat()} (yesterday).
 """  # noqa: E501
 
 
@@ -1518,7 +1725,7 @@ async def extract_slots_llm(narrative: str, llm_key: str) -> dict:
                 system_message=_make_extract_sys(),
             )
             .with_model(*light_model())
-            .with_params(max_tokens=600)
+            .with_params(max_tokens=1200)
         )
         result = await chat.send_message(UserMessage(text=f"NARRATIVE:\n{narrative[:2000]}"))
         raw = (result or "").strip()
@@ -1540,7 +1747,7 @@ async def extract_slots_llm(narrative: str, llm_key: str) -> dict:
 
 # ─── Correction extraction (DHARA-B012) ───────────────────────────────────────
 def _make_correction_sys() -> str:
-    today_str = date.today().strftime("%d %B %Y")
+    today_str = _today().strftime("%d %B %Y")
     return f"""You are a correction-intake assistant for an Indian FIR complaint draft.
 The citizen is correcting one or more previously given facts. Read their correction
 instruction and return ONLY valid JSON (no markdown, no explanation) containing ONLY
@@ -1548,6 +1755,20 @@ the fields that should change — omit every field that is not explicitly mentio
 Possible fields:
 {{
   "informant_name": null,
+  "informant_address": null,
+  "informant_phone": null,
+  "description": null,
+  "witnesses": null,
+  "theft_items": null,
+  "stolen_phone_imei": null,
+  "cyber_amount": null,
+  "transaction_ids": null,
+  "scammer_contact": null,
+  "consumer_company": null,
+  "consumer_order_id": null,
+  "dv_duration": null,
+  "posh_employer": null,
+  "posh_role": null,
   "incident_date": null,
   "incident_time": null,
   "incident_place_text": null,
@@ -1560,6 +1781,7 @@ For injury/force_used/property_loss use exactly the string "yes" or "no" — nev
 other value — and only include the field if the citizen's correction clearly states it.
 Today's date is {today_str}. Convert any date mentioned into YYYY-MM-DD format.
 Do not invent or guess a value for a field the citizen did not mention.
+Use "description" only if they want the account of what happened itself changed, and then return the full corrected account.
 """  # noqa: E501
 
 
@@ -1604,19 +1826,22 @@ async def suggest_sections(
     # Gather candidate section IDs
     candidates: set[str] = set()
     for t in incident_types:
-        candidates.update(INCIDENT_SECTIONS.get(t, []))
+        for sec_id in INCIDENT_SECTIONS.get(t, []):
+            if t in _NEEDS_WORDS_FOR and sec_id in _NEEDS_WORDS and not _stated(slots, sec_id):
+                continue
+            candidates.add(sec_id)
 
     # ── Consistency check with reason tracking ────────────────────────────
     dropped_ids: list[dict] = []
-    if str(slots.get("injury", "")).lower().startswith("no"):
+    if _said_no(slots.get("injury")):
         for sec_id in _INJURY_REQUIRED & candidates:
             dropped_ids.append({"section_number": sec_id, "reason_dropped": "contradicts injury=none"})
         candidates -= _INJURY_REQUIRED
-    if str(slots.get("property_loss", "")).lower().startswith("no"):
+    if _said_no(slots.get("property_loss")):
         for sec_id in _PROPERTY_REQUIRED & candidates:
             dropped_ids.append({"section_number": sec_id, "reason_dropped": "contradicts property_loss=none"})
         candidates -= _PROPERTY_REQUIRED
-    if str(slots.get("force_used", "")).lower().startswith("no"):
+    if _said_no(slots.get("force_used")):
         for sec_id in _FORCE_REQUIRED & candidates:
             dropped_ids.append({"section_number": sec_id, "reason_dropped": "contradicts force_used=none"})
         candidates -= _FORCE_REQUIRED
@@ -1673,11 +1898,45 @@ NEVER invent or substitute a different crime detail, object, or label than what 
 # prompt template and the offline fallback template never drift out of sync
 # with each other (previously the fallback omitted any such caveat at all).
 _BNS_SECTION_DISCLAIMER = (
-    "Suggested BNS sections are indicative only, drawn from DHARA's current-law "
-    "database — they have not individually passed DHARA's separate IPC↔BNS "
-    "correspondence-verification review. The investigating officer determines "
-    "final sections."
+    "The BNS sections named above are suggestions only. They are indicative "
+    "and have not been separately verified. The investigating officer decides the final sections."
 )
+
+
+def _shown_types(incident_types: Optional[list[str]], sections: list[dict]) -> list[str]:
+    """The incident types that a suggested section still supports. Only these
+    are named to the person (DHARA-B010/B011): once 309 is dropped because
+    they said "no force", "robbery" must not appear anywhere."""
+    confirmed = {s.get("section_number") for s in sections or []}
+    return [
+        t for t in incident_types or [] if t != "other"
+        and (not INCIDENT_SECTIONS.get(t) or (set(INCIDENT_SECTIONS[t]) & confirmed))
+    ]
+
+
+def _subject_facts(slots: dict) -> tuple[Optional[str], Optional[str]]:
+    """The place and date for the Subject line, in the person's own words."""
+    place = _place_text({**slots, "incident_gps_address": None}) or _place_text(slots)
+    date = str(slots.get("incident_date") or "").strip()
+    return (_short_text(place) if place else None), (date or None)
+
+
+def _letter_subject(slots: dict, types: list[str]) -> str:
+    """"Complaint of theft at <place> on <date>", from what the person said and
+    checked on the summary screen. A fact they did not give is left out. With
+    no known type, their own words are used instead (_subject_line)."""
+    if not types:
+        return _subject_line(slots.get("description"))
+    subject = "Complaint of " + " and ".join(type_name(t, "en") for t in types)
+    place, date = _subject_facts(slots)
+    if place:
+        first = place.split()[0].lower()
+        joins = first in ("at", "in", "on", "near", "outside", "inside", "behind", "opposite",
+                          "between", "from", "my", "our", "online")
+        subject += f", {place}" if joins else f" at {place}"
+    if date:
+        subject += f" on {date}" if date[0].isdigit() else f", {date}"
+    return subject
 
 
 def _subject_line(desc: Optional[str]) -> str:
@@ -1690,8 +1949,22 @@ def _subject_line(desc: Optional[str]) -> str:
     as a fixed line the model must reproduce verbatim. Shared with
     _fallback_draft() so the LLM and offline-fallback letters can never
     disagree on this line."""
-    d = (desc or "Details to be provided at the time of statement").strip()
-    return f"Complaint regarding {d[:80]}"
+    return f"Complaint regarding {_short_text(desc or 'Details to be provided at the time of statement')}"
+
+
+def _short_text(text: str) -> str:
+    d = " ".join(text.split())
+    if len(d) > 80:  # cut between words, never in the middle of one
+        d = (d[:80].rsplit(" ", 1)[0] or d[:80]).rstrip(" ,.;:-") + "..."
+    return d
+
+
+def _detail_lines(slots: dict) -> str:
+    """Every collected answer as 'Label: value' lines, for the letter."""
+    return "\n".join(
+        f"{names['en']}: {value}" for slot, _icon, names in DETAILS
+        if (value := detail_value(slots, slot))
+    )
 
 
 async def generate_draft(
@@ -1701,8 +1974,10 @@ async def generate_draft(
     language: str,
     language_name: str,
     llm_key: str,
+    incident_types: Optional[list[str]] = None,
 ) -> str:
     """Generate bilingual FIR complaint letter using Claude Sonnet."""
+    types = _shown_types(incident_types, sections)
     sec_text = "\n".join(
         f"• BNS Section {s['section_number']}: {s['section_heading']}" for s in sections
     ) or "• To be determined by the investigating officer"
@@ -1711,14 +1986,7 @@ async def generate_draft(
         (f" — {e.get('caption')}" if e.get('caption') else f" ({e.get('file_type', 'document')})")
         for i, e in enumerate(evidence_files)
     ) or "None attached at this stage"
-    loc = (slots.get("incident_gps_address") or slots.get("incident_place_text") or "[Not provided]")
-    date_str = datetime.now(timezone.utc).strftime("%d %B %Y")
-
-    # Build witness text (combine witnesses + witnesses_detail)
-    witnesses_val = slots.get("witnesses", "None mentioned")
-    witnesses_detail = slots.get("witnesses_detail")
-    if witnesses_detail and witnesses_detail.lower() not in ["not available right now", "skip", "n/a"]:
-        witnesses_val = f"{witnesses_val}; {witnesses_detail}"
+    date_str = _today().strftime("%d %B %Y")
 
     lang_line = (
         f"Then repeat the ENTIRE letter in {language_name}, "
@@ -1738,16 +2006,12 @@ async def generate_draft(
         else "GPS coordinates: NOT captured. Do NOT mention GPS or precise coordinates anywhere in the letter."
     )
 
-    # IMPORTANT: Only include incident_place_text if it actually looks like a place.
-    # Off-topic answers stored in the field are filtered here as a final safety net.
-    place_display = loc
-    if loc and not _is_valid_place_response(loc):
-        place_display = "[To be provided at the time of statement recording]"
+    # _place_text() leaves out off-topic answers as a final safety net.
+    place_display = _place_text(slots) or "To be provided at the time of statement recording"
 
-    # B-115: the Subject line is built deterministically from the
-    # complainant's own description, never left to the model to compose —
-    # see _subject_line()'s docstring.
-    subject_line = _subject_line(slots.get('description'))
+    # B-115: the Subject line is built here from the complainant's own
+    # answers, never left to the model to compose.
+    subject_line = _letter_subject(slots, types)
 
     prompt = f"""Generate a formal FIR complaint letter with the following details:
 
@@ -1759,15 +2023,7 @@ Time of incident: {slots.get('incident_time') or 'Not specified'}
 Place of incident: {place_display}
 {gps_line}
 Incident description: {slots.get('description') or 'Not provided'}
-Accused: {slots.get('accused') or 'Not identified'}
-Injury: {slots.get('injury') or 'Not reported'}
-Property loss / stolen items: {slots.get('property_loss') or 'Not reported'}{' | ' + str(slots.get('theft_items','')) if slots.get('theft_items') else ''}
-Force used: {slots.get('force_used') or 'Not reported'}
-IMEI (if phone stolen): {slots.get('stolen_phone_imei') or ''}
-Transaction IDs: {slots.get('transaction_ids') or ''}
-Scammer contact: {slots.get('scammer_contact') or ''}
-Additional details: {slots.get('cyber_amount', '')} {slots.get('assault_mlc', '')} {slots.get('harassment_mode', '')}
-Witnesses: {witnesses_val}
+{_detail_lines(slots)}
 
 Applicable BNS sections (suggested):
 {sec_text}
@@ -1777,11 +2033,13 @@ Evidence attached:
 
 Date of report: {date_str}
 
-Write the letter in English, addressed to "The Station House Officer".
+Write the letter in English, addressed to "The Station House Officer". Under it write exactly "Police Station: ____________" so the complainant can fill it in by hand.
+Include EVERY detail listed above. Do not leave any of them out.
 Write in first person throughout.
+Close the letter with a request to register the FIR and to give a free copy of it under Section 173(2) BNSS. Then write "Yours faithfully,", a line for the signature ("Signature: ____________"), the complainant's name and the contact number.
 IMPORTANT: The letter's Subject line must read EXACTLY (verbatim, do not reword, embellish, or substitute any object/crime term in it): "Subject: {subject_line}"
 IMPORTANT: NEVER use [bracket placeholders] in the letter. If a detail is missing or not provided, write "Not provided" or omit the sentence entirely. Do not leave any square bracket text in the output.
-IMPORTANT: If Injury, Force used, or Property loss above are stated as "no", explicitly state that none occurred (e.g. "No injuries were sustained," "No force or weapon was used"). Never imply force, a weapon, or an injury happened unless the corresponding field above says "yes".
+IMPORTANT: If Injury or Force or threat used above are stated as "no", explicitly state that none occurred (e.g. "No injuries were sustained," "No force or weapon was used"). Never imply force, a weapon, or an injury happened unless the corresponding field above says "yes".
 IMPORTANT: State ONLY what the details above say. NEVER invent facts, sequence of events, or the complainant's reactions (do not add phrases like "before I could raise adequate alarm" or "forcibly took" unless those words come from the incident description itself). Mention GPS or coordinates ONLY if the GPS line above says they were captured.
 {lang_line}
 
@@ -1805,24 +2063,31 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
         return (await chat.send_message(UserMessage(text=prompt)) or "").strip()
     except Exception as e:
         logger.error(f"[generate_draft] LLM failed: {e}")
-        return _fallback_draft(slots, sec_text, ev_text, date_str, place_display)
+        letter = _fallback_draft(slots, sec_text, ev_text, date_str, place_display, types)
+        if language in FALLBACK_LETTER:
+            letter += (
+                f"\n\n--- {language_name.upper()} TRANSLATION ---\n\n"
+                + _fallback_translation(slots, sections, evidence_files, language, types)
+            )
+        return letter
 
 
-def _fallback_draft(slots: dict, sec_text: str, ev_text: str, date_str: str, loc: str) -> str:
+def _fallback_draft(
+    slots: dict, sec_text: str, ev_text: str, date_str: str, loc: str, types: Optional[list[str]] = None,
+) -> str:
     name = slots.get('informant_name') or 'Complainant'
     address = slots.get('informant_address') or 'Address not provided'
     phone = slots.get('informant_phone') or 'Not provided'
     inc_date = slots.get('incident_date') or 'Date not provided'
     inc_time = slots.get('incident_time') or 'Time not provided'
     desc = slots.get('description') or 'Details to be provided at the time of statement'
-    accused = slots.get('accused') or 'Not identified'
-    injury = slots.get('injury') or 'Not reported'
-    witnesses = slots.get('witnesses') or 'None mentioned'
+    details = _detail_lines(slots)
+    details_block = f"\nDetails:\n{details}\n" if details else ""
     return f"""To,
 The Station House Officer,
-(Police Station to be filled)
+Police Station: ____________
 
-Subject: {_subject_line(desc)}
+Subject: {_letter_subject(slots, types or [])}
 
 Sir/Madam,
 
@@ -1831,25 +2096,27 @@ I, {name}, wish to register the following complaint.
 Address: {address}
 Contact: {phone}
 
-On {inc_date} at {inc_time},
-at {loc}, the following occurred:
+Date of incident: {inc_date}
+Time of incident: {inc_time}
+Place of incident: {loc}
+
+What happened:
 
 {desc}
-
-Accused: {accused}
-Injury: {injury}
-Witnesses: {witnesses}
-
+{details_block}
 Evidence attached:
 {ev_text}
 
 Applicable BNS sections (suggested):
 {sec_text}
 
-I request you to register this FIR and take appropriate legal action.
+I request you to register an FIR, take appropriate legal action, and give me a free copy of the FIR under Section 173(2) BNSS.
 
 Yours faithfully,
+
+Signature: ____________
 {name}
+Contact: {phone}
 Date: {date_str}
 
 ---
@@ -1859,44 +2126,99 @@ Present at the police station for registration under Section 173(1) BNSS.
 FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"""
 
 
-# ─── Summary builder ──────────────────────────────────────────────────────────
-def _build_summary(slots: dict, sections: list[dict], incident_types: list[str]) -> str:
-    lines: list[str] = []
-    dt = (slots.get("incident_date") or "") + (" " + slots.get("incident_time", "") if slots.get("incident_time") else "")
-    if dt.strip():
-        lines.append(f"\U0001f4c5 When: {dt.strip()}")
-    loc = slots.get("incident_gps_address") or slots.get("incident_place_text")
-    if loc and _is_valid_place_response(str(loc)):
-        lines.append(f"\U0001f4cd Where: {str(loc)[:120]}")
-    elif loc:
-        lines.append("\U0001f4cd Where: To be confirmed at the time of statement")
-    # DHARA-B010/B011: only show an incident type if a surviving (non-dropped)
-    # confirmed section actually supports it — e.g. once BNS 309 is dropped
-    # because the citizen said "no force", "Robbery" must not still appear
-    # here even though the LLM/keyword classifier first guessed it.
-    confirmed_ids = {s.get("section_number") for s in sections}
-    shown_types = [
-        t for t in incident_types
-        if not INCIDENT_SECTIONS.get(t) or (set(INCIDENT_SECTIONS.get(t, [])) & confirmed_ids)
+def _fallback_translation(
+    slots: dict, sections: list[dict], evidence_files: list[dict], lang: str, types: Optional[list[str]] = None,
+) -> str:
+    """The backup letter in the person's language. The fixed wording is
+    translated; their own words are kept exactly as they gave them."""
+    t = FALLBACK_LETTER[lang]
+    missing = t["not_given"]
+    name = slots.get("informant_name") or missing
+    phone = slots.get("informant_phone") or missing
+    desc = slots.get("description") or label("place_later", lang)
+    subject = ", ".join(filter(None, [
+        *(type_name(x, lang) for x in types), *_subject_facts(slots),
+    ])) if types else _short_text(desc)
+    facts = [
+        (t["date_of"], slots.get("incident_date") or missing),
+        (t["time_of"], slots.get("incident_time") or missing),
+        (t["place_of"], _place_text(slots) or label("place_later", lang)),
     ]
+    for slot, _icon, names in DETAILS:
+        value = detail_value(slots, slot)
+        if value:
+            yes_no = {"yes": "yes", "no": "no"}.get(value.strip().lower())
+            facts.append((names.get(lang) or names["en"], label(yes_no, lang) if yes_no else value))
+    files = [
+        f"• {i}. {e.get('filename') or 'File'}" + (f" — {e['caption']}" if e.get("caption") else "")
+        for i, e in enumerate(evidence_files or [], 1)
+    ] or [f"• {t['no_files']}"]
+    laws = [
+        f"• BNS {s['section_number']}: {_translate_bns_heading(s['section_number'], s['section_heading'], lang)}"
+        for s in sections or []
+    ] or [f"• {t['officer_decides']}"]
+    return "\n".join([
+        t["to"], t["officer"], f"{t['station']}: ____________", "",
+        f"{t['subject']}: {subject}", "",
+        t["sir"], "",
+        t["intro"], "",
+        f"{t['name']}: {name}",
+        f"{label('address', lang)}: {slots.get('informant_address') or missing}",
+        f"{label('phone', lang)}: {phone}", "",
+        f"{label('story', lang)}:", "", desc, "",
+        *[f"{k}: {v}" for k, v in facts], "",
+        f"{label('files', lang)}:", *files, "",
+        f"{label('sections', lang)}:", *laws, label("sections_note", lang), "",
+        t["request"], "",
+        t["faithfully"], "",
+        f"{t['signature']}: ____________", name, f"{t['date']}: {_today().strftime('%d/%m/%Y')}", "",
+        t["draft_note"],
+    ])
+
+
+# ─── Summary builder ──────────────────────────────────────────────────────────
+def _build_summary(
+    slots: dict, sections: list[dict], incident_types: list[str], language: str = "en",
+    evidence_files: Optional[list] = None, from_profile: Optional[list] = None,
+) -> str:
+    """Everything the person told us, on one screen, to check before the letter."""
+    lines: list[str] = []
+    when = ", ".join(str(slots[k]) for k in ("incident_date", "incident_time") if slots.get(k))
+    if when:
+        lines.append(f"\U0001f4c5 {label('when', language)}: {when}")
+    place = _place_text(slots)
+    if place:
+        lines.append(f"\U0001f4cd {label('where', language)}: {place[:250]}")
+    elif slots.get("incident_gps_address") or slots.get("incident_place_text"):
+        lines.append(f"\U0001f4cd {label('where', language)}: {label('place_later', language)}")
+    shown_types = _shown_types(incident_types, sections)
     if shown_types:
-        lines.append(f"\u2696\ufe0f Type: {', '.join(t.replace('_', ' ').title() for t in shown_types)}")
-    if slots.get("accused"):
-        lines.append(f"\U0001f464 Accused: {str(slots.get('accused', ''))[:100]}")
-    # B-75: the summary used to omit what was actually stolen entirely — it
-    # showed Injury/Accused but never theft_items, so a citizen scanning the
-    # summary before the draft had no way to check the stolen-items list
-    # the bot had recorded.
-    theft_items = slots.get("theft_items")
-    if theft_items and not str(theft_items).upper().startswith("N/A"):
-        lines.append(f"\U0001f9f3 Stolen items: {str(theft_items)[:150]}")
-    if slots.get("injury"):
-        lines.append(f"\U0001f3e5 Injury: {slots.get('injury')}")
-    if slots.get("informant_name"):
-        lines.append(f"\U0001f4dd Complainant: {slots.get('informant_name')}")
+        names = ", ".join(type_name(t, language) for t in shown_types)
+        lines.append(f"\u2696\ufe0f {label('type', language)}: {names[:1].upper() + names[1:]}")
+    story = " ".join(str(slots.get("description") or "").split())
+    if story:
+        if len(story) > 500:
+            story = story[:500].rsplit(" ", 1)[0] + "..."
+        lines.append(f"\U0001f4ac {label('story', language)}: {story}")
+    # B-75: the summary used to omit what was actually stolen ("Stolen items").
+    # It now lists every answer, from the same table the letter uses.
+    for slot, icon, names_by_lang in DETAILS:
+        value = detail_value(slots, slot)
+        if not value:
+            continue
+        if value in ("yes", "no"):
+            value = label(value, language)
+        name = names_by_lang.get(language) or names_by_lang["en"]
+        lines.append(f"{icon} {name}: {str(tr_reply(value, language))[:200]}")
+    if evidence_files:
+        lines.append(f"\U0001f4ce {label('files', language)}: {len(evidence_files)}")
+    for slot, key in (("informant_name", "you"), ("informant_phone", "phone"), ("informant_address", "address")):
+        if slots.get(slot):
+            note = f" ({label('from_profile', language)})" if slot in (from_profile or []) else ""
+            lines.append(f"\U0001f4dd {label(key, language)}: {slots[slot]}{note}")
     if sections:
-        sec_list = ", ".join(f"BNS {s['section_number']}" for s in sections[:4])
-        lines.append(f"\U0001f4cb Suggested sections: {sec_list}")
+        sec_list = "\n".join(f"• BNS {s['section_number']}: {s['section_heading']}" for s in sections[:6])
+        lines.append(f"\n\U0001f4cb {label('sections', language)}:\n{sec_list}\n{label('sections_note', language)}")
     return "\n".join(lines) or "Summary not available"
 
 
@@ -1907,8 +2229,13 @@ async def create_session(
     language: str,
     session_location_start: Optional[dict] = None,
     incident_type: Optional[str] = None,
+    user: Optional[dict] = None,
 ) -> dict:
-    """Create a fresh, blank FIR session. No carryover from any previous session."""
+    """Create a fresh, blank FIR session. No carryover from any previous session.
+
+    The signed-in person's own name and mobile number come from their profile,
+    so they are not asked for something DHARA already has. The summary shows
+    where they came from and both can be changed there."""
     sid = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     blank_slots = {
@@ -1926,6 +2253,16 @@ async def create_session(
         "posh_employer": None, "posh_role": None, "posh_icc": None,
         "consumer_company": None, "consumer_order_id": None,
     }
+    from_profile: list[str] = []
+    if user and not user.get("is_guest"):
+        name = str(user.get("name") or "").strip()
+        phone = str(user.get("phone") or "").strip()
+        if len(name) >= 2 and "@" not in name:
+            blank_slots["informant_name"] = name
+            from_profile.append("informant_name")
+        if phone and _is_valid_phone(phone):
+            blank_slots["informant_phone"] = phone
+            from_profile.append("informant_phone")
     # Pre-seed incident type if user selected a module
     pre_seeded_types: list[str] = []
     if incident_type and incident_type not in ("other", "Other", ""):
@@ -1953,6 +2290,8 @@ async def create_session(
         "session_location_start": session_location_start,
         "session_location_end": None,
         "incident_types": pre_seeded_types,
+        "picked_types": pre_seeded_types,  # what the person chose; the story only adds to it
+        "from_profile": from_profile,
         "narrative_turns": [],
         "slots": blank_slots,
         "evidence_files": [],
@@ -1980,15 +2319,11 @@ async def create_session(
             bot_message = f"{lang_msg}\n\n🔒 {safe_q}"
         else:
             bot_message = (
-                "Hello! I'm DHARA, your legal assistant.\n"
-                "I'll help you prepare a formal FIR draft step by step.\n\n"
-                f"{safe_q}"
+                f"{_tm('hello', language)}\n\n{safe_q}"
             )
     else:
         bot_message = (
-            "Hello! I'm DHARA, your legal assistant.\n"
-            "I'll help you prepare a formal FIR draft step by step.\n\n"
-            f"{safe_q}"
+            f"{_tm('hello', language)}\n\n{safe_q}"
         )
 
     return {
@@ -1997,9 +2332,30 @@ async def create_session(
         "bot_message": bot_message,
         "input_type": INPUT_QUICK_REPLY,
         "quick_replies": [_tm("safe_yes", language), _tm("safe_no", language)],
+        "quick_actions": ["continue_safe", "not_safe"],
         "safety_flags": [],
         "completed": False,
     }
+
+
+def localise_response(resp: dict, language: str) -> dict:
+    """Put the tappable answers in the person's language, and tell the app
+    that the place question can also be answered with "Use my location". An
+    app that does not know gps_option simply shows the text box."""
+    if resp.get("quick_replies"):
+        resp["quick_replies"] = [tr_reply(q, language) for q in resp["quick_replies"]]
+    if resp.get("skip_label"):
+        resp["skip_label"] = tr_reply(resp["skip_label"], language)
+    for n in resp.get("emergency_numbers") or []:
+        n["label"] = HELPLINES.get(n["number"], {}).get(language) or n["label"]
+    if resp.get("probe_key") == "probe_place_text":
+        resp["gps_option"] = True
+    return resp
+
+
+def _with(pending: list[str], *probes: str) -> list[str]:
+    """Put follow-up questions next, without ever queueing one twice."""
+    return list(dict.fromkeys([*probes, *pending]))
 
 
 # ─── Main turn processor ──────────────────────────────────────────────────────
@@ -2031,6 +2387,16 @@ async def process_turn(
     current_probe: Optional[str] = session.get("current_probe")
     incident_types: list[str] = list(session.get("incident_types", []))
 
+    # A tapped answer arrives in the person's language; store it in English.
+    said = user_message
+    if stage == STAGE_PROBE and user_message:
+        asked = PROBE_Q.get(current_probe, {})
+        user_message = reply_to_english(user_message, asked.get("quick_replies", []))
+        skip_text = asked.get("skip_label")
+        if skip_text and reply_to_english(user_message, [skip_text]) == skip_text:
+            # The skip button's own words are not an answer to store.
+            user_message, action = None, "skip"
+
     # Log user turn to conversation history.
     # B-108 fix: 'continue_safe', 'not_safe' and 'resume' are internal
     # continuation signals the client posts automatically (emergency-overlay
@@ -2046,11 +2412,11 @@ async def process_turn(
     _SILENT_ACTIONS = {"continue_safe", "not_safe", "resume"}
     if user_message or gps or (action and action not in _SILENT_ACTIONS):
         if user_message:
-            msg_log = user_message
+            msg_log = said
         elif gps:
             msg_log = "📍 Shared GPS location"
         elif action == "skip":
-            msg_log = PROBE_Q.get(current_probe, {}).get("skip_label") or "Skip"
+            msg_log = tr_reply(PROBE_Q.get(current_probe, {}).get("skip_label") or "Skip", language)
         else:
             msg_log = action
         await db.fir_sessions.update_one(
@@ -2064,8 +2430,11 @@ async def process_turn(
         incident_types, user_message, gps, action, llm_key, language, language_name, now,
     )
 
+    localise_response(resp, language)
+
     # Log bot response to conversation history
-    if resp.get("bot_message"):
+    # A "resume" only shows the last question again, so it is not a new turn.
+    if resp.get("bot_message") and action != "resume":
         await db.fir_sessions.update_one(
             {"session_id": session_id},
             {"$push": {"narrative_turns": {
@@ -2083,11 +2452,22 @@ async def _dispatch(
 
     # ── Safety Gate ───────────────────────────────────────────────────────────
     if stage == STAGE_SAFETY_GATE:
+        if action == "resume":
+            # Reopening the app is not an answer to "are you safe?". Ask again.
+            return {
+                "session_id": sid, "stage": STAGE_SAFETY_GATE,
+                "bot_message": _tm("safe_prompt", language),
+                "input_type": INPUT_QUICK_REPLY,
+                "quick_replies": [_tm("safe_yes", language), _tm("safe_no", language)],
+                "quick_actions": ["continue_safe", "not_safe"], "completed": False,
+            }
         sf = _detect_safety_flags(user_message or "")
         # Use boolean flag: action=="not_safe" is the authoritative signal
         # (frontend sends this when "No, I need help" button is tapped)
         not_safe = (
             action == "not_safe"
+            or _is_label(user_message, "safe_no") or _is_label(user_message, "exit_now")
+            or (action != "continue_safe" and _is_negative(user_message or ""))
             or (user_message or "").lower().strip() in [
                 "no", "not safe", "in danger", "help me",
                 "no i need help", "no, i need help",
@@ -2104,6 +2484,7 @@ async def _dispatch(
                 "bot_message": _tm("not_safe_msg", language),
                 "input_type": INPUT_QUICK_REPLY,
                 "quick_replies": [_tm("safe_continue", language), _tm("exit_now", language)],
+                "quick_actions": ["continue_safe", "exit"],
                 "show_emergency": True,
                 "emergency_numbers": [
                     {"label": "Police / Emergency", "number": "112"},
@@ -2122,7 +2503,7 @@ async def _dispatch(
         lines.append(_tm("what_happened", language))
         await db.fir_sessions.update_one(
             {"session_id": sid},
-            {"$set": {"stage": STAGE_FREE_NARRATIVE, "safety_flags": sf, "updated_at": now}},
+            {"$set": {"stage": STAGE_FREE_NARRATIVE, "status": "active", "safety_flags": sf, "updated_at": now}},
         )
         return {
             "session_id": sid, "stage": STAGE_FREE_NARRATIVE,
@@ -2134,9 +2515,30 @@ async def _dispatch(
     # ── Free Narrative ────────────────────────────────────────────────────────
     elif stage == STAGE_FREE_NARRATIVE:
         narrative = (user_message or "").strip()
+        if action == "resume":
+            held = session.get("held_narrative")
+            return {
+                "session_id": sid, "stage": STAGE_FREE_NARRATIVE,
+                "bot_message": _tm("emergency_danger" if held else "what_happened", language),
+                "input_type": INPUT_QUICK_REPLY if held else INPUT_VOICE_TEXT,
+                "quick_replies": [_tm("safe_continue_short", language)] if held else [],
+                "quick_actions": ["continue_safe"] if held else [], "completed": False,
+            }
 
         # ── v3.3: Handle safety gate "I'm safe now" continuation ───────────
-        if action == "continue_safe":
+        # The button's own text used to be saved as the story when the app did
+        # not recognise it, so match it in every language here.
+        now_safe = (action == "continue_safe" or _is_label(narrative, "safe_continue")
+                    or _is_label(narrative, "safe_continue_short"))
+        held = session.get("held_narrative")
+        if now_safe and held:
+            # They already told the story once. Carry on with it.
+            narrative = held
+            await db.fir_sessions.update_one(
+                {"session_id": sid},
+                {"$set": {"status": "active", "held_narrative": None, "updated_at": now}},
+            )
+        elif now_safe:
             await db.fir_sessions.update_one(
                 {"session_id": sid},
                 {"$set": {"stage": STAGE_FREE_NARRATIVE, "status": "active", "updated_at": now}},
@@ -2155,16 +2557,17 @@ async def _dispatch(
             }
 
         # ── v3.3: Immediate danger detection (EMERGENCY) ────────────────────
-        if _detect_immediate_danger(narrative):
+        if not now_safe and _detect_immediate_danger(narrative):
             await db.fir_sessions.update_one(
                 {"session_id": sid},
-                {"$set": {"status": "paused", "updated_at": now}},
+                {"$set": {"status": "paused", "held_narrative": narrative, "updated_at": now}},
             )
             return {
                 "session_id": sid, "stage": STAGE_FREE_NARRATIVE,
                 "bot_message": _tm("emergency_danger", language),
                 "input_type": INPUT_QUICK_REPLY,
                 "quick_replies": [_tm("safe_continue_short", language)],
+                "quick_actions": ["continue_safe"],
                 "show_emergency": True,
                 "action": "EMERGENCY",
                 "emergency_numbers": [
@@ -2187,13 +2590,23 @@ async def _dispatch(
             # LLM gave results — merge with keyword to catch what LLM missed
             # DHARA-P0-1: only strong (non-generic) keywords may add a type
             kw_strong = _keyword_classify(narrative, strong_only=True)
-            merged = list(set(raw_types) | (set(kw_strong) - {"other"}))
+            merged = list(dict.fromkeys(raw_types + [t for t in kw_strong if t != "other"]))
             raw_types = merged if merged else raw_types
-        new_types = raw_types if raw_types else ["other"]
+        # What the person picked comes first; the story only adds to it.
+        picked = list(session.get("picked_types") or [])
+        if set(picked) & _ONLINE_TYPES and not _mentions_phone(extracted.get("theft_items")):
+            # Money lost online is often read as "theft" too, which would ask
+            # an online-fraud victim what was stolen and whether force was used.
+            raw_types = [t for t in raw_types if t != "theft"]
+        new_types = [t for t in dict.fromkeys(picked + raw_types) if t != "other"] or ["other"]
 
         # Merge extracted slots (never overwrite existing)
         for key in ["incident_date", "incident_time", "accused", "witnesses",
-                    "injury", "property_loss", "words_or_threats", "description"]:
+                    "injury", "property_loss", "words_or_threats", "description",
+                    "force_used", "theft_items", "stolen_phone_imei", "cyber_amount",
+                    "transaction_ids", "scammer_contact", "consumer_company",
+                    "consumer_order_id", "harassment_mode", "dv_duration", "dv_children",
+                    "posh_employer", "posh_role", "posh_icc"]:
             if extracted.get(key) is not None and not slots.get(key):
                 slots[key] = extracted[key]
         if extracted.get("incident_place") and not slots.get("incident_place_text"):
@@ -2213,6 +2626,12 @@ async def _dispatch(
             elif any(kw in t_low for kw in _RELATIVE_DATE_KW.get("yesterday", [])):
                 relative_date_display = f"yesterday, {_fmt_date_human(extracted['incident_date'])}"
 
+        if slots.get("incident_date"):
+            slots["incident_date"] = _absolute_date(str(slots["incident_date"]))
+        new_types = _apply_known_facts(slots, new_types)
+        from_profile = list(session.get("from_profile") or [])
+        _own_phone_stolen(slots, from_profile)
+
         sf_all = list(set(list(session.get("safety_flags", [])) + _detect_safety_flags(narrative)))
         probe_queue = _build_probe_queue(
             slots, new_types, date_conflict_msg, relative_date_display
@@ -2229,14 +2648,14 @@ async def _dispatch(
                 "stage": STAGE_PROBE if first_probe else STAGE_SECTION_SUGGEST,
                 "incident_types": new_types, "slots": slots,
                 "pending_probes": remaining, "current_probe": first_probe,
-                "safety_flags": sf_all,
+                "safety_flags": sf_all, "from_profile": from_profile,
                 "date_conflict_msg": date_conflict_msg,
                 "relative_date_display": relative_date_display,
                 "updated_at": now,
             }},
         )
         if first_probe:
-            types_str = " and ".join(t.replace("_", " ") for t in new_types[:2])
+            types_str = ", ".join(type_name(t, language) for t in new_types[:2] if t != "other")
             pdef = PROBE_Q[first_probe]
 
             # Dynamic message for probe_date_confirm
@@ -2253,7 +2672,7 @@ async def _dispatch(
             # Cybercrime helpline header
             cyber_header = _tm("cybercrime_alert", language) if show_cyber_alert else ""
 
-            intro = _tm("thanks_sharing", language, types_str=types_str, suffix=f"{cyber_header}{bot_msg_suffix}")
+            intro = _tm("thanks_sharing" if types_str else "thanks_plain", language, types_str=types_str, suffix=f"{cyber_header}{bot_msg_suffix}")
             return {
                 "session_id": sid, "stage": STAGE_PROBE, "probe_key": first_probe,
                 "bot_message": intro,
@@ -2263,6 +2682,9 @@ async def _dispatch(
                 "safety_flags": sf_all,
                 "show_cybercrime_alert": show_cyber_alert,
                 "completed": False,
+                "probe_progress_done": 0,
+                "probe_progress_total": await _progress_total(
+                    db, sid, session.get("probe_max_total", 0), 0, len(remaining)),
             }
         return await _enter_section_suggest(db, corpus_db, sid, slots, new_types, now, language)
 
@@ -2300,7 +2722,7 @@ async def _dispatch(
                 "probe_progress_total": total_probes,
             }
 
-        if cp == "probe_place_gps":
+        if cp == "probe_place_gps" or (cp == "probe_place_text" and gps):
             if gps and action != "skip":
                 address = await reverse_geocode(gps["lat"], gps["lng"])
                 addr = address or f"{gps['lat']:.4f}, {gps['lng']:.4f}"
@@ -2373,7 +2795,7 @@ async def _dispatch(
 
         elif cp == "probe_evidence":
             if action in ("skip", "upload_done"):
-                return await _advance_probe(db, corpus_db, sid, slots, pending_probes, incident_types, now, language=language)
+                return await _advance_probe(db, corpus_db, sid, slots, pending_probes, incident_types, now, completed_probe=cp, language=language)
             return {
                 "session_id": sid, "stage": STAGE_PROBE, "probe_key": cp,
                 "bot_message": _tp(cp, language), "input_type": INPUT_EVIDENCE,
@@ -2382,7 +2804,15 @@ async def _dispatch(
 
         elif slot_key:
             if action == "skip":
-                pass  # advance to next probe
+                if cp == "probe_cyber_amount":
+                    # The skip button here says "No money was lost": keep that
+                    # answer, and don't ask for the ID of a payment never made.
+                    slots["cyber_amount"] = pdef["skip_label"]
+                    pending_probes = [p for p in pending_probes if p != "probe_transaction_ids"]
+                    await db.fir_sessions.update_one(
+                        {"session_id": sid},
+                        {"$set": {"slots": slots, "pending_probes": pending_probes, "updated_at": now}},
+                    )
 
             elif user_message:
                 # ── FIX 2 & 3: Place validation + parked_questions ───────────
@@ -2427,7 +2857,18 @@ async def _dispatch(
                             "quick_replies": pdef.get("quick_replies", []),
                             "skip_label": pdef.get("skip_label"), "completed": False,
                         }
-                    slots["incident_date"] = user_message
+                    # One answer can hold both: "yesterday, 7 pm".
+                    day_part, time_part = _split_date_time(user_message)
+                    if time_part and not _validate_time_input(time_part):
+                        return {
+                            "session_id": sid, "stage": STAGE_PROBE, "probe_key": cp,
+                            "bot_message": _tm("bad_time", language),
+                            "input_type": pdef["input_type"], "quick_replies": [],
+                            "skip_label": pdef.get("skip_label"), "completed": False,
+                        }
+                    if time_part:
+                        slots["incident_time"] = time_part
+                    slots["incident_date"] = _absolute_date(day_part) if day_part else None
                     await db.fir_sessions.update_one(
                         {"session_id": sid}, {"$set": {"slots": slots, "updated_at": now}}
                     )
@@ -2436,7 +2877,7 @@ async def _dispatch(
                     if not _validate_time_input(user_message):
                         return {
                             "session_id": sid, "stage": STAGE_PROBE, "probe_key": cp,
-                            "bot_message": "That time doesn't look valid — please use HH:MM (e.g. 14:30 or 2:30 PM).",
+                            "bot_message": _tm("bad_time", language),
                             "input_type": pdef["input_type"],
                             "quick_replies": pdef.get("quick_replies", []),
                             "skip_label": pdef.get("skip_label"), "completed": False,
@@ -2469,16 +2910,8 @@ async def _dispatch(
                     await db.fir_sessions.update_one(
                         {"session_id": sid}, {"$set": {"slots": slots, "updated_at": now}}
                     )
-                    if _is_vague_witness_response(user_message):
-                        # Insert detail follow-up NEXT in the queue
-                        new_pending = ["probe_witnesses_detail"] + pending_probes
-                        await db.fir_sessions.update_one(
-                            {"session_id": sid},
-                            {"$set": {"pending_probes": new_pending, "updated_at": now}}
-                        )
-                        return await _advance_probe(
-                            db, corpus_db, sid, slots, new_pending, incident_types, now, language=language
-                        )
+                    # The question itself asks for names or numbers, so a short
+                    # "yes, two people" is accepted without asking again.
 
                 elif cp == "probe_witnesses_detail":
                     # Append detail to existing witnesses string
@@ -2499,7 +2932,7 @@ async def _dispatch(
                                 {"session_id": sid},
                                 {"$set": {
                                     "phone_retry_done": True,
-                                    "pending_probes": ["probe_informant_phone_retry"] + pending_probes,
+                                    "current_probe": "probe_informant_phone_retry",
                                     "updated_at": now,
                                 }},
                             )
@@ -2543,6 +2976,8 @@ async def _dispatch(
                         # DHARA-B010: don't ask for a Medico-Legal Certificate
                         # once the citizen has already said no one was injured.
                         pending_probes = [p for p in pending_probes if p != "probe_assault_mlc"]
+                    elif not slots.get("assault_mlc"):
+                        pending_probes = _with(pending_probes, "probe_assault_mlc")
                     await db.fir_sessions.update_one(
                         {"session_id": sid}, {"$set": {"slots": slots, "pending_probes": pending_probes, "updated_at": now}}
                     )
@@ -2568,13 +3003,13 @@ async def _dispatch(
                         new_types = list(incident_types) + ["robbery"]
                         # Re-run section retrieval
                         new_sections, _ = await suggest_sections(corpus_db, new_types, slots, language)
-                        # Insert injury + mlc probes if not already in queue
-                        extra = []
-                        if "probe_injury" not in pending_probes and not slots.get("injury"):
-                            extra.append("probe_injury")
-                        if "probe_assault_mlc" not in pending_probes:
-                            extra.append("probe_assault_mlc")
-                        new_pending = extra + pending_probes
+                        # Ask about injury next, unless the story already said.
+                        # The hospital question follows only after a "yes".
+                        new_pending = list(pending_probes)
+                        if not slots.get("injury"):
+                            new_pending = _with(new_pending, "probe_injury")
+                        elif slots["injury"] == "yes" and not slots.get("assault_mlc"):
+                            new_pending = _with(new_pending, "probe_assault_mlc")
                         await db.fir_sessions.update_one(
                             {"session_id": sid},
                             {"$set": {
@@ -2614,6 +3049,15 @@ async def _dispatch(
                             "probe_stolen_phone_imei_confirmed" if p == "probe_stolen_phone_imei" else p
                             for p in pending_probes
                         ]
+                        from_profile = list(session.get("from_profile") or [])
+                        if _own_phone_stolen(slots, from_profile):
+                            pending_probes = pending_probes + ["probe_informant_phone"]
+                            await db.fir_sessions.update_one(
+                                {"session_id": sid}, {"$set": {"from_profile": from_profile}})
+                        if str(slots.get("stolen_phone_imei") or "").startswith("N/A"):
+                            # They went back and added a phone to the list.
+                            slots["stolen_phone_imei"] = None
+                            pending_probes = _with(pending_probes, "probe_stolen_phone_imei_confirmed")
                     else:
                         # Nothing stolen sounds like a phone — asking "Was a
                         # phone stolen?" right after would just repeat a
@@ -2624,7 +3068,7 @@ async def _dispatch(
                         slots["sim_blocked"] = "N/A — no phone reported stolen"
                         pending_probes = [
                             p for p in pending_probes
-                            if p not in ("probe_stolen_phone_imei", "probe_sim_blocked")
+                            if p not in ("probe_stolen_phone_imei", "probe_stolen_phone_imei_confirmed", "probe_sim_blocked")
                         ]
                     await db.fir_sessions.update_one(
                         {"session_id": sid},
@@ -2651,6 +3095,11 @@ async def _dispatch(
                 elif cp == "probe_date_confirm":
                     pass
                 else:
+                    if cp == "probe_cyber_amount" and not slots.get("transaction_ids"):
+                        pending_probes = _with(pending_probes, "probe_transaction_ids")
+                        await db.fir_sessions.update_one(
+                            {"session_id": sid}, {"$set": {"pending_probes": pending_probes}}
+                        )
                     slots[slot_key] = user_message
                     await db.fir_sessions.update_one(
                         {"session_id": sid}, {"$set": {"slots": slots, "updated_at": now}}
@@ -2680,8 +3129,18 @@ async def _dispatch(
 
     # ── GPS Confirm ───────────────────────────────────────────────────────────
     elif stage == STAGE_GPS_CONFIRM:
-        msg_lower = (user_message or "").lower()
-        yes = "yes" in msg_lower or action == "confirm"
+        if action == "resume":
+            # Coming back to the app is not a "no": show the address again.
+            addr = slots.get("incident_gps_address") or ""
+            return {
+                "session_id": sid, "stage": STAGE_GPS_CONFIRM,
+                "bot_message": _tm("gps_found", language, addr=addr),
+                "input_type": INPUT_QUICK_REPLY,
+                "quick_replies": [_tm("gps_yes", language), _tm("gps_no", language)],
+                "confirmed_address": addr, "completed": False,
+            }
+        yes = (action == "confirm" or _is_label(user_message, "gps_yes")
+               or (not _is_label(user_message, "gps_no") and _is_affirmative(user_message or "")))
         if not yes:
             # User rejected GPS address — clear it, keep text description
             slots["incident_gps"] = None
@@ -2698,25 +3157,27 @@ async def _dispatch(
             {"session_id": sid},
             {"$set": {"stage": STAGE_PROBE, "updated_at": now}},
         )
-        return await _advance_probe(db, corpus_db, sid, slots_fresh, pp, incident_types, now, language=language)
+        if not yes and not slots_fresh.get("incident_place_text"):
+            # Wrong location and no place in words yet: ask for it in words.
+            return await _advance_probe(db, corpus_db, sid, slots_fresh, _with(pp, "probe_place_text"),
+                                        incident_types, now, language=language)
+        return await _advance_probe(db, corpus_db, sid, slots_fresh, pp, incident_types, now,
+                                    completed_probe=current_probe, language=language)
 
     # ── Section Suggest ───────────────────────────────────────────────────────
     elif stage == STAGE_SECTION_SUGGEST:
-        sections = session.get("suggested_sections", [])
-        summary = _build_summary(slots, sections, incident_types)
-        await db.fir_sessions.update_one(
-            {"session_id": sid}, {"$set": {"stage": STAGE_READ_BACK, "updated_at": now}},
-        )
-        return {
-            "session_id": sid, "stage": STAGE_READ_BACK,
-            "bot_message": _tm("summary_correct", language, summary=summary),
-            "input_type": INPUT_CONFIRM,
-            "quick_replies": [_tm("yes_generate", language), _tm("edit_something", language)],
-            "slots_preview": slots, "suggested_sections": sections, "completed": False,
-        }
+        # Only sessions saved by an earlier version are still here; sections and
+        # summary are now one screen.
+        return await _enter_section_suggest(
+            db, corpus_db, sid, slots, incident_types, now, language)
 
     # ── Read Back ─────────────────────────────────────────────────────────────
     elif stage == STAGE_READ_BACK:
+        if action == "resume":
+            # Reopening the app shows the check screen again. It used to be
+            # taken as a "yes" and wrote the letter straight away.
+            return await _enter_section_suggest(
+                db, corpus_db, sid, slots, incident_types, now, language)
         msg_lower = (user_message or action or "").lower().strip()
         # DHARA-P0-2: also match the translated "Edit something" button and
         # non-English "no" — tapping "कुछ बदलें" used to skip straight to the draft.
@@ -2745,7 +3206,8 @@ async def _dispatch(
             {"session_id": sid}, {"$set": {"stage": STAGE_DRAFT, "updated_at": now}},
         )
         draft_text = await generate_draft(
-            slots, sections, evidence_files, language, language_name, llm_key
+            slots, sections, evidence_files, language, language_name, llm_key,
+            incident_types=incident_types,
         )
         await db.fir_sessions.update_one(
             {"session_id": sid},
@@ -2767,10 +3229,12 @@ async def _dispatch(
     # before a draft is ever generated.
     elif stage == STAGE_CORRECTION:
         correction_text = (user_message or "").strip()
+        if action == "resume":
+            correction_text = ""
         if len(correction_text) < 2:
             return {
                 "session_id": sid, "stage": STAGE_CORRECTION,
-                "bot_message": "Please type what you'd like to change (e.g. \"change my name to Beta\" or \"the date was 12/03/2026\").",
+                "bot_message": _tm("what_to_change", language),
                 "input_type": INPUT_TEXT, "quick_replies": [], "completed": False,
             }
         updates = await extract_correction_llm(correction_text, llm_key)
@@ -2782,37 +3246,29 @@ async def _dispatch(
                 updates.pop("incident_date", None)
         if updates.get("incident_time") and not _validate_time_input(updates["incident_time"]):
             updates.pop("incident_time", None)
-        changed_fields = list(updates.keys())
         for k, v in updates.items():
             if k == "incident_place_text":
                 slots["incident_place_text"] = v
                 slots["incident_gps_address"] = None  # manual correction overrides any GPS-resolved address
+            elif k == "incident_date":
+                slots[k] = _absolute_date(str(v))
             else:
                 slots[k] = v
-        # If force_used was corrected to "no", drop robbery from the displayed
-        # type immediately (suggest_sections below also drops BNS 309).
-        confirmed, dropped = await suggest_sections(corpus_db, incident_types, slots, language)
+        incident_types = _apply_known_facts(slots, incident_types)
         await db.fir_sessions.update_one(
             {"session_id": sid},
             {"$set": {
-                "slots": slots, "suggested_sections": confirmed, "dropped_sections": dropped,
-                "stage": STAGE_READ_BACK, "updated_at": now,
+                "incident_types": incident_types, "updated_at": now,
+                "from_profile": [f for f in session.get("from_profile", []) if f not in updates],
             }},
         )
-        summary = _build_summary(slots, confirmed, incident_types)
-        if changed_fields:
-            changed_note = "Updated: " + ", ".join(f.replace("_", " ") for f in changed_fields)
-        else:
-            changed_note = "I couldn't find a specific change in that — please tell me exactly what to update (e.g. \"change name to Beta\")."
+        # _enter_section_suggest looks the sections up again, so a correction
+        # such as "no force was used" also drops BNS 309.
+        note = _tm("updated" if updates else "not_updated", language)
         if date_correction_err:
-            changed_note += f"\n\n{date_correction_err}"
-        return {
-            "session_id": sid, "stage": STAGE_READ_BACK,
-            "bot_message": f"{changed_note}\n\n{_tm('summary_correct', language, summary=summary)}",
-            "input_type": INPUT_CONFIRM,
-            "quick_replies": [_tm("yes_generate", language), _tm("edit_something", language)],
-            "slots_preview": slots, "suggested_sections": confirmed, "completed": False,
-        }
+            note = date_correction_err if not updates else f"{note}\n\n{date_correction_err}"
+        return await _enter_section_suggest(
+            db, corpus_db, sid, slots, incident_types, now, language, note=note)
 
     elif stage == STAGE_COMPLETED:
         return {
@@ -2838,7 +3294,8 @@ async def _dispatch(
         sections = session.get("suggested_sections", [])
         evidence_files = list(session.get("evidence_files", []))
         draft_text = await generate_draft(
-            slots, sections, evidence_files, language, language_name, llm_key
+            slots, sections, evidence_files, language, language_name, llm_key,
+            incident_types=incident_types,
         )
         await db.fir_sessions.update_one(
             {"session_id": sid},
@@ -2920,29 +3377,35 @@ async def _advance_probe(
 
 async def _enter_section_suggest(
     db, corpus_db, sid: str, slots: dict, incident_types: list[str], now: str, language: str = "en",
+    note: Optional[str] = None,
 ) -> dict:
-    """Run Citation Guard and enter section_suggest stage."""
+    """Look up the law sections and show everything on one check screen: what
+    the person said, and the suggested sections. These were two screens in a
+    row, each asking for a "yes"."""
     confirmed, dropped = await suggest_sections(corpus_db, incident_types, slots, language)
     await db.fir_sessions.update_one(
         {"session_id": sid},
         {"$set": {
-            "stage": STAGE_SECTION_SUGGEST,
+            "stage": STAGE_READ_BACK,
+            "slots": slots,
             "suggested_sections": confirmed,
             "dropped_sections": dropped,
             "updated_at": now,
         }},
     )
-    if confirmed:
-        sec_lines = "\n".join(
-            f"• BNS {s['section_number']} \u2014 {s['section_heading']}" for s in confirmed[:6]
-        )
-        msg = _tm("section_found", language, sec_lines=sec_lines)
-    else:
-        msg = _tm("section_none", language)
+    session = await db.fir_sessions.find_one(
+        {"session_id": sid}, {"evidence_files": 1, "from_profile": 1}) or {}
+    summary = _build_summary(
+        slots, confirmed, incident_types, language,
+        session.get("evidence_files"), session.get("from_profile"),
+    )
+    msg = _tm("summary_correct", language, summary=summary)
     return {
-        "session_id": sid, "stage": STAGE_SECTION_SUGGEST,
-        "bot_message": msg, "input_type": INPUT_CONFIRM,
-        "quick_replies": [_tm("yes_proceed", language), _tm("go_back", language)],
+        "session_id": sid, "stage": STAGE_READ_BACK,
+        "bot_message": f"{note}\n\n{msg}" if note else msg,
+        "input_type": INPUT_CONFIRM,
+        "quick_replies": [_tm("yes_generate", language), _tm("edit_something", language)],
+        "slots_preview": slots,
         "suggested_sections": confirmed,
         "dropped_sections": dropped,  # Issue 9: expose dropped sections for drawer
         "completed": False,

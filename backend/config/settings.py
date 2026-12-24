@@ -95,6 +95,15 @@ PRO_PRICE_USD       = int(os.environ.get("PRO_PRICE_USD",   "500"))
 PRO_PRICE_USD_LABEL = os.environ.get("PRO_PRICE_USD_LABEL", "$5")
 PRO_FREE_SAMPLES    = int(os.environ.get("PRO_FREE_SAMPLES","5"))
 DRAFTS_FREE         = int(os.environ.get("DRAFTS_FREE",     "1"))
+# Paid plans are not on sale yet, so a limit would leave people with no way to
+# write a second notice. Turn this on together with payments.
+DRAFTS_LIMIT_ENABLED = os.environ.get("DRAFTS_LIMIT_ENABLED", "false").strip().lower() == "true"
+
+
+def drafts_remaining(used: int) -> int:
+    """Free notices left. Never 0 while the limit is off (older apps show it)."""
+    return max(0 if DRAFTS_LIMIT_ENABLED else 1, DRAFTS_FREE - used)
+
 
 # ── Rate limits ────────────────────────────────────────────────────────────────
 FREE_DAILY_QUERIES  = int(os.environ.get("FREE_DAILY_QUERIES",  "30"))
