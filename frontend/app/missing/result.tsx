@@ -14,6 +14,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/src/auth';
 import { Ionicons } from '@expo/vector-icons';
+import { HowToSend } from '@/src/ui/HowToSend';
 import { theme } from '@/src/theme';
 import { answersKey, clearSupport, loadSupport, mapUrl, MissingPhoto, MissingSupport, photoForPdf, photoRequest } from '@/src/missing/support';
 import rightsData    from '@/src/content/missing_rights.json';
@@ -36,6 +37,30 @@ function t(obj: Record<string, string> | undefined, lang: Lang): string {
   if (!obj) return '';
   return obj[lang] || obj['en'] || '';
 }
+
+const NEXT_STEPS: Record<Lang, string[]> = {
+  en: [
+    'Save the PDF, print it and sign it.',
+    'Take it to the nearest police station now. You do not have to wait 24 hours.',
+    'Carry a recent photo of the person and your own ID, if you have them.',
+    'Ask for a free copy of the FIR and note the FIR number.',
+    'If the station does not register it, write to the Superintendent of Police.',
+  ],
+  hi: [
+    'PDF सहेजें, प्रिंट करें और उस पर हस्ताक्षर करें।',
+    'इसे अभी नज़दीकी पुलिस थाने ले जाएँ। 24 घंटे इंतज़ार करने की ज़रूरत नहीं है।',
+    'अगर हो तो लापता व्यक्ति की हाल की फोटो और अपना पहचान पत्र साथ रखें।',
+    'FIR की मुफ्त प्रति माँगें और FIR नंबर लिख लें।',
+    'अगर थाना इसे दर्ज न करे, तो पुलिस अधीक्षक (SP) को लिखें।',
+  ],
+  mr: [
+    'PDF जतन करा, प्रिंट करा आणि त्यावर सही करा.',
+    'तो आत्ताच जवळच्या पोलीस ठाण्यात घेऊन जा. 24 तास थांबण्याची गरज नाही.',
+    'असल्यास बेपत्ता व्यक्तीचा अलीकडचा फोटो आणि तुमचे ओळखपत्र सोबत ठेवा.',
+    'FIR ची मोफत प्रत मागा आणि FIR क्रमांक लिहून ठेवा.',
+    'ठाण्याने नोंद केली नाही, तर पोलीस अधीक्षकांना (SP) लिहा.',
+  ],
+};
 
 // ── Rights Card Component ─────────────────────────────────────────────────────
 function RightsCard({ lang, onShare }: { lang: Lang; onShare: () => void }) {
@@ -261,6 +286,11 @@ ${card.rights.map(r => `<div class="panel"><div class="phead">${t(r.heading, lan
             <Text testID="missing-pdf-error" accessibilityRole="alert" style={s.errorText}>{genError}</Text>
           </View>
         ) : null}
+
+        <HowToSend
+          title={lang === 'hi' ? 'अब क्या करें' : lang === 'mr' ? 'आता काय करावे' : 'What to do next'}
+          steps={NEXT_STEPS[lang]}
+        />
 
         {/* Device-only notice */}
         <View style={s.privacyCard}>

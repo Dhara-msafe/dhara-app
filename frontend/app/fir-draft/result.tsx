@@ -366,17 +366,22 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
         <View style={styles.stepsCard}>
           <Text style={styles.stepsTitle}>What to do next</Text>
           {[
-            'Print or save this draft on your phone.',
+            'Download the PDF, print it and sign it.',
             'Go to the nearest police station. It does not have to be the one for the area where it happened.',
-            'Give this document to the Station House Officer (SHO).',
-            "Insist on getting a copy of the registered FIR — it's your right.",
-            'Note the FIR number and officer\'s name for your records.',
+            'Give it to the officer on duty. Carry your ID and the original proof, such as bills, photos or the phone they are on.',
+            'Ask for a free copy of the FIR. Note the FIR number and the officer\'s name.',
+            'For a smaller offence, the police may note your complaint without an FIR and ask you to go to the Magistrate. Ask them for the entry number.',
+            'If the station refuses to take your complaint, write to the Superintendent of Police.',
           ].map((step, i) => (
             <View key={i} style={styles.stepRow}>
               <View style={styles.stepNum}><Text style={styles.stepNumText}>{i + 1}</Text></View>
               <Text style={styles.stepText}>{step}</Text>
             </View>
           ))}
+          <Pressable testID="fir-result-sp-letter" style={(s) => [styles.actionBtn, { flex: 0, marginTop: 4 }, focusRingStyle(s)]} onPress={() => router.push('/drafts/sp_complaint')} accessibilityRole="button" accessibilityLabel="Write to the Superintendent of Police">
+            <Ionicons name="shield-outline" size={20} color={NAVY} />
+            <Text style={styles.actionBtnText}>Police refused? Write to the SP</Text>
+          </Pressable>
         </View>
 
         {/* Helplines */}
