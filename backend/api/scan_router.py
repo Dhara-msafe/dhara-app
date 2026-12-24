@@ -55,7 +55,7 @@ TEMPLATE_FIELDS = {
         "designation", "joining_date", "monthly_wage", "period", "amount", "exit_status",
     ],
     "sp_complaint": [
-        "sender_name", "sender_address", "station_name", "incident_date",
+        "sender_name", "sender_address", "sender_phone", "district", "station_name", "incident_date",
         "incident_place", "offence_desc", "refusal_date", "officer_name",
     ],
 }

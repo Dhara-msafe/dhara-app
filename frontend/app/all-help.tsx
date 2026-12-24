@@ -40,6 +40,7 @@ export default function AllHelp() {
     ] },
     { id: 'police', label: tr('all.sec.police', lang), cards: [
       { icon: 'ribbon-outline', title: tr('j.police', lang), sub: tr(UI_V22_P8 ? 'all.police.sub' : 'all.shield.sub', lang), route: '/fir-draft' },
+      { icon: 'documents-outline', title: 'Ready notices', sub: 'Letters for unpaid salary, deposit, cheque, refund, RTI and more', route: '/drafts' },
       { icon: 'search-outline', title: tr('all.checkcase', lang), sub: tr('all.checkcase.sub', lang), route: '/(tabs)/lookup' },
       { icon: 'library-outline', title: tr('all.bail', lang), sub: tr('all.bail.sub', lang), route: '/action-plan' },
     ] },

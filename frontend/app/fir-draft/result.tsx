@@ -14,6 +14,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE, useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { extraLetter, handOver, phoneStolen, spAnswers, type ComplaintSession } from '@/src/fir/complaintLetters';
 import FirSectionDrawer, { SectionItem, DroppedSection } from '@/src/components/FirSectionDrawer';
 
 import { openExternal, shareExternal } from '@/src/outbound';
@@ -65,11 +66,17 @@ export default function FIRResult() {
       setDraftLoading(false);
       return;
     }
+    // Runs again once the sign-in is read back after a page reload: the first
+    // try, made without it, must not leave its error on the screen.
+    let current = true;
     const fetchDraft = async () => {
+      setDraftError('');
+      setDraftLoading(true);
       try {
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
         const res = await fetch(`${API_BASE}/api/fir/session/${sessionId}/draft`, { headers });
+        if (!current) return;
         if (res.status === 403) {
           setDraftError('Access denied. This draft belongs to another account.');
           return;
@@ -85,18 +92,21 @@ export default function FIRResult() {
         await AsyncStorage.removeItem('fir_draft_state').catch(() => {});
         await AsyncStorage.removeItem('gk_fir_session').catch(() => {});
       } catch (e: any) {
-        setDraftError('Could not load your draft. Please check your connection and try again.');
+        if (current) setDraftError('Could not load your draft. Please check your connection and try again.');
       } finally {
-        setDraftLoading(false);
+        if (current) setDraftLoading(false);
       }
     };
     fetchDraft();
+    return () => { current = false; };
   }, [sessionId, token]);
 
   // Issue 9: Section drawer state
   const [showSectionDrawer, setShowSectionDrawer] = useState(false);
   const [suggestedSections, setSuggestedSections] = useState<SectionItem[]>([]);
   const [droppedSections, setDroppedSections] = useState<DroppedSection[]>([]);
+  const [complaint, setComplaint] = useState<ComplaintSession | null>(null);
+  const extra = complaint && extraLetter(complaint);
 
   // Load sections from session on mount
   useEffect(() => {
@@ -108,6 +118,7 @@ export default function FIRResult() {
         });
         if (!res.ok) return;
         const sess = await res.json();
+        setComplaint(sess);
         if (sess.suggested_sections?.length > 0) {
           setSuggestedSections(sess.suggested_sections);
         }
@@ -140,7 +151,7 @@ h2{color:#082B4F;font-size:18px;margin-bottom:4px;}
 .warn{background:#FFF4E6;border-left:4px solid #E8B956;padding:10px;font-size:12px;color:#555;margin-bottom:16px;}
 pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New',monospace;}</style>
 </head><body>
-<h2>FIR Complaint Draft — DHARA</h2>
+<h2>Police Complaint Draft</h2>
 <div class="warn"><strong>CITIZEN DRAFT — NOT A REGISTERED FIR.</strong> Present at any police station for official registration under Section 173(1) BNSS.</div>
 <pre>${draftText.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
 </body></html>`;
@@ -163,7 +174,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
     if (!draftText) return;
     setSharing(true);
     try {
-      await shareExternal({ message: draftText, title: 'FIR Complaint Draft (DHARA)' });
+      await shareExternal({ message: draftText, title: 'Police Complaint Draft' });
     } catch {
       Alert.alert('Share failed', 'Could not share the draft.');
     } finally {
@@ -178,7 +189,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
       const blob = new Blob([draftText], { type: 'text/plain' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'FIR_Draft_DHARA.txt';
+      a.href = url; a.download = 'Police_Complaint_Draft.txt';
       a.click();
       URL.revokeObjectURL(url);
       return;
@@ -227,7 +238,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
       if (dl.status === 200) {
         const canShare = await Sharing.isAvailableAsync();
         if (canShare) {
-          await Sharing.shareAsync(dl.uri, { mimeType: 'application/pdf', dialogTitle: 'Save FIR Draft PDF' });
+          await Sharing.shareAsync(dl.uri, { mimeType: 'application/pdf', dialogTitle: 'Save complaint PDF' });
         } else {
           Alert.alert('Saved', 'PDF saved to device.');
         }
@@ -307,7 +318,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
           <Ionicons name="information-circle" size={18} color={NAVY} />
           <Text style={styles.zeroFirText}>
             <Text style={{ fontFamily: 'InterBold'}}>Zero FIR Right: </Text>
-            You can file this FIR at ANY police station in India. They are legally required to accept it (Section 173(1) BNSS).
+            You can give this complaint at any police station in India, even if the incident happened in another area (Section 173(1) BNSS).
           </Text>
         </View>
 
@@ -334,6 +345,13 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
 
         {/* Action buttons */}
         <View style={styles.actions}>
+          {/* v3.3: PDF download */}
+          <Pressable testID="fir-result-export-pdf" style={(s) => [styles.actionBtn, styles.actionBtnPdf, focusRingStyle(s)]} onPress={handleDownloadPdf} disabled={downloadingPdf} accessibilityRole="button" accessibilityLabel="Download PDF" accessibilityState={{ disabled: downloadingPdf, busy: downloadingPdf }}>
+            {downloadingPdf
+              ? <ActivityIndicator size="small" color="#fff" />
+              : <Ionicons name="download-outline" size={20} color="#fff" />}
+            <Text style={[styles.actionBtnText, { color: '#fff' }]}>Download PDF</Text>
+          </Pressable>
           <Pressable testID="fir-result-copy" style={(s) => [styles.actionBtn, focusRingStyle(s)]} onPress={handleCopy} accessibilityRole="button" accessibilityLabel={copyDone ? 'Copied' : 'Copy text'}>
             <Ionicons name={copyDone ? 'checkmark-circle' : 'copy-outline'} size={20} color={NAVY} />
             <Text style={styles.actionBtnText}>{copyDone ? 'Copied!' : 'Copy Text'}</Text>
@@ -348,13 +366,6 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
             <Ionicons name="download-outline" size={20} color={NAVY} />
             <Text style={styles.actionBtnText}>Export .txt</Text>
           </Pressable>
-          {/* v3.3: PDF download */}
-          <Pressable testID="fir-result-export-pdf" style={(s) => [styles.actionBtn, styles.actionBtnPdf, focusRingStyle(s)]} onPress={handleDownloadPdf} disabled={downloadingPdf} accessibilityRole="button" accessibilityLabel="Export PDF" accessibilityState={{ disabled: downloadingPdf, busy: downloadingPdf }}>
-            {downloadingPdf
-              ? <ActivityIndicator size="small" color="#fff" />
-              : <Ionicons name="document-attach-outline" size={20} color="#fff" />}
-            <Text style={[styles.actionBtnText, { color: '#fff' }]}>Export PDF</Text>
-          </Pressable>
           {/* Print */}
           <Pressable testID="fir-result-print" style={(s) => [styles.actionBtn, styles.actionBtnPrint, focusRingStyle(s)]} onPress={handlePrint} accessibilityRole="button" accessibilityLabel="Print">
             <Ionicons name="print-outline" size={20} color="#fff" />
@@ -362,21 +373,42 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
           </Pressable>
         </View>
 
+        {/* The one other letter that fits this complaint, already filled in */}
+        {extra && (
+          <Pressable testID={`fir-result-extra-${extra.type}`} style={(s) => [styles.extraCard, focusRingStyle(s)]} onPress={() => { handOver(extra.type, extra.answers); router.push(`/drafts/${extra.type}` as any); }} accessibilityRole="button" accessibilityLabel={`You may also need this. ${extra.title}. Goes to ${extra.goesTo}. ${extra.why}`}>
+            <Ionicons name="document-text-outline" size={22} color={NAVY} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.extraHint}>You may also need this</Text>
+              <Text style={styles.extraTitle}>{extra.title}</Text>
+              <Text style={styles.stepText}>Goes to: {extra.goesTo}.</Text>
+              <Text style={styles.stepText}>{extra.why}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={NAVY} />
+          </Pressable>
+        )}
+
         {/* Next steps */}
         <View style={styles.stepsCard}>
           <Text style={styles.stepsTitle}>What to do next</Text>
           {[
-            'Print or save this draft on your phone.',
-            'Visit the nearest police station (any station accepts Zero FIR).',
-            'Give this document to the Station House Officer (SHO).',
-            "Insist on getting a copy of the registered FIR — it's your right.",
-            'Note the FIR number and officer\'s name for your records.',
+            'Download the PDF, print it and sign it.',
+            'Go to the nearest police station. It does not have to be the one for the area where it happened.',
+            'Give it to the officer on duty. Carry your ID and the original proof, such as bills, photos or the phone they are on.',
+            'Ask for a free copy of the FIR. Note the FIR number and the officer\'s name.',
+            'For a smaller offence, the police may note your complaint without an FIR and ask you to go to the Magistrate. Ask them for the entry number.',
+            ...(complaint && phoneStolen(complaint) ? ['Ask your mobile company to block the SIM and give you a new one. Then block the phone at ceir.sancharsaathi.gov.in with your police complaint and ID.'] : []),
+            'If the station refuses to take your complaint, write to the Superintendent of Police.',
+            'If the Superintendent does not act either, a Magistrate can order the police to act. That needs a sworn statement, so get free legal aid on 15100.',
           ].map((step, i) => (
             <View key={i} style={styles.stepRow}>
               <View style={styles.stepNum}><Text style={styles.stepNumText}>{i + 1}</Text></View>
               <Text style={styles.stepText}>{step}</Text>
             </View>
           ))}
+          <Pressable testID="fir-result-sp-letter" style={(s) => [styles.actionBtn, { flex: 0, marginTop: 4 }, focusRingStyle(s)]} onPress={() => { handOver('sp_complaint', complaint ? spAnswers(complaint) : {}); router.push('/drafts/sp_complaint'); }} accessibilityRole="button" accessibilityLabel="Write to the Superintendent of Police">
+            <Ionicons name="shield-outline" size={20} color={NAVY} />
+            <Text style={styles.actionBtnText}>Police refused? Write to the SP</Text>
+          </Pressable>
         </View>
 
         {/* Helplines */}
@@ -481,6 +513,13 @@ const styles = StyleSheet.create({
   actionBtnPdf: { backgroundColor: NAVY, borderColor: NAVY, flexBasis: '100%', flex: 0 },
   actionBtnPrint: { backgroundColor: '#087951', borderColor: '#087951', flexBasis: '100%', flex: 0 },
   actionBtnText: { fontSize: 12, color: NAVY, fontFamily: 'InterSemiBold'},
+
+  extraCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.colors.goldSoft,
+    borderRadius: 14, padding: 16, borderWidth: 1, borderColor: GOLD,
+  },
+  extraHint: { fontFamily: 'InterSemiBold', fontSize: 11, color: MUTED },
+  extraTitle: { fontFamily: 'InterBold', fontSize: 14, color: NAVY, marginVertical: 2 },
 
   // Steps
   stepsCard: {
