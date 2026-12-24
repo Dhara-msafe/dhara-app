@@ -1903,6 +1903,42 @@ _BNS_SECTION_DISCLAIMER = (
 )
 
 
+def _shown_types(incident_types: Optional[list[str]], sections: list[dict]) -> list[str]:
+    """The incident types that a suggested section still supports. Only these
+    are named to the person (DHARA-B010/B011): once 309 is dropped because
+    they said "no force", "robbery" must not appear anywhere."""
+    confirmed = {s.get("section_number") for s in sections or []}
+    return [
+        t for t in incident_types or [] if t != "other"
+        and (not INCIDENT_SECTIONS.get(t) or (set(INCIDENT_SECTIONS[t]) & confirmed))
+    ]
+
+
+def _subject_facts(slots: dict) -> tuple[Optional[str], Optional[str]]:
+    """The place and date for the Subject line, in the person's own words."""
+    place = _place_text({**slots, "incident_gps_address": None}) or _place_text(slots)
+    date = str(slots.get("incident_date") or "").strip()
+    return (_short_text(place) if place else None), (date or None)
+
+
+def _letter_subject(slots: dict, types: list[str]) -> str:
+    """"Complaint of theft at <place> on <date>", from what the person said and
+    checked on the summary screen. A fact they did not give is left out. With
+    no known type, their own words are used instead (_subject_line)."""
+    if not types:
+        return _subject_line(slots.get("description"))
+    subject = "Complaint of " + " and ".join(type_name(t, "en") for t in types)
+    place, date = _subject_facts(slots)
+    if place:
+        first = place.split()[0].lower()
+        joins = first in ("at", "in", "on", "near", "outside", "inside", "behind", "opposite",
+                          "between", "from", "my", "our", "online")
+        subject += f", {place}" if joins else f" at {place}"
+    if date:
+        subject += f" on {date}" if date[0].isdigit() else f", {date}"
+    return subject
+
+
 def _subject_line(desc: Optional[str]) -> str:
     """B-115 fix: the letter's Subject line used to be written freely by the
     LLM from the facts given to it (same fabrication risk as the body — see
@@ -1938,8 +1974,10 @@ async def generate_draft(
     language: str,
     language_name: str,
     llm_key: str,
+    incident_types: Optional[list[str]] = None,
 ) -> str:
     """Generate bilingual FIR complaint letter using Claude Sonnet."""
+    types = _shown_types(incident_types, sections)
     sec_text = "\n".join(
         f"• BNS Section {s['section_number']}: {s['section_heading']}" for s in sections
     ) or "• To be determined by the investigating officer"
@@ -1971,10 +2009,9 @@ async def generate_draft(
     # _place_text() leaves out off-topic answers as a final safety net.
     place_display = _place_text(slots) or "To be provided at the time of statement recording"
 
-    # B-115: the Subject line is built deterministically from the
-    # complainant's own description, never left to the model to compose —
-    # see _subject_line()'s docstring.
-    subject_line = _subject_line(slots.get('description'))
+    # B-115: the Subject line is built here from the complainant's own
+    # answers, never left to the model to compose.
+    subject_line = _letter_subject(slots, types)
 
     prompt = f"""Generate a formal FIR complaint letter with the following details:
 
@@ -2026,16 +2063,18 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
         return (await chat.send_message(UserMessage(text=prompt)) or "").strip()
     except Exception as e:
         logger.error(f"[generate_draft] LLM failed: {e}")
-        letter = _fallback_draft(slots, sec_text, ev_text, date_str, place_display)
+        letter = _fallback_draft(slots, sec_text, ev_text, date_str, place_display, types)
         if language in FALLBACK_LETTER:
             letter += (
                 f"\n\n--- {language_name.upper()} TRANSLATION ---\n\n"
-                + _fallback_translation(slots, sections, evidence_files, language)
+                + _fallback_translation(slots, sections, evidence_files, language, types)
             )
         return letter
 
 
-def _fallback_draft(slots: dict, sec_text: str, ev_text: str, date_str: str, loc: str) -> str:
+def _fallback_draft(
+    slots: dict, sec_text: str, ev_text: str, date_str: str, loc: str, types: Optional[list[str]] = None,
+) -> str:
     name = slots.get('informant_name') or 'Complainant'
     address = slots.get('informant_address') or 'Address not provided'
     phone = slots.get('informant_phone') or 'Not provided'
@@ -2048,7 +2087,7 @@ def _fallback_draft(slots: dict, sec_text: str, ev_text: str, date_str: str, loc
 The Station House Officer,
 Police Station: ____________
 
-Subject: {_subject_line(desc)}
+Subject: {_letter_subject(slots, types or [])}
 
 Sir/Madam,
 
@@ -2087,7 +2126,9 @@ Present at the police station for registration under Section 173(1) BNSS.
 FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"""
 
 
-def _fallback_translation(slots: dict, sections: list[dict], evidence_files: list[dict], lang: str) -> str:
+def _fallback_translation(
+    slots: dict, sections: list[dict], evidence_files: list[dict], lang: str, types: Optional[list[str]] = None,
+) -> str:
     """The backup letter in the person's language. The fixed wording is
     translated; their own words are kept exactly as they gave them."""
     t = FALLBACK_LETTER[lang]
@@ -2095,6 +2136,9 @@ def _fallback_translation(slots: dict, sections: list[dict], evidence_files: lis
     name = slots.get("informant_name") or missing
     phone = slots.get("informant_phone") or missing
     desc = slots.get("description") or label("place_later", lang)
+    subject = ", ".join(filter(None, [
+        *(type_name(x, lang) for x in types), *_subject_facts(slots),
+    ])) if types else _short_text(desc)
     facts = [
         (t["date_of"], slots.get("incident_date") or missing),
         (t["time_of"], slots.get("incident_time") or missing),
@@ -2115,7 +2159,7 @@ def _fallback_translation(slots: dict, sections: list[dict], evidence_files: lis
     ] or [f"• {t['officer_decides']}"]
     return "\n".join([
         t["to"], t["officer"], f"{t['station']}: ____________", "",
-        f"{t['subject']}: {_short_text(desc)}", "",
+        f"{t['subject']}: {subject}", "",
         t["sir"], "",
         t["intro"], "",
         f"{t['name']}: {name}",
@@ -2147,15 +2191,7 @@ def _build_summary(
         lines.append(f"\U0001f4cd {label('where', language)}: {place[:250]}")
     elif slots.get("incident_gps_address") or slots.get("incident_place_text"):
         lines.append(f"\U0001f4cd {label('where', language)}: {label('place_later', language)}")
-    # DHARA-B010/B011: only show an incident type if a surviving (non-dropped)
-    # confirmed section actually supports it — e.g. once BNS 309 is dropped
-    # because the citizen said "no force", "Robbery" must not still appear
-    # here even though the LLM/keyword classifier first guessed it.
-    confirmed_ids = {s.get("section_number") for s in sections}
-    shown_types = [
-        t for t in incident_types if t != "other"
-        and (not INCIDENT_SECTIONS.get(t) or (set(INCIDENT_SECTIONS.get(t, [])) & confirmed_ids))
-    ]
+    shown_types = _shown_types(incident_types, sections)
     if shown_types:
         names = ", ".join(type_name(t, language) for t in shown_types)
         lines.append(f"\u2696\ufe0f {label('type', language)}: {names[:1].upper() + names[1:]}")
@@ -3170,7 +3206,8 @@ async def _dispatch(
             {"session_id": sid}, {"$set": {"stage": STAGE_DRAFT, "updated_at": now}},
         )
         draft_text = await generate_draft(
-            slots, sections, evidence_files, language, language_name, llm_key
+            slots, sections, evidence_files, language, language_name, llm_key,
+            incident_types=incident_types,
         )
         await db.fir_sessions.update_one(
             {"session_id": sid},
@@ -3257,7 +3294,8 @@ async def _dispatch(
         sections = session.get("suggested_sections", [])
         evidence_files = list(session.get("evidence_files", []))
         draft_text = await generate_draft(
-            slots, sections, evidence_files, language, language_name, llm_key
+            slots, sections, evidence_files, language, language_name, llm_key,
+            incident_types=incident_types,
         )
         await db.fir_sessions.update_one(
             {"session_id": sid},

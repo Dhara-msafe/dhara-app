@@ -1424,17 +1424,8 @@ ${data.bot_message}`);
             <Text style={styles.welcomeIcon}>⚖️</Text>
             <Text style={styles.welcomeTitle}>Prepare your FIR draft</Text>
             <Text style={styles.welcomeSubtitle}>
-              I will guide you step by step through a conversation to prepare a
-              formal complaint letter ready to present at the police station.
+              Answer a few short questions. You get a complaint letter to take to the police.
             </Text>
-            <View style={styles.welcomeFeatures}>
-              {['Bilingual draft (English + your language)', 'GPS-pinned incident location', 'Evidence attachment support', 'BNS section suggestions'].map((f) => (
-                <View key={f} style={styles.featureRow}>
-                  <Text style={styles.featureDot}>✓</Text>
-                  <Text style={styles.featureText}>{f}</Text>
-                </View>
-              ))}
-            </View>
           </View>
 
           {/* ── Incident Module Picker ────────────────────────────────── */}
@@ -2457,11 +2448,7 @@ const styles = StyleSheet.create({
   },
   welcomeIcon: { fontSize: 32, marginBottom: 12 },
   welcomeTitle: { fontSize: 17, fontFamily: 'InterBold', color: NAVY, textAlign: 'center', marginBottom: 8 },
-  welcomeSubtitle: { fontFamily: 'Inter', fontSize: 13, color: MUTED, textAlign: 'center', lineHeight: 18, marginBottom: 16 },
-  welcomeFeatures: { width: '100%', gap: 8 },
-  featureRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  featureDot: { fontSize: 13, color: GREEN, fontFamily: 'InterBold', width: 16 },
-  featureText: { fontFamily: 'Inter', fontSize: 12, color: NAVY, flex: 1 },
+  welcomeSubtitle: { fontFamily: 'Inter', fontSize: 13, color: MUTED, textAlign: 'center', lineHeight: 20 },
   langLabel: { fontSize: 13, fontFamily: 'InterSemiBold', color: NAVY, marginBottom: 10 },
   langRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 20 },
   langChip: {
