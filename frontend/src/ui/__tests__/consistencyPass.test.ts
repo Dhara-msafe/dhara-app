@@ -98,7 +98,7 @@ test('screens that had no way back now have a back button', () => {
 });
 
 test('no text-arrow back buttons are left', () => {
-  for (const f of ['app/voter-roll/form.tsx', 'app/missing/interview.tsx', 'app/missing/result.tsx', 'app/lookup-results.tsx', 'app/lookup-webview.tsx']) {
+  for (const f of ['app/voter-roll/form.tsx', 'app/missing/interview.tsx', 'app/missing/attachments.tsx', 'app/lookup-results.tsx', 'app/lookup-webview.tsx']) {
     const s = read(f);
     assert.doesNotMatch(s, /backText\}>←/, f);
     assert.doesNotMatch(s, /arrow-back-outline/, f);
