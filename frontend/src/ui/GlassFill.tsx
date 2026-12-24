@@ -14,6 +14,8 @@ const TONES = {
   clear: { fill: ['#FFFFFF', '#FBF5E8'], sheen: ['rgba(255,255,255,1)', 'rgba(255,255,255,0.2)'], rim: 'rgba(255,255,255,0.95)' },
   navy: { fill: ['#1B4B80', '#082B4F'], sheen: ['rgba(255,255,255,0.34)', 'rgba(255,255,255,0.03)'], rim: 'rgba(255,255,255,0.28)' },
   gold: { fill: ['#F4D084', '#E3AE45'], sheen: ['rgba(255,255,255,0.6)', 'rgba(255,255,255,0.08)'], rim: 'rgba(255,255,255,0.6)' },
+  red: { fill: ['#DE4B50', '#B01F27'], sheen: ['rgba(255,255,255,0.32)', 'rgba(255,255,255,0.03)'], rim: 'rgba(255,255,255,0.32)' },
+  green: { fill: ['#1F8A62', '#0B5F41'], sheen: ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0.03)'], rim: 'rgba(255,255,255,0.3)' },
 } as const;
 
 export function GlassFill({ radius, tone = 'clear' }: { radius: number; tone?: keyof typeof TONES }) {

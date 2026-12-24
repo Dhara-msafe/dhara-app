@@ -30,7 +30,6 @@ import { letterHtml, pdfFileName } from '@/src/letterHtml';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
 import { crossAlert } from '@/src/utils/crossAlert';
 import { FirstTip } from '@/src/guide/FirstTip';
-import { GLASS_LITE } from '@/src/ui/glassGate';
 import { GlassFill } from '@/src/ui/GlassFill';
 
 const c = theme.colors;
@@ -54,16 +53,9 @@ const COMPLAINTS_LABEL: Record<string, string> = { hi: 'शिकायतें
 
 /** Dark enough to read on the light chips (4.5:1 or better). */
 const ORANGE = '#A84F12';
-/** Icons sit on a navy glass tile; the light look keeps the pale tile. */
-const ICON = GLASS_LITE ? c.navy : '#FFFFFF';
-
-/** Soft lift under each glass surface. */
-const LIFT: any = Platform.select({
-  web: { boxShadow: '0 6px 18px rgba(11,29,58,0.10), 0 1px 3px rgba(11,29,58,0.06)' },
-  default: { shadowColor: '#0B1D3A', shadowOpacity: 0.1, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 3 },
-});
-
 const RED = '#C73236';
+/** Flat cards, the same as the missing person screens. */
+const FLAT = { backgroundColor: '#FFFDF8', borderWidth: 1, borderColor: 'rgba(8,43,79,0.14)' } as const;
 type IconName = keyof typeof Ionicons.glyphMap;
 type MenuAction = { id: string; icon: IconName; label: string; color: string; run: () => void };
 type Menu = { title: string; actions: MenuAction[] };
@@ -314,7 +306,6 @@ export default function MyFiles() {
 
     return (
       <View key={item.session_id} style={styles.fileCard}>
-        <GlassFill radius={20} />
         <Pressable
           style={(s) => [styles.cardBody, focusRingStyle(s)]}
           onPress={() => openCase(item)}
@@ -345,7 +336,7 @@ export default function MyFiles() {
             onPress={() => (putAway ? setItemState(item.session_id, 'active') : openCase(item))}
             accessibilityRole="button"
           >
-            <GlassFill radius={14} tone={putAway ? 'clear' : 'gold'} />
+            {!putAway && <GlassFill radius={14} tone="gold" />}
             <Text style={styles.goldBtnTxt}>{putAway ? 'Restore to active' : 'Continue'}</Text>
           </Pressable>
           <Pressable
@@ -357,7 +348,6 @@ export default function MyFiles() {
             accessibilityLabel="More options"
             hitSlop={8}
           >
-            <GlassFill radius={14} />
             {busyId === item.session_id ? <ActivityIndicator size="small" color={c.navy} /> : <Ionicons name="ellipsis-horizontal" size={18} color={c.navy} />}
           </Pressable>
         </View>
@@ -403,16 +393,14 @@ export default function MyFiles() {
     id: string; icon: IconName; title: string; sub: string; onPress: () => void; onMenu: () => void; testID: string;
   }) => (
     <View key={id} style={styles.fileRow}>
-      <GlassFill radius={20} />
       <Pressable style={(s) => [styles.fileRowMain, focusRingStyle(s)]} onPress={onPress} testID={testID} accessibilityRole="button" accessibilityLabel={`${title}, ${sub}`}>
-        <View style={styles.fileIcon}><GlassFill radius={14} tone="navy" /><Ionicons name={icon} size={20} color={ICON} /></View>
+        <View style={styles.fileIcon}><Ionicons name={icon} size={20} color={c.navy} /></View>
         <View style={{ flex: 1 }}>
           <Text style={styles.fileName} numberOfLines={2}>{title}</Text>
           <Text style={styles.fileMeta} numberOfLines={1}>{sub}</Text>
         </View>
       </Pressable>
       <Pressable style={styles.iconBtn} onPress={onMenu} disabled={!!busyId} testID={`myfiles-menu-${id}`} accessibilityRole="button" accessibilityLabel={`More options, ${title}`} hitSlop={6}>
-        <GlassFill radius={14} />
         {busyId === id ? <ActivityIndicator size="small" color={c.navy} /> : <Ionicons name="ellipsis-horizontal" size={18} color={c.navy} />}
       </Pressable>
     </View>
@@ -444,7 +432,6 @@ export default function MyFiles() {
   /** The missing person report kept on this device. */
   const renderReport = () => report && (
     <View key="missing" style={styles.fileCard}>
-      <GlassFill radius={20} />
       <Pressable style={(s) => [styles.cardBody, focusRingStyle(s)]} onPress={() => router.push(report.route as never)} testID="myfiles-missing" accessibilityRole="button">
         <View style={styles.fileHead}>
           <Text style={styles.fileTitle} numberOfLines={2}>Missing person · {report.name}</Text>
@@ -458,7 +445,6 @@ export default function MyFiles() {
           <Text style={styles.goldBtnTxt}>Continue</Text>
         </Pressable>
         <Pressable style={styles.iconBtn} onPress={reportMenu} disabled={!!busyId} accessibilityRole="button" accessibilityLabel="More options" testID="myfiles-menu-missing" hitSlop={8}>
-          <GlassFill radius={14} />
           {busyId === 'missing' ? <ActivityIndicator size="small" color={c.navy} /> : <Ionicons name="ellipsis-horizontal" size={18} color={c.navy} />}
         </Pressable>
       </View>
@@ -467,7 +453,6 @@ export default function MyFiles() {
 
   const loadError = (text: string, again: () => void) => (
     <View style={[styles.empty, styles.errorBox]} testID="myfiles-load-error">
-      <GlassFill radius={20} />
       <Text style={styles.emptySub}>{text}</Text>
       <Pressable style={(s) => [styles.goldBtn, styles.retryBtn, focusRingStyle(s)]} onPress={again} accessibilityRole="button" testID="myfiles-retry">
         <Text style={[styles.goldBtnTxt, styles.retryTxt]}>Try again</Text>
@@ -479,7 +464,6 @@ export default function MyFiles() {
 
   const Empty = ({ icon, title, sub, cta, onPress }: { icon: any; title: string; sub: string; cta?: string; onPress?: () => void }) => (
     <View style={styles.empty}>
-      <GlassFill radius={20} />
       <Ionicons name={icon} size={30} color={c.onSurfaceTertiary} />
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptySub}>{sub}</Text>
@@ -590,7 +574,6 @@ export default function MyFiles() {
 
         {/* Tabs */}
         <View style={styles.tabs}>
-          <GlassFill radius={20} />
           {tabsData.map(([id, label, n]) => (
             <Pressable
               key={id}
@@ -601,7 +584,6 @@ export default function MyFiles() {
               accessibilityLabel={`${label}, ${n}`}
               accessibilityState={{ selected: tab === id }}
             >
-              {tab === id && <GlassFill radius={15} tone="navy" />}
               <Text style={[styles.tabTxt, tab === id && styles.tabTxtActive]} numberOfLines={1}>{label} {n}</Text>
             </Pressable>
           ))}
@@ -618,7 +600,6 @@ export default function MyFiles() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: filter === f }}
               >
-                <GlassFill radius={22} tone={filter === f ? 'gold' : 'clear'} />
                 <Text style={[styles.filterTxt, filter === f && styles.filterTxtActive]}>{FILTER_LABEL[f]}</Text>
               </Pressable>
             ))}
@@ -644,7 +625,6 @@ export default function MyFiles() {
         >
           {/* onStartShouldSetResponder: a tap between the rows must not close the sheet */}
           <View style={[styles.menuSheet, { marginBottom: insets.bottom + 10 }]} onStartShouldSetResponder={() => true}>
-            <GlassFill radius={28} />
             <View style={styles.menuHandle} />
             <Text style={styles.menuTitle}>File options</Text>
             {!!menu && <Text style={styles.menuSub} numberOfLines={1}>{menu.title}</Text>}
@@ -684,7 +664,7 @@ const styles = StyleSheet.create({
   guestNoticeTxt:{ flex: 1, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink, lineHeight: 16 },
 
   // Tabs
-  tabs:          { ...LIFT, flexDirection: 'row', gap: 4, marginTop: 4, marginBottom: 14, padding: 4, borderRadius: 20, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
+  tabs:          { ...FLAT, flexDirection: 'row', gap: 4, marginTop: 4, marginBottom: 14, padding: 4, borderRadius: 20 },
   tab:           { flexGrow: 1, flexShrink: 1, minHeight: 44, borderRadius: 15, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   tabActive:     { backgroundColor: c.navy },
   tabTxt:        { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.ink },
@@ -692,13 +672,13 @@ const styles = StyleSheet.create({
 
   // Filter bar
   filterRow:          { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, rowGap: 6, paddingBottom: 14, alignItems: 'center' },
-  filterChip:         { flexDirection: 'row', alignItems: 'center', minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 22, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
+  filterChip:         { ...FLAT, flexDirection: 'row', alignItems: 'center', minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 22 },
   filterChipActive:   { backgroundColor: c.goldMuted, borderColor: c.gold },
   filterTxt:          { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
   filterTxtActive:    { color: c.navy, fontFamily: theme.fonts.bodySemiBold },
 
   // Card
-  fileCard:      { ...LIFT, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 12 },
+  fileCard:      { ...FLAT, borderRadius: 20, padding: 16, marginBottom: 12 },
   cardBody:      { flex: 1 },
   fileHead:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   fileTitle:     { flex: 1, fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
@@ -721,11 +701,11 @@ const styles = StyleSheet.create({
   // 27 Nov: Try again is navy on light screens everywhere.
   retryBtn:      { backgroundColor: c.navy, borderRadius: 14, minHeight: 48, justifyContent: 'center', paddingHorizontal: 24 },
   retryTxt:      { color: '#fff', fontSize: 14 },
-  iconBtn:       { width: 44, height: 44, borderRadius: 14, backgroundColor: c.surfaceSecondary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.lines },
+  iconBtn:       { ...FLAT, width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 
   // Stack
   stackWrap:     { marginBottom: 2 },
-  stackEdge:     { height: 8, marginTop: -12, marginBottom: 12, marginHorizontal: 14, borderWidth: 1, borderTopWidth: 0, borderColor: c.lines, borderBottomLeftRadius: 8, borderBottomRightRadius: 8, backgroundColor: c.surface },
+  stackEdge:     { ...FLAT, height: 8, marginTop: -12, marginBottom: 12, marginHorizontal: 14, borderTopWidth: 0, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 },
   stackEdge2:    { marginHorizontal: 28 },
   stackToggle:   { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', minHeight: 44, marginBottom: 14, paddingHorizontal: 16, backgroundColor: c.navySoft, borderRadius: 999 },
   stackToggleTxt:{ fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.navy },
@@ -736,11 +716,11 @@ const styles = StyleSheet.create({
 
   // Misc
   loadingWrap:   { paddingVertical: 50, alignItems: 'center' },
-  empty:         { ...LIFT, alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 16, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.lines },
+  empty:         { ...FLAT, alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 16, borderRadius: 20 },
   emptyTitle:    { fontFamily: theme.fonts.displayBold, fontSize: 15, color: c.ink, textAlign: 'center', marginTop: 4 },
   emptySub:      { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, textAlign: 'center', lineHeight: 17 },
   errorBox:      { marginBottom: 12, paddingVertical: 20 },
-  fileRow:       { ...LIFT, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.surface, borderRadius: 20, borderWidth: 1, borderColor: c.lines, padding: 14, marginBottom: 12 },
+  fileRow:       { ...FLAT, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 20, padding: 14, marginBottom: 12 },
   fileRowMain:   { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 14 },
   fileIcon:      { width: 44, height: 44, borderRadius: 14, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
   fileName:      { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
@@ -748,7 +728,7 @@ const styles = StyleSheet.create({
 
   // Action menu sheet
   overlay:       { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  menuSheet:     { ...LIFT, backgroundColor: c.surface, borderRadius: 28, marginHorizontal: 10, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12 },
+  menuSheet:     { ...FLAT, borderRadius: 28, marginHorizontal: 10, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12 },
   menuHandle:    { width: 40, height: 4, borderRadius: 2, backgroundColor: c.lines, alignSelf: 'center', marginBottom: 18 },
   menuTitle:     { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
   menuSub:       { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, marginTop: 2, marginBottom: 8 },

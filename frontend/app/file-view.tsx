@@ -32,7 +32,6 @@ const isMedia = (type: string) => type.startsWith('video/') || type.startsWith('
 
 function Player({ uri, token }: { uri: string; token: string }) {
   const player = useVideoPlayer(Platform.OS === 'web' ? uri : { uri, headers: { Authorization: `Bearer ${token}` } });
-  // The View keeps the player in front of the card's glass on web.
   return <View testID="file-view-player"><VideoView player={player} style={s.media} nativeControls contentFit="contain" /></View>;
 }
 
@@ -116,7 +115,6 @@ export default function FileView() {
       <ScrollView contentContainerStyle={s.scroll}>
         <View style={s.column}>
           <View style={s.frame}>
-            <GlassFill radius={20} />
             {failed ? (
               <View style={s.note}>
                 <Text style={s.noteTxt}>We couldn{'\u2019'}t open this file. Please check your connection.</Text>
@@ -162,7 +160,7 @@ function Action({ id, icon, label, onPress, gold, color = c.navy, busy, disabled
   return (
     <Pressable testID={`file-view-${id}`} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       style={(st) => [s.action, gold && s.actionGold, focusRingStyle(st)]}>
-      <GlassFill radius={14} tone={gold ? 'gold' : 'clear'} />
+      {gold && <GlassFill radius={14} tone="gold" />}
       {busy ? <ActivityIndicator size="small" color={color} /> : <Ionicons name={icon} size={18} color={color} />}
       <Text style={[s.actionTxt, { color }]}>{label}</Text>
     </Pressable>
@@ -173,13 +171,13 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.background },
   scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 12 },
-  frame: { minHeight: 200, borderRadius: 20, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface, padding: 10, justifyContent: 'center' },
+  frame: { minHeight: 200, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(8,43,79,0.14)', backgroundColor: '#FFFDF8', padding: 10, justifyContent: 'center' },
   media: { width: '100%', height: 380, borderRadius: 14 },
   note: { alignItems: 'center', gap: 12, padding: 20 },
   noteTxt: { fontFamily: theme.fonts.body, fontSize: 14, lineHeight: 20, color: c.ink, textAlign: 'center' },
   btn: { minHeight: 48, borderRadius: 14, paddingHorizontal: 24, justifyContent: 'center', backgroundColor: c.navy },
   btnTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff' },
-  action: { minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  action: { minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(8,43,79,0.14)', backgroundColor: '#FFFDF8', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   actionGold: { backgroundColor: c.gold, borderColor: c.gold },
   actionTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14 },
 });
