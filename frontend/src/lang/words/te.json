@@ -5347,5 +5347,12 @@
  "still working": "ఇంకా పనిచేస్తున్నాను",
  "Invite friends, {0} joined": "స్నేహితులను ఇన్వైట్ చేయండి, {0} మంది చేరారు",
  "Call 1930 immediately for financial fraud — banks can freeze transactions within hours.": "డబ్బు మోసమైతే వెంటనే 1930కు కాల్ చేయండి. బ్యాంకులు కొన్ని గంటల్లోనే లావాదేవీని ఆపగలవు.",
- "Call 1098, Childline — for missing children": "1098కు కాల్ చేయండి, చైల్డ్‌లైన్: తప్పిపోయిన పిల్లల కోసం"
+ "Call 1098, Childline — for missing children": "1098కు కాల్ చేయండి, చైల్డ్‌లైన్: తప్పిపోయిన పిల్లల కోసం",
+ "Mon": "సోమ",
+ "Tue": "మంగళ",
+ "Wed": "బుధ",
+ "Thu": "గురు",
+ "Fri": "శుక్ర",
+ "Sat": "శని",
+ "Sun": "ఆది"
 }

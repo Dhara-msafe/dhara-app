@@ -104,7 +104,7 @@ test('babel sends react-native Text to the translated one, and keeps the rest', 
 });
 
 test('names and lists inside a line are joined the way the language does it', () => {
-  assert.equal(translate('Notice written on 5 Dec', 'hi'), '5 Dec को लिखा नोटिस');
+  assert.equal(translate('Notice written on 5 Dec', 'hi'), '5 दिसंबर को लिखा नोटिस');
   assert.equal(translate('⚖️ Type: Theft, Robbery', 'te'), '⚖️ ఏ రకం: దొంగతనం, దోపిడీ');
   assert.equal(translate('Asha and Ravi', 'te'), 'Asha and Ravi', 'two names alone are left as they are');
 });
@@ -130,4 +130,10 @@ test('what a screen reader says on switches, icons and views is changed too', ()
   assert.match(out, /import \{ spoken as _spoken \} from ['"]\.\.\/src\/lang\/spoken['"]/);
   assert.match(out, /accessibilityLabel=\{_spoken\("Light mode"\)\}/);
   assert.doesNotMatch(run("import { Text } from 'react-native'; const a = <Text accessibilityLabel=\"x\" />;"), /spoken/);
+});
+
+test('dates show the month in the language, only in our own lines', () => {
+  assert.equal(translate('24 Dec 2026', 'te'), '24 డిసెంబర్ 2026');
+  assert.equal(translate('Theft · 3 May', 'hi'), 'चोरी · 3 मई');
+  assert.equal(translate('He came on 24 Dec 2026', 'te'), 'He came on 24 Dec 2026');
 });

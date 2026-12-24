@@ -146,13 +146,38 @@ function find(table: Table, text: string): string | null {
   return null;
 }
 
+/** The months from January, for dates such as "24 Dec 2026". */
+const MONTHS: Record<string, string[]> = {
+  hi: ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'],
+  te: ['జనవరి', 'ఫిబ్రవరి', 'మార్చి', 'ఏప్రిల్', 'మే', 'జూన్', 'జులై', 'ఆగస్టు', 'సెప్టెంబర్', 'అక్టోబర్', 'నవంబర్', 'డిసెంబర్'],
+};
+const MONTH_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTH = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+const DATE = new RegExp(`(\\d{1,2} )(${MONTH})(?![A-Za-z])`, 'g');
+const ONLY_DATE = new RegExp(`^\\d{1,2} ${MONTH}(?:,? \\d{4})?$`);
+
+/** "24 Dec 2026" with the month in the language. */
+function translateDates(text: string, code: string): string {
+  return text.replace(DATE, (_, day, month) => day + MONTHS[code][MONTH_KEYS.indexOf(month.slice(0, 3).toLowerCase())]);
+}
+
 /** `text` in the language `code`, or `text` itself when there is no translation. */
 export function translate(text: string, code: string): string {
   if (code === 'en') return text;
   const table = tableFor(code);
   if (!table) return text;
-  const found = find(table, text.trim());
+  const line = text.trim();
+  // A date on its own, or after a dot, is not in the word list.
+  const parts = line.split(' · ');
+  const last = parts.length > 1 && ONLY_DATE.test(parts[parts.length - 1]) ? ` · ${parts.pop()}` : '';
+  let found = find(table, line);
+  if (found === null && last) {
+    const front = find(table, parts.join(' · '));
+    if (front !== null) found = front + last;
+  }
+  if (found === null && ONLY_DATE.test(line)) found = line;
   if (found === null) return text;
+  if (MONTHS[code]) found = translateDates(found, code);
   // Keep the spaces around the line: they separate it from its neighbours.
   const lead = /^\s*/.exec(text)![0];
   const tail = /\s*$/.exec(text)![0];

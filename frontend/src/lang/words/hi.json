@@ -5243,5 +5243,12 @@
  "still working": "अभी भी काम कर रहे हैं",
  "Invite friends, {0} joined": "दोस्तों को बुलाएँ, {0} जुड़े",
  "Call 1930 immediately for financial fraud — banks can freeze transactions within hours.": "पैसों की ठगी हो तो तुरंत 1930 पर कॉल करें। बैंक कुछ घंटों में लेनदेन रोक सकते हैं।",
- "Call 1098, Childline — for missing children": "1098 पर कॉल करें, चाइल्डलाइन: लापता बच्चों के लिए"
+ "Call 1098, Childline — for missing children": "1098 पर कॉल करें, चाइल्डलाइन: लापता बच्चों के लिए",
+ "Mon": "सोम",
+ "Tue": "मंगल",
+ "Wed": "बुध",
+ "Thu": "गुरु",
+ "Fri": "शुक्र",
+ "Sat": "शनि",
+ "Sun": "रवि"
 }
