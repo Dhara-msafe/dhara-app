@@ -592,8 +592,7 @@ export default function Settings() {
           <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
             <Text style={styles.rowTitle}>Ready notices</Text>
             <Text style={styles.rowValue}>
-              Cheque bounce · deposit refund · unpaid salary
-              {user?.is_pro ? ' · unlimited' : ` · ${user?.drafts_remaining ?? 1} free left`}
+              Unpaid salary · deposit · cheque · refund · RTI and more
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />

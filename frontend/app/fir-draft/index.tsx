@@ -145,6 +145,12 @@ const INCIDENT_MODULES = [
   },
 ] as const;
 
+/** Letters that need no complaint interview. */
+const OTHER_LETTERS = [
+  { route: '/drafts/lost_item', testID: 'fir-lost-item', icon: 'search-outline', title: 'Lost something, not stolen?', sub: 'Make a report for a lost phone or document' },
+  { route: '/drafts', testID: 'fir-ready-notices', icon: 'documents-outline', title: 'Ready notices', sub: 'Letters for unpaid salary, deposit, cheque, refund, RTI and more' },
+] as const;
+
 type ModuleKey = typeof INCIDENT_MODULES[number]['key'];
 
 // Allowed file types for evidence upload
@@ -1461,11 +1467,18 @@ ${data.bot_message}`);
             })}
           </View>
 
-          <Pressable testID="fir-lost-item" style={(s) => [styles.lostRow, focusRingStyle(s)]} onPress={() => router.push('/drafts/lost_item')} accessibilityRole="button" accessibilityLabel="Lost something, not stolen? Make a lost report">
-            <Ionicons name="search-outline" size={18} color={NAVY} />
-            <Text style={styles.lostText}>Lost something, not stolen?</Text>
-            <Ionicons name="chevron-forward" size={18} color={MUTED} />
-          </Pressable>
+          <View style={styles.otherRows}>
+            {OTHER_LETTERS.map((o) => (
+              <Pressable key={o.route} testID={o.testID} style={(s) => [styles.otherRow, focusRingStyle(s)]} onPress={() => router.push(o.route)} accessibilityRole="button" accessibilityLabel={`${o.title} ${o.sub}`}>
+                <Ionicons name={o.icon} size={20} color={NAVY} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.otherTitle}>{o.title}</Text>
+                  <Text style={styles.moduleSub}>{o.sub}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={MUTED} />
+              </Pressable>
+            ))}
+          </View>
 
           {/* Language picker */}
           <Text style={styles.langLabel}>Draft language</Text>
@@ -2466,8 +2479,9 @@ const styles = StyleSheet.create({
   langChipText: { fontSize: 12, color: MUTED, fontFamily: 'InterMedium'},
   langChipTextActive: { color: '#fff' },
   // ── Module grid ────────────────────────────────────────────────────────────
-  lostRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE, marginBottom: 16 },
-  lostText: { flex: 1, color: NAVY, fontFamily: 'InterSemiBold', fontSize: 13 },
+  otherRows: { gap: 10, marginBottom: 22 },
+  otherRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE },
+  otherTitle: { color: NAVY, fontFamily: 'InterSemiBold', fontSize: 13 },
   moduleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 22 },
   moduleCard: {
     width: '47.5%', flexDirection: 'row', alignItems: 'center', gap: 8,
