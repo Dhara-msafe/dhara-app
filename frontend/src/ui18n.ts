@@ -18,7 +18,7 @@ export const UI: Record<string, L> = {
   'nav.home':    { en: 'Home',     hi: 'होम',       mr: 'होम',      ta: 'முகப்பு' },
   'nav.rights':  { en: 'Rights',   hi: 'अधिकार',    mr: 'हक्क',     ta: 'உரிமைகள்' },
   'nav.ask':     { en: 'Ask · पूछें', hi: 'पूछें',  mr: 'विचारा',   ta: 'கேள்' },
-  'nav.myfiles': { en: 'My files', hi: 'मेरी फ़ाइलें', mr: 'माझ्या फाईल्स', ta: 'ஃபைல்கள்', kn: 'ಫೈಲ್‌ಗಳು', ml: 'ഫയലുകൾ' },
+  'nav.myfiles': { en: 'My files', hi: 'मेरी फ़ाइलें', mr: 'फाईल्स', ta: 'ஃபைல்கள்', kn: 'ಫೈಲ್‌ಗಳು', ml: 'ഫയലുകൾ' },
   'nav.me':      { en: 'Me',       hi: 'मैं',       mr: 'मी',       ta: 'நான்' },
 
   // ── Global shell ─────────────────────────────────────────────────
