@@ -21,7 +21,7 @@ const KEYS = [
   ['`ws_shake_opt_in_${uid}`', 'app/women/code-phrase.tsx', /`ws_shake_opt_in_\$\{user\?\.id \?\? 'device'\}`/],
   ['`missing_answers_${uid}`', 'src/missing/support.ts', /`missing_answers_\$\{userId\}`/],
   ['`missing_support_${uid}`', 'src/missing/support.ts', /`missing_support_\$\{userId\}`/],
-  ['`dhara_myfiles_states_${uid}`', 'app/(tabs)/myfiles.tsx', /`dhara_myfiles_states_\$\{user\?\.id \|\| 'guest'\}`/],
+  ['`dhara_myfiles_states_${uid}`', 'src/home/fileStates.ts', /`dhara_myfiles_states_\$\{userId\}`/],
   ['`fj_enabled_v1_${uid}`', 'src/familyJourney/store.ts', /const ENABLED_KEY = 'fj_enabled_v1'/],
   ['`fj_journey_v1_${uid}`', 'src/familyJourney/store.ts', /const JOURNEY_KEY = 'fj_journey_v1'/],
   ['`lang_onboarded_v1_${uid}`', 'src/components/LanguageOnboardModal.tsx', /`lang_onboarded_v1_\$\{uid\}`/],

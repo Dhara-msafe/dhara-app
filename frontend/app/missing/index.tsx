@@ -1,158 +1,82 @@
 /**
- * Missing Person — Entry Screen (First Screen)
- * Shows urgent notice + 112 / 1098 tap-to-call buttons.
- * "Prepare Written Complaint" navigates to the interview.
+ * Missing Person: opening page. Calls first, then the complaint.
  *
- * DATA POLICY: No answers leave the device. PDF generated on-device only.
+ * DATA POLICY: answers and the map point stay on the device. The letter is
+ * made on the device. Photos are stored privately only when the person agrees.
  * Route: /missing
  */
 import { useEffect } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from '@/src/ui/SafeAreaView';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useAuth } from '@/src/auth';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
-import { PageTitleRow } from '@/src/ui/PageTitleRow';
-import interviewData from '@/src/content/missing_interview.json';
 import { trackEvent } from '@/src/analytics';
-
-import { openExternal } from '@/src/outbound';
-import { UI_REVISION_V1 } from '@/src/designRevision';
-type Lang = 'en' | 'hi' | 'mr';
+import { PageTitleRow } from '@/src/ui/PageTitleRow';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
+import { reportProgress } from '@/src/missing/model';
+import { Body, Btn, CallBtn, Card, H2, LinkRow, Notice, ui } from '@/src/missing/ui';
+import { useMissing } from '@/src/missing/useMissing';
 
 const NAVY = theme.colors.primary;
 const RED = theme.colors.error;
 const BG = theme.colors.background;
 
-function t(obj: Record<string, string> | undefined, lang: Lang): string {
-  if (!obj) return '';
-  return obj[lang] || obj['en'] || '';
-}
-
 export default function MissingEntryScreen() {
-  const { language: rawLang } = useAuth();
-  const lang: Lang = (['en', 'hi', 'mr'].includes(rawLang.code) ? rawLang.code : 'en') as Lang;
   const router = useRouter();
+  const { answers, support, say, loading, saveError } = useMissing();
+  useEffect(() => { trackEvent('missing_person_flow_started'); }, []);
 
-  useEffect(() => {
-    trackEvent('missing_person_flow_started');
-  }, []);
-
-  const first = interviewData.entry_screens.first_screen;
-
-  const makeCall = (number: string) => {
-    openExternal(`tel:${number}`).catch(() => {
-      openExternal(`https://en.wikipedia.org/wiki/Emergency_telephone_number`);
-    });
-  };
+  const saved = !loading && !!answers.missing_name;
+  const { status, route: next } = reportProgress(answers, !!support?.location, !!support?.followUp?.firNumber);
 
   return (
     <SafeAreaView testID="missing-entry-screen" style={s.safe} edges={['bottom']}>
-      <PageTitleRow title={t(first.title, lang)} onBack={() => router.back()} backTestID="missing-entry-back" testID="missing-title-row" />
+      <PageTitleRow title={say('Missing person')} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} backTestID="missing-entry-back" testID="missing-title-row" />
       <ScrollView contentContainerStyle={s.scroll}>
-        {/* Header */}
-        <View style={s.header}>
-          <View style={s.urgentBadge}>
-            <Text style={s.urgentText}>{t(first.urgent_note, lang)}</Text>
+        <View style={s.column}>
+          <View style={ui.warn}>
+            <Text style={s.urgent}>{say('If there is danger, call the police now. Do not wait.')}</Text>
           </View>
-        </View>
-
-        {/* Body text */}
-        <Text style={s.body}>{t(first.body, lang)}</Text>
-
-        {/* Emergency call buttons */}
-        <View style={s.callSection}>
-          {first.emergency_numbers.map(num => (
-            <Pressable
-              key={num.number}
-              testID={`missing-call-${num.number}`}
-              style={[s.callBtn, num.number === '1098' && s.callBtnSecondary]}
-              onPress={() => makeCall(num.number)}
-            >
-              <Ionicons name="call" size={22} color="#fff" />
-              <View style={s.callInfo}>
-                <Text style={s.callNumber}>{num.number}</Text>
-                <Text style={s.callLabel}>{t(num.label, lang)}</Text>
+          <View style={ui.wrapRow}>
+            <CallBtn number="112" label={say('Police and emergency')} red />
+            <CallBtn number="1098" label={say('Childline, for a missing child')} />
+          </View>
+          <Card>
+            <View style={s.right}>
+              <Ionicons name="shield-checkmark" size={24} color={NAVY} />
+              <View style={ui.flex}>
+                <H2>{say('You do not have to wait 24 hours')}</H2>
+                <Body>{say('Police must register an FIR at once for any missing person, child or adult.')}</Body>
               </View>
-            </Pressable>
-          ))}
+            </View>
+          </Card>
+          {saveError && <Notice>{say('Your saved answers could not be read. Please go back and open this page again.')}</Notice>}
+          {saved && (
+            <Card testID="missing-saved-card">
+              <H2>{answers.missing_name}</H2>
+              <Body>{say(status)}</Body>
+              <Btn testID="missing-continue" label={say('Continue')} onPress={() => router.push(next as never)} />
+            </Card>
+          )}
+          {!saved && !loading && (
+            <Card>
+              <H2>{say('Make a police complaint')}</H2>
+              <Body>{say('3 short steps: who, when and where. Speak or type. Your answers save as you go.')}</Body>
+              <Btn testID="missing-start-interview" label={say('Start')} onPress={() => router.push('/missing/interview?step=who')} />
+            </Card>
+          )}
+          <LinkRow testID="missing-open-rights" icon="call-outline" title={say('Your rights and who to call')} onPress={() => router.push('/missing/rights')} />
+          <Text style={ui.small}>{say('Your answers are saved on this device. Only when you speak or search the map, that recording or place goes to our server to get the words or the map. The app does not send anything to the police.')}</Text>
         </View>
-
-        {/* Divider */}
-        <View style={s.divider} />
-
-        {/* Continue to interview */}
-        <Pressable
-          testID="missing-start-interview"
-          style={s.continueBtn}
-          onPress={() => router.push('/missing/interview')}
-        >
-          <Text style={s.continueBtnText}>{t(first.continue_label, lang)}</Text>
-        </Pressable>
-        <Pressable testID="missing-add-details" accessibilityRole="button" style={s.attachmentBtn} onPress={() => router.push('/missing/attachments')}>
-          <Ionicons name="images-outline" size={22} color={NAVY} />
-          <View style={s.callInfo}><Text testID="missing-add-details-title" style={s.attachmentTitle}>Add photos & GPS location</Text><Text testID="missing-add-details-subtitle" style={s.attachmentSub}>Optional · include in your complaint PDF</Text></View>
-          <Ionicons name="chevron-forward" size={18} color={NAVY} />
-        </Pressable>
-
-        <Text style={s.note}>
-          {lang === 'hi'
-            ? 'आपके उत्तर केवल इस डिवाइस पर सुरक्षित रहेंगे।'
-            : lang === 'mr'
-            ? 'तुमची उत्तरे फक्त या डिव्हाइसवर सुरक्षित राहतील.'
-            : 'Your answers and GPS stay on this device. Optional photos are uploaded privately only with your agreement.'}
-        </Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  back: { width: 44, height: 44, justifyContent: 'center', marginBottom: 8 },
-  attachmentBtn: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginBottom: 16, borderRadius: 14, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
-  attachmentTitle: { color: NAVY, fontSize: 13, fontFamily: 'InterBold'},
-  attachmentSub: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.onSurfaceTertiary, marginTop: 4 },
-  safe:          { flex: 1, backgroundColor: BG },
-  scroll:        { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 40 },
-
-  header:        { marginBottom: 16 },
-  title:         { fontSize: 24, fontFamily: 'InterExtraBold', color: NAVY, letterSpacing: -0.5, marginBottom: 12 },
-
-  urgentBadge:   {
-    backgroundColor: '#FFF0F0', borderRadius: 10, padding: 12,
-    borderLeftWidth: 4, borderLeftColor: RED,
-  },
-  urgentText:    { fontSize: 12, color: RED, lineHeight: 17, fontFamily: 'InterSemiBold'},
-
-  body:          { fontFamily: 'Inter', fontSize: 13, color: '#444', lineHeight: 20, marginBottom: 18 },
-
-  callSection:   { gap: 12, marginBottom: 18 },
-  callBtn:       {
-    backgroundColor: RED, borderRadius: 16, padding: 18,
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  callBtnSecondary: { backgroundColor: '#082B4F' }, // palette navy (was an off-palette orange)
-  callIcon:      { fontSize: 24 },
-  callInfo:      { flex: 1 },
-  callNumber:    { fontSize: 24, fontFamily: 'InterExtraBold', color: '#FFF', letterSpacing: 1 },
-  callLabel:     { fontFamily: 'Inter', fontSize: 12, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-
-  divider:       { height: 1, backgroundColor: '#E6DFD1', marginBottom: 18 },
-
-  continueBtn:   {
-    backgroundColor: NAVY, borderRadius: 14, paddingVertical: 14,
-    alignItems: 'center', marginBottom: 14,
-    shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  continueBtnText: { fontSize: 15, fontFamily: 'InterBold', color: '#FFF' },
-
-  // UI-revision pilot (reversible via UI_REVISION_V1): #888 measured ~3.6:1
-  // against this screen's cream background, below the 4.5:1 minimum for
-  // normal text. theme.colors.onSurfaceTertiary is the existing token
-  // already used elsewhere on this screen for the same muted-text role.
-  note:          { fontFamily: 'Inter', fontSize: 12, color: UI_REVISION_V1 ? theme.colors.onSurfaceTertiary : '#888', textAlign: 'center', lineHeight: 17 },
+  safe: { flex: 1, backgroundColor: BG },
+  scroll: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40 },
+  column: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 14 },
+  urgent: { color: RED, fontFamily: 'InterSemiBold', fontSize: 15, lineHeight: 21 },
+  right: { flexDirection: 'row', gap: 12 },
 });

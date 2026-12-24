@@ -64,7 +64,7 @@ const LIVE: Record<ComingSoonKey, (s: LiveSwitches) => boolean> = {
   campus:    (s) => s.campus,
   land:      () => false,          // "Coming soon" in All help
   rti:       () => false,          // "Coming soon" in All help
-  savefiles: () => false,          // My files export says "Coming soon"
+  savefiles: () => true,           // My files saves complaints, proof, scans and notices
   livemap:   (s) => s.liveMap,
 };
 
