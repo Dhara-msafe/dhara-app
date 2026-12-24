@@ -1,11 +1,11 @@
 /**
- * Glossy button card for the Rights tab: a soft light band across the top, a
- * jewel-like icon, and a small press-in. `solid` paints the whole card in the
- * tone (the main card); otherwise only the icon carries it.
+ * Button card for the Rights tab. Plain and flat (24 Dec 2026): a white card
+ * with a thin border and a coloured icon, no shine. `solid` paints the whole
+ * card in the tone (the main card); otherwise only the icon carries it.
+ * The name is kept so the screens that use it need no change.
  */
 import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { focusRingStyle } from '@/src/a11yFocus';
@@ -25,7 +25,6 @@ type Props = {
 };
 
 const DEFAULT_TONE: GlossTone = [theme.colors.primaryMid, theme.colors.navy];
-const DIAGONAL = { start: { x: 0, y: 0 }, end: { x: 1, y: 1 } } as const;
 
 export function GlossCard({ title, subtitle, icon, tone = DEFAULT_TONE, solid, onPress, testID, accessibilityLabel, accessibilityHint }: Props) {
   return (
@@ -37,26 +36,8 @@ export function GlossCard({ title, subtitle, icon, tone = DEFAULT_TONE, solid, o
       accessibilityHint={accessibilityHint}
       style={(st) => [styles.shadow, solid && styles.shadowSolid, st.pressed && styles.pressed, focusRingStyle(st)]}
     >
-      <View style={[styles.face, solid ? styles.faceSolid : styles.faceLight]}>
-        <LinearGradient
-          pointerEvents="none"
-          colors={solid ? tone : ['#FFFFFF', '#F6EFDF']}
-          {...(solid ? DIAGONAL : {})}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          pointerEvents="none"
-          colors={solid ? ['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.04)'] : ['rgba(255,255,255,1)', 'rgba(255,255,255,0.35)']}
-          style={styles.sheen}
-        />
-        <View style={styles.jewel}>
-          <LinearGradient
-            pointerEvents="none"
-            colors={solid ? ['#F6D78F', '#C9922B'] : tone}
-            {...DIAGONAL}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0.06)']} style={styles.jewelSheen} />
+      <View style={[styles.face, solid ? [styles.faceSolid, { backgroundColor: tone[1] }] : styles.faceLight]}>
+        <View style={[styles.jewel, { backgroundColor: solid ? theme.colors.gold : tone[0] }]}>
           <Ionicons name={icon} size={24} color={solid ? theme.colors.deepNavy : '#FFFFFF'} />
         </View>
         <View style={styles.words}>
@@ -71,34 +52,20 @@ export function GlossCard({ title, subtitle, icon, tone = DEFAULT_TONE, solid, o
   );
 }
 
-const RADIUS = 20;
+const RADIUS = 14;
 const styles = StyleSheet.create({
-  shadow: {
-    borderRadius: RADIUS,
-    marginBottom: theme.spacing.md,
-    ...Platform.select({
-      web: { boxShadow: '0px 6px 16px rgba(8,43,79,0.12)' } as object,
-      ios: { shadowColor: '#082B4F', shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 5 } },
-      // Android draws elevation from the background's outline.
-      default: { elevation: 4, backgroundColor: '#FFFFFF' },
-    }),
-  },
-  shadowSolid: Platform.select({
-    web: { boxShadow: '0px 10px 22px rgba(8,43,79,0.30)' } as object,
-    default: { elevation: 7 },
-  }) as object,
-  pressed: { transform: [{ scale: 0.975 }], opacity: 0.94 },
-  face: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden', padding: 14, minHeight: 78 },
-  faceLight: { borderColor: 'rgba(232,185,86,0.45)' },
-  faceSolid: { borderColor: 'rgba(255,255,255,0.22)', minHeight: 88 },
-  sheen: { position: 'absolute', top: 0, left: 0, right: 0, height: '48%', borderBottomLeftRadius: 26, borderBottomRightRadius: 26 },
-  jewel: { width: 48, height: 48, borderRadius: 15, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)' },
-  jewelSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: '46%', borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
+  shadow: { borderRadius: RADIUS, marginBottom: theme.spacing.md },
+  shadowSolid: {},
+  pressed: { opacity: 0.85 },
+  face: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, borderRadius: RADIUS, borderWidth: 1, padding: 14, minHeight: 78 },
+  faceLight: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+  faceSolid: { borderColor: 'transparent', minHeight: 88 },
+  jewel: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   words: { flex: 1 },
   title: { fontFamily: theme.fonts.bodyBold, fontSize: 15, color: theme.colors.ink },
   titleSolid: { color: '#FFFFFF', fontSize: 16 },
   sub: { fontFamily: theme.fonts.body, fontSize: 12, lineHeight: 17, color: theme.colors.muted, marginTop: 2 },
   subSolid: { color: 'rgba(255,255,255,0.88)' },
-  go: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.goldMuted, borderWidth: 1, borderColor: 'rgba(232,185,86,0.55)' },
-  goSolid: { backgroundColor: 'rgba(255,255,255,0.18)', borderColor: 'rgba(255,255,255,0.35)' },
+  go: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.goldMuted },
+  goSolid: { backgroundColor: 'rgba(255,255,255,0.16)' },
 });

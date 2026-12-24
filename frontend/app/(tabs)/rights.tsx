@@ -16,7 +16,8 @@ import { tr } from '@/src/ui18n';
 import { GlossCard, type GlossTone } from '@/src/ui/GlossCard';
 import { comingSoonFor } from '@/src/preview/comingSoon';
 import { hasOwnRightsTopic, parseTopics } from '@/src/rightsTopics';
-type Topic = { id: string; icon: string; title: string; summary: string; points: string[] };
+import { RightsTopicSheet } from '@/src/ui/RightsTopicSheet';
+type Topic = { id: string; icon: string; title: string; summary: string; points: string[]; localized?: boolean; fallback_notice?: string | null };
 
 const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
   shield: 'shield-half-outline',       // Rights during a police stop — authority + protection
@@ -51,6 +52,7 @@ export default function Rights() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [open, setOpen] = useState<Topic | null>(null);
   const router = useRouter();
   const { language } = useAuth();
   const { primaryInterest: savedInterest } = useUserProfile();
@@ -176,13 +178,24 @@ export default function Rights() {
             icon={ICON_MAP[t.icon] || 'library-outline'}
             title={t.title}
             subtitle={t.summary}
-            // A new `ask` value each tap; Ask sends this card's question once.
-            onPress={() => router.push({ pathname: '/(tabs)', params: { topicId: t.id, ask: String(Date.now()) } })}
+            onPress={() => setOpen(t)}
             accessibilityLabel={`${t.title}. ${t.summary}`}
             accessibilityHint={tr('rights.askHint', lang)}
           />
         ))}
       </ScrollView>
+      <RightsTopicSheet
+        topic={open}
+        lang={lang}
+        icon={(open && ICON_MAP[open.icon]) || 'library-outline'}
+        color={(open && TONES[open.id]?.[0]) || theme.colors.brand}
+        onClose={() => setOpen(null)}
+        onAskMore={(topicId) => {
+          setOpen(null);
+          // A new `ask` value each tap; Ask sends this card's question once.
+          router.push({ pathname: '/(tabs)', params: { topicId, ask: String(Date.now()) } });
+        }}
+      />
     </SafeAreaView>
   );
 }
