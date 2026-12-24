@@ -196,6 +196,16 @@ export function firstOpenStep(a: Answers, hasPin: boolean): StepId | null {
   return QUICK_STEPS.find((s) => missingBasics(a, hasPin, s).length > 0) ?? null;
 }
 
+/** Where a saved report stands, and the screen that carries it on. */
+export function reportProgress(a: Answers, hasPin: boolean, filed: boolean): { status: string; route: string } {
+  if (filed) return { status: 'FIR saved', route: '/missing/follow-up' };
+  const open = firstOpenStep(a, hasPin);
+  return {
+    status: a.declaration ? 'Complaint ready' : 'Complaint started',
+    route: open ? `/missing/interview?step=${open}` : a.declaration ? '/missing/result' : '/missing/choose',
+  };
+}
+
 export const firstName = (a: Answers) => (a.missing_name ?? '').trim().split(/\s+/)[0] || '';
 
 const two = (n: number) => String(n).padStart(2, '0');

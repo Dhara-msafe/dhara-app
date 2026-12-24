@@ -16,9 +16,9 @@ const ALL_OFF: LiveSwitches = { familySend: false, voice: false, lawyer: false, 
 const ALL_ON: LiveSwitches = { familySend: true, voice: true, lawyer: true, pro: true, campus: true, liveMap: true };
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 
-test('with every switch off, nine features are listed (Family Journey is open), Consumer first', () => {
+test('with every switch off, eight features are listed (Family Journey and saving files are open), Consumer first', () => {
   const keys = comingSoonFeatures(ALL_OFF).map((f) => f.key);
-  assert.equal(keys.length, 9);
+  assert.equal(keys.length, 8);
   assert.equal(keys[0], 'consumer');
   assert.ok(!keys.includes('family'));
 });
@@ -30,7 +30,7 @@ test('a feature leaves Coming soon by itself when its switch turns on', () => {
   assert.equal(isComingSoon('family', ALL_OFF), false);
   const keys = comingSoonFeatures(ALL_ON).map((f) => f.key);
   // Only the features with no switch at all stay.
-  assert.deepEqual(keys, ['consumer', 'land', 'rti', 'savefiles']);
+  assert.deepEqual(keys, ['consumer', 'land', 'rti']);
 });
 
 test('every feature has a name, Hindi label, one-line description and icon', () => {

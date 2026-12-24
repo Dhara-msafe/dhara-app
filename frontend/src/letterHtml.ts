@@ -19,4 +19,4 @@ ${paragraphs}
 }
 
 export const pdfFileName = (title: string) =>
-  `DHARA_${title.replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 50)}.pdf`;
+  `${title.replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 50)}.pdf`;

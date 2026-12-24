@@ -1,12 +1,11 @@
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet,
-  ActivityIndicator, Modal, Alert, TouchableOpacity,
+  ActivityIndicator, Modal, TouchableOpacity, Platform,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { UI_REVISION_V1 } from '@/src/designRevision';
@@ -18,6 +17,19 @@ import {
   type Complaint, type EvidenceFile,
 } from '@/src/home/complaints';
 import { useScanHistory, type ScanHistoryItem } from '@/src/home/scanHistory';
+import { inUse, useFileStates } from '@/src/home/fileStates';
+import { isFirPhoto, photosGone, useMissingPhotos, useMissingReport, type SavedMissingPhoto } from '@/src/home/missingFiles';
+import {
+  deleteComplaint, deleteMissingPhoto, deleteProof, deleteScan, proofUrl, saveComplaintPdf, saveScanPhoto,
+} from '@/src/home/myFilesApi';
+import { saveRemoteFile } from '@/src/home/savedFile';
+import { closeReport, photoUrl } from '@/src/missing/support';
+import { langOf, sayer } from '@/src/missing/words';
+import { loadHistory, removeFromHistory, type DraftHistoryItem } from '@/src/draftHistory';
+import { letterHtml, pdfFileName } from '@/src/letterHtml';
+import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { comingSoonFor } from '@/src/preview/comingSoon';
+import { crossAlert } from '@/src/utils/crossAlert';
 import { FirstTip } from '@/src/guide/FirstTip';
 
 const c = theme.colors;
@@ -30,104 +42,196 @@ const EVIDENCE_ICON: Record<string, any> = {
 /** Items with the same title are stacked when this many exist. */
 const STACK_THRESHOLD = 3;
 
-type ItemState = 'active' | 'archived' | 'trashed' | 'deleted';
 type Filter = 'All' | 'Active' | 'Paused' | 'Archived' | 'Trash';
 
 const FILTERS: Filter[] = ['All', 'Active', 'Paused', 'Archived', 'Trash'];
+/** The first tab and this filter were both called "Active"; each now says what it holds. */
+const FILTER_LABEL: Record<Filter, string> = {
+  All: 'All', Active: 'In progress', Paused: 'Paused', Archived: 'Archived', Trash: 'Trash',
+};
+const COMPLAINTS_LABEL: Record<string, string> = { hi: 'शिकायतें', mr: 'तक्रारी', ta: 'புகார்கள்' };
 
-const ACTIVE_ACTIONS = [
-  { id: 'archive',  icon: 'archive-outline',       label: 'Archive',              color: c.navy },
-  { id: 'save',     icon: 'download-outline',       label: 'Save to device',       color: c.navy },
-  { id: 'trash',    icon: 'trash-outline',          label: 'Move to trash',        color: '#E07B39' },
-  { id: 'delete',   icon: 'close-circle-outline',   label: 'Delete permanently',   color: '#C73236' },
-] as const;
+/** Dark enough to read on the light chips (4.5:1 or better). */
+const ORANGE = '#A84F12';
+/** The web version does not offer new complaints yet, so do not invite one there. */
+const CAN_START = !comingSoonFor('/engine');
+const RED = '#C73236';
+/** Flat cards, the same as the missing person screens. */
+const FLAT = { backgroundColor: '#FFFDF8', borderWidth: 1, borderColor: 'rgba(8,43,79,0.14)' } as const;
+type IconName = keyof typeof Ionicons.glyphMap;
+type MenuAction = { id: string; icon: IconName; label: string; color: string; run: () => void };
+type Menu = { title: string; actions: MenuAction[] };
+type Proof = EvidenceFile & { session: Complaint };
 
-const ARCHIVED_ACTIONS = [
-  { id: 'restore',  icon: 'refresh-outline',        label: 'Restore to active',    color: c.navy },
-  { id: 'trash',    icon: 'trash-outline',          label: 'Move to trash',        color: '#E07B39' },
-  { id: 'delete',   icon: 'close-circle-outline',   label: 'Delete permanently',   color: '#C73236' },
-] as const;
-
-const TRASH_ACTIONS = [
-  { id: 'restore',  icon: 'refresh-outline',        label: 'Restore to active',    color: c.navy },
-  { id: 'delete',   icon: 'close-circle-outline',   label: 'Delete permanently',   color: '#C73236' },
-] as const;
+const shortDate = (iso?: string) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : null;
+};
 
 export default function MyFiles() {
   const barSpace = useFloatingBarSpace();
   const insets = useSafeAreaInsets();
   const router  = useRouter();
-  const { language, user } = useAuth();
+  const { language, user, token } = useAuth();
   const lang = language.code;
 
   const [tab,            setTab]            = useState('active');
   const [filter,         setFilter]         = useState<Filter>('All');
-  const [menuItemId,     setMenuItemId]     = useState<string | null>(null);
+  const [menu,           setMenu]           = useState<Menu | null>(null);
+  const [busyId,         setBusyId]         = useState('');
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
-  const [itemStates,     setItemStates]     = useState<Record<string, ItemState>>({});
+  const [notices,        setNotices]        = useState<DraftHistoryItem[]>([]);
 
   // ── Data ─────────────────────────────────────────────────────────────────
-  const { items: cases, loading, error, retry } = useComplaints();
-  const { items: scans, loading: scansLoading }  = useScanHistory();
+  const { items: allCases, setItems: setCases, loading, error, retry } = useComplaints({ all: true });
+  const { items: scans, setItems: setScans, loading: scansLoading, error: scansError, retry: retryScans } = useScanHistory();
+  const { report, clear: clearReport } = useMissingReport();
+  const photos = useMissingPhotos();
+  const { states: itemStates, setState: setItemState } = useFileStates(user?.id);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    loadHistory().then((all) => { if (active) setNotices(all); }).catch(() => {});
+    return () => { active = false; };
+  }, []));
 
+  const stateOf = useCallback((i: Complaint) => itemStates[i.session_id], [itemStates]);
+  const cases = allCases.filter((i) => stateOf(i) !== 'deleted');
   const activeCases = cases.filter((i) => !isDraftReady(i));
-  const readyCases  = cases.filter((i) => isDraftReady(i));
-  const evidence: (EvidenceFile & { session: Complaint })[] = cases.flatMap((s) =>
+  const usedActive  = activeCases.filter((i) => inUse(stateOf(i)));
+  const readyCases  = cases.filter((i) => isDraftReady(i) && inUse(stateOf(i)));
+  const archived    = cases.filter((i) => stateOf(i) === 'archived').length;
+  const trashed     = cases.filter((i) => stateOf(i) === 'trashed').length;
+  const evidence: Proof[] = cases.filter((i) => stateOf(i) !== 'trashed').flatMap((s) =>
     (s.evidence_files || []).map((f) => ({ ...f, session: s })),
   );
 
-  // ── Item-state persistence ────────────────────────────────────────────────
-  const statesKey = `dhara_myfiles_states_${user?.id || 'guest'}`;
-
+  // Older versions only hid a complaint after "Delete permanently". The person
+  // already confirmed those, so finish the job on the server.
+  const finishing = useRef(new Set<string>());
   useEffect(() => {
-    AsyncStorage.getItem(statesKey)
-      .then((raw) => { if (raw) setItemStates(JSON.parse(raw)); })
-      .catch(() => {});
-  }, [statesKey]);
-
-  const setItemState = useCallback(async (id: string, state: ItemState) => {
-    setItemStates((prev) => {
-      const next = { ...prev, [id]: state };
-      AsyncStorage.setItem(statesKey, JSON.stringify(next)).catch(() => {});
-      return next;
+    if (!token) return;
+    allCases.forEach(({ session_id: id }) => {
+      if (itemStates[id] !== 'deleted' || finishing.current.has(id)) return;
+      finishing.current.add(id);
+      deleteComplaint(id, token).catch(() => {}); // still hidden; tried again next time
     });
-  }, [statesKey]);
+  }, [allCases, itemStates, token]);
 
-  // ── Filtered active cases ─────────────────────────────────────────────────
-  const getFiltered = useCallback((): Complaint[] => {
-    if (filter === 'Archived') return activeCases.filter((i) => itemStates[i.session_id] === 'archived');
-    if (filter === 'Trash')    return activeCases.filter((i) => itemStates[i.session_id] === 'trashed');
+  // ── Filtered cases ────────────────────────────────────────────────────────
+  // Archived and Trash hold finished complaints too; the rest is in progress.
+  const getFiltered = (): Complaint[] => {
+    if (filter === 'Archived') return cases.filter((i) => stateOf(i) === 'archived');
+    if (filter === 'Trash')    return cases.filter((i) => stateOf(i) === 'trashed');
+    if (filter === 'Active')   return usedActive.filter((i) => i.status !== 'paused');
+    if (filter === 'Paused')   return usedActive.filter((i) => i.status === 'paused');
+    return usedActive; // 'All'
+  };
 
-    const base = activeCases.filter((i) => {
-      const st = itemStates[i.session_id];
-      return !st || st === 'active';
-    });
-    if (filter === 'Active') return base.filter((i) => i.status !== 'paused');
-    if (filter === 'Paused') return base.filter((i) => i.status === 'paused');
-    return base; // 'All'
-  }, [activeCases, filter, itemStates]);
+  // ── Actions ───────────────────────────────────────────────────────────────
+  /** Runs one job for one row, and says so plainly if it did not work. */
+  const work = async (id: string, job: () => Promise<unknown>, failed: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try { await job(); }
+    catch { crossAlert(failed, 'Please check your connection and try again.'); }
+    finally { setBusyId(''); }
+  };
+  const saveAction = (id: string, job: () => Promise<unknown>): MenuAction => ({
+    id: 'save', icon: 'download-outline', label: 'Save to device', color: c.navy,
+    run: () => { void work(id, job, 'Could not save the file'); },
+  });
+  const deleteAction = (id: string, what: string, job: () => Promise<unknown>): MenuAction => ({
+    id: 'delete', icon: 'close-circle-outline', label: 'Delete permanently', color: RED,
+    run: () => crossAlert('Delete permanently?', `This cannot be undone. ${what}`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { void work(id, job, 'Could not delete'); } },
+    ]),
+  });
+  const openAction = (run: () => void): MenuAction => ({ id: 'open', icon: 'open-outline', label: 'Open', color: c.navy, run });
 
-  // ── Action handler ────────────────────────────────────────────────────────
-  const handleAction = useCallback((action: string, itemId: string) => {
-    setMenuItemId(null);
-    if (action === 'archive')  { setItemState(itemId, 'archived'); return; }
-    if (action === 'restore')  { setItemState(itemId, 'active');   return; }
-    if (action === 'trash')    { setItemState(itemId, 'trashed');  return; }
-    if (action === 'save')     {
-      Alert.alert('Coming soon', 'Export to device will be available in an upcoming update.');
-      return;
-    }
-    if (action === 'delete') {
-      Alert.alert(
-        'Delete permanently?',
-        'This cannot be undone. The case will be removed from your files.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Delete', style: 'destructive', onPress: () => setItemState(itemId, 'deleted') },
-        ],
-      );
-    }
-  }, [setItemState]);
+  const complaintMenu = (item: Complaint) => {
+    const id = item.session_id;
+    const state = stateOf(item);
+    const actions: MenuAction[] = [];
+    if (isDraftReady(item) && state !== 'trashed') actions.push(saveAction(id, () => saveComplaintPdf(id, token!)));
+    if (inUse(state)) actions.push({ id: 'archive', icon: 'archive-outline', label: 'Archive', color: c.navy, run: () => setItemState(id, 'archived') });
+    else actions.push({ id: 'restore', icon: 'refresh-outline', label: 'Restore to active', color: c.navy, run: () => setItemState(id, 'active') });
+    if (state !== 'trashed') actions.push({ id: 'trash', icon: 'trash-outline', label: 'Move to trash', color: ORANGE, run: () => setItemState(id, 'trashed') });
+    actions.push(deleteAction(id, 'The complaint and the proof added to it will be deleted from your account.', async () => {
+      await deleteComplaint(id, token!);
+      setItemState(id, 'deleted'); // keeps it off every other list that is already open
+      setCases((all) => all.filter((i) => i.session_id !== id));
+    }));
+    setMenu({ title: complaintTitle(item), actions });
+  };
+
+  const proofMenu = (f: Proof) => setMenu({
+    title: f.caption || f.filename,
+    actions: [
+      openAction(() => openProof(f)),
+      saveAction(f.file_id, () => saveRemoteFile({ url: proofUrl(f.session.session_id, f.file_id), token: token!, name: f.filename, type: f.content_type })),
+      { id: 'complaint', icon: 'document-text-outline', label: 'Open complaint', color: c.navy, run: () => openCase(f.session) },
+      deleteAction(f.file_id, 'The file is also removed from the complaint.', async () => {
+        await deleteProof(f.session.session_id, f.file_id, token!);
+        setCases((all) => all.map((i) => (i.session_id === f.session.session_id
+          ? { ...i, evidence_files: i.evidence_files?.filter((e) => e.file_id !== f.file_id) } : i)));
+      }),
+    ],
+  });
+
+  const photoName = (p: SavedMissingPhoto) => (isFirPhoto(p) ? 'Photo of the FIR' : 'Photo of the missing person');
+  const photoMenu = (p: SavedMissingPhoto) => setMenu({
+    title: photoName(p),
+    actions: [
+      openAction(() => openPhoto(p)),
+      saveAction(p.file_id, () => saveRemoteFile({ url: photoUrl(p.draft_id, p.file_id), token: token!, name: photoName(p), type: 'image/jpeg' })),
+      deleteAction(p.file_id, 'The photo is also removed from the missing person report.', async () => {
+        await deleteMissingPhoto(p.draft_id, p.file_id, token!);
+        photos.remove(p.file_id);
+        const last = !photos.items.some((o) => o.draft_id === p.draft_id && o.file_id !== p.file_id);
+        if (last && user?.id) await photosGone(user.id, p.draft_id);
+      }),
+    ],
+  });
+
+  const scanMenu = (item: ScanHistoryItem) => setMenu({
+    title: item.summary || 'Scanned document',
+    actions: [
+      openAction(() => openScan(item)),
+      ...(item.has_photo ? [saveAction(item.id, () => saveScanPhoto(item.id, token!))] : []),
+      deleteAction(item.id, 'The scan and its photo will be deleted from your account.', async () => {
+        await deleteScan(item.id, token!);
+        setScans((all) => all.filter((i) => i.id !== item.id));
+      }),
+    ],
+  });
+
+  const noticeMenu = (item: DraftHistoryItem) => setMenu({
+    title: item.title,
+    actions: [
+      openAction(() => openNotice(item)),
+      saveAction(item.id, () => saveHtmlAsPdf(letterHtml(item.title, item.text), pdfFileName(item.title))),
+      deleteAction(item.id, 'The notice is kept only on this device.', async () => setNotices(await removeFromHistory(item.id))),
+    ],
+  });
+
+  const reportMenu = () => report && setMenu({
+    title: `Missing person · ${report.name}`,
+    actions: [
+      openAction(() => router.push(report.route as never)),
+      deleteAction('missing', 'Your answers on this device and the photos in this report will be deleted.', async () => {
+        await closeReport(user!.id, token!);
+        clearReport();
+        photos.retry();
+      }),
+    ],
+  });
+
+  const runMenu = (action: MenuAction) => {
+    setMenu(null);
+    // iPhone cannot open a second sheet until this one has closed.
+    setTimeout(action.run, Platform.OS === 'ios' ? 450 : 0);
+  };
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   const openCase = (item: Complaint) => router.push(
@@ -136,16 +240,10 @@ export default function MyFiles() {
       : ({ pathname: '/fir-draft', params: { resumeId: item.session_id } } as any),
   );
 
-  const dateOf = (item: Complaint) => {
-    const d = item.updated_at ? new Date(item.updated_at) : null;
-    return d && !Number.isNaN(d.getTime())
-      ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : null;
-  };
-
-  const globalIndex = useCallback(
-    (item: Complaint) => activeCases.findIndex((i) => i.session_id === item.session_id) + 1,
-    [activeCases],
-  );
+  const openProof = (f: Proof) => router.push({ pathname: '/file-view', params: { kind: 'proof', sessionId: f.session.session_id, fileId: f.file_id } } as never);
+  const openPhoto = (p: SavedMissingPhoto) => router.push({ pathname: '/file-view', params: { kind: 'missing', draftId: p.draft_id, fileId: p.file_id } } as never);
+  const openScan = (item: ScanHistoryItem) => router.push({ pathname: '/scan/[id]', params: { id: item.id } } as never);
+  const openNotice = (item: DraftHistoryItem) => router.push({ pathname: '/drafts/history', params: { open: item.id } } as never);
 
   // ── Stacking ──────────────────────────────────────────────────────────────
   /**
@@ -153,12 +251,12 @@ export default function MyFiles() {
    * Stacking is applied only for 'All' and 'Active' filters to avoid
    * confusing grouped display when drilling into Paused/Archived/Trash.
    */
-  const buildRows = useCallback(() => {
+  const buildRows = () => {
     type Row = { type: 'single'; item: Complaint } | { type: 'stack'; title: string; items: Complaint[] };
     const filtered = getFiltered();
     const shouldStack = filter === 'All' || filter === 'Active';
 
-    if (!shouldStack) return filtered.map((item) => ({ type: 'single', item }));
+    if (!shouldStack) return filtered.map((item): Row => ({ type: 'single', item }));
 
     // Group by title
     const groups: Record<string, Complaint[]> = {};
@@ -182,7 +280,7 @@ export default function MyFiles() {
       }
     });
     return rows;
-  }, [getFiltered, filter]);
+  };
 
   const toggleGroup = (title: string) =>
     setExpandedGroups((prev) => {
@@ -191,34 +289,25 @@ export default function MyFiles() {
       return next;
     });
 
-  // ── Menu actions to show based on current filter ──────────────────────────
-  const actionsFor = (): readonly { id: string; icon: string; label: string; color: string }[] => {
-    if (filter === 'Archived') return ARCHIVED_ACTIONS;
-    if (filter === 'Trash')    return TRASH_ACTIONS;
-    return ACTIVE_ACTIONS;
-  };
-
   // ── Tabs ──────────────────────────────────────────────────────────────────
   const tabsData: [string, string, number][] = [
-    ['active',    tr('mf.active',    lang), activeCases.filter((i) => { const st = itemStates[i.session_id]; return !st || st === 'active'; }).length],
-    ['evidence',  tr('mf.evidence',  lang), evidence.length],
-    ['documents', tr('mf.documents', lang), readyCases.length + scans.length],
+    ['active',    COMPLAINTS_LABEL[lang] || 'Complaints', usedActive.length + (report ? 1 : 0)],
+    ['evidence',  tr('mf.evidence',  lang), evidence.length + photos.items.length],
+    ['documents', tr('mf.documents', lang), readyCases.length + notices.length + scans.length],
   ];
 
   // ── Renders ───────────────────────────────────────────────────────────────
-  const renderCard = (item: Complaint, forceShowInStack = false) => {
+  const renderCard = (item: Complaint) => {
     const progress = complaintProgress(item);
-    const date = dateOf(item);
-    const num  = globalIndex(item);
+    const date = shortDate(item.updated_at);
     const paused = item.status === 'paused';
+    const state = stateOf(item);
+    const putAway = state === 'archived' || state === 'trashed';
+    const pill = state === 'trashed' ? 'Trash' : state === 'archived' ? 'Archived'
+      : paused ? 'Paused' : tr('mf.ontrack', lang);
 
     return (
       <View key={item.session_id} style={styles.fileCard}>
-        {/* Number badge */}
-        <View style={styles.numBadge} pointerEvents="none">
-          <Text style={styles.numBadgeTxt}>#{num}</Text>
-        </View>
-
         <Pressable
           style={(s) => [styles.cardBody, focusRingStyle(s)]}
           onPress={() => openCase(item)}
@@ -227,19 +316,15 @@ export default function MyFiles() {
           accessibilityLabel={`${complaintTitle(item)}, step ${progress.step} of ${progress.total}`}
         >
           <View style={styles.fileHead}>
-            <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={styles.fileTitle} numberOfLines={1}>{complaintTitle(item)}</Text>
-              <Text style={styles.fileSub}>
-                {progress.label} · {tr('mf.step', lang)} {progress.step} of {progress.total}
-                {date ? ` · ${date}` : ''}
-              </Text>
-            </View>
-            <View style={[styles.statusPill, paused && styles.statusPillPaused]}>
-              <Text style={[styles.statusTxt, paused && styles.statusTxtPaused]}>
-                {paused ? 'Paused' : tr('mf.ontrack', lang)}
-              </Text>
+            <Text style={styles.fileTitle} numberOfLines={2}>{complaintTitle(item)}</Text>
+            <View style={[styles.statusPill, paused && styles.statusPillPaused, putAway && styles.statusPillAway]}>
+              <Text style={[styles.statusTxt, paused && styles.statusTxtPaused, putAway && styles.statusTxtAway]}>{pill}</Text>
             </View>
           </View>
+          <Text style={styles.fileSub}>
+            {progress.label} · {tr('mf.step', lang)} {progress.step} of {progress.total}
+            {date ? ` · ${date.replace(' ', '\u00A0')}` : ''}
+          </Text>
 
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${(progress.step / progress.total) * 100}%` }]} />
@@ -249,20 +334,22 @@ export default function MyFiles() {
         {/* Action row */}
         <View style={styles.actionRow}>
           <Pressable
-            style={(s) => [styles.goldBtn, focusRingStyle(s)]}
-            onPress={() => openCase(item)}
+            style={(s) => [styles.goldBtn, styles.cardBtn, putAway && styles.restoreBtn, focusRingStyle(s)]}
+            onPress={() => (putAway ? setItemState(item.session_id, 'active') : openCase(item))}
             accessibilityRole="button"
           >
-            <Text style={styles.goldBtnTxt}>Continue</Text>
+            <Text style={styles.goldBtnTxt}>{putAway ? 'Restore to active' : 'Continue'}</Text>
           </Pressable>
           <Pressable
             style={styles.iconBtn}
-            onPress={() => setMenuItemId(item.session_id)}
+            onPress={() => complaintMenu(item)}
+            disabled={!!busyId}
+            testID={`myfiles-menu-${item.session_id}`}
             accessibilityRole="button"
             accessibilityLabel="More options"
             hitSlop={8}
           >
-            <Ionicons name="ellipsis-horizontal" size={18} color={c.navy} />
+            {busyId === item.session_id ? <ActivityIndicator size="small" color={c.navy} /> : <Ionicons name="ellipsis-horizontal" size={18} color={c.navy} />}
           </Pressable>
         </View>
       </View>
@@ -276,11 +363,11 @@ export default function MyFiles() {
 
     return (
       <View key={title} style={styles.stackWrap}>
-        {/* Shadow layers for the stack visual */}
-        {!isExpanded && items.length >= 2 && <View style={[styles.fileCard, styles.stackShadow2]} pointerEvents="none" />}
-        {!isExpanded && items.length >= 3 && <View style={[styles.fileCard, styles.stackShadow3]} pointerEvents="none" />}
-
         {display.map((item) => renderCard(item))}
+
+        {/* Card edges peeking out below: there are more like this one */}
+        {!isExpanded && <View style={styles.stackEdge} pointerEvents="none" />}
+        {!isExpanded && <View style={[styles.stackEdge, styles.stackEdge2]} pointerEvents="none" />}
 
         {/* Expand / collapse strip */}
         <Pressable
@@ -302,69 +389,78 @@ export default function MyFiles() {
     );
   };
 
-  const renderReadyCase = (item: Complaint) => {
-    const date = dateOf(item);
-    return (
-      <Pressable
-        key={item.session_id}
-        style={(s) => [styles.resolvedCard, focusRingStyle(s)]}
-        onPress={() => openCase(item)}
-        testID={`myfiles-doc-${item.session_id}`}
-        accessibilityRole="button"
-        accessibilityLabel={`${complaintTitle(item)}, draft ready`}
-      >
-        <View style={styles.resolvedIcon}><Ionicons name="document-text-outline" size={20} color={c.navy} /></View>
+  /** One saved file: tap it to open, or use its menu. */
+  const renderFile = ({ id, icon, title, sub, onPress, onMenu, testID }: {
+    id: string; icon: IconName; title: string; sub: string; onPress: () => void; onMenu: () => void; testID: string;
+  }) => (
+    <View key={id} style={styles.fileRow}>
+      <Pressable style={(s) => [styles.fileRowMain, focusRingStyle(s)]} onPress={onPress} testID={testID} accessibilityRole="button" accessibilityLabel={`${title}, ${sub}`}>
+        <View style={styles.fileIcon}><Ionicons name={icon} size={20} color={c.navy} /></View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.resolvedTitle} numberOfLines={1}>{complaintTitle(item)}</Text>
-          <Text style={styles.resolvedSub}>Draft ready{date ? ` · ${date}` : ''}</Text>
+          <Text style={styles.fileName} numberOfLines={2}>{title}</Text>
+          <Text style={styles.fileMeta} numberOfLines={1}>{sub}</Text>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={c.onSurfaceTertiary} />
       </Pressable>
-    );
-  };
+      <Pressable style={styles.iconBtn} onPress={onMenu} disabled={!!busyId} testID={`myfiles-menu-${id}`} accessibilityRole="button" accessibilityLabel={`More options, ${title}`} hitSlop={6}>
+        {busyId === id ? <ActivityIndicator size="small" color={c.navy} /> : <Ionicons name="ellipsis-horizontal" size={18} color={c.navy} />}
+      </Pressable>
+    </View>
+  );
+  const withDate = (text: string, iso?: string) => { const d = shortDate(iso); return d ? `${text} · ${d}` : text; };
 
-  const renderEvidence = (f: EvidenceFile & { session: Complaint }) => (
-    <Pressable
-      key={f.file_id}
-      style={(s) => [styles.evidenceRow, focusRingStyle(s)]}
-      onPress={() => openCase(f.session)}
-      testID={`myfiles-evidence-${f.file_id}`}
-      accessibilityRole="button"
-      accessibilityLabel={f.caption || f.filename}
-    >
-      <View style={styles.attachChip}>
-        <Ionicons name={EVIDENCE_ICON[f.file_type || ''] || 'document-attach-outline'} size={16} color={c.navy} />
+  const renderReadyCase = (item: Complaint) => renderFile({
+    id: item.session_id, icon: 'document-text-outline', title: complaintTitle(item), sub: withDate('Draft ready', item.updated_at),
+    onPress: () => openCase(item), onMenu: () => complaintMenu(item), testID: `myfiles-doc-${item.session_id}`,
+  });
+  const renderEvidence = (f: Proof) => renderFile({
+    id: f.file_id, icon: EVIDENCE_ICON[f.file_type || ''] || 'document-attach-outline', title: f.caption || f.filename, sub: complaintTitle(f.session),
+    onPress: () => openProof(f), onMenu: () => proofMenu(f), testID: `myfiles-evidence-${f.file_id}`,
+  });
+  const renderPhoto = (p: SavedMissingPhoto) => renderFile({
+    id: p.file_id, icon: isFirPhoto(p) ? 'document-text-outline' : 'person-outline', title: photoName(p),
+    sub: report && report.draftId && p.draft_id.startsWith(report.draftId) ? `Missing person · ${report.name}` : withDate('Missing person', p.added_at),
+    onPress: () => openPhoto(p), onMenu: () => photoMenu(p), testID: `myfiles-photo-${p.file_id}`,
+  });
+  const renderNotice = (item: DraftHistoryItem) => renderFile({
+    id: item.id, icon: 'reader-outline', title: item.title, sub: withDate('Legal notice', item.created_at),
+    onPress: () => openNotice(item), onMenu: () => noticeMenu(item), testID: `myfiles-notice-${item.id}`,
+  });
+  const renderScan = (item: ScanHistoryItem) => renderFile({
+    id: item.id, icon: 'camera-outline', title: item.summary || item.extracted_text || 'Scanned document', sub: withDate('Scanned', item.created_at),
+    onPress: () => openScan(item), onMenu: () => scanMenu(item), testID: `myfiles-scan-${item.id}`,
+  });
+
+  /** The missing person report kept on this device. */
+  const renderReport = () => report && (
+    <View key="missing" style={styles.fileCard}>
+      <Pressable style={(s) => [styles.cardBody, focusRingStyle(s)]} onPress={() => router.push(report.route as never)} testID="myfiles-missing" accessibilityRole="button">
+        <View style={styles.fileHead}>
+          <Text style={styles.fileTitle} numberOfLines={2}>Missing person · {report.name}</Text>
+          <View style={styles.statusPill}><Text style={styles.statusTxt}>{sayer(langOf(lang), report.name)(report.status)}</Text></View>
+        </View>
+        <Text style={styles.fileSub}>Saved on this device</Text>
+      </Pressable>
+      <View style={styles.actionRow}>
+        <Pressable style={(s) => [styles.goldBtn, styles.cardBtn, focusRingStyle(s)]} onPress={() => router.push(report.route as never)} accessibilityRole="button" testID="myfiles-missing-continue">
+          <Text style={styles.goldBtnTxt}>Continue</Text>
+        </Pressable>
+        <Pressable style={styles.iconBtn} onPress={reportMenu} disabled={!!busyId} accessibilityRole="button" accessibilityLabel="More options" testID="myfiles-menu-missing" hitSlop={8}>
+          {busyId === 'missing' ? <ActivityIndicator size="small" color={c.navy} /> : <Ionicons name="ellipsis-horizontal" size={18} color={c.navy} />}
+        </Pressable>
       </View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.evidenceName} numberOfLines={1}>{f.caption || f.filename}</Text>
-        <Text style={styles.evidenceMeta} numberOfLines={1}>{complaintTitle(f.session)}</Text>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={c.onSurfaceTertiary} />
-    </Pressable>
+    </View>
   );
 
-  const renderScan = (item: ScanHistoryItem) => {
-    const d = item.created_at ? new Date(item.created_at) : null;
-    const date = d && !Number.isNaN(d.getTime())
-      ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : null;
-    return (
-      <Pressable
-        key={item.id}
-        style={(s) => [styles.resolvedCard, focusRingStyle(s)]}
-        onPress={() => router.push({ pathname: '/scan/[id]', params: { id: item.id } } as any)}
-        testID={`myfiles-scan-${item.id}`}
-        accessibilityRole="button"
-        accessibilityLabel={item.summary || item.extracted_text || 'Scanned document'}
-      >
-        <View style={styles.resolvedIcon}><Ionicons name="camera-outline" size={20} color={c.navy} /></View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.resolvedTitle} numberOfLines={1}>{item.summary || item.extracted_text || 'Scanned document'}</Text>
-          <Text style={styles.resolvedSub}>Scanned{date ? ` · ${date}` : ''}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color={c.onSurfaceTertiary} />
+  const loadError = (text: string, again: () => void) => (
+    <View style={[styles.empty, styles.errorBox]} testID="myfiles-load-error">
+      <Text style={styles.emptySub}>{text}</Text>
+      <Pressable style={(s) => [styles.goldBtn, styles.retryBtn, focusRingStyle(s)]} onPress={again} accessibilityRole="button" testID="myfiles-retry">
+        <Text style={[styles.goldBtnTxt, styles.retryTxt]}>Try again</Text>
       </Pressable>
-    );
-  };
+    </View>
+  );
+  const CASES_ERROR = 'We couldn\u2019t load your cases. Please check your connection.';
+  const spinner = <View style={styles.loadingWrap}><ActivityIndicator color={c.navy} /></View>;
 
   const Empty = ({ icon, title, sub, cta, onPress }: { icon: any; title: string; sub: string; cta?: string; onPress?: () => void }) => (
     <View style={styles.empty}>
@@ -383,64 +479,70 @@ export default function MyFiles() {
   const rows = buildRows();
   const filteredCount = getFiltered().length;
 
-  const renderActiveTab = () => {
-    if (!filteredCount && filter !== 'All') {
-      const emptyLabels: Record<Filter, [string, string]> = {
-        All:      ['No cases in progress', 'Start a complaint and DHARA will walk you through it, step by step.'],
-        Active:   ['No active cases',      'All your in-progress cases will appear here.'],
-        Paused:   ['No paused cases',      'Cases you pause will appear here.'],
-        Archived: ['Nothing archived yet', 'Archive completed or old cases to keep things tidy.'],
-        Trash:    ['Trash is empty',       'Cases you move to trash will appear here.'],
-      };
-      const [t, s] = emptyLabels[filter];
-      return (
-        <Empty
-          icon="folder-open-outline"
-          title={t}
-          sub={s}
-          cta={filter === 'All' ? 'Start a complaint' : undefined}
-          onPress={filter === 'All' ? () => router.push('/engine') : undefined}
-        />
-      );
-    }
-    if (!activeCases.filter((i) => { const st = itemStates[i.session_id]; return !st || st === 'active'; }).length && filter === 'All') {
-      return (
-        <Empty
-          icon="folder-open-outline"
-          title="No cases in progress"
-          sub="Start a complaint and DHARA will walk you through it, step by step."
-          cta="Start a complaint"
-          onPress={() => router.push('/engine')}
-        />
-      );
-    }
+  /** Where the archived and trashed complaints went; tap to see them. */
+  const putAwayHint = (archived > 0 || trashed > 0) && (
+    <Pressable
+      style={styles.hintRow}
+      onPress={() => { setTab('active'); setFilter(archived ? 'Archived' : 'Trash'); }}
+      accessibilityRole="button"
+      testID="myfiles-put-away"
+    >
+      <Ionicons name="information-circle-outline" size={14} color={c.muted} />
+      <Text style={styles.hintTxt}>{[archived > 0 && `${archived} archived`, trashed > 0 && `${trashed} in trash`].filter(Boolean).join(' · ')}</Text>
+    </Pressable>
+  );
 
+  const renderActiveTab = () => {
+    const showReport = !!report && (filter === 'All' || filter === 'Active');
+    const emptyLabels: Record<Filter, [string, string]> = {
+      All:      ['No cases in progress', CAN_START ? 'Start a complaint and DHARA will walk you through it, step by step.' : 'All your in-progress cases will appear here.'],
+      Active:   ['No active cases',      'All your in-progress cases will appear here.'],
+      Paused:   ['No paused cases',      'Cases you pause will appear here.'],
+      Archived: ['Nothing archived yet', 'Archive completed or old cases to keep things tidy.'],
+      Trash:    ['Trash is empty',       'Cases you move to trash will appear here.'],
+    };
+    const [title, sub] = emptyLabels[filter];
     return (
       <>
-        {rows.map((row) =>
-          row.type === 'stack'
-            ? renderStack(row.title, row.items)
-            : renderCard(row.item),
+        {showReport && renderReport()}
+        {loading ? spinner : error ? loadError(CASES_ERROR, retry) : filteredCount ? rows.map((row) =>
+          row.type === 'stack' ? renderStack(row.title, row.items) : renderCard(row.item),
+        ) : !showReport && (
+          <Empty
+            icon="folder-open-outline"
+            title={title}
+            sub={sub}
+            cta={filter === 'All' && CAN_START ? 'Start a complaint' : undefined}
+            onPress={filter === 'All' ? () => router.push('/engine') : undefined}
+          />
         )}
-
-        {/* Trash / archive count badge */}
-        {filter === 'All' && (activeCases.filter((i) => itemStates[i.session_id] === 'trashed').length > 0 ||
-          activeCases.filter((i) => itemStates[i.session_id] === 'archived').length > 0) && (
-          <View style={styles.hintRow}>
-            <Ionicons name="information-circle-outline" size={14} color={c.muted} />
-            <Text style={styles.hintTxt}>
-              {[
-                activeCases.filter((i) => itemStates[i.session_id] === 'archived').length > 0 &&
-                  `${activeCases.filter((i) => itemStates[i.session_id] === 'archived').length} archived`,
-                activeCases.filter((i) => itemStates[i.session_id] === 'trashed').length > 0 &&
-                  `${activeCases.filter((i) => itemStates[i.session_id] === 'trashed').length} in trash`,
-              ].filter(Boolean).join(' · ')}
-            </Text>
-          </View>
-        )}
+        {filter === 'All' && !loading && !error && putAwayHint}
       </>
     );
   };
+
+  const renderDocuments = () => (
+    <>
+      {error && loadError(CASES_ERROR, retry)}
+      {!error && readyCases.map(renderReadyCase)}
+      {notices.map(renderNotice)}
+      {scansError ? loadError('We couldn\u2019t load your scanned documents. Please check your connection.', retryScans) : scans.map(renderScan)}
+      {(loading || scansLoading) ? spinner : !error && !scansError && !readyCases.length && !notices.length && !scans.length && (
+        <Empty icon="document-text-outline" title="No drafts yet" sub="Finished complaint drafts and scanned notices will appear here, ready to review or share." />
+      )}
+      {!loading && !error && putAwayHint}
+    </>
+  );
+
+  const renderEvidenceTab = () => (
+    <>
+      {error ? loadError(CASES_ERROR, retry) : evidence.map(renderEvidence)}
+      {photos.error ? loadError('We couldn\u2019t load your missing person photos. Please check your connection.', photos.retry) : photos.items.map(renderPhoto)}
+      {loading ? spinner : !error && !photos.error && !evidence.length && !photos.items.length && (
+        <Empty icon="images-outline" title="No evidence attached" sub="Photos, audio or documents you add to a complaint will be listed here." />
+      )}
+    </>
+  );
 
   // ── Root render ───────────────────────────────────────────────────────────
   return (
@@ -470,7 +572,7 @@ export default function MyFiles() {
         )}
 
         {/* Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+        <View style={styles.tabs}>
           {tabsData.map(([id, label, n]) => (
             <Pressable
               key={id}
@@ -481,14 +583,14 @@ export default function MyFiles() {
               accessibilityLabel={`${label}, ${n}`}
               accessibilityState={{ selected: tab === id }}
             >
-              <Text style={[styles.tabTxt, tab === id && styles.tabTxtActive]}>{label} {n}</Text>
+              <Text style={[styles.tabTxt, tab === id && styles.tabTxtActive]} numberOfLines={1}>{label} {n}</Text>
             </Pressable>
           ))}
-        </ScrollView>
+        </View>
 
         {/* Filter bar — active tab only */}
-        {tab === 'active' && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+        {tab === 'active' && (cases.length > 0 || !!report) && (
+          <View style={styles.filterRow}>
             {FILTERS.map((f) => (
               <Pressable
                 key={f}
@@ -497,73 +599,48 @@ export default function MyFiles() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: filter === f }}
               >
-                {f === 'Trash'    && <Ionicons name="trash-outline"   size={12} color={filter === f ? '#fff' : c.muted} style={{ marginRight: 4 }} />}
-                {f === 'Archived' && <Ionicons name="archive-outline" size={12} color={filter === f ? '#fff' : c.muted} style={{ marginRight: 4 }} />}
-                <Text style={[styles.filterTxt, filter === f && styles.filterTxtActive]}>{f}</Text>
+                <Text style={[styles.filterTxt, filter === f && styles.filterTxtActive]}>{FILTER_LABEL[f]}</Text>
               </Pressable>
             ))}
-          </ScrollView>
+          </View>
         )}
 
         {/* Tab content */}
-        {loading ? (
-          <View style={styles.loadingWrap}><ActivityIndicator color={c.navy} /></View>
-        ) : error ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptySub}>We couldn{'\u2019'}t load your cases. Please check your connection.</Text>
-            <Pressable style={(s) => [styles.goldBtn, styles.retryBtn, focusRingStyle(s)]} onPress={retry} accessibilityRole="button">
-              <Text style={[styles.goldBtnTxt, styles.retryTxt]}>Try again</Text>
-            </Pressable>
-          </View>
-        ) : tab === 'active' ? (
-          renderActiveTab()
-        ) : tab === 'documents' ? (
-          (readyCases.length || scans.length) ? (
-            <>
-              {readyCases.map(renderReadyCase)}
-              {scans.map(renderScan)}
-              {scansLoading && !scans.length && <View style={styles.loadingWrap}><ActivityIndicator color={c.navy} /></View>}
-            </>
-          ) : (
-            <Empty icon="document-text-outline" title="No drafts yet" sub="Finished complaint drafts and scanned notices will appear here, ready to review or share." />
-          )
-        ) : (
-          evidence.length ? evidence.map(renderEvidence) : (
-            <Empty icon="images-outline" title="No evidence attached" sub="Photos, audio or documents you add to a complaint will be listed here." />
-          )
-        )}
+        {tab === 'active' ? renderActiveTab() : tab === 'documents' ? renderDocuments() : renderEvidenceTab()}
       </ScrollView>
 
       {/* ── Action menu bottom sheet ─────────────────────────────────────── */}
       <Modal
-        visible={!!menuItemId}
+        visible={!!menu}
         transparent
         animationType="slide"
-        onRequestClose={() => setMenuItemId(null)}
+        onRequestClose={() => setMenu(null)}
         statusBarTranslucent
       >
         <TouchableOpacity
           style={styles.overlay}
           activeOpacity={1}
-          onPress={() => setMenuItemId(null)}
+          onPress={() => setMenu(null)}
         >
-          <View style={[styles.menuSheet, { paddingBottom: insets.bottom + 20 }]}>
+          {/* onStartShouldSetResponder: a tap between the rows must not close the sheet */}
+          <View style={[styles.menuSheet, { marginBottom: insets.bottom + 10 }]} onStartShouldSetResponder={() => true}>
             <View style={styles.menuHandle} />
             <Text style={styles.menuTitle}>File options</Text>
+            {!!menu && <Text style={styles.menuSub} numberOfLines={1}>{menu.title}</Text>}
 
-            {actionsFor().map((action, i, arr) => (
+            {menu?.actions.map((action, i, arr) => (
               <View key={action.id}>
                 <Pressable
                   style={styles.menuRow}
-                  onPress={() => handleAction(action.id, menuItemId!)}
+                  onPress={() => runMenu(action)}
+                  testID={`myfiles-action-${action.id}`}
                   accessibilityRole="button"
                   accessibilityLabel={action.label}
                 >
                   <View style={[styles.menuIcon, { backgroundColor: action.color + '18' }]}>
-                    <Ionicons name={action.icon as any} size={20} color={action.color} />
+                    <Ionicons name={action.icon} size={20} color={action.color} />
                   </View>
                   <Text style={[styles.menuLabel, { color: action.color }]}>{action.label}</Text>
-                  <Ionicons name="chevron-forward" size={16} color={c.onSurfaceTertiary} />
                 </Pressable>
                 {i < arr.length - 1 && <View style={styles.menuDivider} />}
               </View>
@@ -578,83 +655,84 @@ export default function MyFiles() {
 // ─────────────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   root:          { flex: 1, backgroundColor: c.background },
-  headRow:       { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingRight: 4 },
-  title:         { fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.ink },
+  headRow:       { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 },
+  title:         { flexShrink: 1, fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.ink },
   pin:           { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.goldMuted, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   pinTxt:        { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.darkGold },
-  guestNotice:   { flexDirection: 'row', gap: 10, backgroundColor: c.goldMuted, borderRadius: 14, padding: 14, marginTop: 14, alignItems: 'flex-start' },
+  guestNotice:   { flexDirection: 'row', gap: 10, backgroundColor: c.goldMuted, borderRadius: 14, padding: 14, marginBottom: 12, alignItems: 'flex-start' },
   guestNoticeTxt:{ flex: 1, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink, lineHeight: 16 },
 
   // Tabs
-  tabs:          { gap: 10, paddingVertical: 16 },
-  tab:           { backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 999, paddingHorizontal: 18, paddingVertical: UI_REVISION_V1 ? 14 : 9 },
-  tabActive:     { backgroundColor: c.navy, borderColor: c.navy },
+  tabs:          { ...FLAT, flexDirection: 'row', gap: 4, marginTop: 4, marginBottom: 14, padding: 4, borderRadius: 20 },
+  tab:           { flexGrow: 1, flexShrink: 1, minHeight: 44, borderRadius: 15, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  tabActive:     { backgroundColor: c.navy },
   tabTxt:        { fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: c.ink },
   tabTxtActive:  UI_REVISION_V1 ? { color: '#fff', fontFamily: theme.fonts.bodyBold } : { color: '#fff' },
 
   // Filter bar
-  filterRow:          { gap: 8, paddingBottom: 16, alignItems: 'center' },
-  filterChip:         { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
-  filterChipActive:   { backgroundColor: c.navy, borderColor: c.navy },
+  filterRow:          { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, rowGap: 6, paddingBottom: 14, alignItems: 'center' },
+  filterChip:         { ...FLAT, flexDirection: 'row', alignItems: 'center', minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 22 },
+  filterChipActive:   { backgroundColor: c.goldMuted, borderColor: c.gold },
   filterTxt:          { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
-  filterTxtActive:    { color: '#fff', fontFamily: theme.fonts.bodySemiBold },
+  filterTxtActive:    { color: c.navy, fontFamily: theme.fonts.bodySemiBold },
 
   // Card
-  fileCard:      { backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.lines, padding: 18, marginBottom: 14 },
+  fileCard:      { ...FLAT, borderRadius: 20, padding: 16, marginBottom: 12 },
   cardBody:      { flex: 1 },
-  numBadge:      { position: 'absolute', top: 12, left: 14, backgroundColor: c.navySoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
-  numBadgeTxt:   { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.navy },
-  fileHead:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginTop: 18 },
-  fileTitle:     { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
-  fileSub:       { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
-  statusPill:    { backgroundColor: c.successSoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  fileHead:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  fileTitle:     { flex: 1, fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
+  fileSub:       { fontFamily: theme.fonts.body, fontSize: 12, lineHeight: 17, color: c.muted, marginTop: 4 },
+  statusPill:    { backgroundColor: c.successSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   statusPillPaused: { backgroundColor: '#FFF3E8' },
+  statusPillAway:   { backgroundColor: c.surfaceTertiary },
   statusTxt:     { fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.verifiedGreen },
-  statusTxtPaused:  { color: '#E07B39' },
-  progressTrack: { height: 6, borderRadius: 3, backgroundColor: c.surfaceTertiary, marginTop: 14, overflow: 'hidden' },
+  statusTxtPaused:  { color: ORANGE },
+  statusTxtAway:    { color: c.ink },
+  progressTrack: { height: 6, borderRadius: 3, backgroundColor: c.surfaceTertiary, marginTop: 12, overflow: 'hidden' },
   progressFill:  { height: 6, borderRadius: 3, backgroundColor: c.gold },
 
   // Card action row
-  actionRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 },
-  goldBtn:       { backgroundColor: c.gold, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18 },
+  actionRow:     { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
+  goldBtn:       { backgroundColor: c.gold, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 18 },
   goldBtnTxt:    { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy },
+  cardBtn:       { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  restoreBtn:    { backgroundColor: c.surface, borderWidth: 1, borderColor: c.navy },
   // 27 Nov: Try again is navy on light screens everywhere.
   retryBtn:      { backgroundColor: c.navy, borderRadius: 14, minHeight: 48, justifyContent: 'center', paddingHorizontal: 24 },
   retryTxt:      { color: '#fff', fontSize: 14 },
-  iconBtn:       { width: 44, height: 44, borderRadius: 12, backgroundColor: c.surfaceSecondary, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.lines },
+  iconBtn:       { ...FLAT, width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 
   // Stack
   stackWrap:     { marginBottom: 2 },
-  stackShadow2:  { position: 'absolute', top: 7, left: 7, right: 7, zIndex: 0, opacity: 0.5 },
-  stackShadow3:  { position: 'absolute', top: 14, left: 14, right: 14, zIndex: -1, opacity: 0.3 },
-  stackToggle:   { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginBottom: 18, marginTop: -4, paddingVertical: 7, paddingHorizontal: 16, backgroundColor: c.navySoft, borderRadius: 999 },
+  stackEdge:     { ...FLAT, height: 8, marginTop: -12, marginBottom: 12, marginHorizontal: 14, borderTopWidth: 0, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 },
+  stackEdge2:    { marginHorizontal: 28 },
+  stackToggle:   { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', minHeight: 44, marginBottom: 14, paddingHorizontal: 16, backgroundColor: c.navySoft, borderRadius: 999 },
   stackToggleTxt:{ fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.navy },
 
   // Hint row
-  hintRow:       { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginTop: -4, marginBottom: 8 },
+  hintRow:       { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginTop: 2, marginBottom: 8 },
   hintTxt:       { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
 
   // Misc
   loadingWrap:   { paddingVertical: 50, alignItems: 'center' },
-  empty:         { alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 16, backgroundColor: c.surface, borderRadius: 18, borderWidth: 1, borderColor: c.lines },
+  empty:         { ...FLAT, alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 16, borderRadius: 20 },
   emptyTitle:    { fontFamily: theme.fonts.displayBold, fontSize: 15, color: c.ink, textAlign: 'center', marginTop: 4 },
   emptySub:      { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, textAlign: 'center', lineHeight: 17 },
-  evidenceRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.lines, padding: 14, marginBottom: 10 },
-  evidenceName:  { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.ink },
-  evidenceMeta:  { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
-  attachChip:    { width: 36, height: 36, borderRadius: 999, backgroundColor: c.surfaceSecondary, alignItems: 'center', justifyContent: 'center' },
-  resolvedCard:  { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, padding: 16, marginBottom: 14 },
-  resolvedIcon:  { width: 44, height: 44, borderRadius: 12, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
-  resolvedTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
-  resolvedSub:   { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
+  errorBox:      { marginBottom: 12, paddingVertical: 20 },
+  fileRow:       { ...FLAT, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 20, padding: 14, marginBottom: 12 },
+  fileRowMain:   { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  fileIcon:      { width: 44, height: 44, borderRadius: 14, backgroundColor: c.navySoft, alignItems: 'center', justifyContent: 'center' },
+  fileName:      { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.ink },
+  fileMeta:      { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, marginTop: 2 },
 
   // Action menu sheet
   overlay:       { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  menuSheet:     { backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 12 },
+  menuSheet:     { ...FLAT, borderRadius: 28, marginHorizontal: 10, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12 },
   menuHandle:    { width: 40, height: 4, borderRadius: 2, backgroundColor: c.lines, alignSelf: 'center', marginBottom: 18 },
-  menuTitle:     { fontFamily: theme.fonts.displayBold, fontSize: 15, color: c.ink, marginBottom: 16 },
-  menuRow:       { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
+  menuTitle:     { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
+  menuSub:       { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, marginTop: 2, marginBottom: 8 },
+  menuRow:       { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
   menuIcon:      { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  menuLabel:     { flex: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 13 },
+  menuLabel:     { flex: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 14 },
   menuDivider:   { height: 1, backgroundColor: c.lines, marginLeft: 56 },
 });
