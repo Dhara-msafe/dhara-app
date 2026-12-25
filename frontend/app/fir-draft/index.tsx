@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { isRtlLayout } from '@/src/lang/direction';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 // 26 Nov (Vivek): expo-file-system 58 made write/writeBytes run in the background
@@ -38,6 +39,8 @@ import { classifyFact } from '@/src/voice/factClassifier';
 import { VoiceNotice } from '@/src/components/VoiceNotice';
 import { trackEvent } from '@/src/analytics';
 import { dateValidationError } from '@/src/dateValidation';
+import { getAppLang, useAppLang } from '@/src/lang/store';
+import { translateLines } from '@/src/lang/translate';
 import { splitBold, stripBold } from '@/src/chat/boldMarkdown';
 import { webGeolocationSupported, webGetCurrentPosition } from '@/src/location/webGeolocation';
 import { theme } from '@/src/theme';
@@ -363,6 +366,8 @@ export default function FirDraftScreen() {
     const init = async () => {
       const savedLang = await AsyncStorage.getItem(FIR_LANG_KEY);
       if (savedLang) setLanguage(savedLang);
+      // No choice yet: start in the app's language when the draft can be written in it.
+      else if (FIR_LANGUAGES.some((l) => l.code === getAppLang())) setLanguage(getAppLang());
       // v3.3: If a resumeId was passed from home screen, auto-resume
       if (params.resumeId) {
         setSavedSessionId(params.resumeId);
@@ -1119,7 +1124,9 @@ export default function FirDraftScreen() {
     onPanResponderMove: (_: GestureResponderEvent, gs: PanResponderGestureState) => {
       // Once locked, the gesture is done — ignore any further finger movement.
       if (lockedRef.current) return;
-      const { dx, dy } = gs;
+      const { dy } = gs;
+      // In a right-to-left layout the mic is on the left, so cancel is a drag to the right.
+      const dx = isRtlLayout() ? -gs.dx : gs.dx;
       // A predominantly-upward drag locks the recording hands-free; a
       // predominantly-leftward drag cancels it — whichever axis the user is
       // actually moving on wins, exactly like WhatsApp's own mic gesture.
@@ -1261,7 +1268,10 @@ ${data.bot_message}`);
     // B-119: bot messages carry **bold** markdown markers for the on-screen
     // bubble; TTS has no notion of "bold", so strip them here rather than
     // reading the literal asterisks aloud.
-    const text = stripBold(rawText);
+    const text = stripBold(translateLines(rawText, getAppLang()));
+    // The voice follows the words on screen: the interview's English lines are
+    // shown in the app's language.
+    const voiceLang = language === 'en' && /[\u0900-\u0DFF]/.test(text) ? getAppLang() : language;
     if (speakingIdRef.current === msgId && speakerRef.current?.playbackBlocked) {
       speakerRef.current.retryPlayback();
       return;
@@ -1300,7 +1310,7 @@ ${data.bot_message}`);
     const speaker = new ChunkedSpeaker({
       apiBase: API_BASE,
       token,
-      language: language || 'en',
+      language: voiceLang || 'en',
       group: msgId,
       rate: 1.0,
       writeAudio: async (buf: ArrayBuffer, index: number) => {
@@ -1455,8 +1465,8 @@ ${data.bot_message}`);
                   </View>
                   <View style={styles.moduleInfo}>
                     {/* UI_V22_SWEEP: two lines at 390px instead of cutting the text off. */}
-                    <Text style={[styles.moduleLabel, isSelected && { color: mod.color }]} numberOfLines={UI_V22_SWEEP ? 2 : 1}>{mod.label}</Text>
-                    <Text style={styles.moduleSub} numberOfLines={UI_V22_SWEEP ? 2 : 1}>{mod.sublabel}</Text>
+                    <Text style={[styles.moduleLabel, isSelected && { color: mod.color }]} numberOfLines={UI_V22_SWEEP ? 3 : 1}>{mod.label}</Text>
+                    <Text style={styles.moduleSub} numberOfLines={UI_V22_SWEEP ? 5 : 1}>{mod.sublabel}</Text>
                     <Text style={[styles.moduleBns, { color: mod.color }]} numberOfLines={UI_V22_SWEEP ? 2 : 1}>{mod.bns}</Text>
                   </View>
                   {isSelected && (
@@ -1858,7 +1868,7 @@ function renderInlineBold(text: string): React.ReactNode {
 }
 
 function MessageBubble({
-  role, text, msgId, onSpeak, isSpeaking, isTtsLoading,
+  role, text: written, msgId, onSpeak, isSpeaking, isTtsLoading,
 }: {
   role: 'bot' | 'user'; text: string;
   msgId?: string;
@@ -1867,6 +1877,8 @@ function MessageBubble({
   isTtsLoading?: boolean;
 }) {
   const isBot = role === 'bot';
+  const lang = useAppLang();
+  const text = isBot ? translateLines(written, lang) : written;
   return (
     <View style={[styles.bubbleWrap, isBot ? styles.bubbleWrapBot : styles.bubbleWrapUser]}>
       {isBot && (
@@ -2194,7 +2206,7 @@ function TextInputArea({
                 isRecording && styles.micBtnActive,
                 isRecording && {
                   transform: [
-                    { translateX: slideX || 0 },
+                    { translateX: slideX ? (isRtlLayout() ? Animated.multiply(slideX, -1) : slideX) : 0 },
                     { translateY: slideY || 0 },
                     { scale: micPulse || 1 },
                   ],

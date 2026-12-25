@@ -145,6 +145,6 @@ const styles = StyleSheet.create({
   tileSub: { color: 'rgba(255,255,255,0.82)', fontFamily: theme.fonts.body, fontSize: 12 },
   tipBox: { backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 14, padding: 16, marginTop: 20 },
   tipTxt: { color: '#fff', fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 19 },
-  safeBtn: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.5)', borderRadius: 16, paddingVertical: 14, alignItems: 'center', marginTop: 8 },
-  safeTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 16 },
+  safeBtn: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.5)', borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, alignItems: 'center', marginTop: 8 },
+  safeTxt: { color: '#fff', textAlign: 'center', fontFamily: theme.fonts.bodyBold, fontSize: 16 },
 });

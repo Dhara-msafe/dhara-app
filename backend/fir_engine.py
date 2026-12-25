@@ -30,8 +30,9 @@ import httpx
 import logging
 
 from fir_texts import (
-    DETAILS, FALLBACK_LETTER, HELPLINES, detail_value, label, reply_to_english, tr_reply, type_name,
+    DETAILS, FALLBACK_LETTER, HELPLINES, REPLIES, detail_value, label, reply_to_english, tr_reply, type_name,
 )
+from services.lang_text import say
 from services.llm_client import LlmChat, UserMessage, light_model, main_model
 
 logger = logging.getLogger("fir_engine")
@@ -128,13 +129,13 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
         "en": "\nPlease tell me in your own words: what happened?\nTake your time — speak or type freely.",
         "hi": "\nकृपया अपने शब्दों में बताएं: क्या हुआ?\nजल्दी मत करें — बोलकर या टाइप करके बताएं।",
         "mr": "\nकृपया तुमच्या शब्दांत सांगा: काय झाले?\nघाई करू नका — बोलून किंवा टाइप करून सांगा.",
-        "ta": "\nதயவுசெய்து உங்கள் வார்த்தைகளில் சொல்லுங்கள்: என்ன நடந்தது?\nதாராளமாக பேசுங்கள் அல்லது தட்டச்சு செய்யுங்கள்.",
+        "ta": "\nதயவுசெய்து உங்கள் வார்த்தைகளில் சொல்லுங்கள்: என்ன நடந்தது?\nதாராளமாக பேசுங்கள் அல்லது டைப் செய்யுங்கள்.",
     },
     "safe_now_continue": {
         "en": "I'm glad you're safe. Please tell me in your own words: what happened?\nTake your time — speak or type freely.",
         "hi": "खुशी है कि आप सुरक्षित हैं। कृपया बताएं: क्या हुआ?\nजल्दी मत करें — बोलकर या टाइप करके बताएं।",
         "mr": "तुम्ही सुरक्षित आहात हे ऐकून बरे वाटले. कृपया सांगा: काय झाले?\nघाई करू नका — बोलून किंवा टाइप करून सांगा.",
-        "ta": "நீங்கள் பாதுகாப்பாக இருக்கிறீர்கள் என்று மகிழ்ச்சி. என்ன நடந்தது?\nதாராளமாக பேசுங்கள் அல்லது தட்டச்சு செய்யுங்கள்.",
+        "ta": "நீங்கள் பாதுகாப்பாக இருக்கிறீர்கள் என்று மகிழ்ச்சி. என்ன நடந்தது?\nதாராளமாக பேசுங்கள் அல்லது டைப் செய்யுங்கள்.",
     },
     "more_detail": {
         "en": "Could you share a bit more detail about what happened?",
@@ -272,7 +273,7 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
         "ta": (
             "உங்கள் விவரணையின் அடிப்படையில், பின்வரும் BNS பிரிவுகள் பொருந்தும்:\n\n{sec_lines}\n\n"
             "\u26a0\ufe0f இவை பரிந்துரைகள் மட்டுமே — விசாரணை அதிகாரி இறுதி பிரிவுகளை தீர்மானிப்பார்.\n\n"
-            "மசோதாவை உருவாக்கட்டுமா?"
+            "டிராஃப்ட்டை உருவாக்கட்டுமா?"
         ),
     },
     "section_none": {
@@ -294,7 +295,7 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
         "ta": (
             "உங்கள் புகாருக்கான அனைத்து விவரங்களையும் சேகரித்தேன்.\n\n"
             "பொருந்தும் BNS பிரிவுகளை விசாரணை அதிகாரி குறிப்பிடுவார்.\n\n"
-            "FIR மசோதாவை உருவாக்க தயாரா?"
+            "FIR டிராஃப்ட்டை உருவாக்க தயாரா?"
         ),
     },
     "yes_proceed": {
@@ -313,13 +314,13 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
         "en": "Please check your complaint:\n\n{summary}\n\nIs everything correct? Shall I write your FIR draft?",
         "hi": "कृपया अपनी शिकायत जाँच लें:\n\n{summary}\n\nक्या सब कुछ सही है? क्या मैं FIR मसौदा तैयार करूँ?",
         "mr": "कृपया तुमची तक्रार तपासा:\n\n{summary}\n\nसर्व काही बरोबर आहे का? FIR मसुदा तयार करू का?",
-        "ta": "உங்கள் புகாரைச் சரிபார்க்கவும்:\n\n{summary}\n\nஎல்லாம் சரியா? FIR வரைவை உருவாக்கட்டுமா?",
+        "ta": "உங்கள் புகாரைச் சரிபார்க்கவும்:\n\n{summary}\n\nஎல்லாம் சரியா? FIR டிராஃப்ட்டை உருவாக்கட்டுமா?",
     },
     "yes_generate": {
         "en": "Yes, generate my draft",
         "hi": "हाँ, मसौदा तैयार करें",
         "mr": "होय, मसुदा तयार करा",
-        "ta": "ஆம், மசோதாவை உருவாக்குக",
+        "ta": "ஆம், டிராஃப்ட்டை உருவாக்குக",
     },
     "edit_something": {
         "en": "Edit something",
@@ -331,19 +332,19 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
         "en": "What would you like to change? Please type the correction and I'll update your complaint.",
         "hi": "आप क्या बदलना चाहते हैं? कृपया सुधार टाइप करें और मैं आपकी शिकायत अपडेट करूंगा।",
         "mr": "तुम्हाला काय बदलायचे आहे? कृपया दुरुस्ती टाइप करा आणि मी तुमची तक्रार अपडेट करेन.",
-        "ta": "என்ன மாற்ற விரும்புகிறீர்கள்? திருத்தத்தை தட்டச்சு செய்யுங்கள்.",
+        "ta": "என்ன மாற்ற விரும்புகிறீர்கள்? திருத்தத்தை டைப் செய்யுங்கள்.",
     },
     "draft_ready": {
         "en": "\u2705 Your FIR draft is ready!\n\nTap \"View Draft\" to see, save, or export it.",
-        "hi": "\u2705 आपका FIR मसौदा तैयार है!\n\n\"View Draft\" दबाकर देखें, सहेजें या निर्यात करें।",
+        "hi": "\u2705 आपका FIR मसौदा तैयार है!\n\n\"ड्राफ्ट देखें\" दबाकर देखें, सहेजें या निर्यात करें।",
         "mr": "\u2705 तुमचा FIR मसुदा तयार आहे!\n\n\"View Draft\" दाबून पहा, जतन करा किंवा निर्यात करा.",
-        "ta": "\u2705 உங்கள் FIR மசோதா தயார்!\n\n\"View Draft\" அழுத்தி காணுங்கள், சேமியுங்கள் அல்லது பகிருங்கள்.",
+        "ta": "\u2705 உங்கள் FIR டிராஃப்ட் தயார்!\n\n\"டிராஃப்ட்டைப் பார்க்க\" தட்டிப் பாருங்கள், சேமியுங்கள் அல்லது பகிருங்கள்.",
     },
     "draft_already": {
         "en": "Your draft is ready. Tap \"View Draft\" to see it.",
-        "hi": "आपका मसौदा तैयार है। \"View Draft\" दबाकर देखें।",
+        "hi": "आपका मसौदा तैयार है। \"ड्राफ्ट देखें\" दबाकर देखें।",
         "mr": "तुमचा मसुदा तयार आहे. \"View Draft\" दाबून पहा.",
-        "ta": "உங்கள் மசோதா தயார். \"View Draft\" அழுத்தி காணுங்கள்.",
+        "ta": "உங்கள் டிராஃப்ட் தயார். \"டிராஃப்ட்டைப் பார்க்க\" தட்டிப் பாருங்கள்.",
     },
     "cybercrime_alert": {
         "en": (
@@ -436,7 +437,7 @@ _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
     "probe_evidence": {
         "hi": "क्या संलग्न करने के लिए सबूत है? (फ़ोटो, वीडियो, स्क्रीनशॉट, रिपोर्ट — 10 फ़ाइलें तक)",
         "mr": "संलग्न करण्यासाठी काही पुरावे आहेत का? (फोटो, व्हिडिओ, अहवाल — 10 फाइल्सपर्यंत)",
-        "ta": "இணைக்க சான்றுகள் உள்ளதா? (புகைப்படங்கள், வீடியோக்கள் — 10 கோப்புகள் வரை)",
+        "ta": "இணைக்க சான்றுகள் உள்ளதா? (புகைப்படங்கள், வீடியோக்கள் — 10 ஃபைல்கள் வரை)",
     },
     "probe_informant_name": {
         "hi": "लगभग हो गया! FIR के लिए आपका पूरा नाम (जैसा शिकायत पर दिखेगा):",
@@ -466,7 +467,7 @@ _PROBE_MSG_TRANS: dict[str, dict[str, str]] = {
     "probe_stolen_phone_imei": {
         "hi": "क्या फोन चोरी हुआ? IMEI नंबर पता है? (*#06# डायल करें)",
         "mr": "फोन चोरी झाला का? IMEI नंबर माहीत आहे का? (*#06# डायल करा)",
-        "ta": "தொலைபேசி திருடப்பட்டதா? IMEI எண் தெரியுமா? (*#06# அழையுங்கள்)",
+        "ta": "ஃபோன் திருடப்பட்டதா? IMEI எண் தெரியுமா? (*#06# அழையுங்கள்)",
     },
     # B-75: used instead of probe_stolen_phone_imei when the citizen's
     # theft-items answer already named a phone -- doesn't re-ask "Was a
@@ -2182,24 +2183,38 @@ def _build_summary(
     evidence_files: Optional[list] = None, from_profile: Optional[list] = None,
 ) -> str:
     """Everything the person told us, on one screen, to check before the letter."""
+    def tr(text: str) -> str:
+        # fir_texts has hi/mr/ta. The other app languages come from backend/lang.
+        # Only our own words go through here, never what the person wrote.
+        return text if language in ("en", "hi", "mr", "ta") else say(text, language)
+
+    def _reply(value: str) -> str:
+        return tr(tr_reply(value, language)) if value in REPLIES else str(value)
+
+    def lab(key: str) -> str:
+        # "Type" alone also reads as "type something" in the word lists.
+        if key == "type" and tr("Incident type") != "Incident type":
+            return tr("Incident type")
+        return tr(label(key, language))
+
     lines: list[str] = []
     when = ", ".join(str(slots[k]) for k in ("incident_date", "incident_time") if slots.get(k))
     if when:
-        lines.append(f"\U0001f4c5 {label('when', language)}: {when}")
+        lines.append(f"\U0001f4c5 {lab('when')}: {when}")
     place = _place_text(slots)
     if place:
-        lines.append(f"\U0001f4cd {label('where', language)}: {place[:250]}")
+        lines.append(f"\U0001f4cd {lab('where')}: {place[:250]}")
     elif slots.get("incident_gps_address") or slots.get("incident_place_text"):
-        lines.append(f"\U0001f4cd {label('where', language)}: {label('place_later', language)}")
+        lines.append(f"\U0001f4cd {lab('where')}: {lab('place_later')}")
     shown_types = _shown_types(incident_types, sections)
     if shown_types:
-        names = ", ".join(type_name(t, language) for t in shown_types)
-        lines.append(f"\u2696\ufe0f {label('type', language)}: {names[:1].upper() + names[1:]}")
+        names = ", ".join(tr(type_name(t, language)) for t in shown_types)
+        lines.append(f"\u2696\ufe0f {lab('type')}: {names[:1].upper() + names[1:]}")
     story = " ".join(str(slots.get("description") or "").split())
     if story:
         if len(story) > 500:
             story = story[:500].rsplit(" ", 1)[0] + "..."
-        lines.append(f"\U0001f4ac {label('story', language)}: {story}")
+        lines.append(f"\U0001f4ac {lab('story')}: {story}")
     # B-75: the summary used to omit what was actually stolen ("Stolen items").
     # It now lists every answer, from the same table the letter uses.
     for slot, icon, names_by_lang in DETAILS:
@@ -2207,18 +2222,18 @@ def _build_summary(
         if not value:
             continue
         if value in ("yes", "no"):
-            value = label(value, language)
-        name = names_by_lang.get(language) or names_by_lang["en"]
-        lines.append(f"{icon} {name}: {str(tr_reply(value, language))[:200]}")
+            value = lab(value)
+        name = tr(names_by_lang.get(language) or names_by_lang["en"])
+        lines.append(f"{icon} {name}: {_reply(value)[:200]}")
     if evidence_files:
-        lines.append(f"\U0001f4ce {label('files', language)}: {len(evidence_files)}")
+        lines.append(f"\U0001f4ce {lab('files')}: {len(evidence_files)}")
     for slot, key in (("informant_name", "you"), ("informant_phone", "phone"), ("informant_address", "address")):
         if slots.get(slot):
-            note = f" ({label('from_profile', language)})" if slot in (from_profile or []) else ""
-            lines.append(f"\U0001f4dd {label(key, language)}: {slots[slot]}{note}")
+            note = f" ({lab('from_profile')})" if slot in (from_profile or []) else ""
+            lines.append(f"\U0001f4dd {lab(key)}: {slots[slot]}{note}")
     if sections:
         sec_list = "\n".join(f"• BNS {s['section_number']}: {s['section_heading']}" for s in sections[:6])
-        lines.append(f"\n\U0001f4cb {label('sections', language)}:\n{sec_list}\n{label('sections_note', language)}")
+        lines.append(f"\n\U0001f4cb {lab('sections')}:\n{sec_list}\n{lab('sections_note')}")
     return "\n".join(lines) or "Summary not available"
 
 

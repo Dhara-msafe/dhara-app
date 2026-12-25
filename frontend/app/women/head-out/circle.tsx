@@ -32,6 +32,7 @@ import { useHeadOutWizard } from '@/src/women/headOutWizardStore';
 // NF-UI-REV-13 (Group G follow-up, DHARA UI Revision v2.2.1): visible
 // keyboard-focus ring only. No circle/wizard logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
+import { PersonLanguageRow } from '@/src/components/MessageLanguage';
 import {
   listAcceptedRecipients, listInvitations, updateLinkPermissions, getPhotoViewToken,
   type InviteLink, type Permissions,
@@ -331,6 +332,11 @@ export default function TrustedCircleAndRules() {
                           </View>
                         );
                       })}
+                      <PersonLanguageRow
+                        link={link}
+                        token={authToken}
+                        onSaved={(change) => setAccepted(cur => cur.map(l => l.id === link.id ? { ...l, ...change } : l))}
+                      />
                     </View>
                   )}
                 </View>
@@ -348,6 +354,11 @@ export default function TrustedCircleAndRules() {
                     <View style={styles.pendingPill}><Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.pendingPillTxt}>Pending</Text></View>
                   </View>
                   <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.personMeta}>{"Hasn't accepted your invite yet"}</Text>
+                  <PersonLanguageRow
+                    link={link}
+                    token={authToken}
+                    onSaved={(change) => setPending(cur => cur.map(l => l.id === link.id ? { ...l, ...change } : l))}
+                  />
                 </View>
               </View>
             ))}
@@ -649,7 +660,7 @@ const styles = StyleSheet.create({
   personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
   personRowPending: {
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines,
-    borderRadius: 12, padding: 12, marginBottom: 8, opacity: 0.75,
+    borderRadius: 12, padding: 12, marginBottom: 8,
   },
   avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: c.navySoft },
   avatarFallback: {

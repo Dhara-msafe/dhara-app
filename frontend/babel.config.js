@@ -20,6 +20,8 @@ module.exports = function (api) {
   return {
     presets: ['babel-preset-expo'],
     plugins: [
+      // Every screen's Text and buttons follow the chosen language.
+      require.resolve('./scripts/babel-app-language.js'),
       // Transform import.meta → ({env: process.env}) for Metro/web compatibility
       function transformImportMetaEnv({ types: t }) {
         return {

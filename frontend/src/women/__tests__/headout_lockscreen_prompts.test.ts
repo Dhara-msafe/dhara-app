@@ -148,8 +148,8 @@ test('readiness: location off / blocked / approximate', () => {
 
 test('wiring: lock-screen text names no place; help opens the app; arrived sends reason', () => {
   const alerts = readFileSync('src/women/headOutJourneyAlerts.ts', 'utf8');
-  assert.match(alerts, /identifier: ACT_HELP, buttonTitle: 'I need help', options: \{ opensAppToForeground: true \}/);
-  assert.match(alerts, /identifier: ACT_ARRIVED, buttonTitle: "I've arrived safely", options: \{ opensAppToForeground: false \}/);
+  assert.match(alerts, /identifier: ACT_HELP, buttonTitle: say\('I need help'\), options: \{ opensAppToForeground: true \}/);
+  assert.match(alerts, /identifier: ACT_ARRIVED, buttonTitle: say\("I've arrived safely"\), options: \{ opensAppToForeground: false \}/);
   assert.match(alerts, /JSON\.stringify\(reason \? \{ reason, at_destination: true \} : \{\}\)/);
   assert.doesNotMatch(alerts, /destination\}|\$\{target\.|destinationLabel/);
   const bg = readFileSync('src/women/headOutBgTracking.ts', 'utf8');

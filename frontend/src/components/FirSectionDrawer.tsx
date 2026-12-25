@@ -8,6 +8,7 @@ import {
   View, Text, Pressable, ScrollView, StyleSheet, Animated, Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { isRtlLayout } from '@/src/lang/direction';
 import { theme } from '@/src/theme';
 // NF-UI-REV-11 (Group I follow-up, DHARA UI Revision v2.2.1): presentation-
 // only rollback flag + visible keyboard-focus ring + missing a11y labels.
@@ -80,7 +81,7 @@ export default function FirSectionDrawer({
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close BNS sections panel" />
 
       {/* Drawer panel */}
-      <Animated.View style={[styles.drawer, { transform: [{ translateX: slideAnim }] }]}>
+      <Animated.View style={[styles.drawer, { transform: [{ translateX: isRtlLayout() ? Animated.multiply(slideAnim, -1) : slideAnim }] }]}>
         {/* Header */}
         <View style={styles.drawerHeader}>
           <View style={styles.drawerHeaderLeft}>

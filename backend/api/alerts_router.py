@@ -25,6 +25,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends
 
 from dependencies import db, current_user, logger
+from services.lang_text import push_for_link
 
 try:
     from push import send_push
@@ -344,6 +345,7 @@ async def create_alert_and_notify(
                     "inbox": "0",   # saved above with the alert id
                 },
                 idempotency_key=idempotency_key or doc["id"],
+                **push_for_link(link),
             )
             await db.safety_alerts.update_one({"id": doc["id"]}, {"$set": {"state": "QUEUED"}})
             doc["state"] = "QUEUED"

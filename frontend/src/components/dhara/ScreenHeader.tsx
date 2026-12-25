@@ -24,7 +24,7 @@ export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: st
     return <PageTitleRow title={title} subtitle={subtitle} backTestID="screen-back" testID="screen-title-row" />;
   }
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
+    <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
       <Pressable onPress={() => router.back()} style={styles.back} testID="screen-back" accessibilityRole="button" accessibilityLabel="Go back">
         <Ionicons name="chevron-back" size={24} color="#fff" />
       </Pressable>

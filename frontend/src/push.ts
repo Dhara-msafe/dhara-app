@@ -22,6 +22,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { API_BASE } from '@/src/auth';
+import { outsideWords } from './lang/outside';
 import { emitNotificationsChanged } from '@/src/notifications/api';
 
 export type PushPermissionState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
@@ -124,10 +125,11 @@ export async function syncPushRegistration(token: string, userId: string): Promi
 async function registerThisDevice(token: string, userId: string): Promise<boolean> {
   try {
     if (Platform.OS === 'android') {
+      const { say } = await outsideWords();
       // backend/push.py targets this channel id. HIGH importance so a
       // missed-check-in alert makes a sound and shows as a heads-up banner.
       await Notifications.setNotificationChannelAsync('default', {
-        name: 'Safety alerts',
+        name: say('Safety alerts'),
         importance: Notifications.AndroidImportance.HIGH,
         sound: 'default',
         vibrationPattern: [0, 250, 250, 250],
@@ -136,8 +138,8 @@ async function registerThisDevice(token: string, userId: string): Promise<boolea
       // loud and clear: top priority, long vibration, full text on the lock
       // screen (the text never holds a location). backend/push.py targets it.
       await Notifications.setNotificationChannelAsync('safety-urgent', {
-        name: 'Urgent safety alerts',
-        description: 'Help, silent alert and missed check-in from your trusted circle',
+        name: say('Urgent safety alerts'),
+        description: say('Help, silent alert and missed check-in from your trusted circle'),
         importance: Notifications.AndroidImportance.MAX,
         sound: 'default',
         vibrationPattern: [0, 600, 250, 600, 250, 900],

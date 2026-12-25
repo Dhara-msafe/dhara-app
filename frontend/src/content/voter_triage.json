@@ -8,7 +8,7 @@
       "type": "single_choice",
       "text": {
         "en": "Why do you need help with your voter registration?",
-        "hi": "आपको अपने मतदाता पंजीकरण में किस कारण सहायता चाहिए?",
+        "hi": "वोटर रजिस्ट्रेशन में किस बात की मदद चाहिए?",
         "mr": "तुम्हाला मतदार नोंदणीमध्ये कोणत्या कारणासाठी मदत हवी आहे?"
       },
       "options": [
@@ -16,7 +16,7 @@
           "id": "VT1_A",
           "text": {
             "en": "My name was deleted / I want to register for the first time",
-            "hi": "मेरा नाम हटाया गया / पहली बार नामांकन करना है",
+            "hi": "मेरा नाम हटा दिया गया / पहली बार नाम जुड़वाना है",
             "mr": "माझे नाव काढले गेले / पहिल्यांदा नोंदणी करायची आहे"
           },
           "next": "VT2"
@@ -25,7 +25,7 @@
           "id": "VT1_B",
           "text": {
             "en": "I want to correct my details or shift registration (address, name, EPIC)",
-            "hi": "विवरण सुधारना या पंजीकरण स्थानांतरित करना है",
+            "hi": "जानकारी ठीक करवानी है या पता बदलवाना है (पता, नाम, EPIC)",
             "mr": "तपशील दुरुस्त करायचे किंवा नोंदणी बदलायची आहे"
           },
           "next": "FORM8"
@@ -34,7 +34,7 @@
           "id": "VT1_C",
           "text": {
             "en": "My application was rejected after a formal hearing",
-            "hi": "सुनवाई के बाद मेरा आवेदन अस्वीकार कर दिया गया",
+            "hi": "सुनवाई के बाद मेरी अर्ज़ी नामंज़ूर हो गई",
             "mr": "सुनावणीनंतर माझा अर्ज नाकारला गेला"
           },
           "next": "LEGAL_HELP"
@@ -47,7 +47,7 @@
       "type": "single_choice",
       "text": {
         "en": "What is the main reason your name was removed?",
-        "hi": "आपका नाम किस कारण से हटाया गया?",
+        "hi": "आपका नाम किस वजह से हटाया गया?",
         "mr": "तुमचे नाव कोणत्या कारणाने काढले गेले?"
       },
       "options": [
@@ -55,7 +55,7 @@
           "id": "VT2_A",
           "text": {
             "en": "I moved to a new address or constituency",
-            "hi": "मैं नए पते या निर्वाचन क्षेत्र में चला/चली गया/गई",
+            "hi": "नए पते या दूसरे इलाके में रहने लगे",
             "mr": "मी नवीन पत्त्यावर किंवा मतदारसंघात गेलो/गेले"
           },
           "next": "FORM8"
@@ -64,7 +64,7 @@
           "id": "VT2_B",
           "text": {
             "en": "Name wrongly deleted / enrolling for the first time",
-            "hi": "गलत तरीके से हटाया / पहली बार नामांकन",
+            "hi": "नाम गलती से हटाया गया / पहली बार जुड़वाना है",
             "mr": "चुकीने काढले / पहिल्यांदा नोंदणी"
           },
           "next": "VT3"
@@ -86,7 +86,7 @@
       "type": "single_choice",
       "text": {
         "en": "Have you already submitted an application to the Election Commission?",
-        "hi": "क्या आपने चुनाव आयोग को आवेदन जमा कर दिया है?",
+        "hi": "क्या आपने चुनाव आयोग को अर्ज़ी दे दी है?",
         "mr": "तुम्ही आधीच निवडणूक आयोगाकडे अर्ज सादर केला आहे का?"
       },
       "options": [
@@ -94,7 +94,7 @@
           "id": "VT3_A",
           "text": {
             "en": "Yes — I want to check its status",
-            "hi": "हाँ — स्थिति जाँचनी है",
+            "hi": "हाँ, उसकी स्थिति देखनी है",
             "mr": "होय — स्थिती तपासायची आहे"
           },
           "next": "STATUS_CHECK"
@@ -103,7 +103,7 @@
           "id": "VT3_B",
           "text": {
             "en": "No — I want to prepare a new Form 6 application",
-            "hi": "नहीं — नया फॉर्म 6 तैयार करना है",
+            "hi": "नहीं, नया फ़ॉर्म 6 बनाना है",
             "mr": "नाही — नवीन फॉर्म 6 तयार करायचा आहे"
           },
           "next": "FORM6"
@@ -113,36 +113,36 @@
   ],
   "outcomes": {
     "FORM6": {
-      "label": { "en": "Form 6 — Voter Enrollment", "hi": "फॉर्म 6 — मतदाता नामांकन", "mr": "फॉर्म 6 — मतदार नामांकन" },
+      "label": { "en": "Form 6 — Voter Enrollment", "hi": "फ़ॉर्म 6: वोटर लिस्ट में नाम जोड़ना", "mr": "फॉर्म 6 — मतदार नामांकन" },
       "action": "start_form6_interview"
     },
     "FORM8": {
-      "label": { "en": "Form 8 — Correction / Shifting", "hi": "फॉर्म 8 — सुधार / स्थानांतरण", "mr": "फॉर्म 8 — दुरुस्ती / बदली" },
+      "label": { "en": "Form 8 — Correction / Shifting", "hi": "फ़ॉर्म 8: सुधार / पता बदलना", "mr": "फॉर्म 8 — दुरुस्ती / बदली" },
       "action": "start_form8_interview"
     },
     "STATUS_CHECK": {
-      "label": { "en": "Check Application Status", "hi": "आवेदन स्थिति जाँचें", "mr": "अर्जाची स्थिती तपासा" },
+      "label": { "en": "Check Application Status", "hi": "अर्ज़ी की स्थिति देखें", "mr": "अर्जाची स्थिती तपासा" },
       "action": "open_external",
       "url": "https://voters.eci.gov.in",
       "note": {
         "en": "This will open the Election Commission voter portal in your browser.",
-        "hi": "यह चुनाव आयोग की मतदाता वेबसाइट ब्राउज़र में खोलेगा।",
+        "hi": "चुनाव आयोग की वोटर वेबसाइट आपके ब्राउज़र में खुलेगी।",
         "mr": "हे निवडणूक आयोगाची मतदार वेबसाइट ब्राउझरमध्ये उघडेल."
       }
     },
     "LEGAL_HELP": {
-      "label": { "en": "Legal Help Required", "hi": "कानूनी सहायता आवश्यक", "mr": "कायदेशीर मदत आवश्यक" },
+      "label": { "en": "Legal Help Required", "hi": "कानूनी मदद चाहिए", "mr": "कायदेशीर मदत आवश्यक" },
       "action": "show_legal_card",
       "message": {
         "en": "If your application was rejected after a formal hearing, you have the right to appeal to the District Election Officer or the Election Commission of India. DHARA cannot draft this appeal — please consult a legal aid clinic or advocate.",
-        "hi": "यदि आपका आवेदन सुनवाई के बाद अस्वीकार हुआ है, तो आप जिला निर्वाचन अधिकारी या भारत निर्वाचन आयोग में अपील कर सकते हैं। DHARA यह अपील तैयार नहीं कर सकता।",
+        "hi": "सुनवाई के बाद अर्ज़ी नामंज़ूर हुई हो तो आप ज़िला चुनाव अधिकारी या भारत के चुनाव आयोग में अपील कर सकते हैं। यह अपील DHARA नहीं लिख सकता, इसके लिए कानूनी सहायता केंद्र या वकील से मिलें।",
         "mr": "जर तुमचा अर्ज सुनावणीनंतर नाकारला गेला असेल, तर तुम्हाला जिल्हा निवडणूक अधिकारी किंवा भारत निवडणूक आयोगाकडे अपील करण्याचा अधिकार आहे. DHARA ही अपील तयार करू शकत नाही."
       }
     }
   },
   "disclaimer": {
     "en": "DHARA helps you prepare a draft. The Election Commission of India processes all applications. DHARA is not affiliated with the ECI and does not display any government or ECI logos.",
-    "hi": "DHARA मसौदा तैयार करने में मदद करता है। ECI से संबद्ध नहीं है और सरकारी लोगो का उपयोग नहीं करता।",
+    "hi": "DHARA ड्राफ्ट बनाने में मदद करता है। सारी अर्ज़ियाँ भारत का चुनाव आयोग देखता है। DHARA चुनाव आयोग से जुड़ा नहीं है और कोई सरकारी लोगो नहीं दिखाता।",
     "mr": "DHARA मसुदा तयार करण्यात मदत करते. ECI शी संलग्न नाही आणि ECI लोगो वापरत नाही."
   }
 }

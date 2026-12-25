@@ -3,7 +3,7 @@
     "id": "form6",
     "title": {
       "en": "Form 6 — Application for Inclusion of Name in Electoral Roll",
-      "hi": "फॉर्म 6 — मतदाता सूची में नाम जोड़ने का आवेदन",
+      "hi": "फ़ॉर्म 6: वोटर लिस्ट में नाम जोड़ने की अर्ज़ी",
       "mr": "फॉर्म 6 — मतदार यादीत नाव समाविष्ट करण्याचा अर्ज"
     },
     "questions": [
@@ -12,8 +12,8 @@
         "order": 1,
         "type": "text",
         "field": "applicant_name_en",
-        "label": { "en": "Full Name (as in official ID)", "hi": "पूरा नाम (सरकारी ID अनुसार)", "mr": "पूर्ण नाव (अधिकृत ID नुसार)" },
-        "placeholder": { "en": "e.g. Ramesh Kumar Sharma", "hi": "उदा. रमेश कुमार शर्मा", "mr": "उदा. रमेश कुमार शर्मा" }
+        "label": { "en": "Full Name (as in official ID)", "hi": "पूरा नाम (जैसा सरकारी ID में है)", "mr": "पूर्ण नाव (अधिकृत ID नुसार)" },
+        "placeholder": { "en": "e.g. Ramesh Kumar Sharma", "hi": "जैसे रमेश कुमार शर्मा", "mr": "जैसे रमेश कुमार शर्मा" }
       },
       {
         "id": "F6Q2",
@@ -21,14 +21,14 @@
         "type": "text",
         "field": "father_husband_name",
         "label": { "en": "Father's / Husband's Name", "hi": "पिता / पति का नाम", "mr": "वडिलांचे / पतीचे नाव" },
-        "placeholder": { "en": "e.g. Suresh Kumar Sharma", "hi": "उदा. सुरेश कुमार शर्मा", "mr": "उदा. सुरेश कुमार शर्मा" }
+        "placeholder": { "en": "e.g. Suresh Kumar Sharma", "hi": "जैसे सुरेश कुमार शर्मा", "mr": "जैसे सुरेश कुमार शर्मा" }
       },
       {
         "id": "F6Q3",
         "order": 3,
         "type": "text",
         "field": "date_of_birth",
-        "label": { "en": "Date of Birth (DD/MM/YYYY)", "hi": "जन्म तिथि (DD/MM/YYYY)", "mr": "जन्म तारीख (DD/MM/YYYY)" },
+        "label": { "en": "Date of Birth (DD/MM/YYYY)", "hi": "जन्म की तारीख (DD/MM/YYYY)", "mr": "जन्म तारीख (DD/MM/YYYY)" },
         "placeholder": { "en": "e.g. 15/08/1995", "hi": "उदा. 15/08/1995", "mr": "उदा. 15/08/1995" }
       },
       {
@@ -48,7 +48,7 @@
         "order": 5,
         "type": "text",
         "field": "house_number",
-        "label": { "en": "House / Flat Number", "hi": "मकान / फ्लैट नंबर", "mr": "घर / फ्लॅट नंबर" },
+        "label": { "en": "House / Flat Number", "hi": "घर / फ़्लैट नंबर", "mr": "घर / फ्लॅट नंबर" },
         "placeholder": { "en": "e.g. 12B", "hi": "उदा. 12B", "mr": "उदा. 12B" }
       },
       {
@@ -56,16 +56,16 @@
         "order": 6,
         "type": "text",
         "field": "street_area",
-        "label": { "en": "Street / Area / Village", "hi": "गली / क्षेत्र / गाँव", "mr": "रस्ता / परिसर / गाव" },
-        "placeholder": { "en": "e.g. MG Road, Koramangala", "hi": "उदा. एमजी रोड, कोरमंगला", "mr": "उदा. एमजी रोड" }
+        "label": { "en": "Street / Area / Village", "hi": "सड़क / इलाका / गाँव", "mr": "रस्ता / परिसर / गाव" },
+        "placeholder": { "en": "e.g. MG Road, Koramangala", "hi": "जैसे एमजी रोड, कोरमंगला", "mr": "उदा. एमजी रोड" }
       },
       {
         "id": "F6Q7",
         "order": 7,
         "type": "text",
         "field": "district_state",
-        "label": { "en": "District and State", "hi": "जिला और राज्य", "mr": "जिल्हा आणि राज्य" },
-        "placeholder": { "en": "e.g. Bengaluru, Karnataka", "hi": "उदा. बेंगलुरु, कर्नाटक", "mr": "उदा. बेंगळुरू, कर्नाटक" }
+        "label": { "en": "District and State", "hi": "ज़िला और राज्य", "mr": "जिल्हा आणि राज्य" },
+        "placeholder": { "en": "e.g. Bengaluru, Karnataka", "hi": "जैसे बेंगलुरु, कर्नाटक", "mr": "उदा. बेंगळुरू, कर्नाटक" }
       },
       {
         "id": "F6Q8",
@@ -80,7 +80,7 @@
         "order": 9,
         "type": "text",
         "field": "mobile_number",
-        "label": { "en": "Mobile Number (optional)", "hi": "मोबाइल नंबर (वैकल्पिक)", "mr": "मोबाईल नंबर (ऐच्छिक)" },
+        "label": { "en": "Mobile Number (optional)", "hi": "मोबाइल नंबर (ज़रूरी नहीं)", "mr": "मोबाईल नंबर (ऐच्छिक)" },
         "placeholder": { "en": "e.g. 9876543210", "hi": "उदा. 9876543210", "mr": "उदा. 9876543210" }
       },
       {
@@ -110,10 +110,10 @@
           "Completed Form 6 (this document)"
         ],
         "hi": [
-          "आयु प्रमाण (आधार / जन्म प्रमाण पत्र / स्कूल छोड़ने का प्रमाण पत्र)",
-          "निवास प्रमाण (आधार / बिजली बिल / बैंक पासबुक)",
-          "हालिया पासपोर्ट आकार की फोटो",
-          "भरा हुआ फॉर्म 6 (यह दस्तावेज़)"
+          "उम्र का सबूत (आधार / जन्म प्रमाण पत्र / स्कूल छोड़ने का सर्टिफिकेट)",
+          "पते का सबूत (आधार / बिजली बिल / बैंक पासबुक)",
+          "हाल की पासपोर्ट साइज़ फ़ोटो",
+          "भरा हुआ फ़ॉर्म 6 (यही कागज़)"
         ],
         "mr": [
           "वयाचा पुरावा (आधार / जन्म दाखला / शाळा सोडल्याचा दाखला)",
@@ -124,7 +124,7 @@
       },
       "submission_note": {
         "en": "Submit this form along with the above documents to your local Electoral Registration Officer (ERO) or upload at voters.eci.gov.in",
-        "hi": "यह फॉर्म उपरोक्त दस्तावेजों के साथ स्थानीय ERO को जमा करें या voters.eci.gov.in पर अपलोड करें।",
+        "hi": "इस फ़ॉर्म को ऊपर लिखे कागज़ों के साथ अपने इलाके के चुनाव रजिस्ट्रेशन अधिकारी (ERO) को दें या voters.eci.gov.in पर अपलोड करें",
         "mr": "हा फॉर्म वरील दस्तऐवजांसह स्थानिक ERO कडे जमा करा किंवा voters.eci.gov.in वर अपलोड करा."
       }
     }
@@ -133,7 +133,7 @@
     "id": "form8",
     "title": {
       "en": "Form 8 — Application for Correction / Shifting of Voter Registration",
-      "hi": "फॉर्म 8 — मतदाता पंजीकरण सुधार / स्थानांतरण आवेदन",
+      "hi": "फ़ॉर्म 8: वोटर की जानकारी ठीक करने / पता बदलने की अर्ज़ी",
       "mr": "फॉर्म 8 — मतदार नोंदणी दुरुस्ती / बदली अर्ज"
     },
     "questions": [
@@ -142,8 +142,8 @@
         "order": 1,
         "type": "text",
         "field": "applicant_name_en",
-        "label": { "en": "Full Name (as in electoral roll)", "hi": "पूरा नाम (मतदाता सूची अनुसार)", "mr": "पूर्ण नाव (मतदार यादीनुसार)" },
-        "placeholder": { "en": "e.g. Priya Suresh Nair", "hi": "उदा. प्रिया सुरेश नायर", "mr": "उदा. प्रिया सुरेश नायर" }
+        "label": { "en": "Full Name (as in electoral roll)", "hi": "पूरा नाम (जैसा वोटर लिस्ट में है)", "mr": "पूर्ण नाव (मतदार यादीनुसार)" },
+        "placeholder": { "en": "e.g. Priya Suresh Nair", "hi": "जैसे प्रिया सुरेश नायर", "mr": "जैसे प्रिया सुरेश नायर" }
       },
       {
         "id": "F8Q2",
@@ -152,9 +152,9 @@
         "field": "change_type",
         "label": { "en": "What would you like to change?", "hi": "आप क्या बदलना चाहते हैं?", "mr": "तुम्हाला काय बदलायचे आहे?" },
         "options": [
-          { "id": "F8Q2_A", "text": { "en": "Shift registration to new address (same or different constituency)", "hi": "नए पते पर पंजीकरण स्थानांतरित", "mr": "नवीन पत्त्यावर नोंदणी बदली" } },
-          { "id": "F8Q2_B", "text": { "en": "Correct name or date of birth", "hi": "नाम या जन्म तिथि सुधार", "mr": "नाव किंवा जन्म तारीख दुरुस्त करा" } },
-          { "id": "F8Q2_C", "text": { "en": "Add / correct EPIC number", "hi": "EPIC नंबर जोड़ें / सुधारें", "mr": "EPIC नंबर जोडा / दुरुस्त करा" } }
+          { "id": "F8Q2_A", "text": { "en": "Shift registration to new address (same or different constituency)", "hi": "नए पते पर रजिस्ट्रेशन बदलवाना (इसी या दूसरे इलाके में)", "mr": "नवीन पत्त्यावर नोंदणी बदली" } },
+          { "id": "F8Q2_B", "text": { "en": "Correct name or date of birth", "hi": "नाम या जन्म की तारीख ठीक करवाना", "mr": "नाव किंवा जन्म तारीख दुरुस्त करा" } },
+          { "id": "F8Q2_C", "text": { "en": "Add / correct EPIC number", "hi": "EPIC नंबर जोड़ना / ठीक करवाना", "mr": "EPIC नंबर जोडा / दुरुस्त करा" } }
         ]
       },
       {
@@ -162,7 +162,7 @@
         "order": 3,
         "type": "text",
         "field": "current_epic",
-        "label": { "en": "Current EPIC / Voter ID Number (if available)", "hi": "वर्तमान EPIC / वोटर ID नंबर (यदि उपलब्ध)", "mr": "सध्याचा EPIC / मतदार ID नंबर (उपलब्ध असल्यास)" },
+        "label": { "en": "Current EPIC / Voter ID Number (if available)", "hi": "अभी का EPIC / वोटर ID नंबर (हो तो)", "mr": "सध्याचा EPIC / मतदार ID नंबर (उपलब्ध असल्यास)" },
         "placeholder": { "en": "e.g. MH/07/123/456789", "hi": "उदा. MH/07/123/456789", "mr": "उदा. MH/07/123/456789" }
       },
       {
@@ -170,7 +170,7 @@
         "order": 4,
         "type": "text",
         "field": "new_address",
-        "label": { "en": "New Address (house number, street, area, district, state, PIN)", "hi": "नया पता (मकान नंबर, गली, क्षेत्र, जिला, राज्य, PIN)", "mr": "नवीन पत्ता (घर नंबर, रस्ता, परिसर, जिल्हा, राज्य, PIN)" },
+        "label": { "en": "New Address (house number, street, area, district, state, PIN)", "hi": "नया पता (घर नंबर, सड़क, इलाका, ज़िला, राज्य, पिन)", "mr": "नवीन पत्ता (घर नंबर, रस्ता, परिसर, जिल्हा, राज्य, PIN)" },
         "placeholder": { "en": "Full new address", "hi": "पूरा नया पता", "mr": "पूर्ण नवीन पत्ता" },
         "conditional": { "show_if_field": "change_type", "show_if_value": "F8Q2_A" }
       },
@@ -179,8 +179,8 @@
         "order": 5,
         "type": "text",
         "field": "correction_details",
-        "label": { "en": "What needs to be corrected? (describe the error)", "hi": "क्या सुधार करना है? (त्रुटि बताएं)", "mr": "काय दुरुस्त करायचे आहे? (चूक सांगा)" },
-        "placeholder": { "en": "e.g. My name is misspelled as 'Prya' — correct is 'Priya'", "hi": "उदा. नाम में गलती है", "mr": "उदा. नावात चूक आहे" }
+        "label": { "en": "What needs to be corrected? (describe the error)", "hi": "क्या ठीक करना है? (गलती बताएँ)", "mr": "काय दुरुस्त करायचे आहे? (चूक सांगा)" },
+        "placeholder": { "en": "e.g. My name is misspelled as 'Prya' — correct is 'Priya'", "hi": "जैसे मेरा नाम 'Prya' लिखा है, सही है 'Priya'", "mr": "उदा. नावात चूक आहे" }
       },
       {
         "id": "F8Q6",
@@ -206,11 +206,11 @@
           "Completed Form 8 (this document)"
         ],
         "hi": [
-          "वर्तमान वोटर ID / EPIC (प्रति)",
+          "अभी का वोटर ID / EPIC (कॉपी)",
           "नए पते का प्रमाण (आधार / बिजली बिल)",
-          "सुधार के लिए समर्थन दस्तावेज़",
-          "हालिया पासपोर्ट आकार की फोटो",
-          "भरा हुआ फॉर्म 8 (यह दस्तावेज़)"
+          "सुधार के लिए कागज़ (आधार / PAN / जन्म प्रमाण पत्र)",
+          "हाल की पासपोर्ट साइज़ फ़ोटो",
+          "भरा हुआ फ़ॉर्म 8 (यही कागज़)"
         ],
         "mr": [
           "सध्याचे मतदार ID / EPIC (प्रत)",
@@ -222,7 +222,7 @@
       },
       "submission_note": {
         "en": "Submit this form with the above documents to your Electoral Registration Officer (ERO) or upload at voters.eci.gov.in",
-        "hi": "यह फॉर्म दस्तावेजों के साथ ERO को जमा करें या voters.eci.gov.in पर अपलोड करें।",
+        "hi": "इस फ़ॉर्म को ऊपर लिखे कागज़ों के साथ अपने चुनाव रजिस्ट्रेशन अधिकारी (ERO) को दें या voters.eci.gov.in पर अपलोड करें",
         "mr": "हा फॉर्म दस्तऐवजांसह ERO कडे जमा करा किंवा voters.eci.gov.in वर अपलोड करा."
       }
     }

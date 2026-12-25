@@ -62,5 +62,5 @@ test('the chat bubble renders bot text through splitBold instead of showing the 
 });
 
 test('the TTS "speak" path strips bold markers before handing text to the speaker', () => {
-  assert.match(indexSrc, /const text = stripBold\(rawText\)/);
+  assert.match(indexSrc, /const text = stripBold\(translateLines\(rawText, getAppLang\(\)\)\)/);
 });

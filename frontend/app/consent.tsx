@@ -11,6 +11,8 @@ import { consentCopy } from '@/src/consentCopy';
 import { CONSENT_ANON_KEY, saveConsentLocally } from '@/src/consentStorage';
 import { ConsentTermsModal } from '@/src/components/ConsentTermsModal';
 import { ConsentPublicHelp } from '@/src/components/ConsentPublicHelp';
+import { getAppLang } from '@/src/lang/store';
+import { translate } from '@/src/lang/translate';
 import { API_BASE, useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { updateConsentCache } from '@/src/analytics';
@@ -48,7 +50,7 @@ const PLACEHOLDERS: Record<string, string> = {
 // than show placeholder text to end users.
 const showGrievanceLine = !isGrievanceContactPlaceholder();
 const fillPlaceholders = (text: string) => Object.entries(PLACEHOLDERS)
-  .reduce((s, [key, value]) => s.split(key).join(value), text);
+  .reduce((s, [key, value]) => s.split(key).join(translate(value, getAppLang())), text);
 
 // B-64 (24 Nov): on web the built-in Switch is already a real switch that
 // reports on/off. Adding role + state on top wraps it in a second "switch"

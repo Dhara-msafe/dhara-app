@@ -320,7 +320,7 @@ export default function Settings() {
             onPress={() => router.push('/upgrade')}
           >
             <Ionicons name="star" size={22} color={theme.colors.onBrandPrimary} />
-            <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+            <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
               <Text style={styles.upsellTitle}>{user?.is_pro ? 'Dhara Pro · Active' : 'Upgrade to Dhara Pro'}</Text>
               <Text style={styles.upsellSub}>{user?.is_pro ? 'Lawyer-consultation-style answers unlocked' : 'Lawyer-style depth · Drafts · Escalation paths'}</Text>
             </View>
@@ -332,7 +332,7 @@ export default function Settings() {
 
         <Pressable testID="pick-language" style={styles.row} onPress={() => setShowLang(true)}>
           <Ionicons name="language" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>{t('settings.language', language.code)}</Text>
             <Text style={styles.rowValue}>{language.native} · {language.name}</Text>
           </View>
@@ -341,7 +341,7 @@ export default function Settings() {
 
         <Pressable testID="pick-state" style={styles.row} onPress={() => router.push('/state')}>
           <Ionicons name="location-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>{t('settings.state', language.code)}</Text>
             <Text style={styles.rowValue}>
               {user?.state_name
@@ -355,7 +355,7 @@ export default function Settings() {
         {VOICE_COMPANION_ENABLED && (
           <View style={styles.row} testID="row-voice-read-aloud">
             <Ionicons name={voiceOn ? 'mic-outline' : 'mic-off-outline'} size={22} color={theme.colors.brand} />
-            <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+            <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
               <Text style={styles.rowTitle}>Voice: read answers aloud</Text>
               <Text style={styles.rowValue}>
                 {voiceOn
@@ -378,7 +378,7 @@ export default function Settings() {
 
         <View style={styles.row} testID="row-auto-speak">
           <Ionicons name="volume-high-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>Answers spoken aloud automatically</Text>
             <Text style={styles.rowValue}>
               {autoSpeak ? 'On · replies read aloud after they finish' : 'Off · tap the speaker to hear a reply'}
@@ -399,7 +399,7 @@ export default function Settings() {
         {canSwitchGlass && (
           <View style={styles.row} testID="row-light-mode">
             <Ionicons name="flash-outline" size={22} color={theme.colors.brand} />
-            <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+            <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
               <Text style={styles.rowTitle}>Light mode</Text>
               <Text style={styles.rowValue}>Simpler look for slower phones. DHARA picks this by itself; change it here if the app feels slow.</Text>
             </View>
@@ -419,7 +419,7 @@ export default function Settings() {
         {/* Batch B (20 Dec 2026): screen-guide boxes read themselves aloud. */}
         <View style={styles.row} testID="row-guide-speak">
           <Ionicons name="compass-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>{guideWords.speakSetting}</Text>
             <Text style={styles.rowValue}>{guideWords.speakSettingSub}</Text>
           </View>
@@ -439,7 +439,7 @@ export default function Settings() {
           <>
           <View style={styles.row} testID="row-push-notifications">
             <Ionicons name="notifications-outline" size={22} color={theme.colors.brand} />
-            <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+            <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
               <Text style={styles.rowTitle}>Push notifications</Text>
               <Text style={styles.rowValue}>
                 {pushState === 'granted'
@@ -466,7 +466,7 @@ export default function Settings() {
               disabled={pushTestBusy}
             >
               <Ionicons name="paper-plane-outline" size={22} color={theme.colors.brand} />
-              <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+              <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
                 <Text style={styles.rowTitle}>Send test notification</Text>
                 <Text style={styles.rowValue}>
                   Round-trip check via the push relay. Works only on real Android/iOS builds — not Expo Go or web.
@@ -589,7 +589,7 @@ export default function Settings() {
         </Pressable>
         <Pressable testID="open-drafts" style={styles.row} onPress={() => router.push('/drafts')}>
           <Ionicons name="document-text-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>Ready notices</Text>
             <Text style={styles.rowValue}>
               Unpaid salary · deposit · cheque · refund · RTI and more
@@ -600,7 +600,7 @@ export default function Settings() {
 
         <Pressable testID="open-fraud-checklist" style={styles.row} onPress={() => router.push('/fraud-checklist')}>
           <Ionicons name="shield-half-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>Cyber fraud golden hour</Text>
             <Text style={styles.rowValue}>Timed checklist · call 1930 · free for everyone</Text>
           </View>
@@ -636,7 +636,7 @@ export default function Settings() {
           onPress={() => router.push('/settings/data-privacy' as any)}
         >
           <Ionicons name="shield-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>Data &amp; Privacy</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
@@ -644,7 +644,7 @@ export default function Settings() {
 
         <Pressable testID="view-terms" style={styles.row} onPress={() => setShowTerms(true)}>
           <Ionicons name="document-text-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>Terms & Conditions</Text>
             <Text style={styles.rowValue}>Accepted v{user?.terms_version || '1.0'}{user?.terms_accepted_at ? ' · ' + formatDateDMY(user.terms_accepted_at) : ''}</Text>
           </View>
@@ -654,7 +654,7 @@ export default function Settings() {
         {/* P0-Fix4: Privacy choices row */}
         <Pressable style={styles.row} onPress={() => router.push('/consent?mode=update' as any)}>
           <Ionicons name="shield-checkmark-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>Privacy Choices</Text>
             <Text style={styles.rowValue}>Manage analytics & update preferences</Text>
           </View>
@@ -664,7 +664,7 @@ export default function Settings() {
         {/* Phase 2: My Data portal — DPDP §17 / T&C v2.0 clause 10.3 */}
         <Pressable testID="my-data-button" style={styles.row} onPress={() => router.push('/my-data' as any)}>
           <Ionicons name="person-circle-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>My Data</Text>
             <Text style={styles.rowValue}>View, export, or delete your stored data</Text>
           </View>
@@ -674,7 +674,7 @@ export default function Settings() {
         {/* Phase 2: Privacy Concern / Grievance — DPDP Ch. IV */}
         <Pressable testID="grievance-button" style={styles.row} onPress={() => router.push('/grievance' as any)}>
           <Ionicons name="flag-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
             <Text style={styles.rowTitle}>Privacy Concern</Text>
             <Text style={styles.rowValue}>Raise a data access, correction, or deletion request</Text>
           </View>

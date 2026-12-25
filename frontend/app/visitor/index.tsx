@@ -11,6 +11,8 @@ import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
+import { placeName } from '@/src/lang/places';
+import { useAppLang } from '@/src/lang/store';
 import {
   TOURIST_LANGUAGES, INDIAN_STATES,
   saveVisitorSession, VisitorLang, getStateLocalLang,
@@ -37,8 +39,9 @@ export default function VisitorSetup() {
   const [showStatePicker, setShowStatePicker] = useState(false);
   const [stateSearch, setStateSearch] = useState('');
 
+  const lang = useAppLang();
   const filteredStates = INDIAN_STATES.filter(s =>
-    s.name.toLowerCase().includes(stateSearch.toLowerCase())
+    s.name.toLowerCase().includes(stateSearch.toLowerCase()) || placeName(s.name, lang).includes(stateSearch.trim())
   );
 
   const proceed = useCallback(async () => {

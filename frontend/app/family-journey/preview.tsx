@@ -22,6 +22,7 @@ import { MODE_META, buildPreview, enabledModes } from '@/src/familyJourney/previ
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): visible keyboard-focus
 // ring + missing a11y labels. No journey logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
+import { TextAsWritten } from '@/src/lang/components';
 
 const c = theme.colors;
 
@@ -136,8 +137,9 @@ export default function JourneyPreview() {
                       <Ionicons name="notifications-outline" size={14} color={c.navy} />
                       <Text style={styles.msgFromTxt}>DHARA</Text>
                     </View>
-                    <Text style={styles.msgHeading}>{p.heading}</Text>
-                    <Text style={styles.msgBody} selectable>{p.body}</Text>
+                    {/* The family gets these words in English, so show them that way. */}
+                    <TextAsWritten style={styles.msgHeading}>{p.heading}</TextAsWritten>
+                    <TextAsWritten style={styles.msgBody} selectable>{p.body}</TextAsWritten>
                   </View>
                 </View>
               );

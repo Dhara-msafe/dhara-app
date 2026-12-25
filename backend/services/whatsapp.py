@@ -24,6 +24,7 @@ Settings (all on the server; the owner types the secret ones in Railway):
   WHATSAPP_ACCESS_TOKEN      permanent System User token (secret)
   WHATSAPP_PHONE_NUMBER_ID   the sending number's id in WhatsApp Manager
   WHATSAPP_TEMPLATE_LANG     template language code, default "en"
+  WHATSAPP_TEMPLATE_LANGS    "hi,te" once Meta has approved those wordings
   WHATSAPP_GRAPH_VERSION     Graph API version, default "v24.0"
   PILOT_WHATSAPP_NUMBERS     optional allow-list: only these numbers get real
                              messages while testing (comma separated)
@@ -123,6 +124,7 @@ JOURNEY_LIVE_TEMPLATES: tuple[str, ...] = ("dhara_journey_live_v2", "dhara_journ
 # each). v3 is skipped unless WHATSAPP_TRY_V3=true, and any template Meta says
 # does not exist is skipped for the rest of this server run.
 _MISSING_TEMPLATES: set[str] = set()
+_MISSING_IN_LANGUAGE: set[tuple[str, str]] = set()
 _TEMPLATE_MISSING_CODES = {132001}
 
 
@@ -301,6 +303,12 @@ def _lang() -> str:
     return (os.environ.get("WHATSAPP_TEMPLATE_LANG") or DEFAULT_LANG).strip()
 
 
+def template_languages() -> tuple[str, ...]:
+    """Languages besides English whose templates Meta has approved."""
+    named = re.split(r"[,\s]+", os.environ.get("WHATSAPP_TEMPLATE_LANGS", "").lower())
+    return tuple(code for code in ("hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or", "as", "ne", "ur", "sd", "mai", "kok", "sa", "doi", "ks", "brx", "mni", "sat") if code in named)
+
+
 def _graph_version() -> str:
     v = (os.environ.get("WHATSAPP_GRAPH_VERSION") or DEFAULT_GRAPH_VERSION).strip()
     return v if re.match(r"^v\d+\.\d+$", v) else DEFAULT_GRAPH_VERSION
@@ -327,6 +335,7 @@ def status_snapshot() -> dict:
         "configured": configured(),
         "pilot_numbers": len(pilot_numbers()),
         "lang": _lang(),
+        "reader_langs": list(template_languages()),
         "graph_version": _graph_version(),
     }
 
@@ -344,7 +353,7 @@ def _clean_param(value) -> str:
 
 
 def build_payload(to: str, template: str, params: list,
-                  button_params: Optional[list] = None) -> dict:
+                  button_params: Optional[list] = None, lang: Optional[str] = None) -> dict:
     components = [{
         "type": "body",
         "parameters": [{"type": "text", "text": _clean_param(p)} for p in params],
@@ -362,7 +371,7 @@ def build_payload(to: str, template: str, params: list,
         "type": "template",
         "template": {
             "name": template,
-            "language": {"code": _lang()},
+            "language": {"code": lang or _lang()},
             "components": components,
         },
     }
@@ -376,10 +385,43 @@ async def _log(doc: dict) -> None:
         logger.warning("[whatsapp] could not log message: %s", type(e).__name__)
 
 
+def _said_in(lang: str, params: list) -> list:
+    """The changing parts in `lang`. The first two are always people's names."""
+    from services.lang_text import say_part
+    return list(params[:2]) + [say_part(p, lang) for p in params[2:]]
+
+
 async def send_template(
     *, to_phone: Optional[str], template: str, params: list,
     link_id: Optional[str] = None, alert_type: Optional[str] = None,
-    button_params: Optional[list] = None,
+    button_params: Optional[list] = None, lang: Optional[str] = None,
+) -> dict:
+    """Send one approved template in the reader's language, else in English.
+
+    Another language is tried only when WHATSAPP_TEMPLATE_LANGS names it,
+    because Meta must approve each template in each language first. `lang` is
+    given when the reader is not the person on the link (the owner). A refusal
+    by Meta falls back to English, so a safety message still goes out."""
+    base = dict(to_phone=to_phone, template=template, link_id=link_id,
+                alert_type=alert_type, button_params=button_params)
+    own = None
+    if template_languages():
+        from dependencies import db
+        from services.lang_text import language_of_link
+        own = lang or await language_of_link(db, link_id)   # never raises
+    if own in template_languages() and (template, own) not in _MISSING_IN_LANGUAGE:
+        res = await _send_template(**base, params=_said_in(own, params), lang=own)
+        if not res.get("http"):      # sent, simulated, skipped, or no clear answer
+            return res
+        if _template_missing(res):
+            _MISSING_IN_LANGUAGE.add((template, own))
+    return await _send_template(**base, params=params)
+
+
+async def _send_template(
+    *, to_phone: Optional[str], template: str, params: list,
+    link_id: Optional[str] = None, alert_type: Optional[str] = None,
+    button_params: Optional[list] = None, lang: Optional[str] = None,
 ) -> dict:
     """Send one approved template. Never raises.
 
@@ -392,7 +434,7 @@ async def send_template(
     e164 = to_e164(to_phone)
     base = {
         "id": str(uuid.uuid4()), "link_id": link_id, "alert_type": alert_type,
-        "template": template, "to": mask(e164),
+        "template": template, "to": mask(e164), "lang": lang or _lang(),
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     if template not in TEMPLATES or len(params) != TEMPLATES[template]:
@@ -412,7 +454,7 @@ async def send_template(
         logger.info("[whatsapp] %s skipped for %s: not on PILOT_WHATSAPP_NUMBERS", template, mask(e164))
         return {"status": "skipped", "reason": "not_on_pilot_list"}
 
-    payload = build_payload(e164, template, params, button_params)
+    payload = build_payload(e164, template, params, button_params, lang)
     if not should_send(WHATSAPP) or not configured():
         reason = "not_configured" if should_send(WHATSAPP) else "channel_not_live"
         sim_id = await record_simulated(WHATSAPP, mask(e164), {
