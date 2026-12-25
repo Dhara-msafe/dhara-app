@@ -166,3 +166,33 @@ test('the arrow at the end of a line points forward in Urdu too', () => {
   assert.equal(translate('Sign in →', 'ur'), `${words('ur')['Sign in']} ←`);
   assert.equal(translate('Sign in →', 'hi'), `${words('hi')['Sign in']} →`);
 });
+
+test('a line that says which button to tap uses the words on that button', () => {
+  const plain = (s) => s.replace(/[’‘'"“”.।۔᱾\s]/g, '');
+  const codes = fs.readdirSync(path.join(root, 'src/lang/words')).map((f) => f.replace('.json', '')).filter((c) => c !== 'districts');
+  assert.equal(codes.length, 22);
+  for (const code of codes) {
+    const w = words(code);
+    assert.equal(w.OK, 'OK', code);
+    for (const [line, said] of Object.entries(w)) {
+      if (/\btap(ped)? OK\b/i.test(line)) assert.match(said, /OK/, `${code}: ${line}`);
+      // The name of a menu on the phone, which many of these languages do not have there.
+      if (line.includes('"Allow all the time"')) assert.match(said, /Allow all the time/, `${code}: ${line}`);
+      for (const button of ["I'm safe", 'Resend code', 'Done']) {
+        if (new RegExp(`\\b[Tt]ap ["“]?${button}\\b`).test(line)) {
+          assert.ok(plain(said).includes(plain(w[button])), `${code}: ${line} => ${said}`);
+        }
+      }
+    }
+  }
+});
+
+test('a line that says something is on does not use the word for off', () => {
+  for (const code of fs.readdirSync(path.join(root, 'src/lang/words')).map((f) => f.replace('.json', '')).filter((c) => c !== 'districts')) {
+    const w = words(code);
+    const last = (s) => s.split(/\s+/).filter((x) => !w['Location is on'].split(/\s+/).includes(x));
+    const off = last(w['Location is off']);
+    assert.ok(off.length, code);
+    for (const x of off) assert.ok(!w["Your phone's GPS is switched on"].split(/\s+/).includes(x), `${code}: ${x}`);
+  }
+});
