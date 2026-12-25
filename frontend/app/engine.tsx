@@ -18,6 +18,7 @@ import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { useComplaints, isDraftReady, complaintTitle, complaintProgress } from '@/src/home/complaints';
 import { loadHistory, DraftHistoryItem } from '@/src/draftHistory';
 import { draftByType } from '@/src/drafts';
+import { useMissingReport } from '@/src/home/missingFiles';
 // NF-UI-REV-05 (Group F, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing accessibility
 // labels. No routing/API/logic changes.
@@ -42,11 +43,11 @@ const TOOLS: Tool[] = [
   },
   {
     key: 'notice', title: 'Write a legal notice', icon: 'document-text-outline', route: '/drafts',
-    sub: 'Cheque bounce, deposit refund, unpaid salary, police complaint & more.',
+    sub: 'Unpaid salary, deposit, cheque bounce, refund, bank fraud, RTI and more.',
   },
   {
     key: 'scan', title: 'Scan & reply to a notice', icon: 'camera-outline', route: '/scan',
-    sub: 'Photograph a notice — DHARA reads it and can draft your reply.',
+    sub: 'Take a photo of a notice. DHARA explains it and can draft your reply.',
   },
 ];
 
@@ -60,7 +61,8 @@ export default function DharaEngine() {
 
   const activeCases = cases.filter((i) => !isDraftReady(i)).slice(0, 2);
   const recentNotices = notices.slice(0, 2);
-  const hasContinue = activeCases.length > 0 || recentNotices.length > 0;
+  const { report } = useMissingReport();
+  const hasContinue = activeCases.length > 0 || recentNotices.length > 0 || !!report;
 
   return (
     <View style={styles.root}>
@@ -92,6 +94,22 @@ export default function DharaEngine() {
                 </Pressable>
               );
             })}
+            {report ? (
+              <Pressable
+                style={(s) => [styles.continueCard, focusRingStyle(s)]}
+                testID="engine-continue-missing"
+                onPress={() => router.push(report.route as any)}
+                accessibilityRole="button"
+                accessibilityLabel={`Continue: Missing person, ${report.name}, ${report.status}`}
+              >
+                <View style={styles.continueIcon}><Ionicons name="people-outline" size={18} color={c.navy} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.continueTitle} numberOfLines={1}>Missing person: {report.name}</Text>
+                  <Text style={styles.continueSub}>{report.status}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={c.onSurfaceTertiary} />
+              </Pressable>
+            ) : null}
             {recentNotices.map((item) => {
               const spec = draftByType(item.type);
               return (
@@ -99,9 +117,9 @@ export default function DharaEngine() {
                   key={item.id}
                   style={(s) => [styles.continueCard, focusRingStyle(s)]}
                   testID={`engine-continue-notice-${item.id}`}
-                  onPress={() => router.push('/drafts/history')}
+                  onPress={() => router.push({ pathname: '/drafts/history', params: { open: item.id } } as any)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Continue: ${item.title}, notice written on ${new Date(item.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`}
+                  accessibilityLabel={`Open: ${item.title}, notice written on ${new Date(item.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`}
                 >
                   <View style={styles.continueIcon}><Ionicons name={spec?.icon || 'document-text-outline'} size={18} color={c.navy} /></View>
                   <View style={{ flex: 1 }}>
