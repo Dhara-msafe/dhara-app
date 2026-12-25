@@ -56,7 +56,7 @@ function bankFraudDeadline(v: Record<string, string>): { late: boolean; text: st
   return {
     late,
     text: late
-      ? `The 5 days ended on ${longDate(last)}. Still tell your bank and 1930 today. Any loss after you report it is not yours.`
+      ? `The 5 days ended on ${longDate(last)}. Still tell your bank and 1930 today. The bank then decides by its own policy.`
       : `Tell your bank and 1930 by ${longDate(last)}. Do it today if you can.`,
   };
 }

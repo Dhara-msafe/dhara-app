@@ -14,7 +14,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 import { openStaticPage } from '@/src/outbound';
 import { GROUPS, searchCases } from '@/src/cyber/cases';
 import { useFraudProgress, type NumberKey } from '@/src/cyber/progress';
-import { Dial, DraftNote, LinkButton, StateCard } from '@/src/cyber/ui';
+import { Dial, DraftNote, HonestNote, LinkButton, StateCard } from '@/src/cyber/ui';
 
 const c = theme.colors;
 
@@ -40,11 +40,13 @@ export default function CyberFraud() {
         <View style={styles.urgent}>
           <Text style={styles.urgentTitle}>Lost money? Call 1930 now</Text>
           <Text style={styles.body}>
-            Free, in every state. The sooner you call, the better the chance that the money is held. Then call your bank.
+            Free, in every state. The banks can hold the money only if it is still in the account, so call at once. Then call your bank.
           </Text>
           <Dial number="1930" urgent testID="fraud-call-1930" />
           <LinkButton label="File on cybercrime.gov.in" onPress={() => openStaticPage('https://cybercrime.gov.in/')} testID="fraud-open-portal" />
         </View>
+
+        <HonestNote testID="fraud-honest-note" />
 
         <Text style={styles.h2} accessibilityRole="header">What happened?</Text>
         <View style={[styles.search, searching && styles.searchOn]}>
@@ -129,7 +131,7 @@ export default function CyberFraud() {
           ))}
         </View>
         <Text style={styles.small}>
-          This is general information, not legal advice. For free legal help, call 15100.
+          This is general information, not legal advice. DHARA is not the police, a bank or a government office. For free legal help, call 15100.
         </Text>
       </ScrollView>
     </SafeAreaView>

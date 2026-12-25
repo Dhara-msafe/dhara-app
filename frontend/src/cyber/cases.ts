@@ -50,7 +50,7 @@ export const GROUPS: { id: CaseGroup; title: string }[] = [
 const call1930: Step = {
   id: 'call1930',
   title: 'Call 1930 now',
-  detail: 'This is the free national helpline for money lost to cyber fraud, in every state. They ask the banks to hold the money before it is moved on. Keep your bank name, the amount, the time and the transaction ID ready. Write down the complaint number.',
+  detail: 'This is the free national helpline for money lost to cyber fraud, in every state. They ask the banks to hold the money. That works only if it is still in the account, so call at once. Keep your bank name, the amount, the time and the transaction ID ready. Write down the complaint number.',
   action: { kind: 'call', number: '1930' },
 };
 const bankNow: Step = {
@@ -67,17 +67,17 @@ const portal: Step = {
 const bankWriting: Step = {
   id: 'bank-writing',
   title: 'Tell the bank in writing today',
-  detail: 'The date you report it helps decide how much of the loss is yours. For fraud on or after 1 January 2027, report within 5 days. For fraud before that, within 3 working days. If you shared an OTP or PIN, the loss until you report it can be yours. From 1 January 2027, for a loss up to ₹50,000, ask the bank about the RBI compensation: up to ₹25,000, once in a lifetime. For that, 1930 or the website must also have your complaint within the same 5 days.',
+  detail: 'The date you report it helps decide how much of the loss is yours. For fraud on or after 1 January 2027, report within 5 days. For fraud before that, within 3 working days. If you shared an OTP or PIN, the loss until you report it can be yours. Reporting in time does not mean the money comes back. The bank checks each case and decides.',
 };
 const bankWritingPaid: Step = {
   id: 'bank-writing',
   title: 'Tell the bank in writing today',
-  detail: 'Say what happened and ask the bank to help hold the money. You approved this payment yourself, so the bank may not have to return it: its refund rules are mainly for payments you did not make, or made under threat. Report it anyway. Ask the bank for its answer in writing.',
+  detail: 'Say what happened and ask the bank to help hold the money. You approved this payment yourself, so the bank may not have to return it: its refund rules are mainly for payments you did not make, or made under threat. Report it anyway, so there is a record. Ask the bank for its answer in writing.',
 };
 const bankWritingThreat: Step = {
   id: 'bank-writing',
   title: 'Tell the bank in writing today',
-  detail: 'Write clearly that you paid because they threatened you. From 1 January 2027 the RBI rules also cover a payment made under threat or force. Report it to both 1930 and the bank within 5 days. For a loss up to ₹50,000, ask the bank about the RBI compensation: up to ₹25,000, once in a lifetime.',
+  detail: 'Write clearly that you paid because they threatened you. From 1 January 2027 the RBI rules on bank fraud also count a payment approved under threat or force. Report it to both 1930 and the bank within 5 days. The bank checks each case and decides. A refund is not certain.',
 };
 const followUp: Step = {
   id: 'follow-up',
@@ -93,13 +93,13 @@ const stopPaying: Step = {
 const chakshu: Step = {
   id: 'chakshu',
   title: 'Report the number on Chakshu',
-  detail: 'Chakshu is the government page for suspicious calls, SMS and WhatsApp messages from the last 30 days. It can lead to the number being cut off. It is not for getting money back.',
+  detail: 'Chakshu is the government page for suspicious calls, SMS and WhatsApp messages from the last 30 days. The telecom department uses the reports to find numbers used for fraud. It does not act on each report, and it cannot get money back.',
   action: { kind: 'link', label: 'Open Chakshu', url: 'https://sancharsaathi.gov.in/sfc' },
 };
 const cleanPhone: Step = {
   id: 'clean-phone',
   title: 'Make the phone safe',
-  detail: 'Turn off Wi-Fi and mobile data. Remove the app they made you install. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.',
+  detail: 'Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app they made you install. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.',
 };
 
 /** Someone else moved the money. */
@@ -175,8 +175,8 @@ export const CASES: FraudCase[] = [
       'Someone got a new SIM or eSIM on your number, so your OTPs go to them.',
     ],
     steps: taken({
-      id: 'sim', title: 'Get your number back',
-      detail: 'From another phone, call your mobile company and ask them to block the SIM now. Then go to their store with your ID for a new one. Ask for the date, time and place the other SIM was given out, in writing.',
+      id: 'sim', title: 'Block the SIM and ask for a new one',
+      detail: 'From another phone, call your mobile company and ask them to block the SIM now. Then go to their store with your ID. Ask for the date, time and place the other SIM was given out, in writing.',
     }, {
       id: 'sim-check', title: 'Check for other SIMs in your name',
       detail: 'Sanchar Saathi, the telecom department website, shows the mobile numbers in your name. Report any that is not yours.',
@@ -239,7 +239,7 @@ export const CASES: FraudCase[] = [
     ],
     steps: taken({
       id: 'lock-aadhaar', title: 'Lock your Aadhaar biometrics',
-      detail: 'Lock them on the UIDAI website or app, so nobody can use your fingerprint. You can unlock them when you need to. Also ask the bank to turn off Aadhaar withdrawals on your account.',
+      detail: 'Lock them on the UIDAI website or app, so your fingerprint cannot be used for Aadhaar checks until you unlock it. Also ask the bank to turn off Aadhaar withdrawals on your account.',
       action: { kind: 'link', label: 'Open UIDAI', url: 'https://uidai.gov.in/' },
     }),
     donts: ['Do not give your fingerprint again if someone says the first one failed, without a receipt.', 'Do not share a clear copy of your Aadhaar. Use a masked one.', DELETE],
@@ -520,8 +520,8 @@ export const CASES: FraudCase[] = [
         detail: 'Choose your state, and the option for crimes against women and children if it fits. Upload the chat and the profile link. Save the acknowledgement number.',
       },
       {
-        id: 'takedown', title: 'Get the pictures removed',
-        detail: 'Report the account and the picture in the app where it was shared, and choose the option for private pictures. Then make your own profiles private.',
+        id: 'takedown', title: 'Ask for the pictures to be removed',
+        detail: 'Report the account and the picture in the app where it was shared, and choose the option for private pictures. The app decides, and copies can stay elsewhere, so also tell the police. Then make your own profiles private.',
       },
       { ...call1930, title: 'If you already paid, call 1930' },
     ],
@@ -544,7 +544,7 @@ export const CASES: FraudCase[] = [
       },
       {
         id: 'lender', title: 'Write to the bank or loan company',
-        detail: 'Say you did not take the loan. Ask for the papers used and for recovery to stop. If the credit record is not settled within 30 days of your complaint, you can claim ₹100 for each day of delay.',
+        detail: 'Say you did not take the loan. Ask for the papers used and for recovery to stop. RBI rules give the lender and the credit company 30 days to settle a complaint about a wrong record.',
       },
       portal,
       {
@@ -554,7 +554,7 @@ export const CASES: FraudCase[] = [
       },
       {
         id: 'lock-aadhaar', title: 'Lock your Aadhaar biometrics',
-        detail: 'Lock them on the UIDAI website or app, so nobody can use your fingerprint.',
+        detail: 'Lock them on the UIDAI website or app, so your fingerprint cannot be used for Aadhaar checks until you unlock it.',
         action: { kind: 'link', label: 'Open UIDAI', url: 'https://uidai.gov.in/' },
       },
       { ...followUp, detail: 'If a bank or RBI-registered company does not answer in 30 days, or you do not agree with its answer, complain free to the RBI Ombudsman within the next 90 days.' },
@@ -582,7 +582,7 @@ export const CASES: FraudCase[] = [
       },
       {
         id: 'grievance', title: 'Ask the bank to send your request to the police',
-        detail: 'The bank checks your papers and sends the request to the investigating officer. If you do not agree with the result, ask for the district grievance officer and then the state grievance officer.',
+        detail: 'The bank checks your papers and can send the request to the investigating officer. The police decide, and it can take time. If you do not agree with the result, ask for the district grievance officer and then the state grievance officer.',
       },
       {
         id: 'lawyer', title: 'If you let someone use your account, speak to a lawyer first',
@@ -602,7 +602,7 @@ export const CASES: FraudCase[] = [
     words: 'spam suspicious call sms whatsapp number link check scam report block',
     signs: [
       'An unknown caller asks for an OTP, money, ID papers or an app install.',
-      'A message creates hurry: today, tonight, last chance.',
+      'A message creates hurry: today, tonight, last day.',
     ],
     steps: [
       {

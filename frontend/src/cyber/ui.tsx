@@ -76,6 +76,18 @@ export function DraftNote({ lead = 'These are drafts to help you write.', testID
   );
 }
 
+/** People who lost money must not be given false hope. */
+export function HonestNote({ testID }: { testID?: string }) {
+  return (
+    <View style={s.honest} testID={testID}>
+      <Text style={s.honestTitle}>Money lost may not come back</Text>
+      <Text style={s.body}>
+        Nobody can promise a refund, and DHARA cannot get your money back. These steps help you report it quickly and correctly. The bank, the police and the courts decide.
+      </Text>
+    </View>
+  );
+}
+
 const longDay = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -166,6 +178,8 @@ const s = StyleSheet.create({
   body: { fontFamily: 'Inter', fontSize: 14, lineHeight: 20, color: c.ink },
   small: { fontFamily: 'Inter', fontSize: 12, lineHeight: 17, color: c.onSurfaceSecondary },
   emailRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, minHeight: 40 },
+  honest: { padding: 14, gap: 4, borderRadius: theme.radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderStrong },
+  honestTitle: { fontFamily: 'InterExtraBold', fontSize: 15, lineHeight: 21, color: c.ink },
   draftNote: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 14,
     borderRadius: theme.radius.md, backgroundColor: c.goldSoft, borderWidth: 1, borderColor: c.gold,

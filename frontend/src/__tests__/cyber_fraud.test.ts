@@ -35,11 +35,11 @@ test('no promise of a refund, and the old rule for everyone is gone', () => {
   assert.match(text, /on or after 1 January 2027, report within 5 days/);
 });
 
-test('compensation is offered only where the RBI rule covers it', () => {
-  for (const c of CASES.filter((x) => x.group === 'tricked' && x.id !== 'digital-arrest')) {
-    assert.doesNotMatch(JSON.stringify(c.steps), /25,000/, c.id);
-  }
-  assert.match(JSON.stringify(caseById('digital-arrest')!.steps), /under threat or force/);
+test('no false hope: no compensation amounts, chances or promises', () => {
+  const text = JSON.stringify(CASES) + JSON.stringify(CYBER_LETTERS.map((l) => [l.deadline, l.howToSend, l.subtitle]));
+  assert.doesNotMatch(text, /₹|compensation|chance|guarantee|you will get|recover your/i);
+  assert.match(JSON.stringify(caseById('digital-arrest')!.steps), /A refund is not certain/);
+  for (const c of CASES.filter((x) => x.group === 'taken' && x.id !== 'upi-qr')) assert.match(JSON.stringify(c.steps), /does not mean the money comes back/, c.id);
 });
 
 test('search finds a case by the words people use', () => {

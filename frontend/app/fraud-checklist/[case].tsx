@@ -11,7 +11,7 @@ import { draftByType } from '@/src/drafts';
 import { handOver } from '@/src/fir/complaintLetters';
 import { caseById, type StepAction } from '@/src/cyber/cases';
 import { toggled, useFraudProgress } from '@/src/cyber/progress';
-import { Dial, DraftNote, LinkButton, StateCard } from '@/src/cyber/ui';
+import { Dial, DraftNote, HonestNote, LinkButton, StateCard } from '@/src/cyber/ui';
 
 const c = theme.colors;
 
@@ -65,6 +65,7 @@ export default function FraudCaseScreen() {
           <Text style={[styles.h2, styles.flex]} accessibilityRole="header">What to do, in this order</Text>
           <Text style={styles.count} testID="fraud-case-count">{`${count} of ${item.steps.length} done`}</Text>
         </View>
+        {item.steps.some((step) => step.id === 'call1930') && <HonestNote testID="fraud-honest-note" />}
         {item.steps.map((step, i) => {
           const isDone = done.includes(step.id);
           return (
@@ -121,7 +122,7 @@ export default function FraudCaseScreen() {
 
         <Text style={styles.h2} accessibilityRole="header">Already filed a complaint?</Text>
         <StateCard />
-        <Text style={styles.small}>This is general information, not legal advice. For free legal help, call 15100.</Text>
+        <Text style={styles.small}>This is general information, not legal advice. DHARA is not the police, a bank or a government office. For free legal help, call 15100.</Text>
       </ScrollView>
     </SafeAreaView>
   );

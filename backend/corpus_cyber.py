@@ -195,11 +195,11 @@ CYBER_CORPUS = [
             "the Indian Cyber Crime Coordination Centre, Ministry of Home Affairs.\n"
             "On reporting, the transaction details are placed on a common platform shared by "
             "banks, wallets, payment aggregators and law-enforcement agencies so that the "
-            "beneficiary account through which the money moved can be put on hold. The chance of "
-            "the money being stopped falls sharply with delay, so the report should be made "
-            "within the GOLDEN HOUR — as soon as the fraud is noticed.\n"
+            "beneficiary account through which the money moved can be put on hold. The hold "
+            "works only while the money is still in an account, so the report should be made as "
+            "soon as the fraud is noticed. Recovery is not guaranteed.\n"
             "The portal also accepts complaints about cyber-stalking, obscene content, hacking "
-            "and crimes against women and children (which may be filed anonymously). A complaint "
+            "and crimes against women and children (online rape or gang rape content may be reported anonymously). A complaint "
             "filed on the portal is routed to the police station having jurisdiction; the "
             "complainant receives an acknowledgement number and can track the status online."
         ),
@@ -207,9 +207,9 @@ CYBER_CORPUS = [
         "verified_at": "2026-06-01",
         "scope_note": (
             "Do this FIRST, within minutes: call 1930 or file on cybercrime.gov.in with the "
-            "transaction reference, amount, date and the number that contacted you. This is what "
-            "gets the fraudster's account frozen — a police station visit alone does not freeze "
-            "the money."
+            "transaction reference, amount, date and the number that contacted you. This lets "
+            "the banks try to hold the money if it is still there. It does not guarantee that the "
+            "money comes back."
         ),
         "keywords": [
             "cyber crime report", "how to report cyber fraud", "1930", "1930 helpline",
@@ -257,14 +257,16 @@ CYBER_CORPUS = [
             "lifetime, if it is reported both to 1930 or cybercrime.gov.in and to the bank within "
             "five calendar days. This compensation covers a transaction made by a third party "
             "with credentials obtained by fraud, or approved by the customer under coercion or "
-            "duress."
+            "duress. It is paid only for losses in the first year, up to 31 December 2027, and only "
+            "after the bank finds the loss genuine. It is not automatic."
         ),
         "source_url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11040",
         "verified_at": "2026-06-01",
         "scope_note": (
             "Call 1930 and tell your BANK in writing the same day. For fraud on or after 1 January "
-            "2027 the limit is 5 calendar days; before that date it is 3 working days. In time, "
-            "you bear no loss for a transaction you had no part in. If you shared an OTP, PIN or "
+            "2027 the limit is 5 calendar days; before that date it is 3 working days. The "
+            "bank checks each case and decides, and a refund is not guaranteed. You bear no loss "
+            "where neither you nor the bank was at fault and you reported in time. If you shared an OTP, PIN or "
             "password, the loss until you report it can be yours. If you were tricked into paying "
             "yourself, without threat or force, the bank may not have to return it."
         ),

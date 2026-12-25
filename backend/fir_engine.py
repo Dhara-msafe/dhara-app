@@ -349,13 +349,13 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
         "en": (
             "\U0001f6a8 IMPORTANT \u2014 CYBERCRIME GOLDEN HOUR ALERT:\n"
             "Call 1930 (National Cybercrime Helpline) IMMEDIATELY if you lost money.\n"
-            "The sooner you report, the better your chances of recovering funds.\n"
+            "Report as early as you can. It is not certain that the money will come back.\n"
             "You can also file at cybercrime.gov.in\n\n"
         ),
         "hi": (
             "\U0001f6a8 महत्वपूर्ण \u2014 साइबर अपराध स्वर्णिम घंटा:\n"
             "पैसे खोए हैं तो तुरंत 1930 (राष्ट्रीय साइबर अपराध हेल्पलाइन) पर कॉल करें।\n"
-            "जितनी जल्दी रिपोर्ट करें, पैसे वापस मिलने की संभावना उतनी अधिक।\n"
+            "जितनी जल्दी हो सके रिपोर्ट करें। पैसा वापस मिलना पक्का नहीं है।\n"
             "cybercrime.gov.in पर भी दर्ज करें।\n\n"
         ),
         "mr": (
