@@ -22,10 +22,13 @@ import { claimMic, withMicLease, isMicHeldByEvidenceLocker, type MicLease } from
 const C = theme.colors;
 
 type Mode = 'tourist' | 'official';
-type Turn = { speaker: Mode; original: string; translated: string; from: string; to: string };
+/** `check` is the translation turned back into the visitor's language, so the
+ * visitor can see what the officer is really told. `speak` is false when the
+ * words must not be read aloud (swear words the visitor reports). */
+type Turn = { speaker: Mode; original: string; translated: string; from: string; to: string; speak: boolean; check?: string };
 type Phase = 'idle' | 'recording' | 'working';
 /** A line under the conversation when something did not work. */
-type Notice = Extract<WordKey, 'signIn' | 'micOff' | 'micBusy' | 'notHeard' | 'iFail' | 'limit' | 'voiceFail'>;
+type Notice = Extract<WordKey, 'signIn' | 'micOff' | 'micBusy' | 'notHeard' | 'iFail' | 'limit' | 'voiceFail' | 'insult' | 'tooLong'>;
 
 // DHARA-B021: starts with the state's own language, and the visitor can
 // always change it, because the officer may speak another one.
@@ -35,6 +38,8 @@ const OFFICER_LANGS = [HINDI_LANG, ...Object.values(STATE_LOCAL_LANG)]
 function noticeFor(e: any): Notice {
   const message = String(e?.message || '');
   if (e?.status === 429) return 'limit';
+  if (e?.status === 413) return 'tooLong';
+  if (e?.insult) return 'insult';
   if (e?.status === 401 || message.includes('__session_expired__')) return 'signIn';
   if (message.includes('__no_recording__')) return 'notHeard';
   return 'iFail';
@@ -75,16 +80,17 @@ export default function InterpreterScreen() {
     micLeaseRef.current?.release();
   }, []);
 
-  const translateText = useCallback(async (text: string, src: string, tgt: string): Promise<string> => {
+  const translateText = useCallback(async (text: string, src: string, tgt: string): Promise<{ translated: string; speak: boolean }> => {
     const res = await fetch(`${API_BASE}/api/visitor/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ text, source_lang: src, target_lang: tgt }),
     });
-    if (!res.ok) throw Object.assign(new Error('translate'), { status: res.status });
-    const translated = String((await res.json()).translated_text || '').trim();
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error('translate'), { status: res.status, insult: body.detail?.code === 'insult' });
+    const translated = String(body.translated_text || '').trim();
     if (!translated) throw new Error('translate');
-    return translated;
+    return { translated, speak: body.speak !== false };
   }, [token]);
 
   const speakTurn = useCallback(async (turn: Turn, index: number, again: boolean) => {
@@ -194,12 +200,18 @@ export default function InterpreterScreen() {
       setHeard(text);
       const turn: Turn = {
         speaker: mode, original: text, from: srcLang, to: tgtLang,
-        translated: await translateText(text, srcLang, tgtLang),
+        ...await translateText(text, srcLang, tgtLang),
       };
       // On the screen first: the voice is extra and may not play.
       setTurns((prev) => [...prev, turn]);
       setPhase('idle');
-      speakTurn(turn, turns.length, false);
+      if (turn.speak) speakTurn(turn, turns.length, false);
+      if (mode === 'tourist') {
+        const index = turns.length;
+        translateText(turn.translated, tgtLang, srcLang)
+          .then(({ translated: check }) => setTurns((prev) => prev.map((x, i) => (i === index ? { ...x, check } : x))))
+          .catch(() => {}); // An extra: the translation itself is on the screen.
+      }
     } catch (e) {
       setPhase('idle');
       setNotice(noticeFor(e));
@@ -290,7 +302,10 @@ export default function InterpreterScreen() {
             <Text style={[s.original, textDirection(turn.from)]}>{turn.original}</Text>
             <View style={s.line} />
             <Text style={[s.translated, textDirection(turn.to)]} selectable>{turn.translated}</Text>
-            {hasVoice(turn.to) && (
+            {!!turn.check && (
+              <Text style={[s.check, textDirection(turn.from)]} testID="visitor-turn-check">{`${t('means')} ${turn.check}`}</Text>
+            )}
+            {turn.speak && hasVoice(turn.to) && (
               <Pressable
                 style={s.again}
                 onPress={() => { primeVoice(); speakTurn(turn, i, true); }}
@@ -377,6 +392,7 @@ const s = StyleSheet.create({
   line: { height: 1, backgroundColor: '#D8DFE8', marginVertical: 8 },
   // Large enough for the officer to read from the visitor's hand.
   translated: { fontSize: 17, lineHeight: 26, color: C.primary, fontFamily: 'InterSemiBold' },
+  check: { fontFamily: 'Inter', fontSize: 13, lineHeight: 19, color: C.onSurfaceSecondary, marginTop: 6 },
   again: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
   againText: { fontSize: 13, fontFamily: 'InterBold', color: C.primary },
 

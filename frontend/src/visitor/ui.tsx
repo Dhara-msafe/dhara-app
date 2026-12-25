@@ -69,6 +69,21 @@ export function Step({ n, title, children, color = C.primary }: {
   );
 }
 
+/** A card with a title, for things to know rather than steps to do. */
+export function Card({ title, icon, color, children }: {
+  title: string; icon: IconName; color: string; children: React.ReactNode;
+}) {
+  return (
+    <View style={s.card}>
+      <View style={s.stepRow}>
+        <Ionicons name={icon} size={20} color={color} />
+        <Text style={s.stepTitle} accessibilityRole="header">{title}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 export const Body = ({ children, strong }: { children: React.ReactNode; strong?: boolean }) => (
   <Text style={[s.body, strong && s.bodyStrong]}>{children}</Text>
 );

@@ -47,7 +47,8 @@ _BYTES_PER_SECOND = SAMPLE_RATE * 2  # 16-bit mono
 CHIRP3_LANGUAGES: dict[str, str] = {
     "en": "en-IN", "hi": "hi-IN", "bn": "bn-IN", "ta": "ta-IN", "te": "te-IN",
     "mr": "mr-IN", "gu": "gu-IN", "kn": "kn-IN", "ml": "ml-IN",
-    "pa": "pa-Guru-IN", "or": "or-IN", "as": "as-IN", "ur": "ur-IN",
+    "pa": "pa-Guru-IN", "or": "or-IN", "as": "as-IN",
+    # Urdu is not on Google's Chirp 3 list, so it goes as "auto".
     # Visitor help: the visitor's own language, for the interpreter.
     "fr": "fr-FR", "de": "de-DE", "es": "es-ES", "pt": "pt-BR", "it": "it-IT",
     "ja": "ja-JP", "ko": "ko-KR", "zh": "cmn-Hans-CN", "ar": "ar-XA", "ru": "ru-RU",
@@ -99,6 +100,23 @@ def _access_token_sync() -> str:
     if not _creds.valid or (_creds.expiry and _creds.expiry.timestamp() - time.time() < 120):
         _creds.refresh(Request())
     return _creds.token
+
+
+_clients: dict = {}
+
+
+def http_client() -> httpx.AsyncClient:
+    """One kept-open connection to Google for listening and speaking. Opening
+    a new one for every clip costs three round trips before Google starts."""
+    loop = asyncio.get_running_loop()
+    client = _clients.get(loop)
+    if client is None or client.is_closed:
+        _clients.clear()
+        client = _clients[loop] = httpx.AsyncClient(
+            timeout=httpx.Timeout(60.0, connect=10.0),
+            limits=httpx.Limits(keepalive_expiry=120),
+        )
+    return client
 
 
 async def _access_token() -> str:
@@ -210,10 +228,9 @@ async def transcribe(audio_bytes: bytes, language: Optional[str]) -> str:
         raise ValueError("audio too short")
     langs = language_codes(language)
     texts = []
-    async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0)) as client:
-        for piece in split_pcm(pcm):
-            if piece:
-                texts.append(await _recognize(client, piece, langs))
+    for piece in split_pcm(pcm):
+        if piece:
+            texts.append(await _recognize(http_client(), piece, langs))
     text = " ".join(t for t in texts if t).strip()
     if not text:
         reason, detail = await asyncio.to_thread(examine_pcm, pcm)

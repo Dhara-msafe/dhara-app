@@ -30,7 +30,7 @@ def test_reason(pcm, reason):
 
 @pytest.mark.parametrize("lang, code", [
     ("fr", "fr-FR"), ("de", "de-DE"), ("es", "es-ES"), ("pt", "pt-BR"), ("it", "it-IT"), ("ja", "ja-JP"),
-    ("ko", "ko-KR"), ("zh", "cmn-Hans-CN"), ("ar", "ar-XA"), ("ru", "ru-RU"), ("kok", "auto"),
+    ("ko", "ko-KR"), ("zh", "cmn-Hans-CN"), ("ar", "ar-XA"), ("ru", "ru-RU"), ("kok", "auto"), ("ur", "auto"),
 ])
 def test_visitor_languages_are_named_to_google(lang, code):
     assert language_codes(lang) == [code]

@@ -15,6 +15,7 @@ const MENU = [
   { title: 'pass', sub: 'passS', icon: 'document-outline', color: C.primary, bg: C.navySoft, border: '#D2E1FD', route: '/visitor/lost-passport' },
   { title: 'visa', sub: 'visaS', icon: 'calendar-outline', color: '#1E5BD0', bg: '#EEF5FF', border: '#D2E1FD', route: '/visitor/visa-frro' },
   { title: 'fraud', sub: 'fraudS', icon: 'shield-outline', color: '#8A6A1E', bg: '#FFF4E6', border: '#FDE68A', route: '/visitor/cyber-fraud' },
+  { title: 'st', sub: 'stS', icon: 'map-outline', color: '#0F6E78', bg: '#EAF6F7', border: '#BFE0E3', route: '/visitor/state-rules' },
   { title: 'interp', sub: 'interpS', icon: 'language-outline', color: '#087951', bg: '#EDFAF2', border: '#A7F3D0', route: '/visitor/interpreter' },
 ] as const;
 

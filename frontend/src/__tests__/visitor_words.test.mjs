@@ -14,7 +14,7 @@ const LANGS = [...block(session, 'TOURIST_LANGUAGES', '];').matchAll(/code: '(\w
 const en = words('en');
 const phrases = words('officer-phrases');
 const screens = readdirSync(join(root, 'app/visitor')).map((f) => read(`app/visitor/${f}`)).join('\n')
-  + ['ui', 'EmbassyCard', 'PickerSheet'].map((f) => read(`src/visitor/${f}.tsx`)).join('\n');
+  + ['ui.tsx', 'EmbassyCard.tsx', 'PickerSheet.tsx', 'stateRules.ts'].map((f) => read(`src/visitor/${f}`)).join('\n');
 
 test('all 12 visitor languages have every line, with the same {0} and numbers', () => {
   assert.equal(LANGS.length, 12);
@@ -24,7 +24,7 @@ test('all 12 visitor languages have every line, with the same {0} and numbers', 
     for (const [key, line] of Object.entries(w)) {
       assert.ok(line.trim(), `${code}.${key} is empty`);
       assert.equal(line.includes('{0}'), en[key].includes('{0}'), `${code}.${key}`);
-      for (const n of en[key].match(/\b(112|1930|1363|2025|180)\b/g) || []) {
+      for (const n of en[key].match(/\b(112|1930|1363|2025|2026|180|15|30|29|11|18|25|24)\b/g) || []) {
         assert.ok(line.includes(n), `${code}.${key} lost ${n}`);
       }
     }
@@ -100,4 +100,26 @@ test('the interpreter is open on the web and keeps the turn before it speaks', (
   const src = read('app/visitor/interpreter.tsx');
   assert.ok(src.includes('const session = useVisitorSessionOrRedirect();'));
   assert.ok(src.indexOf('setTurns((prev)') < src.indexOf('speakTurn(turn, turns.length, false)'));
+});
+
+test('state rules: official permit list, dry states and helplines', () => {
+  const rules = read('src/visitor/stateRules.ts');
+  const of = (name) => Object.fromEntries([...block(rules, `const ${name}`, '};').matchAll(/(\b[A-Z]{2}): '([^']+)'/g)].map((m) => [m[1], m[2]]));
+  const permit = of('PERMIT');
+  const by = (key) => Object.keys(permit).filter((s) => permit[s] === key).sort().join();
+  assert.equal(by('permAll'), 'AR,MN,MZ,NL,SK');
+  assert.equal(by('permPart'), 'HP,JK,LA,RJ,UK');
+  assert.deepEqual(of('ALCOHOL'), { BR: 'alcBan', MZ: 'alcBan', NL: 'alcBan', GJ: 'alcGJ', LD: 'alcLD' });
+  const codes = new Set([...block(session, 'INDIAN_STATES', '];').matchAll(/code: '(\w+)', name/g)].map((m) => m[1]));
+  const police = [...block(rules, 'const TOURIST_POLICE', ']);').matchAll(/'([A-Z]{2})'/g)].map((m) => m[1]);
+  assert.equal(police.length, 15);
+  for (const s of [...Object.keys(permit), ...police, ...Object.keys(of('TOURISM_NUMBER'))]) assert.ok(codes.has(s), s);
+  assert.match(rules, /womensHelpline: state !== 'WB'/);
+});
+
+test('an insult and a long speech get their own message, and reported swear words stay silent', () => {
+  const src = read('app/visitor/interpreter.tsx');
+  assert.match(src, /e\?\.insult\) return 'insult'/);
+  assert.match(src, /status === 413\) return 'tooLong'/);
+  assert.match(src, /if \(turn\.speak\) speakTurn/);
 });
