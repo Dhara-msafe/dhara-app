@@ -13,6 +13,11 @@ import { focusRingStyle } from '@/src/a11yFocus';
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1.
 const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
 
+const GROUPS = [
+  { group: 'notice', heading: 'Notices and applications' },
+  { group: 'police', heading: 'With a police complaint' },
+] as const;
+
 export default function DraftsList() {
   const router = useRouter();
   const { user } = useAuth();
@@ -35,8 +40,7 @@ export default function DraftsList() {
 
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={styles.intro}>
-          Fill a short form and Dhara writes the full legal notice for you — with the correct
-          deadlines. Copy it, send it by registered post, and keep the receipt.
+          Fill a short form and Dhara writes the letter for you. Save it as a PDF, sign it, and follow the steps shown with it.
         </Text>
 
         <View style={styles.quotaCard} testID="drafts-quota">
@@ -44,9 +48,9 @@ export default function DraftsList() {
           <Text style={styles.quotaText}>
             {isPro
               ? 'Dhara Pro · unlimited notices'
-              : remaining > 0
-                ? PRO_UPGRADE_ENABLED ? `${remaining} free notice left · unlimited with Pro` : `${remaining} free notice left`
-                : PRO_UPGRADE_ENABLED ? 'Free notice used · upgrade to Pro for unlimited notices' : 'Free notice used · more become available with your plan'}
+              : !PRO_UPGRADE_ENABLED
+                ? 'Free to use. Write as many notices as you need.'
+                : remaining > 0 ? `${remaining} free notice left · unlimited with Pro` : 'Free notice used · upgrade to Pro for unlimited notices'}
           </Text>
         </View>
 
@@ -56,7 +60,10 @@ export default function DraftsList() {
           <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
-        {DRAFTS.map((d) => (
+        {GROUPS.map(({ group, heading }) => (
+          <View key={group} style={styles.group}>
+          <Text style={styles.groupTitle} accessibilityRole="header">{heading}</Text>
+          {DRAFTS.filter((d) => d.group === group).map((d) => (
           <Pressable
             key={d.type}
             testID={`draft-${d.type}`}
@@ -78,6 +85,8 @@ export default function DraftsList() {
             </View>
             <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
           </Pressable>
+          ))}
+          </View>
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -105,6 +114,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: theme.colors.border, padding: theme.spacing.md,
   },
   historyCardText: { flex: 1, color: theme.colors.onSurface, fontFamily: 'InterSemiBold', fontSize: 12 },
+  group: { gap: theme.spacing.md },
+  groupTitle: { color: theme.colors.ink, fontFamily: 'InterBold', fontSize: 14, marginTop: theme.spacing.sm },
   card: {
     flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.md,
     backgroundColor: theme.colors.paper, borderRadius: theme.radius.md,

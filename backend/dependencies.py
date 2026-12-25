@@ -19,7 +19,7 @@ from services.llm_client import LlmChat, UserMessage, light_model, main_model
 from config.settings import (
     MONGO_URL, DB_NAME, CORPUS_DB_NAME,
     JWT_SECRET, JWT_ALG, JWT_EXP_DAYS,
-    PRO_FREE_SAMPLES, DRAFTS_FREE,
+    PRO_FREE_SAMPLES, DRAFTS_FREE, drafts_remaining,
     FREE_DAILY_QUERIES, APP_DAILY_LLM_CALLS,
     EMERGENT_LLM_KEY,
 )
@@ -113,7 +113,7 @@ def public_user(u: dict) -> dict:
         "pro_samples_remaining": max(0, PRO_FREE_SAMPLES - int(u.get("pro_samples_used", 0))),
         "drafts_used": int(u.get("drafts_used", 0)),
         "drafts_free_limit": DRAFTS_FREE,
-        "drafts_remaining": max(0, DRAFTS_FREE - int(u.get("drafts_used", 0))),
+        "drafts_remaining": drafts_remaining(int(u.get("drafts_used", 0))),
         "is_grandfathered": bool(u.get("is_grandfathered", True)),
         "state_jurisdiction": (
             u.get("state_jurisdiction")
