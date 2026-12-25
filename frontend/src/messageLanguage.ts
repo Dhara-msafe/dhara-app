@@ -5,7 +5,7 @@
  */
 import { translate } from './lang/translate';
 
-export type MessageLanguage = 'en' | 'hi' | 'te' | 'ta' | 'kn' | 'ml' | 'mr' | 'bn' | 'gu' | 'pa' | 'or' | 'as' | 'ne' | 'ur' | 'sd' | 'mai' | 'kok';
+export type MessageLanguage = 'en' | 'hi' | 'te' | 'ta' | 'kn' | 'ml' | 'mr' | 'bn' | 'gu' | 'pa' | 'or' | 'as' | 'ne' | 'ur' | 'sd' | 'mai' | 'kok' | 'sa' | 'doi' | 'ks';
 
 export const MESSAGE_LANGUAGES: { code: MessageLanguage; native: string }[] = [
   { code: 'en', native: 'English' },
@@ -25,6 +25,9 @@ export const MESSAGE_LANGUAGES: { code: MessageLanguage; native: string }[] = [
   { code: 'sd', native: 'سنڌي' },
   { code: 'mai', native: 'मैथिली' },
   { code: 'kok', native: 'कोंकणी' },
+  { code: 'sa', native: 'संस्कृतम्' },
+  { code: 'doi', native: 'डोगरी' },
+  { code: 'ks', native: 'کٲشُر' },
 ];
 
 export function isMessageLanguage(code: unknown): code is MessageLanguage {
