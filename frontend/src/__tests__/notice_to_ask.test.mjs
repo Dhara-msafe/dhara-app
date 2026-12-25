@@ -16,7 +16,8 @@ test('Ask gets the question once', () => {
   assert.equal(takeForAsk(), null);
 });
 
-test('the engine and the scanner are open on the web', () => {
-  for (const path of ['/engine', '/scan', '/scan/abc', '/drafts', '/fir-draft', '/missing']) assert.equal(comingSoonFor(path, true), null, path);
+test('the engine is open on the web, the scanner still says Coming soon', () => {
+  for (const path of ['/engine', '/drafts', '/drafts/history', '/fir-draft', '/missing']) assert.equal(comingSoonFor(path, true), null, path);
+  for (const path of ['/scan', '/scan/abc']) assert.equal(comingSoonFor(path, true)?.title, 'Scan a notice', path);
   assert.ok(comingSoonFor('/upgrade', true));
 });

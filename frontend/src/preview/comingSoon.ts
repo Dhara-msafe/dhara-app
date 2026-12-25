@@ -3,7 +3,8 @@
  *
  * The independent DHARA build (off Emergent) does not yet have every backend
  * piece: the notetaker and live translation are not moved, and the eCourts token
- * and in-app billing are missing. In a preview build those screens would
+ * and in-app billing are missing. Scan a notice works but waits for a review of its
+ * AI rules. In a preview build the unfinished screens would
  * only show errors, so they show a "Coming soon" screen instead.
  *
  * Turned on only by EXPO_PUBLIC_PREVIEW_COMING_SOON=true (the web preview).
@@ -34,6 +35,12 @@ export const COMING_SOON: ComingSoonEntry[] = [
     title: 'Action plan',
     reason: 'Step-by-step plans for your problem are being prepared.',
     icon: 'list-outline',
+  },
+  {
+    routes: ['/scan'],
+    title: 'Scan a notice',
+    reason: 'Reading a photo of a notice is built and is being checked before it opens.',
+    icon: 'scan-outline',
   },
   {
     routes: ['/notetaker', '/intake', '/intake-view', '/intakes', '/lawyer-home', '/advocate-register'],
