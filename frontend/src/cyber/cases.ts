@@ -67,12 +67,17 @@ const portal: Step = {
 const bankWriting: Step = {
   id: 'bank-writing',
   title: 'Tell the bank in writing today',
-  detail: 'You did not make this payment, so the date you report it decides how much of the loss is yours. For fraud on or after 1 January 2027, report within 5 days. For fraud before that, within 3 working days. If you shared an OTP or PIN, the loss until you report it can be yours, so report at once.',
+  detail: 'The date you report it helps decide how much of the loss is yours. For fraud on or after 1 January 2027, report within 5 days. For fraud before that, within 3 working days. If you shared an OTP or PIN, the loss until you report it can be yours. From 1 January 2027, for a loss up to ₹50,000, ask the bank about the RBI compensation: up to ₹25,000, once in a lifetime. For that, 1930 or the website must also have your complaint within the same 5 days.',
 };
 const bankWritingPaid: Step = {
   id: 'bank-writing',
   title: 'Tell the bank in writing today',
-  detail: 'You made the payment yourself, so the bank may not have to return all of it. Report it anyway. For fraud on or after 1 January 2027, a person who loses up to ₹50,000 can get back part of it, up to ₹25,000, once in a lifetime. For that you must tell both 1930 and your bank within 5 days.',
+  detail: 'Say what happened and ask the bank to help hold the money. You approved this payment yourself, so the bank may not have to return it: its refund rules are mainly for payments you did not make, or made under threat. Report it anyway. Ask the bank for its answer in writing.',
+};
+const bankWritingThreat: Step = {
+  id: 'bank-writing',
+  title: 'Tell the bank in writing today',
+  detail: 'Write clearly that you paid because they threatened you. From 1 January 2027 the RBI rules also cover a payment made under threat or force. Report it to both 1930 and the bank within 5 days. For a loss up to ₹50,000, ask the bank about the RBI compensation: up to ₹25,000, once in a lifetime.',
 };
 const followUp: Step = {
   id: 'follow-up',
@@ -254,7 +259,7 @@ export const CASES: FraudCase[] = [
     ],
     steps: paid({
       id: 'sebi', title: 'For shares or trading, call SEBI',
-      detail: 'SEBI is the share market regulator. Ask if the adviser or app is registered, and how to complain. 9 am to 6 pm, not on Sundays.',
+      detail: 'SEBI is the share market regulator. Ask if the adviser or app is registered, and how to complain. 9 am to 6 pm, except on holidays.',
       action: { kind: 'call', number: '1800 266 7575' },
     }, {
       id: 'sachet', title: 'For a deposit or money doubling plan, use RBI Sachet',
@@ -359,7 +364,7 @@ export const CASES: FraudCase[] = [
         id: 'cut', title: 'Cut the call. You are not under arrest',
         detail: 'There is no digital arrest in law. No police officer, CBI, ED, customs or court arrests anyone or asks for money on a video call. Tell a family member or neighbour now.',
       },
-      call1930, bankNow, portal, chakshu, bankWritingPaid, followUp,
+      call1930, bankNow, portal, chakshu, bankWritingThreat, followUp,
     ],
     donts: ['Do not stay on the call or keep it secret.', 'Do not move money for "verification".', 'Do not send ID papers or statements.'],
     proof: [...PAY_PROOF, ...CHAT_PROOF, 'The fake order, notice or ID card', 'Time and length of the calls'],

@@ -14,7 +14,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 import { openStaticPage } from '@/src/outbound';
 import { GROUPS, searchCases } from '@/src/cyber/cases';
 import { useFraudProgress, type NumberKey } from '@/src/cyber/progress';
-import { Dial, LinkButton, StateCard } from '@/src/cyber/ui';
+import { Dial, DraftNote, LinkButton, StateCard } from '@/src/cyber/ui';
 
 const c = theme.colors;
 
@@ -105,11 +105,13 @@ export default function CyberFraud() {
           );
         })}
 
+        <DraftNote lead="Open your kind of fraud above to get drafts that help you write." testID="fraud-draft-note" />
+
         <Text style={styles.h2} accessibilityRole="header">Already filed a complaint?</Text>
         <StateCard />
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Your complaint numbers</Text>
-          <Text style={styles.body}>Saved on this phone only. We add your 1930 and FIR numbers to your letters.</Text>
+          <Text style={styles.body}>Saved on this phone only. We add your 1930 and FIR numbers to your drafts.</Text>
           {NUMBERS.map((n) => (
             <View key={n.key} style={styles.field}>
               <Text style={styles.label}>{n.label}</Text>

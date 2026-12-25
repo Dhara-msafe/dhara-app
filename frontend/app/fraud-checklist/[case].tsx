@@ -11,7 +11,7 @@ import { draftByType } from '@/src/drafts';
 import { handOver } from '@/src/fir/complaintLetters';
 import { caseById, type StepAction } from '@/src/cyber/cases';
 import { toggled, useFraudProgress } from '@/src/cyber/progress';
-import { Dial, LinkButton, StateCard } from '@/src/cyber/ui';
+import { Dial, DraftNote, LinkButton, StateCard } from '@/src/cyber/ui';
 
 const c = theme.colors;
 
@@ -106,14 +106,15 @@ export default function FraudCaseScreen() {
           <Bullets lines={item.proof} icon="checkmark" color={c.success} />
         </View>
 
-        <Text style={styles.h2} accessibilityRole="header">Write it with us</Text>
-        <Text style={styles.body}>Fill in a few boxes and get the text ready to copy or print. Check it before you send it.</Text>
+        <Text style={styles.h2} accessibilityRole="header">Drafts you can use</Text>
+        <Text style={styles.body}>Not sure how to write it? Fill in a few boxes and we make a draft for you to copy or print.</Text>
+        <DraftNote testID="fraud-draft-note" />
         {item.letters.map((type) => (
-          <LinkButton key={type} label={draftByType(type)!.title} icon="create-outline" onPress={() => openLetter(type)} testID={`fraud-letter-${type}`} />
+          <LinkButton key={type} label={`Draft: ${draftByType(type)!.title}`} icon="create-outline" onPress={() => openLetter(type)} testID={`fraud-letter-${type}`} />
         ))}
         {item.police && (
           <LinkButton
-            label="Police complaint for a cyber crime" icon="create-outline" testID="fraud-fir"
+            label="Draft: Police complaint for a cyber crime" icon="create-outline" testID="fraud-fir"
             onPress={() => router.push({ pathname: '/fir-draft', params: { module: 'cybercrime' } } as never)}
           />
         )}

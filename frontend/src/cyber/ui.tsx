@@ -52,6 +52,30 @@ export function LinkButton({ label, onPress, icon = 'open-outline', testID }: {
   );
 }
 
+function Email({ label, address, testID }: { label: string; address: string; testID: string }) {
+  return (
+    <View style={s.emailRow}>
+      <Ionicons name="mail-outline" size={18} color={c.navy} />
+      <View style={s.flex}>
+        <Text style={s.small}>{label}</Text>
+        <Text style={s.email} selectable testID={testID}>{address}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Said wherever a draft is offered: the app writes, the person files. */
+export function DraftNote({ lead = 'These are drafts to help you write.', testID }: { lead?: string; testID?: string }) {
+  return (
+    <View style={s.draftNote} testID={testID}>
+      <Ionicons name="create-outline" size={18} color={c.navy} />
+      <Text style={[s.body, s.flex]}>
+        {`${lead} A draft is not a filed complaint, and DHARA does not send it to anyone. Check it, correct it, then file it yourself.`}
+      </Text>
+    </View>
+  );
+}
+
 const longDay = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -84,7 +108,7 @@ export function StateCard() {
         </Pressable>
       </View>
       <Text style={s.body}>
-        State cyber officer. Use this only if you already filed a complaint and nothing is happening. For a new complaint use 1930.
+        Police officers for complaints already filed on cybercrime.gov.in in this state. Contact them if nothing is happening. For a new complaint, call 1930.
       </Text>
       {contact ? (
         <>
@@ -92,11 +116,12 @@ export function StateCard() {
             ? <Dial number={contact.phone} testID="cyber-state-phone" />
             : <Text style={s.body}>The phone number on the official page looks wrong, so we do not show it. Use the email.</Text>}
           {!!contact.email && (
-            <View style={s.emailRow}>
-              <Ionicons name="mail-outline" size={18} color={c.navy} />
-              <Text style={s.email} selectable testID="cyber-state-email">{contact.email}</Text>
-            </View>
+            <Email label="Nodal officer" address={contact.email} testID="cyber-state-email" />
           )}
+          {!!contact.grievance_email && (
+            <Email label="Grievance officer" address={contact.grievance_email} testID="cyber-state-grievance" />
+          )}
+          <Text style={s.body}>Did you choose another state when you filed? Then contact that state. Tap Change state to see it.</Text>
           <Text style={s.small}>{`From cybercrime.gov.in, checked on ${longDay(contact.checked_on)}.`}</Text>
         </>
       ) : (
@@ -141,5 +166,9 @@ const s = StyleSheet.create({
   body: { fontFamily: 'Inter', fontSize: 14, lineHeight: 20, color: c.ink },
   small: { fontFamily: 'Inter', fontSize: 12, lineHeight: 17, color: c.onSurfaceSecondary },
   emailRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, minHeight: 40 },
-  email: { flex: 1, minWidth: 0, fontFamily: 'InterBold', fontSize: 14, color: c.navy },
+  draftNote: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 14,
+    borderRadius: theme.radius.md, backgroundColor: c.goldSoft, borderWidth: 1, borderColor: c.gold,
+  },
+  email: { fontFamily: 'InterBold', fontSize: 14, color: c.navy },
 });

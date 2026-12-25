@@ -33,6 +33,7 @@ def seed_records() -> list[dict]:
             "_id": code,
             "phone": contact["phone"],
             "email": contact["email"],
+            "grievance_email": contact["grievance_email"],
             "checked_on": seed["checked_on"],
             "source_url": seed["source_url"],
         }
@@ -83,6 +84,7 @@ async def cyber_contact(state_code: str, response: Response):
         "state_name": state["name"],
         "phone": contact.get("phone"),
         "email": contact.get("email"),
+        "grievance_email": contact.get("grievance_email"),
         "checked_on": contact.get("checked_on"),
         "source_url": contact.get("source_url"),
     }

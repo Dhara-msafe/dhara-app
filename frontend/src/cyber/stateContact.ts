@@ -12,6 +12,7 @@ export type StateContact = {
   state_name: string;
   phone: string | null;
   email: string | null;
+  grievance_email: string | null;
   checked_on: string;
   source_url: string;
 };
@@ -46,5 +47,7 @@ export function useStateContact(state: string | null | undefined): ContactResult
     return () => { gone = true; };
   }, [state]);
 
+  // Never show one state's officer while another state is loading.
+  if (result.contact && result.contact.state !== state) return { contact: null, loading: true };
   return result;
 }

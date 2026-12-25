@@ -38,7 +38,7 @@ export const CYBER_LETTERS: LetterSpec<CyberLetterType>[] = [
   {
     type: 'cyber_portal_text',
     group: 'police',
-    title: 'Text for cybercrime.gov.in',
+    title: 'Complaint text for cybercrime.gov.in',
     subtitle: 'To paste into the complaint box on the official website',
     icon: 'document-text-outline',
     deadline: 'If money was lost, call 1930 before you write this. The first few hours matter most.',

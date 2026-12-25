@@ -1,6 +1,7 @@
 """Cyber fraud: one state at a time, and hand-corrected records survive a restart."""
 import asyncio
 import os
+import re
 
 import pytest
 from fastapi import FastAPI
@@ -32,7 +33,9 @@ def test_every_state_in_the_app_has_a_contact():
     records = C.seed_records()
     assert {r["_id"] for r in records} == set(STATE_BY_CODE)
     for r in records:
-        assert "@" in r["email"]
+        for address in filter(None, (r["email"], r["grievance_email"])):
+            assert re.fullmatch(r"[a-z0-9][a-z0-9.\-]*[a-z0-9]@([a-z0-9\-]+\.)*(gov|nic)\.in", address), r
+        assert r["email"] and r["email"] != r["grievance_email"]
         if r["_id"] == "JK":
             assert r["phone"] is None
         else:

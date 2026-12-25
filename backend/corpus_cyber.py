@@ -255,7 +255,9 @@ CYBER_CORPUS = [
             "within 45 days (60 days for a cross-border transaction). An individual who loses up "
             "to Rs 50,000 can be compensated 85% of the net loss, at most Rs 25,000, once in a "
             "lifetime, if it is reported both to 1930 or cybercrime.gov.in and to the bank within "
-            "five calendar days."
+            "five calendar days. This compensation covers a transaction made by a third party "
+            "with credentials obtained by fraud, or approved by the customer under coercion or "
+            "duress."
         ),
         "source_url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11040",
         "verified_at": "2026-06-01",
@@ -263,7 +265,8 @@ CYBER_CORPUS = [
             "Call 1930 and tell your BANK in writing the same day. For fraud on or after 1 January "
             "2027 the limit is 5 calendar days; before that date it is 3 working days. In time, "
             "you bear no loss for a transaction you had no part in. If you shared an OTP, PIN or "
-            "password, or made the payment yourself, the loss until you report it can be yours."
+            "password, the loss until you report it can be yours. If you were tricked into paying "
+            "yourself, without threat or force, the bank may not have to return it."
         ),
         "keywords": [
             "rbi zero liability", "unauthorised transaction bank", "money debited without otp",
