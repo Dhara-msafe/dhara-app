@@ -253,3 +253,15 @@ def test_the_complaint_summary_has_no_english_labels(lang):
     assert not re.findall(r"[A-Za-z]{2,}", left), shown
     for reply in REPLIES:
         assert lang_text.say(reply, lang) != reply, reply
+
+
+@pytest.mark.parametrize("lang", [code for code in LANGS if code != "en"])
+def test_emergency_numbers_are_never_dropped(lang):
+    """A line that tells people to call 112 says 112 in every language."""
+    root = os.path.dirname(BACKEND_DIR)
+    for folder in (("backend", "lang"), ("frontend", "src", "lang", "words")):
+        with open(os.path.join(root, *folder, f"{lang}.json"), encoding="utf-8") as f:
+            words = json.load(f)
+        for line, said in words.items():
+            for number in re.findall(r"\b(?:112|181|1098|1930|15100)\b", line):
+                assert number in said, (lang, line)
