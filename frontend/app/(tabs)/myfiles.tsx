@@ -49,7 +49,7 @@ const FILTERS: Filter[] = ['All', 'Active', 'Paused', 'Archived', 'Trash'];
 const FILTER_LABEL: Record<Filter, string> = {
   All: 'All', Active: 'In progress', Paused: 'Paused', Archived: 'Archived', Trash: 'Trash',
 };
-const COMPLAINTS_LABEL: Record<string, string> = { hi: 'शिकायतें', mr: 'तक्रारी', ta: 'புகார்கள்', te: 'ఫిర్యాదులు', kn: 'ದೂರುಗಳು', ml: 'പരാതികൾ', bn: 'অভিযোগ', gu: 'ફરિયાદો', pa: 'ਸ਼ਿਕਾਇਤਾਂ', or: 'ଅଭିଯୋଗ', as: 'অভিযোগ', ne: 'उजुरी', ur: 'شکایتیں', sd: 'شڪايتون', mai: 'शिकायत', kok: 'कागाळी', sa: 'परिवादाः', doi: 'शकैतां', ks: 'شِکایتہٕ' };
+const COMPLAINTS_LABEL: Record<string, string> = { hi: 'शिकायतें', mr: 'तक्रारी', ta: 'புகார்கள்', te: 'ఫిర్యాదులు', kn: 'ದೂರುಗಳು', ml: 'പരാതികൾ', bn: 'অভিযোগ', gu: 'ફરિયાદો', pa: 'ਸ਼ਿਕਾਇਤਾਂ', or: 'ଅଭିଯୋଗ', as: 'অভিযোগ', ne: 'उजुरी', ur: 'شکایتیں', sd: 'شڪايتون', mai: 'शिकायत', kok: 'कागाळी', sa: 'परिवादाः', doi: 'शकैतां', ks: 'شِکایتہٕ', brx: 'नालिसफोर', mni: 'ৱাকৎশিং', sat: 'ᱱᱟᱹᱞᱤᱥ ᱠᱚ' };
 
 /** Dark enough to read on the light chips (4.5:1 or better). */
 const ORANGE = '#A84F12';

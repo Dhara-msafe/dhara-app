@@ -8,7 +8,7 @@
  * taller lines and no letter spacing.
  */
 export type LetterFamily = 'Hind' | 'HindGuntur' | 'HindMadurai' | 'AnekKannada' | 'AnekMalayalam'
-  | 'HindSiliguri' | 'HindVadodara' | 'AnekGurmukhi' | 'AnekOdia' | 'NotoSansArabic';
+  | 'HindSiliguri' | 'HindVadodara' | 'AnekGurmukhi' | 'AnekOdia' | 'NotoSansArabic' | 'NotoSansOlChiki';
 
 const SCRIPTS: [RegExp, LetterFamily][] = [
   [/[\u0C00-\u0C7F]/, 'HindGuntur'],
@@ -21,6 +21,7 @@ const SCRIPTS: [RegExp, LetterFamily][] = [
   [/[\u0B00-\u0B7F]/, 'AnekOdia'],
   [/[\u0900-\u097F]/, 'Hind'],
   [/[\u0600-\u06FF]/, 'NotoSansArabic'],
+  [/[\u1C50-\u1C7F]/, 'NotoSansOlChiki'],
 ];
 
 /** Vowel signs sit above and below the letter, so lines need more room than English. */

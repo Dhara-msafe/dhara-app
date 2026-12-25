@@ -34,7 +34,7 @@ const { inviteMessage } = load('src/referral');
 
 test('starts with the language of the person sending, or English when it has no wording yet', () => {
   assert.equal(lang.startingMessageLanguage('te'), 'te');
-  assert.equal(lang.startingMessageLanguage('sat'), 'en');
+  assert.equal(lang.startingMessageLanguage('fr'), 'en');
   assert.equal(lang.startingMessageLanguage(undefined), 'en');
 });
 
@@ -50,7 +50,7 @@ test('a friend invite is written, and its link opens, in the picked language', (
 test('the client message has wording in every language', () => {
   const line = 'Please fill in your case details using this secure link:';
   assert.ok(read('app/intakes.tsx').includes(line));
-  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne', 'ur', 'sd', 'mai', 'kok', 'sa', 'doi', 'ks']) assert.notEqual(lang.messageIn(line, code), line);
+  for (const code of ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ne', 'ur', 'sd', 'mai', 'kok', 'sa', 'doi', 'ks', 'brx', 'mni', 'sat']) assert.notEqual(lang.messageIn(line, code), line);
 });
 
 test('the language of a shared link is read back, and nothing else is accepted', () => {

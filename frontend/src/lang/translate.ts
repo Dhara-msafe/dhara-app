@@ -30,11 +30,14 @@ import kok from './words/kok.json';
 import sa from './words/sa.json';
 import doi from './words/doi.json';
 import ks from './words/ks.json';
+import brx from './words/brx.json';
+import mni from './words/mni.json';
+import sat from './words/sat.json';
 
 import { isRtlLanguage } from './rtl';
 
 type Words = Record<string, string>;
-const WORDS: Record<string, Words> = { hi, te, ta, kn, ml, mr, bn, gu, pa, or: orWords, as: asWords, ne, ur, sd, mai, kok, sa, doi, ks };
+const WORDS: Record<string, Words> = { hi, te, ta, kn, ml, mr, bn, gu, pa, or: orWords, as: asWords, ne, ur, sd, mai, kok, sa, doi, ks, brx, mni, sat };
 
 type Pattern = { re: RegExp; order: number[]; out: string; loose: boolean };
 type Table = {
@@ -198,6 +201,9 @@ const MONTHS: Record<string, string[]> = {
   sa: ['जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितम्बर', 'अक्टूबर', 'नवम्बर', 'दिसम्बर'],
   doi: ['जनवरी', 'फरवरी', 'मार्च', 'अप्रैल', 'मेई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्तूबर', 'नवंबर', 'दिसंबर'],
   ks: ['جَنوری', 'فَروری', 'مارچ', 'اَپریٖل', 'مَئی', 'جوٗن', 'جُلَے', 'اَگَست', 'سِتَمبَر', 'اَکتوٗبَر', 'نَوَمبَر', 'دِسَمبَر'],
+  brx: ['जानुवारि', 'फेब्रुवारि', 'मार्स', 'एप्रिल', 'मे', 'जुन', 'जुलाइ', 'आगस्ट', 'सेप्टेम्बर', 'अक्टबर', 'नभेम्बर', 'डिसेम्बर'],
+  mni: ['জানুৱারী', 'ফেব্রুৱারী', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'ওগস্ত', 'সেপ্তেম্বর', 'ওক্তোবর', 'নভেম্বর', 'দিসেম্বর'],
+  sat: ['ᱡᱟᱱᱩᱣᱟᱨᱤ', 'ᱯᱷᱮᱵᱽᱨᱩᱣᱟᱨᱤ', 'ᱢᱟᱨᱪ', 'ᱮᱯᱨᱤᱞ', 'ᱢᱮ', 'ᱡᱩᱱ', 'ᱡᱩᱞᱟᱭ', 'ᱟᱜᱚᱥᱴ', 'ᱥᱮᱯᱴᱮᱢᱵᱟᱨ', 'ᱚᱠᱴᱳᱵᱟᱨ', 'ᱱᱚᱵᱷᱮᱢᱵᱟᱨ', 'ᱰᱤᱥᱮᱢᱵᱟᱨ'],
 };
 const MONTH_KEYS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MONTH = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';

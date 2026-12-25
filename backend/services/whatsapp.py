@@ -306,7 +306,7 @@ def _lang() -> str:
 def template_languages() -> tuple[str, ...]:
     """Languages besides English whose templates Meta has approved."""
     named = re.split(r"[,\s]+", os.environ.get("WHATSAPP_TEMPLATE_LANGS", "").lower())
-    return tuple(code for code in ("hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or", "as", "ne", "ur", "sd", "mai", "kok", "sa", "doi", "ks") if code in named)
+    return tuple(code for code in ("hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or", "as", "ne", "ur", "sd", "mai", "kok", "sa", "doi", "ks", "brx", "mni", "sat") if code in named)
 
 
 def _graph_version() -> str:

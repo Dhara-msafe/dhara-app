@@ -35,6 +35,9 @@ test('each script gets its own font, English keeps its own', () => {
   assert.equal(letterFamily('সহায় ৰাখক'), 'HindSiliguri');
   assert.equal(letterFamily('توهان ٺيڪ آهيو؟'), 'NotoSansArabic');
   assert.equal(letterFamily('مدد'), 'NotoSansArabic');
+  assert.equal(letterFamily("नोंथांनि मोनथाय"), 'Hind');
+  assert.equal(letterFamily('মতেং দরকার'), 'HindSiliguri');
+  assert.equal(letterFamily('ᱜᱚᱲᱚ ᱞᱟᱹᱠᱛᱤ'), 'NotoSansOlChiki');
 });
 
 test('the weight is kept, from the font name or from fontWeight', () => {

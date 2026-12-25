@@ -82,7 +82,7 @@ class InviteIn(BaseModel):
     kind: Optional[str] = Field(default=None, pattern=r"^family$")
     # 24 Dec 2026 (Callistus): the language DHARA writes to this person in.
     # Once they have an account, its own language is used instead.
-    language: Optional[str] = Field(default=None, pattern=r"^(en|hi|te|ta|kn|ml|mr|bn|gu|pa|or|as|ne|ur|sd|mai|kok|sa|doi|ks)$")
+    language: Optional[str] = Field(default=None, pattern=r"^(en|hi|te|ta|kn|ml|mr|bn|gu|pa|or|as|ne|ur|sd|mai|kok|sa|doi|ks|brx|mni|sat)$")
 
 
 class RespondIn(BaseModel):
@@ -95,7 +95,7 @@ class MuteIn(BaseModel):
 
 class LanguageIn(BaseModel):
     # None: back to the language the person chose in DHARA.
-    language: Optional[str] = Field(..., pattern=r"^(en|hi|te|ta|kn|ml|mr|bn|gu|pa|or|as|ne|ur|sd|mai|kok|sa|doi|ks)$")
+    language: Optional[str] = Field(..., pattern=r"^(en|hi|te|ta|kn|ml|mr|bn|gu|pa|or|as|ne|ur|sd|mai|kok|sa|doi|ks|brx|mni|sat)$")
 
 
 class PermissionsPatchIn(BaseModel):
