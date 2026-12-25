@@ -252,7 +252,7 @@ export default function DraftForm() {
               <View style={styles.prefillBanner} testID="draft-from-complaint">
                 <Ionicons name="checkmark-circle-outline" size={16} color={theme.colors.brand} />
                 <Text style={styles.prefillBannerText}>
-                  We filled in what you told us in your police complaint. Check it, and add what is missing.
+                  We filled in what you already told us. Check it, and add what is missing.
                 </Text>
               </View>
             )}

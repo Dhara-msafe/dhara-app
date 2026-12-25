@@ -227,7 +227,8 @@ CYBER_CORPUS = [
         "act": "RBI customer protection",
         "text_kind": "official_summary",
         "official_text": (
-            "Where an unauthorised electronic banking transaction happens, the customer's "
+            "FOR TRANSACTIONS BEFORE 1 JANUARY 2027 (2017 directions): where an unauthorised "
+            "electronic banking transaction happens, the customer's "
             "liability depends on WHEN the customer notifies the bank:\n"
             "(a) Contributory fraud, negligence or deficiency on the part of the bank — the "
             "customer bears ZERO liability, irrespective of whether the transaction is reported.\n"
@@ -246,19 +247,27 @@ CYBER_CORPUS = [
             "customer's account within TEN working days from the date of notification, and must "
             "resolve the complaint within ninety days. Banks must provide customers a 24x7 "
             "reporting channel, including a direct link on the home page of the internet banking "
-            "site and in the mobile app, and must send a positive acknowledgement of the report."
+            "site and in the mobile app, and must send a positive acknowledgement of the report.\n"
+            "FOR TRANSACTIONS ON OR AFTER 1 JANUARY 2027 (RBI Third Amendment Directions, 2026): "
+            "in a third-party breach the customer bears ZERO liability if it is reported within "
+            "FIVE CALENDAR days. Where the customer was negligent, the customer bears the loss "
+            "until the transaction is reported. The bank must prove customer liability and decide "
+            "within 45 days (60 days for a cross-border transaction). An individual who loses up "
+            "to Rs 50,000 can be compensated 85% of the net loss, at most Rs 25,000, once in a "
+            "lifetime, if it is reported both to 1930 or cybercrime.gov.in and to the bank within "
+            "five calendar days."
         ),
         "source_url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11040",
         "verified_at": "2026-06-01",
         "scope_note": (
-            "Tell your BANK in writing within 3 WORKING DAYS of the fraud and your liability is "
-            "ZERO — the bank must put the money back within 10 working days. Report between 4 and "
-            "7 days and you may bear a capped loss. After 7 days it is the bank's policy that "
-            "decides, so never wait."
+            "Call 1930 and tell your BANK in writing the same day. For fraud on or after 1 January "
+            "2027 the limit is 5 calendar days; before that date it is 3 working days. In time, "
+            "you bear no loss for a transaction you had no part in. If you shared an OTP, PIN or "
+            "password, or made the payment yourself, the loss until you report it can be yours."
         ),
         "keywords": [
             "rbi zero liability", "unauthorised transaction bank", "money debited without otp",
-            "bank fraud refund", "get money back fraud", "3 working days bank report",
+            "bank fraud refund", "get money back fraud", "3 working days bank report", "5 days bank report",
             "three working days fraud", "10 working days credit", "bank must refund fraud",
             "who pays cyber fraud loss", "shared otp liability", "bank refused refund fraud",
             "unauthorized debit card transaction", "net banking fraud refund",

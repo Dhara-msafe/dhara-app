@@ -126,7 +126,7 @@ export function extraLetter(c: ComplaintSession): ExtraLetter | null {
 // Kept in memory only: these answers must never be in a web address.
 let waiting: { type: string; answers: Answers } | null = null;
 
-export function handOver(type: DraftType, answers: Answers): void {
+export function handOver(type: string, answers: Answers): void {
   waiting = { type, answers };
 }
 

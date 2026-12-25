@@ -48,8 +48,8 @@ test('disabled buttons use the design system disabled colour', () => {
   assert.match(read('app/women/head-out/destination.tsx'), /nextBtnDisabled: \{ backgroundColor: c\.disabledBg \}/);
 });
 
-test('fraud checklist shows no placeholder clock before it starts', () => {
-  assert.match(read('app/fraud-checklist.tsx'), /\{startedAt \? <Text style=\{\[styles\.timer/);
+test('fraud section has no clock', () => {
+  assert.doesNotMatch(read('app/fraud-checklist.tsx'), /--:--|setInterval/);
 });
 
 // ── Batch A, re-audit of 27 Nov ──────────────────────────────────────────────
