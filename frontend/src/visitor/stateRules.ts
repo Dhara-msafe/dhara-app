@@ -1,12 +1,15 @@
 /**
  * Visitor help: what is different for a foreign visitor in each state.
- * Only facts found on an official page are here, checked on 25-26 Dec 2026:
+ * Checked on 25-26 Dec 2026, on official pages unless it says otherwise:
  * - permits: Bureau of Immigration, "Entry to Restricted / Protected areas"
  *   (page updated 21 Dec 2026); Andaman: its tourism department's RAP notice of
  *   5 Mar 2026; Lakshadweep: Restriction on Entry and Residence Rules, 1967.
  * - tourist police: Ministry of Tourism, Lok Sabha answer 4890, 23 Mar 2026.
  * - 181 works in every state except West Bengal: PIB release 2203027.
  * - state tourism numbers: each state tourism department's own website.
+ * - alcohol: gov.uk travel advice (Bihar, Mizoram, Nagaland, Gujarat), Indian
+ *   consulate page on the Gujarat permit. Lakshadweep's 2026 change was only
+ *   found in news reports, so the line just says to ask the hotel.
  * A state without an entry has no number that could be confirmed: 1363 covers it.
  */
 import type { WordKey } from './words';
