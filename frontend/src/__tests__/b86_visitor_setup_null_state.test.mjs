@@ -26,5 +26,5 @@ test('no unguarded selectedState.name / .code read anywhere in the render', () =
 });
 
 test('picker label has a not-selected wording', () => {
-  assert.match(src, /'State: not selected yet'/);
+  assert.match(src, /accessibilityLabel=\{`\$\{t\('yourState'\)\} \$\{selectedState \? selectedState\.name : t\('pickState'\)\}`\}/);
 });

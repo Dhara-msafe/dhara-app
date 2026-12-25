@@ -7,6 +7,8 @@ full stops, so a 4-bullet Telugu answer used to fail ("Speaker unavailable").
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from services.google_tts import (  # noqa: E402
@@ -14,6 +16,7 @@ from services.google_tts import (  # noqa: E402
     SENTENCE_MAX_BYTES,
     _sentences,
     plan_requests,
+    voice_name,
 )
 
 TELUGU_LIST = (
@@ -63,3 +66,16 @@ def test_english_unchanged_apart_from_markdown():
 
 def test_empty_text():
     assert plan_requests("  \n ⚠️ \n") == []
+
+
+@pytest.mark.parametrize("lang, voice", [
+    ("en", "en-IN"), ("hi", "hi-IN"), ("fr", "fr-FR"), ("de", "de-DE"), ("es", "es-ES"), ("pt", "pt-BR"),
+    ("it", "it-IT"), ("ja", "ja-JP"), ("ko", "ko-KR"), ("zh", "cmn-CN"), ("ar", "ar-XA"), ("ru", "ru-RU"),
+])
+def test_every_visitor_language_has_a_voice(lang, voice):
+    assert voice_name(lang)[0] == voice
+
+
+def test_chinese_arabic_urdu_endings_get_no_extra_full_stop():
+    for line in ("我的护照丢了。", "هل تساعدني؟", "میری مدد کریں۔"):
+        assert plan_requests(line) == [line]

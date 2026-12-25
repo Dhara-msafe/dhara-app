@@ -25,8 +25,6 @@ import os
 import re
 import unicodedata
 
-import httpx
-
 from services import google_stt
 
 logger = logging.getLogger("google_tts")
@@ -39,6 +37,9 @@ CHIRP3_HD_LOCALES: dict[str, str] = {
     "en": "en-IN", "hi": "hi-IN", "bn": "bn-IN", "ta": "ta-IN", "te": "te-IN",
     "mr": "mr-IN", "gu": "gu-IN", "kn": "kn-IN", "ml": "ml-IN", "ur": "ur-IN",
     "pa": "pa-IN",
+    # Visitor help: the visitor's own language, for the interpreter.
+    "fr": "fr-FR", "de": "de-DE", "es": "es-ES", "pt": "pt-BR", "it": "it-IT",
+    "ja": "ja-JP", "ko": "ko-KR", "zh": "cmn-CN", "ar": "ar-XA", "ru": "ru-RU",
 }
 
 # Google's limits are in BYTES, not characters. Telugu, Hindi and the other
@@ -55,7 +56,7 @@ REQUEST_MAX_BYTES = 4500
 SENTENCE_MAX_BYTES = 600
 MAX_TOTAL_BYTES = 30000  # safety cap per call (the app sends ~220-character pieces)
 
-_SENTENCE_END = ".!?।॥"
+_SENTENCE_END = ".!?।॥。！？؟۔"
 _BULLET = re.compile(r"^\s*(?:[-*•·▪►]+|\d{1,2}[.)])\s+")
 _MARKDOWN = re.compile(r"(\*\*|__|`+|^#{1,6}\s*)", re.MULTILINE)
 
@@ -186,26 +187,25 @@ async def synthesize(text: str, language: str | None) -> bytes:
     project = (os.getenv("GOOGLE_CLOUD_PROJECT") or "").strip()
     headers = {"Authorization": f"Bearer {token}", "x-goog-user-project": project}
     audio = b""
-    async with httpx.AsyncClient(timeout=30) as client:
-        for piece in pieces:
-            body = {
-                "input": {"text": piece},
-                "voice": {"languageCode": locale, "name": name},
-                "audioConfig": {"audioEncoding": "MP3"},
-            }
-            resp = await client.post(ENDPOINT, json=body, headers=headers)
-            if resp.status_code == 400 and "voice" in resp.text.lower() \
-                    and "sentence" not in resp.text.lower():
-                # Google doesn't (yet) have this voice for this language.
-                raise VoiceUnavailable(locale)
-            if resp.status_code != 200:
-                raise RuntimeError(
-                    f"Google TTS {resp.status_code} ({locale}, {_nbytes(piece)} bytes): "
-                    f"{resp.text[:300]}"
-                )
-            content = resp.json().get("audioContent") or ""
-            if not content:
-                raise RuntimeError("Google TTS returned no audio")
-            # Google's MP3 has no ID3/Xing header, so clips join end to end.
-            audio += base64.b64decode(content)
+    for piece in pieces:
+        body = {
+            "input": {"text": piece},
+            "voice": {"languageCode": locale, "name": name},
+            "audioConfig": {"audioEncoding": "MP3"},
+        }
+        resp = await google_stt.http_client().post(ENDPOINT, json=body, headers=headers, timeout=30)
+        if resp.status_code == 400 and "voice" in resp.text.lower() \
+                and "sentence" not in resp.text.lower():
+            # Google doesn't (yet) have this voice for this language.
+            raise VoiceUnavailable(locale)
+        if resp.status_code != 200:
+            raise RuntimeError(
+                f"Google TTS {resp.status_code} ({locale}, {_nbytes(piece)} bytes): "
+                f"{resp.text[:300]}"
+            )
+        content = resp.json().get("audioContent") or ""
+        if not content:
+            raise RuntimeError("Google TTS returned no audio")
+        # Google's MP3 has no ID3/Xing header, so clips join end to end.
+        audio += base64.b64decode(content)
     return audio

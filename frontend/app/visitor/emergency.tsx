@@ -1,188 +1,42 @@
-/**
- * Visitor Mode — V4: Emergency Workflow + V3: Speak For Me
- */
-import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, Alert } from 'react-native';
-import { SafeAreaView } from '@/src/ui/SafeAreaView';
-import { Ionicons } from '@expo/vector-icons';
+/** Visitor help: emergency. Dial 112, find the police, tell the embassy. */
+import React from 'react';
 import { theme } from '@/src/theme';
-import { useVisitorSessionOrRedirect } from '@/src/visitor/session';
-import { EMERGENCY_STEPS, WorkflowStep } from '@/src/visitor/content';
-import { useAuth } from '@/src/auth';
-import { speakLangFor, phraseIn, playPhrase } from '@/src/visitor/speakForMe';
-
 import { openExternal } from '@/src/outbound';
-const C = theme.colors;
+import { getStateLocalLang, useVisitorSessionOrRedirect } from '@/src/visitor/session';
+import { EmbassyCard } from '@/src/visitor/EmbassyCard';
+import { Banner, Body, Btn, Dial, SpeakForMe, Step, VisitorLoading, VisitorPage } from '@/src/visitor/ui';
+import { wordsFor } from '@/src/visitor/words';
+
+const RED = theme.colors.error;
+// Opens the phone's own map, which knows where the person is, so this works
+// without an account and without giving DHARA the location.
+const POLICE_MAP = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('police station near me')}`;
 
 export default function VisitorEmergency() {
-  const { token } = useAuth();
-  // B-86: redirects to /visitor if this screen is opened directly (URL hit
-  // or refresh) with no session ever saved, instead of spinning forever.
   const session = useVisitorSessionOrRedirect();
-  const [speaking, setSpeaking] = useState<string | null>(null); // step id being spoken
-
-  const lc = session?.touristLang.code || 'en';
-  const t = (map: Record<string, string> | undefined) => {
-    if (!map) return '';
-    return map[lc] || map['en'] || '';
-  };
-
-  // V3: Speak For Me — speak the phrase to an official in the STATE language
-  // (Marathi in Maharashtra, Tamil in Tamil Nadu …), not always Hindi.
-  const speakLang = speakLangFor(session?.indianState);
-  const [localPhrases, setLocalPhrases] = useState<Record<string, string>>({});
-  const phraseFor = (step: WorkflowStep) => localPhrases[step.id] || step.speak_hi || '';
-
-  // Pre-translate every phrase on load so the cards show the state language
-  // straight away (not Hindi until tapped).
-  useEffect(() => {
-    if (!token || speakLang.code === 'hi') return;
-    let alive = true;
-    EMERGENCY_STEPS.filter(st => st.speak_hi).forEach(st => {
-      phraseIn(st.speak_hi!, speakLang, token)
-        .then(txt => { if (alive) setLocalPhrases(prev => ({ ...prev, [st.id]: txt })); })
-        .catch(() => {});
-    });
-    return () => { alive = false; };
-  }, [token, speakLang.code]);
-
-  const speakForMe = useCallback(async (step: WorkflowStep) => {
-    if (!step.speak_hi) return;
-    if (!token) {
-      Alert.alert('Sign in required', 'Sign in to DHARA to use Speak For Me feature.');
-      return;
-    }
-    setSpeaking(step.id);
-    let text = step.speak_hi;
-    try {
-      text = await phraseIn(step.speak_hi, speakLang, token);
-      setLocalPhrases(prev => ({ ...prev, [step.id]: text }));
-      await playPhrase(text, speakLang.code, token);
-    } catch {
-      Alert.alert('Speak For Me', text, [{ text: 'OK' }]);
-    } finally {
-      setSpeaking(null);
-    }
-  }, [token, speakLang]);
-
   if (!session) {
-    return (
-      <SafeAreaView style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color={C.primary} />
-      </SafeAreaView>
-    );
+    return <VisitorLoading />;
   }
+  const t = wordsFor(session);
+  const officerLang = getStateLocalLang(session.indianState).code;
 
   return (
-    <SafeAreaView style={s.safe} edges={['bottom']}>
-      <ScrollView contentContainerStyle={s.content}>
-        {/* Header card */}
-        <View style={s.header}>
-          <Ionicons name="alert-circle" size={36} color="#fff" />
-          <View style={s.headerText}>
-            <Text style={s.headerTitle}>Emergency Help</Text>
-            <Text style={s.headerSub}>Follow these steps. Call 112 first.</Text>
-          </View>
-        </View>
-
-        {/* Steps */}
-        {EMERGENCY_STEPS.map((step, idx) => (
-          <View key={step.id} style={s.stepCard}>
-            <View style={s.stepNumRow}>
-              <View style={s.stepNum}><Text style={s.stepNumText}>{idx + 1}</Text></View>
-              <Text style={s.stepTitle}>{t(step.title)}</Text>
-            </View>
-
-            <Text style={s.stepBody}>{t(step.body)}</Text>
-
-            {/* Call button */}
-            {step.callNumber && (
-              <Pressable
-                style={[s.actionBtn, { backgroundColor: C.error }]}
-                onPress={() => {
-                  const num = step.callNumber!;
-                  const url = num.startsWith('http') ? num : `tel:${num}`;
-                  openExternal(url).catch(() => {});
-                }}
-              >
-                <Ionicons name="call" size={18} color="#fff" />
-                <Text style={s.actionBtnText}>{t(step.callLabel!) || step.callNumber}</Text>
-              </Pressable>
-            )}
-
-            {/* Speak For Me */}
-            {step.speak_hi && (
-              <View>
-                <Text style={s.speakLabel}>{`SPEAK FOR ME (to official in ${speakLang.label}):`}</Text>
-                <View style={s.speakBox}>
-                  <Text style={s.speakText}>{phraseFor(step)}</Text>
-                </View>
-                <Pressable
-                  style={[s.actionBtn, { backgroundColor: C.primary, marginTop: 8 }]}
-                  onPress={() => speakForMe(step)}
-                  disabled={speaking === step.id}
-                >
-                  {speaking === step.id
-                    ? <ActivityIndicator size="small" color="#fff" />
-                    : <Ionicons name="volume-high-outline" size={18} color="#fff" />}
-                  <Text style={s.actionBtnText}>
-                    {speaking === step.id ? 'Playing…' : `Play in ${speakLang.label}`}
-                  </Text>
-                </Pressable>
-              </View>
-            )}
-          </View>
-        ))}
-
-        <Text style={s.footnote}>
-          DHARA provides general guidance only. Always prioritise your safety.
-          Call 112 immediately in life-threatening situations.
-        </Text>
-      </ScrollView>
-    </SafeAreaView>
+    <VisitorPage t={t} title="emg">
+      <Banner icon="alert-circle" title={t('emg')} sub={t('emgTop')} color={RED} />
+      <Step n={1} title={t('e1')} color={RED}>
+        <Body>{t('e1b')}</Body>
+        <Dial t={t} number="112" />
+        <SpeakForMe t={t} phrase="help" lang={officerLang} />
+      </Step>
+      <Step n={2} title={t('e2')} color={RED}>
+        <Body>{t('e2b')}</Body>
+        <Btn label={t('e2btn')} icon="navigate" color={RED} onPress={() => { openExternal(POLICE_MAP).catch(() => {}); }} />
+        <SpeakForMe t={t} phrase="police" lang={officerLang} />
+      </Step>
+      <Step n={3} title={t('e3')} color={RED}>
+        <Body>{t('e3b')}</Body>
+        <EmbassyCard t={t} buttonLabel={t('e3btn')} color={RED} />
+      </Step>
+    </VisitorPage>
   );
 }
-
-const s = StyleSheet.create({
-  safe:    { flex: 1, backgroundColor: C.background },
-  content: { padding: 16, paddingBottom: 40 },
-
-  header:     {
-    backgroundColor: C.error, borderRadius: 16, padding: 18,
-    flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16,
-  },
-  headerText:  { flex: 1 },
-  headerTitle: { fontSize: 16, fontFamily: 'InterExtraBold', color: '#fff' },
-  headerSub:   { fontFamily: 'Inter', fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 3 },
-
-  stepCard:   {
-    backgroundColor: C.surface, borderRadius: 14, padding: 16,
-    marginBottom: 12, borderWidth: 1, borderColor: C.divider,
-  },
-  stepNumRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  stepNum:    {
-    width: 28, height: 28, borderRadius: 14, backgroundColor: C.error,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  stepNumText: { color: '#fff', fontFamily: 'InterExtraBold', fontSize: 12 },
-  stepTitle:   { flex: 1, fontSize: 13, fontFamily: 'InterBold', color: C.onSurface },
-  stepBody:    { fontFamily: 'Inter', fontSize: 12, color: C.onSurfaceTertiary, lineHeight: 18, marginBottom: 12 },
-
-  actionBtn:     {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 8, borderRadius: 10, paddingVertical: 12, marginBottom: 8,
-  },
-  actionBtnText: { fontSize: 13, fontFamily: 'InterBold', color: '#fff' },
-
-  speakLabel: { fontSize: 12, fontFamily: 'InterBold', color: C.primary, letterSpacing: 0.5, marginBottom: 6 },
-  speakBox:   {
-    backgroundColor: C.navySoft, borderRadius: 10, padding: 12,
-    borderLeftWidth: 3, borderLeftColor: C.primary,
-  },
-  speakText:  { fontFamily: 'Inter', fontSize: 13, color: C.primary, lineHeight: 19 },
-
-  footnote: {
-    fontFamily: 'Inter', fontSize: 12, color: C.onSurfaceTertiary, textAlign: 'center',
-    lineHeight: 17, marginTop: 8,
-  },
-});

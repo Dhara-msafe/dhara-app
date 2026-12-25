@@ -6,7 +6,7 @@ import sys
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from services.google_stt import examine_pcm  # noqa: E402
+from services.google_stt import examine_pcm, language_codes  # noqa: E402
 
 
 def clip(level: int, seconds: float) -> bytes:
@@ -26,3 +26,11 @@ def test_reason(pcm, reason):
     got, log = examine_pcm(pcm)
     assert got == reason
     assert log.startswith(reason)
+
+
+@pytest.mark.parametrize("lang, code", [
+    ("fr", "fr-FR"), ("de", "de-DE"), ("es", "es-ES"), ("pt", "pt-BR"), ("it", "it-IT"), ("ja", "ja-JP"),
+    ("ko", "ko-KR"), ("zh", "cmn-Hans-CN"), ("ar", "ar-XA"), ("ru", "ru-RU"), ("kok", "auto"), ("ur", "auto"),
+])
+def test_visitor_languages_are_named_to_google(lang, code):
+    assert language_codes(lang) == [code]
