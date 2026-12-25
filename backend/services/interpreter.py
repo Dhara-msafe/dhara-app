@@ -109,6 +109,8 @@ def _numbers(text: str) -> list[tuple[str, bool]]:
     """Each number as plain digits, and if a word such as "thousand" follows."""
     plain = "".join(str(unicodedata.digit(c)) if c.isdigit() and unicodedata.digit(c, None) is not None
                     else c for c in text)
+    # 14.03.2027 is a date, not one long number.
+    plain = re.sub(r"\b(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})\b", r"\1/\2/\3", plain)
     out = []
     for m in re.finditer(r"\d+(?:[.,٬٫'’\u00a0\u202f ]\d{2,3}(?!\d))*(?:[.,]\d+)?", plain):
         after = plain[m.end():].lstrip()
@@ -143,15 +145,17 @@ def problem(source: str, answer: str, src: str, tgt: str) -> str:
         return "no words"
     said = set(re.findall(r"[a-z]+", source.lower()))
     if "LATIN" not in allowed:
-        for word in re.findall(r"[A-Za-z\u00c0-\u024f]+", answer):
-            # A Latin name or short form (FRRO, PNR) may stay as it is.
-            if word.lower() not in said and not (word.isupper() and len(word) <= 6):
-                return "Latin letters"
+        new = [w for w in re.findall(r"[A-Za-z\u00c0-\u024f]+", answer) if w.lower() not in said]
+        # A few names or short forms (WhatsApp, FRRO) may stay as they are.
+        if len(new) > 3 or any(w.islower() for w in new):
+            return "Latin letters"
     for _, script in letters:
         if script != "LATIN" and script not in allowed:
             return f"letters of another script ({script.lower()})"
-    own = sum(s in allowed for _, s in letters)
-    if letters and own * 2 < len(letters):
+    # One Chinese, Japanese or Korean character says about as much as 3 letters.
+    dense = {"CJK", "HIRAGANA", "KATAKANA", "HANGUL"}
+    own = sum(3 if s in dense else 1 for _, s in letters if s in allowed)
+    if letters and own < sum(s not in allowed for _, s in letters):
         return "mostly another script"
     if tgt == "ja" and len(letters) > 12 and all(s == "CJK" for _, s in letters):
         return "looks Chinese, not Japanese"
@@ -161,11 +165,13 @@ def problem(source: str, answer: str, src: str, tgt: str) -> str:
         return "not translated"
 
     got = _numbers(answer)
+    digits = "".join(g[0] for g in got)
     for number in _numbers(source):
+        if len(number[0]) >= 5 and not number[0].endswith("00") and number[0] in digits:
+            continue  # a phone number, grouped in another way
         if len(number[0]) >= 2 and not any(_same_number(number, g) for g in got):
             return "a number is missing or changed"
 
-    dense = {"CJK", "HIRAGANA", "KATAKANA", "HANGUL"}
     size = lambda s: sum(3 if _script_of(c) in dense else 1 for c in s)  # noqa: E731
     if size(answer) > 40 + 3 * size(source):
         return "much longer than what was said"

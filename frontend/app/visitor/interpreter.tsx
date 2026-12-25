@@ -41,7 +41,8 @@ function noticeFor(e: any): Notice {
   if (e?.status === 413) return 'tooLong';
   if (e?.insult) return 'insult';
   if (e?.status === 401 || message.includes('__session_expired__')) return 'signIn';
-  if (message.includes('__no_recording__')) return 'notHeard';
+  // 400 from the listening step: the clip had no words, was too short or too quiet.
+  if (message.includes('__no_recording__') || (message.includes('__transcribe_failed__') && e?.status === 400)) return 'notHeard';
   return 'iFail';
 }
 

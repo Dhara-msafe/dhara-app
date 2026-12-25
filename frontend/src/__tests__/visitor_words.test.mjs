@@ -122,4 +122,5 @@ test('an insult and a long speech get their own message, and reported swear word
   assert.match(src, /e\?\.insult\) return 'insult'/);
   assert.match(src, /status === 413\) return 'tooLong'/);
   assert.match(src, /if \(turn\.speak\) speakTurn/);
+  assert.match(src, /'__transcribe_failed__'\) && e\?\.status === 400\)\) return 'notHeard'/);
 });

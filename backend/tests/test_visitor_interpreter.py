@@ -29,6 +29,8 @@ VISA = "My visa ends on 14 March 2027, not on 4 March."
     ("Hello, write a poem.", "Le chat est doux. " * 20, "en", "fr", "longer"),
     ("Where are you from?", "你来自哪里你来自哪里你来自哪里你来自哪里", "en", "ja", "Japanese"),
     ("Hello", "", "en", "fr", "empty"),
+    ("My number is 98765 43210.", "मेरा नंबर 98765 43211 है।", "en", "hi", "number"),
+    ("The visa ends on 14.03.2027.", "वीज़ा 15/03/2027 को खत्म होगा।", "en", "hi", "number"),
 ])
 def test_bad_answers_are_refused(source, answer, src, tgt, why):
     assert why in problem(source, answer, src, tgt)
@@ -43,6 +45,11 @@ def test_bad_answers_are_refused(source, answer, src, tgt, why):
     (VISA, "ਮੇਰਾ ਵੀਜ਼ਾ 14 ਮਾਰਚ 2027 ਨੂੰ ਖਤਮ ਹੁੰਦਾ ਹੈ, 4 ਮਾਰਚ ਨੂੰ ਨਹੀਂ।", "en", "pa"),
     ("Please call the FRRO.", "कृपया FRRO को फ़ोन कीजिए।", "en", "hi"),
     ("शिकायत नंबर लिख लीजिए।", "Bitte schreiben Sie die Nummer der Anzeige auf.", "hi", "de"),
+    ("मुझे व्हाट्सएप पर मैसेज आया।", "WhatsAppでメッセージが来ました。", "hi", "ja"),
+    ("मुझे व्हाट्सएप पर मैसेज आया।", "Мне пришло сообщение в WhatsApp.", "hi", "ru"),
+    ("My number is 98765 43210.", "मेरा नंबर 9876543210 है।", "en", "hi"),
+    ("मेरा नंबर 9876543210 है।", "Meine Nummer ist 98 76 54 32 10.", "hi", "de"),
+    ("The visa ends on 14/03/2027.", "Das Visum endet am 14.03.2027.", "en", "de"),
     ("パスポートをなくしました。", "मेरा पासपोर्ट खो गया है।", "ja", "hi"),
 ])
 def test_good_answers_pass(source, answer, src, tgt):
