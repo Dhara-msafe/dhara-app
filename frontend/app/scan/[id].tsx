@@ -23,7 +23,7 @@ type MaterialFacts = {
 };
 
 type Detail = {
-  id: string; extracted_text: string; summary: string; action: string;
+  id: string; extracted_text: string; summary: string; action: string; reply?: string;
   mode: string; suggested_template?: string | null; prefill?: Record<string, string>;
   created_at: string; photo_base64?: string | null;
   // v2 fields — optional for backward compat with old saved scans
@@ -54,7 +54,7 @@ const FACT_LABELS: Record<string, string> = {
 export default function ScanDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, loading: authLoading } = useAuth();
   const insets = useSafeAreaInsets();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,15 +62,17 @@ export default function ScanDetail() {
   const [showText, setShowText] = useState(false);
 
   useEffect(() => {
+    if (authLoading) return; // after a page reload the sign-in arrives a moment later
     if (!id || !token) { setLoading(false); setError(true); return; }
     let active = true;
+    setLoading(true); setError(false);
     fetch(`${API_BASE}/api/scan/history/detail/${id}`, { headers: { Authorization: `Bearer ${token}` } })
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(data => { if (active) setDetail(data); })
       .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [id, token]);
+  }, [id, token, authLoading]);
 
   const share = async () => {
     if (!detail) return;
@@ -146,6 +148,13 @@ export default function ScanDetail() {
               <View style={styles.actionCard}>
                 <Ionicons name="arrow-forward-circle" size={18} color={c.gold} />
                 <Text style={styles.actionTxt}>{detail.action}</Text>
+              </View>
+            ) : null}
+
+            {detail.reply ? (
+              <View style={[styles.sectionBlock, { marginTop: 14 }]} testID="scan-detail-reply">
+                <Text style={styles.sectionLabel}>YOUR REPLY LETTER</Text>
+                <Text style={styles.extracted} selectable>{detail.reply}</Text>
               </View>
             ) : null}
 
