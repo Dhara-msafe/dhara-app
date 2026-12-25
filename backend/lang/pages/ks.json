@@ -145,11 +145,11 @@
   "Call {0} now; if no answer, call 112.": "وُنؠ {0} ہَس کال کٔرِو؛ جواب میلہِ نہٕ تہٕ 112 پؠٹھ کال کٔرِو۔",
   "📍 No location from {0} since {1}. Their phone may be off, out of battery or without signal. This is the last place we know.": "📍 {1} پؠٹھہٕ آیہِ نہٕ {0} سٕنٛز لوکیشَن۔ ہیٚکہِ ٲسِتھ فون آسہِ بَنٛد، بیٹری آسہِ خَتم یا سِگنَل آسہِ نہٕ۔ یہِ چھےٚ اَسہِ پَے آخری جاے۔",
   "⏸ {0} has not moved since {1} and has not answered.": "⏸ {0} چھُنہٕ {1} پؠٹھہٕ ہِلیومُت تہٕ جواب تہِ دِیُت نہٕ۔",
-  "↪️ {0} may be off route and has not answered since {1}.": "↪️ ہیٚکہِ ٲسِتھ {0} آسہِ وَتہِ نؠبَر، تہٕ {1} پؠٹھہٕ دِیُت نہٕ جواب۔",
+  "↪️ {0} may be off route and has not answered since {1}.": "↩️ ہیٚکہِ ٲسِتھ {0} آسہِ وَتہِ نؠبَر، تہٕ {1} پؠٹھہٕ دِیُت نہٕ جواب۔",
   "Not checked in by {0}. Try to reach {1}.": "{0} تام گوٚو نہٕ چیک اِن۔ {1} ہَس سۭتۍ رابطہٕ کرنٕچ کوٗشِش کٔرِو۔",
   "📶 No signal from {0}’s phone since {1}. It may be a weak-signal area. This is the last place we know.": "📶 {1} پؠٹھہٕ چھُنہٕ {0} سٕنٛدِ فونُک سِگنَل۔ ہیٚکہِ ٲسِتھ تَتہِ آسہِ سِگنَل کَمزور۔ یہِ چھےٚ اَسہِ پَے آخری جاے۔",
   "⏸ Not moving since {0}. {1} has been asked if they are okay.": "⏸ {0} پؠٹھہٕ چھُنہٕ ہِلان۔ {1} ہَس چھُ پرٛژھنہٕ آمُت ٹھیٖک چھِوا۔",
-  "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↪️ طَے وَتہِ نؠبَر۔ ہیٚکہِ ٲسِتھ بیٚیہِ وَتھ آسہِ رٔٹمٕژ؛ یَژھِو تہٕ {0} ہَس کال کٔرِو۔",
+  "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↩️ طَے وَتہِ نؠبَر۔ ہیٚکہِ ٲسِتھ بیٚیہِ وَتھ آسہِ رٔٹمٕژ؛ یَژھِو تہٕ {0} ہَس کال کٔرِو۔",
   "Waiting for the first location from {0}’s phone.": "{0} سٕنٛدِ فونہٕ پؠٹھہٕ گۄڈنِچہِ لوکیشَنُک اِنتِظار۔",
   "No new location for {0} min. This is the last place we know.": "{0} مِنَٹَو پؠٹھہٕ چھےٚنہٕ نٔو لوکیشَن۔ یہِ چھےٚ اَسہِ پَے آخری جاے۔"
  }

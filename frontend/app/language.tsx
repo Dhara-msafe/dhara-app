@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   },
   searchIcon: { opacity: 0.7 },
   searchInput: {
-    flex: 1,
+    flex: 1, minWidth: 0,
     fontFamily: 'Inter', fontSize: 13,
     color: theme.colors.navy,
     paddingVertical: theme.spacing.sm,

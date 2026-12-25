@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface, borderRadius: theme.radius.md, minHeight: 42,
     marginBottom: theme.spacing.xs,
   },
-  search: { flex: 1, color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 13, paddingVertical: theme.spacing.sm },
+  search: { flex: 1, minWidth: 0, color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 13, paddingVertical: theme.spacing.sm },
   // The list scrolls inside its own box, so rows never slide half-hidden
   // under the search field.
   listBox: { flex: 1, overflow: 'hidden' },
