@@ -39,6 +39,9 @@ CHIRP3_HD_LOCALES: dict[str, str] = {
     "en": "en-IN", "hi": "hi-IN", "bn": "bn-IN", "ta": "ta-IN", "te": "te-IN",
     "mr": "mr-IN", "gu": "gu-IN", "kn": "kn-IN", "ml": "ml-IN", "ur": "ur-IN",
     "pa": "pa-IN",
+    # Visitor help: the visitor's own language, for the interpreter.
+    "fr": "fr-FR", "de": "de-DE", "es": "es-ES", "pt": "pt-BR", "it": "it-IT",
+    "ja": "ja-JP", "ko": "ko-KR", "zh": "cmn-CN", "ar": "ar-XA", "ru": "ru-RU",
 }
 
 # Google's limits are in BYTES, not characters. Telugu, Hindi and the other
@@ -55,7 +58,7 @@ REQUEST_MAX_BYTES = 4500
 SENTENCE_MAX_BYTES = 600
 MAX_TOTAL_BYTES = 30000  # safety cap per call (the app sends ~220-character pieces)
 
-_SENTENCE_END = ".!?।॥"
+_SENTENCE_END = ".!?।॥。！？؟۔"
 _BULLET = re.compile(r"^\s*(?:[-*•·▪►]+|\d{1,2}[.)])\s+")
 _MARKDOWN = re.compile(r"(\*\*|__|`+|^#{1,6}\s*)", re.MULTILINE)
 

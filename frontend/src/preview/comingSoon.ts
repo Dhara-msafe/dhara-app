@@ -49,12 +49,6 @@ export const COMING_SOON: ComingSoonEntry[] = [
     icon: 'briefcase-outline',
   },
   {
-    routes: ['/visitor/interpreter'],
-    title: 'Interpreter',
-    reason: 'Live translation uses the AI assistant, which is being moved.',
-    icon: 'language-outline',
-  },
-  {
     routes: ['/lookup', '/lookup-results', '/lookup-webview'],
     title: 'Court case lookup',
     reason: 'The eCourts connection is being set up.',

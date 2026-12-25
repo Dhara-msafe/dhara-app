@@ -78,7 +78,7 @@ test('SOS helpline sheet: Emergency control with the flag on', () => {
 
 test('other 112 buttons and Settings use the same wording with the flag on', () => {
   assert.match(read('app', '(tabs)', 'settings.tsx'), /UI_V22_P6 \? 'Open your dialler for 112, police, women or child helpline'/);
-  for (const f of [['app', 'action-plan.tsx'], ['app', 'visitor', 'intent.tsx'], ['app', 'women', 'nearest-help.tsx']]) {
+  for (const f of [['app', 'action-plan.tsx'], ['app', 'women', 'nearest-help.tsx']]) {
     const s = read(...f);
     assert.ok(s.includes('DIAL_112_BUTTON'), `${f.join('/')} must use DIAL_112_BUTTON`);
     assert.ok(s.includes("accessibilityLabel: dialLabel('112'), accessibilityHint: dialHint('112')"), `${f.join('/')} must use the shared name + hint`);
@@ -101,14 +101,16 @@ test('no new dial path: every new tap goes through openPhone (Outbound Guard)', 
   }
 });
 
-test('follow-up: action plan + visitor 112 buttons use openPhone with a status line (flag on)', () => {
+test('follow-up: action plan + visitor 112 buttons use openPhone with a status line', () => {
   const plan = read('app', 'action-plan.tsx');
-  const visitor = read('app', 'visitor', 'intent.tsx');
+  // Visitor help says it in the visitor's own language: one shared Dial part.
+  const visitor = read('src', 'visitor', 'ui.tsx');
   assert.match(plan, /testID="safety-call-112" onPress=\{UI_V22_P6 \? async \(\) => setDialStatus\(await openPhone\('112'\)\) : \(\) => openExternal\('tel:112'\)/);
   assert.match(plan, /testID="safety-call-1091" onPress=\{UI_V22_P6 \? async \(\) => setDialStatus\(await openPhone\('1091'\)\)/);
   assert.match(plan, /testID="safety-dial-status"[^\n]*accessibilityLiveRegion="polite"[^\n]*selectable/);
-  assert.match(visitor, /testID="visitor-intent-call-112" onPress=\{UI_V22_P6 \? async \(\) => setDialStatus\(await openPhone\('112'\)\)/);
-  assert.match(visitor, /testID="visitor-dial-status"[^\n]*accessibilityLiveRegion="polite"[^\n]*selectable/);
+  assert.match(read('app', 'visitor', 'intent.tsx'), /<Dial t=\{t\} number="112"[^\n]*testID="visitor-intent-call-112"/);
+  assert.match(visitor, /onPress=\{\(\) => \{ openPhone\(number\); setOpened\(true\); \}\}/);
+  assert.match(visitor, /accessibilityLiveRegion="polite" testID="visitor-dial-note"/);
   for (const src of [plan, visitor]) {
     assert.ok(src.includes("import { openPhone } from '@/src/women/helpActions';"));
   }

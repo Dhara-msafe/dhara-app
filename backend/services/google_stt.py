@@ -48,6 +48,9 @@ CHIRP3_LANGUAGES: dict[str, str] = {
     "en": "en-IN", "hi": "hi-IN", "bn": "bn-IN", "ta": "ta-IN", "te": "te-IN",
     "mr": "mr-IN", "gu": "gu-IN", "kn": "kn-IN", "ml": "ml-IN",
     "pa": "pa-Guru-IN", "or": "or-IN", "as": "as-IN", "ur": "ur-IN",
+    # Visitor help: the visitor's own language, for the interpreter.
+    "fr": "fr-FR", "de": "de-DE", "es": "es-ES", "pt": "pt-BR", "it": "it-IT",
+    "ja": "ja-JP", "ko": "ko-KR", "zh": "cmn-Hans-CN", "ar": "ar-XA", "ru": "ru-RU",
 }
 
 
