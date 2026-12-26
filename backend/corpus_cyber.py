@@ -12,9 +12,9 @@ corpus_state.py:
                        procedure) whose full gazette wording is not reproduced.
 
 Why the reporting entries exist: for UPI / OTP fraud the LAW is not the urgent
-part — the CLOCK is. Money is recoverable only if the bank is told fast (RBI
-zero-liability window) and the complaint is filed on the national portal /
-helpline 1930 so the receiving account can be frozen.
+part — the CLOCK is. The banks can hold the money only while it is still in an
+account, so the bank and 1930 / the portal must be told fast. Recovery is never
+certain and no text here may promise it.
 """
 
 CYBER_CORPUS = [
@@ -89,6 +89,7 @@ CYBER_CORPUS = [
             "held or stored in any removable storage medium;\n"
             "(c) introduces or causes to be introduced any computer contaminant or computer "
             "virus into any computer, computer system or computer network;\n"
+            "[Clauses (d) to (h) are not reproduced here.]\n"
             "(i) destroys, deletes or alters any information residing in a computer resource or "
             "diminishes its value or utility or affects it injuriously by any means;\n"
             "(j) steals, conceals, destroys or alters or causes any person to steal, conceal, "
@@ -99,10 +100,10 @@ CYBER_CORPUS = [
         "source_url": "https://www.indiacode.nic.in/handle/123456789/1999",
         "verified_at": "2026-06-01",
         "scope_note": (
-            "Besides the police case, you can claim MONEY COMPENSATION from whoever accessed your "
-            "account, phone or data without permission. Claims are filed before the state "
-            "Adjudicating Officer (the IT Secretary) — a civil route that runs parallel to the "
-            "criminal complaint."
+            "Besides the police case, the law lets you ask for compensation from a person who "
+            "accessed your account, phone or data without permission. The claim goes to the state "
+            "Adjudicating Officer (the IT Secretary). You must show who did it and what you lost, "
+            "so it is not quick or certain. Speak to a lawyer first."
         ),
         "keywords": [
             "it 43", "section 43 information technology", "compensation cyber fraud",
@@ -189,7 +190,7 @@ CYBER_CORPUS = [
         "act": "Cyber reporting",
         "text_kind": "official_summary",
         "official_text": (
-            "Financial cyber fraud must be reported on the National Cyber Crime Reporting Portal "
+            "Financial cyber fraud can be reported on the National Cyber Crime Reporting Portal "
             "at cybercrime.gov.in or on the national cyber-crime helpline number 1930, which is "
             "operated under the Citizen Financial Cyber Fraud Reporting and Management System of "
             "the Indian Cyber Crime Coordination Centre, Ministry of Home Affairs.\n"
@@ -200,7 +201,7 @@ CYBER_CORPUS = [
             "soon as the fraud is noticed. Recovery is not guaranteed.\n"
             "The portal also accepts complaints about cyber-stalking, obscene content, hacking "
             "and crimes against women and children (online rape or gang rape content may be reported anonymously). A complaint "
-            "filed on the portal is routed to the police station having jurisdiction; the "
+            "filed on the portal is handled by the police of the state or union territory chosen in it; the "
             "complainant receives an acknowledgement number and can track the status online."
         ),
         "source_url": "https://cybercrime.gov.in/",
@@ -245,7 +246,8 @@ CYBER_CORPUS = [
             "occurring AFTER the report is borne by the bank.\n"
             "On being notified, the bank must credit (shadow reversal) the amount involved to the "
             "customer's account within TEN working days from the date of notification, and must "
-            "resolve the complaint within ninety days. Banks must provide customers a 24x7 "
+            "resolve the complaint within ninety days. This credit is provisional: it is not a final "
+            "refund until the bank has decided. Banks must provide customers a 24x7 "
             "reporting channel, including a direct link on the home page of the internet banking "
             "site and in the mobile app, and must send a positive acknowledgement of the report.\n"
             "FOR TRANSACTIONS ON OR AFTER 1 JANUARY 2027 (RBI Third Amendment Directions, 2026): "

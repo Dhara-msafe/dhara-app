@@ -82,7 +82,7 @@ const bankWritingThreat: Step = {
 const followUp: Step = {
   id: 'follow-up',
   title: 'Follow up',
-  detail: 'Check your complaint on cybercrime.gov.in. If the bank does not answer in 30 days, or you do not agree with its answer, complain free to the RBI Ombudsman within the next 90 days.',
+  detail: 'Check your complaint on cybercrime.gov.in. If the bank does not answer in 30 days, or you do not agree with its answer, you can complain free to the RBI Ombudsman within the next 90 days. It can also turn a complaint down.',
   action: { kind: 'link', label: 'Open RBI Ombudsman', url: 'https://cms.rbi.org.in/' },
 };
 const stopPaying: Step = {
@@ -335,18 +335,18 @@ export const CASES: FraudCase[] = [
       },
       {
         id: 'danger', title: 'If you are afraid for your safety, call 112',
-        detail: 'Threats and edited photos are crimes, even if you owe money. If you feel you cannot cope, talk to someone you trust or call Tele-MANAS, the free government mental health line, on 14416.',
+        detail: 'Threats and sharing edited photos can be crimes, even if you owe money. If you feel you cannot cope, talk to someone you trust or call Tele-MANAS, the free government mental health line, on 14416.',
         action: { kind: 'call', number: '112' },
       },
       { ...call1930, title: 'If you lost money, call 1930' },
       portal,
       {
         id: 'lender', title: 'Complain about the lender',
-        detail: 'If a real bank or RBI-registered company is behind the app, complain to its grievance officer, and after 30 days to the RBI Ombudsman. If it is not registered, report it on the RBI Sachet website.',
+        detail: 'If a real bank or RBI-registered company is behind the app, complain to its grievance officer. If it does not answer in 30 days, you can complain to the RBI Ombudsman, which covers most banks but not every loan company. If it is not registered, report it on the RBI Sachet website.',
         action: { kind: 'link', label: 'Open RBI Sachet', url: 'https://sachet.rbi.org.in/' },
       },
     ],
-    donts: ['Do not take another loan to pay this one.', 'Do not pay more because of edited photos. Paying does not stop them.', DELETE],
+    donts: ['Do not take another loan to pay this one.', 'Do not pay more because of edited photos. Paying often does not stop them.', DELETE],
     proof: [...CHAT_PROOF, 'Name of the app and where you got it', 'Amount received, amount paid and dates', 'Messages sent to your contacts'],
     letters: ['cyber_portal_text'], police: true,
   },
@@ -557,7 +557,7 @@ export const CASES: FraudCase[] = [
         detail: 'Lock them on the UIDAI website or app, so your fingerprint cannot be used for Aadhaar checks until you unlock it.',
         action: { kind: 'link', label: 'Open UIDAI', url: 'https://uidai.gov.in/' },
       },
-      { ...followUp, detail: 'If a bank or RBI-registered company does not answer in 30 days, or you do not agree with its answer, complain free to the RBI Ombudsman within the next 90 days.' },
+      { ...followUp, detail: 'If a bank or RBI-registered company does not answer in 30 days, or you do not agree with its answer, you can complain free to the RBI Ombudsman within the next 90 days. It can also turn a complaint down.' },
     ],
     donts: ['Do not pay any part of the loan. It can look like you accept it.', 'Do not ignore a court or legal notice about it. Get legal help on 15100.', 'Do not share clear copies of your ID. Write the purpose and date across them.'],
     proof: ['Credit report showing the loan', 'Recovery calls, SMS and letters', 'Proof of where you were or worked on that date', 'Where you last shared your papers'],
@@ -582,7 +582,7 @@ export const CASES: FraudCase[] = [
       },
       {
         id: 'grievance', title: 'Ask the bank to send your request to the police',
-        detail: 'The bank checks your papers and can send the request to the investigating officer. The police decide, and it can take time. If you do not agree with the result, ask for the district grievance officer and then the state grievance officer.',
+        detail: 'The bank checks your papers and can send the request to the investigating officer. The police or a court may have to decide, and it can take time. If you do not agree with the result, ask for the district grievance officer and then the state grievance officer.',
       },
       {
         id: 'lawyer', title: 'If you let someone use your account, speak to a lawyer first',

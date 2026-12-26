@@ -534,8 +534,9 @@ ${numbered([
     `I request you to:
    a. stop any further payment from my account, card or UPI at once;
    b. ask the receiving bank to hold the money;
-   c. credit ₹${money(v, 'amount')} back to me as the Reserve Bank of India directions on customer liability in electronic banking transactions provide;
-   d. give me a written acknowledgement with the date and time.`,
+   c. consider refunding ₹${money(v, 'amount')} under the Reserve Bank of India directions on customer liability in electronic banking transactions;
+   d. tell me your decision in writing, with the reasons if you refuse;
+   e. give me a written acknowledgement with the date and time.`,
     attached(v),
   ])}
 
@@ -543,6 +544,7 @@ ${signed(v)}`,
     howToSend: [
       'Call 1930 and your bank first. Then give this letter at the branch and keep a stamped copy.',
       'Send a copy by email to the bank too.',
+      'This letter asks for a refund. It does not mean you will get one. The bank decides.',
       'If the bank does not answer in 30 days, or you do not agree with its answer, complain to the RBI Ombudsman at cms.rbi.org.in.',
     ],
     dateCheck: bankFraudDeadline,

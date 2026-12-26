@@ -1063,7 +1063,7 @@ _INCIDENT_KW_MAP: dict[str, list[str]] = {
 # ─── Module-specific welcome messages (shown when user pre-selects a module) ──
 _MODULE_WELCOME: dict[str, dict[str, str]] = {
     "cybercrime": {
-        "en": "🔐 I'll help you file a Cybercrime complaint.\n\nThis covers: online fraud, UPI/banking scams, hacking, social media abuse, and sextortion.\n\n📞 Report at cybercrime.gov.in or call Cybercrime Helpline 1930 first to preserve evidence.",
+        "en": "🔐 I'll help you file a Cybercrime complaint.\n\nThis covers: online fraud, UPI/banking scams, hacking, social media abuse, and sextortion.\n\n📞 If you lost money, call the Cybercrime Helpline 1930 first. You can also report at cybercrime.gov.in.",
         "hi": "🔐 मैं आपकी साइबर अपराध की शिकायत दर्ज करने में मदद करूंगा।\n\nइसमें शामिल है: ऑनलाइन धोखाधड़ी, UPI/बैंकिंग घोटाले, हैकिंग, सोशल मीडिया दुरुपयोग।\n\n📞 पहले Cybercrime Helpline 1930 पर कॉल करें।",
         "mr": "🔐 मी तुम्हाला सायबर गुन्ह्याची तक्रार दाखल करण्यात मदत करेन।\n\nयामध्ये समाविष्ट आहे: ऑनलाइन फसवणूक, UPI/बँकिंग घोटाळे.\n\n📞 प्रथम Cybercrime Helpline 1930 वर कॉल करा.",
         "ta": "🔐 சைபர் கிரைம் புகார் பதிவு செய்ய உங்களுக்கு உதவுகிறேன்.\n\n📞 முதலில் Cybercrime Helpline 1930 ஐ அழையுங்கள்.",
