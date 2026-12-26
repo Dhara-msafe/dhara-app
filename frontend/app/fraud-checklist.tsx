@@ -1,305 +1,177 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
-import { crossAlert } from '@/src/utils/crossAlert';
-import { SafeAreaView } from '@/src/ui/SafeAreaView';
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { theme } from '@/src/theme';
-import { PageTitleRow } from '@/src/ui/PageTitleRow';
-import { accountKey } from '@/src/accountStorage';
-
-import { openExternal } from '@/src/outbound';
 /**
- * Golden-hour cyber fraud checklist.
- *
- * Everything here is free and works offline — a fraud victim has minutes, not
- * money, and the steps/deadlines are fixed facts from the verified corpus
- * (MHA reporting portal + helpline 1930, RBI 3-working-day zero-liability rule).
- * Progress and the start time are kept in AsyncStorage so the countdown
- * survives the app being closed mid-panic.
+ * Cyber fraud: what to do first, the 25 kinds of fraud, the state officer and
+ * the person's own complaint numbers. The steps of one fraud are on
+ * app/fraud-checklist/[case].tsx, the content in src/cyber/cases.ts.
  */
-// D-09 / B-17: progress is stored per account (src/accountStorage.ts).
-const STORE = 'dhara_fraud_checklist_v1';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
+import { PageTitleRow } from '@/src/ui/PageTitleRow';
+import { theme } from '@/src/theme';
+import { focusRingStyle } from '@/src/a11yFocus';
+import { openStaticPage } from '@/src/outbound';
+import { GROUPS, searchCases } from '@/src/cyber/cases';
+import { useFraudProgress, type NumberKey } from '@/src/cyber/progress';
+import { Dial, DraftNote, HonestNote, LinkButton, StateCard } from '@/src/cyber/ui';
 
-type Step = {
-  id: string;
-  title: string;
-  detail: string;
-  action?: { label: string; url: string; icon: 'call' | 'globe-outline' | 'business-outline' };
-};
+const c = theme.colors;
 
-const STEPS: Step[] = [
-  {
-    id: 'call1930',
-    title: 'Call 1930 now',
-    detail:
-      'The national cyber-crime helpline puts your transaction on the shared banking platform so the receiving account can be put on hold. Every minute matters.',
-    action: { label: 'Call 1930', url: 'tel:1930', icon: 'call' },
-  },
-  {
-    id: 'portal',
-    title: 'File on cybercrime.gov.in',
-    detail:
-      'Register the complaint on the National Cyber Crime Reporting Portal with the transaction reference, amount, date and the number that contacted you. Save the acknowledgement number.',
-    action: { label: 'Open the portal', url: 'https://cybercrime.gov.in/', icon: 'globe-outline' },
-  },
-  {
-    id: 'bank',
-    title: 'Tell your bank IN WRITING within 3 working days',
-    detail:
-      'Report the unauthorised transaction to the bank in writing (email + branch acknowledgement). Use the helpline number printed on the back of your card or your bank passbook. Reported within three working days, your liability is ZERO and the bank must credit the amount within ten working days.',
-  },
-  {
-    id: 'block',
-    title: 'Block the card, UPI and net banking',
-    detail:
-      'Freeze the debit/credit card, disable UPI on the affected handle and change your net-banking password. Do not reinstall any app the caller asked you to install.',
-  },
-  {
-    id: 'evidence',
-    title: 'Save the evidence',
-    detail:
-      'Screenshot the SMS/UPI alert, the caller number, the WhatsApp or Telegram chat, the payment reference (UTR) and the bank statement line. Do not delete anything.',
-  },
-  {
-    id: 'ack',
-    title: 'Keep the acknowledgement safe',
-    detail:
-      'Note the portal acknowledgement number, the 1930 complaint number and the bank complaint number in one place — you need them for every follow-up.',
-  },
-  {
-    id: 'followup',
-    title: 'Follow up on the 10th working day',
-    detail:
-      'If the bank has not credited the amount within ten working days of your report, escalate in writing to the bank nodal officer and then to the RBI Ombudsman.',
-  },
+const NUMBERS: { key: NumberKey; label: string }[] = [
+  { key: 'cyber_no', label: '1930 or cybercrime.gov.in number' },
+  { key: 'bank_no', label: 'Bank complaint number' },
+  { key: 'fir_no', label: 'FIR number' },
 ];
 
-/** Format elapsed seconds into a human-readable string.
- * < 1 hour  → MM:SS (countdown feel)
- * < 24 hours → Xh Ym
- * ≥ 24 hours → X days ago (stale) */
-function formatElapsed(seconds: number): string {
-  if (seconds < 3600) {
-    const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
-    const ss = String(seconds % 60).padStart(2, '0');
-    return `${mm}:${ss}`;
-  }
-  if (seconds < 86400) {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    return m > 0 ? `${h}h ${m}m` : `${h}h`;
-  }
-  const days = Math.floor(seconds / 86400);
-  return days === 1 ? '1 day ago' : `${days} days ago`;
-}
-
-export default function FraudChecklist() {
+export default function CyberFraud() {
   const router = useRouter();
-  const [done, setDone] = useState<Record<string, boolean>>({});
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [now, setNow] = useState(Date.now());
-  const staleAlertShownRef = useRef(false);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const key = await accountKey(STORE);
-        const raw = key ? await AsyncStorage.getItem(key) : null;
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const savedDone: Record<string, boolean> = parsed.done || {};
-          const savedStart: number | null = parsed.startedAt || null;
-          const hasProgress = Object.values(savedDone).some(Boolean);
-          // If there's existing progress and the checklist is stale (> 24 h), prompt user
-          if (hasProgress && savedStart && !staleAlertShownRef.current) {
-            staleAlertShownRef.current = true;
-            const ageSeconds = Math.floor((Date.now() - savedStart) / 1000);
-            if (ageSeconds > 86400) {
-              // Stale checklist — ask to continue or start fresh
-              Alert.alert(
-                'Previous checklist found',
-                `You started a fraud checklist ${formatElapsed(ageSeconds)}. Would you like to continue from where you left off, or start a fresh one?`,
-                [
-                  {
-                    text: 'Start Fresh',
-                    style: 'destructive',
-                    onPress: () => { setDone({}); setStartedAt(null); if (key) AsyncStorage.setItem(key, JSON.stringify({ done: {}, startedAt: null })).catch(() => {}); },
-                  },
-                  { text: 'Continue', onPress: () => { setDone(savedDone); setStartedAt(savedStart); } },
-                ],
-                { cancelable: false },
-              );
-              return;
-            }
-          }
-          setDone(savedDone);
-          setStartedAt(savedStart);
-        }
-      } catch {}
-    })();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  const persist = useCallback(async (nextDone: Record<string, boolean>, started: number | null) => {
-    try {
-      const key = await accountKey(STORE);
-      if (key) await AsyncStorage.setItem(key, JSON.stringify({ done: nextDone, startedAt: started }));
-    } catch {}
-  }, []);
-
-  const toggle = (id: string) => {
-    const started = startedAt ?? Date.now();
-    const next = { ...done, [id]: !done[id] };
-    setStartedAt(started);
-    setDone(next);
-    persist(next, started);
-  };
-
-  const reset = () => {
-    setDone({});
-    setStartedAt(null);
-    persist({}, null);
-  };
-
-  const open = async (url: string) => {
-    try {
-      await openExternal(url);
-    } catch {
-      crossAlert('Could not open', url);
-    }
-  };
-
-  const completed = STEPS.filter((s) => done[s.id]).length;
-  const elapsed = startedAt ? Math.floor((now - startedAt) / 1000) : 0;
-  const timerDisplay = startedAt ? formatElapsed(elapsed) : '--:--';
-  const isStale = elapsed >= 86400;
+  const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const { progress, save, reload } = useFraudProgress();
+  // Ticks made on a fraud's own page show here on the way back.
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
+  const found = useMemo(() => searchCases(query), [query]);
 
   return (
     <SafeAreaView style={styles.safe} edges={[]} testID="fraud-checklist-screen">
-      <PageTitleRow title="Fraud golden hour" onBack={() => router.back()} backTestID="fraud-back" testID="fraud-title-row" />
-
-      <View style={styles.timerBar} testID="fraud-timer">
-        <View>
-          <Text style={styles.timerLabel}>{startedAt ? 'Time since you started' : 'Tick the first step to start'}</Text>
-          {/* 27 Nov: no "--:--" before the clock starts — it read like a broken value. */}
-          {startedAt ? <Text style={[styles.timer, isStale && styles.timerStale]}>{timerDisplay}</Text> : null}
+      <PageTitleRow title="Cyber fraud" onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))} backTestID="fraud-back" testID="fraud-title-row" />
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.urgent}>
+          <Text style={styles.urgentTitle}>Lost money? Call 1930 now</Text>
+          <Text style={styles.body}>
+            Free, in every state. The banks can hold the money only if it is still in the account, so call at once. Then call your bank.
+          </Text>
+          <Dial number="1930" urgent testID="fraud-call-1930" />
+          <LinkButton label="File on cybercrime.gov.in" onPress={() => openStaticPage('https://cybercrime.gov.in/')} testID="fraud-open-portal" />
         </View>
-        <View style={{ alignItems: 'flex-end', gap: 6 }}>
-          <View style={styles.progressPill}>
-            <Text style={styles.progressText}>{completed} / {STEPS.length} done</Text>
-          </View>
-          {startedAt && (
-            <Pressable testID="fraud-new-top" onPress={reset} style={styles.newTopBtn}>
-              <Ionicons name="refresh" size={12} color={theme.colors.brand} />
-              <Text style={styles.newTopText}>Start New</Text>
+
+        <HonestNote testID="fraud-honest-note" />
+
+        <Text style={styles.h2} accessibilityRole="header">What happened?</Text>
+        <View style={[styles.search, searching && styles.searchOn]}>
+          <Ionicons name="search" size={18} color={c.onSurfaceSecondary} />
+          <TextInput
+            testID="fraud-search"
+            style={styles.searchInput}
+            value={query}
+            onChangeText={setQuery}
+            onFocus={() => setSearching(true)}
+            onBlur={() => setSearching(false)}
+            placeholder="Search: UPI, loan app, job, parcel"
+            placeholderTextColor={c.onSurfaceSecondary}
+            accessibilityLabel="Search the kinds of fraud"
+            autoCorrect={false}
+          />
+          {!!query && (
+            <Pressable testID="fraud-search-clear" accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={12} style={focusRingStyle}>
+              <Ionicons name="close-circle" size={20} color={c.onSurfaceSecondary} />
             </Pressable>
           )}
         </View>
-      </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text style={styles.intro}>
-          Money is recoverable only if you move fast. Work down this list in order — the first two
-          steps get the fraudster&apos;s account frozen, the third protects your liability.
-        </Text>
-
-        {STEPS.map((s, i) => {
-          const isDone = !!done[s.id];
+        {found.length === 0 && (
+          <Text style={styles.body} testID="fraud-none">
+            Nothing found with those words. Try another word. For any kind of cyber fraud you can call 1930 and file on cybercrime.gov.in.
+          </Text>
+        )}
+        {GROUPS.map((g) => {
+          const list = found.filter((f) => f.group === g.id);
+          if (!list.length) return null;
           return (
-            <View key={s.id} style={[styles.card, isDone && styles.cardDone]}>
-              <Pressable
-                testID={`fraud-step-${s.id}`}
-                style={styles.cardTop}
-                onPress={() => toggle(s.id)}
-                hitSlop={6}
-              >
-                <Ionicons
-                  name={isDone ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={26}
-                  color={isDone ? theme.colors.success : theme.colors.brand}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.stepTitle, isDone && styles.stepTitleDone]}>
-                    {i + 1}. {s.title}
-                  </Text>
-                  <Text style={styles.stepDetail}>{s.detail}</Text>
-                </View>
-              </Pressable>
-              {!!s.action && (
-                <Pressable
-                  testID={`fraud-action-${s.id}`}
-                  style={styles.actionBtn}
-                  onPress={() => open(s.action!.url)}
-                >
-                  <Ionicons name={s.action.icon} size={16} color="#FFFFFF" />
-                  <Text style={styles.actionText}>{s.action.label}</Text>
-                </Pressable>
-              )}
+            <View key={g.id} style={styles.group}>
+              <Text style={styles.groupTitle} accessibilityRole="header">{g.title}</Text>
+              <View style={styles.list}>
+                {list.map((f, i) => {
+                  const ids = f.steps.map((step) => step.id);
+                  const done = (progress.cases[f.id] ?? []).filter((id) => ids.includes(id)).length;
+                  return (
+                    <Pressable
+                      key={f.id}
+                      testID={`fraud-case-${f.id}`}
+                      accessibilityRole="button"
+                      onPress={() => router.push(`/fraud-checklist/${f.id}` as never)}
+                      style={(st) => [styles.row, i > 0 && styles.rowLine, st.pressed && styles.pressed, focusRingStyle(st)]}
+                    >
+                      <View style={styles.flex}>
+                        <Text style={styles.rowTitle}>{f.title}</Text>
+                        <Text style={styles.rowShort}>{f.short}</Text>
+                        {done > 0 && <Text style={styles.rowDone}>{`${done} of ${ids.length} steps done`}</Text>}
+                      </View>
+                      <Ionicons name="chevron-forward" size={20} color={c.onSurfaceSecondary} />
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
           );
         })}
 
-        <Pressable testID="fraud-reset" style={styles.reset} onPress={reset}>
-          <Ionicons name="refresh" size={16} color={theme.colors.onSurfaceSecondary} />
-          <Text style={styles.resetText}>Start a new checklist</Text>
-        </Pressable>
+        <DraftNote lead="Open your kind of fraud above to get drafts that help you write." testID="fraud-draft-note" />
+
+        <Text style={styles.h2} accessibilityRole="header">Already filed a complaint?</Text>
+        <StateCard />
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Your complaint numbers</Text>
+          <Text style={styles.body}>Saved on this phone only. We add your 1930 and FIR numbers to your drafts.</Text>
+          {NUMBERS.map((n) => (
+            <View key={n.key} style={styles.field}>
+              <Text style={styles.label}>{n.label}</Text>
+              <TextInput
+                testID={`fraud-number-${n.key}`}
+                style={styles.input}
+                value={progress.numbers[n.key] ?? ''}
+                onChangeText={(t) => save((p) => ({ ...p, numbers: { ...p.numbers, [n.key]: t } }))}
+                accessibilityLabel={n.label}
+                autoCorrect={false}
+                autoCapitalize="characters"
+                maxLength={60}
+              />
+            </View>
+          ))}
+        </View>
+        <Text style={styles.small}>
+          This is general information, not legal advice. DHARA is not the police, a bank or a government office. For free legal help, call 15100.
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: theme.colors.surface },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.lg, paddingVertical: 12, backgroundColor: theme.colors.background, borderBottomWidth: 1, borderBottomColor: theme.colors.lines,
+  safe: { flex: 1, backgroundColor: c.background },
+  flex: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.75 },
+  scroll: { padding: theme.spacing.lg, gap: theme.spacing.md, paddingBottom: theme.spacing.xxxl, width: '100%', maxWidth: 760, alignSelf: 'center' },
+  urgent: {
+    backgroundColor: '#FFF1F1', borderWidth: 1, borderColor: c.error, borderRadius: theme.radius.md,
+    padding: theme.spacing.lg, gap: 10,
   },
-  h1: { fontFamily: theme.fonts.display, fontSize: 16, color: theme.colors.ink, fontWeight: '700' },
-  timerBar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md,
-    backgroundColor: theme.colors.goldSoft, borderBottomWidth: 1, borderBottomColor: theme.colors.gold,
+  urgentTitle: { fontFamily: 'InterExtraBold', fontSize: 18, lineHeight: 24, color: c.error },
+  h2: { fontFamily: 'InterExtraBold', fontSize: 18, lineHeight: 24, color: c.ink, marginTop: 8 },
+  body: { fontFamily: 'Inter', fontSize: 14, lineHeight: 20, color: c.ink },
+  small: { fontFamily: 'Inter', fontSize: 12, lineHeight: 17, color: c.onSurfaceSecondary },
+  search: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 14,
+    borderRadius: theme.radius.md, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface,
   },
-  timerLabel: { color: theme.colors.brand, fontSize: 12, fontFamily: 'InterSemiBold'},
-  timer: { color: theme.colors.brand, fontSize: 22, fontFamily: 'InterExtraBold', fontVariant: ['tabular-nums'] },
-  timerStale: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 14 },
-  newTopBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: 10, paddingVertical: 4,
-    borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.colors.brand,
+  // The whole box shows the focus, so the browser's own inner outline is off.
+  searchOn: { borderColor: c.navy, borderWidth: 2, paddingHorizontal: 13 },
+  searchInput: { flex: 1, minWidth: 0, outlineWidth: 0, fontFamily: 'Inter', fontSize: 16, color: c.ink, minHeight: 46 },
+  group: { gap: 8 },
+  groupTitle: { fontFamily: 'InterBold', fontSize: 14, lineHeight: 20, color: c.darkGold },
+  list: { backgroundColor: c.surface, borderRadius: theme.radius.md, borderWidth: 1, borderColor: c.border, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10 },
+  rowLine: { borderTopWidth: 1, borderTopColor: c.divider },
+  rowTitle: { fontFamily: 'InterBold', fontSize: 15, lineHeight: 21, color: c.ink },
+  rowShort: { fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: c.onSurfaceSecondary },
+  rowDone: { fontFamily: 'InterBold', fontSize: 12, lineHeight: 18, color: c.success },
+  card: { backgroundColor: c.surface, borderRadius: theme.radius.md, borderWidth: 1, borderColor: c.border, padding: theme.spacing.lg, gap: 10 },
+  cardTitle: { fontFamily: 'InterExtraBold', fontSize: 16, lineHeight: 22, color: c.ink },
+  field: { gap: 4 },
+  label: { fontFamily: 'InterSemiBold', fontSize: 13, lineHeight: 18, color: c.ink },
+  input: {
+    minHeight: 48, borderRadius: theme.radius.md, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface,
+    paddingHorizontal: 14, fontFamily: 'Inter', fontSize: 16, color: c.ink,
   },
-  newTopText: { color: theme.colors.brand, fontSize: 12, fontFamily: 'InterBold'},
-  progressPill: {
-    backgroundColor: theme.colors.brand, borderRadius: theme.radius.pill,
-    paddingHorizontal: theme.spacing.md, paddingVertical: 6,
-  },
-  progressText: { color: theme.colors.onBrandPrimary, fontFamily: 'InterBold', fontSize: 12 },
-  scroll: { padding: theme.spacing.lg, gap: theme.spacing.md, paddingBottom: theme.spacing.xxxl },
-  intro: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 13, lineHeight: 18 },
-  card: {
-    backgroundColor: theme.colors.paper, borderRadius: theme.radius.md,
-    borderWidth: 1, borderColor: theme.colors.border, padding: theme.spacing.lg, gap: theme.spacing.md,
-  },
-  cardDone: { borderColor: theme.colors.success, backgroundColor: '#F0F7F3' },
-  cardTop: { flexDirection: 'row', gap: theme.spacing.md, alignItems: 'flex-start', minHeight: 48 },
-  stepTitle: { color: theme.colors.brand, fontFamily: 'InterExtraBold', fontSize: 13 },
-  stepTitleDone: { textDecorationLine: 'line-through', color: theme.colors.success },
-  stepDetail: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, lineHeight: 17, marginTop: 4 },
-  actionBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: theme.colors.navy, borderRadius: theme.radius.md, minHeight: 48,
-  },
-  actionText: { color: '#FFFFFF', fontFamily: 'InterExtraBold', fontSize: 13 },
-  reset: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    minHeight: 48, marginTop: theme.spacing.md,
-  },
-  resetText: { color: theme.colors.onSurfaceSecondary, fontFamily: 'InterSemiBold', fontSize: 12 },
 });

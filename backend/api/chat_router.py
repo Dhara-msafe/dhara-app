@@ -2186,6 +2186,8 @@ DRAFT_TYPES = {
     "cheque_bounce", "deposit_refund", "unpaid_salary", "sp_complaint",
     "consumer_notice", "money_recovery", "rti_application",
     "bank_fraud", "lost_item", "workplace_harassment", "domestic_violence",
+    # Cyber fraud section (frontend/src/cyber/letters.ts)
+    "cyber_portal_text", "loan_not_mine", "account_frozen",
 }
 
 

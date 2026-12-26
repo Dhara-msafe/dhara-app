@@ -349,13 +349,13 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
         "en": (
             "\U0001f6a8 IMPORTANT \u2014 CYBERCRIME GOLDEN HOUR ALERT:\n"
             "Call 1930 (National Cybercrime Helpline) IMMEDIATELY if you lost money.\n"
-            "The sooner you report, the better your chances of recovering funds.\n"
+            "Report as early as you can. It is not certain that the money will come back.\n"
             "You can also file at cybercrime.gov.in\n\n"
         ),
         "hi": (
             "\U0001f6a8 महत्वपूर्ण \u2014 साइबर अपराध स्वर्णिम घंटा:\n"
             "पैसे खोए हैं तो तुरंत 1930 (राष्ट्रीय साइबर अपराध हेल्पलाइन) पर कॉल करें।\n"
-            "जितनी जल्दी रिपोर्ट करें, पैसे वापस मिलने की संभावना उतनी अधिक।\n"
+            "जितनी जल्दी हो सके रिपोर्ट करें। पैसा वापस मिलना पक्का नहीं है।\n"
             "cybercrime.gov.in पर भी दर्ज करें।\n\n"
         ),
         "mr": (
@@ -1063,7 +1063,7 @@ _INCIDENT_KW_MAP: dict[str, list[str]] = {
 # ─── Module-specific welcome messages (shown when user pre-selects a module) ──
 _MODULE_WELCOME: dict[str, dict[str, str]] = {
     "cybercrime": {
-        "en": "🔐 I'll help you file a Cybercrime complaint.\n\nThis covers: online fraud, UPI/banking scams, hacking, social media abuse, and sextortion.\n\n📞 Report at cybercrime.gov.in or call Cybercrime Helpline 1930 first to preserve evidence.",
+        "en": "🔐 I'll help you file a Cybercrime complaint.\n\nThis covers: online fraud, UPI/banking scams, hacking, social media abuse, and sextortion.\n\n📞 If you lost money, call the Cybercrime Helpline 1930 first. You can also report at cybercrime.gov.in.",
         "hi": "🔐 मैं आपकी साइबर अपराध की शिकायत दर्ज करने में मदद करूंगा।\n\nइसमें शामिल है: ऑनलाइन धोखाधड़ी, UPI/बैंकिंग घोटाले, हैकिंग, सोशल मीडिया दुरुपयोग।\n\n📞 पहले Cybercrime Helpline 1930 पर कॉल करें।",
         "mr": "🔐 मी तुम्हाला सायबर गुन्ह्याची तक्रार दाखल करण्यात मदत करेन।\n\nयामध्ये समाविष्ट आहे: ऑनलाइन फसवणूक, UPI/बँकिंग घोटाळे.\n\n📞 प्रथम Cybercrime Helpline 1930 वर कॉल करा.",
         "ta": "🔐 சைபர் கிரைம் புகார் பதிவு செய்ய உங்களுக்கு உதவுகிறேன்.\n\n📞 முதலில் Cybercrime Helpline 1930 ஐ அழையுங்கள்.",

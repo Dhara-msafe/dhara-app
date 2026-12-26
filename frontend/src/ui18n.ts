@@ -105,7 +105,7 @@ export const UI: Record<string, L> = {
   'all.work':        { en: 'Work & wages', hi: 'काम और वेतन', mr: 'काम व वेतन', ta: 'வேலை & ஊதியம்' },
   'all.work.sub':    { en: 'Unpaid salary, harassment', hi: 'बकाया वेतन, उत्पीड़न' },
   'all.voter.sub':   { en: 'Name missing, Form 6/8', hi: 'नाम गायब, फॉर्म 6/8' },
-  'all.cyber.sub':   { en: '1930, freeze, report', hi: '1930, फ्रीज़, रिपोर्ट' },
+  'all.cyber.sub':   { en: '1930, steps, drafts', hi: '1930, कदम, ड्राफ़्ट' },
   'all.intlvisitor': { en: 'International visitor', hi: 'अंतरराष्ट्रीय पर्यटक', mr: 'आंतरराष्ट्रीय पर्यटक', ta: 'சர்வதேச பார்வையாளர்' },
   'all.intlvisitor.sub': { en: 'Lost passport, FRRO, interpreter', hi: 'खोया पासपोर्ट, FRRO, दुभाषिया' },
   'all.land':        { en: 'Land records', hi: 'भूमि रिकॉर्ड', mr: 'जमीन नोंदी', ta: 'நில பதிவுகள்' },
