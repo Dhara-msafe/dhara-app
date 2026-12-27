@@ -2087,6 +2087,7 @@ async def _startup():
         await db.st_passages.create_index("id", unique=True)
         await db.st_passages.create_index("matter_id")
         await db.st_audit.create_index([("matter_id", 1), ("at", -1)])
+        await db.st_trash.create_index("path")
         await db.advocate_profiles.create_index("user_id", unique=True)
         await db.advocate_profiles.create_index(
             "bar_council_number", unique=True,

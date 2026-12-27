@@ -94,6 +94,7 @@ PyJWT==2.13.0
 pymongo==4.6.3
 pyparsing==3.3.2
 pypdf==7.4.2
+pypdfium2==5.16.1
 pytest-asyncio==1.4.0
 pytest-xdist==3.8.0
 pytest==9.1.1

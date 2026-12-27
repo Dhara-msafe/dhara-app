@@ -9,7 +9,8 @@ Auth   : signed-in user with an advocate profile. Recording a review, exporting
 
 A matter is an nt_matters record, shared with the notetaker. Its working file
 is one st_workspaces document. Document text is in st_passages, and st_audit
-keeps who did what (never the text).
+keeps who did what (never the text). Attached files are in DHARA's file storage
+under studio/<owner>/; st_trash lists files that still have to be erased there.
 
 Access : the owner, and advocates the owner added as reviewers. A reviewer can
          read everything and record a review, and can change nothing else.
@@ -21,20 +22,23 @@ Rules  : what is ready, stale or blocked is worked out in advocate_studio/worksp
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import re
 import uuid
 from datetime import date
 from typing import Callable, List, Literal, Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from advocate_studio import export, playbook, reading
+from advocate_studio import export, ocr, playbook, reading
 from advocate_studio import workspace as w
 from dependencies import corpus_db, current_user, db
+from fir_storage import delete_raw_object_strict, get_raw_bytes, put_raw_bytes
 
 logger = logging.getLogger("advocate_studio")
 
@@ -158,6 +162,57 @@ def _file(data: bytes, name: str) -> Response:
         "Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
 
 
+# ── Attached files ───────────────────────────────────────────────────────────
+
+FILES_PREFIX = "msafe-legal-aid/studio"
+_MAX_ORIGINALS = 60 * 1024 * 1024  # in one download
+_one_scan = asyncio.Semaphore(1)   # reading a scan uses a whole processor
+
+
+async def _keep_file(user: dict, matter_id: str, name: str, data: bytes) -> Optional[dict]:
+    """Store the attached file as it is. None if storage is down: the text is still kept."""
+    file = {"path": f"{FILES_PREFIX}/{user['id']}/{matter_id}/{uuid.uuid4()}", "name": name, "type": reading.media_type(name)}
+    try:
+        await put_raw_bytes(file["path"], data, file["type"])
+    except Exception as exc:
+        logger.warning("[studio] file not stored: %s", type(exc).__name__)
+        return None
+    return file
+
+
+async def _erase_files(paths: list[str]) -> None:
+    """Erase stored files. One that cannot be erased now is tried again next time."""
+    if paths:
+        await db.st_trash.insert_many([{"path": p, "at": w.now()} for p in paths])
+    async for row in db.st_trash.find({}).limit(200):
+        try:
+            await delete_raw_object_strict(row["path"])
+        except Exception as exc:
+            logger.warning("[studio] file not erased yet: %s", type(exc).__name__)
+            return
+        await db.st_trash.delete_one({"_id": row["_id"]})
+
+
+async def _original(doc: dict) -> bytes:
+    if not doc.get("file"):
+        raise HTTPException(404, "The original file was not kept in DHARA.")
+    try:
+        return (await get_raw_bytes(doc["file"]["path"]))[0]
+    except Exception as exc:
+        logger.warning("[studio] file not opened: %s", type(exc).__name__)
+        raise HTTPException(503, "The original file could not be opened. Try again.")
+
+
+async def _originals(docs: list[dict]) -> dict[str, bytes]:
+    """The originals for a download. Those past the size limit are left out, and the manifest says so."""
+    out, used = {}, 0
+    for doc in docs:
+        if doc.get("file") and used + doc.get("file_bytes", 0) <= _MAX_ORIGINALS:
+            out[doc["id"]] = await _original(doc)
+            used += len(out[doc["id"]])
+    return out
+
+
 # ── Matters ──────────────────────────────────────────────────────────────────
 
 class MatterIn(BaseModel):
@@ -219,6 +274,7 @@ async def delete_workspace(matter_id: str, user: dict = Depends(_advocate), rev:
     await db.st_passages.delete_many({"matter_id": matter_id})
     await db.st_audit.delete_many({"matter_id": matter_id})
     await db.st_workspaces.delete_one({"matter_id": matter_id})
+    await _erase_files([d["file"]["path"] for d in ws["documents"] if d.get("file")])
     if not await db.nt_consultations.count_documents({"matter_id": matter_id}):
         await db.nt_matters.delete_one({"id": matter_id, "owner_id": user["id"]})
     return {"ok": True}
@@ -298,7 +354,9 @@ async def save_instructions(matter_id: str, body: InstructionsIn, user: dict = D
 
 # ── 2. Documents ─────────────────────────────────────────────────────────────
 
-Kind = Literal["document", "contract", "judgment", "order", "correspondence"]
+Kind = Literal["document", "contract", "judgment", "order", "correspondence", "evidence"]
+Lang = Literal["en", "hi", "mr", "bn", "ta", "te", "kn", "ml", "gu", "pa", "or", "as", "ur"]
+Section = Literal["instructions", "documents", "facts", "research", "draft", "review", "orders", "contracts", "judgments", "handover"]
 
 
 class TextDocIn(BaseModel):
@@ -311,6 +369,11 @@ class DocTextIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=reading.MAX_CHARS)
 
 
+class ReadIn(BaseModel):
+    lang: Optional[Lang] = None
+    again: bool = False
+
+
 class DocPatch(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=200)
     kind: Optional[Kind] = None
@@ -320,22 +383,26 @@ class DocPatch(BaseModel):
 
 
 async def _store(matter_id: str, user: dict, rev: int, *, doc_id: Optional[str], title: str, kind: str,
-                 result: dict, file_sha: Optional[str], source: str) -> dict:
+                 result: dict, source: str, extra: Optional[dict] = None, new_version: bool = True,
+                 action: Optional[str] = None) -> dict:
     """Add a document, or a new version of one. Text goes in first, so a
     document in the file always has its passages; a lost race leaves none behind."""
     matter, ws = await _load(matter_id, user, write=True)
     _check_rev(ws, rev)
     passages = result.pop("passages")
     text_sha = w.fingerprint([[p["page"], p["text"]] for p in passages])
-    fields = {**result, "text_sha": text_sha, "file_sha": file_sha, "source": source, "added_at": w.now()}
+    fields = {"to_scan": [], "scanned_pages": [], "weak_pages": [], **result, "text_sha": text_sha, "source": source,
+              "added_at": w.now(), **(extra or {})}
+    old: dict = {}
     if doc_id:
         doc = _item(ws["documents"], doc_id, "Document")
-        doc.update(fields, version=doc["version"] + 1, ack=None)
+        old = dict(doc)
+        doc.update(fields, version=doc["version"] + new_version, ack=None)
         _follow_text(ws, doc, passages)
     else:
         _room(ws["documents"], "documents")
         doc = {"id": str(uuid.uuid4()), "title": title, "kind": kind, "version": 1, "included": True,
-               "exclude_reason": None, "ack": None, **fields}
+               "exclude_reason": None, "ack": None, "file": None, "file_sha": None, **fields}
         ws["documents"].append(doc)
     row = {"id": str(uuid.uuid4()), "matter_id": matter_id, "owner_id": user["id"], "doc_id": doc["id"],
            "version": doc["version"], "items": passages}
@@ -344,10 +411,15 @@ async def _store(matter_id: str, user: dict, rev: int, *, doc_id: Optional[str],
     doc["passages_id"] = row["id"]
     await db.st_passages.insert_one(row)
     try:
-        return await _save(ws, matter, user, rev, "document.replace" if doc_id else "document.add")
+        view = await _save(ws, matter, user, rev, action or ("document.replace" if doc_id else "document.add"))
     except HTTPException:
         await db.st_passages.delete_one({"id": row["id"]})
         raise
+    if old:
+        await db.st_passages.delete_one({"id": old["passages_id"]})
+        if old.get("file") and old["file"] != doc["file"]:
+            await _erase_files([old["file"]["path"]])
+    return view
 
 
 def _follow_text(ws: dict, doc: dict, passages: list[dict]) -> None:
@@ -365,18 +437,90 @@ def _follow_text(ws: dict, doc: dict, passages: list[dict]) -> None:
 
 @router.post("/matters/{matter_id}/documents", status_code=201)
 async def upload_document(matter_id: str, file: UploadFile = File(...), kind: Kind = Form("document"),
-                          replaces: Optional[str] = Form(None), user: dict = Depends(_advocate), rev: int = Depends(_rev)):
-    """Read an upload. Only the text is kept, with a digest of the file; the
-    original stays with the advocate."""
-    await _load(matter_id, user, write=True)  # refuse strangers before reading the file
+                          replaces: Optional[str] = Form(None), lang: Lang = Form("en"), section: Section = Form("documents"),
+                          user: dict = Depends(_advocate), rev: int = Depends(_rev)):
+    """Take a file: keep the original and the text in it. Pages that are pictures
+    are listed in to_scan, and the app then calls /read until none are left."""
+    _, ws = await _load(matter_id, user, write=True)  # refuse strangers before reading the file
+    _check_rev(ws, rev)
+    if replaces:
+        _item(ws["documents"], replaces, "Document")
     data = await file.read(reading.MAX_BYTES + 1)
     name = (file.filename or "Document").replace("\\", "/").rsplit("/", 1)[-1].strip()[:200] or "Document"
     try:
         result = await run_in_threadpool(reading.read_file, name, data)
     except reading.CannotRead as exc:
         raise HTTPException(400, str(exc))
-    return await _store(matter_id, user, rev, doc_id=replaces, title=name, kind=kind, result=result,
-                        file_sha=reading.sha(data), source="file")
+    kept = await _keep_file(user, matter_id, name, data)
+    if not kept and result["status"] == "unreadable" and not reading.can_scan(name, data):
+        raise HTTPException(503, "The recording could not be stored. Nothing was added. Try again.")
+    if reading.can_scan(name, data) and ocr.available(lang):
+        result["to_scan"] = result["unread_pages"]
+        if not kept and result["to_scan"]:  # there will be no file to come back to
+            async with _one_scan:
+                got = await run_in_threadpool(ocr.read_some, data, result["to_scan"], lang)
+            _add_scanned(result, got)
+            result["to_scan"] = []
+    extra = {"file": kept, "file_sha": reading.sha(data), "file_bytes": len(data), "lang": lang}
+    if not replaces:
+        extra["section"] = section
+    try:
+        return await _store(matter_id, user, rev, doc_id=replaces, title=name, kind=kind, result=result, source="file", extra=extra)
+    except HTTPException:
+        if kept:
+            await _erase_files([kept["path"]])
+        raise
+
+
+def _add_scanned(doc: dict, got: dict[int, tuple[Optional[str], bool]]) -> None:
+    """Put newly read pages into a document. A page with no text stays unread."""
+    texts = {page: text for page, (text, _) in got.items() if text}
+    doc["passages"] = reading.add_pages(doc["passages"], texts)
+    doc["to_scan"] = [p for p in doc["to_scan"] if p not in got]
+    doc["scanned_pages"] = sorted({*doc.get("scanned_pages", []), *texts})
+    doc["weak_pages"] = sorted(({*doc.get("weak_pages", [])} - set(got)) | {p for p in texts if got[p][1]})
+    doc["unread_pages"] = [p for p in doc["unread_pages"] if p not in texts]
+    doc["pages_read"] = doc["pages_total"] - len(doc["unread_pages"])
+    doc["status"] = reading.status_of(doc["pages_total"], doc["unread_pages"])
+
+
+@router.post("/matters/{matter_id}/documents/{doc_id}/read")
+async def read_scan(matter_id: str, doc_id: str, body: ReadIn, user: dict = Depends(_advocate), rev: int = Depends(_rev)):
+    """Read the next pages of a scan or photo, for about ten seconds. With
+    `again`, start over, for example in another language."""
+    _, ws = await _load(matter_id, user, write=True)
+    _check_rev(ws, rev)
+    doc = _item(ws["documents"], doc_id, "Document")
+    lang = body.lang or doc.get("lang") or "en"
+    if not ocr.available(lang):
+        raise HTTPException(503, "Reading scans in this language is not set up on this server yet. You can type the text.")
+    pages = doc.get("to_scan", [])
+    if body.again:
+        if doc["source"] != "file":
+            raise HTTPException(409, "This text was typed. Add the file again to read it as a scan.")
+        pages = sorted({*doc["unread_pages"], *doc.get("scanned_pages", [])})
+    if not pages:
+        raise HTTPException(409, "Every page of this document has been read.")
+    data = await _original(doc)
+    if not reading.can_scan(doc["file"]["name"], data):
+        raise HTTPException(409, "This file is a recording. Describe what it shows, or type what is said.")
+    async with _one_scan:
+        got = await run_in_threadpool(ocr.read_some, data, pages, lang)
+    result = {k: doc.get(k, []) for k in ("pages_total", "unread_pages", "scanned_pages", "weak_pages")}
+    result |= {"to_scan": pages, "passages": await _passages(doc)}
+    _add_scanned(result, got)
+    return await _store(matter_id, user, rev, doc_id=doc_id, title="", kind="", result=result, source="file",
+                        extra={"lang": lang}, new_version=body.again, action="document.scan")
+
+
+@router.get("/matters/{matter_id}/documents/{doc_id}/file")
+async def open_file(matter_id: str, doc_id: str, user: dict = Depends(_advocate)):
+    _, ws = await _load(matter_id, user)
+    doc = _item(ws["documents"], doc_id, "Document")
+    data = await _original(doc)
+    return Response(data, media_type=doc["file"]["type"], headers={
+        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(doc['file']['name'], safe='')}",
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/matters/{matter_id}/documents/text", status_code=201)
@@ -390,11 +534,19 @@ async def retype_document(matter_id: str, doc_id: str, body: DocTextIn, user: di
     return await _typed(matter_id, user, rev, doc_id, "", "document", body.text)
 
 
+_DESCRIBED = "Described by the advocate: "
+
+
 async def _typed(matter_id, user, rev, doc_id, title, kind, text) -> dict:
     if not text.strip():
         raise HTTPException(400, "Type or paste the text first.")
+    text = text.strip()
+    if doc_id:
+        _, ws = await _load(matter_id, user, write=True)
+        if _item(ws["documents"], doc_id, "Document")["kind"] == "evidence" and not text.startswith(_DESCRIBED):
+            text = _DESCRIBED + text  # these are the advocate's words, not the exhibit's
     return await _store(matter_id, user, rev, doc_id=doc_id, title=title, kind=kind,
-                        result=reading.summarise([text.strip()]), file_sha=None, source="typed")
+                        result=reading.summarise([text]), source="typed")
 
 
 @router.patch("/matters/{matter_id}/documents/{doc_id}")
@@ -419,8 +571,11 @@ async def edit_document(matter_id: str, doc_id: str, body: DocPatch, user: dict 
 
 @router.delete("/matters/{matter_id}/documents/{doc_id}")
 async def delete_document(matter_id: str, doc_id: str, user: dict = Depends(_advocate), rev: int = Depends(_rev)):
+    paths: list[str] = []
+
     def edit(ws: dict) -> None:
-        _item(ws["documents"], doc_id, "Document")
+        doc = _item(ws["documents"], doc_id, "Document")
+        paths.extend([doc["file"]["path"]] if doc.get("file") else [])
         used = sum(f["doc_id"] == doc_id for f in ws["facts"]) + sum(o["doc_id"] == doc_id for o in ws["orders"])
         if used:
             raise HTTPException(409, "Facts or tasks rely on this document. Remove them first, or leave the document out with a reason.")
@@ -429,6 +584,7 @@ async def delete_document(matter_id: str, doc_id: str, user: dict = Depends(_adv
         ws["contracts"].pop(doc_id, None)
     out = await _change(matter_id, user, rev, "document.delete", edit)
     await db.st_passages.delete_many({"matter_id": matter_id, "doc_id": doc_id})
+    await _erase_files(paths)
     return out
 
 
@@ -757,7 +913,8 @@ async def export_matter(matter_id: str, user: dict = Depends(_verified)):
     if w.draft_state(ws)["stale"]:
         raise HTTPException(409, "The file changed after the memorandum was built. Build it again before exporting.")
     texts = {d["id"]: await _passages(d) for d in ws["documents"] if d["included"]}
-    data = await run_in_threadpool(export.matter_bundle, ws, matter["title"], texts)
+    data = await run_in_threadpool(export.matter_bundle, ws, matter["title"], texts,
+                                   await _originals([d for d in ws["documents"] if d["included"]]))
     # The file may have changed while the bundle was being put together.
     if not await db.st_workspaces.find_one({"matter_id": matter_id, "rev": ws["rev"]}, {"_id": 1}):
         raise HTTPException(409, "This matter was changed while the export was being made. Try again.")
@@ -1077,7 +1234,8 @@ async def download_handover(matter_id: str, handover_id: str, user: dict = Depen
             "needs_review": "The memorandum needs a current review before it leaves this matter.",
         }[state])
     texts = {i: await _passages(w.find(ws["documents"], i)) for i in handover["doc_ids"]}
-    data = await run_in_threadpool(export.handover_pack, ws, matter["title"], handover, texts)
+    data = await run_in_threadpool(export.handover_pack, ws, matter["title"], handover, texts,
+                                   await _originals([w.find(ws["documents"], i) for i in handover["doc_ids"]]))
     if not await db.st_workspaces.find_one({"matter_id": matter_id, "rev": ws["rev"]}, {"_id": 1}):
         raise HTTPException(409, "This matter was changed while the pack was being made. Try again.")
     await _audit(matter_id, user, "handover.download", ws["rev"])

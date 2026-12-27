@@ -8,7 +8,7 @@ interface Entry { action: string; at: string; rev: number; by_name: string }
 const WORDS: Record<string, string> = {
   'matter.create': 'Matter started', 'reviewer.add': 'Reviewer added', 'reviewer.remove': 'Reviewer removed',
   'instructions.save': 'Instructions saved', 'document.add': 'Document added', 'document.replace': 'New version of a document',
-  'document.edit': 'Document details changed', 'document.delete': 'Document deleted', 'fact.add': 'Fact added', 'fact.edit': 'Fact changed',
+  'document.scan': 'Scan read', 'document.edit': 'Document details changed', 'document.delete': 'Document deleted', 'fact.add': 'Fact added', 'fact.edit': 'Fact changed',
   'fact.check': 'Fact checked', 'fact.delete': 'Fact deleted', 'position.record': 'Position recorded', 'research.save': 'Research record saved',
   'research.search': 'Law library searched', 'authority.add': 'Authority added', 'authority.check': 'Authority checked', 'authority.delete': 'Authority removed',
   'draft.build': 'Memorandum built', 'draft.save': 'Memorandum edited', 'review.record': 'Review recorded', export: 'Matter file downloaded',

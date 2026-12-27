@@ -37,6 +37,7 @@ class Studio:
 
     def __init__(self, client, db):
         self.client, self.db, self.view = client, db, None
+        self.files: dict[str, bytes] = {}  # what is in file storage
 
     async def call(self, method, path, who="owner", status=200, rev=None, **kw):
         headers = {"X-User": who}
@@ -72,6 +73,20 @@ def run(monkeypatch):
     monkeypatch.setattr(r, "db", db)
     monkeypatch.setattr(r, "corpus_db", db)
     monkeypatch.setattr(r, "FEATURE_ON", True)
+    monkeypatch.setattr(r, "_one_scan", asyncio.Semaphore(1))
+    stored: dict[str, bytes] = {}
+
+    async def put(path, data, content_type):
+        stored[path] = data
+
+    async def get(path):
+        return stored[path], "application/octet-stream"
+
+    async def erase(path):
+        stored.pop(path, None)
+    monkeypatch.setattr(r, "put_raw_bytes", put)
+    monkeypatch.setattr(r, "get_raw_bytes", get)
+    monkeypatch.setattr(r, "delete_raw_object_strict", erase)
     app = FastAPI()
     app.include_router(r.router, prefix="/api")
 
@@ -86,7 +101,9 @@ def run(monkeypatch):
                 if verified is not None:
                     await db.advocate_profiles.insert_one({"user_id": uid, "verified": verified})
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
-                await test(Studio(c, db))
+                studio = Studio(c, db)
+                studio.files = stored
+                await test(studio)
         asyncio.run(main())
     return go
 
@@ -290,7 +307,7 @@ def test_reviewed_bundle_matches_its_manifest_and_leaves_out_excluded_text(run):
             files = {n: z.read(n) for n in z.namelist()}
         manifest = json.loads(files["manifest.json"])
         assert manifest["internal_review"] == "reviewed_with_disclosed_gaps" and manifest["reviewer"] == "Ravi Menon"
-        assert manifest["ready_for_filing"] is manifest["originals_included"] is False
+        assert manifest["ready_for_filing"] is False
         for f in manifest["files"]:
             assert hashlib.sha256(files[f["name"]]).hexdigest() == f["sha256"]
         assert {f["name"] for f in manifest["files"]} == set(files) - {"manifest.json"}
@@ -471,3 +488,150 @@ def test_every_state_in_the_app_is_a_state_in_the_law_library():
     names = re.findall(r"code: '..', name: '([^']+)'", source)
     assert len(names) == 36
     assert {_plain_state(n) for n in names} == {n.lower() for n in STATE_CODE_TO_JURISDICTION.values()}
+
+
+# ── Attached files, photos and scans ─────────────────────────────────────────
+
+def _photo(text: str, fmt="PNG", rotate=0) -> bytes:
+    from pathlib import Path
+
+    from PIL import Image, ImageDraw, ImageFont
+    font = next((f for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", *map(str, Path(".").glob("**/Hind-Regular.ttf")))
+                 if Path(f).exists()), None)
+    if not font:
+        pytest.skip("no font to draw with")
+    im = Image.new("RGB", (1500, 700), "white")
+    ImageDraw.Draw(im).multiline_text((80, 80), text, fill="black", font=ImageFont.truetype(font, 44), spacing=30)
+    out = io.BytesIO()
+    im.rotate(rotate, expand=True).save(out, fmt)
+    return out.getvalue()
+
+
+async def _attach(s, name, data, status=201, **form):
+    return await s.m("POST", "/documents", status=status, files={"file": (name, data)}, data=form)
+
+
+def test_scan_is_read_page_by_page_and_must_be_confirmed(run, monkeypatch):
+    from advocate_studio import ocr
+    pages = {1: ("Paid Rs. 5,000 on 3 March 2026.", False), 2: ("Second page, faint.", True), 3: (None, False)}
+    monkeypatch.setattr(ocr, "available", lambda lang="en": lang != "ur")
+    monkeypatch.setattr(ocr, "read_some", lambda data, todo, lang: {todo[0]: pages[todo[0]]})
+
+    async def t(s):
+        await s.call("POST", "/matters", status=201, json={"title": "Scan"})
+        await _attach(s, "scan.pdf", _photo("Page", "PDF"))
+        d = s.view["documents"][0]
+        assert (d["status"], d["to_scan"], d["file"]["type"]) == ("unreadable", [1], "application/pdf") and "path" not in d["file"]
+        await s.db.st_workspaces.update_one({}, {"$set": {"documents.0.to_scan": [1, 2, 3], "documents.0.unread_pages": [1, 2, 3], "documents.0.pages_total": 3}})
+        assert "Let DHARA finish reading" in " ".join((await s.m("GET", ""))["stages"][1]["blockers"])
+        path = f"/documents/{d['id']}"
+        await s.m("POST", f"{path}/read", json={})
+        await s.m("POST", "/facts", status=201, json={"text": "Rs. 5,000 was paid on 3 March 2026.", "doc_id": d["id"], "passage": 1})
+        await s.m("POST", f"{path}/read", json={})
+        await s.m("POST", f"{path}/read", json={})
+        d = s.view["documents"][0]
+        assert (d["status"], d["version"], d["to_scan"], d["scanned_pages"], d["weak_pages"], d["unread_pages"]) == ("partial", 1, [], [1, 2], [2], [3])
+        assert not d["acknowledged"] and s.view["facts"][0]["state"] == "unchecked"
+        assert any("hard to read" in g for g in s.view["gaps"])
+        await s.m("POST", f"{path}/read", status=409, json={})
+        await s.m("POST", f"{path}/read", status=503, json={"again": True, "lang": "ur"})
+        await s.m("POST", f"{path}/read", json={"again": True, "lang": "hi"})
+        assert s.view["documents"][0]["version"] == 2
+        assert await s.db.st_passages.count_documents({}) == 1  # nothing left behind by the steps
+        await s.call("POST", f"/matters/{s.view['id']}{path}/read", who="stranger", status=404, json={})
+    run(t)
+
+
+def test_photo_and_recording_are_kept_described_and_erased(run, monkeypatch):
+    from advocate_studio import ocr
+    monkeypatch.setattr(ocr, "available", lambda lang="en": False)
+
+    async def t(s):
+        await prepare(s)
+        await _attach(s, "call.mp3", b"ID3 sound", kind="evidence", section="facts")
+        d = s.doc("call.mp3")
+        assert (d["status"], d["section"], d["to_scan"]) == ("unreadable", "facts", [])
+        assert "Describe what it shows" in " ".join(s.stage("documents")["blockers"])
+        await s.m("PUT", f"/documents/{d['id']}/text", json={"text": "Caller asks for Rs. 900."})
+        got = await s.m("GET", f"/documents/{d['id']}/passages")
+        assert got["passages"][0]["text"] == "Described by the advocate: Caller asks for Rs. 900."
+        assert s.doc("call.mp3")["file"]["name"] == "call.mp3"  # describing it keeps the recording
+
+        r = await s.client.get(f"/api/studio/matters/{s.view['id']}/documents/{d['id']}/file", headers={"X-User": "owner"})
+        assert r.content == b"ID3 sound" and r.headers["content-disposition"].startswith("attachment")
+        r = await s.client.get(f"/api/studio/matters/{s.view['id']}/documents/{d['id']}/file", headers={"X-User": "stranger"})
+        assert r.status_code == 404
+        await _attach(s, "run.exe", b"MZ", status=400)
+
+        body = {"doc_ids": [d["id"]], "recipient": "Mediator", "purpose": "Talks", "ends_on": date.today().isoformat()}
+        await s.m("POST", "/handovers", status=201, json=body)
+        h = s.view["handovers"][0]["id"]
+        await s.m("POST", f"/handovers/{h}/consent", json={"by_name": "Client", "how": "in_writing"})
+        z = zipfile.ZipFile(io.BytesIO(await s.m("GET", f"/handovers/{h}/download")))
+        original = next(n for n in z.namelist() if n.startswith("originals/"))
+        assert z.read(original) == b"ID3 sound" and original.endswith("call.mp3")
+        assert json.loads(z.read("manifest.json"))["records"][0]["original_sha256"] == hashlib.sha256(b"ID3 sound").hexdigest()
+
+        before = len(s.files)
+        await _attach(s, "call2.mp3", b"ID3 other", replaces=d["id"])
+        assert len(s.files) == before and b"ID3 sound" not in s.files.values()
+        await s.m("DELETE", f"/documents/{d['id']}")
+        assert len(s.files) == before - 1
+        await s.m("DELETE", "")
+        assert not s.files and not await s.db.st_trash.count_documents({})
+    run(t)
+
+
+def test_a_file_that_cannot_be_erased_now_is_erased_later(run, monkeypatch):
+    import api.advocate_studio_router as r
+
+    async def t(s):
+        await s.call("POST", "/matters", status=201, json={"title": "A"})
+        await _attach(s, "a.txt", b"Some words here")
+        good = r.delete_raw_object_strict
+
+        async def down(path):
+            raise OSError
+        monkeypatch.setattr(r, "delete_raw_object_strict", down)
+        await s.m("DELETE", f"/documents/{s.view['documents'][0]['id']}")
+        assert len(s.files) == 1 and await s.db.st_trash.count_documents({}) == 1
+        monkeypatch.setattr(r, "delete_raw_object_strict", good)
+        await s.m("DELETE", "")
+        assert not s.files and not await s.db.st_trash.count_documents({})
+    run(t)
+
+
+def test_text_is_still_kept_when_file_storage_is_down(run, monkeypatch):
+    import api.advocate_studio_router as r
+
+    async def down(*a):
+        raise OSError
+    monkeypatch.setattr(r, "put_raw_bytes", down)
+
+    async def t(s):
+        await s.call("POST", "/matters", status=201, json={"title": "A"})
+        await _attach(s, "a.txt", b"Some words here")
+        assert s.view["documents"][0]["status"] == "read" and s.view["documents"][0]["file"] is None
+        await _attach(s, "call.mp3", b"ID3", status=503)
+        assert len(s.view["documents"]) == 1
+    run(t)
+
+
+def test_a_word_that_cannot_be_read_is_marked_and_not_dropped():
+    from advocate_studio.ocr import _words
+    row = lambda line, sure, word: "\t".join(["5", "1", "1", "1", str(line), "1", "0", "0", "9", "9", str(sure), word])
+    tsv = "\n".join(["head", row(1, 96, "Due"), row(1, 4, "45"), row(1, 95, "November"), row(2, 3, "xq")])
+    assert _words(tsv) == ("Due [unclear] November", True)
+    assert _words("\n".join(["head", row(1, 96, "Due"), row(1, 95, "today")])) == ("Due today", False)
+    assert _words("\n".join(["head", row(1, 96, "Rs."), row(1, 50, "4,80,000"), row(1, 96, "was paid")]))[1]  # an unsure amount
+
+
+@pytest.mark.parametrize("fmt,rotate", [("PNG", 0), ("JPEG", 90), ("PDF", 0)])
+def test_tesseract_reads_a_real_picture(fmt, rotate):
+    from advocate_studio import ocr
+    if not ocr.available("en"):
+        pytest.skip("Tesseract is not installed")
+    text = "Invoice INV-014\nAmount due Rs. 4,80,000\nPayment date 15 November 2026\nGoods were delivered in full\nSigned for Aster Traders"
+    got, weak = ocr.read_page(_photo(text, fmt, rotate), 1, "en")
+    assert "4,80,000" in got and "15 November 2026" in got and not weak
+    assert ocr.read_page(b"not a picture", 1, "en") == (None, False)

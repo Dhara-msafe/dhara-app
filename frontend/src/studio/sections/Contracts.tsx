@@ -12,7 +12,7 @@ export function Contracts({ ctx }: { ctx: MatterCtx }) {
   return (
     <>
       <Notice tone="warn">These are starter questions, not legal advice. No Indian lawyer has approved the suggested wording yet. Read every clause yourself.</Notice>
-      {!docs.length ? <Notice>Add a contract in Documents first, with the type “Contract”.</Notice> : null}
+      {!docs.length ? <Notice>Attach a contract above, with the type “Contract”.</Notice> : null}
       {docs.map((d) => <ContractDoc key={d.id} ctx={ctx} doc={d} review={ctx.matter.contracts.find((c) => c.doc_id === d.id)} />)}
     </>
   );

@@ -17,7 +17,7 @@ export function Judgments({ ctx }: { ctx: MatterCtx }) {
   const label = (a: Annotation) => NOTE_LABELS.find((l) => l.value === a.label)?.label;
   const listed = current.filter((a) => only === 'all' || a.label === only).sort((a, b) => a.passage - b.passage);
 
-  if (!docs.length) return <Notice>Add a judgment in Documents first, with the type “Judgment”.</Notice>;
+  if (!docs.length) return <Notice>Attach a judgment above, with the type “Judgment”.</Notice>;
   return (
     <>
       <P>Mark what each paragraph does. A party's argument is not the court's holding.</P>
