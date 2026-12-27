@@ -10,9 +10,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
+import { DRAFT_LINE } from '@/src/draftNote';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
 import { complaintHtml, letterFileName } from '@/src/missing/letter';
 import { LetterView } from '@/src/missing/LetterView';
+import { DraftBadge } from '@/src/ui/DraftBadge';
 import { letterPhotos, mapUrl } from '@/src/missing/support';
 import { Body, Btn, Card, Gate, H1, H2, LinkRow, Notice, Page, Steps, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
@@ -63,6 +65,7 @@ export default function MissingResultScreen() {
           </View>
           {!!error && <Notice testID="missing-pdf-error">{say(error)}</Notice>}
           {withoutPhotos && <Btn testID="missing-save-no-photos" kind="light" label={say('Make it without photos')} onPress={() => run('save', true)} />}
+          {!!html && <DraftBadge text={say(DRAFT_LINE)} />}
           {!!html && <LetterView html={html} title={say('Your complaint draft')} />}
           <Card>
             <H2>{say('What to do now')}</H2>

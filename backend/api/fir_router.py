@@ -413,7 +413,9 @@ async def fir_get_session_draft(
     if not draft:
         raise HTTPException(404, "Draft not ready yet")
 
-    return {"session_id": session_id, "draft_text": draft}
+    # draft_text is shown on the screen; letter_text is what is copied and printed.
+    from fir_pdf import letter_for_paper
+    return {"session_id": session_id, "draft_text": draft, "letter_text": letter_for_paper(draft)}
 
 
 # ── v3.3: Pause session ───────────────────────────────────────────────────────
@@ -560,7 +562,7 @@ async def fir_get_pdf(session_id: str, user: Optional[dict] = Depends(current_us
         content=await asyncio.to_thread(build_fir_pdf, draft, files, contents),
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="FIR_Draft_{session_id[:8]}.pdf"',
+            "Content-Disposition": f'attachment; filename="Police_Complaint_{session_id[:8]}.pdf"',
             "Cache-Control": "no-cache",
         },
     )
@@ -782,7 +784,7 @@ async def voter_generate_pdf(body: VoterPdfRequest):
     story = [
         # MANDATORY DISCLAIMER — page 1
         Paragraph(
-            "<b>DRAFT, NOT A GOVERNMENT DOCUMENT.</b> DHARA has prepared this draft to help you. "
+            "⚠ <b>IMPORTANT NOTICE:</b> DHARA has prepared this draft to help you. "
             "This document has not been submitted to the Election Commission of India. "
             "You must submit it yourself at voters.eci.gov.in or at your local ERO office.",
             warn_style,

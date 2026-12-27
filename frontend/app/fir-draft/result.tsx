@@ -52,6 +52,8 @@ export default function FIRResult() {
 
   // P0-Fix1: draft is fetched from the server, never from URL params
   const [draftText, setDraftText] = useState('');
+  // What leaves the app: the same letter without the draft note
+  const [letterText, setLetterText] = useState('');
   const [draftLoading, setDraftLoading] = useState(true);
   const [draftError, setDraftError] = useState('');
   const [copyDone, setCopyDone] = useState(false);
@@ -88,6 +90,7 @@ export default function FIRResult() {
         if (!res.ok) throw new Error(`Server error: ${res.status}`);
         const data = await res.json();
         setDraftText(data.draft_text || '');
+        setLetterText(data.letter_text || data.draft_text || '');
         // P0-Fix1e: clear local interview state after successful draft load
         await AsyncStorage.removeItem('fir_draft_state').catch(() => {});
         await AsyncStorage.removeItem('gk_fir_session').catch(() => {});
@@ -132,28 +135,24 @@ export default function FIRResult() {
 
   // ── Copy to clipboard ──────────────────────────────────────────────────────
   const handleCopy = useCallback(() => {
-    if (!draftText) return;
+    if (!letterText) return;
     if (Platform.OS === 'web') {
-      navigator.clipboard?.writeText(draftText).catch(() => {});
+      navigator.clipboard?.writeText(letterText).catch(() => {});
     } else {
-      Clipboard.setString(draftText);
+      Clipboard.setString(letterText);
     }
     setCopyDone(true);
     setTimeout(() => setCopyDone(false), 2500);
-  }, [draftText]);
+  }, [letterText]);
 
   // ── Print ──────────────────────────────────────────────────────────────────
   const handlePrint = useCallback(async () => {
-    if (!draftText) return;
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/>
+    if (!letterText) return;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Police Complaint</title>
 <style>body{padding:24px;font-family:Arial,sans-serif;}
-h2{color:#082B4F;font-size:18px;margin-bottom:4px;}
-.warn{background:#FFF4E6;border-left:4px solid #E8B956;padding:10px;font-size:12px;color:#555;margin-bottom:16px;}
 pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New',monospace;}</style>
 </head><body>
-<h2>Police Complaint Draft</h2>
-<div class="warn"><strong>CITIZEN DRAFT — NOT A REGISTERED FIR.</strong> Not a government document. Present at any police station for official registration under Section 173(1) BNSS.</div>
-<pre>${draftText.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
+<pre>${letterText.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
 </body></html>`;
     if (Platform.OS === 'web') {
       const blob = new Blob([html], { type: 'text/html' });
@@ -167,29 +166,29 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
         Alert.alert('Print unavailable', 'Use Export PDF instead.');
       }
     }
-  }, [draftText]);
+  }, [letterText]);
 
   // ── Share as text ──────────────────────────────────────────────────────────
   const handleShare = useCallback(async () => {
-    if (!draftText) return;
+    if (!letterText) return;
     setSharing(true);
     try {
-      await shareExternal({ message: draftText, title: 'Police Complaint Draft' });
+      await shareExternal({ message: letterText, title: 'Police Complaint' });
     } catch {
       Alert.alert('Share failed', 'Could not share the draft.');
     } finally {
       setSharing(false);
     }
-  }, [draftText]);
+  }, [letterText]);
 
   // ── Export as .txt file ────────────────────────────────────────────────────
   const handleExport = useCallback(async () => {
-    if (!draftText) return;
+    if (!letterText) return;
     if (Platform.OS === 'web') {
-      const blob = new Blob([draftText], { type: 'text/plain' });
+      const blob = new Blob([letterText], { type: 'text/plain' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'Police_Complaint_Draft.txt';
+      a.href = url; a.download = 'Police_Complaint.txt';
       a.click();
       URL.revokeObjectURL(url);
       return;
@@ -197,18 +196,18 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
     try {
       const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory;
       if (!dir) throw new Error('No directory available');
-      const fileUri = dir + `FIR_Draft_${Date.now()}.txt`;
-      await FileSystem.writeAsStringAsync(fileUri, draftText, { encoding: FileSystem.EncodingType.UTF8 });
+      const fileUri = dir + `Police_Complaint_${Date.now()}.txt`;
+      await FileSystem.writeAsStringAsync(fileUri, letterText, { encoding: FileSystem.EncodingType.UTF8 });
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
-        await Sharing.shareAsync(fileUri, { mimeType: 'text/plain', dialogTitle: 'Save FIR Draft' });
+        await Sharing.shareAsync(fileUri, { mimeType: 'text/plain', dialogTitle: 'Save complaint' });
       } else {
         Alert.alert('Saved', 'Draft exported successfully.');
       }
     } catch {
       Alert.alert('Export failed', 'Could not export the draft. Use Share instead.');
     }
-  }, [draftText]);
+  }, [letterText]);
 
   // ── v3.3: Download PDF ────────────────────────────────────────────────────
   const handleDownloadPdf = useCallback(async () => {
@@ -231,7 +230,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
       }
       const dir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
       if (!dir) throw new Error('No directory');
-      const fileUri = dir + `FIR_Draft_${sessionId.slice(0, 8)}.pdf`;
+      const fileUri = dir + `Police_Complaint_${sessionId.slice(0, 8)}.pdf`;
       const dl = await FileSystem.downloadAsync(pdfUrl, fileUri, {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });

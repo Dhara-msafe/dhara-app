@@ -1,9 +1,9 @@
 import { StyleSheet, Text } from 'react-native';
 import { DRAFT_LINE } from '@/src/draftNote';
 
-/** Sits above a letter on the screen, the same words that print with it. */
-export const DraftBadge = () => (
-  <Text style={styles.badge} testID="draft-badge">{DRAFT_LINE}</Text>
+/** Sits above a letter on the screen. */
+export const DraftBadge = ({ text = DRAFT_LINE }: { text?: string }) => (
+  <Text style={styles.badge} testID="draft-badge">{text}</Text>
 );
 
 const styles = StyleSheet.create({

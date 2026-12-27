@@ -2,9 +2,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { DRAFT_LINE } from '@/src/draftNote';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
 import { letterFileName, spLetterHtml } from '@/src/missing/letter';
 import { LetterView } from '@/src/missing/LetterView';
+import { DraftBadge } from '@/src/ui/DraftBadge';
 import { letterPhotos } from '@/src/missing/support';
 import { Body, Btn, CallBtn, Card, DateBox, Gate, H1, H2, Notice, Page, Steps, TextBox, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
@@ -62,6 +64,7 @@ export default function MissingRefusedScreen() {
             <Btn testID="missing-sp-read" kind="light" icon={html ? 'eye-off-outline' : 'eye-outline'} label={say(html ? 'Hide it' : 'Read it')} busy={busy === 'read'} disabled={!!busy} onPress={() => run('read')} />
             {!!error && <Notice testID="missing-sp-error">{say(error)}</Notice>}
             {withoutPhoto && <Btn testID="missing-sp-no-photo" kind="light" label={say('Make it without photos')} onPress={() => run('save', true)} />}
+            {!!html && <DraftBadge text={say(DRAFT_LINE)} />}
             {!!html && <LetterView html={html} title={say('Write to the Superintendent of Police')} />}
           </>}
         </Card>

@@ -19,7 +19,6 @@ import { focusRingStyle } from '@/src/a11yFocus';
 import { shareExternal, shouldDispatch } from '@/src/outbound';
 import { letterHtml, pdfFileName } from '@/src/letterHtml';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
-import { withDraftLine } from '@/src/draftNote';
 import { DraftBadge } from '@/src/ui/DraftBadge';
 import { HowToSend } from '@/src/ui/HowToSend';
 
@@ -110,7 +109,7 @@ export default function DraftForm() {
 
   const onCopy = async () => {
     if (!generated) return;
-    await Clipboard.setStringAsync(withDraftLine(generated));
+    await Clipboard.setStringAsync(generated);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -133,7 +132,7 @@ export default function DraftForm() {
   const onShare = async () => {
     if (!generated) return;
     try {
-      await shareExternal({ message: withDraftLine(generated) });
+      await shareExternal({ message: generated });
     } catch {}
   };
 

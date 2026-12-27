@@ -25,7 +25,6 @@ import * as Clipboard from 'expo-clipboard';
 import { handToAsk, noticeQuestion } from '@/src/chat/noticeQuestion';
 import { letterHtml, pdfFileName } from '@/src/letterHtml';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
-import { withDraftLine } from '@/src/draftNote';
 
 import { shareExternal } from '@/src/outbound';
 const c = theme.colors;
@@ -416,7 +415,7 @@ export default function Scan() {
   };
 
   const copyReply = async () => {
-    await Clipboard.setStringAsync(withDraftLine(reply));
+    await Clipboard.setStringAsync(reply);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
