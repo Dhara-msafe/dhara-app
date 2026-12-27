@@ -34,7 +34,7 @@ export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: st
             Both may use two lines; a one-line title limit cut "20-second
             panic trigger" to "20-second panic t…" on 360 px phones. */}
         <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{title}</Text>
-        {subtitle ? <Text style={styles.sub} numberOfLines={2} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{subtitle}</Text> : null}
+        {subtitle ? <Text style={styles.sub} numberOfLines={3} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{subtitle}</Text> : null}
       </View>
       {/* Redesign v3: SOS lives in the header on every screen (was a strip
           at the bottom of the screen). */}

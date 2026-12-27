@@ -8,7 +8,8 @@
  * back and forward arrows turn around in right-to-left languages. For those
  * languages the web build also reads "left" and "right" in styles as the side a
  * line starts and ends on; phones already do that themselves.
- * Packages in node_modules and src/lang itself are left alone.
+ * Packages in node_modules and src/lang itself are left alone. Visitor help keeps
+ * its own text: it follows the language the visitor picked, not the app's.
  */
 const path = require('path');
 
@@ -37,6 +38,7 @@ const pathTo = (file, target) => {
   const source = path.relative(path.dirname(file), target).split(path.sep).join('/');
   return source.startsWith('.') ? source : `./${source}`;
 };
+const VISITOR = [path.join('app', 'visitor'), path.join('src', 'visitor')];
 const inside = (file, dir) => file.startsWith(path.join(ROOT, dir) + path.sep);
 
 module.exports = function appLanguage({ types: t }) {
@@ -68,6 +70,7 @@ module.exports = function appLanguage({ types: t }) {
       Program(program, state) {
         const file = state.filename || '';
         if (!(inside(file, 'app') || inside(file, 'src')) || inside(file, path.join('src', 'lang'))) return;
+        const ownText = VISITOR.some((dir) => inside(file, dir));
         let changed = false;
         for (const node of program.get('body')) {
           if (node.isImportDeclaration() && node.node.source.value === '@expo/vector-icons'
@@ -77,7 +80,7 @@ module.exports = function appLanguage({ types: t }) {
             changed = true;
             continue;
           }
-          if (!node.isImportDeclaration() || node.node.source.value !== 'react-native') continue;
+          if (ownText || !node.isImportDeclaration() || node.node.source.value !== 'react-native') continue;
           if (node.node.importKind === 'type') continue;
           const ours = [];
           const rest = [];
@@ -104,6 +107,7 @@ module.exports = function appLanguage({ types: t }) {
             if (turns) turnSide(prop);
           },
           JSXOpeningElement(element) {
+            if (ownText) return;
             const { name, attributes } = element.node;
             if (t.isJSXIdentifier(name) && NAMES.has(name.name)) return;
             const props = t.isJSXIdentifier(name, { name: 'Marker' }) ? MARKER_PROPS : SPOKEN_PROPS;

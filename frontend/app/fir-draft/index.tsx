@@ -1481,7 +1481,7 @@ ${data.bot_message}`);
 
           <View style={styles.otherRows}>
             {OTHER_LETTERS.map((o) => (
-              <Pressable key={o.route} testID={o.testID} style={(s) => [styles.otherRow, focusRingStyle(s)]} onPress={() => router.push(o.route)} accessibilityRole="button" accessibilityLabel={`${o.title} ${o.sub}`}>
+              <Pressable key={o.route} testID={o.testID} style={(s) => [styles.otherRow, focusRingStyle(s)]} onPress={() => router.push(o.route)} accessibilityRole="button" accessibilityLabel={`${o.title}, ${o.sub}`}>
                 <Ionicons name={o.icon} size={20} color={NAVY} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.otherTitle}>{o.title}</Text>

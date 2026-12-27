@@ -15,6 +15,7 @@ import { BlurView } from 'expo-blur';
 import { focusRingStyle } from '../a11yFocus';
 import { BAND_SIZE, Wheel, wheelStyles } from '../familyJourney/TimeWheelPicker';
 import { MESSAGE_LANGUAGES, isMessageLanguage, type MessageLanguage } from '../messageLanguage';
+import { isOffered } from '../languages';
 import { theme } from '../theme';
 import { updateLinkLanguage, type InviteLink } from '../trustedCircle/api';
 import { glassSurface } from '../ui/glass';
@@ -42,7 +43,7 @@ function LanguageWheel({ visible, title = 'Message language', action = 'Save', i
   onPick: (code: MessageLanguage | null) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const codes: (MessageLanguage | null)[] = [...(allowOwn ? [null] : []), ...MESSAGE_LANGUAGES.map((l) => l.code)];
+  const codes: (MessageLanguage | null)[] = [...(allowOwn ? [null] : []), ...MESSAGE_LANGUAGES.filter((l) => isOffered(l.code) || l.code === initial).map((l) => l.code)];
   const start = Math.max(0, codes.indexOf(initial));
   const [index, setIndex] = useState(start);
   const [mounted, setMounted] = useState(visible);

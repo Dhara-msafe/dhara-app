@@ -80,7 +80,7 @@ export default function FraudCaseScreen() {
               >
                 <Ionicons name={isDone ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={isDone ? c.success : c.navy} />
                 <View style={styles.flex}>
-                  <Text style={[styles.stepTitle, isDone && { color: c.success }]}>{`${i + 1}. ${step.title}`}</Text>
+                  <Text style={[styles.stepTitle, isDone && { color: c.success }]}>{`${i + 1}. `}<Text style={[styles.stepTitle, isDone && { color: c.success }]}>{step.title}</Text></Text>
                   <Text style={styles.body}>{step.detail}</Text>
                 </View>
               </Pressable>

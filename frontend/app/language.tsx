@@ -10,7 +10,7 @@ import { useAuth, Language } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { trackEvent } from '@/src/analytics';
 import { focusRingStyle } from '@/src/a11yFocus';
-import { LANGUAGES } from '@/src/languages';
+import { LANGUAGES, isOffered } from '@/src/languages';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
 import { UI_V22_S10 } from '@/src/uiV22Flags';
 
@@ -34,9 +34,10 @@ export default function LanguageSelect() {
 
   const normalise = (s: string) => s.toLowerCase().normalize('NFC');
   const q = normalise(query.trim());
+  const offered = LANGUAGES.filter((l) => isOffered(l.code) || l.code === language.code);
   const filtered = q.length === 0
-    ? LANGUAGES
-    : LANGUAGES.filter(
+    ? offered
+    : offered.filter(
         l =>
           normalise(l.name).includes(q) ||
           normalise(l.native).includes(q) ||
