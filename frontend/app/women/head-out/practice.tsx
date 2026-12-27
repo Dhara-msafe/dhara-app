@@ -145,7 +145,7 @@ const st = StyleSheet.create({
   badge: { backgroundColor: c.gold, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
   badgeText: { fontSize: 12, fontWeight: '900', color: c.navy, letterSpacing: 1 },
   nobody: { flex: 1, fontSize: 13, lineHeight: 18, color: '#5C6B7A' },
-  map: { height: 190, borderRadius: 18, backgroundColor: '#E8EEF4', overflow: 'hidden', padding: 14, justifyContent: 'flex-end', borderWidth: 2, borderColor: c.gold, borderStyle: 'dashed' },
+  map: { minHeight: 190, paddingTop: 120, borderRadius: 18, backgroundColor: '#E8EEF4', overflow: 'hidden', paddingHorizontal: 14, paddingBottom: 14, justifyContent: 'flex-end', borderWidth: 2, borderColor: c.gold, borderStyle: 'dashed' },
   route: { position: 'absolute', left: '20%', right: '18%', top: 60, height: 44, borderTopWidth: 4, borderRightWidth: 4, borderColor: '#2F6FED', borderTopRightRadius: 30 },
   pin: { position: 'absolute', width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(47,111,237,0.25)', alignItems: 'center', justifyContent: 'center' },
   pinDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#2F6FED', borderWidth: 2, borderColor: '#FFFFFF' },

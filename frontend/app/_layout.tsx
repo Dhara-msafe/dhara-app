@@ -32,6 +32,7 @@ import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
 import { PermissionWhyHost } from "@/src/permissions/PermissionWhy";
 import { AuthProvider, useAuth } from "@/src/auth";
+import { DirectionRoot } from "@/src/lang/DirectionRoot";
 import { needsProfileCompletion, PROFILE_GUARD_SKIP } from "@/src/profileCompletion";
 import { needsStateStep, STATE_ASKED_KEY } from "@/src/stateStep";
 import { consentVersionKey, isCurrentConsent } from "@/src/consentStorage";
@@ -599,6 +600,7 @@ export default function RootLayout() {
               opted out, so src/analytics creates it only after analytics consent. */}
           <PhoneStatusBarSpace>
             <AuthProvider>
+            <DirectionRoot>
               <EvidenceRecorderProvider>
 
               <AnalyticsIdentitySync />
@@ -653,6 +655,7 @@ export default function RootLayout() {
                   Renders nothing unless EXPO_PUBLIC_VOICE_SAFETY_V1=true. */}
               <HandsFreeSafety />
               </EvidenceRecorderProvider>
+            </DirectionRoot>
             </AuthProvider>
           </PhoneStatusBarSpace>
         </KeyboardProvider>

@@ -17,6 +17,7 @@ No secret is needed: ID tokens are checked against Google's public keys, and
 the project id is not confidential.
 """
 import os
+import re
 import time
 import uuid
 import logging
@@ -60,12 +61,20 @@ class FirebaseSignInIn(BaseModel):
     terms_accepted: bool = False
     referral_code: Optional[str] = Field(None, max_length=24)  # someone's Dhara ID
     terms_version: str = TERMS_VERSION
+    # The language picked on the first screen, so the code email is in it too.
+    language: Optional[str] = Field(None, max_length=16)
 
 
 class AuthOut(BaseModel):
     token: str
     user: dict
     is_new: bool = False
+
+
+def clean_language(code: Optional[str]) -> str:
+    """A language code like the ones the app sends ("hi", "mni"), else English."""
+    code = (code or "").strip().lower()
+    return code if re.fullmatch(r"[a-z]{2,3}", code) else "en"
 
 
 def firebase_enabled() -> bool:
@@ -239,7 +248,7 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
         "email": email,
         "name": name,
         "phone": (body.phone or "").strip(),
-        "language": "en",
+        "language": clean_language(getattr(body, "language", None)),
         "is_pro": False,
         "pro_since": None,
         "pro_samples_used": 0,

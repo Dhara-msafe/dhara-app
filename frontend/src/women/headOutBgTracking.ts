@@ -29,6 +29,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { storage } from '@/src/utils/storage';
 import { API_BASE } from '@/src/auth';
+import { outsideWords } from '../lang/outside';
 import { onJourneyFix, clearJourneyAlertTarget, heldRouteVersion, adoptServerRoute, askNotMoving, flushPendingAnswer } from '@/src/women/headOutJourneyAlerts';
 import { parseServerRoute, withRouteVersion } from './serverRoute';
 import { fetchWithTimeout, valueWithin } from '../utils/fetchTimeout';
@@ -229,6 +230,7 @@ export async function startJourneyBgTracking(opts: {
     };
     await AsyncStorage.setItem(K_CTX, JSON.stringify(ctx));
     await quietLocationServiceNotice();
+    const { say } = await outsideWords();
     await Location.startLocationUpdatesAsync(BG_TASK, {
       // 20 Dec 2026 (Callistus: "very very precise"): navigation-grade GPS,
       // every 2 s / 3 m (server accepts one every 1 s). Standing still sends
@@ -242,8 +244,8 @@ export async function startJourneyBgTracking(opts: {
       showsBackgroundLocationIndicator: true,
       foregroundService: {
         // The visible notification D-42 requires: honest about what runs and why.
-        notificationTitle: 'DHARA — journey sharing is on',
-        notificationBody: 'Your live location is shared with your Trusted Circle until you mark yourself safe.',
+        notificationTitle: say('DHARA — journey sharing is on'),
+        notificationBody: say('Your live location is shared with your Trusted Circle until you mark yourself safe.'),
         notificationColor: '#0B2545',
         killServiceOnDestroy: false,             // keep tracking with the app swiped away
       },
@@ -269,9 +271,10 @@ async function quietLocationServiceNotice(): Promise<void> {
   if (Platform.OS !== 'android') return;
   try {
     const N = await import('expo-notifications');
+    const { say } = await outsideWords();
     await N.setNotificationChannelAsync(LOCATION_SERVICE_CHANNEL_ID, {
-      name: 'Location service (required by Android)',
-      description: "Android shows this while DHARA shares your journey. Your trip card shows the details.",
+      name: say('Location service (required by Android)'),
+      description: say("Android shows this while DHARA shares your journey. Your trip card shows the details."),
       // 21 Dec 2026 (Callistus: live location stopped in the pocket after a
       // while): LOW, not MIN. Still silent and collapsed, but a fully hidden
       // service notice lets some phones (vivo, OPPO, Xiaomi...) treat the

@@ -31,6 +31,14 @@ export const LANGUAGES: Language[] = [
   { code: 'brx', name: 'Bodo', native: "बर'", tts: 'brx-IN' },
 ];
 
+/**
+ * Still our own first wording, not yet read by a native speaker, so nobody can
+ * pick them for now. An account that already has one keeps it. Take a code out
+ * of this list to offer it.
+ */
+const NOT_OFFERED = ['brx', 'mni', 'sat'];
+export const isOffered = (code: string): boolean => !NOT_OFFERED.includes(code);
+
 /** The Language for a profile code, or null when the code is unknown/empty. */
 export function languageForCode(code: string | null | undefined): Language | null {
   if (!code) return null;

@@ -73,11 +73,11 @@ test('nothing becomes unreachable: Head out and Family Journey become tiles', ()
   );
 });
 
-test('the new tile labels exist, English-only on purpose', () => {
+test('the new tile labels exist, their translations are in the word lists', () => {
   assert.match(i18n, /'j\.headout':\s*\{ en: 'Head out safely' \}/);
   assert.match(i18n, /'j\.family':\s*\{ en: 'Family Journey' \}/);
-  // tr() falls back to en, so these render in English rather than as raw keys
-  assert.match(i18n, /return \(m as any\)\[lang\] \?\? m\.en \?\? key;/);
+  // tr() looks the English up in the word lists, so these never show as raw keys
+  assert.match(i18n, /return m\[lang\] \?\? translate\(m\.en, lang\);/);
 });
 
 test('the Ask card and Help journeys are untouched', () => {

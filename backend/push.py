@@ -244,9 +244,11 @@ async def _claim_idempotency(db, key: str) -> bool:
         return True  # store hiccup: better a rare duplicate than a lost safety alert
 
 
-async def send_push(recipients: list[str], data: dict, idempotency_key: str | None = None) -> None:
+async def send_push(recipients: list[str], data: dict, idempotency_key: str | None = None,
+                    lang: str | None = None) -> None:
     """Send `data` (must include title and message) to every registered
-    Android device of each user_id in `recipients`.
+    Android device of each user_id in `recipients`. `lang` is the language
+    picked for these people, instead of the one saved on their account.
 
     Raises RuntimeError if FCM is not configured or every send failed, so the
     caller's try/except can log it. Partial failures are logged, not raised.
@@ -278,19 +280,29 @@ async def send_push(recipients: list[str], data: dict, idempotency_key: str | No
         return
 
     devices = await db.push_devices.find(
-        {"user_id": {"$in": list(allowed)}}, {"_id": 0, "token": 1, "platform": 1}
+        {"user_id": {"$in": list(allowed)}}, {"_id": 0, "user_id": 1, "token": 1, "platform": 1}
     ).to_list(1000)
-    targets = [d["token"] for d in devices if (d.get("platform") or "").lower() in SENDABLE_PLATFORMS]
+    devices = [d for d in devices if (d.get("platform") or "").lower() in SENDABLE_PLATFORMS]
+    targets = [d["token"] for d in devices]
     if not targets:
         logger.info("[push] no Android device registered for %d recipient(s)", len(allowed))
         return
+
+    # Each person reads it in the language of their own account. The saved copy
+    # for the bell stays English: the app translates it on screen.
+    from services import lang_text
+    languages = await lang_text.languages_of(db, list({d.get("user_id") for d in devices}))
+    if lang:
+        languages = {d.get("user_id"): lang for d in devices}
+    texts = {lang: lang_text.push_data(data, lang) for lang in {"en", *languages.values()}}
 
     access = await _access_token()
     url = FCM_SEND_URL.format(project=project)
     sent, failed, dead = 0, 0, []
     async with httpx.AsyncClient(timeout=10.0, headers={"Authorization": f"Bearer {access}"}) as client:
         results = await asyncio.gather(
-            *(client.post(url, json=_build_message(t, data)) for t in targets),
+            *(client.post(url, json=_build_message(d["token"], texts[languages.get(d.get("user_id"), "en")]))
+              for d in devices),
             return_exceptions=True,
         )
     for token, res in zip(targets, results):

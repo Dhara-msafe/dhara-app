@@ -34,7 +34,7 @@ export function JourneyHeader({ title, subtitle }: { title: string; subtitle?: s
     return <PageTitleRow title={title} subtitle={subtitle} backTestID="fj-back" testID="fj-title-row" />;
   }
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
+    <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
       <Pressable onPress={() => router.back()} hitSlop={8} style={(s) => [styles.back, focusRingStyle(s)]} testID="fj-back" accessibilityRole="button" accessibilityLabel="Go back">
         <Ionicons name="chevron-back" size={24} color="#fff" />
       </Pressable>
