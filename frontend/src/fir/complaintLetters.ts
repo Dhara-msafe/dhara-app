@@ -101,7 +101,7 @@ export function extraLetter(c: ComplaintSession): ExtraLetter | null {
       type: 'bank_fraud',
       title: 'Letter to your bank',
       goesTo: 'your bank, not the police',
-      why: 'Call 1930 and your bank now. Then give this letter to ask for your money back.',
+      why: 'Call 1930 and your bank now. Then use this draft to report it to the bank in writing.',
       answers: known({
         ...about(c), txn_date: when(c), amount: amountIn(money), account: accountIn(money),
         txn_id: transaction, paid_to: paidTo, how: story,
@@ -126,7 +126,7 @@ export function extraLetter(c: ComplaintSession): ExtraLetter | null {
 // Kept in memory only: these answers must never be in a web address.
 let waiting: { type: string; answers: Answers } | null = null;
 
-export function handOver(type: DraftType, answers: Answers): void {
+export function handOver(type: string, answers: Answers): void {
   waiting = { type, answers };
 }
 

@@ -239,7 +239,7 @@ function msgId() {
 
 export default function FirDraftScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ resumeId?: string }>();
+  const params = useLocalSearchParams<{ resumeId?: string; module?: string }>();
   const { user } = useAuth();
   const { token } = useAuth();
   const insets = useSafeAreaInsets();
@@ -296,7 +296,9 @@ export default function FirDraftScreen() {
   const [language, setLanguage] = useState('en');
   const [sessionStarted, setSessionStarted] = useState(false);
   // ── Module selection ───────────────────────────────────────────────────────
-  const [selectedModule, setSelectedModule] = useState<ModuleKey | null>(null);
+  const [selectedModule, setSelectedModule] = useState<ModuleKey | null>(
+    () => INCIDENT_MODULES.find((m) => m.key === params.module)?.key ?? null,
+  );
 
   // ── Voice recording ────────────────────────────────────────────────────────
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
