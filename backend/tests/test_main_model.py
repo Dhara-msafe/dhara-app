@@ -89,3 +89,16 @@ def test_an_incomplete_letter_is_replaced_by_the_fixed_one(monkeypatch, answer, 
     letter, _ = draft(monkeypatch, answer, language, language_name)
     assert "AI LETTER" not in letter
     assert f"Subject: {SUBJECT}" in letter and "9000000000" in letter and "NALSA 15100" in letter
+
+
+@pytest.mark.parametrize("given, shown", [
+    ("19:00", "7:00 PM"), ("19:00:00", "7:00 PM"), ("00:05", "12:05 AM"), ("12:30", "12:30 PM"),
+    ("शाम करीब 7 बजे", "शाम करीब 7 बजे"), ("around 7 pm", "around 7 pm"), (None, None),
+])
+def test_the_time_is_written_the_way_people_say_it(given, shown):
+    assert fir_engine._plain_time(given) == shown
+
+
+def test_the_same_word_twice_with_a_slash_is_not_used(monkeypatch):
+    letter, _ = draft(monkeypatch, f"{LETTER}{HINDI}\nநான் எழுதுகிறேன்/எழுதுகிறேன்.\n{END}", "hi", "Hindi")
+    assert "AI LETTER" not in letter
