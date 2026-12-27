@@ -15,8 +15,7 @@ import logging
 import re
 import unicodedata
 
-from services import ai_gateway
-from services.llm_client import LlmChat, UserMessage, light_model
+from services.llm_client import LlmChat, UserMessage, light_model, main_model
 
 logger = logging.getLogger("interpreter")
 
@@ -180,12 +179,6 @@ def problem(source: str, answer: str, src: str, tgt: str) -> str:
 
 
 # ── Translation ───────────────────────────────────────────────────────────────
-
-def main_model() -> tuple[str, str]:
-    """The model Ask really uses. The one in the settings may not be offered in
-    our region, and then the server switches to another one when it starts."""
-    return ai_gateway.PRIMARY.provider, ai_gateway.current_chat_model()
-
 
 async def _ask(model: tuple[str, str], system: str, text: str) -> str:
     chat = LlmChat(system_message=system).with_model(*model).with_params(temperature=0, max_tokens=2048)
