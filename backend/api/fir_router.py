@@ -577,7 +577,11 @@ class VoterPdfRequest(BaseModel):
 
 @router.post("/voter/pdf")
 async def voter_generate_pdf(body: VoterPdfRequest):
-    """Generate a Form 6 or Form 8 voter roll application PDF using the existing reportlab engine."""
+    """The answers for Form 6 or Form 8 on one page, to copy onto the official form.
+
+    Only app builds from before 28 Dec 2026 call this. Newer ones fill the
+    official form on the phone (frontend/src/voter/fill.ts).
+    """
     import io
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -586,6 +590,7 @@ async def voter_generate_pdf(body: VoterPdfRequest):
     from reportlab.lib.colors import HexColor
     from fastapi.responses import Response as _Resp
     import datetime
+    import fir_pdf
 
     if body.form_type not in ("form6", "form8"):
         raise HTTPException(400, "form_type must be 'form6' or 'form8'")
@@ -596,19 +601,18 @@ async def voter_generate_pdf(body: VoterPdfRequest):
     # ── Labels by language ────────────────────────────────────────────────────
     form_titles = {
         "form6": {
-            "en": "Form 6 — Application for Inclusion of Name in Electoral Roll",
-            "hi": "फॉर्म 6 — मतदाता सूची में नाम जोड़ने का आवेदन",
-            "mr": "फॉर्म 6 — मतदार यादीत नाव समाविष्ट करण्याचा अर्ज",
+            "en": "Your answers for Form 6 (new voter)",
+            "hi": "फॉर्म 6 के लिए आपके जवाब (नया मतदाता)",
+            "mr": "फॉर्म 6 साठी तुमची उत्तरे (नवीन मतदार)",
         },
         "form8": {
-            "en": "Form 8 — Application for Correction / Shifting of Voter Registration",
-            "hi": "फॉर्म 8 — मतदाता पंजीकरण सुधार / स्थानांतरण आवेदन",
-            "mr": "फॉर्म 8 — मतदार नोंदणी दुरुस्ती / बदली अर्ज",
+            "en": "Your answers for Form 8 (moved or wrong details)",
+            "hi": "फॉर्म 8 के लिए आपके जवाब (नया पता या गलत जानकारी)",
+            "mr": "फॉर्म 8 साठी तुमची उत्तरे (नवीन पत्ता किंवा चुकीची माहिती)",
         },
     }
 
     checklist_label = {"en": "Documents to Attach", "hi": "संलग्न दस्तावेज़", "mr": "जोडावयाचे दस्तऐवज"}
-    sub_note_label  = {"en": "Submission Note", "hi": "जमा करने की जानकारी", "mr": "सादरीकरण नोट"}
     field_labels_f6 = {
         "en": {
             "applicant_name_en": "Full Name",
@@ -681,19 +685,19 @@ async def voter_generate_pdf(body: VoterPdfRequest):
                 "Proof of age (Aadhaar / birth certificate / school leaving certificate)",
                 "Proof of residence (Aadhaar / utility bill / bank passbook)",
                 "Recent passport-size photograph",
-                "Completed Form 6 (this document)",
+                "The official Form 6, filled and signed by you",
             ],
             "hi": [
                 "आयु प्रमाण (आधार / जन्म प्रमाण पत्र / विद्यालय छोड़ने का प्रमाण पत्र)",
                 "निवास प्रमाण (आधार / बिजली बिल / बैंक पासबुक)",
                 "हालिया पासपोर्ट आकार की फोटो",
-                "भरा हुआ फॉर्म 6 (यह दस्तावेज़)",
+                "आधिकारिक फॉर्म 6, आपका भरा और हस्ताक्षर किया हुआ",
             ],
             "mr": [
                 "वयाचा पुरावा (आधार / जन्म दाखला / शाळा सोडल्याचा दाखला)",
                 "निवासाचा पुरावा (आधार / वीज बिल / बँक पासबुक)",
                 "अलीकडील पासपोर्ट आकाराचा फोटो",
-                "भरलेला फॉर्म 6 (हा दस्तऐवज)",
+                "अधिकृत फॉर्म 6, तुम्ही भरलेला आणि सही केलेला",
             ],
         },
         "form8": {
@@ -702,35 +706,40 @@ async def voter_generate_pdf(body: VoterPdfRequest):
                 "Proof of new address (Aadhaar / utility bill)",
                 "Supporting document for correction (Aadhaar / PAN / birth certificate)",
                 "Recent passport-size photograph",
-                "Completed Form 8 (this document)",
+                "The official Form 8, filled and signed by you",
             ],
             "hi": [
                 "वर्तमान वोटर ID / EPIC (प्रति)",
                 "नए पते का प्रमाण (आधार / बिजली बिल)",
                 "सुधार के लिए समर्थन दस्तावेज़",
                 "हालिया पासपोर्ट आकार की फोटो",
-                "भरा हुआ फॉर्म 8 (यह दस्तावेज़)",
+                "आधिकारिक फॉर्म 8, आपका भरा और हस्ताक्षर किया हुआ",
             ],
             "mr": [
                 "सध्याचे मतदार ID / EPIC (प्रत)",
                 "नवीन पत्त्याचा पुरावा (आधार / वीज बिल)",
                 "दुरुस्तीसाठी सहाय्यक दस्तऐवज",
                 "अलीकडील पासपोर्ट आकाराचा फोटो",
-                "भरलेला फॉर्म 8 (हा दस्तऐवज)",
+                "अधिकृत फॉर्म 8, तुम्ही भरलेला आणि सही केलेला",
             ],
         },
     }
+    form_no = "6" if body.form_type == "form6" else "8"
     submission_notes = {
-        "form6": {
-            "en": "Submit this form with the above documents to your local Electoral Registration Officer (ERO) or upload at voters.eci.gov.in",
-            "hi": "यह फॉर्म दस्तावेजों के साथ स्थानीय ERO को जमा करें या voters.eci.gov.in पर अपलोड करें।",
-            "mr": "हा फॉर्म दस्तऐवजांसह स्थानिक ERO कडे जमा करा किंवा voters.eci.gov.in वर अपलोड करा.",
-        },
-        "form8": {
-            "en": "Submit this form with the above documents to your Electoral Registration Officer (ERO) or upload at voters.eci.gov.in",
-            "hi": "यह फॉर्म दस्तावेजों के साथ ERO को जमा करें या voters.eci.gov.in पर अपलोड करें।",
-            "mr": "हा फॉर्म दस्तऐवजांसह ERO कडे जमा करा किंवा voters.eci.gov.in वर अपलोड करा.",
-        },
+        "en": f"Copy these answers onto the official Form {form_no} from voters.eci.gov.in, or fill it online there. "
+              "Sign it and hand it to your booth officer (BLO) or the Electoral Registration Officer (ERO). "
+              "This page is not the form, and it has not been sent to anyone.",
+        "hi": f"ये जवाब voters.eci.gov.in के आधिकारिक फॉर्म {form_no} पर लिखें, या वहीं ऑनलाइन भरें। "
+              "उस पर हस्ताक्षर करके अपने बूथ अधिकारी (BLO) या ERO को दें। "
+              "यह पन्ना वह फॉर्म नहीं है, और इसे कहीं भेजा नहीं गया है।",
+        "mr": f"ही उत्तरे voters.eci.gov.in वरील अधिकृत फॉर्म {form_no} वर लिहा, किंवा तिथेच ऑनलाइन भरा. "
+              "त्यावर सही करून तुमच्या बूथ अधिकाऱ्याला (BLO) किंवा ERO ला द्या. "
+              "हे पान तो फॉर्म नाही, आणि ते कुठेही पाठवलेले नाही.",
+    }
+    change_types = {
+        "F8Q2_A": {"en": "Moved to a new address", "hi": "नए पते पर गए", "mr": "नवीन पत्त्यावर गेले"},
+        "F8Q2_B": {"en": "Name or date of birth is wrong", "hi": "नाम या जन्म तिथि गलत है", "mr": "नाव किंवा जन्मतारीख चुकीची आहे"},
+        "F8Q2_C": {"en": "Voter ID number is missing or wrong", "hi": "वोटर ID नंबर नहीं है या गलत है", "mr": "मतदार ID नंबर नाही किंवा चुकीचा आहे"},
     }
 
     # ── Build PDF ─────────────────────────────────────────────────────────────
@@ -740,7 +749,11 @@ async def voter_generate_pdf(body: VoterPdfRequest):
         rightMargin=2.2 * cm, leftMargin=2.2 * cm,
         topMargin=2 * cm, bottomMargin=2 * cm,
     )
+    fir_pdf._register_fonts()
     styles = getSampleStyleSheet()
+    for name, face in (("Normal", "Hind-Regular"), ("Heading1", "Hind-Bold"), ("Heading2", "Hind-Bold")):
+        styles[name].fontName = face
+        styles[name].shaping = fir_pdf._SHAPING
     navy = HexColor("#1B2B5B")
     gold = HexColor("#C9973A")
 
@@ -782,16 +795,10 @@ async def voter_generate_pdf(body: VoterPdfRequest):
     applicant_name = str(answers.get("applicant_name_en", "Applicant")).replace("&", "&amp;")
 
     story = [
-        # MANDATORY DISCLAIMER — page 1
-        Paragraph(
-            "⚠ <b>IMPORTANT NOTICE:</b> DHARA has prepared this draft to help you. "
-            "This document has not been submitted to the Election Commission of India. "
-            "You must submit it yourself at voters.eci.gov.in or at your local ERO office.",
-            warn_style,
-        ),
+        Paragraph(submission_notes[lang], warn_style),
         HRFlowable(width="100%", thickness=1, color=gold, spaceAfter=10),
         Paragraph(form_titles[body.form_type][lang].replace("&", "&amp;"), title_style),
-        Paragraph(f"Prepared by DHARA · {ts} · For: {applicant_name}", footer_style),
+        Paragraph(f"DHARA · {ts} · {applicant_name}", footer_style),
         Spacer(1, 0.4 * cm),
         HRFlowable(width="100%", thickness=0.5, color=HexColor("#DDDDDD"), spaceAfter=10),
     ]
@@ -799,6 +806,10 @@ async def voter_generate_pdf(body: VoterPdfRequest):
     # ── Field values ──────────────────────────────────────────────────────────
     for field, label in field_labels.items():
         val = answers.get(field)
+        if field == "declaration":
+            continue  # it is made by signing the official form
+        if field == "change_type":
+            val = change_types.get(str(val), {}).get(lang, val)
         if val and str(val).strip():
             safe_label = label.replace("&", "&amp;")
             safe_val = str(val).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -812,24 +823,10 @@ async def voter_generate_pdf(body: VoterPdfRequest):
     story.append(Paragraph(checklist_label[lang].upper(), section_style))
     for item in checklists[body.form_type][lang]:
         safe_item = item.replace("&", "&amp;")
-        story.append(Paragraph(f"☐  {safe_item}", checklist_style))
+        story.append(Paragraph(f"•  {safe_item}", checklist_style))
 
     story.append(Spacer(1, 0.3 * cm))
     story.append(HRFlowable(width="100%", thickness=0.5, color=HexColor("#DDDDDD"), spaceAfter=8))
-
-    # ── Submission note ───────────────────────────────────────────────────────
-    story.append(Paragraph(sub_note_label[lang].upper(), section_style))
-    story.append(Paragraph(
-        submission_notes[body.form_type][lang].replace("&", "&amp;"),
-        note_style,
-    ))
-
-    story.append(Spacer(1, 0.8 * cm))
-    story.append(Paragraph(
-        "© DHARA · Prepared by Calvil Technologies · This is a citizen assistance draft, "
-        "not an official government document.",
-        footer_style,
-    ))
 
     doc.build(story)
     buf.seek(0)
