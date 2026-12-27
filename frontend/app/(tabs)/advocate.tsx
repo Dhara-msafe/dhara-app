@@ -100,6 +100,12 @@ export default function AdvocateTab() {
   // Registered advocate dashboard
   const cards = [
     {
+      icon: 'briefcase-outline' as const,
+      title: 'Advocate Studio',
+      sub: 'Prepare a matter: documents, facts, research, memorandum, orders and tasks',
+      onPress: () => router.push('/advocate-studio' as any),
+    },
+    {
       icon: 'mic-outline' as const,
       title: 'Consultation Notes',
       sub: 'Record consent, capture notes, and get an AI-structured draft',

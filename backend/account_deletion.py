@@ -82,6 +82,17 @@ async def hard_delete_user(db, user_id: str, keep_fir_grace: bool = True) -> dic
         ("issue_reports",         {"user_id": user_id}),   # B-58
     ):
         counts[name] = (await db[name].delete_many(flt)).deleted_count
+    # Advocate Studio: the person's own matter files, and their place as a
+    # reviewer on other advocates' files.
+    own_files = [w["matter_id"] async for w in db.st_workspaces.find({"owner_id": user_id}, {"_id": 0, "matter_id": 1})]
+    for name, flt in (
+        ("st_passages",   {"owner_id": user_id}),
+        ("st_audit",      {"$or": [{"user_id": user_id}, {"matter_id": {"$in": own_files}}]}),
+        ("st_workspaces", {"owner_id": user_id}),
+    ):
+        counts[name] = (await db[name].delete_many(flt)).deleted_count
+    await db.st_workspaces.update_many(
+        {"reviewers.user_id": user_id}, {"$pull": {"reviewers": {"user_id": user_id}}, "$inc": {"rev": 1}})
     # Where this user was SOMEONE ELSE's trusted contact: that link belongs to
     # the other person, so keep it but cut the tie to the deleted account.
     unlinked = await db.trusted_circle_links.update_many(
