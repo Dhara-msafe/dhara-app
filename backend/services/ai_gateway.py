@@ -197,7 +197,8 @@ async def send_vision_with_fallback(
     ):
         try:
             t0 = time.time()
-            chat = build_chat(session_id, system_message, spec=attempt_spec)
+            # A full page of text comes back as JSON, so it needs room.
+            chat = build_chat(session_id, system_message, spec=attempt_spec).with_params(max_tokens=8192)
             reply = await chat.send_message(UserMessage(
                 text=user_text,
                 file_contents=[ImageContent(image_base64=image_base64)],

@@ -20,22 +20,15 @@
  *
  * 2. Voter roll (app/(tabs)/voter-roll.tsx, app/voter-roll/form.tsx) —
  *    POST /api/voter/pdf (api/fir_router.py) has NO auth dependency at all
- *    (a free PDF-generation utility). The frontend sends the header
- *    conditionally anyway (harmless, matches the "optional at most"
- *    contract) and additionally gates its OWN UI flow behind sign-in
- *    (`phase: !token ? 'gate' : 'interview'`) as a product decision, not a
- *    wiring requirement.
+ *    (a free PDF-generation utility, called only by older app builds). Since
+ *    28 Dec 2026 the form is filled on the device: no server call, no sign-in
+ *    and nothing saved.
  *
  * 3. Visitor mode / Interpreter (app/visitor/*.tsx, src/visitor/*.ts) —
  *    POST /api/visitor/translate (api/visitor_router.py) and POST
  *    /api/voice/tts (api/chat_router.py) both require current_user (not
- *    optional). Every call site that reaches these two routes
- *    (interpreter.tsx's translateText/playTTS, speakForMe.ts's
- *    translate/phraseIn/playPhrase used by emergency.tsx/lost-
- *    passport.tsx, WorkflowScreen.tsx's own TTS call) is reached only after
- *    an explicit `if (!token) { ...; return; }` guard earlier in the same
- *    user-initiated flow (startRecording, the step-advance handler, etc.),
- *    so a real token is always present when the header fires. Correct.
+ *    optional). interpreter.tsx stops at `if (!token)` before it records,
+ *    and speakForMe.ts's playVoice calls the server only with a token.
  *
  * This file runs under node:test with the repo's TS-extension-resolution
  * loader, the same pattern as NF-04/NF-06/W2-J05's test files, for the same
@@ -101,6 +94,7 @@ const NF07_SCREENS = [
   'app/scan/[id].tsx',
   'src/home/scanHistory.ts',
   'app/(tabs)/voter-roll.tsx',
+  'app/voter-roll/help.tsx',
   'app/voter-roll/form.tsx',
   'app/visitor/index.tsx',
   'app/visitor/_layout.tsx',
@@ -112,8 +106,9 @@ const NF07_SCREENS = [
   'app/visitor/lost-passport.tsx',
   'src/visitor/session.ts',
   'src/visitor/speakForMe.ts',
-  'src/visitor/WorkflowScreen.tsx',
-  'src/visitor/content.ts',
+  'src/visitor/ui.tsx',
+  'src/visitor/EmbassyCard.tsx',
+  'src/visitor/PickerSheet.tsx',
 ];
 
 for (const screen of NF07_SCREENS) {
@@ -130,7 +125,7 @@ for (const screen of NF07_SCREENS) {
     // Not every one of these files necessarily has a @/ import (a few are
     // small, self-contained leaf modules) -- only assert presence for
     // screens known to use the theme/auth alias.
-    if (!['src/visitor/content.ts', 'src/visitor/session.ts', 'src/home/scanHistory.ts'].includes(screen)) {
+    if (!['src/visitor/session.ts', 'src/home/scanHistory.ts'].includes(screen)) {
       assert.ok(checkedAny, `${screen}: expected at least one @/ import, found none`);
     }
   });
@@ -185,10 +180,12 @@ test('NF-07: POST /api/voter/pdf has no auth dependency at all (a free PDF-gener
   assert.doesNotMatch(found[0].params, /current_user/);
 });
 
-test('NF-07: voter-roll/form.tsx sends the header conditionally anyway, and gates its own UI flow behind sign-in as a product choice', () => {
-  const src = read('app/voter-roll/form.tsx');
-  assert.match(src, /\.\.\.\(token \? \{ Authorization: `Bearer \$\{token\}` \} : \{\}\)/);
-  assert.match(src, /!token \? 'gate' : 'interview'/);
+test('NF-07: the voter form is filled on the device: no server call, no sign-in, nothing saved', () => {
+  for (const f of ['app/voter-roll/form.tsx', 'src/voter/fill.ts', 'src/voter/pdfFile.ts', 'src/voter/questions.ts']) {
+    const src = read(f);
+    assert.doesNotMatch(src, /API_BASE|AsyncStorage|localStorage|SecureStore|analytics|token/, f);
+  }
+  assert.match(read('src/voter/pdfFile.ts'), /fetch\(asset\.uri\)/); // the blank form that ships with the app
 });
 
 // ── Visitor mode / Interpreter: two required-auth routes, always guarded ──
@@ -205,19 +202,12 @@ test('NF-07: POST /api/visitor/translate and POST /api/voice/tts both require cu
   assert.match(foundTts[0].params, /user:\s*dict\s*=\s*Depends\(current_user\)/);
 });
 
-test('NF-07: interpreter.tsx guards startRecording on token before any translate/TTS call can fire', () => {
+test('NF-07: interpreter.tsx guards startRecording on token before any translate call can fire', () => {
   const src = read('app/visitor/interpreter.tsx');
-  assert.match(src, /const startRecording = useCallback\(async \(\) => \{\s*\n\s*if \(!token\) \{ Alert\.alert\('Sign in required', 'Sign in to DHARA to use Interpreter\.'\); return; \}/);
+  assert.match(src, /const startRecording = useCallback\(async \(\) => \{\s*\n\s*if \(!token\) \{ setNotice\('signIn'\); return; \}/);
 });
 
-test('NF-07: emergency.tsx and lost-passport.tsx both guard on token before calling phraseIn/playPhrase', () => {
-  for (const screen of ['app/visitor/emergency.tsx', 'app/visitor/lost-passport.tsx']) {
-    const src = read(screen);
-    assert.match(src, /if \(!token\) \{/, `${screen}: expected an explicit token guard before the speak-for-me flow`);
-  }
-});
-
-test('NF-07: WorkflowScreen.tsx guards its own TTS call on token presence', () => {
-  const src = read('src/visitor/WorkflowScreen.tsx');
-  assert.match(src, /if \(!token\) \{/);
+test('NF-07: the visitor voice asks the server only with a token', () => {
+  const src = read('src/visitor/speakForMe.ts');
+  assert.match(src, /if \(token\) \{\s*\n\s*try \{\s*\n\s*if \(await cloudVoice\(/);
 });

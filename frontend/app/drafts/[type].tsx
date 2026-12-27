@@ -19,6 +19,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 import { shareExternal, shouldDispatch } from '@/src/outbound';
 import { letterHtml, pdfFileName } from '@/src/letterHtml';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { DraftBadge } from '@/src/ui/DraftBadge';
 import { HowToSend } from '@/src/ui/HowToSend';
 
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1.
@@ -163,9 +164,9 @@ export default function DraftForm() {
             <View style={styles.legalDisclaimer} testID="draft-legal-disclaimer">
               <Ionicons name="information-circle-outline" size={16} color={theme.colors.onSurfaceSecondary} />
               <Text style={styles.legalDisclaimerText}>
-                This is a template for your use. Review all details before submitting.{' '}
-                DHARA does not create an advocate-client relationship.{' '}
-                If you can, show it to a lawyer or free legal aid (15100) first.
+                This is only a draft to help you write. It is not a filed complaint, and DHARA does not send it to anyone.{' '}
+                Check every detail, then sign it and file or send it yourself.{' '}
+                DHARA is not your lawyer. If you can, show it to a lawyer or free legal aid (15100) first.
               </Text>
             </View>
             {spec.keepOffDevice && (
@@ -177,6 +178,7 @@ export default function DraftForm() {
               </View>
             )}
             <View style={styles.output} testID="draft-output">
+              <DraftBadge />
               <Text style={styles.outputText} selectable>{generated}</Text>
             </View>
             <HowToSend steps={spec.howToSend} />
@@ -235,9 +237,9 @@ export default function DraftForm() {
             <View style={styles.legalDisclaimer}>
               <Ionicons name="information-circle-outline" size={16} color={theme.colors.onSurfaceSecondary} />
               <Text style={styles.legalDisclaimerText}>
-                This is a template for your use. Review all details before submitting.{' '}
-                DHARA does not create an advocate-client relationship.{' '}
-                If you can, show it to a lawyer or free legal aid (15100) first.
+                This is only a draft to help you write. It is not a filed complaint, and DHARA does not send it to anyone.{' '}
+                Check every detail, then sign it and file or send it yourself.{' '}
+                DHARA is not your lawyer. If you can, show it to a lawyer or free legal aid (15100) first.
               </Text>
             </View>
             {spec.keepOffDevice && (
@@ -252,7 +254,7 @@ export default function DraftForm() {
               <View style={styles.prefillBanner} testID="draft-from-complaint">
                 <Ionicons name="checkmark-circle-outline" size={16} color={theme.colors.brand} />
                 <Text style={styles.prefillBannerText}>
-                  We filled in what you told us in your police complaint. Check it, and add what is missing.
+                  We filled in what you already told us. Check it, and add what is missing.
                 </Text>
               </View>
             )}
@@ -291,7 +293,7 @@ export default function DraftForm() {
               onPress={onGenerate}
               disabled={busy}
               accessibilityRole="button"
-              accessibilityLabel="Write my letter"
+              accessibilityLabel="Make my draft"
               accessibilityState={{ disabled: busy, busy }}
             >
               {busy ? (
@@ -299,7 +301,7 @@ export default function DraftForm() {
               ) : (
                 <>
                   <Ionicons name="document-text-outline" size={18} color={theme.colors.onBrandSecondary} />
-                  <Text style={styles.primaryBtnText}>Write my letter</Text>
+                  <Text style={styles.primaryBtnText}>Make my draft</Text>
                 </>
               )}
             </Pressable>

@@ -350,13 +350,13 @@ _STATIC_TRANS: dict[str, dict[str, str]] = {
         "en": (
             "\U0001f6a8 IMPORTANT \u2014 CYBERCRIME GOLDEN HOUR ALERT:\n"
             "Call 1930 (National Cybercrime Helpline) IMMEDIATELY if you lost money.\n"
-            "The sooner you report, the better your chances of recovering funds.\n"
+            "Report as early as you can. It is not certain that the money will come back.\n"
             "You can also file at cybercrime.gov.in\n\n"
         ),
         "hi": (
             "\U0001f6a8 महत्वपूर्ण \u2014 साइबर अपराध स्वर्णिम घंटा:\n"
             "पैसे खोए हैं तो तुरंत 1930 (राष्ट्रीय साइबर अपराध हेल्पलाइन) पर कॉल करें।\n"
-            "जितनी जल्दी रिपोर्ट करें, पैसे वापस मिलने की संभावना उतनी अधिक।\n"
+            "जितनी जल्दी हो सके रिपोर्ट करें। पैसा वापस मिलना पक्का नहीं है।\n"
             "cybercrime.gov.in पर भी दर्ज करें।\n\n"
         ),
         "mr": (
@@ -1064,7 +1064,7 @@ _INCIDENT_KW_MAP: dict[str, list[str]] = {
 # ─── Module-specific welcome messages (shown when user pre-selects a module) ──
 _MODULE_WELCOME: dict[str, dict[str, str]] = {
     "cybercrime": {
-        "en": "🔐 I'll help you file a Cybercrime complaint.\n\nThis covers: online fraud, UPI/banking scams, hacking, social media abuse, and sextortion.\n\n📞 Report at cybercrime.gov.in or call Cybercrime Helpline 1930 first to preserve evidence.",
+        "en": "🔐 I'll help you file a Cybercrime complaint.\n\nThis covers: online fraud, UPI/banking scams, hacking, social media abuse, and sextortion.\n\n📞 If you lost money, call the Cybercrime Helpline 1930 first. You can also report at cybercrime.gov.in.",
         "hi": "🔐 मैं आपकी साइबर अपराध की शिकायत दर्ज करने में मदद करूंगा।\n\nइसमें शामिल है: ऑनलाइन धोखाधड़ी, UPI/बैंकिंग घोटाले, हैकिंग, सोशल मीडिया दुरुपयोग।\n\n📞 पहले Cybercrime Helpline 1930 पर कॉल करें।",
         "mr": "🔐 मी तुम्हाला सायबर गुन्ह्याची तक्रार दाखल करण्यात मदत करेन।\n\nयामध्ये समाविष्ट आहे: ऑनलाइन फसवणूक, UPI/बँकिंग घोटाळे.\n\n📞 प्रथम Cybercrime Helpline 1930 वर कॉल करा.",
         "ta": "🔐 சைபர் கிரைம் புகார் பதிவு செய்ய உங்களுக்கு உதவுகிறேன்.\n\n📞 முதலில் Cybercrime Helpline 1930 ஐ அழையுங்கள்.",
@@ -1716,6 +1716,11 @@ If the narrative says 'yesterday', set incident_date to {(_today() - timedelta(d
 """  # noqa: E501
 
 
+def _own_words(narrative: str, limit: int = 2000) -> str:
+    text = narrative.strip()
+    return text if len(text) <= limit else text[:limit].rsplit(None, 1)[0] + "..."
+
+
 async def extract_slots_llm(narrative: str, llm_key: str) -> dict:
     """Extract slots from free narrative using Claude Haiku (cost-efficient)."""
     try:
@@ -1888,6 +1893,10 @@ manner ("forcibly") and no claims about available evidence (GPS, CCTV,
 recordings) unless the details provided say so explicitly.
 NEVER invent or substitute a different crime detail, object, or label than what is explicitly stated in the facts given to you — for example, if the complainant's own words describe a phone being snatched, the letter must say a phone (never "chain", "jewellery", "necklace", or any other object not stated). Do not "upgrade" or embellish the incident with a more serious or more typical-sounding variant. If a detail is not stated, write "Not provided" or omit it — never fill the gap with a guess."""
 
+# A letter in two languages is long, and the model's own thinking counts too.
+_DRAFT_MAX_TOKENS = 8192
+_DRAFT_TIMEOUT_S = 60
+
 # B-101: suggested BNS sections in a FIR draft come from suggest_sections()'s
 # lookup against db.legal_sections (existence + dead-law/judicial-flag check
 # only) — a different, separate mechanism from the /advocate/cross-reference
@@ -1980,7 +1989,7 @@ async def generate_draft(
     """Generate bilingual FIR complaint letter using Claude Sonnet."""
     types = _shown_types(incident_types, sections)
     sec_text = "\n".join(
-        f"• BNS Section {s['section_number']}: {s['section_heading']}" for s in sections
+        f"• BNS Section {s['section_number']}: {s.get('section_heading_en') or s['section_heading']}" for s in sections
     ) or "• To be determined by the investigating officer"
     ev_text = "\n".join(
         f"• Exhibit {i+1}: {e.get('filename', 'File')}" +
@@ -1989,11 +1998,19 @@ async def generate_draft(
     ) or "None attached at this stage"
     date_str = _today().strftime("%d %B %Y")
 
+    heads = _translated_heads(slots, types, language)
     lang_line = (
         f"Then repeat the ENTIRE letter in {language_name}, "
-        f"preceded by: --- {language_name.upper()} TRANSLATION ---"
+        f"preceded by: --- {language_name.upper()} TRANSLATION ---\n"
+        f"Translate every line of it, also the headings. "
+        f"{_WRITER_UNKNOWN if language in ('hi', 'mr') else _NO_BOTH_FORMS}"
         if language not in ("en", "english") else ""
     )
+    if heads:
+        lang_line += (
+            "\nIn the translation, copy these lines EXACTLY. The first four open the letter, "
+            "in this order; the last one is the signature line:\n" + "\n".join(heads)
+        )
 
     # B-113 (21 Nov retest): the letter claimed "the precise GPS coordinates
     # of the incident location are available" when none were captured. State
@@ -2020,7 +2037,7 @@ Complainant name: {slots.get('informant_name') or 'Not provided'}
 Complainant address: {slots.get('informant_address') or 'Not provided'}
 Contact number: {slots.get('informant_phone') or 'Not provided'}
 Date of incident: {slots.get('incident_date') or 'Not specified'}
-Time of incident: {slots.get('incident_time') or 'Not specified'}
+Time of incident: {_plain_time(slots.get('incident_time')) or 'Not specified'}
 Place of incident: {place_display}
 {gps_line}
 Incident description: {slots.get('description') or 'Not provided'}
@@ -2041,6 +2058,10 @@ Close the letter with a request to register the FIR and to give a free copy of i
 IMPORTANT: The letter's Subject line must read EXACTLY (verbatim, do not reword, embellish, or substitute any object/crime term in it): "Subject: {subject_line}"
 IMPORTANT: NEVER use [bracket placeholders] in the letter. If a detail is missing or not provided, write "Not provided" or omit the sentence entirely. Do not leave any square bracket text in the output.
 IMPORTANT: If Injury or Force or threat used above are stated as "no", explicitly state that none occurred (e.g. "No injuries were sustained," "No force or weapon was used"). Never imply force, a weapon, or an injury happened unless the corresponding field above says "yes".
+IMPORTANT: Say each fact once. Do not write the same thing in two sentences, such as "no injuries were sustained" and "nobody was hurt".
+IMPORTANT: Name the BNS sections in one sentence only, as: "Suggested section(s): ... The investigating officer decides the final sections." Never ask for the FIR to be registered under a particular section, and do not explain in the letter that you are not asking.
+IMPORTANT: The incident description may be in another language. Translate its words by their exact meaning, and make both halves of the letter say the same thing. Keep whose things they were ("my phone", "my bag"). The English half is all in English, also the names of the sections. In Tamil, "பை" is a bag; a pocket is "சட்டைப்பை" or "பாக்கெட்".
+IMPORTANT: Do not write what the complainant was doing or that they were present, unless the incident description says so. If it says that nobody was hurt or no force was used, keep that meaning and do not narrow it to the complainant.
 IMPORTANT: State ONLY what the details above say. NEVER invent facts, sequence of events, or the complainant's reactions (do not add phrases like "before I could raise adequate alarm" or "forcibly took" unless those words come from the incident description itself). Mention GPS or coordinates ONLY if the GPS line above says they were captured.
 {lang_line}
 
@@ -2059,11 +2080,16 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
                 system_message=_DRAFT_SYS,
             )
             .with_model(*main_model())
-            .with_params(max_tokens=2500)
+            .with_params(max_tokens=_DRAFT_MAX_TOKENS)
         )
-        return (await chat.send_message(UserMessage(text=prompt)) or "").strip()
+        letter = (await asyncio.wait_for(
+            chat.send_message(UserMessage(text=prompt)), _DRAFT_TIMEOUT_S) or "").strip()
+        missing = _missing_from_letter(letter, slots, subject_line, language, language_name, heads)
+        if missing:
+            raise ValueError(f"incomplete letter, missing: {', '.join(missing)}")
+        return letter
     except Exception as e:
-        logger.error(f"[generate_draft] LLM failed: {e}")
+        logger.error(f"[generate_draft] LLM failed: {type(e).__name__}: {e}")
         letter = _fallback_draft(slots, sec_text, ev_text, date_str, place_display, types)
         if language in FALLBACK_LETTER:
             letter += (
@@ -2071,6 +2097,73 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
                 + _fallback_translation(slots, sections, evidence_files, language, types)
             )
         return letter
+
+
+def _missing_from_letter(
+    letter: str, slots: dict, subject_line: str, language: str, language_name: str,
+    heads: Optional[list[str]] = None,
+) -> list[str]:
+    """What a written letter must have before a person signs it. A letter that
+    was cut off half way, or lost a key detail, is replaced by the fixed one."""
+    must_have = {
+        "subject": subject_line,
+        "name": slots.get("informant_name"),
+        "phone": slots.get("informant_phone"),
+        "closing note": "NALSA 15100",
+    }
+    if language not in ("en", "english"):
+        must_have["translation"] = f"--- {language_name.upper()} TRANSLATION ---"
+    must_have.update({f"translated heading {i}": line for i, line in enumerate(heads or [], 1)})
+    text = " ".join(letter.split())
+    missing = [what for what, part in must_have.items() if part and " ".join(str(part).split()) not in text]
+    # Their own story may show it, and then it is not a guess.
+    if _GENDER_GUESSED.search(text) and not _GENDER_GUESSED.search(slots.get("description") or ""):
+        missing.append("neutral wording for the writer")
+    if _SAME_WORD_TWICE.search(text):
+        missing.append("natural wording")
+    return missing
+
+
+# Nobody asked whether the writer is a man or a woman, and Hindi and Marathi
+# verbs show it. "रहा/रही हूँ" is right; "रहा हूँ" alone is a guess.
+_WRITER_UNKNOWN = (
+    "We do not know if the writer is a man or a woman: never guess it. Where the language shows it, "
+    "write both forms, as in \"चाहता/चाहती हूँ\" or \"इच्छितो/इच्छिते\"."
+)
+_NO_BOTH_FORMS = "Use one natural first-person form; never write two forms of a word joined by a slash."
+_SAME_WORD_TWICE = re.compile(r"(?<![^\s])([^\s/]{3,})/\1(?![^\s.,;।])")
+
+
+def _plain_time(value: Optional[str]) -> Optional[str]:
+    """"19:00" or "19:00:00" as "7:00 PM". Anything else stays as the person said it."""
+    m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?", str(value or "").strip())
+    if not m:
+        return value
+    hour = int(m[1])
+    return f"{hour % 12 or 12}:{m[2]} {'PM' if hour >= 12 else 'AM'}"
+
+
+_GENDER_GUESSED = re.compile(
+    r"(?<!/)(?:रहा|रही|चाहता|चाहती|करता|करती) हूँ|(?<![/\u0900-\u097f])(?:इच्छितो|इच्छिते|करतो|आलो|गेलो|होतो)(?![/\u0900-\u097f])"
+)
+
+
+def _translated_heads(slots: dict, types: list[str], lang: str) -> list[str]:
+    """The fixed lines of the translated letter, for the languages we have."""
+    t = FALLBACK_LETTER.get(lang)
+    if not t:
+        return []
+    return [
+        t["to"], t["officer"], f"{t['station']}: ____________",
+        f"{t['subject']}: {_translated_subject(slots, types, lang)}", f"{t['signature']}: ____________",
+    ]
+
+
+def _translated_subject(slots: dict, types: Optional[list[str]], lang: str) -> str:
+    desc = slots.get("description") or label("place_later", lang)
+    return ", ".join(filter(None, [
+        *(type_name(x, lang) for x in types), *_subject_facts(slots),
+    ])) if types else _short_text(desc)
 
 
 def _fallback_draft(
@@ -2137,9 +2230,7 @@ def _fallback_translation(
     name = slots.get("informant_name") or missing
     phone = slots.get("informant_phone") or missing
     desc = slots.get("description") or label("place_later", lang)
-    subject = ", ".join(filter(None, [
-        *(type_name(x, lang) for x in types), *_subject_facts(slots),
-    ])) if types else _short_text(desc)
+    subject = _translated_subject(slots, types, lang)
     facts = [
         (t["date_of"], slots.get("incident_date") or missing),
         (t["time_of"], slots.get("incident_time") or missing),
@@ -2594,6 +2685,9 @@ async def _dispatch(
             }
 
         extracted = await extract_slots_llm(narrative, llm_key)
+        # The complaint tells the story in the person's own words. The AI's
+        # shorter version lost small things ("my phone" became "a phone").
+        extracted["description"] = _own_words(narrative)
 
         # ── FIX 8: Keyword fallback + merge for incident_types ──────────────
         raw_types = extracted.get("incident_types") or []

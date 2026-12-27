@@ -14,7 +14,7 @@ const logout = auth.slice(auth.indexOf('const logout = async () => {'), auth.ind
 for (const [key, file, decl] of [
   ['ws_privacy_audit_v1', 'src/women/privacyAuditLog.ts', /const AUDIT_KEY\s*= 'ws_privacy_audit_v1'/],
   ['dhara_visitor_session', 'src/visitor/session.ts', /const KEY = 'dhara_visitor_session'/],
-  ['dhara_visitor_embassy_key', 'app/visitor/lost-passport.tsx', /const EMBASSY_KEY_STORAGE = 'dhara_visitor_embassy_key'/],
+  ['dhara_visitor_embassy_key', 'src/visitor/EmbassyCard.tsx', /const EMBASSY_KEY_STORAGE = 'dhara_visitor_embassy_key'/],
 ]) {
   test(`sign-out removes ${key} (same name as in ${file})`, () => {
     assert.match(read(file), decl, `key renamed in ${file}? update logout too`);

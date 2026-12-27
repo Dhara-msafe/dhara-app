@@ -590,7 +590,7 @@ export default function Settings() {
         <Pressable testID="open-drafts" style={styles.row} onPress={() => router.push('/drafts')}>
           <Ionicons name="document-text-outline" size={22} color={theme.colors.brand} />
           <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
-            <Text style={styles.rowTitle}>Ready notices</Text>
+            <Text style={styles.rowTitle}>Draft notices</Text>
             <Text style={styles.rowValue}>
               Unpaid salary · deposit · cheque · refund · RTI and more
             </Text>
@@ -601,8 +601,8 @@ export default function Settings() {
         <Pressable testID="open-fraud-checklist" style={styles.row} onPress={() => router.push('/fraud-checklist')}>
           <Ionicons name="shield-half-outline" size={22} color={theme.colors.brand} />
           <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
-            <Text style={styles.rowTitle}>Cyber fraud golden hour</Text>
-            <Text style={styles.rowValue}>Timed checklist · call 1930 · free for everyone</Text>
+            <Text style={styles.rowTitle}>Cyber fraud</Text>
+            <Text style={styles.rowValue}>Steps for 25 kinds of fraud · call 1930 · free for everyone</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
         </Pressable>

@@ -36,29 +36,44 @@ export const TOURIST_LANGUAGES: VisitorLang[] = [
   { code: 'hi',  label: 'Hindi',      native: 'हिन्दी' },
 ];
 
+/** All 28 states and 8 union territories, A to Z. */
 export const INDIAN_STATES: { code: string; name: string }[] = [
-  { code: 'MH', name: 'Maharashtra' },
-  { code: 'DL', name: 'Delhi' },
-  { code: 'GJ', name: 'Gujarat' },
-  { code: 'RJ', name: 'Rajasthan' },
-  { code: 'KA', name: 'Karnataka' },
-  { code: 'TN', name: 'Tamil Nadu' },
-  { code: 'KL', name: 'Kerala' },
-  { code: 'WB', name: 'West Bengal' },
-  { code: 'UP', name: 'Uttar Pradesh' },
-  { code: 'MP', name: 'Madhya Pradesh' },
-  { code: 'BR', name: 'Bihar' },
-  { code: 'HP', name: 'Himachal Pradesh' },
-  { code: 'UK', name: 'Uttarakhand' },
-  { code: 'GA', name: 'Goa' },
-  { code: 'PB', name: 'Punjab' },
-  { code: 'HR', name: 'Haryana' },
+  { code: 'AN', name: 'Andaman & Nicobar Islands' },
   { code: 'AP', name: 'Andhra Pradesh' },
-  { code: 'TS', name: 'Telangana' },
-  { code: 'JK', name: 'Jammu & Kashmir' },
+  { code: 'AR', name: 'Arunachal Pradesh' },
   { code: 'AS', name: 'Assam' },
+  { code: 'BR', name: 'Bihar' },
+  { code: 'CH', name: 'Chandigarh' },
+  { code: 'CG', name: 'Chhattisgarh' },
+  { code: 'DN', name: 'Dadra & Nagar Haveli and Daman & Diu' },
+  { code: 'DL', name: 'Delhi' },
+  { code: 'GA', name: 'Goa' },
+  { code: 'GJ', name: 'Gujarat' },
+  { code: 'HR', name: 'Haryana' },
+  { code: 'HP', name: 'Himachal Pradesh' },
+  { code: 'JK', name: 'Jammu & Kashmir' },
+  { code: 'JH', name: 'Jharkhand' },
+  { code: 'KA', name: 'Karnataka' },
+  { code: 'KL', name: 'Kerala' },
+  { code: 'LA', name: 'Ladakh' },
+  { code: 'LD', name: 'Lakshadweep' },
+  { code: 'MP', name: 'Madhya Pradesh' },
+  { code: 'MH', name: 'Maharashtra' },
+  { code: 'MN', name: 'Manipur' },
+  { code: 'ML', name: 'Meghalaya' },
+  { code: 'MZ', name: 'Mizoram' },
+  { code: 'NL', name: 'Nagaland' },
   { code: 'OD', name: 'Odisha' },
-  { code: 'CH', name: 'Chandigarh (UT)' },
+  { code: 'PY', name: 'Puducherry' },
+  { code: 'PB', name: 'Punjab' },
+  { code: 'RJ', name: 'Rajasthan' },
+  { code: 'SK', name: 'Sikkim' },
+  { code: 'TN', name: 'Tamil Nadu' },
+  { code: 'TS', name: 'Telangana' },
+  { code: 'TR', name: 'Tripura' },
+  { code: 'UP', name: 'Uttar Pradesh' },
+  { code: 'UK', name: 'Uttarakhand' },
+  { code: 'WB', name: 'West Bengal' },
 ];
 
 export async function saveVisitorSession(s: VisitorSession): Promise<void> {
@@ -119,6 +134,7 @@ export function useVisitorSessionOrRedirect(): VisitorSession | null {
 // screen itself) stays in sync — states not listed here default to Hindi.
 export type LocalLang = { code: string; label: string; native: string };
 export const HINDI_LANG: LocalLang = { code: 'hi', label: 'Hindi', native: 'हिन्दी' };
+const ENGLISH_LANG: LocalLang = { code: 'en', label: 'English', native: 'English' };
 export const STATE_LOCAL_LANG: Record<string, LocalLang> = {
   TN: { code: 'ta', label: 'Tamil', native: 'தமிழ்' },
   KA: { code: 'kn', label: 'Kannada', native: 'ಕನ್ನಡ' },
@@ -133,7 +149,22 @@ export const STATE_LOCAL_LANG: Record<string, LocalLang> = {
   OD: { code: 'or', label: 'Odia', native: 'ଓଡ଼ିଆ' },
   GA: { code: 'kok', label: 'Konkani', native: 'कोंकणी' },
   JK: { code: 'ur', label: 'Urdu', native: 'اردو' },
+  PY: { code: 'ta', label: 'Tamil', native: 'தமிழ்' },
+  TR: { code: 'bn', label: 'Bengali', native: 'বাংলা' },
+  LD: { code: 'ml', label: 'Malayalam', native: 'മലയാളം' },
+  DN: { code: 'gu', label: 'Gujarati', native: 'ગુજરાતી' },
+  // English is the official language of these four states.
+  AR: ENGLISH_LANG, ML: ENGLISH_LANG, MZ: ENGLISH_LANG, NL: ENGLISH_LANG,
 };
 export function getStateLocalLang(stateCode?: string): LocalLang {
   return (stateCode && STATE_LOCAL_LANG[stateCode]) || HINDI_LANG;
+}
+
+/** Who the interpreter translates for. When the visitor already speaks the
+ * state's language there is nothing to translate, so it starts with Hindi, or
+ * with English for a Hindi speaker. */
+export function interpreterLang(session: VisitorSession): LocalLang {
+  const local = getStateLocalLang(session.indianState);
+  if (local.code !== session.touristLang.code) return local;
+  return local.code === 'hi' ? ENGLISH_LANG : HINDI_LANG;
 }

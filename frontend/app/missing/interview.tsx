@@ -103,7 +103,7 @@ export default function MissingInterviewScreen() {
         {!!step.more && (moreOpen
           ? <Card testID="missing-more-open" style={s.extra}><Body>{say('All of these are optional.')}</Body>{step.more.fields.map(field)}</Card>
           : <LinkRow testID="missing-more" title={say(step.more.label)} sub={say(step.more.hint)} onPress={() => setShowMore(true)} />)}
-        {!quick && !editing && <Btn testID="missing-make-now" kind="light" icon="document-text-outline" label={say('Make my complaint now')} onPress={() => router.push('/missing/station')} />}
+        {!quick && !editing && <Btn testID="missing-make-now" kind="light" icon="document-text-outline" label={say('Make my draft now')} onPress={() => router.push('/missing/station')} />}
       </Gate>
     </Page>
   );

@@ -2,9 +2,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { DRAFT_LINE } from '@/src/draftNote';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
 import { letterFileName, spLetterHtml } from '@/src/missing/letter';
 import { LetterView } from '@/src/missing/LetterView';
+import { DraftBadge } from '@/src/ui/DraftBadge';
 import { letterPhotos } from '@/src/missing/support';
 import { Body, Btn, CallBtn, Card, DateBox, Gate, H1, H2, Notice, Page, Steps, TextBox, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
@@ -39,7 +41,7 @@ export default function MissingRefusedScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/missing/result'));
 
   return (
-    <Page testID="missing-refused-screen" title={say('Your complaint')} onBack={back} backTestID="missing-refused-back">
+    <Page testID="missing-refused-screen" title={say('Your complaint draft')} onBack={back} backTestID="missing-refused-back">
       <Gate loading={loading} signedIn={!!token} say={say}>
         <View><H1>{say('If the police refuse')}</H1><Body>{say('Do these one by one. Move on if a step does not work.')}</Body></View>
         <Card><Steps items={[
@@ -51,7 +53,7 @@ export default function MissingRefusedScreen() {
         <Card>
           <H2>{say('Write to the Superintendent of Police')}</H2>
           <Body>{say('We fill the letter from your answers. Send it by post and keep the receipt.')}</Body>
-          {!open ? <Btn testID="missing-sp-open" icon="document-text-outline" label={say('Make this letter')} onPress={() => setOpen(true)} /> : <>
+          {!open ? <Btn testID="missing-sp-open" icon="document-text-outline" label={say('Make this draft letter')} onPress={() => setOpen(true)} /> : <>
             {!!voice.notice && <Notice>{say(voice.notice)}</Notice>}
             <DateBox id="refused_date" label={say('When did you go to the station?')} value={answers.refused_date ?? ''} onChange={(v) => patch({ refused_date: v })} say={say} />
             <TextBox id="police_station" label={say('Police station')} say={say} voice={voice} value={answers.police_station ?? ''} onChange={(v) => patch({ police_station: v })} />
@@ -62,6 +64,7 @@ export default function MissingRefusedScreen() {
             <Btn testID="missing-sp-read" kind="light" icon={html ? 'eye-off-outline' : 'eye-outline'} label={say(html ? 'Hide it' : 'Read it')} busy={busy === 'read'} disabled={!!busy} onPress={() => run('read')} />
             {!!error && <Notice testID="missing-sp-error">{say(error)}</Notice>}
             {withoutPhoto && <Btn testID="missing-sp-no-photo" kind="light" label={say('Make it without photos')} onPress={() => run('save', true)} />}
+            {!!html && <DraftBadge text={say(DRAFT_LINE)} />}
             {!!html && <LetterView html={html} title={say('Write to the Superintendent of Police')} />}
           </>}
         </Card>

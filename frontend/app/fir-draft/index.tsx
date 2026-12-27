@@ -151,7 +151,7 @@ const INCIDENT_MODULES = [
 /** Letters that need no complaint interview. */
 const OTHER_LETTERS = [
   { route: '/drafts/lost_item', testID: 'fir-lost-item', icon: 'search-outline', title: 'Lost something, not stolen?', sub: 'Make a report for a lost phone or document' },
-  { route: '/drafts', testID: 'fir-ready-notices', icon: 'documents-outline', title: 'Ready notices', sub: 'Letters for unpaid salary, deposit, cheque, refund, RTI and more' },
+  { route: '/drafts', testID: 'fir-ready-notices', icon: 'documents-outline', title: 'Draft notices', sub: 'Draft letters for unpaid salary, deposit, cheque, refund, RTI and more' },
 ] as const;
 
 type ModuleKey = typeof INCIDENT_MODULES[number]['key'];
@@ -242,7 +242,7 @@ function msgId() {
 
 export default function FirDraftScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ resumeId?: string }>();
+  const params = useLocalSearchParams<{ resumeId?: string; module?: string }>();
   const { user } = useAuth();
   const { token } = useAuth();
   const insets = useSafeAreaInsets();
@@ -299,7 +299,9 @@ export default function FirDraftScreen() {
   const [language, setLanguage] = useState('en');
   const [sessionStarted, setSessionStarted] = useState(false);
   // ── Module selection ───────────────────────────────────────────────────────
-  const [selectedModule, setSelectedModule] = useState<ModuleKey | null>(null);
+  const [selectedModule, setSelectedModule] = useState<ModuleKey | null>(
+    () => INCIDENT_MODULES.find((m) => m.key === params.module)?.key ?? null,
+  );
 
   // ── Voice recording ────────────────────────────────────────────────────────
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -1440,7 +1442,7 @@ ${data.bot_message}`);
             <Text style={styles.welcomeIcon}>⚖️</Text>
             <Text style={styles.welcomeTitle}>Prepare your FIR draft</Text>
             <Text style={styles.welcomeSubtitle}>
-              Answer a few short questions. You get a complaint letter to take to the police.
+              Answer a few short questions. You get a draft complaint letter to check, sign and take to the police.
             </Text>
           </View>
 
