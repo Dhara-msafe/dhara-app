@@ -301,6 +301,7 @@ from api.journeys_router import router as journeys_router
 from api.women_router    import router as women_router
 from api.evidence_vault_router import router as evidence_vault_router, cleanup_stale_upload_sessions
 from api.scan_router     import router as scan_router
+from api.cyber_router    import router as cyber_router, seed_cyber_contacts
 from api.issues_router   import router as issues_router, ensure_indexes as _ensure_issue_indexes
 from api.safety_router   import router as safety_router   # GO1A — saved places
 from api.geocode_router  import router as geocode_router   # GO1A — address search proxy
@@ -340,6 +341,7 @@ api.include_router(geo_router)      # Google Places (New) autocomplete pilot (fl
 api.include_router(journey_router)  # S3 Phase 2 — guardian status
 api.include_router(evidence_vault_router)
 api.include_router(scan_router)
+api.include_router(cyber_router)    # Cyber fraud: state officer contacts
 api.include_router(issues_router)   # In-app issue reporter (testers + users)
 api.include_router(profile_router)
 api.include_router(referral_router)
@@ -1967,6 +1969,8 @@ async def _startup():
         asyncio.create_task(_rag.startup(corpus_db))
     except Exception as _e:  # noqa: BLE001
         logger.warning("[startup] rag startup skipped: %s", type(_e).__name__)
+    # Cyber fraud: state officer contacts, from data/cyber_state_contacts.json.
+    asyncio.create_task(seed_cyber_contacts())
     # QA testers added on the admin dashboard (qa_testers collection).
     try:
         from api.admin_dashboard_router import load_qa_testers as _load_qa

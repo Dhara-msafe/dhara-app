@@ -601,8 +601,8 @@ export default function Settings() {
         <Pressable testID="open-fraud-checklist" style={styles.row} onPress={() => router.push('/fraud-checklist')}>
           <Ionicons name="shield-half-outline" size={22} color={theme.colors.brand} />
           <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
-            <Text style={styles.rowTitle}>Cyber fraud golden hour</Text>
-            <Text style={styles.rowValue}>Timed checklist · call 1930 · free for everyone</Text>
+            <Text style={styles.rowTitle}>Cyber fraud</Text>
+            <Text style={styles.rowValue}>Steps for 25 kinds of fraud · call 1930 · free for everyone</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
         </Pressable>

@@ -113,7 +113,7 @@ export const INTERESTS: InterestMeta[] = [
     forYouCard: {
       tag: 'CYBER SAFETY',
       title: 'Fraud victim?',
-      body: 'Golden-hour checklist — call 1930 and freeze fraudulent transactions.',
+      body: 'Call 1930 first, then follow the steps for your kind of fraud.',
       route: '/fraud-checklist',
       cta: 'Start checklist',
     },

@@ -34,7 +34,7 @@ export function nextStepFor(citations?: { short_label: string }[]):
     return { label: 'Get a ready cheque-bounce notice', route: '/drafts/cheque_bounce', icon: 'document-text-outline' };
   }
   if (has((l) => /IT 6|IT 43|Cyber report|RBI zero/.test(l))) {
-    return { label: 'Open the golden-hour fraud checklist', route: '/fraud-checklist', icon: 'shield-half-outline' };
+    return { label: 'Open the Cyber fraud steps', route: '/fraud-checklist', icon: 'shield-half-outline' };
   }
   if (has((l) => /Wage Code|IR Code|SS Code|SAMADHAN/.test(l))) {
     return { label: 'Get a ready unpaid-salary notice', route: '/drafts/unpaid_salary', icon: 'briefcase-outline' };
