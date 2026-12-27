@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from api import visitor_router  # noqa: E402
-from services import interpreter  # noqa: E402
+from services import ai_gateway, interpreter  # noqa: E402
 from services.interpreter import problem  # noqa: E402
 
 BAG = "My bag was stolen about one hour ago. My passport and 15,000 rupees were inside."
@@ -89,6 +89,23 @@ def test_the_backup_model_is_used_only_when_the_main_one_is_down(monkeypatch):
     calls = fake_ai(monkeypatch, TimeoutError(), "कृपया मदद कीजिए।")
     asyncio.run(interpreter.translate("Please help me.", "en", "hi"))
     assert [c[0][1] for c in calls] == ["main", "light"]
+
+
+def test_the_model_the_server_switched_to_is_used(monkeypatch):
+    calls = []
+
+    async def ask(model, system, text):
+        calls.append(model)
+        return "कृपया मदद कीजिए।"
+
+    before = ai_gateway.current_chat_model()
+    monkeypatch.setattr(interpreter, "_ask", ask)
+    try:
+        ai_gateway._set_primary_model("offered-in-our-region")
+        asyncio.run(interpreter.translate("Please help.", "en", "hi"))
+    finally:
+        ai_gateway._set_primary_model(before)
+    assert [m[1] for m in calls] == ["offered-in-our-region"]
 
 
 def test_insults_are_not_passed_on_but_reports_are(monkeypatch):
