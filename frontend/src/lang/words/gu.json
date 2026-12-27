@@ -6628,5 +6628,7 @@
  "Your new address": "તમારું નવું સરનામું",
  "DHARA is not the Election Commission. We only help you fill a draft of the official form. You check it, sign it and hand it in yourself. Until then nothing is filed.": "DHARA ચૂંટણી પંચ નથી. અમે ફક્ત સત્તાવાર ફૉર્મનો ડ્રાફ્ટ ભરવામાં મદદ કરીએ છીએ. તમે જાતે તપાસો, સહી કરો અને આપો. ત્યાં સુધી કંઈ નોંધાતું નથી.",
  "optional": "મરજિયાત",
- "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi અને મોબાઇલ ડેટા બંધ કરો. પહેલાં બીજા ફોનથી ઍપ અને મેસેજના ફોટા પાડો, કારણ કે એ પુરાવા છે. પછી તમે ખોલેલી ઍપ કે ફાઇલ કાઢી નાખો. બીજા ફોનથી બેંક, ઇમેઇલ અને UPI ના પાસવર્ડ અને PIN બદલો. ફોન બરાબર થયો કે નહીં એની ખાતરી ન હોય, તો ફોટાનો બૅકઅપ લઈને ફોન રીસેટ કરો."
+ "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi અને મોબાઇલ ડેટા બંધ કરો. પહેલાં બીજા ફોનથી ઍપ અને મેસેજના ફોટા પાડો, કારણ કે એ પુરાવા છે. પછી તમે ખોલેલી ઍપ કે ફાઇલ કાઢી નાખો. બીજા ફોનથી બેંક, ઇમેઇલ અને UPI ના પાસવર્ડ અને PIN બદલો. ફોન બરાબર થયો કે નહીં એની ખાતરી ન હોય, તો ફોટાનો બૅકઅપ લઈને ફોન રીસેટ કરો.",
+ "Source: Election Commission letter of {0}.": "સ્રોત: ચૂંટણી પંચનો પત્ર, {0}.",
+ "Source: All India Radio News, {0}.": "સ્રોત: ઑલ ઇન્ડિયા રેડિયો સમાચાર, {0}."
 }
