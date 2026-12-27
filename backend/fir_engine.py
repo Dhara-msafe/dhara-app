@@ -1996,7 +1996,8 @@ async def generate_draft(
     lang_line = (
         f"Then repeat the ENTIRE letter in {language_name}, "
         f"preceded by: --- {language_name.upper()} TRANSLATION ---\n"
-        f"Translate every line of it, also the headings. {_WRITER_UNKNOWN}"
+        f"Translate every line of it, also the headings. "
+        f"{_WRITER_UNKNOWN if language in ('hi', 'mr') else _NO_BOTH_FORMS}"
         if language not in ("en", "english") else ""
     )
     if heads:
@@ -2030,7 +2031,7 @@ Complainant name: {slots.get('informant_name') or 'Not provided'}
 Complainant address: {slots.get('informant_address') or 'Not provided'}
 Contact number: {slots.get('informant_phone') or 'Not provided'}
 Date of incident: {slots.get('incident_date') or 'Not specified'}
-Time of incident: {slots.get('incident_time') or 'Not specified'}
+Time of incident: {_plain_time(slots.get('incident_time')) or 'Not specified'}
 Place of incident: {place_display}
 {gps_line}
 Incident description: {slots.get('description') or 'Not provided'}
@@ -2051,7 +2052,8 @@ Close the letter with a request to register the FIR and to give a free copy of i
 IMPORTANT: The letter's Subject line must read EXACTLY (verbatim, do not reword, embellish, or substitute any object/crime term in it): "Subject: {subject_line}"
 IMPORTANT: NEVER use [bracket placeholders] in the letter. If a detail is missing or not provided, write "Not provided" or omit the sentence entirely. Do not leave any square bracket text in the output.
 IMPORTANT: If Injury or Force or threat used above are stated as "no", explicitly state that none occurred (e.g. "No injuries were sustained," "No force or weapon was used"). Never imply force, a weapon, or an injury happened unless the corresponding field above says "yes".
-IMPORTANT: The BNS sections are only suggestions. Say so in the letter, and never ask for the FIR to be registered under a particular section.
+IMPORTANT: Name the BNS sections in one sentence only, as: "Suggested section(s): ... The investigating officer decides the final sections." Never ask for the FIR to be registered under a particular section, and do not explain in the letter that you are not asking.
+IMPORTANT: The incident description may be in another language. Translate its words by their exact meaning, and make both halves of the letter say the same thing. In Tamil, "பை" is a bag; a pocket is "சட்டைப்பை" or "பாக்கெட்".
 IMPORTANT: Do not write what the complainant was doing or that they were present, unless the incident description says so. If it says that nobody was hurt or no force was used, keep that meaning and do not narrow it to the complainant.
 IMPORTANT: State ONLY what the details above say. NEVER invent facts, sequence of events, or the complainant's reactions (do not add phrases like "before I could raise adequate alarm" or "forcibly took" unless those words come from the incident description itself). Mention GPS or coordinates ONLY if the GPS line above says they were captured.
 {lang_line}
@@ -2110,6 +2112,8 @@ def _missing_from_letter(
     # Their own story may show it, and then it is not a guess.
     if _GENDER_GUESSED.search(text) and not _GENDER_GUESSED.search(slots.get("description") or ""):
         missing.append("neutral wording for the writer")
+    if _SAME_WORD_TWICE.search(text):
+        missing.append("natural wording")
     return missing
 
 
@@ -2119,6 +2123,19 @@ _WRITER_UNKNOWN = (
     "We do not know if the writer is a man or a woman: never guess it. Where the language shows it, "
     "write both forms, as in \"चाहता/चाहती हूँ\" or \"इच्छितो/इच्छिते\"."
 )
+_NO_BOTH_FORMS = "Use one natural first-person form; never write two forms of a word joined by a slash."
+_SAME_WORD_TWICE = re.compile(r"(?<![^\s])([^\s/]{3,})/\1(?![^\s.,;।])")
+
+
+def _plain_time(value: Optional[str]) -> Optional[str]:
+    """"19:00" or "19:00:00" as "7:00 PM". Anything else stays as the person said it."""
+    m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?", str(value or "").strip())
+    if not m:
+        return value
+    hour = int(m[1])
+    return f"{hour % 12 or 12}:{m[2]} {'PM' if hour >= 12 else 'AM'}"
+
+
 _GENDER_GUESSED = re.compile(
     r"(?<!/)(?:रहा|रही|चाहता|चाहती|करता|करती) हूँ|(?<![/\u0900-\u097f])(?:इच्छितो|इच्छिते|करतो|आलो|गेलो|होतो)(?![/\u0900-\u097f])"
 )
