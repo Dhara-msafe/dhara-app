@@ -7,6 +7,7 @@
  *          data region & retention policy · Export JSON · Delete account link
  */
 import React, { useEffect, useState, useCallback } from 'react';
+import { LANGUAGES } from '@/src/languages';
 import {
   View,
   Text,
@@ -190,9 +191,9 @@ export default function MyDataScreen() {
           <DataRow label="Name"       value={profile.name    || '—'} />
           <DataRow label="Email"      value={profile.email   || '—'} />
           <DataRow label="Phone"      value={profile.phone ? profile.phone.replace(/\d(?=\d{4})/g, '•') : '—'} />
-          <DataRow label="Language"   value={profile.language?.toUpperCase() || 'EN'} />
+          <DataRow label="Language"   value={LANGUAGES.find((l) => l.code === profile.language)?.native || 'English'} />
           <DataRow label="Joined"     value={profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-IN') : '—'} />
-          <DataRow label="Plan"       value={profile.is_pro ? 'Pro' : 'Basic (free)'} last />
+          <DataRow label="Your plan"  value={profile.is_pro ? 'Pro' : 'Basic (free)'} last />
         </SectionCard>
 
         {/* ── Consent ── */}

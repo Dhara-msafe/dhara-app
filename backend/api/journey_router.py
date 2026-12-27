@@ -24,8 +24,11 @@ from datetime import datetime, timezone, timedelta
 from enum import Enum
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Depends, Body
+from fastapi import APIRouter, HTTPException, Depends, Body, Request
 from fastapi.responses import HTMLResponse
+from services.lang_text import (
+    ReaderLanguageRoute, browser_language, for_link, live_page_words, picked_language, use_language,
+)
 from html import escape as html_escape
 from pydantic import BaseModel, Field, field_validator
 
@@ -35,7 +38,7 @@ logger = logging.getLogger("journey_router")
 from dependencies import db, current_user
 from api.alerts_router import create_alert_and_notify
 
-router = APIRouter()
+router = APIRouter(route_class=ReaderLanguageRoute)
 
 # ── Config ────────────────────────────────────────────────────────────────────
 _TOKEN_CHARS = string.ascii_letters + string.digits
@@ -271,7 +274,8 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
                 kind=kind, owner_name=owner_name, contact_name=link.get("contact_name") or "",
                 place=rec.get("destination") or "the place", when=when,
             )
-            await send_email(to=address, subject=subject, html=html, channel=EMAIL)
+            await send_email(to=address, subject=subject, html=html, channel=EMAIL,
+                             **for_link(link))
             logger.info("[journey] family email sent (%s)", type_)
             return True
 
@@ -325,7 +329,8 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
             subject, html = guardian_journey_safe_email(
                 owner_name=owner_name, contact_name=contact_name,
             )
-        await send_email(to=address, subject=subject, html=html, channel=EMAIL)
+        await send_email(to=address, subject=subject, html=html, channel=EMAIL,
+                             **for_link(link))
         logger.info("[journey] guardian email sent (%s)", type_)
         return True
     except Exception as e:
@@ -2040,6 +2045,7 @@ async def guardian_email_view(token: str):
     )
 
     link = await db.trusted_circle_links.find_one({"view_token_hash": hash_token(token)})
+    use_language(picked_language(link))
     if not link or link.get("status") != "accepted":
         return nothing
     if not (link.get("permissions") or {}).get("temp_location"):
@@ -2260,10 +2266,18 @@ async def guardian_live_data(token: str, v: Optional[str] = None, wait: int = 0)
 
 
 @router.get("/guardian/live/{token}", response_class=HTMLResponse, include_in_schema=False)
-async def guardian_live_page(token: str):
-    """The page itself is the same for every token: it reads .../data."""
+async def guardian_live_page(token: str, request: Request = None):
+    """The page is the same for every token but for its language: the one chosen
+    for this person, else the browser's. It reads .../data."""
+    try:
+        _rec, link = await _live_journey_for(token)
+    except Exception as e:   # the page must open even when the lookup fails
+        logger.warning("[journey] live page language lookup failed: %s", type(e).__name__)
+        link = None
+    lang = picked_language(link) or browser_language(request and request.headers.get("accept-language"))
     key = (os.environ.get("GOOGLE_MAPS_WEB_API_KEY") or "").strip()
-    return HTMLResponse(_LIVE_PAGE.replace("__MAPS_KEY__", json.dumps(key)),
+    words = json.dumps(live_page_words(lang), ensure_ascii=False)
+    return HTMLResponse(_LIVE_PAGE.replace("__MAPS_KEY__", json.dumps(key)).replace("__WORDS__", words),
                         headers={**_LIVE_HEADERS, "X-Frame-Options": "DENY"})
 
 
@@ -2345,6 +2359,19 @@ a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decorati
 var KEY=__MAPS_KEY__;var TOKEN=location.pathname.split('/').filter(Boolean).pop();
 var map,me,acc,dest,ring,line,done,fitted=false,mapsReady=false,last=null,path=null,routeSig=null,lastTrim=0,danger0=false,audio=null;
 function $(i){return document.getElementById(i)}
+// The reader's language (backend/lang/pages). All text is written in English
+// below and turned here just before it is shown; no match = English stays.
+// T: the whole line, else its sentences one by one. The name is set aside
+// first, so a name with a full stop cannot break a sentence.
+var WORDS=__WORDS__,WP=null;
+function T(s){if(!WORDS||!s)return s;var n=last&&last.name,M='\u0001';if(WORDS[s])return WORDS[s];if(n)s=s.split(n).join(M);
+ if(!WP){WP=Object.keys(WORDS).filter(function(k){return/\{\d\}/.test(k)}).sort(function(a,b){return b.length-a.length}).map(function(k){
+   var src=k.replace(/[.*+?^$()|[\]\\]/g,'\\$&'),slot=/\{\d\}/g;
+   return{k:k,all:new RegExp('^'+src.replace(slot,'((?:(?!\\. ).)+?)')+'$'),part:new RegExp(src.replace(slot,'(.+?)'))}})}
+ function fill(k,a){return WORDS[k].replace(/\{(\d)\}/g,function(_,i){return WORDS[a[+i+1]]||a[+i+1]})}
+ var out=null;for(var i=0;i<WP.length&&out===null;i++){var m=WP[i].all.exec(s);if(m)out=fill(WP[i].k,m)}
+ if(out===null){out=s;WP.forEach(function(w){if(w.k.length>=18)out=out.replace(w.part,function(){return fill(w.k,arguments)})})}
+ return n?out.split(M).join(n):out}
 function clock(iso){if(!iso)return'–';try{return new Date(iso).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})}catch(e){return'–'}}
 function ago(s){if(s==null)return'–';if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+' min ago';return Math.floor(s/3600)+' hr ago'}
 function dist(a,b){var R=6371000,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r;var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)*Math.sin(dn/2);return 2*R*Math.asin(Math.sqrt(x))}
@@ -2352,7 +2379,7 @@ function segDist(p,a,b){var r=Math.PI/180,k=Math.cos(p.lat*r)*111320,m=110540;va
 function offRoute(d){if(!d.position||!d.route||!d.route.points||d.route.points.length<2)return false;var p=d.position,best=1e12,pts=d.route.points;for(var i=1;i<pts.length;i++){best=Math.min(best,segDist(p,{lat:pts[i-1][0],lng:pts[i-1][1]},{lat:pts[i][0],lng:pts[i][1]}))}
  if(d.destination_point&&dist(p,d.destination_point)<=Math.max(300,d.destination_point.radius_m||0))return false;return best>Math.max(500,2*(p.accuracy||0))}
 function dur(sec){var m=Math.max(1,Math.round(sec/60));if(m<60)return m+' min';return Math.floor(m/60)+' hr '+(m%60)+' min'}
-function banner(cls,txt,chip){var b=$('banner');b.className='glass banner '+cls;b.textContent=txt;var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=chip||'Live'}
+function banner(cls,txt,chip){var b=$('banner');b.className='glass banner '+cls;b.textContent=T(txt);var c=$('chip');c.className='chip'+(cls==='ok'?'':' '+cls);$('chiptxt').textContent=T(chip||'Live')}
 function loadMaps(){if(!KEY){return}
  window.__dharaMap=function(){mapsReady=true;map=new google.maps.Map($('map'),{zoom:13,center:{lat:20.59,lng:78.96},disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'});if(last)draw(last)};
  var s=document.createElement('script');s.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(KEY)+'&callback=__dharaMap';s.async=true;s.onerror=function(){};document.head.appendChild(s)}
@@ -2393,19 +2420,19 @@ function glideTo(s2){var q=s2.pt;if(!shown||dist(shown,q)>2000||document.hidden)
   if(segs[k]>2)arrow(bear(a,b));place(shown);if(f<1)anim=requestAnimationFrame(step);else anim=null}
  anim=requestAnimationFrame(step)}
 var toastT=null;function untoast(){clearTimeout(toastT);$('toast').classList.remove('on')}
-function toast(txt){var t=$('toast');clearTimeout(toastT);t.textContent=txt;t.classList.add('on');toastT=setTimeout(untoast,4000)}
+function toast(txt){var t=$('toast');clearTimeout(toastT);t.textContent=T(txt);t.classList.add('on');toastT=setTimeout(untoast,4000)}
 function beep(){try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,700])}catch(e){}
  try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();var t=audio.currentTime;
   [0,0.35,0.7].forEach(function(o){var g=audio.createGain(),v=audio.createOscillator();v.type='square';v.frequency.value=880;g.gain.setValueAtTime(0.0001,t+o);g.gain.exponentialRampToValueAtTime(0.25,t+o+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+o+0.25);v.connect(g);g.connect(audio.destination);v.start(t+o);v.stop(t+o+0.27)})}catch(e){}}
-function g0(old){$('gmaps').textContent=old?'Go to last place':'Directions'}
-function setTxt(id,txt){var el=$(id);if(el.textContent===txt)return;el.style.opacity=0;setTimeout(function(){el.textContent=txt;el.style.opacity=1},160)}
+function g0(old){$('gmaps').textContent=T(old?'Go to last place':'Directions')}
+function setTxt(id,txt){var el=$(id);txt=T(txt);if(el.textContent===txt)return;el.style.opacity=0;setTimeout(function(){el.textContent=txt;el.style.opacity=1},160)}
 function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=false;
  if(d.route&&d.route.points){var sig=d.route.points.length+':'+d.route.points[0]+':'+d.route.points[d.route.points.length-1];
   if(sig!==routeSig){if(routeSig)toast('↪︎ Route updated · they took another way');routeSig=sig;shownIdx=null;path=d.route.points.map(function(p){return{lat:p[0],lng:p[1]}});
    if(!done)done=new google.maps.Polyline({map:map,strokeColor:'#8A94A6',strokeOpacity:.45,strokeWeight:5});
    if(!line)line=new google.maps.Polyline({map:map,strokeColor:'#3A6FD8',strokeOpacity:.9,strokeWeight:6,zIndex:2});line.setPath(path);done.setPath([]);if(shown)trim(shown)}
   path.forEach(function(p){b.extend(p)});any=true}
- if(d.destination_point){var p={lat:d.destination_point.lat,lng:d.destination_point.lng};if(!dest)dest=new google.maps.Marker({map:map,title:'Destination'});dest.setPosition(p);
+ if(d.destination_point){var p={lat:d.destination_point.lat,lng:d.destination_point.lng};if(!dest)dest=new google.maps.Marker({map:map,title:T('Destination')});dest.setPosition(p);
   if(d.destination_point.radius_m){if(!ring)ring=new google.maps.Circle({map:map,strokeColor:'#1E5631',strokeOpacity:.6,strokeWeight:1,fillColor:'#1E5631',fillOpacity:.08});ring.setCenter(p);ring.setRadius(d.destination_point.radius_m)}b.extend(p);any=true}
  if(d.position){var q={lat:d.position.lat,lng:d.position.lng};if(!me)me=new google.maps.Marker({map:map,zIndex:9,icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:'#C62828',fillOpacity:1,strokeColor:'#fff',strokeWeight:3}});
   if(d.position.accuracy){if(!acc)acc=new google.maps.Circle({map:map,strokeOpacity:0,fillColor:'#C62828',fillOpacity:.12});acc.setRadius(Math.min(d.position.accuracy,2000))}
@@ -2413,18 +2440,18 @@ function draw(d){if(!mapsReady)return;var b=new google.maps.LatLngBounds(),any=f
   b.extend(q);any=true;
   if(fitted){var bd=map.getBounds();if(bd&&!bd.contains(q))map.panTo(q)}}
  if(any&&!fitted){map.fitBounds(b,{top:130,bottom:190,left:30,right:30});fitted=true}}
-function closed(t,sub){['map','top','sheet'].forEach(function(i){$(i).classList.add('hide')});$('ctitle').textContent=t;$('csub').textContent=sub;$('closed').classList.remove('hide');return false}
-function render(d){var was=last;last=d;var name=d.name||'Your contact';var off=offRoute(d);
+function closed(t,sub){['map','top','sheet'].forEach(function(i){$(i).classList.add('hide')});$('ctitle').textContent=T(t);$('csub').textContent=T(sub);$('closed').classList.remove('hide');return false}
+function render(d){var was=last;last=d;var name=d.name||T('Your contact');var off=offRoute(d);
  if(d.phase==='none')return closed('Nothing to show','This link is not active. The journey may have ended, or the person may have changed who they share with.');
  if(d.phase==='arrived')return closed(name+' has arrived safely',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'Live location is no longer shared.');
  if(d.phase==='ended')return closed(name+'’s journey has ended',(d.closed_at?'At '+clock(d.closed_at)+'. ':'')+'DHARA has not confirmed that they reached the destination. Live location is no longer shared.');
- $('title').textContent=name+(d.destination?' → '+d.destination:' is on a journey');
+ $('title').textContent=d.destination?name+' → '+d.destination:T(name+' is on a journey');
  // One status for the whole page: "stale" = the place shown is old. Then
  // nothing on the page may read as live (time left, "just now", "Back online").
  var age=d.position?d.position.age_seconds:null,stale=!!(d.silent||(age!=null&&age>=120));
  var nosig=d.silent?' No signal from their phone since '+clock(d.silent.since)+'.':'';
- $('sub').textContent='Started '+clock(d.started_at)+(!d.position?' · waiting for location':stale?' · waiting for an update':' · updates by itself');
- $('dest').textContent=d.destination||'the destination';setTxt('exp',clock(d.expected_at));
+ $('sub').textContent=T('Started '+clock(d.started_at)+(!d.position?' · waiting for location':stale?' · waiting for an update':' · updates by itself'));
+ $('dest').textContent=d.destination||T('the destination');setTxt('exp',clock(d.expected_at));
  // 23 Dec 2026: a short silence is nearly always weak signal, so it is said
  // calmly and clears by itself. It turns red only when it lasts.
  var gone=!!(d.silent&&d.silent.urgent),told=!!(gone||(d.stopped&&d.stopped.told));
@@ -2448,18 +2475,20 @@ function render(d){var was=last;last=d;var name=d.name||'Your contact';var off=o
    var r0=d.route&&d.route.duration_s&&d.route.from_lat!=null?dist({lat:d.route.from_lat,lng:d.route.from_lng},d.destination_point):0;
    var near=(d.destination_point.radius_m&&m<=d.destination_point.radius_m),far=m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';
    if(stale){setTxt('etak','At last place');setTxt('eta',near?'Near the end':far+' left')}else{setTxt('eta',near?'Nearly there':dur(r0>1?d.route.duration_s*Math.min(2,m/r0):m*1.3/sp));setTxt('etak',near?'Arriving':'In · '+far+' left')}}}
- else{$('etak').textContent='Arriving in';$('agek').textContent='Updated';$('age').textContent='Waiting';$('eta').textContent=d.route&&d.route.duration_s?'~'+dur(d.route.duration_s):'–'}
+ else{$('etak').textContent=T('Arriving in');$('agek').textContent=T('Updated');$('age').textContent=T('Waiting');$('eta').textContent=d.route&&d.route.duration_s?'~'+T(dur(d.route.duration_s)):'–'}
  $('gmaps').classList.toggle('hide',!(danger&&d.position));$('gmnote').classList.toggle('hide',!danger);
  draw(d);return true}
-$('sndbtn').onclick=function(){beep();this.textContent='🔔 Sound alerts on';this.disabled=true};
-$('infobtn').onclick=function(){var m=$('more');m.classList.toggle('hide');this.textContent=m.classList.contains('hide')?'About this page':'Hide'};
+$('sndbtn').onclick=function(){beep();this.textContent=T('🔔 Sound alerts on');this.disabled=true};
+$('infobtn').onclick=function(){var m=$('more');m.classList.toggle('hide');this.textContent=T(m.classList.contains('hide')?'About this page':'Hide')};
 // 20 Dec 2026: ask with the version we have; the server answers the moment
 // a new point (or anything else) arrives, so there is no 4-second wait.
 var V=null;
 function tick(){fetch('/api/guardian/live/'+encodeURIComponent(TOKEN)+'/data'+(V?'?wait=1&v='+encodeURIComponent(V):''),{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){V=d.v||null;fails=0;if(render(d))setTimeout(tick,V?150:3000)}).catch(function(){V=null;fails++;if(fails>1&&last)lost();setTimeout(tick,4000)})}
 // The VIEWER's own connection is down: say so, never "Live". An alert that is
 // already showing stays.
-var fails=0;function lost(){untoast();$('sub').textContent='This page is offline · reconnecting';setTxt('age','Reconnecting…');setTxt('etak','Arriving in');setTxt('eta','–');
+var fails=0;function lost(){untoast();$('sub').textContent=T('This page is offline · reconnecting');setTxt('age','Reconnecting…');setTxt('etak','Arriving in');setTxt('eta','–');
  if(!danger0)banner('warn quiet','Your own internet connection seems to be down. This is the last we received.','Reconnecting')}
+// The words already on the page.
+if(WORDS){var walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),nd;while((nd=walk.nextNode())){if(nd.parentNode.tagName==='SCRIPT')continue;var w0=nd.nodeValue.replace(/\s+/g,' ').trim();if(WORDS[w0])nd.nodeValue=' '+WORDS[w0]+(/ $/.test(nd.nodeValue)?' ':'')}}
 loadMaps();tick();
 </script></body></html>"""

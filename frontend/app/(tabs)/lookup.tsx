@@ -20,6 +20,8 @@ import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import {
   STATES_UTS, DISTRICTS, CNR_STATE_CODES, CNR_COURT_CODES,
 } from '@/src/courtData';
+import { placeName } from '@/src/lang/places';
+import { useAppLang } from '@/src/lang/store';
 import { useAuth, API_BASE } from '@/src/auth';
 import { whisperTranscribeFile } from '@/src/voice/stt';
 import { parseSpokenCaseRef } from '@/src/voice/spokenCnrParser';
@@ -45,8 +47,10 @@ function SheetPicker({
   onClose: () => void;
 }) {
   const [q, setQ] = useState('');
-  const filtered = q.trim()
-    ? items.filter(i => i.name.toLowerCase().includes(q.toLowerCase()))
+  const lang = useAppLang();
+  const typed = q.trim().toLowerCase();
+  const filtered = typed
+    ? items.filter(i => i.name.toLowerCase().includes(typed) || placeName(i.name, lang).includes(typed))
     : items;
 
   return (
@@ -82,7 +86,7 @@ function SheetPicker({
                   style={[ps.item, active && ps.itemActive]}
                   onPress={() => { setQ(''); onSelect(item); onClose(); }}
                 >
-                  <Text style={[ps.itemText, active && ps.itemTextActive]}>{item.name}</Text>
+                  <Text style={[ps.itemText, active && ps.itemTextActive]}>{placeName(item.name, lang)}</Text>
                   {active && <Ionicons name="checkmark" size={16} color={NAVY} />}
                 </Pressable>
               );
@@ -102,6 +106,7 @@ function PickerRow({
   label: string; value: string; placeholder: string;
   onPress: () => void; disabled: boolean;
 }) {
+  const lang = useAppLang();
   return (
     <View style={styles.filterBlock}>
       <Text style={styles.filterLabel}>{label}</Text>
@@ -114,7 +119,7 @@ function PickerRow({
           style={[styles.pickerText, !value && styles.pickerPlaceholder]}
           numberOfLines={1}
         >
-          {value || placeholder}
+          {value ? placeName(value, lang) : placeholder}
         </Text>
         <Ionicons
           name="chevron-down-outline"

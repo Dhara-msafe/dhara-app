@@ -16,7 +16,8 @@ QA fixes (3 Oct 2026 batch — tracker cases DHARA-B001..B004):
   B004 — non-English languages silently served English. Every card now
          carries a reviewed Marathi translation (`translations.mr`) that
          preserves every citation, exception and amount from the English
-         text. Other languages intentionally have NO translation entry here
+         text. Seven more languages come from backend/lang/rights/*.json
+         (24 Dec 2026). The rest intentionally have NO translation
          — the API layer (server.py) serves an honest "not yet translated"
          notice for those instead of silently substituting English.
 
@@ -36,6 +37,9 @@ Act/Rule and found consistent; those cards get citations + verified_at with
 no text change. A full bullet-by-bullet corpus rebuild was explicitly out of
 scope for this batch (see QA tracker item B003).
 """
+import json
+from functools import lru_cache
+from pathlib import Path
 
 TOPICS = [
     {
@@ -370,11 +374,31 @@ NOT_LOCALIZED_NOTICE = {
 }
 
 
+# The other languages the whole app is in: backend/lang/rights/<code>.json,
+# { "English line": "translated line" }. A native speaker still has to check
+# them. The three lines a lawyer has not confirmed are not in the lists and
+# stay English; the app does not show them (frontend/src/rightsTopics.ts).
+_WORDS_DIR = Path(__file__).resolve().parent / "lang" / "rights"
+
+
+@lru_cache(maxsize=None)
+def _rights_words() -> dict[str, dict[str, str]]:
+    return {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in _WORDS_DIR.glob("*.json")}
+
+
+def _from_words(topic: dict, words: dict[str, str]) -> dict | None:
+    if topic["title"] not in words:
+        return None
+    out = {k: words.get(topic[k], topic[k]) for k in ("title", "summary", "law")}
+    out["points"] = [words.get(p, p) for p in topic["points"]]
+    return out
+
+
 def localize_topic(topic: dict, lang: str) -> dict:
     """Resolve one topic card for a requested language.
 
     Always returns the full card (citations/verified_at unchanged). If a
-    reviewed translation exists for `lang`, its title/summary/law/points
+    translation exists for `lang`, its title/summary/law/points
     replace the English ones and `localized=True`. Otherwise the English
     text is returned with `localized=False` and a `fallback_notice` in the
     requested language — never a silent English substitution.
@@ -385,7 +409,7 @@ def localize_topic(topic: dict, lang: str) -> dict:
         base["localized"] = True
         base["fallback_notice"] = None
         return base
-    tr = (topic.get("translations") or {}).get(lang)
+    tr = (topic.get("translations") or {}).get(lang) or _from_words(topic, _rights_words().get(lang, {}))
     if tr:
         base.update(tr)
         base["localized"] = True

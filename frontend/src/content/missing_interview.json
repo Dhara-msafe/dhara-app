@@ -10,12 +10,12 @@
       },
       "urgent_note": {
         "en": "If there is immediate danger, call the police now. Do not wait.",
-        "hi": "यदि तत्काल खतरा है, तो अभी पुलिस को कॉल करें। प्रतीक्षा न करें।",
+        "hi": "अभी ख़तरा हो तो तुरंत पुलिस को कॉल करें। इंतज़ार न करें।",
         "mr": "जर तात्काळ धोका असेल, तर आत्ताच पोलिसांना कॉल करा. थांबू नका."
       },
       "body": {
         "en": "DHARA will help you prepare a written complaint for the police. First, please call emergency services if you haven't already.",
-        "hi": "DHARA पुलिस के लिए लिखित शिकायत तैयार करने में मदद करेगा। पहले, यदि आपने अभी तक नहीं किया है तो कृपया आपातकालीन सेवाओं को कॉल करें।",
+        "hi": "पुलिस के लिए लिखित शिकायत बनाने में DHARA मदद करेगा। अगर अभी तक कॉल नहीं किया है, तो पहले इमरजेंसी नंबर पर कॉल करें।",
         "mr": "DHARA पोलिसांसाठी लेखी तक्रार तयार करण्यात मदत करेल. प्रथम, तुम्ही अद्याप केले नसल्यास आपत्कालीन सेवांना कॉल करा."
       },
       "emergency_numbers": [
@@ -38,7 +38,7 @@
       ],
       "continue_label": {
         "en": "Prepare Written Complaint",
-        "hi": "लिखित शिकायत तैयार करें",
+        "hi": "लिखित शिकायत बनाएँ",
         "mr": "लेखी तक्रार तयार करा"
       }
     }
@@ -58,8 +58,8 @@
       },
       "placeholder": {
         "en": "e.g. Ramesh Kumar",
-        "hi": "उदा. रमेश कुमार",
-        "mr": "उदा. रमेश कुमार"
+        "hi": "जैसे रमेश कुमार",
+        "mr": "जैसे रमेश कुमार"
       }
     },
     {
@@ -72,7 +72,7 @@
       "is_minor_check": true,
       "label": {
         "en": "How old are they? (approximate age is fine)",
-        "hi": "उनकी आयु कितनी है? (अनुमानित आयु ठीक है)",
+        "hi": "उनकी उम्र कितनी है? (अंदाज़े से भी चलेगा)",
         "mr": "त्यांचे वय किती आहे? (अंदाजे वय चालेल)"
       },
       "placeholder": {
@@ -90,12 +90,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "What is your relationship to the missing person?",
-        "hi": "आपका लापता व्यक्ति से क्या संबंध है?",
+        "hi": "लापता व्यक्ति से आपका क्या रिश्ता है?",
         "mr": "बेपत्ता व्यक्तीशी तुमचे काय नाते आहे?"
       },
       "placeholder": {
         "en": "e.g. Father, Mother, Spouse, Friend",
-        "hi": "उदा. पिता, माँ, पति/पत्नी, मित्र",
+        "hi": "जैसे पिता, माँ, पति/पत्नी, दोस्त",
         "mr": "उदा. वडील, आई, जोडीदार, मित्र"
       }
     },
@@ -108,12 +108,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "When did you last see them? (date and approximate time)",
-        "hi": "आपने उन्हें अंतिम बार कब देखा? (तिथि और अनुमानित समय)",
+        "hi": "आपने उन्हें आख़िरी बार कब देखा? (तारीख और लगभग समय)",
         "mr": "तुम्ही त्यांना शेवटचे केव्हा पाहिले? (तारीख आणि अंदाजे वेळ)"
       },
       "placeholder": {
         "en": "e.g. 24 September 2026, around 8 PM",
-        "hi": "उदा. 24 सितंबर 2026, शाम लगभग 8 बजे",
+        "hi": "जैसे 24 सितंबर 2026, रात लगभग 8 बजे",
         "mr": "उदा. 24 सप्टेंबर 2026, सायंकाळी सुमारे 8 वाजता"
       }
     },
@@ -126,12 +126,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Where were they last seen? (address or landmark)",
-        "hi": "उन्हें अंतिम बार कहाँ देखा गया? (पता या स्थान)",
+        "hi": "उन्हें आख़िरी बार कहाँ देखा गया? (पता या लैंडमार्क)",
         "mr": "त्यांना शेवटचे कुठे पाहिले गेले? (पत्ता किंवा खूण)"
       },
       "placeholder": {
         "en": "e.g. Near Dadar station, Mumbai",
-        "hi": "उदा. दादर स्टेशन के पास, मुंबई",
+        "hi": "जैसे दादर स्टेशन के पास, मुंबई",
         "mr": "उदा. दादर स्टेशनजवळ, मुंबई"
       }
     },
@@ -144,12 +144,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Describe their appearance (height, build, skin tone, hair, what they were wearing)",
-        "hi": "उनकी शारीरिक विशेषताएं बताएं (ऊंचाई, काया, रंग, बाल, पहने हुए कपड़े)",
+        "hi": "वे कैसे दिखते हैं? (कद, शरीर, रंग, बाल, क्या पहना था)",
         "mr": "त्यांचे वर्णन करा (उंची, बांधा, रंग, केस, ते काय घालत होते)"
       },
       "placeholder": {
         "en": "e.g. Tall, slim, fair skin, black hair, wearing blue jeans and white shirt",
-        "hi": "उदा. लंबे, पतले, गोरे, काले बाल, नीली जींस और सफेद शर्ट",
+        "hi": "जैसे लंबे, पतले, गोरे, काले बाल, नीली जींस और सफ़ेद शर्ट",
         "mr": "उदा. उंच, किरकोळ, गोरे, काळे केस, निळी जीन्स आणि पांढरा शर्ट"
       }
     },
@@ -162,12 +162,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Any identifying marks? (birthmarks, tattoos, scars, disability — if known)",
-        "hi": "कोई पहचान चिह्न? (जन्म चिह्न, टैटू, निशान, विकलांगता — यदि ज्ञात हो)",
+        "hi": "पहचान का कोई निशान? (जन्म का निशान, टैटू, चोट का निशान, विकलांगता; पता हो तो)",
         "mr": "ओळखण्याची कोणती खूण आहे का? (जन्मखूण, टॅटू, व्रण — माहीत असल्यास)"
       },
       "placeholder": {
         "en": "e.g. Small scar on left cheek, or type 'none'",
-        "hi": "उदा. बाएं गाल पर छोटा निशान, या 'none' लिखें",
+        "hi": "जैसे बाएँ गाल पर छोटा निशान, या 'none' लिखें",
         "mr": "उदा. डाव्या गालावर लहान व्रण, किंवा 'none' टाईप करा"
       }
     },
@@ -180,12 +180,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Who was the last person to see or speak with them?",
-        "hi": "उन्हें अंतिम बार किसने देखा या बात की?",
+        "hi": "उन्हें आख़िरी बार किसने देखा या किससे बात हुई?",
         "mr": "त्यांना शेवटचे कोणी पाहिले किंवा कोणाशी बोलले?"
       },
       "placeholder": {
         "en": "e.g. Their friend Suresh, or 'unknown'",
-        "hi": "उदा. उनके मित्र सुरेश, या 'unknown'",
+        "hi": "जैसे उनके दोस्त सुरेश, या 'unknown'",
         "mr": "उदा. त्यांचा मित्र सुरेश, किंवा 'unknown'"
       }
     },
@@ -198,16 +198,16 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Is the missing person under 18 years of age?",
-        "hi": "क्या लापता व्यक्ति 18 वर्ष से कम आयु का/की है?",
+        "hi": "क्या लापता व्यक्ति 18 साल से छोटे हैं?",
         "mr": "बेपत्ता व्यक्ती 18 वर्षांपेक्षा कमी वयाची आहे का?"
       },
       "options": [
-        { "id": "YES", "text": { "en": "Yes, under 18", "hi": "हाँ, 18 से कम", "mr": "होय, 18 पेक्षा कमी" } },
-        { "id": "NO",  "text": { "en": "No, 18 or older", "hi": "नहीं, 18 या उससे अधिक", "mr": "नाही, 18 किंवा त्यापेक्षा जास्त" } }
+        { "id": "YES", "text": { "en": "Yes, under 18", "hi": "हाँ, 18 से छोटे", "mr": "होय, 18 पेक्षा कमी" } },
+        { "id": "NO",  "text": { "en": "No, 18 or older", "hi": "नहीं, 18 या बड़े", "mr": "नाही, 18 किंवा त्यापेक्षा जास्त" } }
       ],
       "if_yes_show": {
         "en": "Since the missing person is a minor, police are LEGALLY REQUIRED to register the complaint IMMEDIATELY — no 24-hour wait applies. Also call Childline: 1098.",
-        "hi": "चूंकि लापता व्यक्ति नाबालिग है, पुलिस को तुरंत शिकायत दर्ज करना कानूनी रूप से अनिवार्य है — 24 घंटे की प्रतीक्षा अवधि लागू नहीं होती। चाइल्डलाइन: 1098 पर भी कॉल करें।",
+        "hi": "लापता व्यक्ति 18 से छोटे हैं, इसलिए पुलिस को शिकायत तुरंत लिखनी होगी। 24 घंटे का इंतज़ार नहीं करना है। चाइल्डलाइन 1098 पर भी कॉल करें।",
         "mr": "बेपत्ता व्यक्ती अल्पवयीन असल्याने, पोलिसांनी तक्रार लगेच नोंदवणे कायदेशीरदृष्ट्या बंधनकारक आहे — 24 तासांची प्रतीक्षा लागू नाही. चाइल्डलाइन: 1098 ला देखील कॉल करा."
       }
     },
@@ -220,12 +220,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Do you have any idea where they might have gone? (friends, relatives, places they visit)",
-        "hi": "क्या आपको पता है कि वे कहाँ गए होंगे? (दोस्त, रिश्तेदार, जगहें)",
+        "hi": "क्या अंदाज़ा है कि वे कहाँ गए होंगे? (दोस्त, रिश्तेदार, जहाँ आते-जाते हों)",
         "mr": "त्यांनी कुठे जाऊ शकते याची तुम्हाला काही कल्पना आहे का? (मित्र, नातेवाईक, जागा)"
       },
       "placeholder": {
         "en": "e.g. May have gone to aunt's house in Pune, or 'unknown'",
-        "hi": "उदा. पुणे में मौसी के घर गए होंगे, या 'unknown'",
+        "hi": "जैसे पुणे में मौसी के घर गए होंगे, या 'unknown'",
         "mr": "उदा. पुण्यात मावशीच्या घरी गेले असतील, किंवा 'unknown'"
       }
     },
@@ -238,12 +238,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Do you know any reason why they may have gone missing?",
-        "hi": "क्या आपको पता है कि वे क्यों लापता हुए होंगे?",
+        "hi": "क्या उनके लापता होने की कोई वजह पता है?",
         "mr": "ते का बेपत्ता झाले असतील याचे काही कारण तुम्हाला माहीत आहे का?"
       },
       "placeholder": {
         "en": "e.g. Family dispute, mental health issue, or 'unknown'",
-        "hi": "उदा. पारिवारिक विवाद, मानसिक स्वास्थ्य समस्या, या 'unknown'",
+        "hi": "जैसे घर में झगड़ा, मानसिक परेशानी, या 'unknown'",
         "mr": "उदा. कौटुंबिक वाद, मानसिक आरोग्य समस्या, किंवा 'unknown'"
       }
     },
@@ -256,12 +256,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Has this person gone missing before?",
-        "hi": "क्या यह व्यक्ति पहले भी लापता हुआ/हुई है?",
+        "hi": "क्या वे पहले भी लापता हुए हैं?",
         "mr": "ही व्यक्ती यापूर्वीही बेपत्ता झाली आहे का?"
       },
       "placeholder": {
         "en": "Yes / No — and if yes, any details",
-        "hi": "हाँ / नहीं — और यदि हाँ, तो विवरण",
+        "hi": "हाँ / नहीं, और हाँ तो थोड़ी जानकारी",
         "mr": "होय / नाही — आणि होय असल्यास, तपशील"
       }
     },
@@ -274,12 +274,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Did they have a mobile phone or vehicle with them?",
-        "hi": "क्या उनके पास मोबाइल फोन या वाहन था?",
+        "hi": "क्या उनके पास मोबाइल या गाड़ी थी?",
         "mr": "त्यांच्याकडे मोबाईल फोन किंवा वाहन होते का?"
       },
       "placeholder": {
         "en": "e.g. Mobile 9876543210 last active at 7 PM / Red Honda Activa MH-12-AB-1234",
-        "hi": "उदा. मोबाइल 9876543210 शाम 7 बजे अंतिम सक्रिय / लाल होंडा एक्टिवा",
+        "hi": "जैसे मोबाइल 9876543210 शाम 7 बजे तक चालू / लाल होंडा एक्टिवा MH-12-AB-1234",
         "mr": "उदा. मोबाईल 9876543210 संध्या 7 वाजता शेवटचा सक्रिय / लाल होंडा ऍक्टिव्हा"
       }
     },
@@ -292,12 +292,12 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Which police station will you submit this complaint to?",
-        "hi": "आप यह शिकायत किस पुलिस थाने में जमा करेंगे?",
+        "hi": "यह शिकायत आप किस थाने में देंगे?",
         "mr": "तुम्ही ही तक्रार कोणत्या पोलीस ठाण्यात सादर कराल?"
       },
       "placeholder": {
         "en": "e.g. Dadar Police Station, Mumbai",
-        "hi": "उदा. दादर पुलिस थाना, मुंबई",
+        "hi": "जैसे दादर पुलिस थाना, मुंबई",
         "mr": "उदा. दादर पोलीस ठाणे, मुंबई"
       }
     },
@@ -310,13 +310,13 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Your full name (the person filing this complaint)",
-        "hi": "आपका पूरा नाम (शिकायत दर्ज करने वाले)",
+        "hi": "आपका पूरा नाम (शिकायत करने वाले का)",
         "mr": "तुमचे पूर्ण नाव (तक्रार नोंदवणारे)"
       },
       "placeholder": {
         "en": "e.g. Sunita Devi",
-        "hi": "उदा. सुनीता देवी",
-        "mr": "उदा. सुनीता देवी"
+        "hi": "जैसे सुनीता देवी",
+        "mr": "जैसे सुनीता देवी"
       }
     },
     {
@@ -333,7 +333,7 @@
       },
       "placeholder": {
         "en": "Full residential address",
-        "hi": "पूरा आवासीय पता",
+        "hi": "घर का पूरा पता",
         "mr": "पूर्ण राहण्याचा पत्ता"
       }
     },
@@ -346,7 +346,7 @@
       "data_handling": "device_only_encrypted",
       "label": {
         "en": "Your mobile number (for police to contact you)",
-        "hi": "आपका मोबाइल नंबर (पुलिस के संपर्क के लिए)",
+        "hi": "आपका मोबाइल नंबर (पुलिस इसी पर बात करेगी)",
         "mr": "तुमचा मोबाईल नंबर (पोलिसांनी संपर्क करण्यासाठी)"
       },
       "placeholder": {

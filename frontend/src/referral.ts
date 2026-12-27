@@ -5,6 +5,7 @@
 // moment the app opens and read back on the Create account form.
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { linkIn, messageIn, type MessageLanguage } from './messageLanguage';
 
 const KEY = 'dhara.referral_code';
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -34,6 +35,8 @@ export async function clearSavedReferral(): Promise<void> {
   try { await AsyncStorage.removeItem(KEY); } catch {}
 }
 
-export function inviteMessage(dharaId: string, link: string): string {
-  return `Join me on DHARA, the free app that explains your legal rights and keeps you safe. Sign up with my Dhara ID ${dharaId}: ${link}`;
+/** In the language the person sharing picked for their friend; the link opens in it too. */
+export function inviteMessage(dharaId: string, link: string, language: MessageLanguage = 'en'): string {
+  const line = messageIn(`Join me on DHARA, the free app that explains your legal rights and keeps you safe. Sign up with my Dhara ID ${dharaId}:`, language);
+  return `${line} ${linkIn(link, language)}`;
 }

@@ -57,7 +57,7 @@ test('wiring: deadline alert scheduled loud, I\'m safe buttons, grace matches se
   const src = readFileSync(join(import.meta.dirname, '..', 'headOutJourneyAlerts.ts'), 'utf8');
   assert.match(src, /CHECKIN_GRACE_MIN = 2/);
   assert.match(src, /SchedulableTriggerInputTypes\.DATE[^\n]*ALERT_CHANNEL_ID/);
-  assert.match(src, /CAT_LIVE_CHECKIN, \[\s*\{ identifier: ACT_CHECKIN_SAFE, buttonTitle: "I'm safe"/);
+  assert.match(src, /CAT_LIVE_CHECKIN, \[\s*\{ identifier: ACT_CHECKIN_SAFE, buttonTitle: say\("I'm safe"\)/);
   assert.match(src, /cancelDeadlineAlert\(\)/);
   // One trip card: arrival and "Are you okay?" are posted on it, not as extra notifications.
   assert.doesNotMatch(src, /await show\("You've reached your destination"/);

@@ -37,7 +37,7 @@ test('language list moved unchanged to src/languages.ts, with a code lookup', as
   assert.equal(languageForCode(''), null);
   assert.equal(languageForCode('xx'), null);
   assert.ok(!/const LANGUAGES: Language\[\] = \[/.test(read('app', 'language.tsx')), 'no second copy in the route file');
-  assert.match(read('app', 'language.tsx'), /import \{ LANGUAGES \} from '@\/src\/languages';/);
+  assert.match(read('app', 'language.tsx'), /import \{ LANGUAGES, isOffered \} from '@\/src\/languages';/);
 });
 
 test('startup: a signed-in account uses its profile language; guests the device value', () => {

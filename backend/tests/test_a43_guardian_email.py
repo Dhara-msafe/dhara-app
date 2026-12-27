@@ -73,7 +73,7 @@ def _journey(**over):
 
 class _Sent(list):
     """Collects what would have been emailed."""
-    async def __call__(self, *, to, subject, html, channel=None):
+    async def __call__(self, *, to, subject, html, channel=None, **_kw):
         self.append({"to": to, "subject": subject, "html": html, "channel": channel})
         return "msg-1"
 
