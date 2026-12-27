@@ -590,7 +590,7 @@ export default function Settings() {
         <Pressable testID="open-drafts" style={styles.row} onPress={() => router.push('/drafts')}>
           <Ionicons name="document-text-outline" size={22} color={theme.colors.brand} />
           <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
-            <Text style={styles.rowTitle}>Ready notices</Text>
+            <Text style={styles.rowTitle}>Draft notices</Text>
             <Text style={styles.rowValue}>
               Unpaid salary · deposit · cheque · refund · RTI and more
             </Text>

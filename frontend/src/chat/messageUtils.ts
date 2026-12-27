@@ -31,16 +31,16 @@ export function nextStepFor(citations?: { short_label: string }[]):
   const labels = citations.map((c) => c.short_label || '');
   const has = (fn: (l: string) => boolean) => labels.some(fn);
   if (has((l) => l.startsWith('NI '))) {
-    return { label: 'Get a ready cheque-bounce notice', route: '/drafts/cheque_bounce', icon: 'document-text-outline' };
+    return { label: 'Draft a cheque-bounce notice', route: '/drafts/cheque_bounce', icon: 'document-text-outline' };
   }
   if (has((l) => /IT 6|IT 43|Cyber report|RBI zero/.test(l))) {
     return { label: 'Open the Cyber fraud steps', route: '/fraud-checklist', icon: 'shield-half-outline' };
   }
   if (has((l) => /Wage Code|IR Code|SS Code|SAMADHAN/.test(l))) {
-    return { label: 'Get a ready unpaid-salary notice', route: '/drafts/unpaid_salary', icon: 'briefcase-outline' };
+    return { label: 'Draft an unpaid-salary notice', route: '/drafts/unpaid_salary', icon: 'briefcase-outline' };
   }
   if (has((l) => /Rent|Tenancy/.test(l))) {
-    return { label: 'Get a ready deposit-refund notice', route: '/drafts/deposit_refund', icon: 'home-outline' };
+    return { label: 'Draft a deposit-refund notice', route: '/drafts/deposit_refund', icon: 'home-outline' };
   }
   return null;
 }
@@ -85,13 +85,13 @@ export function civilComplaintAction(text: string):
   if (detectFirIntent(text) || CRIME_OR_DANGER.test(low)) return null;
   if (!/\b(complaint|complain|notice|claim|refund|case)\b/.test(low)) return null;
   if (/\b(cheque|check) (bounce|bounced|dishono[u]?r\w*|return\w*)\b/.test(low)) {
-    return { label: 'Get a ready cheque-bounce notice', route: '/drafts/cheque_bounce', icon: 'document-text-outline' };
+    return { label: 'Draft a cheque-bounce notice', route: '/drafts/cheque_bounce', icon: 'document-text-outline' };
   }
   if (/\b(deposit|landlord|tenant|tenancy|rent|lease|evict\w*)\b/.test(low)) {
-    return { label: 'Get a ready deposit-refund notice', route: '/drafts/deposit_refund', icon: 'home-outline' };
+    return { label: 'Draft a deposit-refund notice', route: '/drafts/deposit_refund', icon: 'home-outline' };
   }
   if (/\b(salary|wages?|unpaid|employer|payslip|gratuity|overtime)\b/.test(low)) {
-    return { label: 'Get a ready unpaid-salary notice', route: '/drafts/unpaid_salary', icon: 'briefcase-outline' };
+    return { label: 'Draft an unpaid-salary notice', route: '/drafts/unpaid_salary', icon: 'briefcase-outline' };
   }
   if (/\b(consumer|refund|defective|faulty|warranty|product|seller|shop|e-?commerce|online order|delivery|service provider)\b/.test(low)) {
     // No ready consumer notice exists; the consumer journey's steps (the

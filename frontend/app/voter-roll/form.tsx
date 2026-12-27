@@ -23,6 +23,11 @@ const NAVY = '#082B4F';
 const GOLD = '#E8B956';
 const BG   = '#FFFAF2';
 
+const DRAFT_NOTE: Record<Lang, string> = {
+  en: 'This is a draft, not a government document.',
+  hi: 'यह एक ड्राफ़्ट है, सरकारी दस्तावेज़ नहीं।',
+  mr: 'हा मसुदा आहे, सरकारी दस्तऐवज नाही.',
+};
 const PDF_DISCLAIMER = 'DHARA has prepared this draft to help you. This document has not been submitted to the Election Commission of India. You must submit it yourself at voters.eci.gov.in or at your local ERO office.';
 
 function t(obj: Record<string, string> | undefined, lang: Lang): string {
@@ -240,6 +245,7 @@ export default function VoterFormScreen() {
           <View style={st.successBanner}>
             <Text style={st.successEmoji}>✅</Text>
             <Text style={st.successTitle}>{label}</Text>
+            <Text style={st.successSub}>{DRAFT_NOTE[lang]}</Text>
             <Text style={st.successSub}>{pdfName}</Text>
           </View>
 

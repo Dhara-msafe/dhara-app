@@ -37,9 +37,9 @@ export default function MissingCheckScreen() {
     .filter((r) => r[1]).map(([label, value]) => ({ label: say(label!), value: value! }));
 
   return (
-    <Page testID="missing-check-screen" title={say('Your complaint')} onBack={back} backTestID="missing-check-back"
+    <Page testID="missing-check-screen" title={say('Your complaint draft')} onBack={back} backTestID="missing-check-back"
       alert={tried && !agreed && <Notice testID="missing-declaration-needed">{say('Please tick "This is true" at the end of this page first.')}</Notice>}
-      footer={!!token && !loading && <Btn testID="missing-make" label={say('Make my complaint')} grow
+      footer={!!token && !loading && <Btn testID="missing-make" label={say('Make my draft')} grow
         onPress={() => (open ? router.push(`/missing/interview?step=${open}&from=check`) : agreed ? router.push('/missing/result') : setTried(true))} />}>
       <Gate loading={loading} signedIn={!!token} say={say}>
         <View><H1>{say('Check your answers')}</H1><Body>{say('Tap Change to correct anything.')}</Body></View>

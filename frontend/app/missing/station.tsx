@@ -64,7 +64,7 @@ export default function MissingStationScreen() {
   };
 
   return (
-    <Page testID="missing-station-screen" title={say('Your complaint')} onBack={back} backTestID="missing-station-back"
+    <Page testID="missing-station-screen" title={say('Your complaint draft')} onBack={back} backTestID="missing-station-back"
       footer={!!token && !loading && (from === 'check'
         ? <Btn testID="missing-station-next" label={say('Done')} onPress={go} grow />
         : <><Btn testID="missing-step-back" kind="light" icon="chevron-back" label={say('Back')} onPress={back} /><Btn testID="missing-station-next" label={say('Check my answers')} onPress={go} grow /></>)}>
