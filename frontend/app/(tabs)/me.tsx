@@ -21,6 +21,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 import * as Clipboard from 'expo-clipboard';
 import { inviteMessage } from '@/src/referral';
 import { MessageLanguageSheet } from '@/src/components/MessageLanguage';
+import { loadWords } from '@/src/lang/lists';
 import { startingMessageLanguage, type MessageLanguage } from '@/src/messageLanguage';
 import { TourMenu } from '@/src/guide/TourMenu';
 import { FirstTip } from '@/src/guide/FirstTip';
@@ -63,6 +64,7 @@ export default function Me() {
   const shareInvite = async (language: MessageLanguage) => {
     setInviteAsk(false);
     if (!user?.dhara_id || !invite?.invite_link) return;
+    await loadWords(language);
     const message = inviteMessage(user.dhara_id, invite.invite_link, language);
     // iPhones cannot open the share sheet while another sheet is closing.
     if (Platform.OS === 'ios') await new Promise((done) => setTimeout(done, 450));

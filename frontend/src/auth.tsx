@@ -32,6 +32,7 @@ import { clearLocationCache } from './safety/locationCache';
 import { languageForCode } from './languages';
 import { languageFromAddress } from './messageLanguage';
 import { applyDirection } from './lang/direction';
+import { loadWords } from './lang/lists';
 import { setAppLang } from './lang/store';
 import { rememberAppLang } from './lang/outside';
 import { crossAlert } from './utils/crossAlert';
@@ -98,8 +99,22 @@ const Ctx = createContext<AuthCtx | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [language, setLanguageState] = useState<Language>(DEFAULT_LANG);
+  const [sessionLoading, setLoading] = useState(true);
+  const [pickedLanguage, setLanguageState] = useState<Language>(DEFAULT_LANG);
+  // The screens change language once its words are here (the web downloads
+  // them), and the app opens in the saved language, not in English first.
+  const [language, setShownLanguage] = useState<Language>(DEFAULT_LANG);
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    let latest = true;
+    void loadWords(pickedLanguage?.code || 'en').then(() => {
+      if (!latest) return;
+      setShownLanguage(pickedLanguage);
+      if (!sessionLoading) setOpened(true);
+    });
+    return () => { latest = false; };
+  }, [pickedLanguage, sessionLoading]);
+  const loading = sessionLoading || !opened;
   // Every Text and button in the app follows this language (src/lang).
   useEffect(() => {
     setAppLang(language?.code || 'en');
@@ -130,7 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const languageRef = useRef<Language>(DEFAULT_LANG);
   useEffect(() => { tokenRef.current = token; }, [token]);
   useEffect(() => { userRef.current = user; }, [user]);
-  useEffect(() => { languageRef.current = language; }, [language]);
+  useEffect(() => { languageRef.current = pickedLanguage; }, [pickedLanguage]);
 
   useEffect(() => {
     (async () => {
@@ -673,6 +688,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else {
       await AsyncStorage.setItem(LANG_KEY, JSON.stringify(l));
     }
+    // The next screen should open in the new language.
+    await loadWords(l.code);
   }, []);
 
   const setAutoSpeak = useCallback(async (v: boolean) => {
