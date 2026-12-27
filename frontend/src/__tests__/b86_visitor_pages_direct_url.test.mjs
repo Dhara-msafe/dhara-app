@@ -21,13 +21,9 @@
  *    router.replace('/visitor') only once status resolves to "missing" --
  *    wired into all three screens.
  *
- * 2. Embassy wording -- lost-passport.tsx used to build "Yes, I'm a citizen
- *    of {suggestedEmb.name.replace(/^(The |Embassy of |Embassy |High
- *    Commission)/i, '')}", which strips the regex but not the rest of an
- *    institution name ("British High Commission" -> "British" survives,
- *    but others like "Embassy of the United States" degrade oddly). Fixed
- *    by adding an explicit countryAdjective field to every
- *    EMBASSY_CONTACTS entry in content.ts and using that directly.
+ * 2. Embassy wording -- the old "Yes, I'm a citizen of British High
+ *    Commission" guess is gone: src/visitor/EmbassyCard.tsx asks "Which
+ *    passport do you have?" and lists countries by name.
  *
  * 3. Maharashtra default -- visitor/index.tsx's state picker used to start
  *    at useState(INDIAN_STATES[0]) (Maharashtra is first in the array), so
@@ -49,7 +45,7 @@ function test(label, fn) {
 }
 
 const sessionSrc      = readFileSync(join(__dirname, '../visitor/session.ts'), 'utf8');
-const contentSrc      = readFileSync(join(__dirname, '../visitor/content.ts'), 'utf8');
+const embassySrc      = readFileSync(join(__dirname, '../visitor/EmbassyCard.tsx'), 'utf8');
 const intentSrc       = readFileSync(join(__dirname, '../../app/visitor/intent.tsx'), 'utf8');
 const emergencySrc    = readFileSync(join(__dirname, '../../app/visitor/emergency.tsx'), 'utf8');
 const lostPassportSrc = readFileSync(join(__dirname, '../../app/visitor/lost-passport.tsx'), 'utf8');
@@ -87,25 +83,17 @@ for (const [name, src] of [
   });
 }
 
-test('lost-passport.tsx keeps its separate embassy-key AsyncStorage read working alongside the new hook', () => {
-  assert.ok(lostPassportSrc.includes("AsyncStorage.getItem(EMBASSY_KEY_STORAGE)"));
+console.log('\n── 2. Embassy: always asked, never guessed from the language ─────────');
+
+test('the embassy card remembers the picked country and starts with none', () => {
+  assert.ok(embassySrc.includes('AsyncStorage.getItem(EMBASSY_KEY_STORAGE)'));
+  assert.ok(embassySrc.includes('useState<EmbassyKey | null>(null)'));
 });
 
-console.log('\n── 2. Embassy wording fix ("Yes, I\'m a citizen of...") ─────────');
-
-test('every EMBASSY_CONTACTS entry has a countryAdjective field', () => {
-  const idx = contentSrc.indexOf('EMBASSY_CONTACTS');
-  assert.ok(idx !== -1, 'EMBASSY_CONTACTS should exist in content.ts');
-  const block = contentSrc.slice(idx, idx + 2500);
-  const nameCount = (block.match(/name:\s*'/g) || []).length;
-  const adjCount = (block.match(/countryAdjective:\s*'/g) || []).length;
-  assert.ok(nameCount > 0, 'expected at least one embassy entry');
-  assert.equal(adjCount, nameCount, 'every embassy entry with a name should also have a countryAdjective');
-});
-
-test('lost-passport.tsx renders countryAdjective, not the old name-stripping regex', () => {
-  assert.ok(lostPassportSrc.includes('suggestedEmb.countryAdjective'));
-  assert.ok(!/suggestedEmb\.name\.replace\(\/\^/.test(lostPassportSrc), 'the broken regex-stripped name should be gone');
+test('nothing suggests an embassy from the visitor language', () => {
+  assert.ok(!/touristLang|t\.code/.test(embassySrc));
+  assert.ok(lostPassportSrc.includes('<EmbassyCard'));
+  assert.ok(emergencySrc.includes('<EmbassyCard'));
 });
 
 console.log('\n── 3. State picker no longer silently defaults to Maharashtra ─────');
@@ -123,7 +111,7 @@ test('proceed() blocks and reopens the picker when no state has been chosen', ()
 });
 
 test('the state picker shows a neutral placeholder, not a pre-chosen state name, until one is picked', () => {
-  assert.ok(visitorIndexSrc.includes("selectedState ? selectedState.name : 'Select your state'"));
+  assert.ok(visitorIndexSrc.includes("selectedState ? selectedState.name : t('pickState')"));
 });
 
 console.log(`\n${'═'.repeat(60)}`);
