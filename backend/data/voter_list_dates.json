@@ -1,0 +1,78 @@
+{
+  "_note": "Dates of the current voter list revision in each state. The Election Commission moves them often. To correct one: change the date, the source and checked_on. A state without dates shows 'no dates found'.",
+  "checked_on": "2026-12-27",
+  "schedules": [
+    {
+      "states": ["DL", "MH"],
+      "left_out_to": "2026-12-31",
+      "decide_by": "2027-01-15",
+      "final": "2027-02-01",
+      "source": "Election Commission letter of 16 December 2026",
+      "source_url": "https://www.eci.gov.in/eci/public/api/document?id=17583"
+    },
+    {
+      "states": ["JH"],
+      "decide_by": "2026-12-22",
+      "final": "2026-12-29",
+      "source": "Election Commission letter of 15 December 2026",
+      "source_url": "https://www.eci.gov.in/eci/public/api/document?id=17584"
+    },
+    {
+      "states": ["AP", "HR", "NL", "TG"],
+      "final": "2026-12-22",
+      "source": "Election Commission letter of 17 November 2026",
+      "source_url": "https://www.eci.gov.in/eci/public/api/document?id=17559"
+    },
+    {
+      "states": ["KA", "ML"],
+      "claims_from": "2026-12-01",
+      "claims_to": "2026-12-31",
+      "decide_by": "2027-01-14",
+      "final": "2027-01-20",
+      "source": "Election Commission letter of 16 November 2026",
+      "source_url": "https://www.eci.gov.in/eci/public/api/document?id=17560"
+    },
+    {
+      "states": ["AR", "CH", "DH", "MZ", "OD", "SK"],
+      "draft": "2026-11-30",
+      "claims_from": "2026-11-30",
+      "claims_to": "2026-12-30",
+      "decide_by": "2027-01-16",
+      "final": "2027-01-21",
+      "source": "Election Commission letter of 4 November 2026",
+      "source_url": "https://www.eci.gov.in/eci/public/api/document?id=17554"
+    },
+    {
+      "states": ["WB"],
+      "draft": "2026-12-15",
+      "claims_from": "2026-12-15",
+      "claims_to": "2027-01-14",
+      "decide_by": "2027-02-01",
+      "final": "2027-02-08",
+      "source": "Election Commission letter of 27 November 2026",
+      "source_url": "https://www.eci.gov.in/eci/public/api/document?id=17562"
+    },
+    {
+      "states": ["MN"],
+      "claims_to": "2026-12-20",
+      "decide_by": "2026-12-28",
+      "final": "2027-01-04",
+      "source": "Election Commission letter of 15 December 2026",
+      "source_url": "https://www.eci.gov.in/eci/public/api/document?id=17585"
+    },
+    {
+      "states": ["AN", "AS", "BR", "CG", "GA", "GJ", "KL", "LD", "MP", "PY", "PB", "RJ", "TN", "UP", "UK"],
+      "draft": "2026-11-12",
+      "claims_from": "2026-11-12",
+      "claims_to": "2026-12-11",
+      "final": "2027-01-04",
+      "source": "All India Radio News, 17 October 2026",
+      "source_url": "https://newsonair.gov.in/eci-orders-special-summary-revision-of-electoral-rolls-in-14-states-and-three-uts/"
+    },
+    {
+      "states": ["HP", "JK", "LA", "TR"],
+      "source": "Election Commission letter of 4 November 2026",
+      "source_url": "https://www.eci.gov.in/eci/public/api/document?id=17554"
+    }
+  ]
+}

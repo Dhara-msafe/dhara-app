@@ -20,11 +20,9 @@
  *
  * 2. Voter roll (app/(tabs)/voter-roll.tsx, app/voter-roll/form.tsx) —
  *    POST /api/voter/pdf (api/fir_router.py) has NO auth dependency at all
- *    (a free PDF-generation utility). The frontend sends the header
- *    conditionally anyway (harmless, matches the "optional at most"
- *    contract) and additionally gates its OWN UI flow behind sign-in
- *    (`phase: !token ? 'gate' : 'interview'`) as a product decision, not a
- *    wiring requirement.
+ *    (a free PDF-generation utility, called only by older app builds). Since
+ *    28 Dec 2026 the form is filled on the device: no server call, no sign-in
+ *    and nothing saved.
  *
  * 3. Visitor mode / Interpreter (app/visitor/*.tsx, src/visitor/*.ts) —
  *    POST /api/visitor/translate (api/visitor_router.py) and POST
@@ -96,6 +94,7 @@ const NF07_SCREENS = [
   'app/scan/[id].tsx',
   'src/home/scanHistory.ts',
   'app/(tabs)/voter-roll.tsx',
+  'app/voter-roll/help.tsx',
   'app/voter-roll/form.tsx',
   'app/visitor/index.tsx',
   'app/visitor/_layout.tsx',
@@ -181,10 +180,12 @@ test('NF-07: POST /api/voter/pdf has no auth dependency at all (a free PDF-gener
   assert.doesNotMatch(found[0].params, /current_user/);
 });
 
-test('NF-07: voter-roll/form.tsx sends the header conditionally anyway, and gates its own UI flow behind sign-in as a product choice', () => {
-  const src = read('app/voter-roll/form.tsx');
-  assert.match(src, /\.\.\.\(token \? \{ Authorization: `Bearer \$\{token\}` \} : \{\}\)/);
-  assert.match(src, /!token \? 'gate' : 'interview'/);
+test('NF-07: the voter form is filled on the device: no server call, no sign-in, nothing saved', () => {
+  for (const f of ['app/voter-roll/form.tsx', 'src/voter/fill.ts', 'src/voter/pdfFile.ts', 'src/voter/questions.ts']) {
+    const src = read(f);
+    assert.doesNotMatch(src, /API_BASE|AsyncStorage|localStorage|SecureStore|analytics|token/, f);
+  }
+  assert.match(read('src/voter/pdfFile.ts'), /fetch\(asset\.uri\)/); // the blank form that ships with the app
 });
 
 // ── Visitor mode / Interpreter: two required-auth routes, always guarded ──
