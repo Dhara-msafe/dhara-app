@@ -14,6 +14,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE, useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { complaintPrintHtml } from '@/src/letterHtml';
+import { printHtml } from '@/src/letterPdf';
 import { extraLetter, handOver, phoneStolen, spAnswers, type ComplaintSession } from '@/src/fir/complaintLetters';
 import FirSectionDrawer, { SectionItem, DroppedSection } from '@/src/components/FirSectionDrawer';
 
@@ -148,23 +150,10 @@ export default function FIRResult() {
   // ── Print ──────────────────────────────────────────────────────────────────
   const handlePrint = useCallback(async () => {
     if (!letterText) return;
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Police Complaint</title>
-<style>body{padding:24px;font-family:Arial,sans-serif;}
-pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New',monospace;}</style>
-</head><body>
-<pre>${letterText.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
-</body></html>`;
-    if (Platform.OS === 'web') {
-      const blob = new Blob([html], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      window.open(url, '_blank');
-    } else {
-      try {
-        const Print = await import('expo-print');
-        await Print.printAsync({ html });
-      } catch {
-        Alert.alert('Print unavailable', 'Use Export PDF instead.');
-      }
+    try {
+      await printHtml(complaintPrintHtml('Police Complaint', letterText));
+    } catch {
+      Alert.alert('Print unavailable', 'Use Download PDF instead.');
     }
   }, [letterText]);
 

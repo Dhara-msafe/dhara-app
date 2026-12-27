@@ -102,3 +102,18 @@ def test_the_time_is_written_the_way_people_say_it(given, shown):
 def test_the_same_word_twice_with_a_slash_is_not_used(monkeypatch):
     letter, _ = draft(monkeypatch, f"{LETTER}{HINDI}\nநான் எழுதுகிறேன்/எழுதுகிறேன்.\n{END}", "hi", "Hindi")
     assert "AI LETTER" not in letter
+
+
+def test_the_english_half_names_sections_in_english(monkeypatch):
+    asked = []
+
+    async def send(self, msg):
+        asked.append(msg.text)
+        raise RuntimeError("no AI")
+
+    monkeypatch.setattr(llm_client.LlmChat, "send_message", send)
+    section = {"section_number": "303", "section_heading": "चोरी", "section_heading_en": "Theft"}
+    letter = asyncio.run(fir_engine.generate_draft(SLOTS, [section], [], "hi", "Hindi", "key"))
+    assert "BNS Section 303: Theft" in asked[0] and "चोरी" not in asked[0].split("Date of report")[0]
+    english, hindi = letter.split("--- HINDI TRANSLATION ---")
+    assert "303: Theft" in english and "303: चोरी" in hindi
