@@ -1,109 +1,61 @@
 """
-Visitor Mode — Translation endpoint.
-POST /api/visitor/translate  {text, source_lang, target_lang} -> {translated_text}
-Uses Claude Haiku 4.5 via Emergent LLM key — fast and cheap.
+Visitor help: the interpreter's translation.
+POST /api/visitor/translate  {text, source_lang, target_lang}
+  -> {translated_text, speak}   speak=false: show it, do not read it aloud
+  413 too long, 422 {code: "insult"}, 429 daily limit, 502 no safe translation
+The AI model, the rules and the checks are in services/interpreter.py.
 """
-import os
-import uuid
 import logging
-from fastapi import APIRouter, HTTPException, Depends
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from dotenv import load_dotenv
 
-load_dotenv()
-
-from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone, light_model, main_model
-from dependencies import current_user
+from dependencies import current_user, db
+from services import interpreter
+from services.llm_client import llm_configured, main_model
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/visitor", tags=["visitor"])
 
-from config.settings import EMERGENT_LLM_KEY as EMERGENT_KEY  # "configured" when any AI is set up
-
-# ISO 639-1 → language name for the system prompt
-_LANG_NAMES: dict[str, str] = {
-    "en": "English",
-    "fr": "French",
-    "de": "German",
-    "es": "Spanish",
-    "pt": "Portuguese",
-    "it": "Italian",
-    "ja": "Japanese",
-    "ko": "Korean",
-    "zh": "Chinese (Simplified)",
-    "ar": "Arabic",
-    "ru": "Russian",
-    "hi": "Hindi",
-    "ta": "Tamil",
-    "te": "Telugu",
-    "mr": "Marathi",
-    "bn": "Bengali",
-    "kn": "Kannada",
-    "gu": "Gujarati",
-    "ml": "Malayalam",
-    "pa": "Punjabi",
-    "as": "Assamese",
-    "or": "Odia",
-    "ur": "Urdu",
-    "kok": "Konkani",
-}
+# One turn is up to 2 translations. A real conversation stays far below this;
+# it stops the endpoint from being used as a free translator by a script.
+_USER_DAILY_LIMIT = 200
 
 
 class TranslateIn(BaseModel):
     text: str
-    source_lang: str  # ISO 639-1 e.g. "en"
-    target_lang: str  # ISO 639-1 e.g. "hi"
+    source_lang: str  # e.g. "en"
+    target_lang: str  # e.g. "hi"
+
+
+async def _count(user_id: str) -> None:
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    doc = await db.usage_daily.find_one_and_update(
+        {"scope": "visitor_translate", "day": day, "user_id": user_id},
+        {"$inc": {"count": 1}}, upsert=True, return_document=True)
+    if int(doc.get("count", 0)) > _USER_DAILY_LIMIT:
+        raise HTTPException(429, "Too many translations today. Please try again tomorrow.")
 
 
 @router.post("/translate")
-async def translate(
-    body: TranslateIn,
-    user: dict = Depends(current_user),
-):
-    """
-    Translate `text` from `source_lang` to `target_lang`.
-    Used by the Two-Way Interpreter in Visitor Mode.
-    """
-    if not body.text or not body.text.strip():
+async def translate(body: TranslateIn, user: dict = Depends(current_user)):
+    text = body.text.strip()
+    if not text:
         raise HTTPException(400, "text is required")
-    if not EMERGENT_KEY:
-        raise HTTPException(503, "LLM key not configured")
+    if body.source_lang not in interpreter.LANGUAGES or body.target_lang not in interpreter.LANGUAGES:
+        raise HTTPException(400, "language not supported")
+    if len(text) > interpreter.MAX_CHARS:
+        raise HTTPException(413, "Please say it in shorter parts.")
+    if not llm_configured(main_model()[0]):
+        raise HTTPException(503, "The interpreter is not available right now.")
 
-    src_name = _LANG_NAMES.get(body.source_lang, body.source_lang)
-    tgt_name = _LANG_NAMES.get(body.target_lang, body.target_lang)
-
-    system = (
-        f"You are a professional interpreter. "
-        f"Translate the following {src_name} text to {tgt_name}. "
-        f"Output ONLY the translated text—no explanations, no notes, no quotes."
-        # Speak For Me fix: the model sometimes returned a half-translated line
-        # plus a second version, or kept source-language words.
-        f" Give exactly ONE translation, written entirely in natural {tgt_name}"
-        f" with no {src_name} words left in it. If both languages use the same"
-        f" script, still rewrite every word (pronouns, verbs, endings) in"
-        f" {tgt_name} grammar — do not copy {src_name} words across."
-    )
-
+    await _count(user["id"])
     try:
-        chat = (
-            LlmChat(
-                api_key=EMERGENT_KEY,
-                session_id=str(uuid.uuid4()),
-                system_message=system,
-            ).with_model(*light_model())
-        )
-        # Collect streamed tokens into a single string
-        translated = ""
-        async for event in chat.stream_message(UserMessage(text=body.text)):
-            if isinstance(event, TextDelta):
-                translated += event.content
-            elif isinstance(event, StreamDone):
-                break
-        translated = translated.strip()
-        if not translated:
-            raise ValueError("empty translation")
-        return {"translated_text": translated}
-    except Exception as e:
-        logger.exception("translate failed: %s", e)
-        raise HTTPException(500, f"Translation failed: {e}")
+        translated, speak = await interpreter.translate(text, body.source_lang, body.target_lang)
+    except interpreter.Insult:
+        raise HTTPException(422, {"code": "insult", "message": "Please say it without insults."})
+    except interpreter.Unreliable:
+        raise HTTPException(502, "The translation did not work. Please try again.")
+    return {"translated_text": translated, "speak": speak}
