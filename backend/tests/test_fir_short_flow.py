@@ -229,3 +229,17 @@ def test_pdf_embeds_hindi_and_tamil_fonts():
     from fir_pdf import build_fir_pdf
     pdf = build_fir_pdf("शिकायत <b> & ₹\nபுகார்\n\n⚠️ Note", [{"filename": "a&b.jpg", "caption": "<बिल>"}])
     assert pdf.startswith(b"%PDF") and b"HindMadurai" in pdf and b"Hind-Regular" in pdf
+
+
+def test_the_complaint_keeps_the_persons_own_words(monkeypatch):
+    """The AI's shorter version of a story turned "my phone" into "a phone"."""
+    c = Chat(monkeypatch, "ta", facts={"description": "பையிலிருந்து போன் திருடப்பட்டது."})
+    told = "நேற்று மாலை என் பையிலிருந்து என் கருப்பு போன் திருடப்பட்டது."
+    c.say(action="continue_safe")
+    c.say(told)
+    assert c.session()["slots"]["description"] == told
+
+
+def test_a_very_long_story_is_cut_between_words():
+    text = F._own_words("word " * 1000)
+    assert len(text) <= 2003 and text.endswith("word...")

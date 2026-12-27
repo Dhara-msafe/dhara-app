@@ -1715,6 +1715,11 @@ If the narrative says 'yesterday', set incident_date to {(_today() - timedelta(d
 """  # noqa: E501
 
 
+def _own_words(narrative: str, limit: int = 2000) -> str:
+    text = narrative.strip()
+    return text if len(text) <= limit else text[:limit].rsplit(None, 1)[0] + "..."
+
+
 async def extract_slots_llm(narrative: str, llm_key: str) -> dict:
     """Extract slots from free narrative using Claude Haiku (cost-efficient)."""
     try:
@@ -2053,7 +2058,7 @@ IMPORTANT: The letter's Subject line must read EXACTLY (verbatim, do not reword,
 IMPORTANT: NEVER use [bracket placeholders] in the letter. If a detail is missing or not provided, write "Not provided" or omit the sentence entirely. Do not leave any square bracket text in the output.
 IMPORTANT: If Injury or Force or threat used above are stated as "no", explicitly state that none occurred (e.g. "No injuries were sustained," "No force or weapon was used"). Never imply force, a weapon, or an injury happened unless the corresponding field above says "yes".
 IMPORTANT: Name the BNS sections in one sentence only, as: "Suggested section(s): ... The investigating officer decides the final sections." Never ask for the FIR to be registered under a particular section, and do not explain in the letter that you are not asking.
-IMPORTANT: The incident description may be in another language. Translate its words by their exact meaning, and make both halves of the letter say the same thing. In Tamil, "பை" is a bag; a pocket is "சட்டைப்பை" or "பாக்கெட்".
+IMPORTANT: The incident description may be in another language. Translate its words by their exact meaning, and make both halves of the letter say the same thing. Keep whose things they were ("my phone", "my bag"). The English half is all in English, also the names of the sections. In Tamil, "பை" is a bag; a pocket is "சட்டைப்பை" or "பாக்கெட்".
 IMPORTANT: Do not write what the complainant was doing or that they were present, unless the incident description says so. If it says that nobody was hurt or no force was used, keep that meaning and do not narrow it to the complainant.
 IMPORTANT: State ONLY what the details above say. NEVER invent facts, sequence of events, or the complainant's reactions (do not add phrases like "before I could raise adequate alarm" or "forcibly took" unless those words come from the incident description itself). Mention GPS or coordinates ONLY if the GPS line above says they were captured.
 {lang_line}
@@ -2664,6 +2669,9 @@ async def _dispatch(
             }
 
         extracted = await extract_slots_llm(narrative, llm_key)
+        # The complaint tells the story in the person's own words. The AI's
+        # shorter version lost small things ("my phone" became "a phone").
+        extracted["description"] = _own_words(narrative)
 
         # ── FIX 8: Keyword fallback + merge for incident_types ──────────────
         raw_types = extracted.get("incident_types") or []
