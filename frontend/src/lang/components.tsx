@@ -95,8 +95,10 @@ function withDirection(props: any, words: string, lang: string): any {
   if (Platform.OS !== 'web') return arabic ? { ...props, style: [props.style, { writingDirection: 'rtl' }] } : props;
   if (!arabic && !isRtlLanguage(lang)) return props;
   const align = (StyleSheet.flatten(props.style) as any)?.textAlign;
-  if (arabic || !/[A-Za-z0-9]/.test(words)) {
-    const next = arabic ? { ...props, dir: 'rtl' } : { ...props };
+  // "1. " before a nested line: the number belongs on the right, where the line starts.
+  const reversed = arabic || /^\d+\.\s*$/.test(words);
+  if (reversed || !/[A-Za-z0-9]/.test(words)) {
+    const next = reversed ? { ...props, dir: 'rtl' } : { ...props };
     if (!align) next.style = [props.style, { textAlign: 'start' }];
     return next;
   }

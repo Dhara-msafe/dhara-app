@@ -6628,5 +6628,7 @@
  "Your new address": "ನಿಮ್ಮ ಹೊಸ ವಿಳಾಸ",
  "DHARA is not the Election Commission. We only help you fill a draft of the official form. You check it, sign it and hand it in yourself. Until then nothing is filed.": "DHARA ಚುನಾವಣಾ ಆಯೋಗ ಅಲ್ಲ. ಅಧಿಕೃತ ಫಾರಂನ ಡ್ರಾಫ್ಟ್ ತುಂಬಲು ಮಾತ್ರ ಸಹಾಯ ಮಾಡುತ್ತೇವೆ. ನೀವೇ ಪರಿಶೀಲಿಸಿ, ಸಹಿ ಮಾಡಿ, ಕೊಡಬೇಕು. ಅಲ್ಲಿಯವರೆಗೆ ಏನೂ ಸಲ್ಲಿಕೆಯಾಗಿಲ್ಲ.",
  "optional": "ನಿಮ್ಮ ಇಷ್ಟ",
- "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi ಮತ್ತು ಮೊಬೈಲ್ ಡೇಟಾ ಆಫ್ ಮಾಡಿ. ಮೊದಲು ಬೇರೆ ಫೋನ್‌ನಿಂದ ಆ ಆ್ಯಪ್ ಮತ್ತು ಮೆಸೇಜ್‌ಗಳ ಫೋಟೋ ತೆಗೆಯಿರಿ, ಅವು ಪುರಾವೆ. ನಂತರ ನೀವು ತೆರೆದ ಆ್ಯಪ್ ಅಥವಾ ಫೈಲ್ ತೆಗೆದುಹಾಕಿ. ಬೇರೆ ಫೋನ್‌ನಿಂದ ಬ್ಯಾಂಕ್, ಇಮೇಲ್ ಮತ್ತು UPI ಪಾಸ್‌ವರ್ಡ್, PIN ಬದಲಿಸಿ. ಫೋನ್ ಸರಿಯಾಗಿದೆಯೇ ಎಂದು ಖಚಿತವಿಲ್ಲದಿದ್ದರೆ, ಫೋಟೋಗಳ ಬ್ಯಾಕಪ್ ತೆಗೆದು ಫೋನ್ ರೀಸೆಟ್ ಮಾಡಿ."
+ "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi ಮತ್ತು ಮೊಬೈಲ್ ಡೇಟಾ ಆಫ್ ಮಾಡಿ. ಮೊದಲು ಬೇರೆ ಫೋನ್‌ನಿಂದ ಆ ಆ್ಯಪ್ ಮತ್ತು ಮೆಸೇಜ್‌ಗಳ ಫೋಟೋ ತೆಗೆಯಿರಿ, ಅವು ಪುರಾವೆ. ನಂತರ ನೀವು ತೆರೆದ ಆ್ಯಪ್ ಅಥವಾ ಫೈಲ್ ತೆಗೆದುಹಾಕಿ. ಬೇರೆ ಫೋನ್‌ನಿಂದ ಬ್ಯಾಂಕ್, ಇಮೇಲ್ ಮತ್ತು UPI ಪಾಸ್‌ವರ್ಡ್, PIN ಬದಲಿಸಿ. ಫೋನ್ ಸರಿಯಾಗಿದೆಯೇ ಎಂದು ಖಚಿತವಿಲ್ಲದಿದ್ದರೆ, ಫೋಟೋಗಳ ಬ್ಯಾಕಪ್ ತೆಗೆದು ಫೋನ್ ರೀಸೆಟ್ ಮಾಡಿ.",
+ "Source: Election Commission letter of {0}.": "ಮೂಲ: ಚುನಾವಣಾ ಆಯೋಗದ ಪತ್ರ, {0}.",
+ "Source: All India Radio News, {0}.": "ಮೂಲ: ಆಲ್ ಇಂಡಿಯಾ ರೇಡಿಯೋ ಸುದ್ದಿ, {0}."
 }
