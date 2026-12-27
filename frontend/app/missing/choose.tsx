@@ -18,7 +18,7 @@ export default function MissingChooseScreen() {
         <Card>
           <H2>{say('Go to the police now')}</H2>
           <Body>{say('Best if you are in a hurry. You can add more later.')}</Body>
-          <Btn testID="missing-choose-complaint" icon="document-text-outline" label={say('Make my complaint now')} onPress={() => router.push('/missing/station')} />
+          <Btn testID="missing-choose-complaint" icon="document-text-outline" label={say('Make my draft now')} onPress={() => router.push('/missing/station')} />
         </Card>
         <Card>
           <H2>{say('Add more about {name}')}</H2>

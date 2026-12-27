@@ -22,6 +22,8 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Image as PdfImage
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
 
+from fir_texts import FALLBACK_LETTER
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -111,21 +113,30 @@ def _pdf_opens(data: bytes) -> bool:
         return False
 
 
+_DRAFT_LINES = {t["draft_note"].strip() for t in FALLBACK_LETTER.values()}
+
+
+def letter_for_paper(draft: str) -> str:
+    """The letter without its draft note. The app says it is a draft on the
+    screen; the page the person signs and hands in does not."""
+    def is_note(line: str) -> bool:
+        line = line.strip()
+        return ("CITIZEN DRAFT" in line or line in _DRAFT_LINES
+                or bool(re.match(r"Present (this document )?at the (nearest )?police station", line)))
+
+    return "\n".join(line for line in draft.split("\n") if not is_note(line)).strip()
+
+
 def build_fir_pdf(draft: str, evidence_files: list[dict], contents: dict[str, bytes] | None = None) -> bytes:
     """`contents` maps file_id to the file itself. Photos and PDFs found there
     are printed after the letter; anything else stays a line in the list."""
     contents = contents or {}
     _register_fonts()
     story = [
-        _paragraph("Police Complaint (Citizen Draft)", bold=True, fontSize=15, leading=21, spaceAfter=8),
-        _paragraph(
-            "This is a citizen draft — NOT a registered FIR. "
-            "Present this document at the nearest police station.",
-            fontSize=9, leading=14, textColor=(0.6, 0, 0),
-        ),
+        _paragraph("Police Complaint", bold=True, fontSize=15, leading=21, spaceAfter=8),
         Spacer(1, 0.4 * cm),
     ]
-    for line in draft.split("\n"):
+    for line in letter_for_paper(draft).split("\n"):
         if _TRANSLATION.match(line.strip()):  # the second language gets its own page
             story.append(PageBreak())
         elif line.strip() == "---":
@@ -155,7 +166,7 @@ def build_fir_pdf(draft: str, evidence_files: list[dict], contents: dict[str, by
 
     buf = io.BytesIO()
     SimpleDocTemplate(
-        buf, pagesize=A4, title="Police Complaint (Citizen Draft)",
+        buf, pagesize=A4, title="Police Complaint",
         rightMargin=2 * cm, leftMargin=2 * cm, topMargin=1.6 * cm, bottomMargin=1.6 * cm,
     ).build(story)
     return _with_pdf_pages(buf.getvalue(), pdfs) if pdfs else buf.getvalue()

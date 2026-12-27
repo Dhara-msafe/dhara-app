@@ -1,5 +1,5 @@
 /**
- * Ready-to-send notice drafts.
+ * Notice drafts.
  *
  * The text is assembled HERE on the device from a fixed template — no LLM call.
  * That keeps every legal deadline and phrase deterministic (a model must never
@@ -719,6 +719,6 @@ ${val(v, 'sender_name')}`,
   },
 ];
 
-/** Also finds the Cyber fraud letters, which are not in the Ready notices list. */
+/** Also finds the Cyber fraud letters, which are not in the Draft notices list. */
 export const draftByType = (t: string): LetterSpec | undefined =>
   DRAFTS.find((d) => d.type === t) ?? CYBER_LETTERS.find((d) => d.type === t);

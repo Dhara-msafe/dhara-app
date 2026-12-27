@@ -34,15 +34,15 @@ type Tool = {
 
 const TOOLS: Tool[] = [
   {
-    key: 'fir', title: 'File a police complaint', icon: 'ribbon-outline', route: '/fir-draft',
-    sub: 'Speak or type what happened — DHARA interviews you and drafts the FIR.',
+    key: 'fir', title: 'Draft a police complaint', icon: 'ribbon-outline', route: '/fir-draft',
+    sub: 'Speak or type what happened — DHARA interviews you and drafts the complaint.',
   },
   {
     key: 'missing', title: 'Report a missing person', icon: 'people-outline', route: '/missing',
     sub: 'A guided, private interview. Your answers stay on your phone.',
   },
   {
-    key: 'notice', title: 'Write a legal notice', icon: 'document-text-outline', route: '/drafts',
+    key: 'notice', title: 'Draft a legal notice', icon: 'document-text-outline', route: '/drafts',
     sub: 'Unpaid salary, deposit, cheque bounce, refund, bank fraud, RTI and more.',
   },
   {

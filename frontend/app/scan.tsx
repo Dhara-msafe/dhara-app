@@ -891,9 +891,9 @@ export default function Scan() {
         </Pressable>
       ) : (
         <View style={[styles.ocrBlock, { marginTop: 14 }]} testID="scan-reply">
-          <Text style={styles.ocrLabel}>YOUR REPLY LETTER</Text>
+          <Text style={styles.ocrLabel}>YOUR DRAFT REPLY</Text>
           <Text style={styles.replyHint}>
-            Read every line, fill the blanks and change what is wrong. Nothing has been sent. Show it to a lawyer before you send it if you can.
+            This is a draft, not a government document. Read every line, fill the blanks and change what is wrong. Nothing has been sent. Show it to a lawyer before you send it if you can.
           </Text>
           <TextInput
             style={[styles.ocrInput, styles.replyInput]}
@@ -901,7 +901,7 @@ export default function Scan() {
             value={reply}
             onChangeText={setReply}
             textAlignVertical="top"
-            accessibilityLabel="Your reply letter"
+            accessibilityLabel="Your draft reply"
             testID="scan-reply-text"
           />
           <View style={styles.resultActionRow}>

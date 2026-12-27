@@ -9,6 +9,7 @@ import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { draftByType } from '@/src/drafts';
 
 import { shareExternal } from '@/src/outbound';
+import { DraftBadge } from '@/src/ui/DraftBadge';
 const c = theme.colors;
 
 type MaterialFacts = {
@@ -153,7 +154,8 @@ export default function ScanDetail() {
 
             {detail.reply ? (
               <View style={[styles.sectionBlock, { marginTop: 14 }]} testID="scan-detail-reply">
-                <Text style={styles.sectionLabel}>YOUR REPLY LETTER</Text>
+                <Text style={styles.sectionLabel}>YOUR DRAFT REPLY</Text>
+                <DraftBadge />
                 <Text style={styles.extracted} selectable>{detail.reply}</Text>
               </View>
             ) : null}

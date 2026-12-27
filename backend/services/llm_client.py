@@ -360,9 +360,13 @@ class LlmChat:
 # ── Central model choice for direct LlmChat callers ───────────────────────────
 
 def main_model() -> tuple[str, str]:
-    """(provider, model) for the main chat model — set in config/settings.py."""
-    from config.settings import SERVER_CHAT_PROVIDER, SERVER_CHAT_MODEL
-    return SERVER_CHAT_PROVIDER, SERVER_CHAT_MODEL
+    """(provider, model) for the main chat model, the same one Ask uses.
+
+    Read from the gateway on every call, not from the settings: the model named
+    there may not be offered in our region, and then the server switches to
+    another one when it starts (ai_gateway.probe_models)."""
+    from services.ai_gateway import PRIMARY
+    return PRIMARY.provider, PRIMARY.model
 
 
 def light_model() -> tuple[str, str]:

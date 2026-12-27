@@ -19,6 +19,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 import { shareExternal, shouldDispatch } from '@/src/outbound';
 import { letterHtml, pdfFileName } from '@/src/letterHtml';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { DraftBadge } from '@/src/ui/DraftBadge';
 import { HowToSend } from '@/src/ui/HowToSend';
 
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1.
@@ -177,6 +178,7 @@ export default function DraftForm() {
               </View>
             )}
             <View style={styles.output} testID="draft-output">
+              <DraftBadge />
               <Text style={styles.outputText} selectable>{generated}</Text>
             </View>
             <HowToSend steps={spec.howToSend} />

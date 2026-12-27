@@ -14,6 +14,7 @@ import { formatDateDMY } from '@/src/dateFormat';
 import { shareExternal, shouldDispatch } from '@/src/outbound';
 import { letterHtml, pdfFileName } from '@/src/letterHtml';
 import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { DraftBadge } from '@/src/ui/DraftBadge';
 import { HowToSend } from '@/src/ui/HowToSend';
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels.
@@ -126,6 +127,7 @@ export default function DraftHistoryScreen() {
                 </View>
 
                 <Pressable onPress={toggle} style={(s) => [focusRingStyle(s)]} accessibilityRole="button" accessibilityLabel={open ? 'Tap to collapse' : 'Tap to read in full'} accessibilityState={{ expanded: open }}>
+                  <DraftBadge />
                   <Text style={styles.preview} numberOfLines={open ? undefined : 3}>{item.text}</Text>
 
                   <Text style={styles.expand}>{open ? 'Tap to collapse' : 'Tap to read in full'}</Text>

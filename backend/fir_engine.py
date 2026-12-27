@@ -1887,6 +1887,10 @@ manner ("forcibly") and no claims about available evidence (GPS, CCTV,
 recordings) unless the details provided say so explicitly.
 NEVER invent or substitute a different crime detail, object, or label than what is explicitly stated in the facts given to you — for example, if the complainant's own words describe a phone being snatched, the letter must say a phone (never "chain", "jewellery", "necklace", or any other object not stated). Do not "upgrade" or embellish the incident with a more serious or more typical-sounding variant. If a detail is not stated, write "Not provided" or omit it — never fill the gap with a guess."""
 
+# A letter in two languages is long, and the model's own thinking counts too.
+_DRAFT_MAX_TOKENS = 8192
+_DRAFT_TIMEOUT_S = 60
+
 # B-101: suggested BNS sections in a FIR draft come from suggest_sections()'s
 # lookup against db.legal_sections (existence + dead-law/judicial-flag check
 # only) — a different, separate mechanism from the /advocate/cross-reference
@@ -2058,11 +2062,16 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
                 system_message=_DRAFT_SYS,
             )
             .with_model(*main_model())
-            .with_params(max_tokens=2500)
+            .with_params(max_tokens=_DRAFT_MAX_TOKENS)
         )
-        return (await chat.send_message(UserMessage(text=prompt)) or "").strip()
+        letter = (await asyncio.wait_for(
+            chat.send_message(UserMessage(text=prompt)), _DRAFT_TIMEOUT_S) or "").strip()
+        missing = _missing_from_letter(letter, slots, subject_line, language, language_name)
+        if missing:
+            raise ValueError(f"incomplete letter, missing: {', '.join(missing)}")
+        return letter
     except Exception as e:
-        logger.error(f"[generate_draft] LLM failed: {e}")
+        logger.error(f"[generate_draft] LLM failed: {type(e).__name__}: {e}")
         letter = _fallback_draft(slots, sec_text, ev_text, date_str, place_display, types)
         if language in FALLBACK_LETTER:
             letter += (
@@ -2070,6 +2079,23 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
                 + _fallback_translation(slots, sections, evidence_files, language, types)
             )
         return letter
+
+
+def _missing_from_letter(
+    letter: str, slots: dict, subject_line: str, language: str, language_name: str,
+) -> list[str]:
+    """What a written letter must have before a person signs it. A letter that
+    was cut off half way, or lost a key detail, is replaced by the fixed one."""
+    must_have = {
+        "subject": subject_line,
+        "name": slots.get("informant_name"),
+        "phone": slots.get("informant_phone"),
+        "closing note": "NALSA 15100",
+    }
+    if language not in ("en", "english"):
+        must_have["translation"] = f"--- {language_name.upper()} TRANSLATION ---"
+    text = " ".join(letter.split())
+    return [what for what, part in must_have.items() if part and " ".join(str(part).split()) not in text]
 
 
 def _fallback_draft(
