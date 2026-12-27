@@ -41,6 +41,7 @@ export const CALM_ROUTES = [
   '/women', // /women/head-out, /women/evidence-locker, /women/silent-alert, …
   '/family-journey',
   '/guardian',
+  '/advocate-studio', // an advocate's desk: documents need the room the promo rail takes
 ] as const;
 
 export function isCalmRoute(pathname: string | null | undefined): boolean {
@@ -112,6 +113,7 @@ export function DesktopFrame({ children }: { children: ReactNode }) {
   // the disclaimer, the rail is dropped on Home so the main column uses it.
   const sidebarSosOnHome = UI_V22_P6;
   const hideHomeRail = UI_V22_P6 && homeTidy;
+  const wide = !!pathname && pathname.startsWith('/advocate-studio');
   const [q, setQ] = useState('');
 
   const Item = ({ it }: { it: NavItem }) => (
@@ -206,7 +208,7 @@ export function DesktopFrame({ children }: { children: ReactNode }) {
 
       {/* ── Centre app column ── */}
       <View style={styles.centerWrap}>
-        <View style={styles.center}><InDesktopFrameContext.Provider value={true}>{children}</InDesktopFrameContext.Provider></View>
+        <View style={[styles.center, wide && styles.centerWide]}><InDesktopFrameContext.Provider value={true}>{children}</InDesktopFrameContext.Provider></View>
       </View>
 
       {/* ── Right rail ── */}
@@ -292,6 +294,7 @@ const styles = StyleSheet.create({
   sosTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
   centerWrap: { flex: 1, backgroundColor: c.surface, alignItems: 'center' },
   center: { flex: 1, width: '100%', maxWidth: 600, overflow: 'hidden' },
+  centerWide: { maxWidth: 900 },
   rail: { width: 340 },
   railCard: { backgroundColor: c.surface, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: c.lines },
   railTag: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },

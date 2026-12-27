@@ -326,6 +326,7 @@ from api.alerts_router   import router as alerts_router           # P3/P4 — sa
 from api.notifications_router import router as notifications_router  # 21 Dec 2026: bell -> Notifications (New / Invitations / Completed)
 from api.upi_billing_router import router as upi_billing_router   # UPI payment page (outside the app)
 from api.advocate_notetaker_router import router as notetaker_router  # Consultation Notetaker (Phase 1)
+from api.advocate_studio_router import router as advocate_studio_router  # Advocate Studio (off unless FEATURE_ADVOCATE_STUDIO)
 from api.tester_router import router as tester_router  # 21 Dec 2026: tester checklist on testing.askdhara.in
 api.include_router(auth_router)
 api.include_router(tester_router)
@@ -361,6 +362,7 @@ api.include_router(whatsapp_webhook_router)   # Dec 2026: WhatsApp delivery repo
 api.include_router(shield_pin_router)   # 16 Dec 2026: Women's Shield PIN
 api.include_router(upi_billing_router)
 api.include_router(notetaker_router)   # Consultation Notetaker (Phase 1)
+api.include_router(advocate_studio_router)
 
 # ---------------------------------------------------------------------------
 # Build-only fix (live prod bug, 2025-06 — stale-client JSON error):
@@ -2079,6 +2081,12 @@ async def _startup():
 
     # Advocate Door — ensure indexes exist (idempotent)
     try:
+        await db.st_workspaces.create_index("matter_id", unique=True)
+        await db.st_workspaces.create_index("owner_id")
+        await db.st_workspaces.create_index("reviewers.user_id")
+        await db.st_passages.create_index("id", unique=True)
+        await db.st_passages.create_index("matter_id")
+        await db.st_audit.create_index([("matter_id", 1), ("at", -1)])
         await db.advocate_profiles.create_index("user_id", unique=True)
         await db.advocate_profiles.create_index(
             "bar_council_number", unique=True,

@@ -1,0 +1,148 @@
+/**
+ * Client for Advocate Studio (/api/studio, backend/api/advocate_studio_router.py).
+ *
+ * The server works out everything that matters: what is checked, stale, blocked
+ * or ready. The app only shows it. Each write sends the revision it was made on.
+ */
+import { API_BASE } from '@/src/auth';
+import { uploadForm } from '@/src/utils/upload';
+
+export type StageKey = 'instructions' | 'documents' | 'facts' | 'research' | 'draft' | 'review';
+export type DocKind = 'document' | 'contract' | 'judgment' | 'order' | 'correspondence';
+export type FactState = 'client' | 'excluded' | 'source_changed' | 'mismatch' | 'unchecked' | 'checked';
+export type CheckValue = 'yes' | 'no' | 'not_checked';
+export type CheckKey = 'exists' | 'quote' | 'supports' | 'in_force' | 'treatment';
+
+export interface Passage { n: number; page: number; text: string }
+export interface Stage { key: StageKey; title: string; done: boolean; next: boolean; blockers: string[] }
+export interface Instructions {
+  client?: string; role?: string; opponent?: string; story?: string; objective?: string; state?: string; forum?: string;
+  incident_date?: string | null; transaction_date?: string | null; assessment_date?: string | null; acknowledged?: boolean;
+}
+export interface StudioDoc {
+  id: string; label: string; title: string; kind: DocKind; version: number; status: 'read' | 'partial' | 'unreadable';
+  pages_total: number; pages_read: number; unread_pages: number[]; included: boolean; exclude_reason: string | null;
+  acknowledged: boolean; source: 'file' | 'typed';
+}
+export interface Fact {
+  id: string; text: string; topic: string | null; doc_id: string | null; passage: number | null; page: number | null;
+  quote: string; state: FactState; missing: string[]; checked_by: string | null;
+}
+export interface Position { fact_id: string | null; reason: string; by_name: string; at: string }
+export interface Conflict { topic: string; fact_ids: string[]; position: Position | null; withdrawn: boolean; history: Position[] }
+export interface ChronologyRow {
+  date: string; fact_id: string; text: string; source: string; state: FactState; disputed: boolean; when: 'past' | 'today' | 'future' | null;
+}
+export interface Authority {
+  id: string; kind: string; citation: string; proposition: string; stance: 'for' | 'against'; quote: string; note: string;
+  source_url: string | null; date_warning: string | null; checks: Record<CheckKey, CheckValue>;
+}
+export interface SearchRun { id: string; query: string; at: string; outcome: 'results' | 'empty' | 'error'; count: number; searched: string[] }
+export interface SearchHit {
+  act_name: string; section: string; heading: string; text: string; source_url: string; jurisdiction: string;
+  warning: string | null; date_warning: string | null;
+}
+export interface Order {
+  id: string; doc_id: string; passage: number; page: number; text: string; interval: string | null; suggested_party: string | null;
+  party: string | null; received_date: string | null;
+  task: null | { title: string; owner: string; date: string; done_at: string | null; state: 'done' | 'confirmed' | 'reconfirm' };
+}
+export interface Decision { action: string; reason: string; text: string | null; by_name: string; at: string }
+export interface Finding {
+  id: string; name: string; severity: 'high' | 'medium' | 'low'; result: 'found' | 'missing' | 'cannot_say'; passages: Passage[];
+  question: string; proposal: string; decision: Decision | null; history: Decision[];
+}
+export interface Contract {
+  doc_id: string; party: 'supplier' | 'buyer'; schedules_read: boolean; playbook_version: string; playbook_approved_by: string | null;
+  findings: Finding[]; stale: boolean; open: number; reviewed: boolean; reviewed_by: string | null;
+}
+export type NoteLabel = 'facts' | 'submission' | 'issue' | 'reasoning' | 'holding' | 'remark' | 'outcome';
+export interface Annotation {
+  id: string; doc_id: string; passage: number; page: number; quote: string; label: NoteLabel | null; note: string; bookmark: boolean; stale: boolean;
+}
+export interface Handover {
+  id: string; doc_ids: string[]; include_memo: boolean; recipient: string; purpose: string; ends_on: string;
+  consent: null | { by_name: string; how: string; at: string };
+  state: 'revoked' | 'ended' | 'needs_consent' | 'consent_cleared' | 'needs_review' | 'ready';
+}
+export interface Matter {
+  id: string; title: string; client_ref: string | null; rev: number; is_owner: boolean;
+  reviewers: { user_id: string; name: string }[];
+  stages: Stage[]; gaps: string[]; instructions: Instructions; documents: StudioDoc[]; facts: Fact[]; conflicts: Conflict[];
+  chronology: ChronologyRow[];
+  research: { scope_note: string; gaps_note: string; issues: { id: string; text: string }[]; authorities: Authority[]; runs: SearchRun[] };
+  draft: null | { text: string; built_at: string; edited_at: string | null; previous: string | null; stale: boolean; changed: string[]; unmatched: string[]; blanks: string[] };
+  review: null | { by_name: string; at: string; note: string; current: boolean; changed: string[] };
+  orders: Order[]; hearings: { id: string; date: string; court: string; purpose: string }[];
+  contracts: Contract[]; annotations: Annotation[]; handovers: Handover[];
+}
+export interface MatterRow {
+  id: string; title: string; client_ref: string | null; is_owner: boolean; done: number; total: number; next: string | null; state?: string;
+}
+export interface DiaryRow {
+  matter_id: string; matter: string; type: 'task' | 'hearing'; id: string; date: string; title: string; detail: string;
+  state: 'done' | 'confirmed' | 'reconfirm' | null;
+}
+
+export class StudioError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+const root = `${API_BASE}/api/studio`;
+
+async function read(res: Response): Promise<any> {
+  const body = await res.json().catch(() => null);
+  if (res.ok) return body;
+  const detail = typeof body?.detail === 'string' ? body.detail : 'Something went wrong. Try again.';
+  throw new StudioError(detail, res.status);
+}
+
+async function reach(go: () => Promise<Response>): Promise<Response> {
+  try { return await go(); } catch { throw new StudioError('No connection. Nothing was saved. Try again.', 0); }
+}
+
+export async function studio<T = Matter>(token: string, method: string, path: string, body?: unknown, rev?: number): Promise<T> {
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  if (rev) headers['X-Studio-Rev'] = String(rev);
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  return read(await reach(() => fetch(root + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })));
+}
+
+export async function uploadDocument(
+  token: string, matterId: string, rev: number, file: { uri: string; name: string; type: string }, kind: DocKind, replaces?: string,
+): Promise<Matter> {
+  return read(await reach(() => uploadForm(`${root}/matters/${matterId}/documents`, file, {
+    fields: { kind, ...(replaces ? { replaces } : {}) },
+    headers: { Authorization: `Bearer ${token}`, 'X-Studio-Rev': String(rev) },
+  })));
+}
+
+/** Save a zip to the device. The server's own reason is shown if it says no. */
+export async function downloadZip(token: string, path: string, name: string): Promise<void> {
+  const headers = { Authorization: `Bearer ${token}` };
+  const { Platform } = await import('react-native');
+  if (Platform.OS === 'web') {
+    const res = await reach(() => fetch(root + path, { headers }));
+    if (!res.ok) await read(res);
+    const href = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = href; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 60000);
+    return;
+  }
+  const [fs, Sharing] = await Promise.all([import('expo-file-system/legacy'), import('expo-sharing')]);
+  const uri = `${fs.cacheDirectory}${name}`;
+  const got = await fs.downloadAsync(root + path, uri, { headers }).catch(() => { throw new StudioError('No connection. Try again.', 0); });
+  try {
+    if (got.status !== 200) {
+      const detail = await fs.readAsStringAsync(got.uri).then((t) => JSON.parse(t).detail).catch(() => null);
+      throw new StudioError(typeof detail === 'string' ? detail : 'The file could not be made. Try again.', got.status);
+    }
+    if (!(await Sharing.isAvailableAsync())) throw new StudioError('This phone cannot save files.', 0);
+    await Sharing.shareAsync(got.uri, { mimeType: 'application/zip', dialogTitle: name });
+  } finally {
+    // Client papers should not stay behind in the app's cache.
+    await fs.deleteAsync(got.uri, { idempotent: true }).catch(() => {});
+  }
+}
