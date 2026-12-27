@@ -18,6 +18,8 @@ SUBJECT = "Complaint regarding My phone was stolen from my bag."
 END = "FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
 LETTER = f"AI LETTER\nSubject: {SUBJECT}\nI, Test Person, state this.\nContact: 9000000000\n"
 
+HINDI = "--- HINDI TRANSLATION ---\n" + "\n".join(fir_engine._translated_heads(SLOTS, [], "hi"))
+
 
 @pytest.fixture
 def switched():
@@ -52,8 +54,27 @@ def test_the_police_letter_uses_the_switched_model(switched, monkeypatch):
 
 
 def test_a_full_letter_in_two_languages_is_kept(monkeypatch):
-    letter, _ = draft(monkeypatch, f"{LETTER}--- HINDI TRANSLATION ---\nअनुवाद\n{END}", "hi", "Hindi")
+    letter, _ = draft(monkeypatch, f"{LETTER}{HINDI}\nमैं शिकायत दर्ज कराना चाहता/चाहती हूँ।\n{END}", "hi", "Hindi")
     assert letter.startswith("AI LETTER")
+
+
+@pytest.mark.parametrize("body", [
+    "मैं यह शिकायत लिख रहा हूँ।",       # guessed that the writer is a man
+    "मैं शिकायत दर्ज कराना चाहती हूँ।",  # or a woman
+])
+def test_a_letter_that_guesses_man_or_woman_is_not_used(monkeypatch, body):
+    letter, _ = draft(monkeypatch, f"{LETTER}{HINDI}\n{body}\n{END}", "hi", "Hindi")
+    assert "AI LETTER" not in letter
+
+
+def test_a_translation_with_english_headings_is_not_used(monkeypatch):
+    letter, _ = draft(monkeypatch, f"{LETTER}--- HINDI TRANSLATION ---\nअनुवाद\n{END}", "hi", "Hindi")
+    assert "AI LETTER" not in letter
+
+
+def test_the_fixed_letters_never_guess():
+    for lang in ("hi", "mr", "ta"):
+        assert not fir_engine._GENDER_GUESSED.search(fir_engine._fallback_translation(SLOTS, [], [], lang, ["theft"]))
 
 
 @pytest.mark.parametrize("answer, language, language_name", [
