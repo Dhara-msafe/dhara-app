@@ -7,6 +7,7 @@
  * SLP (Crl.) 11263/2025, orders of 22 May and 5 August 2026.
  * No app name on these pages: they are the person's own letters.
  */
+import { DRAFT_LINE } from '../draftNote';
 import { escapeHtml } from '../letterHtml';
 import { answerRows, formatDate, hasChoice, isChild, papersList, showAnswer, type Answers } from './model';
 import type { MissingLang, Say } from './words';
@@ -23,6 +24,7 @@ const BLANK = '____________';
 const STYLE = `
   @page { size: A4; margin: 15mm; }
   body { font-family: 'Noto Sans', 'Noto Sans Devanagari', Arial, sans-serif; font-size: 10.5pt; line-height: 1.4; color: #111; margin: 0; }
+  .draft { font-size: 9pt; font-weight: bold; color: #8b0000; text-align: center; border: 1px solid #8b0000; padding: 3pt; }
   h1 { font-size: 14pt; text-align: center; margin: 0 0 12pt; }
   p { margin: 0 0 7pt; overflow-wrap: anywhere; }
   table { width: 100%; border-collapse: collapse; margin: 0 0 11pt; }
@@ -39,10 +41,11 @@ const STYLE = `
   img { max-width: 100%; max-height: 360px; object-fit: contain; }
   @media screen { body { padding: 20px; max-width: 760px; margin: 0 auto; } }`;
 
-const page = (lang: MissingLang, title: string, body: string) =>
+const page = (lang: MissingLang, say: Say, title: string, body: string) =>
   `<!DOCTYPE html>
 <html lang="${lang}"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>${escapeHtml(title)}</title>
 <style>${STYLE}</style></head><body>
+<p class="draft">${escapeHtml(say(DRAFT_LINE))}</p>
 <h1>${escapeHtml(title)}</h1>
 ${body}
 </body></html>`;
@@ -86,7 +89,7 @@ export function complaintHtml({ answers: a, lang, say, location, locationUrl, ph
     'Share these details with other police stations.',
     'Keep me informed about the search on the mobile number below.',
   ];
-  return page(lang, say('MISSING PERSON COMPLAINT'), `${facePhoto(a, photos)}<p>${t('Date')}: ${formatDate(now)}</p>
+  return page(lang, say, say('MISSING PERSON COMPLAINT'), `${facePhoto(a, photos)}<p>${t('Date')}: ${formatDate(now)}</p>
 <p>${t('To,')}<br/>${t('The Station House Officer')}<br/>${orBlank(a.police_station)}</p>
 <p><strong>${t('Subject: Missing person. Request to register an FIR')} – ${subjectOf(a, say)}</strong></p>
 <p class="rest">${t('Sir / Madam,')}</p>
@@ -121,7 +124,7 @@ export function spLetterHtml({ answers: a, lang, say, photos = [], now = new Dat
     'Keep me informed about the search on the mobile number below.',
   ];
   const urgent = urgentLines(a, say);
-  return page(lang, say('REQUEST TO REGISTER AN FIR FOR A MISSING PERSON'), `${facePhoto(a, photos)}<p>${t('Date')}: ${formatDate(now)}</p>
+  return page(lang, say, say('REQUEST TO REGISTER AN FIR FOR A MISSING PERSON'), `${facePhoto(a, photos)}<p>${t('Date')}: ${formatDate(now)}</p>
 <p>${t('To,')}<br/>${t('The Superintendent of Police / Commissioner of Police')}<br/>${orBlank(a.sp_district)}</p>
 <p><strong>${t('Subject: FIR not registered for a missing person. Section 173(4), Bharatiya Nagarik Suraksha Sanhita, 2023')} – ${subjectOf(a, say)}</strong></p>
 <p class="rest">${t('Sir / Madam,')}</p>

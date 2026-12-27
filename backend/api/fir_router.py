@@ -782,7 +782,7 @@ async def voter_generate_pdf(body: VoterPdfRequest):
     story = [
         # MANDATORY DISCLAIMER — page 1
         Paragraph(
-            "⚠ <b>IMPORTANT NOTICE:</b> DHARA has prepared this draft to help you. "
+            "<b>DRAFT, NOT A GOVERNMENT DOCUMENT.</b> DHARA has prepared this draft to help you. "
             "This document has not been submitted to the Election Commission of India. "
             "You must submit it yourself at voters.eci.gov.in or at your local ERO office.",
             warn_style,

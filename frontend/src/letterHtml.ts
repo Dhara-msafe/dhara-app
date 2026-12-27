@@ -1,3 +1,5 @@
+import { DRAFT_LINE } from './draftNote';
+
 /** Builds letter pages. Plain functions, no phone or browser code. */
 export const escapeHtml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -13,7 +15,9 @@ export function letterHtml(title: string, text: string): string {
   body { font-family: Georgia, 'Times New Roman', serif; font-size: 12pt; line-height: 1.5; color: #111; margin: 0; }
   p { margin: 0 0 12pt; overflow-wrap: anywhere; }
   .title { font-weight: bold; text-align: center; }
+  .draft { font: bold 9pt Arial, sans-serif; color: #8b0000; text-align: center; border: 1px solid #8b0000; padding: 3pt; }
 </style></head><body>
+<p class="draft">${DRAFT_LINE}</p>
 ${paragraphs}
 </body></html>`;
 }

@@ -152,7 +152,7 @@ h2{color:#082B4F;font-size:18px;margin-bottom:4px;}
 pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New',monospace;}</style>
 </head><body>
 <h2>Police Complaint Draft</h2>
-<div class="warn"><strong>CITIZEN DRAFT — NOT A REGISTERED FIR.</strong> Present at any police station for official registration under Section 173(1) BNSS.</div>
+<div class="warn"><strong>CITIZEN DRAFT — NOT A REGISTERED FIR.</strong> Not a government document. Present at any police station for official registration under Section 173(1) BNSS.</div>
 <pre>${draftText.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>
 </body></html>`;
     if (Platform.OS === 'web') {
@@ -286,8 +286,8 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
           <Ionicons name="chevron-back" size={24} color={SURFACE} />
         </Pressable>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Your FIR Draft</Text>
-          <Text style={styles.headerSub}>Ready to present at police station</Text>
+          <Text style={styles.headerTitle}>Your complaint draft</Text>
+          <Text style={styles.headerSub}>Check it and sign it before you use it</Text>
         </View>
         {/* Issue 9: Section menu button */}
         {suggestedSections.length > 0 && (
@@ -309,7 +309,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
           <Ionicons name="alert-circle" size={18} color={RED} />
           <Text style={styles.disclaimerText}>
             <Text style={{ fontFamily: 'InterBold'}}>CITIZEN DRAFT — NOT A REGISTERED FIR.</Text>
-            {' '}Present this at the police station for official registration under Section 173(1) BNSS.
+            {' '}Not a government document. Check it, sign it, and give it at the police station for official registration under Section 173(1) BNSS.
           </Text>
         </View>
 
@@ -338,7 +338,7 @@ pre{white-space:pre-wrap;font-size:13px;line-height:1.7;font-family:'Courier New
         <View style={styles.draftCard}>
           <View style={styles.draftHeader}>
             <Ionicons name="document-text-outline" size={18} color={NAVY} />
-            <Text style={styles.draftTitle}>Complaint Letter</Text>
+            <Text style={styles.draftTitle}>Complaint letter (draft)</Text>
           </View>
           <Text testID="fir-result-draft-text" style={styles.draftText} selectable>{draftText}</Text>
         </View>

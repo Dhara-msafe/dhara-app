@@ -39,7 +39,7 @@ export default function MissingRefusedScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/missing/result'));
 
   return (
-    <Page testID="missing-refused-screen" title={say('Your complaint')} onBack={back} backTestID="missing-refused-back">
+    <Page testID="missing-refused-screen" title={say('Your complaint draft')} onBack={back} backTestID="missing-refused-back">
       <Gate loading={loading} signedIn={!!token} say={say}>
         <View><H1>{say('If the police refuse')}</H1><Body>{say('Do these one by one. Move on if a step does not work.')}</Body></View>
         <Card><Steps items={[
@@ -51,7 +51,7 @@ export default function MissingRefusedScreen() {
         <Card>
           <H2>{say('Write to the Superintendent of Police')}</H2>
           <Body>{say('We fill the letter from your answers. Send it by post and keep the receipt.')}</Body>
-          {!open ? <Btn testID="missing-sp-open" icon="document-text-outline" label={say('Make this letter')} onPress={() => setOpen(true)} /> : <>
+          {!open ? <Btn testID="missing-sp-open" icon="document-text-outline" label={say('Make this draft letter')} onPress={() => setOpen(true)} /> : <>
             {!!voice.notice && <Notice>{say(voice.notice)}</Notice>}
             <DateBox id="refused_date" label={say('When did you go to the station?')} value={answers.refused_date ?? ''} onChange={(v) => patch({ refused_date: v })} say={say} />
             <TextBox id="police_station" label={say('Police station')} say={say} voice={voice} value={answers.police_station ?? ''} onChange={(v) => patch({ police_station: v })} />

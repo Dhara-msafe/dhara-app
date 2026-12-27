@@ -47,7 +47,7 @@ export default function MissingResultScreen() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/missing'));
   return (
-    <Page testID="missing-result-screen" title={say('Your complaint')} onBack={back} backTestID="missing-result-back">
+    <Page testID="missing-result-screen" title={say('Your complaint draft')} onBack={back} backTestID="missing-result-back">
       <Gate loading={loading} signedIn={!!token} say={say}>
         {!answers.missing_name || !answers.declaration ? (
           <Card>
@@ -55,7 +55,7 @@ export default function MissingResultScreen() {
             <Btn testID="missing-result-check" label={say('Check my answers')} onPress={() => router.replace('/missing/check')} />
           </Card>
         ) : <>
-          <View style={s.done}><Ionicons name="checkmark-circle" size={36} color={theme.colors.success} /><View style={ui.flex}><H1 testID="missing-result-title">{say('Your complaint is ready')}</H1></View></View>
+          <View style={s.done}><Ionicons name="checkmark-circle" size={36} color={theme.colors.success} /><View style={ui.flex}><H1 testID="missing-result-title">{say('Your complaint draft is ready')}</H1></View></View>
           <Btn testID="missing-save-pdf" icon="download-outline" label={say('Save as PDF or print')} busy={busy === 'save'} disabled={!!busy} onPress={() => run('save')} />
           <View style={ui.row}>
             <Btn testID="missing-read" kind="light" icon={html ? 'eye-off-outline' : 'eye-outline'} label={say(html ? 'Hide it' : 'Read it')} busy={busy === 'read'} disabled={!!busy} onPress={() => run('read')} grow />
@@ -63,7 +63,7 @@ export default function MissingResultScreen() {
           </View>
           {!!error && <Notice testID="missing-pdf-error">{say(error)}</Notice>}
           {withoutPhotos && <Btn testID="missing-save-no-photos" kind="light" label={say('Make it without photos')} onPress={() => run('save', true)} />}
-          {!!html && <LetterView html={html} title={say('Your complaint')} />}
+          {!!html && <LetterView html={html} title={say('Your complaint draft')} />}
           <Card>
             <H2>{say('What to do now')}</H2>
             <Steps items={[
@@ -72,7 +72,7 @@ export default function MissingResultScreen() {
               say('Carry a photo, your ID and the papers you ticked.'),
               say('Ask for a free copy of the FIR and note its number.'),
             ]} />
-            <Text style={s.not}>{say('This complaint has not been sent to the police. You hand it in yourself.')}</Text>
+            <Text style={s.not}>{say('This is a draft, not a government document. It has not been sent to the police. Check it, sign it and hand it in yourself.')}</Text>
           </Card>
           <LinkRow testID="missing-gave" icon="checkmark-done-outline" title={say('The police took it')} sub={say('Save the FIR number and follow up')} onPress={() => router.push('/missing/follow-up')} />
           <LinkRow testID="missing-refused" icon="alert-circle-outline" title={say('The police refused')} sub={say('What you can do next')} onPress={() => router.push('/missing/refused')} />

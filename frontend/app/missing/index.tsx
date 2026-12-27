@@ -60,7 +60,7 @@ export default function MissingEntryScreen() {
           )}
           {!saved && !loading && (
             <Card>
-              <H2>{say('Make a police complaint')}</H2>
+              <H2>{say('Write a police complaint draft')}</H2>
               <Body>{say('3 short steps: who, when and where. Speak or type. Your answers save as you go.')}</Body>
               <Btn testID="missing-start-interview" label={say('Start')} onPress={() => router.push('/missing/interview?step=who')} />
             </Card>

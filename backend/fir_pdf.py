@@ -119,8 +119,8 @@ def build_fir_pdf(draft: str, evidence_files: list[dict], contents: dict[str, by
     story = [
         _paragraph("Police Complaint (Citizen Draft)", bold=True, fontSize=15, leading=21, spaceAfter=8),
         _paragraph(
-            "This is a citizen draft — NOT a registered FIR. "
-            "Present this document at the nearest police station.",
+            "This is a citizen draft — NOT a registered FIR and NOT a government document. "
+            "Check it, sign it and give it at the nearest police station.",
             fontSize=9, leading=14, textColor=(0.6, 0, 0),
         ),
         Spacer(1, 0.4 * cm),

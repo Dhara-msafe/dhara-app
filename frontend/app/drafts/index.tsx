@@ -27,7 +27,7 @@ export default function DraftsList() {
   return (
     <SafeAreaView style={styles.safe} edges={[]} testID="drafts-screen">
       <PageTitleRow
-        title="Ready notices"
+        title="Draft notices"
         onBack={() => router.back()}
         backTestID="drafts-back"
         testID="drafts-title-row"
@@ -40,7 +40,7 @@ export default function DraftsList() {
 
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={styles.intro}>
-          Fill a short form and Dhara writes the letter for you. Save it as a PDF, sign it, and follow the steps shown with it.
+          Fill a short form and Dhara writes a draft letter for you. It is not a government document. Check it, save it as a PDF, sign it, and follow the steps shown with it.
         </Text>
 
         <View style={styles.quotaCard} testID="drafts-quota">
