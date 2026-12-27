@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Sharing from 'expo-sharing';
+import { A4_PAPER } from '../letterPdf';
 import type { RecordingItem } from './evidenceStore';
 import type { ManifestEntry } from './evidenceManifest';
 
@@ -28,7 +29,9 @@ function buildHtml(item: RecordingItem, entry: ManifestEntry): string {
     ? `Encrypted copy stored at ${new Date(entry.backup.uploadedAt).toLocaleString()}`
     : 'Not backed up to cloud storage.';
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
-<style>body{padding:24px;font-family:Arial,sans-serif;color:#222;}
+<style>@page{size:A4;margin:20mm;}
+body{margin:0;font-family:Arial,sans-serif;color:#222;}
+@media screen{body{padding:24px;}}
 h2{color:#082B4F;font-size:18px;margin-bottom:4px;}
 .warn{background:#FFF4E6;border-left:4px solid #E8B956;padding:10px;font-size:12px;color:#555;margin-bottom:16px;}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;}
@@ -70,7 +73,7 @@ export async function exportCertificate(item: RecordingItem, entry: ManifestEntr
     return;
   }
   const Print = await import('expo-print');
-  const { uri } = await Print.printToFileAsync({ html });
+  const { uri } = await Print.printToFileAsync({ html, ...A4_PAPER });
   const canShare = await Sharing.isAvailableAsync();
   if (canShare) {
     await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Save evidence certificate (draft)' });

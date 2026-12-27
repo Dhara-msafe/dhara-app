@@ -24,7 +24,7 @@ import { draftByType } from '@/src/drafts';
 import * as Clipboard from 'expo-clipboard';
 import { handToAsk, noticeQuestion } from '@/src/chat/noticeQuestion';
 import { letterHtml, pdfFileName } from '@/src/letterHtml';
-import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { A4_PAPER, saveHtmlAsPdf } from '@/src/letterPdf';
 
 import { shareExternal } from '@/src/outbound';
 const c = theme.colors;
@@ -135,7 +135,9 @@ const buildScanHtml = (r: ScanResult) => {
     : '';
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
 <style>
-body{padding:28px;font-family:Arial,sans-serif;color:#1A1A1A;}
+@page{size:A4;margin:20mm;}
+body{margin:0;font-family:Arial,sans-serif;color:#1A1A1A;}
+@media screen{body{padding:28px;}}
 h2{color:#082B4F;font-size:18px;margin-bottom:2px;}
 .date{color:#6B6B6B;font-size:12px;margin-bottom:18px;}
 .label{color:#8A6A2A;font-size:11px;letter-spacing:1px;font-weight:700;margin-top:18px;}
@@ -449,7 +451,7 @@ export default function Scan() {
       }
       const Print = await import('expo-print');
       const Sharing = await import('expo-sharing');
-      const { uri } = await Print.printToFileAsync({ html, base64: false });
+      const { uri } = await Print.printToFileAsync({ html, base64: false, ...A4_PAPER });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {
           mimeType: 'application/pdf',
