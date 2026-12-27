@@ -13,12 +13,14 @@ const CAN_CALL = shouldDispatch('dialler');
 
 /** A call button where the app can really call. Elsewhere (the website, test
  *  builds) the number to dial, never a button that does nothing. */
-export function Dial({ number, urgent = false, testID }: { number: string; urgent?: boolean; testID?: string }) {
+export function Dial({ number, urgent = false, testID, say = (line, v) => line.replace('{0}', v) }: {
+  number: string; urgent?: boolean; testID?: string; say?: (line: string, value: string) => string;
+}) {
   if (!CAN_CALL) {
     return (
       <View testID={testID} style={[s.dialText, urgent && s.dialTextUrgent]}>
         <Ionicons name="call-outline" size={18} color={urgent ? c.error : c.navy} />
-        <Text style={[s.dialLabel, urgent && { color: c.error }]} selectable>{`Dial ${number} from any phone`}</Text>
+        <Text style={[s.dialLabel, urgent && { color: c.error }]} selectable>{say('Dial {0} from any phone', number)}</Text>
       </View>
     );
   }
@@ -26,12 +28,12 @@ export function Dial({ number, urgent = false, testID }: { number: string; urgen
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={`Call ${number}`}
+      accessibilityLabel={say('Call {0}', number)}
       onPress={() => { openExternal(`tel:${number.replace(/[^\d+]/g, '')}`).catch(() => {}); }}
       style={(st) => [s.dialBtn, urgent && { backgroundColor: c.error }, st.pressed && s.pressed, focusRingStyle(st)]}
     >
       <Ionicons name="call" size={18} color="#FFFFFF" />
-      <Text style={s.dialBtnText}>{`Call ${number}`}</Text>
+      <Text style={s.dialBtnText}>{say('Call {0}', number)}</Text>
     </Pressable>
   );
 }

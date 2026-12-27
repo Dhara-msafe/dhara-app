@@ -16,7 +16,7 @@ test('Text wrapper swaps the font for local-script text', () => {
 });
 
 test('state and language names use each place\'s own script', () => {
-  const st = read('app/state.tsx');
+  const st = read('src/indianStates.ts');
   assert.match(st, /code: 'GA', name: 'Goa', native: 'गोंय'/);
   assert.match(st, /code: 'JK', name: 'Jammu & Kashmir', native: 'جموں و کشمیر'/);
   assert.match(st, /code: 'LD', name: 'Lakshadweep', native: 'ലക്ഷദ്വീപ്'/);
