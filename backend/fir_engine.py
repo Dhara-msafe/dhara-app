@@ -1992,11 +1992,18 @@ async def generate_draft(
     ) or "None attached at this stage"
     date_str = _today().strftime("%d %B %Y")
 
+    heads = _translated_heads(slots, types, language)
     lang_line = (
         f"Then repeat the ENTIRE letter in {language_name}, "
-        f"preceded by: --- {language_name.upper()} TRANSLATION ---"
+        f"preceded by: --- {language_name.upper()} TRANSLATION ---\n"
+        f"Translate every line of it, also the headings. {_WRITER_UNKNOWN}"
         if language not in ("en", "english") else ""
     )
+    if heads:
+        lang_line += (
+            "\nIn the translation, copy these lines EXACTLY. The first four open the letter, "
+            "in this order; the last one is the signature line:\n" + "\n".join(heads)
+        )
 
     # B-113 (21 Nov retest): the letter claimed "the precise GPS coordinates
     # of the incident location are available" when none were captured. State
@@ -2044,6 +2051,8 @@ Close the letter with a request to register the FIR and to give a free copy of i
 IMPORTANT: The letter's Subject line must read EXACTLY (verbatim, do not reword, embellish, or substitute any object/crime term in it): "Subject: {subject_line}"
 IMPORTANT: NEVER use [bracket placeholders] in the letter. If a detail is missing or not provided, write "Not provided" or omit the sentence entirely. Do not leave any square bracket text in the output.
 IMPORTANT: If Injury or Force or threat used above are stated as "no", explicitly state that none occurred (e.g. "No injuries were sustained," "No force or weapon was used"). Never imply force, a weapon, or an injury happened unless the corresponding field above says "yes".
+IMPORTANT: The BNS sections are only suggestions. Say so in the letter, and never ask for the FIR to be registered under a particular section.
+IMPORTANT: Do not write what the complainant was doing or that they were present, unless the incident description says so. If it says that nobody was hurt or no force was used, keep that meaning and do not narrow it to the complainant.
 IMPORTANT: State ONLY what the details above say. NEVER invent facts, sequence of events, or the complainant's reactions (do not add phrases like "before I could raise adequate alarm" or "forcibly took" unless those words come from the incident description itself). Mention GPS or coordinates ONLY if the GPS line above says they were captured.
 {lang_line}
 
@@ -2066,7 +2075,7 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
         )
         letter = (await asyncio.wait_for(
             chat.send_message(UserMessage(text=prompt)), _DRAFT_TIMEOUT_S) or "").strip()
-        missing = _missing_from_letter(letter, slots, subject_line, language, language_name)
+        missing = _missing_from_letter(letter, slots, subject_line, language, language_name, heads)
         if missing:
             raise ValueError(f"incomplete letter, missing: {', '.join(missing)}")
         return letter
@@ -2083,6 +2092,7 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
 
 def _missing_from_letter(
     letter: str, slots: dict, subject_line: str, language: str, language_name: str,
+    heads: Optional[list[str]] = None,
 ) -> list[str]:
     """What a written letter must have before a person signs it. A letter that
     was cut off half way, or lost a key detail, is replaced by the fixed one."""
@@ -2094,8 +2104,42 @@ def _missing_from_letter(
     }
     if language not in ("en", "english"):
         must_have["translation"] = f"--- {language_name.upper()} TRANSLATION ---"
+    must_have.update({f"translated heading {i}": line for i, line in enumerate(heads or [], 1)})
     text = " ".join(letter.split())
-    return [what for what, part in must_have.items() if part and " ".join(str(part).split()) not in text]
+    missing = [what for what, part in must_have.items() if part and " ".join(str(part).split()) not in text]
+    # Their own story may show it, and then it is not a guess.
+    if _GENDER_GUESSED.search(text) and not _GENDER_GUESSED.search(slots.get("description") or ""):
+        missing.append("neutral wording for the writer")
+    return missing
+
+
+# Nobody asked whether the writer is a man or a woman, and Hindi and Marathi
+# verbs show it. "रहा/रही हूँ" is right; "रहा हूँ" alone is a guess.
+_WRITER_UNKNOWN = (
+    "We do not know if the writer is a man or a woman: never guess it. Where the language shows it, "
+    "write both forms, as in \"चाहता/चाहती हूँ\" or \"इच्छितो/इच्छिते\"."
+)
+_GENDER_GUESSED = re.compile(
+    r"(?<!/)(?:रहा|रही|चाहता|चाहती|करता|करती) हूँ|(?<![/\u0900-\u097f])(?:इच्छितो|इच्छिते|करतो|आलो|गेलो|होतो)(?![/\u0900-\u097f])"
+)
+
+
+def _translated_heads(slots: dict, types: list[str], lang: str) -> list[str]:
+    """The fixed lines of the translated letter, for the languages we have."""
+    t = FALLBACK_LETTER.get(lang)
+    if not t:
+        return []
+    return [
+        t["to"], t["officer"], f"{t['station']}: ____________",
+        f"{t['subject']}: {_translated_subject(slots, types, lang)}", f"{t['signature']}: ____________",
+    ]
+
+
+def _translated_subject(slots: dict, types: Optional[list[str]], lang: str) -> str:
+    desc = slots.get("description") or label("place_later", lang)
+    return ", ".join(filter(None, [
+        *(type_name(x, lang) for x in types), *_subject_facts(slots),
+    ])) if types else _short_text(desc)
 
 
 def _fallback_draft(
@@ -2162,9 +2206,7 @@ def _fallback_translation(
     name = slots.get("informant_name") or missing
     phone = slots.get("informant_phone") or missing
     desc = slots.get("description") or label("place_later", lang)
-    subject = ", ".join(filter(None, [
-        *(type_name(x, lang) for x in types), *_subject_facts(slots),
-    ])) if types else _short_text(desc)
+    subject = _translated_subject(slots, types, lang)
     facts = [
         (t["date_of"], slots.get("incident_date") or missing),
         (t["time_of"], slots.get("incident_time") or missing),
