@@ -19,5 +19,6 @@ test('Ask gets the question once', () => {
 test('the engine is open on the web, the scanner still says Coming soon', () => {
   for (const path of ['/engine', '/drafts', '/drafts/history', '/fir-draft', '/missing']) assert.equal(comingSoonFor(path, true), null, path);
   for (const path of ['/scan', '/scan/abc']) assert.equal(comingSoonFor(path, true)?.title, 'Scan a notice', path);
-  assert.ok(comingSoonFor('/upgrade', true));
+  // No paid plan is announced: /upgrade goes to Home instead of "Coming soon".
+  assert.equal(comingSoonFor('/upgrade', true), null);
 });

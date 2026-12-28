@@ -301,7 +301,7 @@ export default function Settings() {
           <View style={{ marginLeft: theme.spacing.md, flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={styles.name}>{user?.name}</Text>
-              {user?.is_pro && (
+              {PRO_UPGRADE_ENABLED && user?.is_pro && (
                 <View testID="profile-pro-badge" style={styles.proBadge}>
                   <Ionicons name="star" size={10} color={theme.colors.onBrandSecondary} />
                   <Text style={styles.proBadgeText}>PRO</Text>
@@ -517,7 +517,7 @@ export default function Settings() {
           </View>
           {(
             [
-              { key: 'cloud',         label: 'Cloud TTS',      sub: 'High quality · uses credits', icon: 'cloud-outline' },
+              { key: 'cloud',         label: 'Cloud TTS',      sub: 'High quality', icon: 'cloud-outline' },
               { key: 'device-female', label: 'Device · Female', sub: 'Free · Indian accent (en-IN)', icon: 'woman-outline' },
               { key: 'device-male',   label: 'Device · Male',   sub: 'Free · Indian accent (en-IN)', icon: 'man-outline'   },
             ] as { key: TtsVoiceMode; label: string; sub: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[]
@@ -544,6 +544,8 @@ export default function Settings() {
           ))}
         </View>
 
+        {/* No question limit while there is no paid plan, so nothing to count. */}
+        {PRO_UPGRADE_ENABLED && (<>
         <Text style={styles.section}>Today&apos;s free usage</Text>
         <View style={styles.helpCard} testID="usage-card">
           {user?.is_pro ? (
@@ -564,6 +566,7 @@ export default function Settings() {
             </View>
           )}
         </View>
+        </>)}
 
         <Text style={styles.section}>Tools</Text>
 

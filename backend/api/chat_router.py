@@ -23,11 +23,12 @@ from services.llm_client import UserMessage, TextDelta, StreamDone
 
 from dependencies import (
     db, corpus_db, current_user, current_user_optional,
-    meter_llm_use, build_system_prompt, translate_for_retrieval, logger,
+    has_pro, meter_llm_use, build_system_prompt, translate_for_retrieval, logger,
 )
 from config.settings import (
     SERVER_CHAT_PROVIDER, SERVER_CHAT_MODEL, EMERGENT_LLM_KEY, LANGUAGES,
     PRO_FREE_SAMPLES, DRAFTS_FREE, DRAFTS_LIMIT_ENABLED, drafts_remaining,
+    PRO_PLAN_ENABLED, UNLIMITED_FOR_OLD_APPS,
     PRO_PRICE_INR, PRO_PRICE_LABEL, PRO_PRICE_USD, PRO_PRICE_USD_LABEL,
 )
 from script_guard import check_script_mismatch
@@ -551,6 +552,10 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     is_guest = bool(user.get("is_guest"))
     guest_question_count: Optional[int] = None
     guest_question_limit = int(user.get("guest_question_limit", 5)) if is_guest else None
+    if is_guest and not PRO_PLAN_ENABLED:
+        # No question limit; the 24-hour guest session still ends below.
+        guest_question_count = 0
+        guest_question_limit = UNLIMITED_FOR_OLD_APPS
     guest_warning = False
     if is_guest:
         expires_raw = user.get("guest_expires_at")
@@ -567,7 +572,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                     "mode": "basic", "sample_consumed": False,
                     "samples_remaining_after": 0, "guest": True,
                     "guest_expired": True,
-                    "guest_question_count": int(user.get("guest_question_count", 0)),
+                    "guest_question_count": int(user.get("guest_question_count", 0)) if PRO_PLAN_ENABLED else 0,
                     "guest_question_limit": guest_question_limit,
                 },
             )
@@ -578,7 +583,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                 "message": "Your guest session has expired. Create a free account to keep using Dhara.",
             })
         current_count = int(user.get("guest_question_count", 0))
-        if current_count >= guest_question_limit:
+        if PRO_PLAN_ENABLED and current_count >= guest_question_limit:
             def _guest_sse(obj: dict) -> bytes:
                 return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n".encode("utf-8")
 
@@ -632,7 +637,9 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                 )
             )
         )
-        if not _c1_pre:
+        if not PRO_PLAN_ENABLED:
+            pass  # nothing to count
+        elif not _c1_pre:
             updated = await db.users.find_one_and_update(
                 {"id": user["id"]},
                 {"$inc": {"guest_question_count": 1}},
@@ -652,7 +659,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     # Pro mode + not is_pro + samples_used >= N → HTTP 402 with paywall payload.
     # Guests are always pinned to basic mode — they never see the Pro paywall.
     mode = "basic" if is_guest else (body.mode or "basic").lower()
-    is_pro_user = bool(user.get("is_pro"))
+    is_pro_user = has_pro(user)
     samples_used = int(user.get("pro_samples_used", 0))
     is_sample_consumption = False
     # Advocate mode: professional prompt for licensed advocates — no paywall.
@@ -671,6 +678,8 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
             is_advocate_mode = True
         else:
             mode = "pro"
+    if mode == "pro" and not PRO_PLAN_ENABLED:
+        mode = "basic"
 
     if mode == "pro" and not is_pro_user and not is_advocate_mode:
         if samples_used >= PRO_FREE_SAMPLES:
@@ -2197,7 +2206,7 @@ async def consume_draft(payload: dict, user: dict = Depends(current_user)):
     if draft_type not in DRAFT_TYPES:
         raise HTTPException(400, "Unknown draft type")
     used = int(user.get("drafts_used", 0))
-    if DRAFTS_LIMIT_ENABLED and not user.get("is_pro") and used >= DRAFTS_FREE:
+    if DRAFTS_LIMIT_ENABLED and not has_pro(user) and used >= DRAFTS_FREE:
         raise HTTPException(
             status_code=402,
             detail={
@@ -2213,14 +2222,14 @@ async def consume_draft(payload: dict, user: dict = Depends(current_user)):
                 ),
             },
         )
-    if not user.get("is_pro"):
+    if not has_pro(user):
         await db.users.update_one({"id": user["id"]}, {"$inc": {"drafts_used": 1}})
         used += 1
     await db.draft_events.insert_one({
         "id": str(uuid.uuid4()),
         "user_id": user["id"],
         "draft_type": draft_type,
-        "is_pro": bool(user.get("is_pro")),
+        "is_pro": has_pro(user),
         "created_at": datetime.now(timezone.utc).isoformat(),
     })
     return {
