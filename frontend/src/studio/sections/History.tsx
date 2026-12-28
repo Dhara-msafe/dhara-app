@@ -12,6 +12,8 @@ const WORDS: Record<string, string> = {
   'fact.check': 'Fact checked', 'fact.delete': 'Fact deleted', 'position.record': 'Position recorded', 'research.save': 'Research record saved',
   'research.search': 'Law library searched', 'authority.add': 'Authority added', 'authority.check': 'Authority checked', 'authority.delete': 'Authority removed',
   'draft.build': 'Memorandum built', 'draft.save': 'Memorandum edited', 'review.record': 'Review recorded', export: 'Matter file downloaded',
+  'citation.run': 'Citations looked up', 'citation.edit': 'Citation changed', 'citation.compare': 'Quote compared with the judgment',
+  'citation.verified': 'Citation verified', 'citation.rejected': 'Citation marked as not to be used', 'citation.withdraw': 'Citation check undone',
   'order.add': 'Direction added', 'order.delete': 'Direction deleted', 'task.confirm': 'Task confirmed', 'task.done': 'Task done', 'task.reopen': 'Task opened again',
   'hearing.add': 'Hearing added', 'hearing.delete': 'Hearing removed', 'contract.run': 'Contract review run', 'contract.review': 'Contract review finished',
   'contract.accept': 'Contract wording accepted', 'contract.reject': 'Contract point rejected', 'contract.revise': 'Contract point reworded', 'contract.reopen': 'Contract point opened again',

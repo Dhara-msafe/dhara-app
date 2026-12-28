@@ -6,8 +6,10 @@ import io
 import json
 import re
 import zipfile
+from datetime import datetime, timedelta
 
 from advocate_studio import workspace as w
+from advocate_studio.case_law import CREDIT
 from advocate_studio.reading import nice_date, sha
 
 FORMAT = "DHARA matter preparation v1"
@@ -58,12 +60,14 @@ def memo_pdf(title: str, status: str, text: str) -> bytes:
     story = [_paragraph(title, bold=True, fontSize=17, leading=22, spaceAfter=6),
              _paragraph(status, bold=True, spaceAfter=8)]
     for line in text.split("\n"):
+        # Shaping joins "ffi" into one sign that cannot be searched or copied. Only Indian scripts need it.
+        plain = {} if re.search(r"[\u0900-\u0DFF]", line) else {"shaping": 0}
         if line.startswith("## "):
-            story.append(_paragraph(line[3:], bold=True, fontSize=12.5, leading=17, spaceBefore=6, spaceAfter=3, keepWithNext=1))
+            story.append(_paragraph(line[3:], **plain, bold=True, fontSize=12.5, leading=17, spaceBefore=6, spaceAfter=3, keepWithNext=1))
         elif line.startswith("- "):
-            story.append(_paragraph(f"•  {line[2:]}", leftIndent=14, firstLineIndent=-10))
+            story.append(_paragraph(f"•  {line[2:]}", **plain, leftIndent=14, firstLineIndent=-10))
         elif line.strip():
-            story.append(_paragraph(line.strip()))
+            story.append(_paragraph(line.strip(), **plain))
         else:
             story.append(Spacer(1, 4))
 
@@ -99,6 +103,110 @@ def _extract(doc: dict, passages: list[dict]) -> bytes:
     head = [f"Extracted text of: {doc['title']} (version {doc['version']})",
             "This is text read from the document. It is not the original.", ""]
     return "\n".join(head + [f"[page {p['page']}, paragraph {p['n']}] {p['text']}" for p in passages]).encode("utf-8")
+
+
+# ── Citation record ──────────────────────────────────────────────────────────
+
+_LOOKED_UP = {
+    "match": "Found. The number and the names belong to the same reported case.",
+    "number_only": "Found by its number. No case name was written beside it.",
+    "chosen": "An advocate chose the reported case below.",
+    "name_only": "Found by its names and year. The number is from a private law report, which DHARA cannot check.",
+    "names_differ": "The number is real, but one of the party names is different.",
+    "wrong_case": "WARNING: this number belongs to a different case.",
+    "wrong_number": "WARNING: the case is real, but its official number is different.",
+    "wrong_year": "WARNING: a case with these names is from another year.",
+    "several": "More than one reported case fits. None was chosen.",
+    "not_found": "NOT FOUND in the list of reported Supreme Court judgments. It may be unreported, or it may not exist.",
+    "other_court": "Not checked by DHARA. The list holds Supreme Court judgments only.",
+    "no_name": "Not checked by DHARA. It needs both names, or an official number, to look a case up.",
+}
+_QUOTE = {"exact": "word for word the same", "differs": "NOT the same as the judgment", "not_found": "NOT FOUND in the judgment",
+          "too_short": "too short to compare", None: "not compared by DHARA"}
+_HOW = {"court_site": "the court's own website", "certified_copy": "a certified copy", "law_report": "a printed law report",
+        "paid_service": "a paid legal research service"}
+_STATE = {"verified": "VERIFIED", "rejected": "NOT TO BE RELIED ON", "recheck": "NOT VERIFIED. It changed after it was checked.", "open": "NOT VERIFIED"}
+
+
+def _result(c: dict) -> str:
+    text = _LOOKED_UP[c["status"]]
+    return text if c["status"] != "chosen" else f"{text} As written, the citation gave this result: {_LOOKED_UP[c['was']]}"
+
+
+def _india_time(iso: str) -> str:
+    at = datetime.fromisoformat(iso) + timedelta(hours=5, minutes=30)
+    return f"{nice_date(at.date().isoformat())}, {at:%H:%M} India time"
+
+
+def _used_in(ws: dict, c: dict) -> str:
+    label = w.exhibit_labels(ws)
+    names = {"memorandum": "the memorandum", "authority": "the research record"}
+    return ", ".join(dict.fromkeys(names.get(p["where"]) or f"{label.get(p['id'], 'a removed document')} page {p['page']}" for p in c["places"]))
+
+
+def _checked_by(check: dict) -> str:
+    return check["by_name"] + (f" (Bar Council number {check['bar_number']})" if check.get("bar_number") else "")
+
+
+def citation_record(ws: dict) -> str:
+    items, held = w.citation_items(ws), ws["citations"]
+    mine = [c for c in items if w.must_verify(c)]
+    lines = [
+        f"{sum(w.citation_state(c) == 'verified' for c in mine)} of {len(mine)} cases cited in this matter's own work are verified by an advocate.",
+        *(["The citations changed after this check. It has to be run again."] if w.citations_summary(ws)["run_needed"] else []),
+        f"DHARA looked for each case in a list of {held['list']['count']:,} reported Supreme Court judgments, from 1950 to "
+        f"{nice_date(held['list']['last_decided'])}, on {_india_time(held['at'])}.",
+        "It compared case names, numbers and quoted words by plain matching. No AI was used for this check.",
+        "The list has no High Court or tribunal judgments and no unreported ones, and does not show if a case was later overruled.",
+    ]
+    for heading, group in (("Cited by the advocate", mine), ("Cited only in the documents", [c for c in items if not w.must_verify(c)])):
+        if not group:
+            continue
+        lines += ["", f"## {heading}"]
+        for n, c in enumerate(group, 1):
+            state, case, check = w.citation_state(c), c["case"], c.get("check")
+            lines += ["", f"{n}. {w.citation_title(c)}", f"- Status: {_STATE[state]}", f"- Used in: {_used_in(ws, c)}",
+                      f"- DHARA's check: {_result(c)}"]
+            if case:
+                lines.append(f"- Reported case: {case['name']}, {case['neutral'] or 'no neutral citation'}, {case['scr']}, decided {nice_date(case['date'])}")
+            for q in c["quotes"]:
+                where = f", page {q['page']} of {q['against_name']}" if q["page"] else ""
+                lines.append(f"- Quoted words: “{q['text']}” Result: {_QUOTE[q['result']]}{where}.")
+                if q["differences"]:
+                    lines.append("- Differences: " + "; ".join(
+                        f"quoted “{d['quoted'] or 'nothing'}”, judgment has “{d['judgment'] or 'nothing'}”" for d in q["differences"]))
+            if check and state in ("verified", "rejected"):
+                if state == "verified":
+                    lines += [f"- Verified by: {_checked_by(check)}, {_india_time(check['at'])}",
+                              f"- Judgment opened in: {_HOW[check['how']]}",
+                              "- Confirmed: the judgment exists" + ("; the quoted words are exact" if check["quote"] else "")
+                              + "; it supports the point" + ("; later treatment was checked" if check["treatment"] else "; later treatment was NOT checked")]
+                else:
+                    lines.append(f"- Rejected by: {_checked_by(check)}, {_india_time(check['at'])}")
+                if check["note"]:
+                    lines.append(f"- Note: {check['note']}")
+    return "\n".join(lines + ["", "## Source of the case list", CREDIT])
+
+
+def _citation_files(ws: dict, title: str) -> list[tuple[str, bytes]]:
+    if not w.citation_items(ws):
+        return []
+    heading, status, text = f"Citation record: {title}", "Internal record of who checked each citation. Not for filing.", citation_record(ws)
+    rows = []
+    for c in w.citation_items(ws):
+        state, check = w.citation_state(c), c.get("check") or {}
+        case = c["case"] or {}
+        if state not in ("verified", "rejected"):
+            check = {}
+        rows.append([w.citation_title(c), _used_in(ws, c), _result(c), case.get("name"), case.get("neutral"), case.get("scr"), case.get("date"),
+                     " | ".join(_QUOTE[q["result"]] for q in c["quotes"]), _STATE[state], check.get("by_name"), check.get("bar_number"),
+                     check.get("at"), _HOW.get(check.get("how")), check.get("note")])
+    return [
+        ("08_Citation_Record.docx", memo_docx(heading, status, text)),
+        ("08_Citation_Record.pdf", memo_pdf(heading, status, text)),
+        ("08_Citation_Record.csv", _csv(["Citation", "Used in", "DHARA's check", "Reported case", "Neutral citation", "Supreme Court Reports", "Decided",
+                                         "Quoted words", "Status", "Checked by", "Bar Council number", "Checked at (UTC)", "Judgment opened in", "Note"], rows)),
+    ]
 
 
 def _originals(ws: dict, ids: list[str], originals: dict[str, bytes], label: dict[str, str]) -> tuple[list[tuple[str, bytes]], list[str]]:
@@ -146,6 +254,7 @@ def matter_bundle(ws: dict, title: str, passages: dict[str, list[dict]], origina
             for f in ws["facts"] if w.fact_state(ws, f) != "excluded"])),
         ("06_Research_and_Gaps.json", _json({**ws["research"], "gaps": w.gaps(ws)})),
         ("07_Instructions.json", _json(ws["instructions"])),
+        *_citation_files(ws, title),
     ] + [(f"extracts/{label[d['id']]}_EXTRACT.txt", _extract(d, passages.get(d["id"], []))) for d in included]
     attached, missing = _originals(ws, [d["id"] for d in included], originals, label)
     files += attached
@@ -154,6 +263,7 @@ def matter_bundle(ws: dict, title: str, passages: dict[str, list[dict]], origina
         heading, status, "",
         "This is an internal working file. It is not a legal opinion and is not ready to file.",
         "The originals folder holds the files as they were attached. The extracts hold only the text that could be read.",
+        *(["File 08 shows who verified each case citation, and which ones nobody has verified."] if w.citation_items(ws) else []),
         *([f"Too large or not stored, so not in this download: {', '.join(missing)}."] if missing else []),
         "The digests in manifest.json show whether a file was changed after download. They do not prove that",
         "a document is genuine or can be used as evidence.",
@@ -164,6 +274,8 @@ def matter_bundle(ws: dict, title: str, passages: dict[str, list[dict]], origina
         "reviewer": ws["review"]["by_name"] if reviewed else None,
         "reviewed_at": ws["review"]["at"] if reviewed else None,
         "ready_for_filing": False, "sent": False, "originals_included": bool(attached), "originals_missing": missing,
+        "citations": {"found": len(w.citation_items(ws)), "verified": sum(w.citation_state(c) == "verified" for c in w.citation_items(ws)),
+                      "check_is_current": not w.citations_summary(ws)["run_needed"]},
         "blockers": [b["text"] for b in w.blockers(ws)], "gaps": w.gaps(ws),
     })
 
