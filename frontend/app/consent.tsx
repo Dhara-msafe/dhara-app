@@ -321,7 +321,7 @@ export default function ConsentScreen() {
             trackColor={{ false: colors.border, true: colors.primary }} thumbColor={colors.onBrandPrimary} />
         </View>
         {!isUpdateMode && <Text testID="consent-disclaimer" style={styles.note}>{strings.disclaimer}</Text>}
-        {/* ── Design v2.2: "You get a record" card + DPDP/PIPEDA note ── */}
+        {/* ── Design v2.2: "You get a record" card + DPDP note ── */}
         {!isUpdateMode && (
           <>
             <View style={styles.recordCard}>

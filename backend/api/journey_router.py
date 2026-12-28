@@ -2024,7 +2024,7 @@ def _guardian_email_page(title: str, body: str, refresh_seconds: int | None = No
         "font-weight:800;margin:10px 0 2px}.muted{color:#4A5568;font-size:14px;line-height:21px}"
         "</style></head><body><main><div class=\"card\">"
         f"<h1>{html_escape(title)}</h1>{body}</div>"
-        "<p class=\"muted\" style=\"padding:16px 4px\">Dhara · MSafe Solutions. This page "
+        "<p class=\"muted\" style=\"padding:16px 4px\">Dhara · Calviltech Digital Solutions. This page "
         "shows an area only, never an exact position, and only while the journey is open."
         "</p></main></body></html>"
     )
@@ -2351,7 +2351,7 @@ a.btn{flex:1;text-align:center;padding:11px 8px;border-radius:14px;text-decorati
  <button class="snd" id="sndbtn" type="button">🔔 Turn on sound alerts</button>
  <button class="info" id="infobtn" type="button">About this page</button>
  <div class="more hide" id="more"><p class="hide" id="gmnote" style="margin:0 0 6px"><b>Directions</b> appears only when it may be needed (Help pressed, check-in missed, off the planned route, not moving, or no signal). It opens Google Maps to the place shown on this page. Google Maps will not follow it: keep this page open for the live position.</p>
- <p style="margin:0">Going to <b id="dest">–</b>. Shared with you as a trusted contact, only while the journey is open. Please do not forward this link. Dhara · MSafe Solutions</p></div>
+ <p style="margin:0">Going to <b id="dest">–</b>. Shared with you as a trusted contact, only while the journey is open. Please do not forward this link. Dhara · Calviltech Digital Solutions</p></div>
 </div>
 <div class="toast" id="toast">Route updated</div>
 <div class="glass center hide" id="closed"><h1 id="ctitle"></h1><p id="csub"></p></div>

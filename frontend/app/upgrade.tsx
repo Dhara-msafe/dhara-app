@@ -414,7 +414,7 @@ function UpgradeScreen() {
                 {pricing.billing_type === 'one_time' ? 'one-time' : 'per month'} · India
               </Text>
               <Text style={styles.priceAlt}>
-                or {pricing.pro_price_usd_label} USD (Canada / International)
+                or {pricing.pro_price_usd_label} USD (International)
               </Text>
             </View>
           )}
@@ -524,7 +524,7 @@ function UpgradeScreen() {
                       <Text style={styles.ctaText}>
                         Pay {pricing.providers.stripe.amount_label} USD via Stripe
                       </Text>
-                      <Text style={styles.ctaSub}>Cards · Canada · International</Text>
+                      <Text style={styles.ctaSub}>Cards · International</Text>
                     </View>
                   </>
                 )}
