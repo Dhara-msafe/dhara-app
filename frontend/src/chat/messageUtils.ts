@@ -152,7 +152,7 @@ export const isIpcCitation = (c: { act?: string; citation?: string } | null | un
 // Intentionally broad — a false positive just reaches the backend and gets the
 // normal limit response, while a miss would suppress a real safety reply.
 const _GUEST_DANGER_RE =
-  /(help\s*me|save\s*me|in\s*danger|not\s*safe|unsafe|kill|hurt|attack|beat|hitting|weapon|knife|gun|threat|abus|violen|chasing|following\s*me|stalk|rape|bachao|bachaao|maar|jaan\s*se|वाचवा|बचाओ|मार|खतरा|खतरे|धमकी|हमला|धोक्यात|आपत्|காப்பாற்|ஆபத்து|అపాయం|కాపాడ)/i;
+  /(help\s*me|save\s*me|in\s*danger|not\s*safe|unsafe|kill|hurt|attack|beat|hitting|weapon|knife|gun|threat|abus|violen|chasing|following\s*me|stalk|rape|bachao|bachaao|maar|jaan\s*se|वाचवा|बचाओ|मार|खतरा|खतरे|धमकी|हमला|धोक्यात|आपत्|காப்பாற்|ஆபத்து|అపాయం|కాపాడ|पीछा|पिछा|पिच्छा|पाठलाग|पीट|कुट|कुट्ट|पिट|चाकू|चक्कु|बंदूक|बचा|वाटाय|धोको|सङ्कट|रक्ष|கொல்|கொன்|கொலை|அடிக்|அடிச்|துரத்|குத்த|பின்தொடர்|ஃபாலோ|கத்தி|ஆபத்தி|காப்பாத்|చంప|కొడు|ఫాలో|వెంబడి|వెంట|వెనక|కత్తి|ప్రమాద|రక్షించ|ಕೊಲ್ಲ|ಕೊಂದು|ಸಾಯಿಸ|ಹೊಡೆ|ಹೊಡೀ|ಹಿಂಬಾಲಿಸ|ಫಾಲೋ|ಚಾಕು|ಅಪಾಯ|ಕಾಪಾಡ|ರಕ್ಷಿಸ|കൊല്ല|തല്ലു|അടിക്കു|പിന്തുടര|ഫോളോ|പുറകെ|കത്തി|അപകട|രക്ഷിക്ക|মেরে|মারছ|মারধ|মারতে|মাৰি|খুন|বাঁচা|বচা|পিছ|ছুরি|ছুৰী|বন্দুক|বিপদ|হাতত|મારી ન|મારે છે|મારી રહ|મારવા|પીછો|ચપ્પુ|છરી|જોખમ|ખતર|બચાવ|ਮਾਰ|ਕੁੱਟ|ਪਿੱਛ|ਚਾਕੂ|ਖ਼ਤਰ|ਖਤਰ|ਬਚਾ|مار|پیٹ|قتل|پیچھ|پيڇ|چاقو|بندوق|خطر|بچا|ମାରି|ମାରୁ|ପିଟୁ|ପିଛା|ପଛ|ଛୁରୀ|ଛୁରି|ବିପଦ|ବଞ୍ଚା)/i;
 
 export function looksLikeDanger(text: string): boolean {
   return _GUEST_DANGER_RE.test(text || '');

@@ -86,6 +86,7 @@ from engine.answer_generator import (
 from engine.approval_evidence import check_section_correspondence_approval as _check_corr_approval
 # AQF Phase 1b — jurisdiction-state unification (FEATURE_MATTER_CONTEXT_V2)
 from engine.models import FEATURE_MATTER_CONTEXT_V2, resolve_jurisdiction_state
+from engine.danger_phrases import CALL_112_LINE, is_danger_in_app_languages
 from engine.output_guard import validate_dhara_text, looks_like_refusal, CANNOT_CONFIRM_MESSAGE
 from engine.general_lane import (
     general_answers_enabled, is_general_question, augment_prompt_with_general_lane,
@@ -246,7 +247,11 @@ async def log_refusal_event(
 
 def _is_immediate_danger(text: str) -> bool:
     t = text or ""
-    return bool((_DANGER_RE.search(t) and _THREAT_RE.search(t)) or _ACUTE_DANGER_RE.search(t))
+    return bool(
+        (_DANGER_RE.search(t) and _THREAT_RE.search(t))
+        or _ACUTE_DANGER_RE.search(t)
+        or is_danger_in_app_languages(t)
+    )
 
 
 _EMERGENCY_PROMPT = """
@@ -261,11 +266,22 @@ The user says they are in danger right now. Your reply must:
 """
 
 _EMERGENCY_BANNER = {
+    **CALL_112_LINE,
     "en": "🚨 If you are in danger right now, call 112 (emergency) immediately. Women Helpline: 181.",
     "hi": "🚨 अगर आप अभी खतरे में हैं, तो तुरंत 112 (आपातकालीन) पर कॉल करें। महिला हेल्पलाइन: 181।",
     "mr": "🚨 तुम्ही आत्ता धोक्यात असाल, तर लगेच 112 (आपत्कालीन) वर कॉल करा. महिला हेल्पलाइन: 181.",
     "ta": "🚨 நீங்கள் இப்போது ஆபத்தில் இருந்தால், உடனே 112 (அவசரம்) ஐ அழைக்கவும். பெண்கள் உதவி எண்: 181.",
 }
+
+
+def _emergency_fallback(language: str) -> str:
+    """The whole reply to an emergency when there is no answer to give: no
+    matching law, the AI failed, or its text was blocked. Never "consult an
+    advocate", which sends someone in danger away without a number."""
+    return (
+        get_conversational_template("distress_sos", language)
+        or _EMERGENCY_BANNER.get(language, _EMERGENCY_BANNER["en"])
+    )
 
 
 # ── B-04b / B-04c: safety before access gates ────────────────────────────────
@@ -1913,8 +1929,9 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         # shows it in the normal chat bubble.
         if early_refusal:
             # Localize the refusal into the user's selected language (falls back to English)
-            refusal_text = localize_refusal(early_refusal, body.language)
-            yield sse({"type": "delta", "content": refusal_text})
+            refusal_text = _emergency_fallback(body.language) if _emergency else localize_refusal(early_refusal, body.language)
+            # c1_sos: the app also shows its red bar with call buttons.
+            yield sse({"type": "delta", "content": refusal_text, **({"c1_sos": True} if _emergency else {})})
             await save_assistant(refusal_text, error=None)
             await save_case_state(db, session_id, _v2_state)
             if CITATION_GUARD_ENABLED and _citation_payloads:
@@ -1963,6 +1980,13 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                 except Exception as e2:
                     logger.exception("LLM fallback stream error")
                     errored = str(e2)[:300]
+            if errored and _emergency:
+                sos = _emergency_fallback(body.language)
+                yield sse({"type": "delta", "content": "", "c1_sos": True})
+                yield sse({"type": "final", "content": sos})
+                await save_assistant(sos, error=errored)
+                yield sse({"type": "done"})
+                return
             if errored:
                 yield sse({"type": "error", "error": errored})
         _timing["t_model_done"] = time.monotonic()
@@ -2048,6 +2072,8 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         if _emergency and not errored and (sanitized or full):
             _banner = _EMERGENCY_BANNER.get(body.language, _EMERGENCY_BANNER["en"])
             sanitized = f"{_banner}\n\n{sanitized or full}"
+        elif _emergency and not errored:
+            sanitized = _emergency_fallback(body.language)
 
         # ── Phase 1 hotfix: final output guard + citation-after-answer gate ──
         # Runs ONLY on this DHARA-authored prose variable — never on a
@@ -2060,7 +2086,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
             _clean, _blocked, _repeats = validate_dhara_text(_candidate)
             if _blocked:
                 logger.warning("citation_guard | output_blocked | reason=unverified_marker_or_banned_word")
-                sanitized = CANNOT_CONFIRM_MESSAGE
+                sanitized = _emergency_fallback(body.language) if _emergency else CANNOT_CONFIRM_MESSAGE
                 _suppress_citations = True
                 await _log_late_refusal("output_guard_blocked")
             else:
