@@ -10,6 +10,7 @@ import { File, Paths } from 'expo-file-system';
 // fully written before the next line runs (player / share / close / offset).
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { ReportAnswer } from '@/src/chat/ReportAnswer';
 import { canSpeakNow, noteSpeakIntent } from '@/src/voice/speechGate';
 
 type Msg = { id: string; role: string; content: string };
@@ -122,7 +123,7 @@ export default function SessionView() {
         <View style={styles.center}><ActivityIndicator color={theme.colors.brand} /></View>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll}>
-          {messages.map(m => (
+          {messages.map((m, i) => (
             <View key={m.id} style={[styles.msg, m.role === 'user' ? styles.userMsg : styles.aiMsg]}>
               <View style={styles.msgHeader}>
                 <Text style={[styles.msgRole, m.role === 'user' ? styles.userRole : styles.aiRole]}>
@@ -145,6 +146,16 @@ export default function SessionView() {
                 )}
               </View>
               <Text style={[styles.msgText, m.role === 'user' ? styles.userText : styles.aiText]}>{m.content}</Text>
+              {m.role === 'assistant' && (
+                <ReportAnswer
+                  messageId={m.id}
+                  answer={m.content}
+                  question={messages.slice(0, i).reverse().find((x) => x.role === 'user')?.content}
+                  sessionId={id}
+                  token={token}
+                  language={language?.code || 'en'}
+                />
+              )}
             </View>
           ))}
         </ScrollView>

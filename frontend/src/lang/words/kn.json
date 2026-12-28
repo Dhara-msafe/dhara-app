@@ -6630,5 +6630,20 @@
  "optional": "ನಿಮ್ಮ ಇಷ್ಟ",
  "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi ಮತ್ತು ಮೊಬೈಲ್ ಡೇಟಾ ಆಫ್ ಮಾಡಿ. ಮೊದಲು ಬೇರೆ ಫೋನ್‌ನಿಂದ ಆ ಆ್ಯಪ್ ಮತ್ತು ಮೆಸೇಜ್‌ಗಳ ಫೋಟೋ ತೆಗೆಯಿರಿ, ಅವು ಪುರಾವೆ. ನಂತರ ನೀವು ತೆರೆದ ಆ್ಯಪ್ ಅಥವಾ ಫೈಲ್ ತೆಗೆದುಹಾಕಿ. ಬೇರೆ ಫೋನ್‌ನಿಂದ ಬ್ಯಾಂಕ್, ಇಮೇಲ್ ಮತ್ತು UPI ಪಾಸ್‌ವರ್ಡ್, PIN ಬದಲಿಸಿ. ಫೋನ್ ಸರಿಯಾಗಿದೆಯೇ ಎಂದು ಖಚಿತವಿಲ್ಲದಿದ್ದರೆ, ಫೋಟೋಗಳ ಬ್ಯಾಕಪ್ ತೆಗೆದು ಫೋನ್ ರೀಸೆಟ್ ಮಾಡಿ.",
  "Source: Election Commission letter of {0}.": "ಮೂಲ: ಚುನಾವಣಾ ಆಯೋಗದ ಪತ್ರ, {0}.",
- "Source: All India Radio News, {0}.": "ಮೂಲ: ಆಲ್ ಇಂಡಿಯಾ ರೇಡಿಯೋ ಸುದ್ದಿ, {0}."
+ "Source: All India Radio News, {0}.": "ಮೂಲ: ಆಲ್ ಇಂಡಿಯಾ ರೇಡಿಯೋ ಸುದ್ದಿ, {0}.",
+ "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "ಪೂರ್ತಿ ಸಮಯ ಒಂದು ನೋಟಿಫಿಕೇಶನ್ ಕಾಣುತ್ತಿರುತ್ತದೆ. ನೀವು ಸುರಕ್ಷಿತ ಎಂದಾಗ, ಚೆಕ್-ಇನ್ ಮಾಡಿದಾಗ ಅಥವಾ ಪ್ರಯಾಣದ ಸಮಯ ಮುಗಿದಾಗ ಹಂಚಿಕೆ ತಾನಾಗಿಯೇ ನಿಲ್ಲುತ್ತದೆ — ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ ನಿಲ್ಲಿಸಬಹುದು.",
+ "Agree": "ಒಪ್ಪುತ್ತೇನೆ",
+ "Report": "ವರದಿ ಮಾಡಿ",
+ "Report this answer": "ಈ ಉತ್ತರವನ್ನು ವರದಿ ಮಾಡಿ",
+ "Reported": "ವರದಿ ಕಳುಹಿಸಲಾಗಿದೆ",
+ "What is wrong with this answer?": "ಈ ಉತ್ತರದಲ್ಲಿ ಏನು ತಪ್ಪಿದೆ?",
+ "It is wrong or out of date": "ಇದು ತಪ್ಪು ಅಥವಾ ಹಳೆಯದು",
+ "It could harm someone": "ಇದರಿಂದ ಯಾರಿಗಾದರೂ ಹಾನಿಯಾಗಬಹುದು",
+ "It is offensive": "ಇದು ಆಕ್ಷೇಪಾರ್ಹವಾಗಿದೆ",
+ "Something else": "ಬೇರೆ ಏನಾದರೂ",
+ "Tell us more (optional)": "ಇನ್ನಷ್ಟು ತಿಳಿಸಿ (ಐಚ್ಛಿಕ)",
+ "The DHARA team will see your question, this answer and your note.": "DHARA ತಂಡವು ನಿಮ್ಮ ಪ್ರಶ್ನೆ, ಈ ಉತ್ತರ ಮತ್ತು ನಿಮ್ಮ ಟಿಪ್ಪಣಿಯನ್ನು ನೋಡುತ್ತದೆ.",
+ "Send report": "ವರದಿ ಕಳುಹಿಸಿ",
+ "Could not send the report. Please try again.": "ವರದಿ ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+ "Thank you. Our team will check this answer.": "ಧನ್ಯವಾದಗಳು. ನಮ್ಮ ತಂಡ ಈ ಉತ್ತರವನ್ನು ಪರಿಶೀಲಿಸುತ್ತದೆ."
 }

@@ -366,6 +366,8 @@ api.include_router(upi_billing_router)
 api.include_router(notetaker_router)   # Consultation Notetaker (Phase 1)
 api.include_router(advocate_studio_router)
 api.include_router(expert_reviews_router)
+from api.answer_reports_router import router as answer_reports_router
+api.include_router(answer_reports_router)   # 29 Dec 2026: Report under an Ask answer
 
 # ---------------------------------------------------------------------------
 # Build-only fix (live prod bug, 2025-06 — stale-client JSON error):
@@ -2355,6 +2357,7 @@ async def export_my_data(user: dict = Depends(current_user)):
     saved_answers = await db.saved_answers.find({"user_id": uid}, {"_id": 0}).to_list(500)
     consent_log   = await db.consent_log.find({"user_id": uid}, {"_id": 0}).sort("timestamp", 1).to_list(100)
     grievances    = await db.grievance_tickets.find({"user_id": uid}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    reports       = await db.answer_reports.find({"user_id": uid}, {"_id": 0}).sort("created_at", -1).to_list(500)
     return {
         "exported_at":    datetime.now(timezone.utc).isoformat(),
         "schema_version": "2.0",
@@ -2364,6 +2367,7 @@ async def export_my_data(user: dict = Depends(current_user)):
         "fir_sessions":   fir_sessions,
         "saved_answers":  saved_answers,
         "grievances":     grievances,
+        "answer_reports": reports,
     }
 
 
@@ -2409,6 +2413,9 @@ async def get_consent_history(
 _DHARA_ANDROID_CERT_SHA256: list[str] = [
     # EAS keystore (expo.dev > dhara-new-build > Credentials > Android), public.
     "AE:BA:08:E1:9A:4C:72:FC:5E:87:AB:78:47:09:05:E0:64:5B:81:E5:54:BA:CD:B0:C0:EC:AF:C9:7B:44:D3:A5",
+    # Google Play's app signing key (Play Console > App signing), public. The
+    # copy people install from the Play Store is signed with this one.
+    "DB:84:FB:49:F2:15:58:32:E2:8E:8D:9E:AC:02:F0:74:EC:91:C9:21:95:EA:9F:52:2C:2A:B9:0D:59:A7:54:01",
 ]
 
 
@@ -2910,6 +2917,11 @@ async def run_retention_purge_loop():
             )
             if r.modified_count:
                 logger.info(f"[retention] messages soft-purged (content scrubbed): {r.modified_count}")
+
+            # ── answer_reports: 730 days, like the chats they quote ─────────
+            r = await db.answer_reports.delete_many({"created_at": {"$lt": cutoff_2yr}})
+            if r.deleted_count:
+                logger.info(f"[retention] answer_reports purged: {r.deleted_count}")
 
             # ── fir_sessions: 30 days AFTER the owning account was deleted ──
             # (NOT a blanket age purge — an active user's FIR draft must

@@ -189,6 +189,9 @@ interface HeadOutSession {
    * reopening the app mid-journey keeps sharing instead of silently stopping
    * until she taps Allow again. Cleared with the session when it ends. */
   locationConsent?: boolean;
+  /** 29 Dec 2026: she said no to sharing with the app closed, so this journey
+   * shares only while DHARA is open. */
+  bgDeclined?: boolean;
   /** A28: the check-in deadline as the SERVER holds it. The countdown follows
    * this, so a wrong phone clock or a time-zone change mid-journey cannot make
    * the screen disagree with the moment her circle is actually alerted.
@@ -1049,7 +1052,7 @@ export default function HeadOut() {
     if (bgTrackingOffered && !journeyToken) return;   // wait for the server journey
     autoConsentTried.current = true;
     (async () => {
-      if (bgTrackingOffered) {
+      if (bgTrackingOffered && !session.bgDeclined) {
         // 21 Dec 2026: started with "While using the app" too (see
         // startJourneyBgTracking), so sharing keeps going in the pocket.
         const result = await startJourneyBgTracking({
@@ -1072,7 +1075,7 @@ export default function HeadOut() {
   // make sure the pocket service is running, and start it again if the phone
   // stopped it. Only from the open screen: Android allows starting it then.
   useEffect(() => {
-    if (!bgTrackingOffered || !session || sharingOver || session.pendingSafe) return;
+    if (!bgTrackingOffered || !session || sharingOver || session.pendingSafe || session.bgDeclined) return;
     if (!locationConsentGiven || !journeyToken) return;
     let busy = false;
     const ensure = async () => {
@@ -1098,7 +1101,11 @@ export default function HeadOut() {
   const handleBgDisclosureDecline = useCallback(() => {
     setShowBgDisclosure(false);
     setBgTracking('off');
-    giveLocationConsent();   // today's in-app-only sharing
+    setSession(prev => (prev ? { ...prev, bgDeclined: true } : prev));
+    AsyncStorage.getItem(SESSION_KEY)
+      .then(raw => (raw ? AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ ...JSON.parse(raw), bgDeclined: true })) : undefined))
+      .catch(() => {})
+      .finally(giveLocationConsent);   // today's in-app-only sharing
   }, [giveLocationConsent]);
   // D-42 safety net: on every (re)open, stop a service left over from a
   // journey that no longer exists, is not this one, or has timed out. The
@@ -2260,7 +2267,7 @@ export default function HeadOut() {
                       app closed or the phone locked. Asks for "Allow all the
                       time" (and battery "Unrestricted") with plain reasons,
                       and starts background sharing by itself once allowed. */}
-                  {bgTrackingOffered && locationConsentGiven && (
+                  {bgTrackingOffered && locationConsentGiven && !session?.bgDeclined && (
                     <KeepSharingCard
                       journeyActive={!!session && !sharingOver && !session.pendingSafe && !!journeyToken}
                       journeyToken={journeyToken ?? null}

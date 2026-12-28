@@ -1,6 +1,7 @@
 /**
  * D-42: the Google Play "prominent disclosure" for background location,
- * shown per journey, BEFORE any OS permission dialog. Play policy requires
+ * shown before the first journey (29 Dec 2026; again each time until she
+ * agrees), BEFORE any OS permission dialog. Play policy requires
  * an in-app disclosure that names the data, the use, and that collection
  * happens while the app is closed or not in use — shown ahead of the
  * runtime permission request. Declining falls back to the existing
@@ -14,15 +15,17 @@ import { focusRingStyle } from '@/src/a11yFocus';
 
 const c = theme.colors;
 
-export function BgTrackingDisclosure({ visible, onAgree, onDecline }: {
+export function BgTrackingDisclosure({ visible, onAgree, onDecline, onDismiss }: {
   visible: boolean;
   /** User agreed — the OS permission dialogs may now be shown. */
   onAgree: () => void;
   /** User declined — journey continues with in-app-only sharing. */
   onDecline: () => void;
+  /** Phone's Back button. Default: same as declining. */
+  onDismiss?: () => void;
 }) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDecline}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss ?? onDecline}>
       <View style={styles.backdrop}>
         <View style={styles.sheet} testID="headout-bg-disclosure" accessibilityViewIsModal>
           <Ionicons name="navigate-circle-outline" size={34} color={c.navy} />
@@ -37,16 +40,16 @@ export function BgTrackingDisclosure({ visible, onAgree, onDecline }: {
           <Text style={styles.bodyMuted}>
             A notification stays visible the whole time. Sharing stops on its own
             when you mark yourself safe, check in, or the journey times out — and
-            you can stop it any time. This is only for this journey.
+            you can stop it any time.
           </Text>
           <Pressable
             testID="headout-bg-disclosure-agree"
             style={(s) => [styles.agreeBtn, focusRingStyle(s)]}
             onPress={onAgree}
             accessibilityRole="button"
-            accessibilityLabel="Agree — share my live location for this journey, even when the app is closed"
+            accessibilityLabel="Agree. Share my live location during a journey, even when the app is closed"
           >
-            <Text style={styles.agreeTxt}>Agree — share for this journey</Text>
+            <Text style={styles.agreeTxt}>Agree</Text>
           </Pressable>
           <Pressable
             testID="headout-bg-disclosure-decline"

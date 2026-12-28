@@ -122,6 +122,13 @@ UNLIMITED_FOR_OLD_APPS = 999
 # on a server does not bring the stop back.
 APP_DAILY_CAP_ENABLED = os.environ.get("APP_DAILY_CAP_ENABLED", "false").strip().lower() == "true"
 APP_DAILY_LLM_CALLS = int(os.environ.get("APP_DAILY_LLM_CALLS", "3000"))
+# Only matters when one of the daily limits above is switched on.
+# Voice clips still turned into text after a daily limit is used up, so that a
+# spoken emergency reaches Ask's danger check just as a typed one does.
+# Bounded per person, per clip and across the app so it can't become free dictation.
+OVER_LIMIT_VOICE_CLIPS     = int(os.environ.get("OVER_LIMIT_VOICE_CLIPS",     "20"))
+OVER_LIMIT_VOICE_SECONDS   = int(os.environ.get("OVER_LIMIT_VOICE_SECONDS",   "60"))
+APP_OVER_LIMIT_VOICE_CLIPS = int(os.environ.get("APP_OVER_LIMIT_VOICE_CLIPS", "1000"))
 
 # ── External APIs ──────────────────────────────────────────────────────────────
 ECOURTS_TOKEN = os.getenv("ECOURTS_API_TOKEN", "")

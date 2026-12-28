@@ -275,20 +275,20 @@ def build_fir_pdf(draft: str, evidence_files: list[dict], contents: dict[str, by
         title = f"Exhibit {i}: {ev.get('filename') or 'File'}{note}"
         data = contents.get(ev.get("file_id") or "")
         kind = (ev.get("content_type") or "").lower()
-        where = "Not printed here. Carry this file on your phone."
+        where = "Not printed here."
         if data and kind.startswith("image/") and (photo := _photo(data)):
             photos.append((title, photo))
-            where = "Printed on a page after this letter."
+            where = "Printed after this letter."
         elif data and (kind == "application/pdf" or data[:5] == b"%PDF-") and _pdf_opens(data):
             pdfs.append((title, data))
-            where = "Its pages are at the end of this document."
+            where = "Printed after this letter."
         annex.append(f"{title}. {where}")
 
     def story() -> list:  # ReportLab uses a story up, so each print needs a new one
         out = _letter_story(parts, size)
         if annex:
             out += [Spacer(1, 0.3 * cm), CondPageBreak(2.5 * cm),
-                    _paragraph("EVIDENCE ANNEX", bold=True, fontSize=11, spaceBefore=12)]
+                    _paragraph("Enclosures", bold=True, fontSize=11, spaceBefore=12)]
             out += [_paragraph(line) for line in annex]
         for title, photo in photos:
             out += [PageBreak(), _paragraph(title, bold=True, spaceAfter=8), photo]

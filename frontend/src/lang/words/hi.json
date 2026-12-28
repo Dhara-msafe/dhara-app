@@ -6283,5 +6283,20 @@
  "1930, steps, drafts": "1930, क्या करें, ड्राफ्ट",
  "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi और मोबाइल डेटा बंद करें। पहले दूसरे फ़ोन से ऐप और मैसेज की फ़ोटो लें, क्योंकि वे सबूत हैं। फिर वह ऐप या फ़ाइल हटाएँ जो आपने खोली थी। दूसरे फ़ोन से बैंक, ईमेल और UPI के पासवर्ड और PIN बदलें। अगर भरोसा न हो कि फ़ोन साफ़ है, तो अपनी फ़ोटो का बैकअप लेकर फ़ोन रीसेट करें।",
  "Dial {0} from any phone": "किसी भी फ़ोन से {0} डायल करें",
- "Cyber fraud": "साइबर धोखाधड़ी"
+ "Cyber fraud": "साइबर धोखाधड़ी",
+ "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "पूरे समय एक सूचना दिखती रहती है। खुद को सुरक्षित बताने, चेक-इन करने या सफ़र का समय खत्म होने पर शेयर करना अपने आप रुक जाता है — आप कभी भी रोक सकते हैं।",
+ "Agree": "सहमत",
+ "Report": "शिकायत करें",
+ "Report this answer": "इस जवाब की शिकायत करें",
+ "Reported": "शिकायत भेजी गई",
+ "What is wrong with this answer?": "इस जवाब में क्या गलत है?",
+ "It is wrong or out of date": "यह गलत या पुराना है",
+ "It could harm someone": "इससे किसी को नुकसान हो सकता है",
+ "It is offensive": "यह आपत्तिजनक है",
+ "Something else": "कुछ और",
+ "Tell us more (optional)": "और बताएँ (ज़रूरी नहीं)",
+ "The DHARA team will see your question, this answer and your note.": "DHARA टीम आपका सवाल, यह जवाब और आपकी टिप्पणी देखेगी।",
+ "Send report": "शिकायत भेजें",
+ "Could not send the report. Please try again.": "शिकायत नहीं भेजी जा सकी। फिर से कोशिश करें।",
+ "Thank you. Our team will check this answer.": "धन्यवाद। हमारी टीम इस जवाब की जाँच करेगी।"
 }

@@ -50,8 +50,7 @@ def test_photos_and_bill_pages_are_inside_the_pdf():
     assert "Exhibit 1: bus-stop.jpg — Where it happened" in text[1]
     assert "Exhibit 3: chat.png" in text[2]
     assert "Phone bill page 1" in text[3] and "Phone bill page 2" in text[4]
-    assert "Printed on a page after this letter" in text[0]
-    assert "Its pages are at the end of this document" in text[0]
+    assert text[0].count("Printed after this letter") == 2 and "your phone" not in text[0]
 
 
 def test_big_photos_are_shrunk_so_the_file_stays_easy_to_share():
