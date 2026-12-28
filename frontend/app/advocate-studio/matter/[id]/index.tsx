@@ -8,6 +8,7 @@ import { useMatter } from '@/src/studio/useMatter';
 import { Btn, Bullets, Card, LinkRow, Loading, P, Pill, Screen } from '@/src/studio/ui';
 
 const TOOLS: { key: SectionKey; icon: React.ComponentProps<typeof LinkRow>['icon']; sub: string }[] = [
+  { key: 'ask', icon: 'search-outline', sub: 'Ask a legal question, and read what the Supreme Court said' },
   { key: 'citations', icon: 'shield-checkmark-outline', sub: 'Look up every cited case, and record who verified it' },
   { key: 'orders', icon: 'checkbox-outline', sub: 'Turn a court order into dated tasks, and add hearings' },
   { key: 'contracts', icon: 'reader-outline', sub: 'Go through a contract with a set of questions' },

@@ -73,6 +73,18 @@ export interface Citation {
   state: CitationState; must_verify: boolean;
   check: null | { by_name: string; bar_number: string | null; at: string; how: string | null; treatment: boolean; note: string };
 }
+export type AskStage = 'search' | 'open' | 'write' | 'check';
+export interface AnswerPoint {
+  text: string; support: 'yes' | 'partly' | 'unchecked'; sources: { case: RealCase; quote: string; page: number }[];
+}
+export interface AskedQuestion {
+  id: string; question: string; asked: string; use_ai: boolean; at: string; stage: AskStage | 'done' | 'failed'; error: string | null;
+  result: null | {
+    queries: string[]; how: ('words' | 'meaning')[]; for: AnswerPoint[]; against: AnswerPoint[]; gaps: string[]; dropped: number; unopened: number;
+    model: string | null; check_model: string | null; cases: (RealCase & { summary: string; passages: { page: number; text: string }[] })[];
+  };
+}
+export interface AskedQuestions { ready: boolean; ai: boolean; place: string; items: AskedQuestion[] }
 export type NoteLabel = 'facts' | 'submission' | 'issue' | 'reasoning' | 'holding' | 'remark' | 'outcome';
 export interface Annotation {
   id: string; doc_id: string; passage: number; page: number; quote: string; label: NoteLabel | null; note: string; bookmark: boolean; stale: boolean;

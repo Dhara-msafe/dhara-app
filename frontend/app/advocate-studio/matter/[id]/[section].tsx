@@ -5,6 +5,7 @@ import { SECTION_TITLES, type SectionKey } from '@/src/studio/labels';
 import { useMatter, type MatterCtx } from '@/src/studio/useMatter';
 import { AttachCard } from '@/src/studio/attach';
 import { Loading, Screen } from '@/src/studio/ui';
+import { Ask } from '@/src/studio/sections/Ask';
 import { Citations } from '@/src/studio/sections/Citations';
 import { Contracts } from '@/src/studio/sections/Contracts';
 import { Documents } from '@/src/studio/sections/Documents';
@@ -20,7 +21,7 @@ import { Review } from '@/src/studio/sections/Review';
 
 const SECTIONS: Record<SectionKey, React.ComponentType<{ ctx: MatterCtx }>> = {
   instructions: Instructions, documents: Documents, facts: Facts, research: Research, draft: Draft, review: Review,
-  citations: Citations, orders: Orders, contracts: Contracts, judgments: Judgments, handover: HandoverPacks, history: History,
+  citations: Citations, orders: Orders, contracts: Contracts, judgments: Judgments, handover: HandoverPacks, history: History, ask: Ask,
 };
 
 export default function MatterSection() {

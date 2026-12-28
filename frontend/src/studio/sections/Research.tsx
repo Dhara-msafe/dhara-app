@@ -70,7 +70,7 @@ function Search({ ctx }: { ctx: MatterCtx }) {
     <Card title="Search DHARA's law library">
       <Field label="Words, or a section and Act" value={query} onChangeText={setQuery} maxLength={500} onSubmitEditing={() => query.trim().length > 2 && search()} />
       <Btn title="Search" busy={busy} disabled={query.trim().length < 3} onPress={search} testID="studio-search" />
-      <P muted>The library holds Acts and sections. It does not hold court judgments.</P>
+      <P muted>The library holds Acts and sections. For Supreme Court judgments, use Ask the judgments on the matter page.</P>
       {last?.run.outcome === 'error' ? <Notice tone="bad">The search did not work. This does not mean that there is no law on this. Try again.</Notice> : null}
       {last?.run.outcome === 'empty' ? <Notice tone="warn">Nothing was found for these words. That does not mean there is no law or remedy. Searched: {last.run.searched.join(', ')}.</Notice> : null}
       {last?.results.map((h, i) => (

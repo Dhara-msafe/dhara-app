@@ -47,7 +47,7 @@ export function useMatter(matterId: string) {
     [run, show, matterId],
   );
 
-  return { matter, error, busy, act, run, show, setError, token };
+  return { matter, error, busy, act, run, show, reload, setError, token };
 }
 
 export type MatterCtx = Omit<ReturnType<typeof useMatter>, 'matter'> & { matter: Matter };

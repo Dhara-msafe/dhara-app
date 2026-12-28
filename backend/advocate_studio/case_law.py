@@ -31,7 +31,7 @@ FILES = "https://indian-supreme-court-judgments.s3.ap-south-1.amazonaws.com/data
 _MAX_PDF = 90 * 1024 * 1024
 _SAME = 0.62      # how well a name must fit to be the same case
 _loading = asyncio.Lock()
-_one_file = asyncio.Semaphore(1)  # a long judgment needs much memory
+_few_files = asyncio.Semaphore(3)  # a long judgment needs much memory
 _pdfium = threading.Lock()
 
 
@@ -76,7 +76,7 @@ async def ready(db) -> dict:
         raise NotReady("The list of judgments could not be opened. Nothing was checked. Try again.") from exc
 
 
-def _shown(row: dict) -> dict:
+def shown(row: dict) -> dict:
     return {"id": row["_id"], "name": " v. ".join(x for x in (row["petitioner"], row["respondent"]) if x)[:400], "scr": row["scr"], "neutral": row["neutral"],
             "date": row["date"], "judges": row["judges"][:300], "url": FILES.format(row["years"][-1], row["_id"])}
 
@@ -139,7 +139,7 @@ async def look_up(db, citation: dict) -> dict:
     found, half = await by_name(db, name) if name else ([], [])
 
     def answer(status: str, case: dict | None = None, others: list[dict] = ()) -> dict:
-        return {"status": status, "case": _shown(case) if case else None, "candidates": [_shown(x) for x in others]}
+        return {"status": status, "case": shown(case) if case else None, "candidates": [shown(x) for x in others]}
 
     if rows and not name:
         return answer("number_only", rows[0]) if len(rows) == 1 else answer("several", None, rows[:6])
@@ -173,7 +173,7 @@ async def look_up(db, citation: dict) -> dict:
 
 async def get(db, case_id: str) -> dict | None:
     row = await db.case_index.find_one({"_id": case_id})
-    return _shown(row) if row else None
+    return shown(row) if row else None
 
 
 # ── The judgment itself ──────────────────────────────────────────────────────
@@ -204,7 +204,7 @@ async def judgment_pages(db, case_id: str) -> list[str]:
     row = await db.case_index.find_one({"_id": case_id})
     if not row:
         raise NotReady("This case is not in the list.")
-    async with _one_file:
+    async with _few_files:
         try:
             data = await _download(row)
             pages = await run_in_threadpool(_pdf_text, data)

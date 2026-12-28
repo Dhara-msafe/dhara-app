@@ -36,9 +36,9 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Respo
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from advocate_studio import case_law, citations, export, ocr, playbook, reading
+from advocate_studio import case_law, citations, export, judgment_search, legal_answer, ocr, playbook, reading
 from advocate_studio import workspace as w
-from dependencies import corpus_db, current_user, db
+from dependencies import corpus_db, current_user, db, meter_llm_use
 from fir_storage import delete_raw_object_strict, get_raw_bytes, put_raw_bytes
 
 logger = logging.getLogger("advocate_studio")
@@ -274,6 +274,7 @@ async def delete_workspace(matter_id: str, user: dict = Depends(_advocate), rev:
     _check_rev(ws, rev)
     await db.st_passages.delete_many({"matter_id": matter_id})
     await db.st_audit.delete_many({"matter_id": matter_id})
+    await db.st_answers.delete_many({"matter_id": matter_id})
     await db.st_workspaces.delete_one({"matter_id": matter_id})
     await _erase_files([d["file"]["path"] for d in ws["documents"] if d.get("file")])
     if not await db.nt_consultations.count_documents({"matter_id": matter_id}):
@@ -357,7 +358,7 @@ async def save_instructions(matter_id: str, body: InstructionsIn, user: dict = D
 
 Kind = Literal["document", "contract", "judgment", "order", "correspondence", "evidence"]
 Lang = Literal["en", "hi", "mr", "bn", "ta", "te", "kn", "ml", "gu", "pa", "or", "as", "ur"]
-Section = Literal["instructions", "documents", "facts", "research", "draft", "review", "citations", "orders", "contracts", "judgments", "handover"]
+Section = Literal["instructions", "documents", "facts", "research", "draft", "review", "citations", "orders", "contracts", "judgments", "handover", "ask"]
 
 
 class TextDocIn(BaseModel):
@@ -852,6 +853,96 @@ async def delete_authority(matter_id: str, authority_id: str, user: dict = Depen
         _item(r["authorities"], authority_id, "Authority")
         r["authorities"] = [a for a in r["authorities"] if a["id"] != authority_id]
     return await _change(matter_id, user, rev, "authority.delete", edit)
+
+
+# ── 4b. Ask the judgments ────────────────────────────────────────────────────
+
+class QuestionIn(BaseModel):
+    question: str = Field(..., min_length=10, max_length=1000)
+    use_ai: bool = False
+
+
+_ANSWER_SECONDS = 300
+_answering: set[asyncio.Task] = set()  # asyncio keeps only a weak reference to a task
+
+
+def _answer_view(a: dict) -> dict:
+    """A question whose server stopped half way must not look as if it still runs."""
+    if a["stage"] not in ("done", "failed") and w.seconds_since(a["at"]) > _ANSWER_SECONDS + 30:
+        a = {**a, "stage": "failed", "error": "This took too long and was stopped. Ask again."}
+    return a
+
+
+@router.get("/matters/{matter_id}/questions")
+async def list_questions(matter_id: str, user: dict = Depends(_advocate)):
+    await _load(matter_id, user)
+    rows = await db.st_answers.find({"matter_id": matter_id}, {"_id": 0}).sort("at", -1).to_list(30)
+    on = await judgment_search.ready(corpus_db)
+    return {"ready": on, "ai": on and legal_answer.ai_ready(), "place": legal_answer.place(), "items": [_answer_view(a) for a in rows]}
+
+
+@router.post("/matters/{matter_id}/questions", status_code=202)
+async def ask_judgments(matter_id: str, body: QuestionIn, user: dict = Depends(_advocate)):
+    """Start a search of the judgments. The answer is collected with the GET below,
+    because it can take a minute. Nothing in the matter's file changes, so no revision is needed."""
+    _, ws = await _load(matter_id, user, write=True)
+    await _case_list()
+    if not await judgment_search.ready(corpus_db):
+        raise HTTPException(503, "The judgments are not loaded for searching yet.")
+    if body.use_ai and not legal_answer.ai_ready():
+        raise HTTPException(503, "AI answers are not switched on. You can still search the judgments.")
+    running = await db.st_answers.find({"matter_id": matter_id, "stage": {"$nin": ["done", "failed"]}}, {"_id": 0}).to_list(5)
+    if any(_answer_view(a)["stage"] != "failed" for a in running):
+        raise HTTPException(409, "DHARA is still working on the last question. Wait for it to finish.")
+    if body.use_ai:
+        await meter_llm_use(user, "studio_research")
+    ins = ws["instructions"]
+    asked = legal_answer.without_names(body.question.strip(), ins.get("client") or "", ins.get("opponent") or "")
+    answer = {"id": str(uuid.uuid4()), "matter_id": matter_id, "owner_id": ws["owner_id"], "question": body.question.strip(),
+              "asked": asked, "use_ai": body.use_ai, "stage": "search", "error": None, "result": None, "at": w.now()}
+    await db.st_answers.insert_one(dict(answer))
+    await _audit(matter_id, user, "judgments.ask" if body.use_ai else "judgments.search", ws["rev"])
+    task = asyncio.create_task(_answer(answer))
+    _answering.add(task)
+    task.add_done_callback(_answering.discard)
+    return answer
+
+
+async def _answer(a: dict) -> None:
+    async def put(**fields) -> None:
+        await db.st_answers.update_one({"id": a["id"]}, {"$set": fields})  # no upsert: it may have been deleted
+
+    async def step(stage: str) -> None:
+        await put(stage=stage)
+    try:
+        result = await asyncio.wait_for(legal_answer.research(corpus_db, a["asked"], a["use_ai"], step), _ANSWER_SECONDS)
+        await put(stage="done", result=result)
+        # Not a change to the file: it only corrects the note that judgments were never searched.
+        await db.st_workspaces.update_one({"matter_id": a["matter_id"]}, {"$inc": {"judgment_searches": 1}})
+    except (legal_answer.AnswerFailed, case_law.NotReady) as exc:
+        await put(stage="failed", error=str(exc))
+    except asyncio.TimeoutError:
+        await put(stage="failed", error="This took too long and was stopped. Ask again.")
+    except Exception as exc:
+        logger.exception("[studio] judgment question failed: %s", type(exc).__name__)
+        await put(stage="failed", error="Something went wrong. This is not an empty result. Ask again.")
+
+
+@router.get("/matters/{matter_id}/questions/{question_id}")
+async def get_question(matter_id: str, question_id: str, user: dict = Depends(_advocate)):
+    await _load(matter_id, user)
+    a = await db.st_answers.find_one({"matter_id": matter_id, "id": question_id}, {"_id": 0})
+    if not a:
+        raise HTTPException(404, "Question not found.")
+    return _answer_view(a)
+
+
+@router.delete("/matters/{matter_id}/questions/{question_id}")
+async def delete_question(matter_id: str, question_id: str, user: dict = Depends(_advocate)):
+    _, ws = await _load(matter_id, user, write=True)
+    if (await db.st_answers.delete_one({"matter_id": matter_id, "id": question_id})).deleted_count:
+        await _audit(matter_id, user, "judgments.delete", ws["rev"])
+    return {"ok": True}
 
 
 # ── 5. Draft ─────────────────────────────────────────────────────────────────

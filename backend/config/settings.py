@@ -75,6 +75,21 @@ TRANSLATE_MODEL    = os.getenv("TRANSLATE_MODEL") or _DEFAULT_MODELS.get(TRANSLA
 SCAN_PROVIDER      = (os.getenv("SCAN_PROVIDER") or SERVER_CHAT_PROVIDER).strip().lower()
 SCAN_MODEL         = os.getenv("SCAN_MODEL") or _DEFAULT_MODELS.get(SCAN_PROVIDER, _DEFAULT_MODELS["gemini"])[1]
 
+# Advocate Studio's judgment research. Off unless ADVOCATE_RESEARCH_AI=true.
+# Any provider with a key here works: gemini (default, Mumbai), anthropic, openai.
+# RESEARCH_* writes the answer; RESEARCH_CHECK_* reads it against the judgments and
+# may be another provider, so that one model does not mark its own work.
+# Only the question and public judgments are sent, never the matter's documents.
+# Claude and OpenAI models run outside India, and Claude Opus 5.6 needs 30-day data retention.
+_RESEARCH_MODELS = {**{k: v[0] for k, v in _DEFAULT_MODELS.items()}, "anthropic": "claude-opus-5-6"}
+RESEARCH_AI             = os.getenv("ADVOCATE_RESEARCH_AI", "false").strip().lower() == "true"
+RESEARCH_PROVIDER       = (os.getenv("RESEARCH_PROVIDER") or SERVER_CHAT_PROVIDER).strip().lower()
+RESEARCH_MODEL          = os.getenv("RESEARCH_MODEL") or (
+    SERVER_CHAT_MODEL if RESEARCH_PROVIDER == SERVER_CHAT_PROVIDER else _RESEARCH_MODELS.get(RESEARCH_PROVIDER, ""))
+RESEARCH_CHECK_PROVIDER = (os.getenv("RESEARCH_CHECK_PROVIDER") or RESEARCH_PROVIDER).strip().lower()
+RESEARCH_CHECK_MODEL    = os.getenv("RESEARCH_CHECK_MODEL") or (
+    RESEARCH_MODEL if RESEARCH_CHECK_PROVIDER == RESEARCH_PROVIDER else _RESEARCH_MODELS.get(RESEARCH_CHECK_PROVIDER, ""))
+
 # ── Auth / JWT ─────────────────────────────────────────────────────────────────
 JWT_SECRET   = os.environ["JWT_SECRET"]
 JWT_ALG      = "HS256"

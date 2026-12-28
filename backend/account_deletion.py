@@ -93,6 +93,7 @@ async def hard_delete_user(db, user_id: str, keep_fir_grace: bool = True) -> dic
         await _erase_files(attached)
     for name, flt in (
         ("st_passages",   {"owner_id": user_id}),
+        ("st_answers",    {"owner_id": user_id}),
         ("st_audit",      {"$or": [{"user_id": user_id}, {"matter_id": {"$in": own_files}}]}),
         ("st_workspaces", {"owner_id": user_id}),
     ):
