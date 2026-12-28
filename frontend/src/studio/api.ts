@@ -93,14 +93,14 @@ export class StudioError extends Error {
 
 const root = `${API_BASE}/api/studio`;
 
-async function read(res: Response): Promise<any> {
+export async function read(res: Response): Promise<any> {
   const body = await res.json().catch(() => null);
   if (res.ok) return body;
   const detail = typeof body?.detail === 'string' ? body.detail : 'Something went wrong. Try again.';
   throw new StudioError(detail, res.status);
 }
 
-async function reach(go: () => Promise<Response>): Promise<Response> {
+export async function reach(go: () => Promise<Response>): Promise<Response> {
   try { return await go(); } catch { throw new StudioError('No connection. Nothing was saved. Try again.', 0); }
 }
 
@@ -135,11 +135,13 @@ export async function fetchFile(token: string, path: string, type: string): Prom
 export const downloadZip = (token: string, path: string, name: string) => saveFile(token, path, name, 'application/zip');
 
 /** Save a file to the device. The server's own reason is shown if it says no. */
-export async function saveFile(token: string, path: string, name: string, type: string): Promise<void> {
+export const saveFile = (token: string, path: string, name: string, type: string) => saveUrl(token, root + path, name, type);
+
+export async function saveUrl(token: string, url: string, name: string, type: string): Promise<void> {
   const headers = { Authorization: `Bearer ${token}` };
   const { Platform } = await import('react-native');
   if (Platform.OS === 'web') {
-    const res = await reach(() => fetch(root + path, { headers }));
+    const res = await reach(() => fetch(url, { headers }));
     if (!res.ok) await read(res);
     const href = URL.createObjectURL(await res.blob());
     const a = document.createElement('a');
@@ -150,7 +152,7 @@ export async function saveFile(token: string, path: string, name: string, type: 
   }
   const [fs, Sharing] = await Promise.all([import('expo-file-system/legacy'), import('expo-sharing')]);
   const uri = `${fs.cacheDirectory}${name.replace(/[^\p{L}\p{N}._-]+/gu, '_')}`;
-  const got = await fs.downloadAsync(root + path, uri, { headers }).catch(() => { throw new StudioError('No connection. Try again.', 0); });
+  const got = await fs.downloadAsync(url, uri, { headers }).catch(() => { throw new StudioError('No connection. Try again.', 0); });
   try {
     if (got.status !== 200) {
       const detail = await fs.readAsStringAsync(got.uri).then((t) => JSON.parse(t).detail).catch(() => null);

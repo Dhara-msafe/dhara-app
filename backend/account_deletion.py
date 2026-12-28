@@ -99,6 +99,8 @@ async def hard_delete_user(db, user_id: str, keep_fir_grace: bool = True) -> dic
         counts[name] = (await db[name].delete_many(flt)).deleted_count
     await db.st_workspaces.update_many(
         {"reviewers.user_id": user_id}, {"$pull": {"reviewers": {"user_id": user_id}}, "$inc": {"rev": 1}})
+    from api.expert_reviews_router import forget_user
+    counts.update(await forget_user(db, user_id))
     # Where this user was SOMEONE ELSE's trusted contact: that link belongs to
     # the other person, so keep it but cut the tie to the deleted account.
     unlinked = await db.trusted_circle_links.update_many(

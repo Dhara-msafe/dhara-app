@@ -327,6 +327,7 @@ from api.notifications_router import router as notifications_router  # 21 Dec 20
 from api.upi_billing_router import router as upi_billing_router   # UPI payment page (outside the app)
 from api.advocate_notetaker_router import router as notetaker_router  # Consultation Notetaker (Phase 1)
 from api.advocate_studio_router import router as advocate_studio_router  # Advocate Studio (off unless FEATURE_ADVOCATE_STUDIO)
+from api.expert_reviews_router import router as expert_reviews_router  # Expert reviews (off unless FEATURE_EXPERT_REVIEWS)
 from api.tester_router import router as tester_router  # 21 Dec 2026: tester checklist on testing.askdhara.in
 api.include_router(auth_router)
 api.include_router(tester_router)
@@ -363,6 +364,7 @@ api.include_router(shield_pin_router)   # 16 Dec 2026: Women's Shield PIN
 api.include_router(upi_billing_router)
 api.include_router(notetaker_router)   # Consultation Notetaker (Phase 1)
 api.include_router(advocate_studio_router)
+api.include_router(expert_reviews_router)
 
 # ---------------------------------------------------------------------------
 # Build-only fix (live prod bug, 2025-06 — stale-client JSON error):
@@ -2098,6 +2100,17 @@ async def _startup():
         await db.verification_log.create_index("advocate_id")
     except Exception as e:
         logger.warning(f"[startup] advocate index creation warning: {e}")
+
+    # Expert reviews — ensure indexes exist (idempotent)
+    try:
+        await db.er_reviews.create_index("id", unique=True)
+        await db.er_reviews.create_index("owner_id")
+        await db.er_reviews.create_index("expert_id")
+        await db.er_experts.create_index("user_id", unique=True)
+        await db.er_experts.create_index("code", unique=True)
+        await db.er_audit.create_index([("target", 1), ("at", -1)])
+    except Exception as e:
+        logger.warning(f"[startup] expert review index creation warning: {e}")
 
     # C0 Journey Registry — ensure indexes exist (idempotent)
     try:
