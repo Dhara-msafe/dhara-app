@@ -13,7 +13,8 @@ keeps who did what (never the text). Attached files are in DHARA's file storage
 under studio/<owner>/; st_trash lists files that still have to be erased there.
 
 Access : the owner, and advocates the owner added as reviewers. A reviewer can
-         read everything and record a review, and can change nothing else.
+         read everything, check case citations and record a review, and can
+         change nothing else.
          Anyone else gets 404, the same answer as for a matter that is not there.
 Writes : every write names the revision it was made on (X-Studio-Rev). If the
          file has moved on, the answer is 409 and nothing is saved, so two
@@ -35,7 +36,7 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Respo
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from advocate_studio import export, ocr, playbook, reading
+from advocate_studio import case_law, citations, export, ocr, playbook, reading
 from advocate_studio import workspace as w
 from dependencies import corpus_db, current_user, db
 from fir_storage import delete_raw_object_strict, get_raw_bytes, put_raw_bytes
@@ -356,7 +357,7 @@ async def save_instructions(matter_id: str, body: InstructionsIn, user: dict = D
 
 Kind = Literal["document", "contract", "judgment", "order", "correspondence", "evidence"]
 Lang = Literal["en", "hi", "mr", "bn", "ta", "te", "kn", "ml", "gu", "pa", "or", "as", "ur"]
-Section = Literal["instructions", "documents", "facts", "research", "draft", "review", "orders", "contracts", "judgments", "handover"]
+Section = Literal["instructions", "documents", "facts", "research", "draft", "review", "citations", "orders", "contracts", "judgments", "handover"]
 
 
 class TextDocIn(BaseModel):
@@ -880,6 +881,152 @@ async def save_draft(matter_id: str, body: DraftIn, user: dict = Depends(_advoca
             raise HTTPException(409, "Build the memorandum first.")
         ws["draft"].update(text=body.text, edited_at=w.now())
     return await _change(matter_id, user, rev, "draft.save", edit)
+
+
+# ── Case citations ───────────────────────────────────────────────────────────
+# The owner and the reviewers may both do these. DHARA looks a case up and compares
+# the words; only an advocate can record that it was verified, under their own name.
+
+class CitationIn(BaseModel):
+    quotes: Optional[List[str]] = Field(None, max_length=8)
+    case_id: Optional[str] = Field(None, max_length=100)
+
+
+class CompareIn(BaseModel):
+    doc_id: Optional[str] = None
+
+
+class VerifyIn(BaseModel):
+    decision: Literal["verified", "rejected"]
+    how: Optional[Literal["court_site", "certified_copy", "law_report", "paid_service"]] = None
+    exists: bool = False
+    quote: bool = False
+    supports: bool = False
+    treatment: bool = False
+    note: str = Field("", max_length=2000)
+
+
+def _quote(text: str, added: bool = False) -> dict:
+    return {"text": text, "added": added, "result": None, "page": None, "source": "", "differences": [], "against": None}
+
+
+async def _case_list() -> dict:
+    try:
+        return await case_law.ready(corpus_db)
+    except case_law.NotReady as exc:
+        raise HTTPException(503, str(exc))
+
+
+@router.post("/matters/{matter_id}/citations/run")
+async def check_citations(matter_id: str, user: dict = Depends(_advocate), rev: int = Depends(_rev)):
+    """Find every cited case and look it up. What advocates recorded stays, and
+    counts only while the citation, the case found and the quoted words are the same."""
+    matter, ws = await _load(matter_id, user)
+    _check_rev(ws, rev)
+    head = await _case_list()
+    texts = {d["id"]: await _passages(d) for d in ws["documents"] if d["included"] and d["kind"] != "judgment"}
+    names = w.own_names(ws, matter["title"])
+    found, more = await run_in_threadpool(citations.gather, w.citation_places(ws, texts), names)
+    old = {c["id"]: c for c in w.citation_items(ws)}
+    items = []
+    for c in found:
+        before = old.get(c["id"], {})
+        kept = {q["text"]: q for q in before.get("quotes", [])}
+        dropped = before.get("dropped", [])
+        texts_now = list(dict.fromkeys([q for q in c["quotes"] if q not in dropped] + [t for t, q in kept.items() if q["added"]]))[:8]
+        c["quotes"] = [kept.get(t) or _quote(t) for t in texts_now]
+        same = before and before["name"] == c["name"] and [r["key"] for r in before["refs"]] == [r["key"] for r in c["refs"]]
+        if same and before["status"] == "chosen":
+            c.update(status="chosen", was=before["was"], case=before["case"], candidates=before["candidates"])
+        else:
+            c.update(await case_law.look_up(corpus_db, c))
+            if (c["case"] or {}).get("id") != (before.get("case") or {}).get("id"):
+                c["quotes"] = [q if (q["against"] or "").startswith("doc:") else _quote(q["text"], q["added"]) for q in c["quotes"]]
+        items.append({**c, "dropped": dropped, "check": before.get("check")})
+    ws["citations"] = {"items": items, "more": more, "at": w.now(), "own_names": names, "sources": w.citation_sources(ws),
+                       "list": {k: head[k] for k in ("count", "last_decided", "version")}}
+    return await _save(ws, matter, user, rev, "citation.run")
+
+
+async def _citation(matter_id: str, citation_id: str, user: dict, rev: int) -> tuple[dict, dict, dict]:
+    matter, ws = await _load(matter_id, user)
+    _check_rev(ws, rev)
+    return matter, ws, _item(w.citation_items(ws), citation_id, "Citation")
+
+
+@router.put("/matters/{matter_id}/citations/{citation_id}")
+async def edit_citation(matter_id: str, citation_id: str, body: CitationIn, user: dict = Depends(_advocate), rev: int = Depends(_rev)):
+    """Choose which real case is meant, or set the words quoted from it."""
+    matter, ws, c = await _citation(matter_id, citation_id, user, rev)
+    if body.case_id is not None:
+        if body.case_id not in [x["id"] for x in c["candidates"]]:
+            raise HTTPException(400, "Choose one of the cases shown.")
+        c["was"] = c.get("was") or c["status"]  # the citation as written may still be wrong
+        c["case"], c["status"] = await case_law.get(corpus_db, body.case_id), "chosen"
+        c["quotes"] = [_quote(q["text"], q["added"]) for q in c["quotes"]]
+    if body.quotes is not None:
+        kept = {q["text"]: q for q in c["quotes"]}
+        wanted = list(dict.fromkeys(t.strip()[:6000] for t in body.quotes if t.strip()))
+        c["dropped"] = list(dict.fromkeys(c["dropped"] + [t for t, q in kept.items() if t not in wanted and not q["added"]]))[-20:]
+        c["dropped"] = [t for t in c["dropped"] if t not in wanted]
+        c["quotes"] = [kept.get(t) or _quote(t, True) for t in wanted]
+    return await _save(ws, matter, user, rev, "citation.edit")
+
+
+@router.post("/matters/{matter_id}/citations/{citation_id}/compare")
+async def compare_quotes(matter_id: str, citation_id: str, body: CompareIn, user: dict = Depends(_advocate), rev: int = Depends(_rev)):
+    """Compare the quoted words with the official report, or with a judgment attached to this matter."""
+    matter, ws, c = await _citation(matter_id, citation_id, user, rev)
+    if not c["quotes"]:
+        raise HTTPException(400, "Add the words that are quoted first.")
+    if body.doc_id:
+        doc = _item(ws["documents"], body.doc_id, "Document")
+        pages: dict[int, str] = {}
+        for p in await _passages(doc):
+            pages[p["page"]] = pages.get(p["page"], "") + p["text"] + "\n"
+        if not pages:
+            raise HTTPException(400, "This document has no text yet.")
+        source, against = [pages.get(n, "") for n in range(1, max(pages) + 1)], f"doc:{doc['id']}:{doc['text_sha'][:16]}"
+        label = doc["title"]
+    else:
+        if not c["case"]:
+            raise HTTPException(400, "DHARA has no copy of this judgment. Attach the judgment in Documents, then compare with it.")
+        try:
+            source = await case_law.judgment_pages(corpus_db, c["case"]["id"])
+        except case_law.NotReady as exc:
+            raise HTTPException(503, str(exc))
+        against, label = f"case:{c['case']['id']}", "the official report"
+    for q in c["quotes"]:
+        q.update(await run_in_threadpool(citations.compare_quote, q["text"], source), against=against, against_name=label)
+    return await _save(ws, matter, user, rev, "citation.compare")
+
+
+@router.post("/matters/{matter_id}/citations/{citation_id}/verify")
+async def verify_citation(matter_id: str, citation_id: str, body: VerifyIn, user: dict = Depends(_verified), rev: int = Depends(_rev)):
+    """An advocate records, under their own name, that they opened the judgment and checked it."""
+    matter, ws, c = await _citation(matter_id, citation_id, user, rev)
+    note = body.note.strip()
+    if body.decision == "rejected":
+        if len(note) < 5:
+            raise HTTPException(400, "Say why this case will not be relied on.")
+    else:
+        if not (body.how and body.exists and body.supports and (body.quote or not c["quotes"])):
+            raise HTTPException(400, "Open the judgment, tick each check, and say where you opened it.")
+        doubtful = not w.looked_up_well(c) or any(q["result"] != "exact" for q in c["quotes"])
+        if doubtful and len(note) < 5:
+            raise HTTPException(400, "DHARA could not confirm all of this. Write a short note on what you found in the judgment.")
+    profile = await db.advocate_profiles.find_one({"user_id": user["id"]}) or {}
+    c["check"] = {
+        **body.model_dump(exclude={"quote", "note"}), "quote": body.quote if c["quotes"] else None, "note": note,
+        "by": user["id"], "by_name": _name(user), "bar_number": profile.get("bar_council_number"), "at": w.now(), "sha": w.citation_sha(c)}
+    return await _save(ws, matter, user, rev, f"citation.{body.decision}")
+
+
+@router.delete("/matters/{matter_id}/citations/{citation_id}/verify")
+async def withdraw_check(matter_id: str, citation_id: str, user: dict = Depends(_advocate), rev: int = Depends(_rev)):
+    matter, ws, c = await _citation(matter_id, citation_id, user, rev)
+    c["check"] = None
+    return await _save(ws, matter, user, rev, "citation.withdraw")
 
 
 # ── 6. Review and export ─────────────────────────────────────────────────────

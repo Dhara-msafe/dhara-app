@@ -13,6 +13,7 @@ import json
 import re
 from datetime import date, datetime, timezone
 
+from advocate_studio import citations as cites
 from advocate_studio.reading import find_amounts, find_dates, missing_from_source, nice_date, sha
 
 STAGES = [
@@ -36,7 +37,9 @@ _PARTS = {
     "facts": "the facts",
     "research": "the research record",
     "draft": "the draft",
+    "citations": "the citation checks",
 }
+_NOT_IN_DRAFT = ("draft", "citations")  # the memorandum is not built from these
 _BRACKET = re.compile(r"\[(?!sic\])[^\]\n]{2,120}\]", re.I)
 
 
@@ -55,7 +58,7 @@ def new_workspace(matter_id: str, owner_id: str) -> dict:
         "reviewers": [], "instructions": {}, "documents": [], "facts": [], "positions": {},
         "research": {"scope_note": "", "gaps_note": "", "issues": [], "authorities": [], "runs": []},
         "draft": None, "review": None, "orders": [], "hearings": [], "contracts": {},
-        "annotations": [], "handovers": [],
+        "annotations": [], "handovers": [], "citations": None,
     }
 
 
@@ -75,6 +78,7 @@ def parts(ws: dict) -> dict[str, str]:
                                                  fact_state(ws, f)] for f in ws["facts"]]]),
         "research": fingerprint([r["scope_note"], r["gaps_note"], r["issues"], r["authorities"], len(r["runs"])]),
         "draft": fingerprint((ws["draft"] or {}).get("text", "")),
+        "citations": fingerprint([[c["id"], citation_state(c), (c.get("check") or {}).get("at")] for c in citation_items(ws)]),
     }
 
 
@@ -229,6 +233,73 @@ def handover_state(ws: dict, handover: dict, today: str | None = None) -> str:
     return "ready"
 
 
+# ── Case citations ───────────────────────────────────────────────────────────
+
+def looked_up_well(c: dict) -> bool:
+    """Nothing in the citation as written is known to be wrong or missing."""
+    return (c["was"] if c["status"] == "chosen" else c["status"]) in ("match", "name_only", "number_only", "several")
+
+
+def citation_items(ws: dict) -> list[dict]:
+    return (ws.get("citations") or {}).get("items", [])
+
+
+def citation_places(ws: dict, passages: dict[str, list[dict]] | None = None) -> list[tuple[dict, str, bool]]:
+    """Where cases may be cited: the memorandum, the authorities and, if their text
+    is given, the documents. A judgment in the file cites many cases of its own, so
+    it is left out."""
+    out: list[tuple[dict, str, bool]] = [({"where": "memorandum"}, (ws["draft"] or {}).get("text", ""), True)]
+    for a in ws["research"]["authorities"]:
+        if a["kind"] != "statute":
+            out.append(({"where": "authority", "id": a["id"], "quote": a["quote"].strip()}, a["citation"], True))
+    for d in ws["documents"]:
+        if d["included"] and d["kind"] != "judgment":
+            for p in (passages or {}).get(d["id"], []):
+                out.append(({"where": "document", "id": d["id"], "page": p["page"], "passage": p["n"]}, p["text"], False))
+    return out
+
+
+def own_names(ws: dict, title: str) -> list[str]:
+    return [title, ws["instructions"].get("client") or "", ws["instructions"].get("opponent") or ""]
+
+
+def citation_sources(ws: dict) -> dict[str, str]:
+    return {
+        "own": fingerprint([(ws["draft"] or {}).get("text", ""),
+                            [[a["id"], a["kind"], a["citation"], a["quote"]] for a in ws["research"]["authorities"]]]),
+        "documents": fingerprint([[d["id"], d["kind"], d["text_sha"]] for d in ws["documents"] if d["included"]]),
+    }
+
+
+def citation_sha(c: dict) -> str:
+    return fingerprint([c["name"], [r["key"] for r in c["refs"]], c["status"], (c["case"] or {}).get("id"),
+                        [[q["text"], q["result"]] for q in c["quotes"]]])
+
+
+def citation_state(c: dict) -> str:
+    """open | verified | rejected | recheck"""
+    check = c.get("check")
+    if not check:
+        return "open"
+    return check["decision"] if check["sha"] == citation_sha(c) else "recheck"
+
+
+def must_verify(c: dict) -> bool:
+    """The advocate's own citations. One that is only in a document may be the other side's."""
+    return any(p["where"] != "document" for p in c["places"])
+
+
+def citations_summary(ws: dict) -> dict:
+    held = ws.get("citations")
+    now_, then = citation_sources(ws), (held or {}).get("sources", {})
+    own_changed = now_["own"] != then.get("own")
+    if own_changed:
+        found, _ = cites.gather(citation_places(ws), (held or {}).get("own_names") or own_names(ws, ""))
+        # Nothing cited then and nothing cited now: there is nothing to check.
+        own_changed = bool(found) or any(must_verify(c) for c in citation_items(ws))
+    return {"run_needed": own_changed, "documents_changed": now_["documents"] != then.get("documents")}
+
+
 # ── Readiness ────────────────────────────────────────────────────────────────
 
 def review_state(ws: dict) -> dict:
@@ -244,7 +315,7 @@ def draft_state(ws: dict) -> dict:
     if not draft:
         return {"stale": False, "changed": [], "unmatched": [], "blanks": []}
     current = parts(ws)
-    changed = changed_parts({k: v for k, v in draft["built_from"].items() if k != "draft"}, current)
+    changed = changed_parts({k: v for k, v in draft["built_from"].items() if k not in _NOT_IN_DRAFT}, current)
     known = " \n".join(
         [f["quote"] or f["text"] for f in _live_facts(ws)] + [f["text"] for f in _live_facts(ws)]
         + [str(ws["instructions"].get(k) or "") for k in ("story", "objective", "incident_date", "transaction_date", "assessment_date")]
@@ -305,6 +376,17 @@ def blockers(ws: dict) -> list[dict]:
         add("draft", "Build the memorandum.")
     elif ds["stale"]:
         add("draft", f"Build the memorandum again. Since it was built, {_join(ds['changed'])} changed.")
+    if draft and not ds["stale"]:
+        mine = [c for c in citation_items(ws) if must_verify(c)]
+        waiting_cites = [c for c in mine if citation_state(c) in ("open", "recheck")]
+        if citations_summary(ws)["run_needed"]:
+            add("draft", "Check the case citations.")
+        elif waiting_cites:
+            n = len(waiting_cites)
+            add("draft", f"{n} case citation{'s' if n > 1 else ''} still to be verified by an advocate.")
+        for c in mine:
+            if citation_state(c) == "rejected":
+                add("draft", f"Take out “{citation_title(c)}”. It was marked as not to be relied on.")
     if ds["blanks"]:
         add("draft", f"Fill in the blanks: {', '.join(ds['blanks'][:3])}.")
     return out
@@ -344,12 +426,22 @@ def gaps(ws: dict) -> list[str]:
         out.append(f"{len(unchecked)} of {len(research['authorities'])} authorities are not fully checked.")
     if research["authorities"] and not any(a["stance"] == "against" for a in research["authorities"]):
         out.append("No authority against the client is recorded.")
+    if citation_items(ws):
+        out.append(f"Cases were compared with the list of reported Supreme Court judgments up to {nice_date(ws['citations']['list']['last_decided'])}. "
+                   "The list does not show whether a case was later overruled.")
+        others = [c for c in citation_items(ws) if not must_verify(c) and citation_state(c) != "verified"]
+        if others:
+            out.append(f"{len(others)} case citation{'s' if len(others) > 1 else ''} in the documents {'are' if len(others) > 1 else 'is'} not verified.")
     if research["gaps_note"].strip():
         out.append(research["gaps_note"].strip())
     unmatched = draft_state(ws)["unmatched"]
     if unmatched:
         out.append(f"In the draft but not in any source or instruction: {', '.join(unmatched[:8])}.")
     return out
+
+
+def citation_title(c: dict) -> str:
+    return ", ".join(x for x in [c["name"], *(r["text"] for r in c["refs"])] if x)[:300]
 
 
 def _join(items: list[str]) -> str:
@@ -421,7 +513,7 @@ def build_memo(ws: dict, title: str) -> str:
     if not research["authorities"]:
         lines.append("No authority is recorded.")
     lines += ["", "## 9. What was searched", research["scope_note"].strip() or "[What was searched and what was not]"]
-    lines += ["", "## 10. What is still unknown"] + [f"- {g}" for g in gaps({**ws, "draft": None})]
+    lines += ["", "## 10. What is still unknown"] + [f"- {g}" for g in gaps({**ws, "draft": None, "citations": None})]
     lines += ["", "## 11. Documents used"]
     lines += [f"- {label[d['id']]}: {d['title']} (version {d['version']}, {d['pages_read']} of {d['pages_total']} pages read)"
               for d in ws["documents"] if d["included"]] or ["None."]
@@ -460,6 +552,13 @@ def view(ws: dict, matter: dict, user_id: str) -> dict:
         "draft": None if not ws["draft"] else {
             "text": ws["draft"]["text"], "built_at": ws["draft"]["built_at"], "edited_at": ws["draft"]["edited_at"],
             "previous": ws["draft"]["previous"], **ds},
+        "citations": {
+            "at": (ws.get("citations") or {}).get("at"), "list": (ws.get("citations") or {}).get("list"),
+            "more": (ws.get("citations") or {}).get("more", False), **citations_summary(ws),
+            "items": [{**{k: v for k, v in c.items() if k not in ("check", "dropped", "refs")}, "title": citation_title(c),
+                       "state": citation_state(c), "looked_up_well": looked_up_well(c), "must_verify": must_verify(c),
+                       "check": {k: v for k, v in c["check"].items() if k not in ("sha", "by")} if c.get("check") else None}
+                      for c in citation_items(ws)]},
         "review": None if not ws["review"] else {
             "by_name": ws["review"]["by_name"], "at": ws["review"]["at"], "note": ws["review"]["note"], **rs},
         "orders": [{**{k: v for k, v in o.items() if k != "task"},
