@@ -10,6 +10,8 @@
  *   result     — structured legal or non-legal result
  */
 import React, { useState, useRef, useCallback } from 'react';
+import { comingSoonFor } from '@/src/preview/comingSoon';
+import { ComingSoonScreen } from '@/src/preview/ComingSoonGate';
 import { useLightStatusBar, SosPill112 } from '@/src/ui/kit';
 import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Linking, Image, Platform, TextInput } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -217,7 +219,15 @@ const headerStyles = StyleSheet.create({
 
 // ── Main Component ──────────────────────────────────────────────────────────────
 
+// 28 Dec 2026 (Callistus): Scan a notice shows only "Coming soon", on phones too.
+const SCAN_SOON = comingSoonFor('/scan');
+
 export default function Scan() {
+  if (SCAN_SOON) return <ComingSoonScreen entry={SCAN_SOON} />;
+  return <ScanScreen />;
+}
+
+function ScanScreen() {
   const router = useRouter();
   const { language, token } = useAuth();
   const lang = language?.code ?? 'en';

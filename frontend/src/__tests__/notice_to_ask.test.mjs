@@ -22,3 +22,14 @@ test('the engine is open on the web, the scanner still says Coming soon', () => 
   // No paid plan is announced: /upgrade goes to Home instead of "Coming soon".
   assert.equal(comingSoonFor('/upgrade', true), null);
 });
+
+test('Scan a notice says only Coming soon on phones too (owner, 28 Dec 2026)', () => {
+  // Phone builds leave the web preview gate off (enabled = false).
+  for (const path of ['/scan', '/scan/abc']) {
+    const e = comingSoonFor(path, false);
+    assert.equal(e?.title, 'Scan a notice', path);
+    assert.equal(e?.reason, 'Coming soon', 'no hint that it already works');
+  }
+  // Everything else stays as it was on phones.
+  for (const path of ['/engine', '/fir-draft', '/lookup', '/notetaker', '/forgot-password', '/home']) assert.equal(comingSoonFor(path, false), null, path);
+});
