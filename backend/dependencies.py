@@ -20,7 +20,7 @@ from config.settings import (
     MONGO_URL, DB_NAME, CORPUS_DB_NAME,
     JWT_SECRET, JWT_ALG, JWT_EXP_DAYS,
     PRO_FREE_SAMPLES, DRAFTS_FREE, drafts_remaining,
-    FREE_DAILY_QUERIES, APP_DAILY_LLM_CALLS, PRO_PLAN_ENABLED, PERSON_DAILY_LLM_CALLS,
+    FREE_DAILY_QUERIES, APP_DAILY_CAP_ENABLED, APP_DAILY_LLM_CALLS, PRO_PLAN_ENABLED, PERSON_DAILY_LLM_CALLS,
     EMERGENT_LLM_KEY,
 )
 from corpus_db import STATE_CODE_TO_JURISDICTION
@@ -207,7 +207,7 @@ async def current_user_optional(authorization: Optional[str] = Header(None)) -> 
 # ── LLM spend metering ────────────────────────────────────────────────────────
 
 async def meter_llm_use(user: dict, kind: str) -> None:
-    """Count one paid LLM call. Raises 429 when caps are exceeded."""
+    """Count one paid LLM call. Raises 429 only for a cap that is on."""
     day    = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     is_pro = has_pro(user)
 
@@ -217,7 +217,7 @@ async def meter_llm_use(user: dict, kind: str) -> None:
         upsert=True,
         return_document=True,
     )
-    if int(app_doc.get("count", 0)) > APP_DAILY_LLM_CALLS:
+    if APP_DAILY_CAP_ENABLED and int(app_doc.get("count", 0)) > APP_DAILY_LLM_CALLS:
         raise HTTPException(
             status_code=429,
             detail={

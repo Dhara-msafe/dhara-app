@@ -117,6 +117,10 @@ FREE_DAILY_QUERIES  = int(os.environ.get("FREE_DAILY_QUERIES",  "30"))
 PERSON_DAILY_LLM_CALLS = max(0, int(os.environ.get("PERSON_DAILY_LLM_CALLS", "0")))
 # Sent to phone apps that still show "questions left today" or the guest limit.
 UNLIMITED_FOR_OLD_APPS = 999
+# Daily stop for the whole app. Off (28 Dec 2026): Ask is being tested without
+# any question limit. Its own switch, so that an APP_DAILY_LLM_CALLS already set
+# on a server does not bring the stop back.
+APP_DAILY_CAP_ENABLED = os.environ.get("APP_DAILY_CAP_ENABLED", "false").strip().lower() == "true"
 APP_DAILY_LLM_CALLS = int(os.environ.get("APP_DAILY_LLM_CALLS", "3000"))
 
 # ── External APIs ──────────────────────────────────────────────────────────────

@@ -63,7 +63,14 @@ def test_use_is_still_counted(db):
     assert run(go())["count"] == 40
 
 
-def test_the_app_wide_cap_still_answers_429(db, monkeypatch):
+def test_no_daily_stop_for_the_whole_app(db, monkeypatch):
+    # Even when a server still has the old number set.
+    monkeypatch.setattr(deps, "APP_DAILY_LLM_CALLS", 3)
+    run(_use(_user(), 20))
+
+
+def test_the_app_wide_cap_answers_429_when_switched_on(db, monkeypatch):
+    monkeypatch.setattr(deps, "APP_DAILY_CAP_ENABLED", True)
     monkeypatch.setattr(deps, "APP_DAILY_LLM_CALLS", 3)
     with pytest.raises(HTTPException) as e:
         run(_use(_user(), 4))
