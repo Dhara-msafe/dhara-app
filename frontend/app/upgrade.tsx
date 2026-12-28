@@ -19,7 +19,7 @@ import { crossAlert } from '@/src/utils/crossAlert';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Redirect, useRouter, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import * as Clipboard from 'expo-clipboard';
@@ -30,7 +30,7 @@ import { trackEvent } from '@/src/analytics';
 
 // Batch FREE-V1-001: Pro upgrade / Stripe / Razorpay payment UI gated off for v1
 // (store digital-goods billing policy). Code below stays intact for a later
-// release — only this screen-level guard changes.
+// release. While it is off, this page sends people to Home.
 const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
 
 type Pricing = {
@@ -54,6 +54,10 @@ type Pricing = {
 };
 
 export default function Upgrade() {
+  return PRO_UPGRADE_ENABLED ? <UpgradeScreen /> : <Redirect href="/(tabs)/home" />;
+}
+
+function UpgradeScreen() {
   useLightStatusBar(); // redesign v3: white status-bar icons over the dark header
   const { token, user, refreshUser, language } = useAuth();
   const router = useRouter();
@@ -383,33 +387,6 @@ export default function Upgrade() {
       if (txt) setRazorPaymentId(txt.trim());
     } catch {}
   }, []);
-
-  // Batch FREE-V1-001: if this screen is reached directly (deep link, stale
-  // bookmark, etc.) while the flag is off, show a simple notice instead of
-  // the payment UI below. All hooks above still run unconditionally; no
-  // payment code is removed — it's just not rendered.
-  if (!PRO_UPGRADE_ENABLED) {
-    return (
-      <SafeAreaView style={styles.safe} edges={['top']} testID="upgrade-screen-disabled">
-        <View style={styles.header}>
-          <Pressable onPress={() => goBackOr(router, '/(tabs)/home')} testID="upgrade-back" hitSlop={10} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Go back">
-            <Ionicons name="chevron-back" size={24} color={theme.colors.onBrandPrimary} />
-          </Pressable>
-          <Text style={styles.headerTitle}>Dhara Pro</Text>
-          <SosPill112 testID="upgrade-sos" />
-        </View>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 18, gap: 12, backgroundColor: theme.colors.background }}>
-          <Ionicons name="time-outline" size={40} color={theme.colors.brand} />
-          <Text style={{ fontSize: 14, fontFamily: 'InterBold', color: theme.colors.onSurface, textAlign: 'center' }}>
-            Pro isn&apos;t available in this version yet
-          </Text>
-          <Text style={{ fontFamily: 'Inter', fontSize: 12, color: theme.colors.onSurfaceSecondary, textAlign: 'center', lineHeight: 18 }}>
-            Every DHARA feature you can see today is free to use. We&apos;ll let you know here when Pro becomes available.
-          </Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']} testID="upgrade-screen">

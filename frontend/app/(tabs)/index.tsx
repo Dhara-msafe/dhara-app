@@ -482,7 +482,7 @@ export default function ChatScreen() {
     };
   }, []);
 
-  const isPro = !!user?.is_pro;
+  const isPro = PRO_UPGRADE_ENABLED && !!user?.is_pro;
   // `remaining` tracks pro-mode samples left — used by the backend 402 paywall flow.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const remaining =
@@ -1379,8 +1379,8 @@ export default function ChatScreen() {
           }
           if (message.includes('429')) {
             crossAlert(
-              'Daily limit reached',
-              "You have used all your free questions for today. Free help: NALSA 15100 (legal aid) - Consumer Helpline 1800-11-4000.",
+              'Speaker unavailable',
+              'Dhara is unusually busy today and has paused new answers. Please try again tomorrow.',
             );
             return;
           }
@@ -2795,7 +2795,7 @@ export default function ChatScreen() {
                     >
                       {m.role === 'user' ? 'You' : 'Dhara'}
                     </Text>
-                    {m.role === 'assistant' && m.mode === 'pro' && (
+                    {PRO_UPGRADE_ENABLED && m.role === 'assistant' && m.mode === 'pro' && (
                       <View style={styles.proTag}>
                         <Text style={styles.proTagText}>PRO</Text>
                       </View>

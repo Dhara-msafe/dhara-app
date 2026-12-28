@@ -38,6 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException, Header
 from fastapi.responses import Response
 from pydantic import BaseModel, EmailStr
 
+from config.settings import PRO_PLAN_ENABLED
 from dependencies import db, logger, check_admin_key, current_user
 
 router = APIRouter()
@@ -114,7 +115,7 @@ def _upi_uri(txn_note: str) -> str:
 
 @router.get("/billing/upi/config")
 async def upi_config():
-    configured = bool(UPI_VPA)
+    configured = PRO_PLAN_ENABLED and bool(UPI_VPA)
     txn_note = "DHARA Pro"
     return {
         "configured": configured,
@@ -129,7 +130,7 @@ async def upi_config():
 
 @router.get("/billing/upi/qrcode.png")
 async def upi_qrcode():
-    if not UPI_VPA:
+    if not PRO_PLAN_ENABLED or not UPI_VPA:
         raise HTTPException(503, "UPI payments are not configured yet.")
     import qrcode
     img = qrcode.make(_upi_uri("DHARA Pro"))
@@ -153,6 +154,8 @@ async def submit_upi_payment(body: UPISubmitIn, user: dict = Depends(current_use
     # filed under the signed-in account only -- there is no lookup by a typed
     # email, so the reply never says whether some other address has an
     # account -- and nothing here logs the email.
+    if not PRO_PLAN_ENABLED:
+        raise HTTPException(503, "DHARA is free to use. There is nothing to pay for.")
     if user.get("is_guest"):
         raise HTTPException(403, "Please create a DHARA account (or sign in) before upgrading to Pro. Guest sessions can't be upgraded.")
     email = (user.get("email") or "").lower().strip()

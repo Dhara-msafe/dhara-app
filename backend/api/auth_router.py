@@ -16,6 +16,7 @@ from pydantic import BaseModel, EmailStr, Field
 from dependencies import db, current_user, hash_pw, check_pw, make_token, public_user, logger
 from config.settings import (
     JWT_EXP_DAYS, FREE_DAILY_QUERIES, PRO_FREE_SAMPLES, DRAFTS_FREE,
+    PRO_PLAN_ENABLED, UNLIMITED_FOR_OLD_APPS,
 )
 from corpus_db import STATE_CODE_TO_JURISDICTION
 from legal import TERMS_VERSION
@@ -231,7 +232,7 @@ async def login(body: LoginIn, request: Request):
 # counter pattern) stops someone farming unlimited 5-question sessions by
 # repeatedly refreshing the app.
 GUEST_SESSION_HOURS = 24
-GUEST_QUESTION_LIMIT = 5
+GUEST_QUESTION_LIMIT = 5 if PRO_PLAN_ENABLED else UNLIMITED_FOR_OLD_APPS
 GUEST_IP_DAILY_LIMIT = 15
 
 
@@ -552,14 +553,19 @@ async def me(user: dict = Depends(current_user)):
     out = public_user(user)
     out["is_guest"] = bool(user.get("is_guest"))
     if out["is_guest"]:
-        out["guest_question_count"] = int(user.get("guest_question_count", 0))
-        out["guest_question_limit"] = int(user.get("guest_question_limit", GUEST_QUESTION_LIMIT))
+        if PRO_PLAN_ENABLED:
+            out["guest_question_count"] = int(user.get("guest_question_count", 0))
+            out["guest_question_limit"] = int(user.get("guest_question_limit", GUEST_QUESTION_LIMIT))
+        else:
+            # No question limit. Older phone apps block by these two numbers.
+            out["guest_question_count"] = 0
+            out["guest_question_limit"] = GUEST_QUESTION_LIMIT
         out["guest_expires_at"] = user.get("guest_expires_at")
     # Today's LLM allowance. Free users share ONE 30-query/day bucket across
     # both text and voice — voice is an accessibility floor, not a premium
     # feature. Pro users are unlimited (no per-user cap).
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    is_pro = bool(user.get("is_pro"))
+    is_pro = bool(out["is_pro"])
     if is_pro:
         # Unlimited — surface None so UI knows to hide the meter
         out["daily_queries_cap"] = None
@@ -570,10 +576,15 @@ async def me(user: dict = Depends(current_user)):
         out["daily_voice_cap"] = None
         out["daily_voice_left"] = None
     else:
-        cap = FREE_DAILY_QUERIES
-        q_doc = await db.usage_daily.find_one({"scope": "user", "user_id": user["id"], "day": day, "kind": "query"})
-        used = int((q_doc or {}).get("count", 0))
-        left = max(0, cap - used)
+        if PRO_PLAN_ENABLED:
+            cap = FREE_DAILY_QUERIES
+            q_doc = await db.usage_daily.find_one({"scope": "user", "user_id": user["id"], "day": day, "kind": "query"})
+            used = int((q_doc or {}).get("count", 0))
+            left = max(0, cap - used)
+        else:
+            # The app no longer shows a count. Older phone apps still do, and
+            # would show "- / 30" if these were empty.
+            cap = left = UNLIMITED_FOR_OLD_APPS
         out["daily_queries_cap"] = cap
         out["daily_queries_left"] = left
         # Backward-compat fields kept so older clients don't break

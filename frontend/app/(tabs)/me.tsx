@@ -28,6 +28,9 @@ import { FirstTip } from '@/src/guide/FirstTip';
 
 const c = theme.colors;
 
+// No paid plan for now: nothing about Pro is shown unless this is switched on.
+const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
+
 export default function Me() {
   const barSpace = useFloatingBarSpace();
   const insets = useSafeAreaInsets();
@@ -136,7 +139,7 @@ export default function Me() {
             ) : null}
             <Text style={styles.email}>{user?.email || tr('me.guest', lang)}</Text>
           </View>
-          {user?.is_pro && <View style={styles.proPill}><Ionicons name="star" size={13} color={c.navy} /><Text style={styles.proTxt}>PRO</Text></View>}
+          {PRO_UPGRADE_ENABLED && user?.is_pro && <View style={styles.proPill}><Ionicons name="star" size={13} color={c.navy} /><Text style={styles.proTxt}>PRO</Text></View>}
         </View>
 
         {/* Emergency / SOS — moved here from Home so Home stays calm.
