@@ -141,6 +141,7 @@
     },
     "production": {
       "distribution": "store",
+      "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_SAFETY_SESSION_V1": "true",
         "EXPO_PUBLIC_GO1B_GPS": "true",
