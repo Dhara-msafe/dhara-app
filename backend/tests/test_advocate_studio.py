@@ -635,3 +635,231 @@ def test_tesseract_reads_a_real_picture(fmt, rotate):
     got, weak = ocr.read_page(_photo(text, fmt, rotate), 1, "en")
     assert "4,80,000" in got and "15 November 2026" in got and not weak
     assert ocr.read_page(b"not a picture", 1, "en") == (None, False)
+
+
+# ── Case citations ───────────────────────────────────────────────────────────
+
+CASES = [  # real reported cases; the judgment text below is made up for the test
+    ("c1", [2014], "ARNESH KUMAR", "STATE OF BIHAR & ANR.", "[2014] 8 S.C.R. 128", "2014 INSC 463", "2014-07-02"),
+    ("c2", [1978], "MANEKA GANDHI", "UNION OF INDIA", "[1978] 2 S.C.R. 621", "1978 INSC 16", "1978-01-25"),
+    ("c3", [2004], "STATE OF HARYANA", "BHAJAN LAL", "[2004] 1 S.C.R. 1", "2004 INSC 1", "2004-01-05"),
+    ("c4", [2004], "STATE OF HARYANA", "BHAJAN LAL & ORS.", "[2004] 2 S.C.R. 9", "2004 INSC 2", "2004-03-05"),
+]
+JUDGMENT = ["Report of the case. " * 20, "We say that the officer must record reasons in writing before the arrest is made in such a case."]
+GOOD = "In Arnesh Kumar v. State of Bihar, 2014 INSC 463, the Court said that “the officer must record reasons in writing before the arrest is made”."
+INVENTED = "See also Ramesh Traders v. Global Impex Co., (2019) 7 SCC 412."
+CHECKED = {"decision": "verified", "how": "court_site", "exists": True, "quote": True, "supports": True}
+
+
+@pytest.fixture()
+def cases(run, monkeypatch):
+    from advocate_studio import case_law
+
+    async def ready(db):
+        if not await db.case_index.count_documents({}):
+            await db.case_index.insert_many([case_law._row(dict(
+                _id=i, years=y, petitioner=p, respondent=r, scr=s, neutral=n, date=d, judges="A JUDGE")) for i, y, p, r, s, n, d in CASES])
+        return {"count": len(CASES), "last_decided": "2026-12-04", "version": "test"}
+
+    async def pages(db, case_id):
+        return JUDGMENT
+    monkeypatch.setattr(case_law, "ready", ready)
+    monkeypatch.setattr(case_law, "judgment_pages", pages)
+    return run
+
+
+async def cited(s, *text):
+    """A prepared matter whose memorandum cites these, after a check."""
+    await prepare(s)
+    await s.m("PUT", "/draft", json={"text": s.view["draft"]["text"] + "\n" + "\n".join(text)})
+    assert "Check the case citations." in s.stage("draft")["blockers"]
+    await s.m("POST", "/citations/run")
+    return s.view["citations"]["items"]
+
+
+@pytest.mark.parametrize("text,status,case_id", [
+    ("Arnesh Kumar v. State of Bihar, 2014 INSC 463", "match", "c1"),
+    ("Arnesh Kumar vs State of Bihar & Anr., [2014] 8 SCR 128", "match", "c1"),
+    ("Arnesh Kumar v. State of Bihar, (2014) 8 SCC 273", "name_only", "c1"),
+    ("Arnesh Kumar v. State of Bihar, (2004) 8 SCC 273", "wrong_year", "c1"),
+    ("Arnesh Kumar v. State of Bihar, 1978 INSC 99", "wrong_number", "c1"),
+    ("Rajesh Sharma v. Dinesh Gupta, 2014 INSC 463", "wrong_case", "c1"),
+    ("Arnesh Kumar v. State of Kerala, 2014 INSC 463", "names_differ", "c1"),
+    ("State of Haryana v. Bhajan Lal, (2004) 1 SCC 5", "several", None),
+    ("Ramesh Traders v. Global Impex Co., (2019) 7 SCC 412", "not_found", None),
+    ("Suresh Jain v. Mahesh Jain, 2023:DHC:4521", "other_court", None),
+])
+def test_a_citation_is_looked_up_by_number_and_names(cases, text, status, case_id):
+    async def t(s):
+        [c] = await cited(s, f"We rely on {text}.")
+        assert (c["status"], (c["case"] or {}).get("id")) == (status, case_id), c
+    cases(t)
+
+
+@pytest.mark.parametrize("quote,result", [
+    ("the officer must record reasons in writing before the arrest is made", "exact"),
+    ("the officer must record REASONS, in writing, before the arrest is made", "exact"),
+    ("the officer must not record reasons in writing before the arrest is made", "differs"),
+    ("a tenant may keep the premises until the deposit has been returned in full", "not_found"),
+    ("record reasons", "too_short"),
+])
+def test_quoted_words_are_compared_with_the_judgment(quote, result):
+    from advocate_studio.citations import compare_quote
+    got = compare_quote(quote, JUDGMENT)
+    assert got["result"] == result
+    if result == "exact":
+        assert got["page"] == 2
+    if result == "differs":
+        assert [d["quoted"] for d in got["differences"]] == ["not"]
+
+
+def test_no_review_until_an_advocate_verified_every_cited_case(cases):
+    async def t(s):
+        await cited(s, GOOD, INVENTED)
+        good, invented = s.view["citations"]["items"]
+        assert "2 case citations still to be verified by an advocate." in s.stage("draft")["blockers"]
+        await s.m("POST", "/review", who="reviewer", status=409, json={"gaps_seen": True})
+        # DHARA finding a case is not a verification, and half a check is refused.
+        await s.m("POST", f"/citations/{good['id']}/verify", status=400, json={**CHECKED, "supports": False, "note": "Looked at it."})
+        await s.m("POST", f"/citations/{good['id']}/verify", status=400, json={**CHECKED, "quote": False, "note": "Looked at it."})
+        await s.m("POST", f"/citations/{good['id']}/verify", status=400, json=CHECKED)  # the quote was not compared, so a note is needed
+        await s.m("POST", f"/citations/{good['id']}/compare", json={})
+        await s.m("POST", f"/citations/{good['id']}/verify", who="reviewer", json=CHECKED)
+        assert s.view["citations"]["items"][0]["check"]["by_name"] == "Ravi Menon"
+        await s.m("POST", f"/citations/{invented['id']}/verify", status=400, json=CHECKED)  # not found: needs a note
+        await s.m("POST", f"/citations/{invented['id']}/verify", json={"decision": "rejected", "note": "No such case."})
+        assert any(b.startswith("Take out") for b in s.stage("draft")["blockers"])
+        await s.m("PUT", "/draft", json={"text": s.view["draft"]["text"].replace(INVENTED, "")})
+        await s.m("POST", "/citations/run")
+        [left] = s.view["citations"]["items"]
+        assert left["state"] == "verified"  # kept, as nothing about it changed
+        await s.m("POST", "/review", who="reviewer", json={"gaps_seen": True})
+        assert s.view["review"]["current"] and not s.view["draft"]["stale"]
+        await s.m("DELETE", f"/citations/{left['id']}/verify")
+        assert s.view["review"]["changed"] == ["the citation checks"]
+    cases(t)
+
+
+def test_a_verification_ends_when_the_quote_or_the_case_changes(cases):
+    async def t(s):
+        [c] = await cited(s, GOOD)
+        path = f"/citations/{c['id']}"
+        await s.m("POST", f"{path}/compare", json={})
+        await s.m("POST", f"{path}/verify", json=CHECKED)
+        text = s.view["draft"]["text"]
+        await s.m("PUT", "/draft", json={"text": text.replace("must record reasons", "may record reasons")})
+        assert "Check the case citations." in s.stage("draft")["blockers"]
+        await s.m("POST", "/citations/run")
+        assert s.view["citations"]["items"][0]["state"] == "recheck"
+        await s.m("POST", f"{path}/compare", json={})
+        assert s.view["citations"]["items"][0]["quotes"][0]["result"] == "differs"
+        await s.m("POST", f"{path}/verify", status=400, json=CHECKED)
+    cases(t)
+
+
+def test_choosing_the_real_case_does_not_make_a_wrong_number_right(cases):
+    async def t(s):
+        [several, wrong] = await cited(s, "State of Haryana v. Bhajan Lal, (2004) 1 SCC 5.", "Maneka Gandhi v. Union of India, 2014 INSC 463.")
+        await s.m("PUT", f"/citations/{several['id']}", status=400, json={"case_id": "c1"})  # not one of those shown
+        await s.m("PUT", f"/citations/{several['id']}", json={"case_id": "c4"})
+        plain = {**CHECKED, "quote": False}
+        await s.m("POST", f"/citations/{several['id']}/verify", json=plain)
+        assert wrong["status"] == "wrong_case"
+        for x in wrong["candidates"]:
+            await s.m("PUT", f"/citations/{wrong['id']}", json={"case_id": x["id"]})
+        await s.m("POST", f"/citations/{wrong['id']}/verify", status=400, json=plain)
+        await s.m("POST", "/citations/run")
+        assert s.view["citations"]["items"][0]["state"] == "verified"  # the choice is kept
+    cases(t)
+
+
+def test_authorities_and_documents_are_searched_too(cases):
+    async def t(s):
+        await prepare(s)
+        await s.m("POST", "/documents/text", status=201, json={"title": "Reply", "text": f"The other side cites {INVENTED}"})
+        await s.m("PATCH", f"/documents/{s.doc('Reply')['id']}", json={"acknowledged": True})
+        await s.m("POST", "/authorities", status=201, json={
+            "kind": "judgment", "citation": "Arnesh Kumar v. State of Bihar, 2014 INSC 463", "proposition": "Reasons are needed", "stance": "for",
+            "quote": "the officer must record reasons in writing before the arrest is made"})
+        await s.m("POST", "/authorities", status=201, json={"kind": "judgment", "citation": "The arrest guidelines case", "proposition": "Same", "stance": "for"})
+        await s.m("POST", "/draft/build")
+        await s.m("POST", "/citations/run")
+        by = {c["title"]: c for c in s.view["citations"]["items"]}
+        real = by["Arnesh Kumar v. State of Bihar, 2014 INSC 463"]
+        assert real["must_verify"] and len(real["quotes"]) == 1 and {"memorandum", "authority"} >= {p["where"] for p in real["places"]}
+        assert by["The arrest guidelines case"]["must_verify"]  # not written like a citation, but still shown
+        theirs = next(c for name, c in by.items() if "Ramesh" in name)
+        assert not theirs["must_verify"] and any("in the documents is not verified" in g for g in s.view["gaps"])
+        assert not any("Aster" in name for name in by)  # the matter's own name is not a cited case
+    cases(t)
+
+
+def test_a_judgment_dhara_does_not_have_is_compared_with_the_attached_copy(cases):
+    async def t(s):
+        [c] = await cited(s, "In Suresh Jain v. Mahesh Jain, 2023:DHC:4521, it was held that “the deposit must be returned within thirty days of leaving”.")
+        await s.m("POST", f"/citations/{c['id']}/compare", status=400, json={})
+        await s.m("POST", "/documents/text", status=201, json={
+            "title": "Suresh Jain", "kind": "judgment", "text": "Held: the deposit must be returned within thirty days of leaving the premises."})
+        await s.m("POST", f"/citations/{c['id']}/compare", json={"doc_id": s.doc("Suresh Jain")["id"]})
+        [q] = s.view["citations"]["items"][0]["quotes"]
+        assert q["result"] == "exact" and q["against_name"] == "Suresh Jain"
+    cases(t)
+
+
+def test_only_verified_advocates_can_verify_and_strangers_see_nothing(cases):
+    async def t(s):
+        [c] = await cited(s, GOOD)
+        for who, status in (("stranger", 404), ("citizen", 403)):
+            await s.m("POST", "/citations/run", who=who, status=status)
+            await s.m("POST", f"/citations/{c['id']}/verify", who=who, status=status, json=CHECKED)
+        await s.db.advocate_profiles.update_one({"user_id": "owner"}, {"$set": {"verified": False}})
+        await s.m("POST", f"/citations/{c['id']}/verify", status=403, json={**CHECKED, "note": "I read it."})
+    cases(t)
+
+
+def test_nothing_is_marked_when_the_case_list_is_down(cases, monkeypatch):
+    from advocate_studio import case_law
+
+    async def down(db):
+        raise case_law.NotReady("The list of judgments could not be opened. Nothing was checked. Try again.")
+
+    async def t(s):
+        await prepare(s)
+        await s.m("PUT", "/draft", json={"text": s.view["draft"]["text"] + "\n" + GOOD})
+        monkeypatch.setattr(case_law, "ready", down)
+        await s.m("POST", "/citations/run", status=503)
+        view = await s.m("GET", "")
+        assert view["citations"]["at"] is None and "Check the case citations." in s.stage("draft")["blockers"]
+    cases(t)
+
+
+def test_the_export_names_who_verified_each_citation(cases):
+    async def t(s):
+        await cited(s, GOOD, INVENTED)
+        good, _ = s.view["citations"]["items"]
+        await s.db.advocate_profiles.update_one({"user_id": "reviewer"}, {"$set": {"bar_council_number": "MAH/123/2010"}})
+        await s.m("POST", f"/citations/{good['id']}/compare", json={})
+        await s.m("POST", f"/citations/{good['id']}/verify", who="reviewer", json=CHECKED)
+        with zipfile.ZipFile(io.BytesIO(await s.m("GET", "/export"))) as z:
+            files = {n: z.read(n) for n in z.namelist()}
+        from docx import Document
+        from pypdf import PdfReader
+        word = "\n".join(p.text for p in Document(io.BytesIO(files["08_Citation_Record.docx"])).paragraphs)
+        pdf = " ".join(" ".join(p.extract_text() for p in PdfReader(io.BytesIO(files["08_Citation_Record.pdf"])).pages).split())
+        for text in (word, pdf):
+            assert "1 of 2 cases" in text and "Verified by: Ravi Menon (Bar Council number MAH/123/2010)" in text
+            assert "India time" in text and "later treatment was NOT checked" in text and "NOT FOUND in the list" in text and "CC BY 4.0" in text
+        rows = files["08_Citation_Record.csv"].decode("utf-8-sig").splitlines()
+        assert len(rows) == 3 and "Ravi Menon" in rows[1] and "NOT VERIFIED" in rows[2]
+        assert json.loads(files["manifest.json"])["citations"] == {"found": 2, "verified": 1, "check_is_current": True}
+    cases(t)
+
+
+def test_the_case_list_file_is_whole():
+    import gzip
+
+    from advocate_studio import case_law
+    with gzip.open(case_law.SEED, "rt", encoding="utf-8") as f:
+        head, rows = json.loads(next(f)), [json.loads(line) for line in f]
+    assert head["count"] == len(rows) == len({r["_id"] for r in rows}) > 38000
+    assert all(r["years"] and r["petitioner"] for r in rows)

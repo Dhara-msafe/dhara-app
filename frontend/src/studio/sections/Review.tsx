@@ -49,7 +49,7 @@ export function Review({ ctx }: { ctx: MatterCtx }) {
       )}
 
       <Card title="Export">
-        <P>One zip with the memorandum in Word and PDF, the facts, dates, sources and research, and the original and text of each document.</P>
+        <P>One zip with the memorandum in Word and PDF, the facts, dates, sources, research and citation record, and the original and text of each document.</P>
         {!review?.current ? <Notice tone="warn">Without a current review, every page says WORKING COPY.</Notice> : null}
         <Btn title="Download the matter file" busy={busy} disabled={!matter.draft || matter.draft.stale} testID="studio-export"
           onPress={() => run((token) => downloadZip(token, `/matters/${matter.id}/export`, `DHARA_matter_${matter.id.slice(0, 8)}_rev${matter.rev}.zip`))} />

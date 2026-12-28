@@ -55,11 +55,11 @@ def _register_fonts() -> None:
 def _paragraph(text: str, bold: bool = False, **style) -> Paragraph:
     text = text.replace("\u2194", "/").replace("\u2192", "to")  # arrows the fonts lack
     family = "HindMadurai" if _TAMIL.search(text) else "Hind"
-    look = {"fontSize": 10, "leading": 13.5, "spaceAfter": 1.5, **style}
+    look = {"fontSize": 10, "leading": 13.5, "spaceAfter": 1.5, "shaping": _SHAPING, **style}
     return Paragraph(
         escape(_EMOJI.sub("", text), quote=False),
         ParagraphStyle(
-            "fir", fontName=f"{family}-{'Bold' if bold else 'Regular'}", shaping=_SHAPING, **look),
+            "fir", fontName=f"{family}-{'Bold' if bold else 'Regular'}", **look),
     )
 
 

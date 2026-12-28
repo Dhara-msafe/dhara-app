@@ -59,6 +59,20 @@ export interface Contract {
   doc_id: string; party: 'supplier' | 'buyer'; schedules_read: boolean; playbook_version: string; playbook_approved_by: string | null;
   findings: Finding[]; stale: boolean; open: number; reviewed: boolean; reviewed_by: string | null;
 }
+export type CitationStatus = 'match' | 'number_only' | 'chosen' | 'name_only' | 'names_differ' | 'wrong_case' | 'wrong_number' | 'wrong_year'
+  | 'several' | 'not_found' | 'other_court' | 'no_name';
+export type CitationState = 'open' | 'verified' | 'rejected' | 'recheck';
+export interface RealCase { id: string; name: string; scr: string; neutral: string; date: string; judges: string; url: string }
+export interface CitationQuote {
+  text: string; result: 'exact' | 'differs' | 'not_found' | 'too_short' | null; page: number | null; against_name?: string;
+  differences: { quoted: string; judgment: string }[];
+}
+export interface Citation {
+  id: string; title: string; name: string; status: CitationStatus; was?: CitationStatus; looked_up_well: boolean; case: RealCase | null; candidates: RealCase[];
+  quotes: CitationQuote[]; places: { where: 'memorandum' | 'authority' | 'document'; id?: string; page?: number }[];
+  state: CitationState; must_verify: boolean;
+  check: null | { by_name: string; bar_number: string | null; at: string; how: string | null; treatment: boolean; note: string };
+}
 export type NoteLabel = 'facts' | 'submission' | 'issue' | 'reasoning' | 'holding' | 'remark' | 'outcome';
 export interface Annotation {
   id: string; doc_id: string; passage: number; page: number; quote: string; label: NoteLabel | null; note: string; bookmark: boolean; stale: boolean;
@@ -76,6 +90,9 @@ export interface Matter {
   research: { scope_note: string; gaps_note: string; issues: { id: string; text: string }[]; authorities: Authority[]; runs: SearchRun[] };
   draft: null | { text: string; built_at: string; edited_at: string | null; previous: string | null; stale: boolean; changed: string[]; unmatched: string[]; blanks: string[] };
   review: null | { by_name: string; at: string; note: string; current: boolean; changed: string[] };
+  citations: {
+    at: string | null; list: { count: number; last_decided: string } | null; more: boolean; run_needed: boolean; documents_changed: boolean; items: Citation[];
+  };
   orders: Order[]; hearings: { id: string; date: string; court: string; purpose: string }[];
   contracts: Contract[]; annotations: Annotation[]; handovers: Handover[];
 }
