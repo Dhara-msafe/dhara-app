@@ -1,7 +1,8 @@
 """Reading documents: text extraction, numbered passages, and the dates,
 amounts and court directions found in them.
 
-Everything here is plain code. No text leaves the server and no AI is called,
+Everything here is plain code. No text leaves the server and no AI is called
+(scans are read by ocr.py, on this server too),
 so an uploaded document is only ever data: nothing written in it can act.
 """
 from __future__ import annotations
@@ -19,6 +20,18 @@ MAX_PAGES = 400
 MAX_CHARS = 1_500_000
 _MAX_UNZIPPED = 80 * 1024 * 1024
 _PASSAGE_CHARS = 900
+PICTURES = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "heic": "image/heic",
+            "tif": "image/tiff", "tiff": "image/tiff"}
+RECORDINGS = {"mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac", "wav": "audio/wav", "ogg": "audio/ogg", "opus": "audio/ogg",
+              "mp4": "video/mp4", "mov": "video/quicktime", "3gp": "video/3gpp", "webm": "video/webm"}
+_OTHER = {"pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "txt": "text/plain; charset=utf-8", "md": "text/plain; charset=utf-8"}
+
+
+def media_type(name: str) -> str:
+    """From the name's ending and our own list only, never what the sender claims."""
+    ext = name.lower().rsplit(".", 1)[-1]
+    return {**PICTURES, **RECORDINGS, **_OTHER}.get(ext, "application/octet-stream")
 
 
 class CannotRead(ValueError):
@@ -105,11 +118,28 @@ def read_file(name: str, data: bytes) -> dict:
         except UnicodeDecodeError as exc:
             raise CannotRead("This text file is not in a format DHARA can read. Save it as UTF-8.") from exc
         pages = [text.strip() or None]
-    elif ext in ("jpg", "jpeg", "png", "webp", "heic", "tif", "tiff"):
+    elif ext in PICTURES or ext in RECORDINGS:
         pages = [None]  # kept as an unread record, so the gap stays visible
     else:
-        raise CannotRead("Add a PDF, a Word file (.docx), a text file or a photo.")
+        raise CannotRead("Add a PDF, a Word file (.docx), a text file, a photo, or a sound or video recording.")
     return summarise(pages)
+
+
+def can_scan(name: str, data: bytes) -> bool:
+    """Can pages of this file be read as pictures?"""
+    return data[:5] == b"%PDF-" or name.lower().rsplit(".", 1)[-1] in PICTURES
+
+
+def add_pages(passages: list[dict], new: dict[int, str]) -> list[dict]:
+    """The passages with newly read pages put in page order and numbered again."""
+    rows = [(p["page"], p["text"]) for p in passages if p["page"] not in new]
+    rows += [(page, chunk) for page, text in new.items() for chunk in split_passages(text)]
+    rows.sort(key=lambda r: r[0])  # stable, so the order inside a page is kept
+    return [{"n": n, "page": page, "text": text} for n, (page, text) in enumerate(rows, 1)]
+
+
+def status_of(pages_total: int, unread: list[int]) -> str:
+    return "unreadable" if len(unread) == pages_total else "partial" if unread else "read"
 
 
 def summarise(pages: list[str | None]) -> dict:
@@ -121,7 +151,7 @@ def summarise(pages: list[str | None]) -> dict:
         for chunk in split_passages(text or ""):
             passages.append({"n": len(passages) + 1, "page": page_no, "text": chunk})
     return {
-        "status": "unreadable" if len(unread) == len(pages) else "partial" if unread else "read",
+        "status": status_of(len(pages), unread),
         "pages_total": len(pages),
         "pages_read": len(pages) - len(unread),
         "unread_pages": unread,

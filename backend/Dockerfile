@@ -3,8 +3,12 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 
-# Small system libraries needed by image / PDF packages.
+# Small system libraries needed by image / PDF packages, and Tesseract, which
+# reads scanned papers in Advocate Studio on this server (advocate_studio/ocr.py).
 RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 \
+    tesseract-ocr tesseract-ocr-osd tesseract-ocr-eng tesseract-ocr-hin tesseract-ocr-mar \
+    tesseract-ocr-ben tesseract-ocr-tam tesseract-ocr-tel tesseract-ocr-kan tesseract-ocr-mal \
+    tesseract-ocr-guj tesseract-ocr-pan tesseract-ocr-ori tesseract-ocr-asm tesseract-ocr-urd \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

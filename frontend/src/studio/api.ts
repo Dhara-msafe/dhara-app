@@ -8,7 +8,7 @@ import { API_BASE } from '@/src/auth';
 import { uploadForm } from '@/src/utils/upload';
 
 export type StageKey = 'instructions' | 'documents' | 'facts' | 'research' | 'draft' | 'review';
-export type DocKind = 'document' | 'contract' | 'judgment' | 'order' | 'correspondence';
+export type DocKind = 'document' | 'contract' | 'judgment' | 'order' | 'correspondence' | 'evidence';
 export type FactState = 'client' | 'excluded' | 'source_changed' | 'mismatch' | 'unchecked' | 'checked';
 export type CheckValue = 'yes' | 'no' | 'not_checked';
 export type CheckKey = 'exists' | 'quote' | 'supports' | 'in_force' | 'treatment';
@@ -23,6 +23,9 @@ export interface StudioDoc {
   id: string; label: string; title: string; kind: DocKind; version: number; status: 'read' | 'partial' | 'unreadable';
   pages_total: number; pages_read: number; unread_pages: number[]; included: boolean; exclude_reason: string | null;
   acknowledged: boolean; source: 'file' | 'typed';
+  /** Pages that are pictures: still to read, read from the scan, and read but unsure. */
+  to_scan: number[]; scanned_pages: number[]; weak_pages: number[];
+  file: { name: string; type: string } | null; section: string | null;
 }
 export interface Fact {
   id: string; text: string; topic: string | null; doc_id: string | null; passage: number | null; page: number | null;
@@ -109,16 +112,30 @@ export async function studio<T = Matter>(token: string, method: string, path: st
 }
 
 export async function uploadDocument(
-  token: string, matterId: string, rev: number, file: { uri: string; name: string; type: string }, kind: DocKind, replaces?: string,
+  token: string, matterId: string, rev: number, file: { uri: string; name: string; type: string },
+  fields: { kind: DocKind; lang: string; section: string; replaces?: string },
 ): Promise<Matter> {
   return read(await reach(() => uploadForm(`${root}/matters/${matterId}/documents`, file, {
-    fields: { kind, ...(replaces ? { replaces } : {}) },
+    fields,
     headers: { Authorization: `Bearer ${token}`, 'X-Studio-Rev': String(rev) },
   })));
 }
 
-/** Save a zip to the device. The server's own reason is shown if it says no. */
-export async function downloadZip(token: string, path: string, name: string): Promise<void> {
+export const documentFile = (matterId: string, docId: string) => `/matters/${matterId}/documents/${docId}/file`;
+
+/** An address an <Image> can show. The phone app fetches it itself, with the token. */
+export async function fetchFile(token: string, path: string, type: string): Promise<string> {
+  const { Platform } = await import('react-native');
+  if (Platform.OS !== 'web') return root + path;
+  const res = await reach(() => fetch(root + path, { headers: { Authorization: `Bearer ${token}` } }));
+  if (!res.ok) await read(res);
+  return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type }));
+}
+
+export const downloadZip = (token: string, path: string, name: string) => saveFile(token, path, name, 'application/zip');
+
+/** Save a file to the device. The server's own reason is shown if it says no. */
+export async function saveFile(token: string, path: string, name: string, type: string): Promise<void> {
   const headers = { Authorization: `Bearer ${token}` };
   const { Platform } = await import('react-native');
   if (Platform.OS === 'web') {
@@ -132,7 +149,7 @@ export async function downloadZip(token: string, path: string, name: string): Pr
     return;
   }
   const [fs, Sharing] = await Promise.all([import('expo-file-system/legacy'), import('expo-sharing')]);
-  const uri = `${fs.cacheDirectory}${name}`;
+  const uri = `${fs.cacheDirectory}${name.replace(/[^\p{L}\p{N}._-]+/gu, '_')}`;
   const got = await fs.downloadAsync(root + path, uri, { headers }).catch(() => { throw new StudioError('No connection. Try again.', 0); });
   try {
     if (got.status !== 200) {
@@ -140,7 +157,7 @@ export async function downloadZip(token: string, path: string, name: string): Pr
       throw new StudioError(typeof detail === 'string' ? detail : 'The file could not be made. Try again.', got.status);
     }
     if (!(await Sharing.isAvailableAsync())) throw new StudioError('This phone cannot save files.', 0);
-    await Sharing.shareAsync(got.uri, { mimeType: 'application/zip', dialogTitle: name });
+    await Sharing.shareAsync(got.uri, { mimeType: type, dialogTitle: name });
   } finally {
     // Client papers should not stay behind in the app's cache.
     await fs.deleteAsync(got.uri, { idempotent: true }).catch(() => {});

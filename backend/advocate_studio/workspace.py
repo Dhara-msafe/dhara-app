@@ -203,7 +203,8 @@ def manifest(ws: dict, handover: dict) -> dict:
     records = []
     for doc_id in handover["doc_ids"]:
         doc = find(ws["documents"], doc_id)
-        records.append({"id": doc_id, "title": doc["title"], "version": doc["version"], "text_sha256": doc["text_sha"]}
+        records.append({"id": doc_id, "title": doc["title"], "version": doc["version"], "text_sha256": doc["text_sha"],
+                        **({"original_sha256": doc["file_sha"]} if doc.get("file") else {})}
                        if doc else {"id": doc_id, "removed": True})
     return {
         "records": records,
@@ -279,8 +280,10 @@ def blockers(ws: dict) -> list[dict]:
     for d in ws["documents"]:
         if not d["included"] and not (d["exclude_reason"] or "").strip():
             add("documents", f"Say why “{d['title']}” is left out.")
+        elif d["included"] and d.get("to_scan"):
+            add("documents", f"Let DHARA finish reading “{d['title']}”.")
         elif d["included"] and d["status"] == "unreadable":
-            add("documents", f"“{d['title']}” could not be read. Add a readable copy, type its text, or leave it out with a reason.")
+            add("documents", f"“{d['title']}” has no text. Describe what it shows, type its text, or leave it out with a reason.")
         elif d["included"] and not acknowledged(d):
             add("documents", f"Read the text of “{d['title']}” and confirm it.")
 
@@ -326,6 +329,8 @@ def gaps(ws: dict) -> list[str]:
             out.append(f"Left out: {d['title']}. {d['exclude_reason'] or 'No reason given.'}")
         elif d["status"] == "partial":
             out.append(f"{d['title']}: page {', '.join(map(str, d['unread_pages'][:20]))} could not be read.")
+        if d["included"] and d.get("weak_pages"):
+            out.append(f"{d['title']}: page {', '.join(map(str, d['weak_pages'][:20]))} was hard to read from the scan and may have mistakes.")
     if not research["runs"]:
         out.append("DHARA's law library has not been searched for this matter.")
     failed = [r for r in research["runs"] if r["outcome"] == "error"]
@@ -442,7 +447,9 @@ def view(ws: dict, matter: dict, user_id: str) -> dict:
                     "blockers": [b["text"] for b in block if b["stage"] == key]} for key, title in STAGES],
         "gaps": gaps(ws),
         "instructions": ws["instructions"],
-        "documents": [{**{k: v for k, v in d.items() if k not in ("ack", "passages_id")}, "acknowledged": acknowledged(d),
+        "documents": [{**{k: v for k, v in d.items() if k not in ("ack", "passages_id", "file")}, "acknowledged": acknowledged(d),
+                       "to_scan": d.get("to_scan", []), "scanned_pages": d.get("scanned_pages", []), "weak_pages": d.get("weak_pages", []),
+                       "section": d.get("section"), "file": {k: d["file"][k] for k in ("name", "type")} if d.get("file") else None,
                        "label": lab} for d, lab in zip(ws["documents"], exhibit_labels(ws).values())],
         "facts": [{**{k: v for k, v in f.items() if k != "check"}, "state": fact_state(ws, f),
                    "missing": missing_from_source(f["text"], f["quote"]) if f["doc_id"] else [],

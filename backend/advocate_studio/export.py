@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import zipfile
 
 from advocate_studio import workspace as w
@@ -100,6 +101,19 @@ def _extract(doc: dict, passages: list[dict]) -> bytes:
     return "\n".join(head + [f"[page {p['page']}, paragraph {p['n']}] {p['text']}" for p in passages]).encode("utf-8")
 
 
+def _originals(ws: dict, ids: list[str], originals: dict[str, bytes], label: dict[str, str]) -> tuple[list[tuple[str, bytes]], list[str]]:
+    """The attached files as they were added, and the exhibits whose file is not in this download."""
+    files, missing = [], []
+    for doc_id in ids:
+        doc = w.find(ws["documents"], doc_id)
+        if doc_id in originals:
+            safe = re.sub(r'[^\w.()\- ]+', "_", doc["file"]["name"]).strip(". ") or "file"
+            files.append((f"originals/{label[doc_id]}_{safe}", originals[doc_id]))
+        elif doc.get("file_sha"):
+            missing.append(label[doc_id])
+    return files, missing
+
+
 def _zip(files: list[tuple[str, bytes]], manifest: dict) -> bytes:
     manifest["files"] = [{"name": n, "bytes": len(b), "sha256": sha(b)} for n, b in files]
     out = io.BytesIO()
@@ -110,8 +124,8 @@ def _zip(files: list[tuple[str, bytes]], manifest: dict) -> bytes:
     return out.getvalue()
 
 
-def matter_bundle(ws: dict, title: str, passages: dict[str, list[dict]]) -> bytes:
-    """passages: the text of each included document, by document id."""
+def matter_bundle(ws: dict, title: str, passages: dict[str, list[dict]], originals: dict[str, bytes]) -> bytes:
+    """passages and originals: the text and the file of each included document, by document id."""
     status, label = status_line(ws), w.exhibit_labels(ws)
     text, heading = ws["draft"]["text"], f"Matter memorandum: {title}"
     included = [d for d in ws["documents"] if d["included"]]
@@ -133,11 +147,14 @@ def matter_bundle(ws: dict, title: str, passages: dict[str, list[dict]]) -> byte
         ("06_Research_and_Gaps.json", _json({**ws["research"], "gaps": w.gaps(ws)})),
         ("07_Instructions.json", _json(ws["instructions"])),
     ] + [(f"extracts/{label[d['id']]}_EXTRACT.txt", _extract(d, passages.get(d["id"], []))) for d in included]
+    attached, missing = _originals(ws, [d["id"] for d in included], originals, label)
+    files += attached
     reviewed = status.startswith("INTERNALLY")
     files.insert(0, ("README.txt", "\n".join([
         heading, status, "",
         "This is an internal working file. It is not a legal opinion and is not ready to file.",
-        "Original documents are not included. The extracts hold only the text that could be read.",
+        "The originals folder holds the files as they were attached. The extracts hold only the text that could be read.",
+        *([f"Too large or not stored, so not in this download: {', '.join(missing)}."] if missing else []),
         "The digests in manifest.json show whether a file was changed after download. They do not prove that",
         "a document is genuine or can be used as evidence.",
     ]).encode("utf-8")))
@@ -146,23 +163,25 @@ def matter_bundle(ws: dict, title: str, passages: dict[str, list[dict]]) -> byte
         "internal_review": "reviewed_with_disclosed_gaps" if reviewed else "not_reviewed",
         "reviewer": ws["review"]["by_name"] if reviewed else None,
         "reviewed_at": ws["review"]["at"] if reviewed else None,
-        "ready_for_filing": False, "sent": False, "originals_included": False,
+        "ready_for_filing": False, "sent": False, "originals_included": bool(attached), "originals_missing": missing,
         "blockers": [b["text"] for b in w.blockers(ws)], "gaps": w.gaps(ws),
     })
 
 
-def handover_pack(ws: dict, title: str, handover: dict, passages: dict[str, list[dict]]) -> bytes:
+def handover_pack(ws: dict, title: str, handover: dict, passages: dict[str, list[dict]], originals: dict[str, bytes]) -> bytes:
     label = w.exhibit_labels(ws)
     files: list[tuple[str, bytes]] = []
     for doc_id in handover["doc_ids"]:
         doc = w.find(ws["documents"], doc_id)
         files.append((f"{label[doc_id]}_EXTRACT.txt", _extract(doc, passages.get(doc_id, []))))
+    attached, missing = _originals(ws, handover["doc_ids"], originals, label)
+    files += attached
     if handover["include_memo"]:
         heading, status = f"Matter memorandum: {title}", status_line(ws)
         files.append(("Matter_Memorandum.docx", memo_docx(heading, status, ws["draft"]["text"])))
     return _zip(files, {
         "format": "DHARA evidence handover v1", **w.manifest(ws, handover), "exported_at": w.now(),
         "consent": {k: handover["consent"][k] for k in ("by_name", "how", "at")},
-        "originals_included": False,
+        "originals_included": bool(attached), "originals_missing": missing,
         "note": "Prepared for this recipient and purpose only. A downloaded copy cannot be called back.",
     })

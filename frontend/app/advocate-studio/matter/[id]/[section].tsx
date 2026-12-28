@@ -3,6 +3,7 @@ import React from 'react';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SECTION_TITLES, type SectionKey } from '@/src/studio/labels';
 import { useMatter, type MatterCtx } from '@/src/studio/useMatter';
+import { AttachCard } from '@/src/studio/attach';
 import { Loading, Screen } from '@/src/studio/ui';
 import { Contracts } from '@/src/studio/sections/Contracts';
 import { Documents } from '@/src/studio/sections/Documents';
@@ -30,6 +31,7 @@ export default function MatterSection() {
   const Part = SECTIONS[section as SectionKey];
   return (
     <Screen title={SECTION_TITLES[section as SectionKey]} subtitle={matter?.title} error={rest.error} onBack={back}>
+      {matter?.is_owner && section !== 'documents' && section !== 'history' ? <AttachCard ctx={{ ...rest, matter }} section={section as SectionKey} /> : null}
       {matter ? <Part ctx={{ ...rest, matter }} /> : rest.error ? null : <Loading />}
     </Screen>
   );

@@ -13,7 +13,7 @@ export function HandoverPacks({ ctx }: { ctx: MatterCtx }) {
   if (!ctx.matter.is_owner) return <Notice>Only the advocate who owns this matter can hand over records.</Notice>;
   return (
     <>
-      <Notice>DHARA sends nothing. It makes a file with only the records your client agreed to. You give it to the other person yourself.</Notice>
+      <Notice>DHARA sends nothing. It makes a file with only the records your client agreed to, with their originals. You give it to the other person yourself.</Notice>
       <Row><Btn title={adding ? 'Close' : 'New handover'} kind={adding ? 'plain' : 'main'} onPress={() => setAdding(!adding)} testID="studio-new-handover" /></Row>
       {adding ? <Card title="New handover"><HandoverForm ctx={ctx} onDone={() => setAdding(false)} /></Card> : null}
       {[...ctx.matter.handovers].reverse().map((h) => <Pack key={h.id} ctx={ctx} h={h} />)}

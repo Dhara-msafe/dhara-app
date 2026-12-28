@@ -40,3 +40,14 @@ test('every section named in the app has a screen', () => {
     assert.ok(route.includes(`sections/${file.replace('.tsx', '')}'`), `${file} is not on the route`);
   }
 });
+
+test('every step but the history offers attaching, and text boxes offer the microphone', () => {
+  const route = read('app', 'advocate-studio', 'matter', '[id]', '[section].tsx');
+  assert.match(route, /section !== 'documents' && section !== 'history' \? <AttachCard/);
+  assert.match(read('src', 'studio', 'sections', 'Documents.tsx'), /<AttachPanel ctx=\{ctx\} section="documents"/);
+  assert.match(read('src', 'studio', 'ui.tsx'), /speakable \? <MicButton/);
+  // A box made without Field would have no microphone.
+  for (const file of readdirSync(join(ROOT, 'src', 'studio', 'sections'))) {
+    assert.doesNotMatch(read('src', 'studio', 'sections', file), /<TextInput/, file);
+  }
+});

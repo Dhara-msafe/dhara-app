@@ -28,7 +28,7 @@ export function Orders({ ctx }: { ctx: MatterCtx }) {
       <Notice>DHARA does not work out legal deadlines. You choose each task date after reading the order and the rules that apply.</Notice>
       {own ? (
         <Card title="Find directions in an order">
-          {!orders.length ? <P>Add a court order in Documents first, with the type “Court order”.</P> : (
+          {!orders.length ? <P>Attach a court order above, with the type “Court order”.</P> : (
             <Row>
               <Btn title="Look for directions" busy={busy} onPress={look} testID="studio-find-orders" />
               <Btn kind="plain" title={manual ? 'Close' : 'Choose a paragraph myself'} onPress={() => setManual(!manual)} />

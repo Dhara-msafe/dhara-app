@@ -1,5 +1,5 @@
 /** The few building blocks every Advocate Studio screen is made of. */
-import React, { useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { Redirect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import { useAdvocateProfile } from '@/src/advocateMode/useAdvocateProfile';
 import { KeyboardSafeView } from '@/src/components/KeyboardSafeView';
 import { ScreenHeader } from '@/src/notetaker/ui';
 import { fromIso, toIso } from './dates';
+import { MicButton, VoiceProvider, VoiceStatus } from './voice';
 
 const c = theme.colors;
 const f = theme.fonts;
@@ -32,8 +33,10 @@ export function Screen({ title, subtitle, error, onBack, children }: {
 }) {
   const insets = useSafeAreaInsets();
   return (
+    <VoiceProvider>
     <KeyboardSafeView style={[s.root, { paddingTop: insets.top }]}>
       <ScreenHeader title={title} subtitle={subtitle} onBack={onBack} />
+      <VoiceStatus />
       {error ? (
         <View style={s.errorBar} accessibilityRole="alert" accessibilityLiveRegion="assertive">
           <Ionicons name="alert-circle-outline" size={18} color={c.error} />
@@ -44,6 +47,7 @@ export function Screen({ title, subtitle, error, onBack, children }: {
         {children}
       </ScrollView>
     </KeyboardSafeView>
+    </VoiceProvider>
   );
 }
 
@@ -98,13 +102,27 @@ export function Btn({ title, onPress, kind = 'main', busy, disabled, testID, lab
 export const Row = ({ children }: { children: React.ReactNode }) => <View style={s.row}>{children}</View>;
 
 export function Field({ label, hint, multiline, tall, ...rest }: { label: string; hint?: string; tall?: boolean } & TextInputProps) {
+  const id = useId();
+  // Words arrive a moment after speaking, so add them to what is in the box by then.
+  const now = useRef(rest);
+  now.current = rest;
+  const add = (words: string) => {
+    const { value = '', maxLength, onChangeText } = now.current;
+    const text = value.trim() ? `${value.trimEnd()} ${words}` : words;
+    onChangeText?.(maxLength ? text.slice(0, maxLength) : text);
+  };
+  // Dates, emails and links are safer typed.
+  const speakable = rest.editable !== false && !!rest.onChangeText && !rest.inputMode && !rest.keyboardType;
   return (
     <View style={{ gap: 5 }}>
       <Text style={s.label}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label} placeholderTextColor={c.muted} multiline={multiline}
-        style={[s.input, multiline && s.inputTall, tall && s.inputPage]} {...rest}
-      />
+      <View style={s.inputRow}>
+        <TextInput
+          accessibilityLabel={label} placeholderTextColor={c.muted} multiline={multiline}
+          style={[s.input, multiline && s.inputTall, tall && s.inputPage]} {...rest}
+        />
+        {speakable ? <MicButton id={id} label={label} onText={add} /> : null}
+      </View>
       {hint ? <Text style={s.hint}>{hint}</Text> : null}
     </View>
   );
@@ -201,7 +219,8 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   label: { fontFamily: f.bodyMedium, fontSize: 13, color: c.ink },
   hint: { fontFamily: f.body, fontSize: 12, lineHeight: 17, color: c.muted },
-  input: { borderWidth: 1.5, borderColor: c.fieldBorder, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontFamily: f.body, fontSize: 14, color: c.ink, backgroundColor: c.surface },
+  inputRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  input: { flex: 1, minWidth: 0, borderWidth: 1.5, borderColor: c.fieldBorder, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontFamily: f.body, fontSize: 14, color: c.ink, backgroundColor: c.surface },
   inputTall: { minHeight: 92, textAlignVertical: 'top' },
   inputPage: { minHeight: 520, lineHeight: 21 },
   chip: { minHeight: 40, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5, borderColor: c.outlineBorder, backgroundColor: c.surface },

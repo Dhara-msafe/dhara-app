@@ -6,6 +6,14 @@ type Tone = 'info' | 'warn' | 'good' | 'bad' | 'plain';
 export const KINDS: { value: DocKind; label: string }[] = [
   { value: 'document', label: 'Document' }, { value: 'order', label: 'Court order' }, { value: 'contract', label: 'Contract' },
   { value: 'correspondence', label: 'Letter or message' }, { value: 'judgment', label: 'Judgment' },
+  { value: 'evidence', label: 'Photo or other evidence' },
+];
+
+export type LangCode = 'en' | 'hi' | 'mr' | 'bn' | 'ta' | 'te' | 'kn' | 'ml' | 'gu' | 'pa' | 'or' | 'as' | 'ur';
+export const LANGUAGES: { value: LangCode; label: string }[] = [
+  { value: 'en', label: 'English' }, { value: 'hi', label: 'हिन्दी' }, { value: 'mr', label: 'मराठी' }, { value: 'bn', label: 'বাংলা' },
+  { value: 'ta', label: 'தமிழ்' }, { value: 'te', label: 'తెలుగు' }, { value: 'kn', label: 'ಕನ್ನಡ' }, { value: 'ml', label: 'മലയാളം' },
+  { value: 'gu', label: 'ગુજરાતી' }, { value: 'pa', label: 'ਪੰਜਾਬੀ' }, { value: 'or', label: 'ଓଡ଼ିଆ' }, { value: 'as', label: 'অসমীয়া' }, { value: 'ur', label: 'اردو' },
 ];
 export const kindLabel = (k: DocKind) => KINDS.find((x) => x.value === k)?.label ?? 'Document';
 
@@ -16,7 +24,7 @@ export const FACT: Record<FactState, { label: string; tone: Tone }> = {
 };
 
 export const DOC_STATUS: Record<StudioDoc['status'], { label: string; tone: Tone }> = {
-  read: { label: 'Read', tone: 'good' }, partial: { label: 'Partly read', tone: 'warn' }, unreadable: { label: 'Not readable', tone: 'bad' },
+  read: { label: 'Read', tone: 'good' }, partial: { label: 'Partly read', tone: 'warn' }, unreadable: { label: 'No text yet', tone: 'bad' },
 };
 
 export const CHECKS: { key: CheckKey; label: string }[] = [

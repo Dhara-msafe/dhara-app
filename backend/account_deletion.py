@@ -84,7 +84,13 @@ async def hard_delete_user(db, user_id: str, keep_fir_grace: bool = True) -> dic
         counts[name] = (await db[name].delete_many(flt)).deleted_count
     # Advocate Studio: the person's own matter files, and their place as a
     # reviewer on other advocates' files.
-    own_files = [w["matter_id"] async for w in db.st_workspaces.find({"owner_id": user_id}, {"_id": 0, "matter_id": 1})]
+    own_files, attached = [], []
+    async for w in db.st_workspaces.find({"owner_id": user_id}, {"_id": 0, "matter_id": 1, "documents.file.path": 1}):
+        own_files.append(w["matter_id"])
+        attached += [d["file"]["path"] for d in w.get("documents", []) if d.get("file")]
+    if attached:
+        from api.advocate_studio_router import _erase_files
+        await _erase_files(attached)
     for name, flt in (
         ("st_passages",   {"owner_id": user_id}),
         ("st_audit",      {"$or": [{"user_id": user_id}, {"matter_id": {"$in": own_files}}]}),
