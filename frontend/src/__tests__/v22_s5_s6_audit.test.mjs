@@ -48,10 +48,11 @@ test('Rights screen has no search input to label (confirms it is out of scope, n
   assert.doesNotMatch(rights, /placeholder=.*[Ss]earch/);
 });
 
-test('Rights screen opens Ask Dhara for a topic instead of a drop-down (owner, 24 Dec 2026)', () => {
+test('Rights screen opens a pop-up with Ask Dhara for more, not a drop-down (owner, 24 Dec 2026)', () => {
   const rights = read('app/(tabs)/rights.tsx');
   assert.doesNotMatch(rights, /setExpanded/);
-  assert.match(rights, /pathname: '\/\(tabs\)', params: \{ topicId: t\.id/);
+  assert.match(rights, /onPress=\{\(\) => setOpen\(t\)\}/);
+  assert.match(rights, /pathname: '\/\(tabs\)', params: \{ topicId, ask:/);
 });
 
 // -- id30 Dhara Engine: placeholder sample content, audited for overclaiming
