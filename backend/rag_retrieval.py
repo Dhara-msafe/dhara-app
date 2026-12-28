@@ -37,8 +37,10 @@ import hashlib
 import json
 import logging
 import math
+import operator
 import os
 import random
+import struct
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -95,6 +97,9 @@ def settings() -> dict:
         "num_candidates": _ienv("RAG_NUM_CANDIDATES", 150),
         "chunk_limit": _ienv("RAG_CHUNK_LIMIT", 40),
         "timeout_s": _fenv("RAG_TIMEOUT_S", 2.5),        # whole embed budget, retry included
+        # 28 Dec 2026: re-score Atlas's candidates from the full stored vectors
+        # (see _search_chunks). "off" = use Atlas's own score, as before.
+        "exact_rescore": _env("RAG_EXACT_RESCORE", "on").lower() != "off",
     }
 
 
@@ -400,7 +405,70 @@ def is_citation_query(question: str) -> bool:
     return bool(_SEC_RE.search(question or ""))
 
 
+FLOAT32_DTYPE = 0x27   # BSON binary-vector dtype byte for float32 (scripts/rag/embed.py writes this)
+_sumprod = getattr(math, "sumprod", None)   # Python 3.12+; plain Python below otherwise
+
+
+def _vec_from_stored(v) -> Optional[list[float]]:
+    """A stored embedding back to numbers: BSON binary vector (dtype 0x27, padding
+    byte, little-endian float32s) or a plain array. None if it is neither."""
+    if isinstance(v, (bytes, bytearray)):            # bson.Binary is a bytes subclass
+        b = bytes(v)
+        if len(b) >= 6 and b[0] == FLOAT32_DTYPE and (len(b) - 2) % 4 == 0:
+            return list(struct.unpack(f"<{(len(b) - 2) // 4}f", b[2:]))
+        return None
+    if isinstance(v, list) and v:
+        try:
+            return [float(x) for x in v]
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _dot(a: list[float], b: list[float]) -> float:
+    return _sumprod(a, b) if _sumprod else sum(map(operator.mul, a, b))
+
+
+def _atlas_cosine_score(q: list[float], q_norm: float, v: list[float]) -> Optional[float]:
+    """Atlas's score for 'cosine' similarity: (1 + cosine) / 2, in 0..1. This is
+    the scale our 0.80 floor was tuned on (22 Dec, uncompressed index)."""
+    if len(v) != len(q) or not q_norm:
+        return None
+    v_norm = math.sqrt(_dot(v, v))
+    if not v_norm:
+        return None
+    cos = max(-1.0, min(1.0, _dot(q, v) / (q_norm * v_norm)))
+    return (1.0 + cos) / 2.0
+
+
+def _rescore(chunks: list[dict], vec: list[float]) -> int:
+    """Replace Atlas's score with the exact one from each chunk's full vector.
+
+    Why (28 Dec 2026): the index is compressed ("scalar quantization", 24 Dec)
+    so new questions search in ~30 ms on Flex instead of ~1 s. Atlas then scores
+    from the compressed numbers, a little off (up to ~0.04), which dropped
+    borderline sections under the 0.80 floor (BNS 78 for stalking). Atlas still
+    keeps the full vectors, so we recompute the score exactly here. A chunk whose
+    vector can't be read keeps Atlas's score. Returns how many were re-scored.
+    """
+    q_norm = math.sqrt(_dot(vec, vec))
+    n = 0
+    for c in chunks:
+        v = _vec_from_stored(c.pop("embedding", None))
+        exact = _atlas_cosine_score(vec, q_norm, v) if v is not None else None
+        if exact is not None:
+            c["score_atlas"] = c.get("score")
+            c["score"] = exact
+            n += 1
+    chunks.sort(key=lambda c: c.get("score") or 0.0, reverse=True)
+    return n
+
+
 async def _search_chunks(db, vec: list[float], jurisdictions: list[str], cfg: dict) -> list[dict]:
+    rescore = cfg.get("exact_rescore", False)
+    project = {"_id": 0, "section_id": 1, "act_id": 1, "score": {"$meta": "vectorSearchScore"}}
+    if rescore:
+        project["embedding"] = 1          # the full stored vector, for _rescore (~6 KB a chunk)
     pipeline = [
         {"$vectorSearch": {
             "index": INDEX,
@@ -410,9 +478,15 @@ async def _search_chunks(db, vec: list[float], jurisdictions: list[str], cfg: di
             "limit": cfg["chunk_limit"],
             "filter": {"jurisdiction": {"$in": jurisdictions}, "is_dead_law": {"$ne": True}},
         }},
-        {"$project": {"_id": 0, "section_id": 1, "act_id": 1, "score": {"$meta": "vectorSearchScore"}}},
+        {"$project": project},
     ]
-    return await db[COLLECTION].aggregate(pipeline).to_list(cfg["chunk_limit"])
+    chunks = await db[COLLECTION].aggregate(pipeline).to_list(cfg["chunk_limit"])
+    if rescore:
+        cfg["_rescored"] = _rescore(chunks, vec)
+    else:
+        for c in chunks:
+            c.pop("embedding", None)
+    return chunks
 
 
 def _collapse(chunks: list[dict]) -> list[dict]:
@@ -499,6 +573,8 @@ async def retrieve_vector(db, question: str, state_code: Optional[str] = None,
     t_search = time.monotonic()
     meta["search_ms"] = int((t_search - t_embed) * 1000)
 
+    if cfg.get("exact_rescore"):
+        meta["rescored"] = cfg.pop("_rescored", 0)          # chunks scored from full vectors
     sections = _collapse(chunks)
     meta["top_score"] = round(sections[0]["score"], 4) if sections else None
     ranked, verdict = rank_sections(sections, cfg["floor"], cfg["core_boost"])
