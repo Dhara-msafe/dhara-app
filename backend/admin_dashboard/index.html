@@ -404,9 +404,26 @@ async function deleteGuests(){
 
 // ── Ask DHARA chats (21 Dec 2026): every question with DHARA's answer ──
 let askQ = {q:"", days:7};
+// Answers people reported in the app (29 Dec 2026). Google Play wants these read and used.
+function reportsCard(d){
+  const rows = (d.rows||[]).map(r=>{
+    const det = el("div",{class:"hidden",style:"margin-top:6px"},
+      el("div",{class:"muted",style:"font-size:12px;margin-bottom:3px",text:"The reported answer"}),
+      el("pre",{class:"detail",style:"font-family:inherit;font-size:13px",text:r.answer||"–"}));
+    const done = async (e)=>{ e.stopPropagation();
+      try { await api("answer-reports/"+encodeURIComponent(r.id)+"/checked",{method:"POST"}); toast("Marked as checked"); render(); }
+      catch(err){ if (String(err.message)!=="401") toast("Failed: "+err.message); } };
+    return el("tr",{class:"click",onclick:(e)=>{ if(!det.contains(e.target)) det.classList.toggle("hidden"); }},
+      el("td",{text:fmtT(r.ts,true)}), el("td",{text:r.reason}), el("td",{text:r.language||"–"}),
+      el("td",{class:"wrapcell"}, el("div",{text:r.question||"–"}), r.note?el("div",{class:"muted",text:"Note: "+r.note}):null, det),
+      el("td",null, r.status==="new"?el("button",{class:"btn",type:"button",text:"Mark checked",onclick:done}):badge("Checked","ok")));
+  });
+  return card(`Reported answers (${fmtN(d.new||0)} new)`, "sent with Report under an answer · tap a row to read it",
+    table(["When","Reason","Language","Question","Status"], rows, {empty:"Nobody has reported an answer."}));
+}
 VIEWS.ask = async ()=>{
   const p = new URLSearchParams({q:askQ.q, days:String(askQ.days), limit:"300"});
-  const d = await api("ask?"+p);
+  const [d, rep] = await Promise.all([api("ask?"+p), api("answer-reports")]);
   const t = d.tiles||{};
   const q = el("input",{type:"search",placeholder:"One person: full email, Dhara ID or account id (blank = everyone)",value:askQ.q});
   const dsel = el("select",null,[1,3,7,14,30].map(x=>el("option",{value:x,selected:x===askQ.days,text:x===1?"Last 24 h":`Last ${x} days`})));
@@ -437,7 +454,7 @@ VIEWS.ask = async ()=>{
       el("td",{text:String(r.sources)}),
       el("td",null, r.rag?badge(r.rag+(r.rag_score!=null?" "+Number(r.rag_score).toFixed(2):""), r.rag==="ok"?"ok":"w"):el("span",{class:"muted",text:"–"})));
   });
-  return [tiles, chart, card(`Ask DHARA chats (${fmtN(d.total||0)})`, "newest first · tap a row to read DHARA's answer · emails and long numbers are masked",
+  return [tiles, reportsCard(rep), chart, card(`Ask DHARA chats (${fmtN(d.total||0)})`, "newest first · tap a row to read DHARA's answer · emails and long numbers are masked",
     bar, d.note?el("div",{class:"empty",text:d.note}):table(["When","Who","Language","Question","Result","Time","Sources","RAG"], rows, {empty:"No questions in this period."}))].filter(Boolean);
 };
 

@@ -72,5 +72,8 @@ def test_assetlinks_lists_the_app_fingerprint():
     src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server.py")).read()
     m = re.search(r"_DHARA_ANDROID_CERT_SHA256: list\[str\] = \[(.*?)\]", src, re.S)
     fps = re.findall(r'"([0-9A-F:]{95})"', m.group(1))
-    assert fps == ["AE:BA:08:E1:9A:4C:72:FC:5E:87:AB:78:47:09:05:E0:64:5B:81:E5:54:BA:CD:B0:C0:EC:AF:C9:7B:44:D3:A5"]
+    assert fps == [
+        "AE:BA:08:E1:9A:4C:72:FC:5E:87:AB:78:47:09:05:E0:64:5B:81:E5:54:BA:CD:B0:C0:EC:AF:C9:7B:44:D3:A5",  # our own builds
+        "DB:84:FB:49:F2:15:58:32:E2:8E:8D:9E:AC:02:F0:74:EC:91:C9:21:95:EA:9F:52:2C:2A:B9:0D:59:A7:54:01",  # Play Store copy
+    ]
     assert 'or ",".join(_DHARA_ANDROID_CERT_SHA256)' in src

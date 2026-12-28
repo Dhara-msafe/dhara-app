@@ -64,31 +64,18 @@ def test_ordinary_messages_not_danger(msg):
     assert not _is_immediate_danger(msg), msg
 
 
-def test_b05_language_coverage_gap_is_real_and_still_open():
-    """GAP PIN (reported, not closed by this round): danger/threat/acute
-    patterns and _EMERGENCY_BANNER exist only for en/hi/mr/ta. The app's own
-    language picker (frontend/app/language.tsx) also offers bn, te, gu, kn,
-    pa — a user writing a danger message in any of those five languages gets
-    ZERO detection, not merely reduced coverage. Closing this responsibly
-    needs native-speaker-authored and reviewed phrases (register B-05: "Who
-    can do it: Owner (phrases); Developer; Claude (harness)", D-07), not
-    machine-translated guesses dropped in by a developer — a wrong phrase
-    here either fails to protect someone in real danger, or false-triggers
-    on an ordinary legal question. This test pins the gap so it isn't lost:
-    it will keep failing (reminding whoever picks this up) until bn/te/gu/kn/pa
-    phrases are added to _DANGER_RE / _THREAT_RE / _ACUTE_DANGER_RE /
-    _EMERGENCY_BANNER with owner sign-off."""
-    missing_languages = {"bn", "te", "gu", "kn", "pa"}
-    covered = set()
-    for lang in missing_languages:
-        if lang in _EMERGENCY_BANNER:
-            covered.add(lang)
-    assert not covered, f"unexpectedly already covered: {covered} — update this test and B-05's status"
-    # Pinned as a known-failing expectation rather than silently skipped, so
-    # it shows up red in CI/local runs rather than vanishing from sight.
-    assert missing_languages == {"bn", "te", "gu", "kn", "pa"}, (
-        "B-05 still open for: bn, te, gu, kn, pa (no danger-detection coverage at all)"
-    )
+def test_b05_every_app_language_is_covered_and_marked_for_native_review():
+    """B-05: the gap this test used to pin (danger phrases only in en/hi/mr/ta)
+    is closed by engine/danger_phrases.py. The phrases still need a native
+    speaker, so the status must not quietly become "reviewed"."""
+    from config.settings import LANGUAGES
+    from engine.danger_phrases import REVIEW_STATUS, _PATTERNS
+    hidden = {"brx", "mni", "sat"}   # not offered in the app yet
+    for code in {l["code"] for l in LANGUAGES} - {"en"}:
+        assert "112" in _EMERGENCY_BANNER[code], code
+        assert (code in _PATTERNS) == (code not in hidden), code
+    assert set(REVIEW_STATUS) == set(_PATTERNS)
+    assert all(v.startswith("pending_native_review") for v in REVIEW_STATUS.values())
 
 
 @pytest.mark.parametrize("phrase", _BARE_DISTRESS_PHRASES)

@@ -1,7 +1,8 @@
 /**
  * Full-screen "We're building this" overlay for the web preview. Rendered once
- * in the root layout; it shows itself only on routes listed in ./comingSoon.ts
- * and only when EXPO_PUBLIC_PREVIEW_COMING_SOON=true.
+ * in the root layout; it shows itself only on routes listed in ./comingSoon.ts:
+ * all of them when EXPO_PUBLIC_PREVIEW_COMING_SOON=true, and the ones marked
+ * `everywhere` in every build.
  *
  * Same look as the live app's app/coming-soon.tsx (construction animation,
  * striped "We're building this" sheet), so the copy and the live app match.
@@ -53,6 +54,11 @@ export function ComingSoonScreen({ entry }: { entry: ComingSoonEntry }) {
           <BuildingAnimation />
           <Text style={styles.feat} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{entry.title}</Text>
           <Text style={styles.what} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{entry.reason}</Text>
+          {entry.danger && (
+            <View style={styles.danger} testID="coming-soon-danger">
+              <Button label="In danger now? Call 112" full testID="coming-soon-emergency" onPress={() => router.replace('/emergency' as any)} />
+            </View>
+          )}
         </View>
       </Screen>
     </View>
@@ -69,6 +75,7 @@ const styles = StyleSheet.create({
   body: { alignItems: 'center', paddingTop: 12, paddingBottom: 8 },
   feat: { marginTop: 10, fontSize: 22, fontWeight: '700', color: c.ink, textAlign: 'center' },
   what: { marginTop: 10, fontSize: 15, lineHeight: 22, color: c.muted, textAlign: 'center', maxWidth: 340 },
+  danger: { alignSelf: 'stretch', marginTop: 16 },
   sheet: { paddingTop: 16 },
   stripes: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', marginBottom: 14 },
   stripe: { flex: 1 },
