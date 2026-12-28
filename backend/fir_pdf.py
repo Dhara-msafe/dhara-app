@@ -161,7 +161,10 @@ def letter_for_paper(draft: str) -> str:
             parts.append([line.strip(), ""])
         if not (is_note(line) or _TRANSLATION.match(line.strip())):
             parts[-1].append(line)
-    return "\n\n".join(_date_first(part) for part in parts).strip()
+    letter = "\n\n".join(_date_first(part) for part in parts).strip()
+    # The subject stands on its own, also when the AI wrote no empty line around it.
+    return re.sub(r"\n{2,}", "\n\n", "\n".join(
+        f"\n{line}\n" if _SUBJECT.match(line) else line for line in letter.split("\n"))).strip()
 
 
 _SIGNATURE = re.compile(
