@@ -11,7 +11,7 @@ import json
 import uuid
 import asyncio
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional, AsyncGenerator
 
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Header, Request, Query
@@ -23,12 +23,13 @@ from services.llm_client import UserMessage, TextDelta, StreamDone
 
 from dependencies import (
     db, corpus_db, current_user, current_user_optional,
-    meter_llm_use, build_system_prompt, translate_for_retrieval, logger,
+    meter_llm_use, claim_over_limit_voice, build_system_prompt, translate_for_retrieval, logger,
 )
 from config.settings import (
     SERVER_CHAT_PROVIDER, SERVER_CHAT_MODEL, EMERGENT_LLM_KEY, LANGUAGES,
     PRO_FREE_SAMPLES, DRAFTS_FREE, DRAFTS_LIMIT_ENABLED, drafts_remaining,
     PRO_PRICE_INR, PRO_PRICE_LABEL, PRO_PRICE_USD, PRO_PRICE_USD_LABEL,
+    OVER_LIMIT_VOICE_SECONDS,
 )
 from script_guard import check_script_mismatch
 from states import state_name
@@ -2344,7 +2345,9 @@ def _no_words(reason: str) -> HTTPException:
     return HTTPException(400, _NO_WORDS_TEXT[reason], headers={"X-Dhara-Voice-Reason": reason})
 
 
-async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[str]) -> dict:
+async def whisper_transcribe(
+    audio: tuple[bytes, str, str], language: Optional[str], max_seconds: Optional[int] = None,
+) -> dict:
     """FastAPI-facing wrapper; delegates core logic to ``stt_engine``.
     ``audio`` must come from ``read_validated_audio``."""
     from engine.stt_engine import transcribe_with_retry, NoSpeechDetected
@@ -2356,7 +2359,7 @@ async def whisper_transcribe(audio: tuple[bytes, str, str], language: Optional[s
     from services import google_stt
     if google_stt.configured() and os.getenv("STT_PROVIDER", "google").lower() != "whisper":
         try:
-            text = await google_stt.transcribe(data, language)
+            text = await google_stt.transcribe(data, language, max_seconds)
         except google_stt.NoSpeech as e:
             # Length and loudness only, never what was said.
             logger.info("voice transcribe: no speech detected (%d bytes, %s, %s)", len(data), ctype, e)
@@ -2408,8 +2411,33 @@ async def transcribe(
     if capture and re.fullmatch(r"rounds=\d{1,4};clips=\d{1,4};quit=[01];errors=[a-z,-]{1,150}", capture):
         logger.info("voice transcribe: phone %s", capture)
     clip = await read_validated_audio(audio)   # validate first — rejected files are never billed
-    await meter_llm_use(user, "voice")
-    return await whisper_transcribe(clip, language)
+    max_seconds = None
+    try:
+        await meter_llm_use(user, "voice")
+    except HTTPException as e:
+        # Safety before quota: nobody knows whether this is an emergency until
+        # it is text. Hand back the words, and /chat/stream decides exactly as
+        # it does for typed ones: danger is answered, the rest meets the limit.
+        if e.status_code != 429 or not await claim_over_limit_voice(user):
+            raise
+        max_seconds = OVER_LIMIT_VOICE_SECONDS
+        logger.info("voice transcribe: over the daily limit, extra clip allowed")
+    return await whisper_transcribe(clip, language, max_seconds)
+
+
+async def _asked_in_danger_recently(user_id: str) -> bool:
+    """True when one of this person's last few questions was an emergency.
+    Read from the saved questions, so the app can't simply claim it."""
+    since = (datetime.now(timezone.utc) - timedelta(minutes=30)).isoformat()
+    rows = await db.messages.find(
+        {"user_id": user_id, "role": "user", "timestamp": {"$gte": since}},
+        {"_id": 0, "content": 1},
+    ).sort("timestamp", -1).to_list(10)
+    return any(
+        _is_immediate_danger(r.get("content") or "") or is_bare_distress(r.get("content") or "")
+        for r in rows
+    )
+
 
 @router.post("/voice/tts")
 async def tts(body: TTSIn, user: dict = Depends(current_user)):
@@ -2471,7 +2499,12 @@ async def tts(body: TTSIn, user: dict = Depends(current_user)):
         should_meter = False
 
     if should_meter:
-        await meter_llm_use(user, "voice")
+        try:
+            await meter_llm_use(user, "voice")
+        except HTTPException as e:
+            # Safety before quota: the answer to an emergency is also read out.
+            if e.status_code != 429 or not await _asked_in_danger_recently(user["id"]):
+                raise
 
     # Google Chirp 3 HD voices (natural, Indian languages) when set up.
     # TTS_PROVIDER=openai forces the old OpenAI path while it still exists.
