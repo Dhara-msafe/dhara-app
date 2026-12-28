@@ -193,7 +193,7 @@ def _page(title: str, body_html: str, tone: str = "#12203A") -> HTMLResponse:
         "color:#4A5568;border:1px solid #D7D2C8}.area{font-size:22px;font-weight:700;"
         "margin:6px 0}</style></head><body><main><div class=\"card\">"
         f"<h1 style=\"color:{tone}\">{escape(title)}</h1>{body_html}</div>"
-        "<p class=\"muted\" style=\"padding:16px 4px\">Dhara · MSafe Solutions. "
+        "<p class=\"muted\" style=\"padding:16px 4px\">Dhara · Calviltech Digital Solutions. "
         "This page was opened from a link in an email. It asks for no password and "
         "no payment.</p></main></body></html>"
     )

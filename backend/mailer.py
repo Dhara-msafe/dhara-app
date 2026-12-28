@@ -365,7 +365,7 @@ def _shell(inner: str, notice: bool = False) -> str:
         f"{inner}"
         '<tr><td style="padding-top:20px;font-size:12px;color:#8A93A6;line-height:18px">'
         f"{foot}<br><br>"
-        "&copy; Callistus Moses &middot; MSafe Solutions"
+        "&copy; Callistus Moses &middot; Calviltech Digital Solutions"
         "</td></tr>"
         "</table></td></tr></table>"
     )

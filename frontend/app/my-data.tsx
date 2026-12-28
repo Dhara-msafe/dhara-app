@@ -1,5 +1,5 @@
 /**
- * My Data Portal — DPDP Act 2023 §17 / PIPEDA Principle 9
+ * My Data Portal — DPDP Act 2023 §17
  * T&C v2.0 clause 10.3: "These functions are available within the Application
  * under Settings > My Data."
  *
@@ -283,7 +283,7 @@ export default function MyDataScreen() {
         </View>
 
         <Text style={styles.legalNote}>
-          Under the Digital Personal Data Protection Act, 2023 (India) and PIPEDA (Canada),
+          Under the Digital Personal Data Protection Act, 2023 (India),
           you have the right to access, correct, and request deletion of your personal data.
           {!isGrievanceContactPlaceholder() && ` For queries: ${grievanceOfficerName}, ${grievanceContactEmail}`}
         </Text>
