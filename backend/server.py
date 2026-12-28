@@ -950,7 +950,7 @@ async def pricing():
                 "enabled": PRO_PLAN_ENABLED and bool(STRIPE_API_KEY),
                 "currency": "USD",
                 "amount_label": PRO_PRICE_USD_LABEL,
-                "regions": ["Canada", "International"],
+                "regions": ["International"],
             },
             "razorpay": {
                 "enabled": PRO_PLAN_ENABLED and bool(razor_client),
@@ -2630,7 +2630,7 @@ async def log_consent(
     request: Request,
     user: Optional[dict] = Depends(current_user_optional),
 ):
-    """Append-only consent log (DPDP §6, PIPEDA Principle 3).
+    """Append-only consent log (DPDP §6).
     Never updates or deletes rows — only inserts."""
     if not user:
         # B-66: anonymous writes are throttled per real client address.
@@ -2778,7 +2778,7 @@ class GrievanceIn(BaseModel):
 
 @app.post("/api/grievance")
 async def submit_grievance(body: GrievanceIn, user: dict = Depends(current_user)):
-    """Create a privacy grievance ticket (DPDP §13(3) / PIPEDA §11).
+    """Create a privacy grievance ticket (DPDP §13(3)).
     Returns a reference ID the user can quote when following up."""
     if body.category not in GRIEVANCE_CATEGORIES:
         raise HTTPException(400, f"Unknown category. Valid values: {list(GRIEVANCE_CATEGORIES)}")

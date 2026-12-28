@@ -1,20 +1,20 @@
 """Terms & disclaimers for Dhara - DHARA MSafe Legal Aid.
-Version 2.0 — Updated September 2026 to align with DPDP Act 2023 (India)
-and PIPEDA (Canada). Corporate attribution; personal name removed from
-liability and indemnity clauses (v2.0 change log).
+Version 2.1 (29 Dec 2026): Calviltech Digital Solutions Private Limited, Pune,
+is the only operator. Version 2.0 (Sept 2026) aligned the Terms with the DPDP
+Act 2023 (India) and removed the personal name from the liability and
+indemnity clauses.
 """
 
-TERMS_VERSION = "2.0"
+TERMS_VERSION = "2.1"
 
 TERMS_AND_CONDITIONS = """TERMS AND CONDITIONS OF USE — DHARA MSafe Legal Aid
-Version 2.0 · Effective: 1 September 2026 · Last Updated: 1 September 2026
+Version 2.1 · Effective: 29 December 2026 · Last Updated: 29 December 2026
 
-MSafe Solutions Inc., Toronto, Ontario, Canada
-Calviltech Digital Solutions Private Limited, Bengaluru, Karnataka, India
+Calviltech Digital Solutions Private Limited, Pune, Maharashtra, India
 
 1. DEFINITIONS
    1.1 "Application" or "DHARA" means the DHARA / MSafe Legal Aid mobile application, website, and any related services.
-   1.2 "We", "us", "our" means MSafe Solutions Inc., a company incorporated in Ontario, Canada, and where the context relates to payments or services provided within India, Calviltech Digital Solutions Private Limited.
+   1.2 "We", "us", "our" means Calviltech Digital Solutions Private Limited, a company with its office in Pune, Maharashtra, India.
    1.3 "You", "your", "User" means any person who accesses or uses the Application.
    1.4 "Content" means any information, answer, summary, citation, document, draft, or other output produced by or through the Application.
    1.5 "Verified Source" means statutory or constitutional text obtained from official Government of India publications, including indiacode.nic.in and the Gazette of India.
@@ -33,9 +33,9 @@ Calviltech Digital Solutions Private Limited, Bengaluru, Karnataka, India
 3. NATURE OF THE SERVICE — INFORMATION, NOT ADVICE
    3.1 The Application provides general legal information drawn from publicly available Indian statutory and constitutional sources.
    3.2 The Application does NOT provide legal advice. Legal advice means the application of law to your particular facts and circumstances by a person qualified and authorised to do so. The Application does not do this and is not capable of doing it.
-   3.3 No advocate-client relationship, solicitor-client relationship, or any other professional or fiduciary relationship is created between you and MSafe Solutions Inc., Calviltech Digital Solutions Private Limited, or any of their respective directors, officers, employees, contractors, or contributors, by reason of your use of the Application.
+   3.3 No advocate-client relationship, solicitor-client relationship, or any other professional or fiduciary relationship is created between you and Calviltech Digital Solutions Private Limited, or any of its directors, officers, employees, contractors, or contributors, by reason of your use of the Application.
    3.4 No confidentiality, legal professional privilege, or advocate-client privilege attaches to anything you submit to or receive from the Application. Do not submit information you would not be prepared to see disclosed.
-   3.5 Nothing in the Application constitutes a solicitation to provide legal services, or a representation that we are entitled to practise law in India, Canada, or any other jurisdiction.
+   3.5 Nothing in the Application constitutes a solicitation to provide legal services, or a representation that we are entitled to practise law in India or any other jurisdiction.
    3.6 You must consult a Bar Council-registered advocate before taking, or refraining from taking, any action in relation to any legal matter.
 
 4. ARTIFICIAL INTELLIGENCE AND THE LIMITS OF ACCURACY
@@ -77,7 +77,7 @@ Calviltech Digital Solutions Private Limited, Bengaluru, Karnataka, India
    6.3 We may suspend or terminate your access immediately, without notice or refund, if we reasonably believe you have breached this clause.
 
 7. EMERGENCIES
-   7.1 The Application is NOT an emergency service. If you or anyone else is in immediate danger, contact the police (100 or 112 in India, 911 in Canada) or the nearest emergency service immediately. Do not rely on the Application in place of emergency services.
+   7.1 The Application is NOT an emergency service. If you or anyone else is in immediate danger, contact the police (112 or 100 in India) or the nearest emergency service immediately. Do not rely on the Application in place of emergency services.
    7.2 The Application provides links to emergency helplines, including the Women Helpline (181), Child Helpline (1098), and other government-operated services. These links are provided for convenience. We do not operate, control, or guarantee the availability of those services.
    7.3 Emergency helpline information is accessible without creating an account, so that any person — including those under 18 — can reach help without delay.
    7.4 We are not liable for any delay, omission, or failure to act arising from your use of the Application instead of contacting emergency services directly.
@@ -96,14 +96,14 @@ Calviltech Digital Solutions Private Limited, Bengaluru, Karnataka, India
 9. PAYMENTS
    9.1 Core rights-lookup functionality is provided free of charge.
    9.2 Certain features are chargeable. Prices are displayed before purchase.
-   9.3 For users in India, payments are collected and processed by Calviltech Digital Solutions Private Limited. For users elsewhere, payments are collected by MSafe Solutions Inc.
+   9.3 Payments are collected and processed by Calviltech Digital Solutions Private Limited.
    9.4 Payments are processed by third-party payment providers subject to their own terms. We do not store your full payment card or UPI details.
    9.5 Except where required by applicable consumer protection law, payments are non-refundable. Where a payment is taken but the purchased feature is not delivered due to a fault on our side, we will either deliver the feature or refund that payment.
    9.6 You may raise a payment issue through the Application. We will respond within a reasonable period.
 
 10. PRIVACY AND YOUR DATA
     10.1 Our collection and processing of personal data is governed by our Privacy Policy, which forms part of these Terms.
-    10.2 We process personal data in accordance with the Digital Personal Data Protection Act, 2023 (India) and, as applicable to MSafe Solutions Inc., the Personal Information Protection and Electronic Documents Act (Canada).
+    10.2 We process personal data in accordance with the Digital Personal Data Protection Act, 2023 (India) and other applicable Indian law.
     10.3 You have the right to access, correct, and request deletion of your personal data. These functions are available within the Application under Settings > My Data.
     10.4 Because no privilege or confidentiality attaches to your use of the Application (clause 3.4), you should exercise judgement about what you submit.
     10.5 Data retention: We retain your personal data only as long as necessary for the purposes for which it was collected. Specific retention periods are:
@@ -119,10 +119,10 @@ Calviltech Digital Solutions Private Limited, Bengaluru, Karnataka, India
     10.8 Withdrawal of consent: You may withdraw your consent to optional data processing (analytics, marketing) at any time through Settings > Privacy Choices. Withdrawal of optional consent does not affect the core functionality of the Application. Withdrawing consent is as easy as giving it.
 
 11. INTELLECTUAL PROPERTY
-    11.1 The Application, including its software, design, branding, structure, and compiled content, is owned by MSafe Solutions Inc. and is protected by copyright and other intellectual property laws.
+    11.1 The Application, including its software, design, branding, structure, and compiled content, is owned by Calviltech Digital Solutions Private Limited and is protected by copyright and other intellectual property laws.
     11.2 Indian statutory and constitutional text reproduced in the Application is government material reproduced for informational purposes and remains subject to its own terms.
     11.3 You are granted a limited, personal, non-exclusive, non-transferable, revocable licence to use the Application for the purposes permitted by these Terms. No other rights are granted.
-    11.4 "DHARA", "MSafe", "MSafe Legal Aid", and associated logos and marks are the property of MSafe Solutions Inc. and may not be used without written permission.
+    11.4 "DHARA", "MSafe", "MSafe Legal Aid", and associated logos and marks are the property of Calviltech Digital Solutions Private Limited and may not be used without written permission.
 
 12. DISCLAIMER OF WARRANTIES
     12.1 To the maximum extent permitted by applicable law, the Application and all Content are provided "as is" and "as available", without warranty of any kind, whether express, implied, statutory, or otherwise.
@@ -131,7 +131,7 @@ Calviltech Digital Solutions Private Limited, Bengaluru, Karnataka, India
     12.4 Nothing in this clause excludes any warranty or right that cannot lawfully be excluded under applicable consumer protection legislation.
 
 13. LIMITATION OF LIABILITY
-    13.1 To the maximum extent permitted by applicable law, neither MSafe Solutions Inc., Calviltech Digital Solutions Private Limited, nor any of their respective directors, officers, employees, contractors, advisers, or contributors shall be liable for:
+    13.1 To the maximum extent permitted by applicable law, neither Calviltech Digital Solutions Private Limited nor any of its directors, officers, employees, contractors, advisers, or contributors shall be liable for:
         • Any decision you take, or fail to take, in reliance on Content
         • Any legal outcome, adverse order, penalty, conviction, loss of a claim, or missed limitation period
         • Any indirect, incidental, special, consequential, punitive, or exemplary loss
@@ -144,7 +144,7 @@ Calviltech Digital Solutions Private Limited, Bengaluru, Karnataka, India
     13.4 You acknowledge that the limitations in this clause are a fundamental basis on which the Application is made available to you free of charge or at nominal cost.
 
 14. INDEMNITY
-    14.1 You agree to indemnify, defend, and hold harmless MSafe Solutions Inc., Calviltech Digital Solutions Private Limited, and their respective directors, officers, employees, contractors, and agents from and against any claim, demand, proceeding, loss, liability, damage, cost, or expense (including reasonable legal fees) arising out of or in connection with:
+    14.1 You agree to indemnify, defend, and hold harmless Calviltech Digital Solutions Private Limited and its directors, officers, employees, contractors, and agents from and against any claim, demand, proceeding, loss, liability, damage, cost, or expense (including reasonable legal fees) arising out of or in connection with:
         • Your breach of these Terms
         • Your use or misuse of the Application or any Content
         • Any action you take or fail to take in reliance on Content
@@ -164,9 +164,8 @@ Calviltech Digital Solutions Private Limited, Bengaluru, Karnataka, India
     16.4 Clauses 3, 4, 7, 8, 11, 12, 13, 14, 17, and 18 survive termination.
 
 17. GOVERNING LAW AND JURISDICTION
-    17.1 For users resident in India, these Terms are governed by the laws of India, and the courts at Bengaluru, Karnataka shall have jurisdiction, subject to clause 17.3.
-    17.2 For users resident outside India, these Terms are governed by the laws of the Province of Ontario and the federal laws of Canada applicable therein, and the courts of Ontario shall have jurisdiction, subject to clause 17.3.
-    17.3 Nothing in this clause deprives a consumer of the protection of any mandatory provision of the law of the country in which that consumer is resident, including the right to bring proceedings before a consumer forum having jurisdiction.
+    17.1 These Terms are governed by the laws of India, and the courts at Pune, Maharashtra shall have jurisdiction, subject to clause 17.2.
+    17.2 Nothing in this clause deprives a consumer of the protection of any mandatory provision of the law of the country in which that consumer is resident, including the right to bring proceedings before a consumer forum having jurisdiction.
 
 18. DISPUTE RESOLUTION
     18.1 Before commencing any proceeding, you agree to contact us in writing at the address in clause 21 and to allow thirty (30) days for the matter to be resolved in good faith.
@@ -184,20 +183,16 @@ Calviltech Digital Solutions Private Limited, Bengaluru, Karnataka, India
     20.5 Nothing in these Terms creates a partnership, joint venture, agency, or employment relationship.
 
 21. CONTACT
-MSafe Solutions Inc.
-Toronto, Ontario, Canada
-Email: callistus@askdhara.in
-
-For users in India — payments and services provided within India:
 Calviltech Digital Solutions Private Limited
-Bengaluru, Karnataka, India
+Pune, Maharashtra, India
+Email: callistus@askdhara.in
 Grievance Officer: Varuna Moses — grievances@askdhara.in
 
-© 2026 MSafe Solutions Inc. DHARA and MSafe Legal Aid are products of MSafe Solutions Inc. All rights reserved.
+© 2026 Calviltech Digital Solutions Private Limited. DHARA and MSafe Legal Aid are products of Calviltech Digital Solutions Private Limited. All rights reserved.
 """
 
 DISCLAIMER_SHORT = (
     "Dhara provides legal information — NOT legal advice. AI answers may be wrong. "
     "For real legal matters consult an advocate. Emergency: call 112. "
-    "© 2026 MSafe Solutions Inc. · Calvil Technologies."
+    "© 2026 Calviltech Digital Solutions Private Limited."
 )
