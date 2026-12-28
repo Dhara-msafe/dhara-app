@@ -31,5 +31,13 @@ test('Scan a notice says only Coming soon on phones too (owner, 28 Dec 2026)', (
     assert.equal(e?.reason, 'Coming soon', 'no hint that it already works');
   }
   // Everything else stays as it was on phones.
-  for (const path of ['/engine', '/fir-draft', '/lookup', '/notetaker', '/forgot-password', '/home']) assert.equal(comingSoonFor(path, false), null, path);
+  for (const path of ['/engine', '/fir-draft', '/notetaker', '/forgot-password', '/home']) assert.equal(comingSoonFor(path, false), null, path);
+});
+
+test('Action plan and Court lookup say Coming soon on phones too (29 Dec 2026)', () => {
+  for (const path of ['/action-plan', '/action-plan?topic=rent', '/lookup', '/(tabs)/lookup']) {
+    assert.ok(comingSoonFor(path, false), path);
+  }
+  // Action plan is reached by people in trouble: its page keeps a 112 button.
+  assert.equal(comingSoonFor('/action-plan', false).danger, true);
 });

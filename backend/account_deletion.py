@@ -39,6 +39,7 @@ _SIMPLE_USER_ID_COLLECTIONS = [
     "client_error_logs",
     "billing_intents",
     "missing_media",
+    "answer_reports",   # 29 Dec 2026: Report under an Ask answer
 ]
 
 

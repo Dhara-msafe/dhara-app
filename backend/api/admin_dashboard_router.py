@@ -694,6 +694,36 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
     return {"total": total, "rows": rows, "per_day": per_day_list, "tiles": tiles, "days": days}
 
 
+# ── Reported answers (29 Dec 2026) ────────────────────────────────────────────
+
+@router.get("/admin/dash/answer-reports")
+async def dash_answer_reports(request: Request, x_admin_key: Optional[str] = Header(None)):
+    from api.answer_reports_router import REASONS
+    _require(request, x_admin_key)
+    rows = await db.answer_reports.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    return {
+        "new": await db.answer_reports.count_documents({"status": "new"}),
+        "rows": [{
+            "id": r["id"], "ts": r.get("created_at"), "status": r.get("status") or "new",
+            "reason": REASONS.get(r.get("reason"), r.get("reason") or ""),
+            "language": r.get("language") or "",
+            "question": scrub_text(r.get("question"), 500),
+            "answer": scrub_text(r.get("answer"), 4000),
+            "note": scrub_text(r.get("note"), 1000),
+        } for r in rows],
+    }
+
+
+@router.post("/admin/dash/answer-reports/{report_id}/checked")
+async def dash_answer_report_checked(report_id: str, request: Request, x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    done = await db.answer_reports.update_one(
+        {"id": report_id}, {"$set": {"status": "checked", "checked_at": _now().isoformat()}})
+    if not done.matched_count:
+        raise HTTPException(404, "Report not found.")
+    return {"ok": True}
+
+
 @router.get("/admin/dash/messages")
 async def dash_messages(request: Request, x_admin_key: Optional[str] = Header(None)):
     _require(request, x_admin_key)

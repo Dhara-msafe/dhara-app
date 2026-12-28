@@ -6630,5 +6630,20 @@
  "optional": "મરજિયાત",
  "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi અને મોબાઇલ ડેટા બંધ કરો. પહેલાં બીજા ફોનથી ઍપ અને મેસેજના ફોટા પાડો, કારણ કે એ પુરાવા છે. પછી તમે ખોલેલી ઍપ કે ફાઇલ કાઢી નાખો. બીજા ફોનથી બેંક, ઇમેઇલ અને UPI ના પાસવર્ડ અને PIN બદલો. ફોન બરાબર થયો કે નહીં એની ખાતરી ન હોય, તો ફોટાનો બૅકઅપ લઈને ફોન રીસેટ કરો.",
  "Source: Election Commission letter of {0}.": "સ્રોત: ચૂંટણી પંચનો પત્ર, {0}.",
- "Source: All India Radio News, {0}.": "સ્રોત: ઑલ ઇન્ડિયા રેડિયો સમાચાર, {0}."
+ "Source: All India Radio News, {0}.": "સ્રોત: ઑલ ઇન્ડિયા રેડિયો સમાચાર, {0}.",
+ "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "આખો સમય એક નોટિફિકેશન દેખાતું રહે છે. તમે સલામત હોવાનું જણાવો, ચેક-ઇન કરો કે મુસાફરીનો સમય પૂરો થાય ત્યારે શેરિંગ આપોઆપ બંધ થાય છે — અને તમે ગમે ત્યારે બંધ કરી શકો છો.",
+ "Agree": "મંજૂર",
+ "Report": "ફરિયાદ કરો",
+ "Report this answer": "આ જવાબની ફરિયાદ કરો",
+ "Reported": "ફરિયાદ મોકલી",
+ "What is wrong with this answer?": "આ જવાબમાં શું ખોટું છે?",
+ "It is wrong or out of date": "તે ખોટો અથવા જૂનો છે",
+ "It could harm someone": "તેનાથી કોઈને નુકસાન થઈ શકે છે",
+ "It is offensive": "તે વાંધાજનક છે",
+ "Something else": "બીજું કંઈક",
+ "Tell us more (optional)": "વધુ જણાવો (મરજિયાત)",
+ "The DHARA team will see your question, this answer and your note.": "DHARA ટીમ તમારો પ્રશ્ન, આ જવાબ અને તમારી નોંધ જોશે.",
+ "Send report": "ફરિયાદ મોકલો",
+ "Could not send the report. Please try again.": "ફરિયાદ મોકલી શકાઈ નહીં. ફરી પ્રયાસ કરો.",
+ "Thank you. Our team will check this answer.": "આભાર. અમારી ટીમ આ જવાબ તપાસશે."
 }

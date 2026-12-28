@@ -6630,5 +6630,20 @@
  "optional": "ਜ਼ਰੂਰੀ ਨਹੀਂ",
  "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi ਅਤੇ ਮੋਬਾਈਲ ਡਾਟਾ ਬੰਦ ਕਰੋ। ਪਹਿਲਾਂ ਕਿਸੇ ਹੋਰ ਫ਼ੋਨ ਨਾਲ ਐਪ ਅਤੇ ਮੈਸੇਜਾਂ ਦੀਆਂ ਫੋਟੋਆਂ ਖਿੱਚੋ, ਕਿਉਂਕਿ ਉਹ ਸਬੂਤ ਹਨ। ਫਿਰ ਤੁਹਾਡੀ ਖੋਲ੍ਹੀ ਐਪ ਜਾਂ ਫਾਈਲ ਹਟਾ ਦਿਓ। ਕਿਸੇ ਹੋਰ ਫ਼ੋਨ ਤੋਂ ਬੈਂਕ, ਈਮੇਲ ਅਤੇ UPI ਦੇ ਪਾਸਵਰਡ ਅਤੇ PIN ਬਦਲੋ। ਜੇ ਪੱਕਾ ਨਾ ਹੋਵੇ ਕਿ ਫ਼ੋਨ ਠੀਕ ਹੋ ਗਿਆ ਹੈ, ਤਾਂ ਫੋਟੋਆਂ ਦਾ ਬੈਕਅੱਪ ਲੈ ਕੇ ਫ਼ੋਨ ਰੀਸੈੱਟ ਕਰੋ।",
  "Source: Election Commission letter of {0}.": "ਸਰੋਤ: ਚੋਣ ਕਮਿਸ਼ਨ ਦੀ ਚਿੱਠੀ, {0}।",
- "Source: All India Radio News, {0}.": "ਸਰੋਤ: ਆਲ ਇੰਡੀਆ ਰੇਡੀਓ ਖ਼ਬਰਾਂ, {0}।"
+ "Source: All India Radio News, {0}.": "ਸਰੋਤ: ਆਲ ਇੰਡੀਆ ਰੇਡੀਓ ਖ਼ਬਰਾਂ, {0}।",
+ "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "ਪੂਰਾ ਸਮਾਂ ਇੱਕ ਨੋਟੀਫਿਕੇਸ਼ਨ ਦਿਖਦਾ ਰਹਿੰਦਾ ਹੈ। ਤੁਸੀਂ ਸੁਰੱਖਿਅਤ ਹੋਣ ਦਾ ਦੱਸੋ, ਚੈੱਕ-ਇਨ ਕਰੋ ਜਾਂ ਸਫ਼ਰ ਦਾ ਸਮਾਂ ਖ਼ਤਮ ਹੋ ਜਾਵੇ ਤਾਂ ਸ਼ੇਅਰਿੰਗ ਆਪਣੇ ਆਪ ਬੰਦ ਹੋ ਜਾਂਦੀ ਹੈ — ਤੁਸੀਂ ਕਦੇ ਵੀ ਬੰਦ ਕਰ ਸਕਦੇ ਹੋ।",
+ "Agree": "ਸਹਿਮਤ",
+ "Report": "ਸ਼ਿਕਾਇਤ ਕਰੋ",
+ "Report this answer": "ਇਸ ਜਵਾਬ ਦੀ ਸ਼ਿਕਾਇਤ ਕਰੋ",
+ "Reported": "ਸ਼ਿਕਾਇਤ ਭੇਜੀ ਗਈ",
+ "What is wrong with this answer?": "ਇਸ ਜਵਾਬ ਵਿੱਚ ਕੀ ਗਲਤ ਹੈ?",
+ "It is wrong or out of date": "ਇਹ ਗਲਤ ਜਾਂ ਪੁਰਾਣਾ ਹੈ",
+ "It could harm someone": "ਇਸ ਨਾਲ ਕਿਸੇ ਦਾ ਨੁਕਸਾਨ ਹੋ ਸਕਦਾ ਹੈ",
+ "It is offensive": "ਇਹ ਇਤਰਾਜ਼ਯੋਗ ਹੈ",
+ "Something else": "ਕੁਝ ਹੋਰ",
+ "Tell us more (optional)": "ਹੋਰ ਦੱਸੋ (ਜ਼ਰੂਰੀ ਨਹੀਂ)",
+ "The DHARA team will see your question, this answer and your note.": "DHARA ਟੀਮ ਤੁਹਾਡਾ ਸਵਾਲ, ਇਹ ਜਵਾਬ ਅਤੇ ਤੁਹਾਡੀ ਟਿੱਪਣੀ ਵੇਖੇਗੀ।",
+ "Send report": "ਸ਼ਿਕਾਇਤ ਭੇਜੋ",
+ "Could not send the report. Please try again.": "ਸ਼ਿਕਾਇਤ ਨਹੀਂ ਭੇਜੀ ਜਾ ਸਕੀ। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+ "Thank you. Our team will check this answer.": "ਧੰਨਵਾਦ। ਸਾਡੀ ਟੀਮ ਇਸ ਜਵਾਬ ਦੀ ਜਾਂਚ ਕਰੇਗੀ।"
 }

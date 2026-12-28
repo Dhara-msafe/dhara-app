@@ -54,6 +54,8 @@ import { VoiceStateMachine } from '@/src/voice/core/voiceStateMachine';
 import { needsConfirmation } from '@/src/voice/core/voicePolicy';
 import { classifyFact } from '@/src/voice/factClassifier';
 import { addBookmark } from '@/src/bookmarks';
+import { ReportAnswer } from '@/src/chat/ReportAnswer';
+import { comingSoonFor } from '@/src/preview/comingSoon';
 import { t } from '@/src/i18n';
 import { MarqueeBanner } from '@/src/components/MarqueeBanner';
 import { verifiedLabel, isStale, STALE_WARNING_TEXT } from '@/src/citationStaleness';
@@ -878,7 +880,11 @@ export default function ChatScreen() {
                 break;
               case 'delta':
                 if (typeof payload.content === 'string') acc += payload.content;
-                if (payload.c1_sos === true) sosMeta.triggered = true;
+                if (payload.c1_sos === true) {
+                  sosMeta.triggered = true;
+                  // At once: the answer itself can take several seconds.
+                  if (capturedConvKey === convKeyRef.current) setHasSosBanner(true);
+                }
                 break;
               case 'final':
                 // Sanitized full text — overwrites any accumulated delta output.
@@ -2780,7 +2786,7 @@ export default function ChatScreen() {
               )}
             </View>
           ) : (
-            messages.map((m) => (
+            messages.map((m, i) => (
               <View
                 key={m.id}
                 style={[styles.msg, m.role === 'user' ? styles.userMsg : styles.aiMsg]}
@@ -3059,6 +3065,7 @@ export default function ChatScreen() {
                   if (m.role !== 'assistant' || m.firIntent || !m.civilAction) return null;
                   const act = m.civilAction;
                   if (nextStepFor(m.citations)?.route === act.route) return null;
+                  if (comingSoonFor(act.route)) return null;
                   return (
                     <Pressable
                       testID={`civil-action-${m.id}`}
@@ -3107,6 +3114,17 @@ export default function ChatScreen() {
                     <Ionicons name="information-circle-outline" size={16} color={theme.colors.onSurfaceSecondary} />
                     <Text style={styles.stateNoteText}>{m.stateNote}</Text>
                   </View>
+                )}
+                {/* 29 Dec 2026: Google Play asks for a way to report an AI answer in the app. */}
+                {m.role === 'assistant' && m.content !== STOPPED_ANSWER_TEXT && !(streaming && i === messages.length - 1) && (
+                  <ReportAnswer
+                    messageId={m.id}
+                    answer={m.content}
+                    question={messages.slice(0, i).reverse().find((x) => x.role === 'user')?.content}
+                    sessionId={sessionId}
+                    token={token}
+                    language={language.code}
+                  />
                 )}
                 {/* Follow-up question chips — appear after the last assistant answer */}
                 {m.role === 'assistant' && !streaming && !!m.followUpQuestions && m.followUpQuestions.length > 0 && (
