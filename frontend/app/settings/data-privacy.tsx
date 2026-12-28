@@ -38,7 +38,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 // every screen reads the single source, operatorIdentity.ts (Varuna Moses,
 // grievances@askdhara.in, owner-confirmed 17 Nov). This screen shows the
 // officer's name and opens /grievance, which shows the email.
-import { grievanceOfficerName as GRIEVANCE_OFFICER_NAME, isGrievanceContactPlaceholder, privacyContactEmail } from '@/src/operatorIdentity';
+import { operatorName, operatorPlace, grievanceOfficerName as GRIEVANCE_OFFICER_NAME, isGrievanceContactPlaceholder, privacyContactEmail } from '@/src/operatorIdentity';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
 // ── Contact constants ─────────────────────────────────────────────────────────
 // SUPPORT_EMAIL is the general privacy / data-controller inbox (Callistus,
@@ -782,12 +782,12 @@ export default function DataPrivacyScreen() {
 
         <Text style={styles.reviewNote}>
           Pending legal and implementation review. This flow is intended to support rights under
-          India&apos;s DPDP Act 2023 and Canada&apos;s PIPEDA. It is not a certification and has
+          India&apos;s DPDP Act 2023. It is not a certification and has
           not been confirmed as sufficient.
         </Text>
 
         <Text style={styles.operatorNote}>
-          DHARA is operated by MSafe Solutions Inc. (Canada) and Calviltech Digital Solutions Pvt Ltd (India).
+          {`${operatorName} · ${operatorPlace}`}
         </Text>
 
         {/* Spacer */}

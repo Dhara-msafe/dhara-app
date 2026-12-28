@@ -12,8 +12,10 @@
  * It is intentionally distinct from grievanceContactEmail (the statutory
  * DPDP grievance officer role handled by Varuna Moses).
  */
-export const operatorName = 'MSafe Solutions Inc.';
-export const indiaEntity = 'Calviltech Digital Solutions Pvt Ltd';
+// 29 Dec 2026 (owner): one company runs DHARA, from its office in Pune.
+export const operatorName = 'Calviltech Digital Solutions Pvt Ltd';
+export const operatorPlace = 'Pune, India';
+export const indiaEntity = operatorName;
 export const grievanceOfficerName = 'Varuna Moses';
 export const grievanceContactEmail = 'grievances@askdhara.in'; // B-70 owner-confirmed 17 Nov
 export const privacyContactEmail = 'callistus@askdhara.in';

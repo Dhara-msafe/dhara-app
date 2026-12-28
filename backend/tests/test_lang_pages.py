@@ -20,7 +20,7 @@ from services import lang_text
 CODES = ("hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or", "as", "ne", "ur", "sd", "mai", "kok", "sa", "doi", "ks", "brx", "mni", "sat")
 SLOT = re.compile(r"\{\d\}")
 # Words that stay in English on purpose.
-KEPT = re.compile(r"DHARA|Dhara|WhatsApp|MSafe Solutions|STOP|OK|Google Maps|Asha|\b[AP]M\b")
+KEPT = re.compile(r"DHARA|Dhara|WhatsApp|Calviltech Digital Solutions|STOP|OK|Google Maps|Asha|\b[AP]M\b")
 
 
 def left_in_english(html: str) -> list[str]:
