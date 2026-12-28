@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { comingSoonFor } from '@/src/preview/comingSoon';
+import { ComingSoonScreen } from '@/src/preview/ComingSoonGate';
 import { View, Text, Image, Pressable, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -52,7 +54,15 @@ const FACT_LABELS: Record<string, string> = {
 
 // Read-only view of a scan saved by POST /api/scan/notice — reached from the
 // "Documents" tab. Supports both v1 (summary only) and v2 (structured) saved scans.
+// 28 Dec 2026 (Callistus): Scan a notice shows only "Coming soon", on phones too.
+const SCAN_SOON = comingSoonFor('/scan/x');
+
 export default function ScanDetail() {
+  if (SCAN_SOON) return <ComingSoonScreen entry={SCAN_SOON} />;
+  return <ScanDetailScreen />;
+}
+
+function ScanDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { token, loading: authLoading } = useAuth();
