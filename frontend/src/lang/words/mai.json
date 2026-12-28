@@ -6630,5 +6630,7 @@
  "optional": "नहि भरब तैयो चलत",
  "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi आ मोबाइल डाटा बंद करू। पहिने दोसर फोनसँ ऐप आ मैसेजक फोटो लिअ, किएक तँ ओ सबूत अछि। तकर बाद अहाँ जे ऐप वा फाइल खोललहुँ से हटा दिअ। दोसर फोनसँ बैंक, ईमेल आ UPI केर पासवर्ड आ PIN बदलू। फोन ठीक भेल कि नहि पक्का नहि हो, तँ फोटोक बैकअप लऽ फोन रीसेट करू।",
  "Source: Election Commission letter of {0}.": "स्रोत: चुनाव आयोगक पत्र, {0}।",
- "Source: All India Radio News, {0}.": "स्रोत: ऑल इंडिया रेडियो समाचार, {0}।"
+ "Source: All India Radio News, {0}.": "स्रोत: ऑल इंडिया रेडियो समाचार, {0}।",
+ "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "पूरा समय एकटा सूचना देखाइत रहैत अछि। सुरक्षित छी बतौला, चेक-इन कएला या यात्राक समय खतम भेला पर शेयर अपने बंद भऽ जाइत अछि — आ अहाँ एकरा कखनो बंद कऽ सकै छी।",
+ "Agree": "ठीक अछि"
 }

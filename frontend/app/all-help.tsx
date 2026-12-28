@@ -10,6 +10,7 @@ import { translate } from '@/src/lang/translate';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { UI_V22_P8, UI_V22_S6 } from '@/src/uiV22Flags';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { comingSoonFor } from '@/src/preview/comingSoon';
 import { EXPERT_REVIEWS_ENABLED } from '@/src/expertReview/flag';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 
@@ -57,7 +58,7 @@ export default function AllHelp() {
     { id: 'safety', label: tr('all.sec.visitor', lang), cards: [
       { icon: 'globe-outline', title: tr('all.intlvisitor', lang), sub: tr('all.intlvisitor.sub', lang), route: '/visitor' },
     ] },
-  ], [lang, familyJourneyOn]);
+  ].map((g) => ({ ...g, cards: g.cards.map((x) => (comingSoonFor(x.route) ? { ...x, sub: 'Coming soon' } : x)) })), [lang, familyJourneyOn]);
 
   const filtered = useMemo(() => {
     const byCategory = filter === 'all' ? groups : groups.filter(g => g.id === filter);

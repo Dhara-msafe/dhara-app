@@ -6630,5 +6630,20 @@
  "optional": "விருப்பம்",
  "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi, மொபைல் டேட்டாவை ஆஃப் செய்யுங்கள். முதலில் வேறு ஃபோனால் அந்த ஆப்பையும் மெசேஜ்களையும் படம் எடுங்கள், அவை ஆதாரம். பிறகு நீங்கள் திறந்த ஆப் அல்லது ஃபைலை நீக்குங்கள். வேறு ஃபோனிலிருந்து வங்கி, இமெயில், UPI பாஸ்வேர்டுகளையும் PIN-களையும் மாற்றுங்கள். ஃபோன் சரியாக இருக்கிறதா என்று உறுதியாகத் தெரியவில்லை என்றால், புகைப்படங்களை பேக்கப் எடுத்துவிட்டு ஃபோனை ரீசெட் செய்யுங்கள்.",
  "Source: Election Commission letter of {0}.": "ஆதாரம்: தேர்தல் ஆணையத்தின் கடிதம், {0}.",
- "Source: All India Radio News, {0}.": "ஆதாரம்: ஆல் இந்தியா ரேடியோ செய்தி, {0}."
+ "Source: All India Radio News, {0}.": "ஆதாரம்: ஆல் இந்தியா ரேடியோ செய்தி, {0}.",
+ "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "முழு நேரமும் ஒரு அறிவிப்பு தெரியும். நீங்கள் பாதுகாப்பாக இருப்பதாகக் குறித்தாலோ, செக்-இன் செய்தாலோ, பயண நேரம் முடிந்தாலோ பகிர்வு தானாக நிற்கும் — நீங்களும் எப்போது வேண்டுமானாலும் நிறுத்தலாம்.",
+ "Agree": "சம்மதம்",
+ "Report": "புகார் செய்",
+ "Report this answer": "இந்தப் பதிலைப் பற்றி புகார் செய்",
+ "Reported": "புகார் அனுப்பப்பட்டது",
+ "What is wrong with this answer?": "இந்தப் பதிலில் என்ன தவறு?",
+ "It is wrong or out of date": "இது தவறானது அல்லது பழையது",
+ "It could harm someone": "இது யாருக்காவது தீங்கு செய்யலாம்",
+ "It is offensive": "இது புண்படுத்துகிறது",
+ "Something else": "வேறு ஏதாவது",
+ "Tell us more (optional)": "மேலும் சொல்லுங்கள் (விருப்பம்)",
+ "The DHARA team will see your question, this answer and your note.": "உங்கள் கேள்வி, இந்தப் பதில், உங்கள் குறிப்பு ஆகியவற்றை DHARA குழு பார்க்கும்.",
+ "Send report": "புகாரை அனுப்பு",
+ "Could not send the report. Please try again.": "புகாரை அனுப்ப முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+ "Thank you. Our team will check this answer.": "நன்றி. எங்கள் குழு இந்தப் பதிலைச் சரிபார்க்கும்."
 }
