@@ -60,12 +60,6 @@ export const COMING_SOON: ComingSoonEntry[] = [
     reason: 'The eCourts connection is being set up.',
     icon: 'search-outline',
   },
-  {
-    routes: ['/forgot-password'],
-    title: 'Reset password by email',
-    reason: 'Email sending is being set up. Use Continue with Google, or ask us to reset it.',
-    icon: 'mail-outline',
-  },
 ];
 
 function matches(pathname: string, route: string): boolean {
