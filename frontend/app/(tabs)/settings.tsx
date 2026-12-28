@@ -694,7 +694,7 @@ export default function Settings() {
         </View>
 
         <View testID="copyright-block" style={styles.copyBlock}>
-          <Text style={styles.copyLine}>© {new Date().getFullYear()} MSafe Solutions Inc.</Text>
+          <Text style={styles.copyLine}>© {new Date().getFullYear()} DHARA</Text>
           <Text style={styles.copySub}>Calviltech Digital Solutions Pvt Ltd · All rights reserved</Text>
         </View>
 
