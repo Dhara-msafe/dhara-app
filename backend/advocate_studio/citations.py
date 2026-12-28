@@ -282,9 +282,12 @@ def _tokens(text: str) -> list[tuple[str, str]]:
     return [(re.sub(r"\W", "", m).lower(), m) for m in re.findall(r"\w+(?:'\w+)?", text)]
 
 
-def _clean_page(text: str) -> str:
+CUT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]\s*")  # the sign for a word cut at the end of a line
+
+
+def clean_page(text: str) -> str:
     """A page of a law report without its running title and the letters in its margin."""
-    lines = [x for x in text.replace("\r", "").split("\n") if x.strip()]
+    lines = [x for x in CUT.sub("", text).replace("\r", "").split("\n") if x.strip()]
     kept = [x for n, x in enumerate(lines) if not re.fullmatch(r"\W*(?:[A-Ha-h]|\d{1,4})\W*", x) and not (n < 14 and len(x) < 130 and _HEADER.search(x))]
     return "\n".join(kept)
 
@@ -297,7 +300,7 @@ def compare_quote(quote: str, pages: list[str]) -> dict:
     """
     source: list[tuple[str, str, int]] = []
     for n, page in enumerate(pages, 1):
-        source += [(norm, raw, n) for norm, raw in _tokens(_clean_page(page))]
+        source += [(norm, raw, n) for norm, raw in _tokens(clean_page(page))]
     # A capital letter alone is usually the A to H printed in the margin of the reports.
     margin = [bool(re.fullmatch(r"[A-H]", raw)) for _, raw, _ in source]
     slim = [i for i in range(len(source)) if not margin[i]]

@@ -47,6 +47,10 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def seconds_since(at: str) -> float:
+    return (datetime.now(timezone.utc) - datetime.fromisoformat(at)).total_seconds()
+
+
 def fingerprint(value) -> str:
     return sha(json.dumps(value, sort_keys=True, ensure_ascii=False, default=str))
 
@@ -420,7 +424,8 @@ def gaps(ws: dict) -> list[str]:
         out.append(f"{len(failed)} law search{'es' if len(failed) > 1 else ''} failed. A failed search is not an empty result.")
     if any(r["outcome"] == "empty" for r in research["runs"]):
         out.append("Some searches found nothing in DHARA's library. That does not mean there is no law or remedy.")
-    out.append("Court judgments were not searched. DHARA's library holds Acts and sections only.")
+    out.append("Reported Supreme Court judgments were searched. High Court, unreported and very recent judgments were not." if ws.get("judgment_searches")
+               else "Court judgments were not searched. DHARA's law library holds Acts and sections only.")
     unchecked = [a for a in research["authorities"] if any(a["checks"][k] != "yes" for k in AUTHORITY_CHECKS)]
     if unchecked:
         out.append(f"{len(unchecked)} of {len(research['authorities'])} authorities are not fully checked.")

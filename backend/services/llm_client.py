@@ -307,7 +307,7 @@ class LlmChat:
                         if self.system_message else []) + self._history
             resp = await client.chat.completions.create(
                 model=self.model, messages=messages,
-                max_tokens=self._max_tokens(), **self._extra())
+                max_completion_tokens=self._max_tokens(), **self._extra())
             text = resp.choices[0].message.content or ""
         self._history.append({"role": "assistant", "content": text})
         return text
@@ -347,7 +347,7 @@ class LlmChat:
                         if self.system_message else []) + self._history
             stream = await client.chat.completions.create(
                 model=self.model, messages=messages,
-                max_tokens=self._max_tokens(), stream=True, **self._extra())
+                max_completion_tokens=self._max_tokens(), stream=True, **self._extra())
             async for chunk in stream:
                 piece = (chunk.choices[0].delta.content or "") if chunk.choices else ""
                 if piece:

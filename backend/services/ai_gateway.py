@@ -40,6 +40,10 @@ from config.settings import (
     TRANSLATE_MODEL,
     SCAN_PROVIDER,
     SCAN_MODEL,
+    RESEARCH_PROVIDER,
+    RESEARCH_MODEL,
+    RESEARCH_CHECK_PROVIDER,
+    RESEARCH_CHECK_MODEL,
 )
 
 logger = logging.getLogger("ai_gateway")
@@ -84,6 +88,17 @@ SCAN_SPEC = ModelSpec(
     timeout_s=float(os.getenv("SCAN_TIMEOUT_S", "90")),
     max_retries=0,
 )
+
+# Judgment research in Advocate Studio: one model writes, one checks.
+def _research_spec(provider: str, model: str) -> ModelSpec:
+    # The same object as PRIMARY, so that it follows when probe_models() switches the model.
+    if (provider, model) == (PRIMARY.provider, PRIMARY.model):
+        return PRIMARY
+    return ModelSpec(provider=provider, model=model, timeout_s=120.0, max_retries=0)
+
+
+RESEARCH_SPEC = _research_spec(RESEARCH_PROVIDER, RESEARCH_MODEL)
+RESEARCH_CHECK_SPEC = _research_spec(RESEARCH_CHECK_PROVIDER, RESEARCH_CHECK_MODEL)
 
 # ── API-key resolver ──────────────────────────────────────────────────────────
 # `EMERGENT_OFF=1` flips the app onto a company-owned key (COMPANY_LLM_KEY),

@@ -855,6 +855,183 @@ def test_the_export_names_who_verified_each_citation(cases):
     cases(t)
 
 
+# ── Ask the judgments ────────────────────────────────────────────────────────
+
+REPORT = {
+    "c1": ["Headnote: arrest. The reporter says arrest is never allowed at all in dowry cases under section 498-A.",
+           "CRIMINAL APPELLATE JURISDICTION: Criminal Appeal No. 1 of 2014.\n"
+           "1. Counsel for the State argued that a police officer may arrest at once in every dowry case without any reasons.\n" + "It was a long hearing before us. " * 12,
+           "2. We hold that the police officer must record reasons in writing before he makes an arrest for an offence under section 498-A.\n" + "That is our view of the law on this. " * 10],
+    "c2": ["CIVIL ORIGINAL JURISDICTION: Writ Petition.\n"
+           "1. The procedure for arrest must be fair, just and reasonable, and it cannot be arbitrary, fanciful or oppressive.\n" + "This is what the article asks for. " * 10],
+}
+GOOD_POINT = {"text": "The police officer must record reasons before an arrest.",
+              "sources": [{"p": "?c1", "quote": "the police officer must record reasons in writing before he makes an arrest"}]}
+
+
+@pytest.fixture()
+def asked(cases, monkeypatch):
+    """The judgments with a stand-in model. `asked.reply` is what it answers, `asked.seen` what it was sent."""
+    from advocate_studio import case_law, judgment_search, legal_answer
+
+    class Model:
+        reply, labels, down, seen, metered = {"for": [GOOD_POINT]}, None, False, [], 0
+
+        def __init__(self, system):
+            self.system = system
+
+        def with_params(self, **_):
+            return self
+
+        async def send_message(self, msg):
+            asked.seen.append(msg.text)
+            if asked.down:
+                raise RuntimeError("model is down")
+            if self.system == legal_answer._PLAN:
+                return json.dumps({"queries": ["arrest reasons section 498-A Penal Code"]})
+            if self.system == legal_answer._CHECK:
+                return json.dumps({"labels": asked.labels or ["yes"] * msg.text.count("POINT ")})
+            # The model answers with the number of the paragraph that holds the words.
+            key = next((k for k, x in re.findall(r"\[(P\d+)\][^\n]*\n([^\n]*)", msg.text) if "We hold" in x), "P1")
+            return "Here it is: " + json.dumps(asked.reply).replace("?c1", key)
+
+    asked = Model
+    asked.seen = []
+
+    async def pages(db, case_id):
+        if case_id not in REPORT:
+            raise case_law.NotReady("not there")
+        return REPORT[case_id]
+
+    async def words(db, query, limit):
+        return ["c1", "c2", "c3"]
+    monkeypatch.setattr(case_law, "judgment_pages", pages)
+    monkeypatch.setattr(judgment_search, "_by_words", words)
+    monkeypatch.setattr(legal_answer, "build_chat", lambda _id, system, spec: Model(system))
+    monkeypatch.setattr(legal_answer, "ai_ready", lambda: True)
+
+    async def meter(user, kind):
+        asked.metered += 1
+    monkeypatch.setattr("api.advocate_studio_router.meter_llm_use", meter)
+
+    def go(test):
+        async def t(s):
+            await prepare(s)
+            await s.db.judgment_heads.insert_many([{"_id": c, "text": "Arrest. Held that reasons are needed."} for c in ("c1", "c2", "c3")])
+            await test(s)
+        cases(t)
+    asked.go = staticmethod(go)
+    return asked
+
+
+async def ask(s, question="When may the police arrest under section 498-A?", use_ai=True):
+    a = await s.m("POST", "/questions", status=202, json={"question": question, "use_ai": use_ai})
+    for _ in range(200):
+        await asyncio.sleep(0.01)
+        a = await s.m("GET", f"/questions/{a['id']}")
+        if a["stage"] in ("done", "failed"):
+            return a
+    raise AssertionError("still running")
+
+
+def test_an_answer_shows_the_words_of_the_judgment(asked):
+    async def t(s):
+        before = s.view["rev"]
+        a = await ask(s)
+        [p] = a["result"]["for"]
+        [src] = p["sources"]
+        assert p["support"] == "yes" and src["case"]["neutral"] == "2014 INSC 463" and src["page"] == 3
+        assert src["quote"] in " ".join(" ".join(REPORT["c1"]).split()) and a["result"]["dropped"] == 0
+        assert a["result"]["unopened"] == 1  # c3 has no copy, and the person is told
+        assert not any("never allowed" in x["text"] for c in a["result"]["cases"] for x in c["passages"])  # the reporter's words
+        view = await s.call("GET", f"/matters/{s.view['id']}")
+        assert view["rev"] == before and any("Supreme Court judgments were searched" in g for g in view["gaps"])
+    asked.go(t)
+
+
+@pytest.mark.parametrize("point", [
+    {"text": "It is so.", "sources": [{"p": "P99", "quote": "the police officer must record reasons in writing before he makes an arrest"}]},
+    {"text": "It is so.", "sources": [{"p": "?c1", "quote": "the police officer may arrest any person whenever he thinks fit to do so"}]},
+    {"text": "It is so.", "sources": []},
+    {"text": "It is so.", "sources": "P1"},
+    {"text": "Lalita Kumari v. State of U.P. says the same.", "sources": GOOD_POINT["sources"]},
+    {"text": "This is settled by (2014) 2 SCC 1.", "sources": GOOD_POINT["sources"]},
+    "nonsense",
+])
+def test_a_point_without_proof_is_not_shown(asked, point):
+    asked.reply = {"for": [point, GOOD_POINT], "against": None, "gaps": ["See Lalita Kumari v. State of U.P.", "Bail is not covered."]}
+
+    async def t(s):
+        r = (await ask(s))["result"]
+        assert [p["text"] for p in r["for"]] == [GOOD_POINT["text"]] and r["dropped"] == 1
+        assert r["gaps"] == ["Bail is not covered."]
+    asked.go(t)
+
+
+def test_a_misquoted_word_is_replaced_by_the_judgment(asked):
+    asked.reply = {"for": [{**GOOD_POINT, "sources": [{"p": "?c1", "quote": "the police officer should record reasons in writing before he makes an arrest"}]}]}
+
+    async def t(s):
+        [p] = (await ask(s))["result"]["for"]
+        assert p["sources"][0]["quote"] == "the police officer must record reasons in writing before he makes an arrest"
+    asked.go(t)
+
+
+def test_the_second_reading_drops_or_marks_points(asked):
+    extra = {**GOOD_POINT, "text": "The police officer must record reasons within 24 hours."}
+    asked.reply, asked.labels = {"for": [GOOD_POINT, GOOD_POINT, extra], "against": [GOOD_POINT]}, ["no", "partly", "yes", "yes"]
+
+    async def t(s):
+        r = (await ask(s))["result"]
+        assert [p["support"] for p in r["for"]] == ["partly", "partly"] and r["dropped"] == 1  # "24" is in no paragraph
+        asked.labels = ["yes"]  # not one for each point, so none can be trusted
+        r = (await ask(s))["result"]
+        assert {p["support"] for p in r["for"] + r["against"]} == {"unchecked"}
+    asked.go(t)
+
+
+def test_a_model_that_is_down_is_not_an_empty_answer(asked):
+    asked.down = True
+
+    async def t(s):
+        a = await ask(s)
+        assert a["stage"] == "failed" and a["result"] is None and "did not give a usable answer" in a["error"]
+        a = await ask(s, use_ai=False)  # searching still works
+        assert a["stage"] == "done" and len(a["result"]["cases"]) == 3 and a["result"]["model"] is None
+        assert asked.metered == 1  # and is not counted as a paid answer
+    asked.go(t)
+
+
+def test_the_model_never_gets_the_clients_name(asked):
+    async def t(s):
+        a = await ask(s, "Can Aster Components sue Meridian, and can Aster ask for arrest of its director?")
+        sent = " ".join(asked.seen)
+        assert "the client sue the other side" in a["asked"] and "Aster" not in sent and "Meridian" not in sent
+        assert "4,80,000" not in sent and "Aster" in a["question"]
+    asked.go(t)
+
+
+def test_who_may_ask_the_judgments(asked, monkeypatch):
+    from advocate_studio import legal_answer
+
+    async def t(s):
+        a = await ask(s)
+        body = {"question": "May the police arrest at once?", "use_ai": True}
+        await s.m("GET", "/questions", who="stranger", status=404)
+        await s.m("GET", f"/questions/{a['id']}", who="stranger", status=404)
+        await s.m("POST", "/questions", who="reviewer", status=403, json=body)
+        assert (await s.m("GET", "/questions", who="reviewer"))["items"][0]["id"] == a["id"]
+        await s.db.st_answers.insert_one({"id": "x", "matter_id": s.view["id"], "stage": "write", "at": "2026-01-01T00:00:00+00:00", "error": None})
+        assert (await s.m("GET", "/questions/x"))["stage"] == "failed"  # the server stopped half way
+        monkeypatch.setattr(legal_answer, "ai_ready", lambda: False)
+        await s.m("POST", "/questions", status=503, json=body)
+        await s.m("DELETE", f"/questions/{a['id']}")
+        await s.m("GET", f"/questions/{a['id']}", status=404)
+        await s.m("DELETE", "")
+        assert not await s.db.st_answers.count_documents({})
+    asked.go(t)
+
+
 def test_the_case_list_file_is_whole():
     import gzip
 

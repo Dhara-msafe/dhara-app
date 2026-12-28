@@ -1,5 +1,5 @@
 /** The words shown for the server's values, in one place. */
-import type { CheckKey, CheckValue, CitationState, CitationStatus, DocKind, FactState, Handover, NoteLabel, StageKey, StudioDoc } from './api';
+import type { AskStage, CheckKey, CheckValue, CitationState, CitationStatus, DocKind, FactState, Handover, NoteLabel, StageKey, StudioDoc } from './api';
 
 type Tone = 'info' | 'warn' | 'good' | 'bad' | 'plain';
 
@@ -79,9 +79,15 @@ export const CITE_SOURCES: { value: CiteSource; label: string }[] = [
   { value: 'law_report', label: 'Printed law report' }, { value: 'paid_service', label: 'Paid research service' },
 ];
 
-export type SectionKey = StageKey | 'citations' | 'orders' | 'contracts' | 'judgments' | 'handover' | 'history';
+/** What is happening while an answer is made, in order. */
+export const ASK_STEPS: { stage: AskStage; label: string; ai?: boolean }[] = [
+  { stage: 'search', label: 'Searching the judgments' }, { stage: 'open', label: 'Opening the full judgments' },
+  { stage: 'write', label: 'Writing the answer from them', ai: true }, { stage: 'check', label: 'Checking every quote and case', ai: true },
+];
+
+export type SectionKey = StageKey | 'citations' | 'orders' | 'contracts' | 'judgments' | 'handover' | 'history' | 'ask';
 export const SECTION_TITLES: Record<SectionKey, string> = {
   instructions: 'Instructions', documents: 'Documents', facts: 'Facts and dates', research: 'Research', draft: 'Memorandum',
   review: 'Review and export', citations: 'Citation check', orders: 'Orders and tasks', contracts: 'Contract review', judgments: 'Judgment reader',
-  handover: 'Evidence handover', history: 'History',
+  handover: 'Evidence handover', history: 'History', ask: 'Ask the judgments',
 };
