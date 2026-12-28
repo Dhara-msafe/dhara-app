@@ -20,8 +20,16 @@ test('every printed page asks for A4', () => {
 });
 
 test('the printed complaint starts the second language on a new sheet', () => {
-  const html = complaintPrintHtml('Police Complaint', 'To,\nOfficer\n\nI < you\n\n--- HINDI TRANSLATION ---\n\nसेवा में,\n\n---\nFREE LEGAL AID');
+  const html = complaintPrintHtml('Police Complaint', 'To,\nOfficer\n\nI < you\n\n--- HINDI TRANSLATION ---\n\nसेवा में,\n\nविषय: चोरी\n\nहस्ताक्षर: ____________\nTest');
   assert.equal(html.match(/<section>/g)?.length, 2);
   assert.ok(!html.includes('TRANSLATION') && !html.includes('---'));
-  assert.ok(html.includes('I &lt; you') && html.includes('FREE LEGAL AID'));
+  assert.ok(html.includes('I &lt; you'));
+  assert.ok(html.includes('<p class="subject">विषय: चोरी</p>') && html.includes('<p class="sign">'));
+});
+
+test('the date on the first line of the complaint goes to the right', () => {
+  const html = complaintPrintHtml('Police Complaint', 'Date: 28 December 2026\n\nTo\nOfficer\n\nDate of incident: 27 December 2026');
+  assert.ok(html.includes('<p class="date">Date: 28 December 2026</p>'));
+  assert.equal(html.match(/class="date"/g)?.length, 1);
+  assert.ok(!html.includes('<h1>'));
 });

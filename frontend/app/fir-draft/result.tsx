@@ -13,8 +13,9 @@ import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE, useAuth } from '@/src/auth';
+import { TextAsWritten } from '@/src/lang/components';
 import { theme } from '@/src/theme';
-import { complaintPrintHtml } from '@/src/letterHtml';
+import { complaintParts, complaintPrintHtml, isSubject } from '@/src/letterHtml';
 import { printHtml } from '@/src/letterPdf';
 import { extraLetter, handOver, phoneStolen, spAnswers, type ComplaintSession } from '@/src/fir/complaintLetters';
 import FirSectionDrawer, { SectionItem, DroppedSection } from '@/src/components/FirSectionDrawer';
@@ -328,7 +329,19 @@ export default function FIRResult() {
             <Ionicons name="document-text-outline" size={18} color={NAVY} />
             <Text style={styles.draftTitle}>Complaint letter (draft)</Text>
           </View>
-          <Text testID="fir-result-draft-text" style={styles.draftText} selectable>{draftText}</Text>
+          <View testID="fir-result-draft-text" style={styles.paper}>
+            {complaintParts(letterText).map((part, n) => (
+              <View key={n} style={[styles.letter, n > 0 && styles.nextLetter]}>
+                {!!part.date && <TextAsWritten style={[styles.draftText, { textAlign: 'right' }]} selectable>{part.date}</TextAsWritten>}
+                {part.paragraphs.map((p, i) => (
+                  <TextAsWritten key={i} style={[styles.draftText, isSubject(p) && { fontFamily: 'InterBold' }]} selectable>{p}</TextAsWritten>
+                ))}
+              </View>
+            ))}
+          </View>
+          {suggestedSections.length > 0 && (
+            <Text style={styles.letterNote}>The BNS sections named above are suggestions only. They are indicative and have not been separately verified. The investigating officer decides the final sections.</Text>
+          )}
         </View>
 
         {/* Action buttons */}
@@ -489,7 +502,11 @@ const styles = StyleSheet.create({
   },
   draftHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   draftTitle: { fontSize: 13, fontFamily: 'InterBold', color: NAVY },
-  draftText: { fontSize: 12, color: '#2D2D2D', lineHeight: 19, fontFamily: Platform.OS === 'ios' ? 'Courier New' : 'monospace' },
+  paper: { backgroundColor: '#fff', borderRadius: 8, padding: 18, borderWidth: 1, borderColor: BORDER },
+  letter: { gap: 14 },
+  nextLetter: { marginTop: 24, paddingTop: 24, borderTopWidth: 1, borderTopColor: BORDER },
+  draftText: { fontSize: 14, color: '#1C1C1C', lineHeight: 22, fontFamily: 'Inter' },
+  letterNote: { marginTop: 12, fontFamily: 'Inter', fontSize: 12, color: MUTED, lineHeight: 17 },
 
   // Actions
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
