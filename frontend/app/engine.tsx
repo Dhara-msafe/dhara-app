@@ -25,6 +25,7 @@ import { useMissingReport } from '@/src/home/missingFiles';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
+import { comingSoonFor } from '@/src/preview/comingSoon';
 
 const c = theme.colors;
 
@@ -135,23 +136,27 @@ export default function DharaEngine() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Start something new</Text>
-          {TOOLS.map((t) => (
+          {TOOLS.map((t) => {
+            // 28 Dec 2026 (Callistus): a gated tool (Scan a notice) says only "Coming soon".
+            const sub = comingSoonFor(t.route) ? 'Coming soon' : t.sub;
+            return (
             <Pressable
               key={t.key}
               style={(s) => [styles.toolCard, focusRingStyle(s)]}
               testID={`engine-tool-${t.key}`}
               onPress={() => router.push(t.route as any)}
               accessibilityRole="button"
-              accessibilityLabel={`${t.title}. ${t.sub}`}
+              accessibilityLabel={`${t.title}. ${sub}`}
             >
               <View style={styles.toolIcon}><Ionicons name={t.icon} size={22} color={c.gold} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.toolTitle}>{t.title}</Text>
-                <Text style={styles.toolSub}>{t.sub}</Text>
+                <Text style={styles.toolSub}>{sub}</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={c.onSurfaceTertiary} />
             </Pressable>
-          ))}
+            );
+          })}
         </View>
 
         <View style={styles.footer}>
