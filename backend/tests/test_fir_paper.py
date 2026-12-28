@@ -73,3 +73,9 @@ def test_the_date_in_the_translated_letter(line):
 def test_nothing_the_person_said_is_lost():
     draft = f"To\nThe Station House Officer\n\nA free legal aid office sent me.\n\nSignature: ____________\nTest Person\n\n{AI_NOTE}"
     assert fir_pdf.letter_for_paper(draft) == draft.split("\n\n---")[0]
+
+
+@pytest.mark.parametrize("subject", ["Subject: Complaint of theft", "विषय: शिकायत: चोरी", "பொருள்: புகார்"])
+def test_the_subject_has_an_empty_line_on_both_sides(subject):
+    paper = fir_pdf.letter_for_paper(f"To\nPolice Station: ____________\n{subject}\nSir/Madam,\n\nMy phone was taken.")
+    assert paper == f"To\nPolice Station: ____________\n\n{subject}\n\nSir/Madam,\n\nMy phone was taken."
