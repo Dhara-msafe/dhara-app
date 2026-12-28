@@ -161,7 +161,9 @@ export async function openExternal(url: string): Promise<OpenResult> {
       }
     }
   }
-  await Linking.openURL(url);
+  // A browser opens links in a new tab. An iPhone would leave that tab empty after a call.
+  if (channel === 'dialler' && Platform.OS === 'web') window.location.assign(url);
+  else await Linking.openURL(url);
   return 'opened';
 }
 
