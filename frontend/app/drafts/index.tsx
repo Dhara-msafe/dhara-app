@@ -21,7 +21,7 @@ const GROUPS = [
 export default function DraftsList() {
   const router = useRouter();
   const { user } = useAuth();
-  const isPro = !!user?.is_pro;
+  const isPro = PRO_UPGRADE_ENABLED && !!user?.is_pro;
   const remaining = user?.drafts_remaining ?? 1;
 
   return (

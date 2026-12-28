@@ -12,7 +12,7 @@ import {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { API_BASE, useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { SosPill112 } from '@/src/ui/kit';
@@ -58,7 +58,14 @@ const STATUS_TITLE: Record<MySubmission['status'], string> = {
   expired: 'We could not confirm your payment in time',
 };
 
+// No paid plan for now: this page sends people to Home until this is switched on.
+const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
+
 export default function PayUpi() {
+  return PRO_UPGRADE_ENABLED ? <PayUpiScreen /> : <Redirect href="/(tabs)/home" />;
+}
+
+function PayUpiScreen() {
   // V-07 (D-17, 17 Nov 2026): submitting a payment needs the person to be
   // signed in; the payment is added to that account (no typed email).
   const { token, user, loading: authLoading, forceLogout } = useAuth();

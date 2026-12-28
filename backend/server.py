@@ -60,6 +60,7 @@ from states import STATES, STATE_BY_CODE, is_valid_state, state_name
 from langpolicy import needs_language_repair, repair_prompt, needs_retrieval_translation
 from fir_storage import init_storage as _init_fir_storage
 from config.settings import (
+    PRO_PLAN_ENABLED,
     SERVER_CHAT_MODEL, SERVER_CHAT_PROVIDER, EMERGENT_LLM_KEY,
     LANGUAGES, FEATURE_CHAT, FEATURE_VOICE, FEATURE_FIR,
     FEATURE_COURT, FEATURE_VOTER, FEATURE_BILLING, FEATURE_MISSING_PERSON,
@@ -288,7 +289,7 @@ api = APIRouter(prefix="/api")
 
 # ── Modular routers (Phase 1 extraction) ─────────────────────────────────────
 # db/corpus_db/current_user and shared utilities live in dependencies.py (single connection)
-from dependencies import db, corpus_db, current_user, current_user_optional, hash_pw, check_pw, make_token, public_user, meter_llm_use, build_system_prompt, translate_for_retrieval, logger, check_admin_key as _check_admin_key  # noqa: E501
+from dependencies import has_pro, db, corpus_db, current_user, current_user_optional, hash_pw, check_pw, make_token, public_user, meter_llm_use, build_system_prompt, translate_for_retrieval, logger, check_admin_key as _check_admin_key  # noqa: E501
 from api.auth_router     import router as auth_router
 from api.whatsapp_webhook_router import router as whatsapp_webhook_router
 from api.shield_pin_router import router as shield_pin_router
@@ -566,8 +567,16 @@ class IntakeSubmitIn(BaseModel):
     answers: Optional[dict] = None  # structured {question_id: answer}
 
 # ---------- Helpers ----------
+def _require_paid_plan() -> None:
+    """Never take money while there is nothing to sell. Webhooks stay open so a
+    payment already on its way is still recorded."""
+    if not PRO_PLAN_ENABLED:
+        raise HTTPException(503, "DHARA is free to use. There is nothing to pay for.")
+
+
 @api.post("/billing/checkout")
 async def create_checkout(body: CheckoutIn, user: dict = Depends(current_user)):
+    _require_paid_plan()
     if not STRIPE_API_KEY:
         raise HTTPException(500, "Stripe not configured")
     if user.get("is_pro"):
@@ -678,7 +687,7 @@ async def razorpay_config():
         # Only advertise the India payment path when the server can actually
         # verify a payment. Without keys we cannot prove anyone paid, so the
         # option is hidden rather than granted on trust.
-        "enabled": bool(razor_client),
+        "enabled": PRO_PLAN_ENABLED and bool(razor_client),
         "handle": RAZORPAY_ME_HANDLE,
         "link_url": RAZORPAY_ME_URL,
         "key_id_public": RAZORPAY_KEY_ID or None,
@@ -698,6 +707,7 @@ async def razorpay_submit_payment(body: RazorpayVerifyIn, user: dict = Depends(c
     trusting the pasted id whenever server keys were missing, which let anyone
     unlock Pro for free by typing "pay_" followed by anything.
     """
+    _require_paid_plan()
     if user.get("is_pro"):
         return {"is_pro": True, "already_pro": True}
 
@@ -935,13 +945,13 @@ async def pricing():
         "billing_type": "one_time",
         "providers": {
             "stripe": {
-                "enabled": bool(STRIPE_API_KEY),
+                "enabled": PRO_PLAN_ENABLED and bool(STRIPE_API_KEY),
                 "currency": "USD",
                 "amount_label": PRO_PRICE_USD_LABEL,
                 "regions": ["Canada", "International"],
             },
             "razorpay": {
-                "enabled": bool(razor_client),
+                "enabled": PRO_PLAN_ENABLED and bool(razor_client),
                 "currency": "INR",
                 "amount_label": PRO_PRICE_LABEL,
                 "regions": ["India"],
@@ -2288,7 +2298,7 @@ async def get_my_data_summary(user: dict = Depends(current_user)):
             "created_at": user.get("created_at", ""),
             "language":   user.get("language", "en"),
             "state":      user.get("state", ""),
-            "is_pro":     user.get("is_pro", False),
+            "is_pro":     has_pro(user),
         },
         "consent": {
             "version":    consent_entry.get("notice_version") if consent_entry else user.get("terms_version"),

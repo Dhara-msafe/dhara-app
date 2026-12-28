@@ -95,9 +95,14 @@ PRO_PRICE_USD       = int(os.environ.get("PRO_PRICE_USD",   "500"))
 PRO_PRICE_USD_LABEL = os.environ.get("PRO_PRICE_USD_LABEL", "$5")
 PRO_FREE_SAMPLES    = int(os.environ.get("PRO_FREE_SAMPLES","5"))
 DRAFTS_FREE         = int(os.environ.get("DRAFTS_FREE",     "1"))
-# Paid plans are not on sale yet, so a limit would leave people with no way to
-# write a second notice. Turn this on together with payments.
-DRAFTS_LIMIT_ENABLED = os.environ.get("DRAFTS_LIMIT_ENABLED", "false").strip().lower() == "true"
+# 28 Dec 2026: there is no paid plan. While this is off, every account is the
+# same: no Pro badge, no Pro answers, no paywall, no question limit per person
+# (guests included), and the payment endpoints refuse to start a payment.
+# Pro marks already stored on accounts are kept, only ignored.
+PRO_PLAN_ENABLED = os.environ.get("PRO_PLAN_ENABLED", "false").strip().lower() == "true"
+# A limit without a paid plan would leave people with no way to write a second
+# notice, so it needs both switches.
+DRAFTS_LIMIT_ENABLED = PRO_PLAN_ENABLED and os.environ.get("DRAFTS_LIMIT_ENABLED", "false").strip().lower() == "true"
 
 
 def drafts_remaining(used: int) -> int:
@@ -107,7 +112,17 @@ def drafts_remaining(used: int) -> int:
 
 # ── Rate limits ────────────────────────────────────────────────────────────────
 FREE_DAILY_QUERIES  = int(os.environ.get("FREE_DAILY_QUERIES",  "30"))
+# Most AI uses (question, spoken question, read-aloud) one person can make in a
+# day while there is no paid plan. 0 = no limit. Only against misuse.
+PERSON_DAILY_LLM_CALLS = max(0, int(os.environ.get("PERSON_DAILY_LLM_CALLS", "0")))
+# Sent to phone apps that still show "questions left today" or the guest limit.
+UNLIMITED_FOR_OLD_APPS = 999
+# Daily stop for the whole app. Off (28 Dec 2026): Ask is being tested without
+# any question limit. Its own switch, so that an APP_DAILY_LLM_CALLS already set
+# on a server does not bring the stop back.
+APP_DAILY_CAP_ENABLED = os.environ.get("APP_DAILY_CAP_ENABLED", "false").strip().lower() == "true"
 APP_DAILY_LLM_CALLS = int(os.environ.get("APP_DAILY_LLM_CALLS", "3000"))
+# Only matters when one of the daily limits above is switched on.
 # Voice clips still turned into text after a daily limit is used up, so that a
 # spoken emergency reaches Ask's danger check just as a typed one does.
 # Bounded per person, per clip and across the app so it can't become free dictation.

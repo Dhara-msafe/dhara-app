@@ -60,7 +60,7 @@ const LIVE: Record<ComingSoonKey, (s: LiveSwitches) => boolean> = {
   family:    () => true,
   voice:     (s) => s.voice,
   lawyer:    (s) => s.lawyer,
-  pro:       (s) => s.pro,
+  pro:       () => true,           // 28 Dec 2026: no paid plan for now, so nothing is promised
   campus:    (s) => s.campus,
   land:      () => false,          // "Coming soon" in All help
   rti:       () => false,          // "Coming soon" in All help

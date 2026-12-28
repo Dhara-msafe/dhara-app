@@ -66,6 +66,9 @@ def world(monkeypatch):
     db, heard = _Db(), []
     monkeypatch.setattr(deps, "db", db)
     monkeypatch.setattr(cr, "db", db)
+    # Both limits are off by default (28 Dec 2026); this is about when they are on.
+    monkeypatch.setattr(deps, "PRO_PLAN_ENABLED", True)
+    monkeypatch.setattr(deps, "APP_DAILY_CAP_ENABLED", True)
     monkeypatch.setattr(deps, "FREE_DAILY_QUERIES", 2)
     monkeypatch.setattr(deps, "OVER_LIMIT_VOICE_CLIPS", 3)
 
@@ -103,6 +106,23 @@ def test_spoken_emergency_at_the_limit_comes_back_as_text(world):
     text = _speak()["text"]
     assert cr._is_immediate_danger(text)          # what /chat/stream lets past the limit
     assert heard == [None, None, cr.OVER_LIMIT_VOICE_SECONDS]   # only the extra clip is shortened
+
+
+def test_per_person_ceiling_without_a_paid_plan(world, monkeypatch):
+    monkeypatch.setattr(deps, "PRO_PLAN_ENABLED", False)
+    monkeypatch.setattr(deps, "PERSON_DAILY_LLM_CALLS", 1)
+    _speak()
+    assert _speak()["text"]
+    assert world[1] == [None, cr.OVER_LIMIT_VOICE_SECONDS]
+
+
+def test_no_limit_at_all_when_limits_are_off(world, monkeypatch):
+    monkeypatch.setattr(deps, "PRO_PLAN_ENABLED", False)
+    monkeypatch.setattr(deps, "APP_DAILY_CAP_ENABLED", False)
+    for _ in range(10):
+        _speak()
+        assert _read_aloud().media_type == "audio/mpeg"
+    assert set(world[1]) == {None}
 
 
 def test_extra_clips_run_out(world):
