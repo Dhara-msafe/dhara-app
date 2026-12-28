@@ -28,6 +28,8 @@
  */
 import { Alert, Linking, Platform, Share, type ShareContent } from 'react-native';
 import * as SMS from 'expo-sms';
+import { getAppLang } from './lang/store';
+import { translate } from './lang/translate';
 
 export type Channel = 'dialler' | 'sms' | 'external_share';
 export type Decision = 'live' | 'simulate' | 'disabled';
@@ -48,10 +50,11 @@ const POLICY: Record<Profile, Record<Channel, Decision>> = {
   // sms_only: real SMS/share; calls stay simulated (NF-SAFETY-02).
   sms_only:       { dialler: 'simulate', sms: 'live',     external_share: 'live' },
   // push_only (7 Dec 2026): alerts reach the trusted circle ONLY as app push
-  // notifications sent by the server. No SMS and no share sheet from the app.
+  // notifications sent by the server. No SMS from the app. The phone's share
+  // menu is not an alert (28 Dec 2026): the person shares their own letter.
   // The dialler stays live so SOS can still call 112 in a live build (a call
   // she places herself, not a message to her circle). Backend: push_only.
-  push_only:      { dialler: 'live',     sms: 'simulate', external_share: 'simulate' },
+  push_only:      { dialler: 'live',     sms: 'simulate', external_share: 'live' },
   production:     { dialler: 'live',     sms: 'live',     external_share: 'live' },
 };
 
@@ -63,8 +66,10 @@ export function channelDecision(channel: Channel): Decision {
 }
 
 /** A real dispatch happens only when the master switch is live AND the active
- * profile marks the channel live. */
+ * profile marks the channel live. The share menu needs only the profile: it
+ * sends nothing by itself, the person picks the app and presses send. */
 export function shouldDispatch(channel: Channel): boolean {
+  if (channel === 'external_share') return channelDecision(channel) === 'live';
   return OUTBOUND_LIVE && channelDecision(channel) === 'live';
 }
 
@@ -156,7 +161,9 @@ export async function openExternal(url: string): Promise<OpenResult> {
       }
     }
   }
-  await Linking.openURL(url);
+  // A browser opens links in a new tab. An iPhone would leave that tab empty after a call.
+  if (channel === 'dialler' && Platform.OS === 'web') window.location.assign(url);
+  else await Linking.openURL(url);
   return 'opened';
 }
 
@@ -209,12 +216,31 @@ export async function openStaticPage(url: string): Promise<void> {
   }
 }
 
-/** Drop-in replacement for Share.share. */
+/** Closing the share menu is not an error. */
+function closedByPerson(error: any) {
+  if (error?.name !== 'AbortError') throw error;
+  return { action: Share.dismissedAction } as const;
+}
+
+/** Shares a file from a browser that can do it. False: share the words instead. */
+export async function shareWebFile(file: File): Promise<boolean> {
+  if (!shouldDispatch('external_share') || !navigator.canShare?.({ files: [file] })) return false;
+  await navigator.share({ files: [file] }).catch(closedByPerson);
+  return true;
+}
+
+/** Opens the phone's own share menu (WhatsApp, mail and so on). A browser
+ * without one copies the text instead. */
 export async function shareExternal(content: ShareContent, options?: Parameters<typeof Share.share>[1]) {
   if (!shouldDispatch('external_share')) {
     const text = 'message' in content && content.message ? content.message : ('url' in content ? content.url ?? '' : '');
     showSimulated(`Share:\n${String(text).slice(0, 300)}`, channelDecision('external_share') === 'disabled');
     return { action: Share.dismissedAction } as const;
   }
-  return Share.share(content, options);
+  if (Platform.OS === 'web' && typeof navigator.share !== 'function') {
+    await navigator.clipboard.writeText([content.message, content.url].filter(Boolean).join('\n'));
+    window.alert(translate('Copied to clipboard', getAppLang()));
+    return { action: Share.sharedAction } as const;
+  }
+  return Share.share(content, options).catch(closedByPerson);
 }
