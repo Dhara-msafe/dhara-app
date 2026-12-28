@@ -287,7 +287,7 @@ export default function ChatScreen() {
    */
   const [voiceBanner, setVoiceBanner] = useState<{ title: string; message: string } | null>(null);
   // SOS emergency banner: shown after a bare-distress reply (c1_sos SSE flag)
-  const [hasSosBanner, setHasSosBanner] = useState(false);
+  const [hasSosBanner, setHasSosBanner] = useState<false | 'danger' | 'crisis'>(false);
   const voiceBannerTimerRef = useRef<any>(null);
   const notify = useCallback((title: string, message: string) => {
     if (Platform.OS === 'web') {
@@ -818,7 +818,7 @@ export default function ChatScreen() {
         // SSE session-frame update against a stale in-flight response.
         const capturedConvKey = convKeyRef.current;
         const stateMeta: { prompt: string | null; note: string | null } = { prompt: null, note: null };
-        const sosMeta: { triggered: boolean } = { triggered: false };
+        const sosMeta: { triggered: false | 'danger' | 'crisis' } = { triggered: false };
         const guestMeta: {
           count: number | null; limit: number | null; warning: boolean;
           limitReached: boolean; limitMessage: string | null;
@@ -881,9 +881,9 @@ export default function ChatScreen() {
               case 'delta':
                 if (typeof payload.content === 'string') acc += payload.content;
                 if (payload.c1_sos === true) {
-                  sosMeta.triggered = true;
+                  sosMeta.triggered = payload.crisis === true ? 'crisis' : 'danger';
                   // At once: the answer itself can take several seconds.
-                  if (capturedConvKey === convKeyRef.current) setHasSosBanner(true);
+                  if (capturedConvKey === convKeyRef.current) setHasSosBanner(sosMeta.triggered);
                 }
                 break;
               case 'final':
@@ -1026,7 +1026,7 @@ export default function ChatScreen() {
 
         // SOS emergency banner: show when the backend flagged c1_sos
         if (sosMeta.triggered) {
-          setHasSosBanner(true);
+          setHasSosBanner(sosMeta.triggered);
         }
 
         // Auto-speak the reply unless the user has muted (header mute button
@@ -2688,7 +2688,7 @@ export default function ChatScreen() {
         <ChatBackdrop />
         {/* SOS Emergency Banner — shown after a distress reply, dismissible */}
         {hasSosBanner && (
-          <SosEmergencyBanner onDismiss={() => setHasSosBanner(false)} language={language.code} />
+          <SosEmergencyBanner onDismiss={() => setHasSosBanner(false)} language={language.code} crisis={hasSosBanner === 'crisis'} />
         )}
         <ScrollView
           testID="chat-reading-area"

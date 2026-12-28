@@ -93,7 +93,7 @@ const SHARE_HOST = /^\s*https?:\/\/(wa\.me|api\.whatsapp\.com|t\.me)\b/i;
 /** Emergency-service short codes — SMS must NEVER be auto-composed to these
  * (dialler to them is allowed; the user initiates the call). */
 const EMERGENCY_NUMBERS = new Set([
-  '112', '100', '101', '102', '108', '1091', '1098', '181', '1930', '139', '1073',
+  '112', '100', '101', '102', '108', '1091', '1098', '181', '1930', '139', '1073', '14416',
 ]);
 
 // Verified test contacts for closed-testing SMS (comma-separated E.164 / local).

@@ -88,6 +88,7 @@ from engine.answer_generator import (
 from engine.approval_evidence import check_section_correspondence_approval as _check_corr_approval
 # AQF Phase 1b — jurisdiction-state unification (FEATURE_MATTER_CONTEXT_V2)
 from engine.models import FEATURE_MATTER_CONTEXT_V2, resolve_jurisdiction_state
+from engine.crisis_support import asks_about_law, crisis_reply, is_self_harm
 from engine.danger_phrases import CALL_112_LINE, is_danger_in_app_languages
 from engine.output_guard import validate_dhara_text, looks_like_refusal, CANNOT_CONFIRM_MESSAGE
 from engine.general_lane import (
@@ -276,10 +277,49 @@ _EMERGENCY_BANNER = {
 }
 
 
-def _emergency_fallback(language: str) -> str:
+# Used instead of _EMERGENCY_PROMPT when the danger is the person's own wish to
+# die and they also asked a legal question (engine/crisis_support.py).
+_CRISIS_PROMPT = """
+
+CARE MODE (mandatory, overrides other style rules):
+The user says they want to die or hurt themselves, and also asks something legal. A fixed message with helpline numbers is already shown above your reply, so do not repeat numbers. Your reply must:
+- Be warm, calm and short. Never judge, blame, argue or describe any method of self-harm.
+- Answer only the legal question, in the simplest words.
+- Never say or suggest that they did something criminal by feeling this way.
+"""
+
+
+def _emergency_lead(message: str, language: str) -> str:
+    """What stands above the answer: the helpline message for someone who may
+    hurt themselves, the 112 line for everyone else in danger."""
+    if not is_self_harm(message):
+        return _EMERGENCY_BANNER.get(language, _EMERGENCY_BANNER["en"])
+    care = crisis_reply(language)
+    if _is_immediate_danger(message):   # someone else is hurting them too
+        return f"{_EMERGENCY_BANNER.get(language, _EMERGENCY_BANNER['en'])}\n\n{care}"
+    return care
+
+
+def _sos_flags(message: str) -> dict:
+    """c1_sos: the app shows its red bar. crisis: that bar offers Tele-MANAS."""
+    return {"c1_sos": True, **({"crisis": True} if is_self_harm(message) else {})}
+
+
+def _distress_reply(message: str, language: str) -> Optional[str]:
+    """A fixed reply that needs no AI and no quota, or None."""
+    if is_self_harm(message):
+        return _emergency_lead(message, language)
+    if FEATURE_C1_CONVERSATIONAL_REPLIES and is_bare_distress(message):
+        return get_conversational_template("distress_sos", language)
+    return None
+
+
+def _emergency_fallback(language: str, message: str = "") -> str:
     """The whole reply to an emergency when there is no answer to give: no
     matching law, the AI failed, or its text was blocked. Never "consult an
     advocate", which sends someone in danger away without a number."""
+    if is_self_harm(message):
+        return _emergency_lead(message, language)
     return (
         get_conversational_template("distress_sos", language)
         or _EMERGENCY_BANNER.get(language, _EMERGENCY_BANNER["en"])
@@ -296,16 +336,19 @@ def _emergency_fallback(language: str) -> str:
 # No LLM call, no guest-question increment, no Pro-sample consumption.
 def _gate_safety_stream(message: str, language: str, emergency: bool, session_frame: dict):
     _sos_text = None
-    _flag = None
-    if emergency:
+    _flags = {}
+    if is_self_harm(message):
+        _sos_text = _emergency_lead(message, language)
+        _flags = _sos_flags(message)
+    elif emergency:
         _sos_text = _EMERGENCY_BANNER.get(language, _EMERGENCY_BANNER["en"])
-        _flag = "emergency"
+        _flags = {"emergency": True}
     elif FEATURE_C1_CONVERSATIONAL_REPLIES and is_bare_distress(message):
         _sos_text = (
             get_conversational_template("distress_sos", language)
             or _EMERGENCY_BANNER.get(language, _EMERGENCY_BANNER["en"])
         )
-        _flag = "c1_sos"
+        _flags = _sos_flags(message)
     if not _sos_text:
         return None
 
@@ -314,7 +357,7 @@ def _gate_safety_stream(message: str, language: str, emergency: bool, session_fr
 
     async def _gen():
         yield _sse(session_frame)
-        yield _sse({"type": "delta", "content": _sos_text, _flag: True})
+        yield _sse({"type": "delta", "content": _sos_text, **_flags})
         yield _sse({"type": "done"})
 
     return StreamingResponse(
@@ -559,7 +602,11 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     now = datetime.now(timezone.utc).isoformat()
     # DHARA-P0-4: immediate-danger assessment runs FIRST — before the guest
     # C1 counter, the SOS fast-path and every conversational shortcut below.
-    _emergency = _is_immediate_danger(body.message)
+    _self_harm = is_self_harm(body.message)
+    # Self-harm with a legal question is answered like an emergency: the
+    # helplines first, then the answer. Without one, the fixed reply is all.
+    _care_only = _self_harm and not asks_about_law(body.message)
+    _emergency = _self_harm or _is_immediate_danger(body.message)
 
     # -------- Guest Mode: 24h expiry + 5-question quota --------
     # Guests are real `users` docs (is_guest=True, minted by POST /api/auth/guest)
@@ -617,7 +664,10 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                 # quota wall must NEVER gate a life-safety response. This reply
                 # is deterministic: it does not call the LLM and does not consume
                 # a guest question.
-                if _emergency:
+                if _self_harm:
+                    yield _guest_sse({"type": "delta", "content": _emergency_lead(body.message, body.language),
+                                      **_sos_flags(body.message)})
+                elif _emergency:
                     _banner = _EMERGENCY_BANNER.get(body.language, _EMERGENCY_BANNER["en"])
                     yield _guest_sse({"type": "delta", "content": _banner, "emergency": True})
                 elif FEATURE_C1_CONVERSATIONAL_REPLIES and is_bare_distress(body.message):
@@ -644,7 +694,8 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         # deny-list and return the caring SOS reply — they must also not
         # consume a guest question.
         _c1_pre = (
-            FEATURE_C1_CONVERSATIONAL_REPLIES
+            _care_only
+            or FEATURE_C1_CONVERSATIONAL_REPLIES
             and not _emergency
             and (
                 is_bare_distress(body.message)
@@ -781,8 +832,9 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     # "bachao", "মদ্দ করুন") — longer messages with legal context go through
     # the normal pipeline unchanged.  At this point mode / tier / guest data
     # are all settled so we can emit a complete SSE session frame immediately.
-    if FEATURE_C1_CONVERSATIONAL_REPLIES and not _emergency and is_bare_distress(body.message):
-        _sos_reply = get_conversational_template("distress_sos", body.language)
+    # A self-harm message gets its fixed reply here too, in every language.
+    if _care_only or not _emergency:
+        _sos_reply = _distress_reply(body.message, body.language)
         if _sos_reply:
             def _sse_sos(obj: dict) -> bytes:
                 return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n".encode("utf-8")
@@ -801,7 +853,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                     "guest_warning": guest_warning,
                 })
                 # c1_sos flag tells the frontend to show the persistent emergency banner
-                yield _sse_sos({"type": "delta", "content": _sos_reply, "c1_sos": True})
+                yield _sse_sos({"type": "delta", "content": _sos_reply, **_sos_flags(body.message)})
                 _ts = datetime.now(timezone.utc).isoformat()
                 await db.messages.insert_one({
                     "id": str(uuid.uuid4()),
@@ -812,7 +864,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                     "language": body.language,
                     "mode": mode,
                     "model_provider": "dhara_c1",
-                    "model_name": "distress_sos",
+                    "model_name": "crisis_support" if _self_harm else "distress_sos",
                     "tier": "guest" if is_guest else ("pro" if is_pro_user else "free"),
                     "sample_consumed": False,
                     "status": "ok",
@@ -1637,7 +1689,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
     system_prompt = augment_prompt_with_actor_conduct_lock(system_prompt, _v2_classify)
     # DHARA-P0-4: immediate-danger guard (computed at the top of chat_stream).
     if _emergency:
-        system_prompt += _EMERGENCY_PROMPT
+        system_prompt += _CRISIS_PROMPT if _self_harm else _EMERGENCY_PROMPT
         if not _DOMESTIC_FACT_RE.search(body.message or ""):
             retrieved = [it for it in retrieved if not _DV_ACT_RE.search(str(it.get("act", "")) + " " + str(it.get("citation", "")))]
             db_hits = [h for h in db_hits if not _DV_ACT_RE.search(str(h.get("act_name", "")))]
@@ -1939,9 +1991,9 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         # shows it in the normal chat bubble.
         if early_refusal:
             # Localize the refusal into the user's selected language (falls back to English)
-            refusal_text = _emergency_fallback(body.language) if _emergency else localize_refusal(early_refusal, body.language)
+            refusal_text = _emergency_fallback(body.language, body.message) if _emergency else localize_refusal(early_refusal, body.language)
             # c1_sos: the app also shows its red bar with call buttons.
-            yield sse({"type": "delta", "content": refusal_text, **({"c1_sos": True} if _emergency else {})})
+            yield sse({"type": "delta", "content": refusal_text, **(_sos_flags(body.message) if _emergency else {})})
             await save_assistant(refusal_text, error=None)
             await save_case_state(db, session_id, _v2_state)
             if CITATION_GUARD_ENABLED and _citation_payloads:
@@ -1959,7 +2011,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
             yield sse({"type": "status", "state": "thinking"})
         if _emergency:
             # The red bar with call buttons comes first; the answer takes seconds.
-            yield sse({"type": "delta", "content": "", "c1_sos": True})
+            yield sse({"type": "delta", "content": "", **_sos_flags(body.message)})
         _t_model = time.monotonic()
         _timing["t_model"] = _t_model
 
@@ -1994,8 +2046,8 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                     logger.exception("LLM fallback stream error")
                     errored = str(e2)[:300]
             if errored and _emergency:
-                sos = _emergency_fallback(body.language)
-                yield sse({"type": "delta", "content": "", "c1_sos": True})
+                sos = _emergency_fallback(body.language, body.message)
+                yield sse({"type": "delta", "content": "", **_sos_flags(body.message)})
                 yield sse({"type": "final", "content": sos})
                 await save_assistant(sos, error=errored)
                 yield sse({"type": "done"})
@@ -2083,10 +2135,10 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
 
         # DHARA-P0-4: always lead an immediate-danger answer with 112.
         if _emergency and not errored and (sanitized or full):
-            _banner = _EMERGENCY_BANNER.get(body.language, _EMERGENCY_BANNER["en"])
+            _banner = _emergency_lead(body.message, body.language)
             sanitized = f"{_banner}\n\n{sanitized or full}"
         elif _emergency and not errored:
-            sanitized = _emergency_fallback(body.language)
+            sanitized = _emergency_fallback(body.language, body.message)
 
         # ── Phase 1 hotfix: final output guard + citation-after-answer gate ──
         # Runs ONLY on this DHARA-authored prose variable — never on a
@@ -2099,7 +2151,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
             _clean, _blocked, _repeats = validate_dhara_text(_candidate)
             if _blocked:
                 logger.warning("citation_guard | output_blocked | reason=unverified_marker_or_banned_word")
-                sanitized = _emergency_fallback(body.language) if _emergency else CANNOT_CONFIRM_MESSAGE
+                sanitized = _emergency_fallback(body.language, body.message) if _emergency else CANNOT_CONFIRM_MESSAGE
                 _suppress_citations = True
                 await _log_late_refusal("output_guard_blocked")
             else:
@@ -2446,7 +2498,7 @@ async def _asked_in_danger_recently(user_id: str) -> bool:
         {"_id": 0, "content": 1},
     ).sort("timestamp", -1).to_list(10)
     return any(
-        _is_immediate_danger(r.get("content") or "") or is_bare_distress(r.get("content") or "")
+        is_self_harm(r.get("content") or "") or _is_immediate_danger(r.get("content") or "") or is_bare_distress(r.get("content") or "")
         for r in rows
     )
 
@@ -2555,6 +2607,8 @@ async def chat_followup(body: ChatFollowupIn, user: dict = Depends(current_user)
 
     # Skip for C1 / distress turns — greetings, thanks and SOS replies have
     # no legal topic to follow up on, and generating chips wastes an LLM call.
+    if is_self_harm(body.message):
+        return {"questions": []}
     if FEATURE_C1_CONVERSATIONAL_REPLIES and (
         is_bare_distress(body.message)
         or (

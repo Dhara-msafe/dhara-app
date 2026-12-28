@@ -19,9 +19,16 @@ const SOS_NUMBERS = [
   { label: '1091', desc: 'Women' },
   { label: '100', desc: 'Police' },
 ] as const;
+// After a self-harm message: Tele-MANAS, the government's free mental health
+// helpline, first; then 112.
+const CRISIS_NUMBERS = [
+  { label: '14416', desc: 'Tele-MANAS' },
+  { label: '112', desc: 'Emergency' },
+] as const;
 
-export function SosEmergencyBanner({ onDismiss, language }: { onDismiss: () => void; language: string }) {
+export function SosEmergencyBanner({ onDismiss, language, crisis = false }: { onDismiss: () => void; language: string; crisis?: boolean }) {
   const headline =
+    crisis ? 'Talk to someone free' :
     language === 'hi' ? 'तुरंत खतरा? अभी कॉल करें' :
     language === 'mr' ? 'आत्ता धोका आहे? लगेच कॉल करा' :
     language === 'ta' ? 'இப்போதே ஆபத்தா? உடனே அழையுங்கள்' :
@@ -56,7 +63,7 @@ export function SosEmergencyBanner({ onDismiss, language }: { onDismiss: () => v
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={{ color: '#FFFFFF', fontFamily: 'InterBold', fontSize: 12 }}>{headline}</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {SOS_NUMBERS.map(({ label, desc }) => (
+          {(crisis ? CRISIS_NUMBERS : SOS_NUMBERS).map(({ label, desc }) => (
             <Pressable
               key={label}
               testID={`sos-call-${label}`}
