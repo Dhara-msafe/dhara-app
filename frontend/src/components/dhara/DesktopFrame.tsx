@@ -42,6 +42,7 @@ export const CALM_ROUTES = [
   '/family-journey',
   '/guardian',
   '/advocate-studio', // an advocate's desk: documents need the room the promo rail takes
+  '/expert-reviews', // the 13-week table needs the same room
 ] as const;
 
 export function isCalmRoute(pathname: string | null | undefined): boolean {
@@ -113,7 +114,7 @@ export function DesktopFrame({ children }: { children: ReactNode }) {
   // the disclaimer, the rail is dropped on Home so the main column uses it.
   const sidebarSosOnHome = UI_V22_P6;
   const hideHomeRail = UI_V22_P6 && homeTidy;
-  const wide = !!pathname && pathname.startsWith('/advocate-studio');
+  const wide = !!pathname && (pathname.startsWith('/advocate-studio') || pathname.startsWith('/expert-reviews'));
   const [q, setQ] = useState('');
 
   const Item = ({ it }: { it: NavItem }) => (

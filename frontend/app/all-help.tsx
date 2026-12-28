@@ -10,6 +10,7 @@ import { translate } from '@/src/lang/translate';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { UI_V22_P8, UI_V22_S6 } from '@/src/uiV22Flags';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { EXPERT_REVIEWS_ENABLED } from '@/src/expertReview/flag';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 
 const c = theme.colors;
@@ -49,6 +50,7 @@ export default function AllHelp() {
       { icon: 'cart-outline', title: tr('j.consumer', lang), sub: tr('all.consumer.sub', lang), route: '/action-plan' },
       { icon: 'home-outline', title: tr('all.rent', lang), sub: tr('all.rent.sub', lang), route: '/action-plan' },
       { icon: 'briefcase-outline', title: tr('all.work', lang), sub: tr('all.work.sub', lang), route: '/action-plan' },
+      ...(EXPERT_REVIEWS_ENABLED ? [{ icon: 'ribbon-outline', title: 'Expert reviews', sub: 'A named professional checks and signs off your contract, HR handbook or cash flow', route: '/expert-reviews', isNew: true }] : []),
       { icon: 'checkbox-outline', title: tr('j.voter', lang), sub: tr('all.voter.sub', lang), route: '/(tabs)/voter-roll' },
       { icon: 'desktop-outline', title: tr('j.cyber', lang), sub: tr('all.cyber.sub', lang), route: '/fraud-checklist' },
     ] },
