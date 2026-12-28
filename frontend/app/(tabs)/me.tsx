@@ -1,6 +1,7 @@
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Image, Platform, Share } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Image, Platform } from 'react-native';
+import { shareExternal } from '@/src/outbound';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -72,7 +73,7 @@ export default function Me() {
     // iPhones cannot open the share sheet while another sheet is closing.
     if (Platform.OS === 'ios') await new Promise((done) => setTimeout(done, 450));
     try {
-      await Share.share({ message });
+      await shareExternal({ message });
     } catch {
       // Browsers without a share sheet: copy the invite instead.
       try { await Clipboard.setStringAsync(message); setInviteNote('Invite copied'); setTimeout(() => setInviteNote(null), 2500); } catch {}

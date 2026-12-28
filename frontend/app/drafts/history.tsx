@@ -11,9 +11,10 @@ import { draftByType } from '@/src/drafts';
 import { DraftHistoryItem, loadHistory, removeFromHistory } from '@/src/draftHistory';
 import { formatDateDMY } from '@/src/dateFormat';
 
-import { shareExternal, shouldDispatch } from '@/src/outbound';
+import { shouldDispatch } from '@/src/outbound';
 import { letterHtml, pdfFileName } from '@/src/letterHtml';
-import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { saveHtmlAsPdf, shareLetter } from '@/src/letterPdf';
+import { LetterPaper } from '@/src/ui/LetterPaper';
 import { DraftBadge } from '@/src/ui/DraftBadge';
 import { HowToSend } from '@/src/ui/HowToSend';
 // NF-UI-REV-10 (Group I, DHARA UI Revision v2.2.1): presentation-only
@@ -49,7 +50,7 @@ export default function DraftHistoryScreen() {
   };
 
   const onShare = async (item: DraftHistoryItem) => {
-    try { await shareExternal({ message: item.text }); } catch {}
+    try { await shareLetter(item.title, item.text); } catch {}
   };
 
   const onSave = (item: DraftHistoryItem) => {
@@ -128,7 +129,7 @@ export default function DraftHistoryScreen() {
 
                 <Pressable onPress={toggle} style={(s) => [focusRingStyle(s)]} accessibilityRole="button" accessibilityLabel={open ? 'Tap to collapse' : 'Tap to read in full'} accessibilityState={{ expanded: open }}>
                   <DraftBadge />
-                  <Text style={styles.preview} numberOfLines={open ? undefined : 3}>{item.text}</Text>
+                  {open ? <LetterPaper text={item.text} /> : <Text style={styles.preview} numberOfLines={3}>{item.text}</Text>}
 
                   <Text style={styles.expand}>{open ? 'Tap to collapse' : 'Tap to read in full'}</Text>
                 </Pressable>

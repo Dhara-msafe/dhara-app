@@ -88,7 +88,7 @@ function ScanDetailScreen() {
   const share = async () => {
     if (!detail) return;
     try {
-      await shareExternal({ message: `${detail.mode === 'draft' ? 'Drafted reply' : 'Document, explained'} — DHARA\n\n${detail.summary}` });
+      await shareExternal({ message: `${detail.mode === 'draft' ? 'Drafted reply' : 'Document, explained'}\n\n${detail.summary}` });
     } catch {}
   };
 

@@ -7,7 +7,7 @@
  * SLP (Crl.) 11263/2025, orders of 22 May and 5 August 2026.
  * No app name on these pages: they are the person's own letters.
  */
-import { escapeHtml } from '../letterHtml';
+import { escapeHtml, LETTER_STYLE } from '../letterHtml';
 import { answerRows, formatDate, hasChoice, isChild, papersList, showAnswer, type Answers } from './model';
 import type { MissingLang, Say } from './words';
 
@@ -20,21 +20,18 @@ export type LetterInput = {
 };
 
 const BLANK = '____________';
-const STYLE = `
-  @page { size: A4; margin: 15mm; }
-  body { font-family: 'Noto Sans', 'Noto Sans Devanagari', Arial, sans-serif; font-size: 10.5pt; line-height: 1.4; color: #111; margin: 0; }
-  h1 { font-size: 14pt; text-align: center; margin: 0 0 12pt; }
-  p { margin: 0 0 7pt; overflow-wrap: anywhere; }
+/** The look of every letter (letterHtml.ts), plus what only this one has. */
+const STYLE = `${LETTER_STYLE}
   table { width: 100%; border-collapse: collapse; margin: 0 0 11pt; }
-  th, td { border: 1px solid #999; padding: 3.5pt 7pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  th, td { padding: 0 0 5pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; font-weight: normal; }
   tr { break-inside: avoid; }
-  th { width: 38%; background: #f3f3f3; font-weight: bold; }
+  th { width: 40%; padding-right: 10pt; }
   .ask { break-after: avoid; }
-  ol { margin: 0 0 9pt; padding-left: 18pt; } li { margin-bottom: 4pt; }
-  .sign { break-inside: avoid; margin-top: 10pt; }
-  h2 { font-size: 12pt; margin: 14pt 0 6pt; } figure { margin: 0 0 12pt; break-inside: avoid; }
+  ol { margin: 0 0 11pt; padding-left: 18pt; } li { margin-bottom: 5pt; }
+  h2 { font-size: 11.5pt; margin: 0 0 11pt; } figure { margin: 0 0 12pt; break-inside: avoid; }
+  .photos { break-before: page; }
   .face { float: right; margin: 0 0 8pt 14pt; text-align: center; font-size: 9pt; }
-  .face img { display: block; margin: 0 auto 3pt; max-width: 38mm; max-height: 48mm; border: 1px solid #999; }
+  .face img { display: block; margin: 0 auto 3pt; max-width: 38mm; max-height: 44mm; border: 1px solid #999; }
   .rest { clear: both; }
   img { max-width: 100%; max-height: 360px; object-fit: contain; }
   @media screen { body { padding: 20px; max-width: 760px; margin: 0 auto; } }`;
@@ -43,7 +40,6 @@ const page = (lang: MissingLang, title: string, body: string) =>
   `<!DOCTYPE html>
 <html lang="${lang}"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>${escapeHtml(title)}</title>
 <style>${STYLE}</style></head><body>
-<h1>${escapeHtml(title)}</h1>
 ${body}
 </body></html>`;
 
@@ -58,9 +54,8 @@ function subjectOf(a: Answers, say: Say): string {
 const facePhoto = (a: Answers, photos: string[]) =>
   photos[0] ? `<figure class="face"><img src="${escapeHtml(photos[0])}"/><figcaption>${orBlank(a.missing_name)}</figcaption></figure>\n` : '';
 function signature(a: Answers, say: Say): string {
-  return `<div class="sign"><p>${escapeHtml(say('Yours faithfully,'))}</p>
-<p>${escapeHtml(say('Signature'))}: ${BLANK}${BLANK}</p>
-<p>${orBlank(a.reporter_name)}<br/>${escapeHtml(say('Address'))}: ${orBlank(a.reporter_address)}<br/>${escapeHtml(say('Mobile'))}: ${orBlank(a.reporter_mobile)}</p></div>`;
+  return `<p class="closing">${escapeHtml(say('Yours faithfully,'))}</p>
+<p class="sign">${escapeHtml(say('Signature'))}: ${BLANK}<br/>${orBlank(a.reporter_name)}<br/>${escapeHtml(say('Address'))}: ${orBlank(a.reporter_address)}<br/>${escapeHtml(say('Mobile'))}: ${orBlank(a.reporter_mobile)}</p>`;
 }
 
 /** Facts that make the search urgent, taken only from the answers. */
@@ -86,9 +81,9 @@ export function complaintHtml({ answers: a, lang, say, location, locationUrl, ph
     'Share these details with other police stations.',
     'Keep me informed about the search on the mobile number below.',
   ];
-  return page(lang, say('MISSING PERSON COMPLAINT'), `${facePhoto(a, photos)}<p>${t('Date')}: ${formatDate(now)}</p>
-<p>${t('To,')}<br/>${t('The Station House Officer')}<br/>${orBlank(a.police_station)}</p>
-<p><strong>${t('Subject: Missing person. Request to register an FIR')} – ${subjectOf(a, say)}</strong></p>
+  return page(lang, say('MISSING PERSON COMPLAINT'), `<p class="date">${t('Date')}: ${formatDate(now)}</p>
+${facePhoto(a, photos)}<p>${t('To,')}<br/>${t('The Station House Officer')}<br/>${orBlank(a.police_station)}</p>
+<p class="subject">${t('Subject: Missing person. Request to register an FIR')} – ${subjectOf(a, say)}</p>
 <p class="rest">${t('Sir / Madam,')}</p>
 <p>${t('I am reporting that the person described below is missing.')}${urgent.length ? ` <strong>${escapeHtml(urgent.join(' '))}</strong>` : ''}</p>
 <table>
@@ -99,7 +94,7 @@ ${rows.join('\n')}
 ${attached.length ? `<p><strong>${t('Attached')}:</strong> ${escapeHtml(attached.join('; '))}</p>` : ''}
 <p>${t('The information above is true to the best of my knowledge.')}</p>
 ${signature(a, say)}
-${photos.length ? `<h2>${t('Photographs')}</h2>${photos.map((src, i) => `<figure><img src="${escapeHtml(src)}"/><figcaption>${t('Photo')} ${i + 1}</figcaption></figure>`).join('')}` : ''}`);
+${photos.length ? `<div class="photos"><h2>${t('Photographs')}</h2>${photos.map((src, i) => `<figure><img src="${escapeHtml(src)}"/><figcaption>${t('Photo')} ${i + 1}</figcaption></figure>`).join('')}</div>` : ''}`);
 }
 
 /** To the Superintendent of Police, when the station did not register the FIR. */
@@ -121,9 +116,9 @@ export function spLetterHtml({ answers: a, lang, say, photos = [], now = new Dat
     'Keep me informed about the search on the mobile number below.',
   ];
   const urgent = urgentLines(a, say);
-  return page(lang, say('REQUEST TO REGISTER AN FIR FOR A MISSING PERSON'), `${facePhoto(a, photos)}<p>${t('Date')}: ${formatDate(now)}</p>
-<p>${t('To,')}<br/>${t('The Superintendent of Police / Commissioner of Police')}<br/>${orBlank(a.sp_district)}</p>
-<p><strong>${t('Subject: FIR not registered for a missing person. Section 173(4), Bharatiya Nagarik Suraksha Sanhita, 2023')} – ${subjectOf(a, say)}</strong></p>
+  return page(lang, say('REQUEST TO REGISTER AN FIR FOR A MISSING PERSON'), `<p class="date">${t('Date')}: ${formatDate(now)}</p>
+${facePhoto(a, photos)}<p>${t('To,')}<br/>${t('The Superintendent of Police / Commissioner of Police')}<br/>${orBlank(a.sp_district)}</p>
+<p class="subject">${t('Subject: FIR not registered for a missing person. Section 173(4), Bharatiya Nagarik Suraksha Sanhita, 2023')} – ${subjectOf(a, say)}</p>
 <p class="rest">${t('Sir / Madam,')}</p>
 <p>${t('I went to the police station named below to report a missing person. The FIR was not registered. I am sending you this information in writing under Section 173(4) of the Bharatiya Nagarik Suraksha Sanhita, 2023.')}${urgent.length ? ` <strong>${escapeHtml(urgent.join(' '))}</strong>` : ''}</p>
 <table>
