@@ -16,9 +16,10 @@ import { addToHistory } from '@/src/draftHistory';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { focusRingStyle } from '@/src/a11yFocus';
 
-import { shareExternal, shouldDispatch } from '@/src/outbound';
+import { shouldDispatch } from '@/src/outbound';
 import { letterHtml, pdfFileName } from '@/src/letterHtml';
-import { saveHtmlAsPdf } from '@/src/letterPdf';
+import { saveHtmlAsPdf, shareLetter } from '@/src/letterPdf';
+import { LetterPaper } from '@/src/ui/LetterPaper';
 import { DraftBadge } from '@/src/ui/DraftBadge';
 import { HowToSend } from '@/src/ui/HowToSend';
 
@@ -132,7 +133,7 @@ export default function DraftForm() {
   const onShare = async () => {
     if (!generated) return;
     try {
-      await shareExternal({ message: generated });
+      await shareLetter(spec.keepOffDevice ? 'Application' : spec.title, generated);
     } catch {}
   };
 
@@ -177,9 +178,9 @@ export default function DraftForm() {
                 </Text>
               </View>
             )}
-            <View style={styles.output} testID="draft-output">
+            <View testID="draft-output">
               <DraftBadge />
-              <Text style={styles.outputText} selectable>{generated}</Text>
+              <LetterPaper text={generated} />
             </View>
             <HowToSend steps={spec.howToSend} />
           </ScrollView>
@@ -334,11 +335,6 @@ const styles = StyleSheet.create({
   },
   inputMulti: { minHeight: 76, textAlignVertical: 'top' },
   hint: { color: theme.colors.onSurfaceTertiary, fontFamily: 'Inter', fontSize: 12, marginTop: theme.spacing.sm },
-  output: {
-    backgroundColor: theme.colors.surfaceSecondary, borderRadius: theme.radius.md,
-    borderWidth: 1, borderColor: theme.colors.border, padding: theme.spacing.lg,
-  },
-  outputText: { color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 12, lineHeight: 18 },
   actionBar: {
     flexDirection: 'row', gap: theme.spacing.md, padding: theme.spacing.lg,
     borderTopWidth: 1, borderTopColor: theme.colors.divider, backgroundColor: theme.colors.surface,
