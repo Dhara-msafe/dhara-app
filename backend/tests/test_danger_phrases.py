@@ -56,6 +56,9 @@ ORDINARY = {
 
 # How people really type it, in English and in English letters (29 Dec 2026).
 DANGER_LATIN = [
+    "call police", "please call the police", "send an ambulance", "emergency", "this is an emergency",
+    "there is a fire in my house", "my house is on fire", "there has been an accident", "he locked me in the room",
+    "someone broke into my house",
     "someone is killing me", "SOMEONE IS KILLING ME!!!", "someones killing me", "some one is killing me",
     "my husband is killing me", "someone is killing me what should i do", "they are killing me", "I am being killed",
     "someone is murdering me", "my father in law is beating me", "my husband is trying to murder me", "he is choking me",
@@ -68,6 +71,9 @@ DANGER_LATIN = [
     "mujhe bacha lo", "nannu champestunnadu", "nannu kapadandi", "ennai kolla varanga", "enne kollum",
 ]
 ORDINARY_LATIN = [
+    "what is an emergency under article 352", "how to call police for a noise complaint", "can i call the police if my landlord cuts water",
+    "my house was damaged in a fire, how do i claim insurance", "i had an accident last year, can i claim compensation",
+    "when was the emergency declared in india",
     "what is the punishment for murder", "my landlord is killing me with rent", "he hit me last month can i complain",
     "someone was killed in my village last year", "what is the punishment for stalking", "how to save me from tax",
     "how can I save money", "my employer is threatening to fire me", "can police beat a person in custody",

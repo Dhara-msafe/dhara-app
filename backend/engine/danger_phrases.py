@@ -55,6 +55,10 @@ _ENGLISH = [
     r"\b(someone|somebody|a man|a stranger|thieves|they) (just )?broke into my (house|home|room|flat)( (just )?now| help.*)?[ !.?]*$",
     r"\b(someone|somebody|he|she|they) (is|are) touching me\b", r"\b(my|our) (life|lives) (is|are) in danger\b",
     r"\b(scared|afraid) (that )?(he|she|they)( will|'ll| is going to| are going to) (hurt|kill|beat|harm|attack) me\b",
+    # Short calls for help, only when they are the whole message.
+    r"^\W*(please |pls |help |it'?s an? |this is an? |medical )*(emergency|(call|send) (the |an? )?(police|ambulance|112))( now| please| pls| help| immediately| fast| here| to my \w+)*\W*$",
+    r"\b(there is|there'?s) (a )?fire (in|at) (my|our) (house|home|flat|room|shop|building)\b",
+    r"^\W*(help |please )*(there has been|there'?s been|there is) an accident( now| help| please| here)*\W*$",
 ]
 
 # Hindi, Telugu, Tamil, Malayalam and others typed in English letters, as most
