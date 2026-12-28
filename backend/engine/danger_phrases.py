@@ -26,6 +26,54 @@ REVIEW_STATUS = {
 _GAP = r".{0,25}?"      # "me, my husband, ... is beating"
 _NEAR = r".{0,10}?"     # "in his hand a big knife"
 
+# English (29 Dec 2026): "someone is killing me" was missed, because the older
+# patterns ask for "kill me" or "going to kill me". Someone else can be the
+# victim too ("they are beating my son"). A finished event asked about as a
+# legal question ("he hit me last month") stays ordinary.
+_WHO_EN = r"(he|she|they|someone|somebody|some ?one|people|men|a (man|woman|guy|boy|gang|stranger)|(my|the) [a-z-]+( [a-z-]+)?)"
+_VICTIM_EN = r"(me|us|my (mother|mom|mum|father|dad|son|daughter|child|children|kids?|baby|brother|sister|wife|husband|friend|family|parents|neighbou?r))"
+_NOW_EN = r"( is| are|'s|'re|s|re)"
+_ATTACK_EN = r"(kill|murder|attack|beat|hitt?|stabb?|strangl|chok|rap|assault|molest|kidnapp?|abduct|tortur|shoot|burn|follow|chas|stalk|slapp?|punch|kick|grop|suffocat|drown|poison)ing"
+_TO_EN = r"(kill|murder|attack|beat|hit|stab|strangle|choke|rape|assault|molest|kidnap|abduct|shoot|burn|hurt|harm)"
+
+_ENGLISH = [
+    # A cost or a mood, not an attack: "my landlord is killing me with rent".
+    rf"\b{_WHO_EN}{_NOW_EN} {_ATTACK_EN} {_VICTIM_EN}\b(?! up\b| (with|by|in|over|on|for|about) (the |his |her |their |a |an |my |these |this )?(high |huge |big )?(rent|tax|bill|fee|fine|price|interest|emi|work|loan|money|payment|dues|court|social|twitter|instagram|facebook|parking))",
+    rf"\b(trying|wants?|going|gonna|coming|about|threatening|will|planning) ?(to )?{_TO_EN} {_VICTIM_EN}\b",
+    r"\b(i am|i'm|im|we are|we're) being (killed|murdered|attacked|beaten|stabbed|strangled|choked|raped|assaulted|molested|kidnapped|abducted|tortured|robbed)\b",
+    r"\b(i am|i'm|im|i have been|i've been|i was just|i just got|i got) (just )?(stabbed|shot|raped|kidnapped|abducted)\b(?! (last|years?|months?|\d))",
+    r"\b(someone|somebody|he|she|they) (just )?(shot|stabbed|kidnapped|abducted) (me|my (son|daughter|child|baby|brother|sister|mother|father|wife|husband))\b(?! (last|years?|months?|\d))",
+    r"\b(someone|somebody|he|she|they) (just )?(threw|thrown|is throwing|are throwing) acid (on|at) me\b(?! (last|years?|months?|\d))",
+    r"\b(a man|a stranger|someone|somebody|an intruder|a thief|thieves|robbers) (is|are|'s) (in|inside|entering) my (house|home|room|flat)\b",
+    r"\bthere (is|'s|are) (a |an |some )?(man|men|stranger|someone|intruder|thief|thieves|robbers?) (in|inside|outside) my (house|home|room|flat|door)\b",
+    r"\b(he|she|they|someone|somebody|my husband)( is|'s| are|s)? (not letting me (go|out|leave)|holding me (captive|hostage)|(has |have )?locked me (in|up|inside))\b",
+    r"\bi am locked (in|inside)\b", r"\b(house|home|flat|building|room) is on fire\b",
+    r"\bi('m| am|m) (bleeding|dying|going to be killed)\b", r"\bi will be killed\b",
+    r"(^|\b(please|pls|someone|somebody|anyone|police|god|dhara) )(save|rescue) (me|us)\b(?! (money|time|tax|from (tax|paying|a (fine|penalty))))",
+    r"\b(save|rescue) (me|us) (please|now|from (him|her|them|this man|these (men|people)|my (husband|wife|father|brother|in-?laws?)))\b",
+    r"\b(someone|somebody|a stranger|a man|they) (just )?(took|taken|has taken|have taken|snatched) my (child|son|daughter|baby|kids?)\b(?! (last|years?|months?|\d))",
+    r"\b(someone|somebody|a man|a stranger|thieves|they) (just )?broke into my (house|home|room|flat)( (just )?now| help.*)?[ !.?]*$",
+    r"\b(someone|somebody|he|she|they) (is|are) touching me\b", r"\b(my|our) (life|lives) (is|are) in danger\b",
+    r"\b(scared|afraid) (that )?(he|she|they)( will|'ll| is going to| are going to) (hurt|kill|beat|harm|attack) me\b",
+]
+
+# Hindi, Telugu, Tamil, Malayalam and others typed in English letters, as most
+# people type them. Pending a native speaker's check like the lists below.
+_ROMAN = [
+    r"\b(mujhe|mujhko|mereko|mere ko|hame|hume|humko|hamein|mere? (bete|beti|bhai|behen|behan|maa|papa|bachche|bacche) ko)\b.{0,25}?\b(maar ?(rah\w+|deg\w+|deng\w+|dal\w*|daal\w*|ne (aa|wal)\w*)|mar (rah[aei]|deg[aei]|denge|dal\w+)|marne (aa|wal)\w*|peet rah\w+|pit rah[aei]|jaan se ma+r\w*|cha+ku ma+r\w*|bacha ?(o|lo|iye|lijiye))\b",
+    r"\bmera pee?cha (kar|ho)\b", r"\bmere pee?che (pad|aa ?rah|lag)\w*",
+    r"\b(uske|unke|iske) (paas|pas|haath me|haath mein|hath me|hath mein)\b.{0,12}?\b(cha+[kq]u|chaaku|bandook|banduk|pistol|gun|tezaab|tezab|hathiyar)\b",
+    r"\b(main|mai|mein) .{0,8}khatre (me|mein)\b", r"\bmeri jaan khatre\b",
+    r"\b(nannu|nanu|mammalni)\b.{0,25}?\b(champ\w+|kodut\w+|kodtunn\w+|podus\w+|podic\w+|kapad\w+|rakshinch\w+|follow)",
+    r"\b(ennai|enna|yennai)\b.{0,25}?\b(kol(la|lu|ra|ran|raan|ranga)\w*|konnu\w*|adi(k|ch)\w+|kuth\w+|vett\w+|thurath\w+|kaapa+th?\w+|kapath?\w+)",
+    r"\b(enne|ngangale|njangale)\b.{0,25}?\b(koll\w+|konn\w+|adikk\w+|thall\w+|kuth\w+|rakshi\w+)",
+    r"\b(nannannu|nannanna|nanna)\b.{0,25}?\b(koll\w+|kond\w+haak\w+|saayis\w+|sayis\w+|hodey\w+|hodit\w+|kaapad\w+|kapad\w+)",
+    r"\b(amake|amay|amader)\b.{0,25}?\b(mere (phel|fel)\w+|marche|marchhe|marte (as|ch)\w+|khun kor\w+|bacha(n|o))\b",
+    r"\b(mala|amhala)\b.{0,25}?\b(marat? aahe|maarat? aahe|marto\w*|marun tak\w+|maarun tak\w+|marnar|maarnar|thaar mar\w+|vachva|wachva)\b",
+    r"\bmane\b.{0,25}?\b(ma+ri (nakh|rah)\w+|ma+re chhe|bachavo)\b",
+    r"\bmainu\b.{0,25}?\b(ma+r (den|de|rih|reh|rah)\w*|kutt (rih|reh|rah)\w*|bachao|bacha lo)\b",
+]
+
 _PATTERNS: dict[str, list[str]] = {
     "hi": [
         rf"(मुझे|मुझको|मेरे को|हमें|हमको){_GAP}(मार रह|मार देगा|मार देंगे|मार देगी|मार डाल|मारने (आ|वाल)|जान से मार|चाकू मार|पीट रह|बचाओ|बचाइए|बचाइये|बचा लो|बचा लीजिए)",
@@ -40,7 +88,7 @@ _PATTERNS: dict[str, list[str]] = {
         r"मी .{0,8}धोक्यात", r"दरवाजा तोडत", r"घरात घुसत",
     ],
     "ta": [
-        rf"(என்னை|என்ன |எங்களை){_GAP}(கொல்ல|கொன்னு|கொன்று|கொலை பண்ண|கொலை செய்ய|அடிக்கிற|அடிக்குற|அடிச்சு|அடித்துக்|தாக்குகிற|துரத்த|குத்த|வெட்ட|பின்தொடர்|பின் தொடர்|பாலோ|ஃபாலோ|காப்பாற்ற|காப்பாத்த)",
+        rf"(என்னை|என்ன |எங்களை){_GAP}(கொல்ல|கொல்கிற|கொல்றா|கொன்னு|கொன்று|கொலை பண்ண|கொலை செய்ய|அடிக்கிற|அடிக்குற|அடிச்சு|அடித்துக்|தாக்குகிற|துரத்த|குத்த|வெட்ட|பின்தொடர்|பின் தொடர்|பாலோ|ஃபாலோ|காப்பாற்ற|காப்பாத்த)",
         rf"(அவன்|அவர்|அவனிடம்|அவரிடம்|அவன்கிட்ட|கையில்|கையில){_NEAR}(கத்தி|துப்பாக்கி|அரிவாள்|ஆசிட்)",
         r"நான் .{0,10}ஆபத்தில்", r"எனக்கு .{0,10}ஆபத்து",
     ],
@@ -131,12 +179,14 @@ def _norm(text: str) -> str:
 
 
 _RE = re.compile("|".join(_norm(p) for ps in _PATTERNS.values() for p in ps))
+_LATIN_RE = re.compile("|".join(_ENGLISH + _ROMAN), re.I)
 
 
 def is_danger_in_app_languages(text: str) -> bool:
     """True for an emergency sentence in any language above, whatever language
     the app is set to: people switch language when frightened."""
-    return bool(_RE.search(re.sub(r"[\s,،]+", " ", _norm(text))))
+    t = re.sub(r"[\s,،]+", " ", _norm(text))
+    return bool(_RE.search(t) or _LATIN_RE.search(t.replace("’", "'")))
 
 
 # "Call 112 or 181 now if you are in danger." The app's own translation of this

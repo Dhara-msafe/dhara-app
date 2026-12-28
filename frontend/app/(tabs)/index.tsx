@@ -880,7 +880,11 @@ export default function ChatScreen() {
                 break;
               case 'delta':
                 if (typeof payload.content === 'string') acc += payload.content;
-                if (payload.c1_sos === true) sosMeta.triggered = true;
+                if (payload.c1_sos === true) {
+                  sosMeta.triggered = true;
+                  // At once: the answer itself can take several seconds.
+                  if (capturedConvKey === convKeyRef.current) setHasSosBanner(true);
+                }
                 break;
               case 'final':
                 // Sanitized full text — overwrites any accumulated delta output.

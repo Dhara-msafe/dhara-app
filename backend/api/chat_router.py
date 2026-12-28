@@ -1957,6 +1957,9 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         _buffering = CITATION_GUARD_ENABLED or _general_lane  # hold tokens, release only after the output guard passes
         if _buffering:
             yield sse({"type": "status", "state": "thinking"})
+        if _emergency:
+            # The red bar with call buttons comes first; the answer takes seconds.
+            yield sse({"type": "delta", "content": "", "c1_sos": True})
         _t_model = time.monotonic()
         _timing["t_model"] = _t_model
 

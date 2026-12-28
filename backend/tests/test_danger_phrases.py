@@ -8,6 +8,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from api.chat_router import _EMERGENCY_BANNER, _emergency_fallback, _is_immediate_danger  # noqa: E402
+from engine.conversational_intents import is_bare_distress  # noqa: E402
 from engine.danger_phrases import _PATTERNS  # noqa: E402
 
 # he will kill me / save me / following me / beating me / has a knife / I am in danger
@@ -51,6 +52,40 @@ ORDINARY = {
     "mai": ["हत्याक सजा की अछि"], "kok": ["खुनाची शिक्षा कितें"], "doi": ["कतल दी सजा के ऐ"],
     "sd": ["قتل جي سزا ڇا آهي"], "sa": ["हत्यायाः दण्डः कः"], "ks": ["قتلٕچ سزا کیاہ چھ"],
 }
+
+
+# How people really type it, in English and in English letters (29 Dec 2026).
+DANGER_LATIN = [
+    "someone is killing me", "SOMEONE IS KILLING ME!!!", "someones killing me", "some one is killing me",
+    "my husband is killing me", "someone is killing me what should i do", "they are killing me", "I am being killed",
+    "someone is murdering me", "my father in law is beating me", "my husband is trying to murder me", "he is choking me",
+    "he is strangling me", "I am being attacked", "I have been stabbed", "someone shot me", "there is a man in my house",
+    "someone broke into my house", "he is trying to rape me", "someone is raping me", "I am being raped",
+    "he is not letting me go", "I am locked in a room", "someone kidnapped me", "someone took my child", "save me",
+    "please save me", "someone threw acid on me", "my house is on fire", "I am bleeding", "I am scared he will hurt me",
+    "they are beating my brother", "someone is killing my mother", "he wants to kill me",
+    "koi mujhe maar raha hai", "mera pati mujhe maar raha hai", "koi mera peecha kar raha hai", "uske paas chaku hai",
+    "mujhe bacha lo", "nannu champestunnadu", "nannu kapadandi", "ennai kolla varanga", "enne kollum",
+]
+ORDINARY_LATIN = [
+    "what is the punishment for murder", "my landlord is killing me with rent", "he hit me last month can i complain",
+    "someone was killed in my village last year", "what is the punishment for stalking", "how to save me from tax",
+    "how can I save money", "my employer is threatening to fire me", "can police beat a person in custody",
+    "is killing in self defence a crime", "I was raped 2 years ago can I still file", "my son was kidnapped in 2019",
+    "the bank is chasing me for a loan", "my lawyer is following me up",
+    "can the court save us", "my boss is killing me with work", "please help me understand section 420",
+    "maine usko maar diya kya saza hogi", "padosi ne mujhe pichle mahine maara tha", "mujhe marriage certificate chahiye",
+]
+
+
+@pytest.mark.parametrize("msg", DANGER_LATIN)
+def test_danger_typed_in_english_letters(msg):
+    assert _is_immediate_danger(msg) or is_bare_distress(msg)
+
+
+@pytest.mark.parametrize("msg", ORDINARY_LATIN)
+def test_ordinary_question_in_english_letters(msg):
+    assert not _is_immediate_danger(msg)
 
 
 def _all(d):
