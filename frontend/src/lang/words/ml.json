@@ -6630,5 +6630,20 @@
  "optional": "നിർബന്ധമില്ല",
  "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi-യും മൊബൈൽ ഡാറ്റയും ഓഫ് ചെയ്യൂ. ആദ്യം വേറെ ഫോണിൽ ആ ആപ്പിന്റെയും മെസേജുകളുടെയും ഫോട്ടോ എടുക്കൂ, അവ തെളിവാണ്. പിന്നെ നിങ്ങൾ തുറന്ന ആപ്പ് അല്ലെങ്കിൽ ഫയൽ കളയൂ. വേറെ ഫോണിൽ നിന്ന് ബാങ്ക്, ഇമെയിൽ, UPI പാസ്‌വേഡുകളും PIN-കളും മാറ്റൂ. ഫോൺ ശരിയായോ എന്ന് ഉറപ്പില്ലെങ്കിൽ, ഫോട്ടോകൾ ബാക്കപ്പ് എടുത്ത് ഫോൺ റീസെറ്റ് ചെയ്യൂ.",
  "Source: Election Commission letter of {0}.": "ഉറവിടം: ഇലക്ഷൻ കമ്മീഷന്റെ കത്ത്, {0}.",
- "Source: All India Radio News, {0}.": "ഉറവിടം: ഓൾ ഇന്ത്യ റേഡിയോ വാർത്ത, {0}."
+ "Source: All India Radio News, {0}.": "ഉറവിടം: ഓൾ ഇന്ത്യ റേഡിയോ വാർത്ത, {0}.",
+ "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "മുഴുവൻ സമയവും ഒരു അറിയിപ്പ് കാണാം. നിങ്ങൾ സുരക്ഷിതമെന്ന് രേഖപ്പെടുത്തിയാലോ ചെക്ക്-ഇൻ ചെയ്താലോ യാത്രാ സമയം തീർന്നാലോ പങ്കിടൽ തനിയെ നിൽക്കും — എപ്പോൾ വേണമെങ്കിലും നിങ്ങൾക്ക് നിർത്താം.",
+ "Agree": "സമ്മതം",
+ "Report": "റിപ്പോർട്ട് ചെയ്യുക",
+ "Report this answer": "ഈ ഉത്തരം റിപ്പോർട്ട് ചെയ്യുക",
+ "Reported": "റിപ്പോർട്ട് ചെയ്തു",
+ "What is wrong with this answer?": "ഈ ഉത്തരത്തിൽ എന്താണ് തെറ്റ്?",
+ "It is wrong or out of date": "ഇത് തെറ്റാണ് അല്ലെങ്കിൽ പഴയതാണ്",
+ "It could harm someone": "ഇത് ആർക്കെങ്കിലും ദോഷം ചെയ്യാം",
+ "It is offensive": "ഇത് അധിക്ഷേപകരമാണ്",
+ "Something else": "മറ്റെന്തെങ്കിലും",
+ "Tell us more (optional)": "കൂടുതൽ പറയൂ (നിർബന്ധമില്ല)",
+ "The DHARA team will see your question, this answer and your note.": "നിങ്ങളുടെ ചോദ്യവും ഈ ഉത്തരവും നിങ്ങളുടെ കുറിപ്പും DHARA ടീം കാണും.",
+ "Send report": "റിപ്പോർട്ട് അയയ്ക്കുക",
+ "Could not send the report. Please try again.": "റിപ്പോർട്ട് അയയ്ക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.",
+ "Thank you. Our team will check this answer.": "നന്ദി. ഞങ്ങളുടെ ടീം ഈ ഉത്തരം പരിശോധിക്കും."
 }

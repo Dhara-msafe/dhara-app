@@ -219,11 +219,14 @@ async def _recognize(client: httpx.AsyncClient, pcm: bytes, langs: list[str]) ->
     return " ".join(p for p in parts if p)
 
 
-async def transcribe(audio_bytes: bytes, language: Optional[str]) -> str:
-    """Return the transcript, or raise NoSpeech when nothing was said."""
+async def transcribe(audio_bytes: bytes, language: Optional[str], max_seconds: Optional[int] = None) -> str:
+    """Return the transcript, or raise NoSpeech when nothing was said.
+    With ``max_seconds`` only the start of a longer clip is sent to Google."""
     if not configured():
         raise SttNotConfigured("Google Speech-to-Text is not set up on the server")
     pcm = await asyncio.to_thread(decode_to_pcm16k, audio_bytes)
+    if max_seconds:
+        pcm = pcm[: max_seconds * _BYTES_PER_SECOND]
     if len(pcm) < _BYTES_PER_SECOND // 4:  # under a quarter of a second
         raise ValueError("audio too short")
     langs = language_codes(language)

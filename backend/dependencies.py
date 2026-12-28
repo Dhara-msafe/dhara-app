@@ -21,6 +21,7 @@ from config.settings import (
     JWT_SECRET, JWT_ALG, JWT_EXP_DAYS,
     PRO_FREE_SAMPLES, DRAFTS_FREE, drafts_remaining,
     FREE_DAILY_QUERIES, APP_DAILY_CAP_ENABLED, APP_DAILY_LLM_CALLS, PRO_PLAN_ENABLED, PERSON_DAILY_LLM_CALLS,
+    OVER_LIMIT_VOICE_CLIPS, APP_OVER_LIMIT_VOICE_CLIPS,
     EMERGENT_LLM_KEY,
 )
 from corpus_db import STATE_CODE_TO_JURISDICTION
@@ -278,6 +279,25 @@ async def meter_llm_use(user: dict, kind: str) -> None:
                 ],
             },
         )
+
+
+async def claim_over_limit_voice(user: dict) -> bool:
+    """Take one of today's extra voice clips, once meter_llm_use has refused.
+
+    Whether a clip is an emergency is only known after it is turned into text,
+    so refusing at the limit would silence spoken emergencies. False when the
+    person's extra clips, or the whole app's, are used up."""
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for key, cap in (
+        ({"scope": "user", "user_id": user["id"], "day": day, "kind": "voice_over_limit"}, OVER_LIMIT_VOICE_CLIPS),
+        ({"scope": "app_voice_over_limit", "day": day}, APP_OVER_LIMIT_VOICE_CLIPS),
+    ):
+        doc = await db.usage_daily.find_one_and_update(
+            key, {"$inc": {"count": 1}}, upsert=True, return_document=True,
+        )
+        if int(doc.get("count", 0)) > cap:
+            return False
+    return True
 
 
 # ── Retrieval translation (non-English → English keywords for corpus) ─────────

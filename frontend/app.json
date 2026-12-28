@@ -74,7 +74,12 @@
           "asyncRoutes": false
         }
       ],
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": false
+        }
+      ],
       "expo-video",
       "expo-asset",
       "expo-font",

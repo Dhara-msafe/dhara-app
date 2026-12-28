@@ -122,7 +122,7 @@ test('21 Dec 2026: "While using the app" is enough to share from the pocket', ()
   assert.match(src, /foregroundService: \{/);
   const screen = read('app/women/head-out/index.tsx');
   assert.doesNotMatch(screen, /if \(bgGranted\) \{/);
-  assert.match(screen, /if \(!bgTrackingOffered \|\| !session \|\| sharingOver \|\| session\.pendingSafe\) return;/);
+  assert.match(screen, /if \(!bgTrackingOffered \|\| !session \|\| sharingOver \|\| session\.pendingSafe \|\| session\.bgDeclined\) return;/);
   assert.match(screen, /updateBgTrackingDeadline\(journeyToken/);
 });
 
@@ -134,4 +134,20 @@ test('21 Dec 2026: a still phone still sends a heartbeat every 15 s; moving send
   assert.equal(mod.shouldSendFix(last, 18.00005, 79.5, last.at + 2_000), true, '~5.5 m moved: send');
   assert.equal(mod.shouldSendFix(last, 18.00001, 79.5, last.at + 2_000), false, '~1 m jitter: wait');
   assert.match(read('src/women/headOutBgTracking.ts'), /distanceInterval: 0,/);
+});
+
+test('29 Dec 2026: the location notice comes before the first journey, and "not now" is kept', () => {
+  const circle = read('app/women/head-out/circle.tsx');
+  assert.match(circle, /if \(BG_NOTICE_NEEDED && !\(await AsyncStorage\.getItem\(noticeKey\)/);
+  assert.match(circle, /onDecline=\{\(\) => \{ setShowBgNotice\(false\); void startJourney\(true\); \}\}/);
+  // Declined: no auto-start, and no card that starts it by itself.
+  const idx = read('app/women/head-out/index.tsx');
+  assert.match(idx, /if \(bgTrackingOffered && !session\.bgDeclined\) \{/);
+  assert.match(idx, /locationConsentGiven && !session\?\.bgDeclined && \(\s*<KeepSharingCard/);
+});
+
+test('29 Dec 2026: no background media service in the Android app', () => {
+  const app = JSON.parse(read('app.json'));
+  const audio = app.expo.plugins.find((x: any) => Array.isArray(x) && x[0] === 'expo-audio');
+  assert.equal(audio[1].enableBackgroundPlayback, false);
 });

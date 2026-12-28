@@ -8,8 +8,9 @@
  * only show errors, so they show a "Coming soon" screen instead.
  *
  * Turned on only by EXPO_PUBLIC_PREVIEW_COMING_SOON=true (the web preview).
- * Phone builds leave it unset, so only entries marked `everywhere` (Scan a
- * notice) are gated there.
+ * Phone builds leave it unset, so only entries marked `everywhere` are gated
+ * there. 29 Dec 2026: Action plan and Court case lookup too, because Google
+ * Play refuses screens that open but don't work.
  */
 
 export const PREVIEW_COMING_SOON = process.env.EXPO_PUBLIC_PREVIEW_COMING_SOON === 'true';
@@ -22,6 +23,8 @@ export type ComingSoonEntry = {
   reason: string;
   /** Also gated in phone builds, not only in the web preview (owner, 28 Dec 2026). */
   everywhere?: boolean;
+  /** People may arrive here in danger: also show the 112 line. */
+  danger?: boolean;
   /** Ionicons name. */
   icon: string;
 };
@@ -37,6 +40,8 @@ export const COMING_SOON: ComingSoonEntry[] = [
     routes: ['/action-plan'],
     title: 'Action plan',
     reason: 'Step-by-step plans for your problem are being prepared.',
+    everywhere: true,
+    danger: true,
     icon: 'list-outline',
   },
   {
@@ -58,6 +63,7 @@ export const COMING_SOON: ComingSoonEntry[] = [
     routes: ['/lookup', '/lookup-results', '/lookup-webview'],
     title: 'Court case lookup',
     reason: 'The eCourts connection is being set up.',
+    everywhere: true,
     icon: 'search-outline',
   },
 ];
@@ -69,7 +75,8 @@ function matches(pathname: string, route: string): boolean {
 /** The entry for this path, or null when the screen works in this build. */
 export function comingSoonFor(pathname: string | null | undefined, enabled = PREVIEW_COMING_SOON): ComingSoonEntry | null {
   if (!pathname) return null;
-  const path = pathname.split('?')[0].replace(/\/+$/, '') || '/';
+  // Links may carry the router's group, e.g. /(tabs)/lookup.
+  const path = pathname.split('?')[0].replace(/\/\([^)]+\)/g, '').replace(/\/+$/, '') || '/';
   for (const entry of COMING_SOON) {
     if (!enabled && !entry.everywhere) continue;
     if (entry.routes.some((r) => matches(path, r))) return entry;
