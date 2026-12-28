@@ -21,6 +21,10 @@ import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { API_BASE } from '@/src/apiBase';
 import { draftByType } from '@/src/drafts';
+import * as Clipboard from 'expo-clipboard';
+import { handToAsk, noticeQuestion } from '@/src/chat/noticeQuestion';
+import { letterHtml, pdfFileName } from '@/src/letterHtml';
+import { A4_PAPER, saveHtmlAsPdf } from '@/src/letterPdf';
 
 import { shareExternal } from '@/src/outbound';
 const c = theme.colors;
@@ -69,6 +73,10 @@ const LEGAL_DOC_TYPES = new Set([
   'EMPLOYMENT_NOTICE', 'TENANCY_NOTICE', 'BANK_NOTICE', 'LOAN_DEMAND',
   'CONTRACT', 'LEGAL_AGREEMENT',
 ]);
+
+/** Answering these by post can harm the person: they need a lawyer. */
+const NO_REPLY_TYPES = new Set(['COURT_DOCUMENT', 'POLICE_DOCUMENT']);
+const REPLY_TITLE = 'Reply to notice';
 
 const DOC_TYPE_LABELS: Record<string, string> = {
   LEGAL_NOTICE: 'Legal Notice',
@@ -127,7 +135,9 @@ const buildScanHtml = (r: ScanResult) => {
     : '';
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
 <style>
-body{padding:28px;font-family:Arial,sans-serif;color:#1A1A1A;}
+@page{size:A4;margin:20mm;}
+body{margin:0;font-family:Arial,sans-serif;color:#1A1A1A;}
+@media screen{body{padding:28px;}}
 h2{color:#082B4F;font-size:18px;margin-bottom:2px;}
 .date{color:#6B6B6B;font-size:12px;margin-bottom:18px;}
 .label{color:#8A6A2A;font-size:11px;letter-spacing:1px;font-weight:700;margin-top:18px;}
@@ -176,7 +186,7 @@ function ScanHeader({
   };
 
   return (
-    <View style={[headerStyles.header, { paddingTop: insets.top + 6 }]}>
+    <View style={[headerStyles.header, { paddingTop: insets.top + 12 }]}>
       <Pressable
         onPress={showBack ? handleBack : undefined}
         style={[headerStyles.back, !showBack && { opacity: 0 }]}
@@ -227,6 +237,8 @@ export default function Scan() {
   const [showExplanation, setShowExplanation] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [savedToFiles, setSavedToFiles] = useState(false);
+  const [reply, setReply] = useState('');
+  const [copied, setCopied] = useState(false);
 
   const processingTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -293,6 +305,7 @@ export default function Scan() {
       setImageUri(asset.uri);
       setImageBase64(asset.base64 ?? null);
       setResult(null);
+      setReply('');
       setShowExplanation(false);
       setShowOcrInResult(false);
       setSavedToFiles(false);
@@ -372,10 +385,10 @@ export default function Scan() {
     setStep('entry');
   };
 
-  // ── Re-analyze in draft mode ─────────────────────────────────────────────
+  // ── Draft a reply letter ─────────────────────────────────────────────────
 
-  const reAnalyze = async (mode: 'summary' | 'draft') => {
-    if (!imageBase64) return;
+  const draftReply = async () => {
+    if (!imageBase64 || !result) return;
     setBusy(true);
     setError('');
     try {
@@ -385,20 +398,42 @@ export default function Scan() {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ image_base64: imageBase64, lang, mode }),
+        body: JSON.stringify({
+          image_base64: imageBase64, lang, mode: 'draft',
+          scan_id: result.scan_id,
+          ...(ocrEdited && { corrected_text: ocrText }),
+        }),
       });
-      if (!r.ok) {
-        const d = await r.json().catch(() => ({}));
-        throw new Error(d.detail || 'Could not process the document.');
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.reply) {
+        throw new Error(typeof d.detail === 'string' ? d.detail : 'Could not write the reply. Please try again.');
       }
-      const data: ScanResult = await r.json();
-      setResult(data);
-      setOcrText(data.extracted_text || '');
+      setReply(d.reply);
     } catch (e: any) {
-      setError(e.message || 'Something went wrong.');
+      setError(e.message || 'Something went wrong. Please try again.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const copyReply = async () => {
+    await Clipboard.setStringAsync(reply);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const saveReply = () => {
+    saveHtmlAsPdf(letterHtml(REPLY_TITLE, reply), pdfFileName(REPLY_TITLE))
+      .catch(() => setError('Could not save the PDF. Please try again, or use Copy.'));
+  };
+
+  const askAbout = (r: ScanResult) => {
+    handToAsk(noticeQuestion(r, lang));
+    router.push('/(tabs)' as any);
+  };
+
+  const scanAnother = () => {
+    setStep('entry'); setImageUri(null); setImageBase64(null); setResult(null); setReply(''); setError('');
   };
 
   // ── Share ────────────────────────────────────────────────────────────────
@@ -416,7 +451,7 @@ export default function Scan() {
       }
       const Print = await import('expo-print');
       const Sharing = await import('expo-sharing');
-      const { uri } = await Print.printToFileAsync({ html, base64: false });
+      const { uri } = await Print.printToFileAsync({ html, base64: false, ...A4_PAPER });
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {
           mimeType: 'application/pdf',
@@ -636,6 +671,34 @@ export default function Scan() {
     </>
   );
 
+  // ── The ready letter that fits ───────────────────────────────────────────
+
+  const renderTemplate = (r: ScanResult) => (
+    r.suggested_template && draftByType(r.suggested_template) ? (
+        <Pressable
+          style={styles.templateCard}
+          testID="scan-use-template"
+          onPress={() => router.push({
+            pathname: '/drafts/[type]',
+            params: { type: r.suggested_template!, prefill: JSON.stringify(r.prefill || {}) },
+          } as any)}
+        >
+          <View style={styles.templateIcon}>
+            <Ionicons name={draftByType(r.suggested_template)!.icon} size={20} color={c.navy} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.templateTitle}>Use the {draftByType(r.suggested_template)!.title} template</Text>
+            <Text style={styles.templateSub}>
+              {Object.keys(r.prefill || {}).length
+                ? 'DHARA can pre-fill what it read from this document — review and send.'
+                : 'A ready, legally-worded notice for this situation.'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={c.onSurfaceTertiary} />
+        </Pressable>
+      ) : null
+  );
+
   // ── STEP: Result — Non-legal ──────────────────────────────────────────────
 
   const renderResultNonLegal = (r: ScanResult) => (
@@ -676,6 +739,8 @@ export default function Scan() {
         </>
       )}
 
+      {renderTemplate(r)}
+
       <Pressable style={styles.toggle} onPress={() => setShowOcrInResult(s => !s)}>
         <Ionicons name={showOcrInResult ? 'chevron-up' : 'chevron-down'} size={18} color={c.navy} />
         <Text style={styles.toggleTxt}>{showOcrInResult ? 'Hide' : 'Show'} text DHARA read</Text>
@@ -684,7 +749,7 @@ export default function Scan() {
 
       <Pressable
         style={[styles.ghostBtn, { marginTop: 20 }]}
-        onPress={() => { setStep('entry'); setImageUri(null); setImageBase64(null); setResult(null); }}
+        onPress={scanAnother}
         testID="scan-another"
       >
         <Text style={styles.ghostTxt}>Scan another document</Text>
@@ -763,35 +828,12 @@ export default function Scan() {
         </View>
       ) : null}
 
-      {/* Template suggestion */}
-      {r.suggested_template && draftByType(r.suggested_template) ? (
-        <Pressable
-          style={styles.templateCard}
-          testID="scan-use-template"
-          onPress={() => router.push({
-            pathname: '/drafts/[type]',
-            params: { type: r.suggested_template!, prefill: JSON.stringify(r.prefill || {}) },
-          } as any)}
-        >
-          <View style={styles.templateIcon}>
-            <Ionicons name={draftByType(r.suggested_template)!.icon} size={20} color={c.navy} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.templateTitle}>Use the {draftByType(r.suggested_template)!.title} template</Text>
-            <Text style={styles.templateSub}>
-              {Object.keys(r.prefill || {}).length
-                ? 'DHARA can pre-fill what it read from this document — review and send.'
-                : 'A ready, legally-worded notice for this situation.'}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={c.onSurfaceTertiary} />
-        </Pressable>
-      ) : null}
+      {renderTemplate(r)}
 
       {/* Primary CTA */}
       <Pressable
         style={[styles.primaryBtn, { marginTop: 20 }]}
-        onPress={() => router.push('/(tabs)' as any)}
+        onPress={() => askAbout(r)}
         testID="scan-ask-dhara"
       >
         <Ionicons name="chatbubble-ellipses-outline" size={20} color="#fff" />
@@ -811,7 +853,7 @@ export default function Scan() {
           style={[styles.secBtn, savedToFiles && styles.secBtnSaved]}
           onPress={() => {
             if (r.scan_id) { setSavedToFiles(true); }
-            else if (!token) { setError('Sign in to save scans to My Files.'); }
+            else setError(token ? 'This scan could not be saved. Please scan it again.' : 'Sign in to save scans to My Files.');
           }}
           testID="scan-save"
         >
@@ -832,24 +874,54 @@ export default function Scan() {
         </Pressable>
       </View>
 
-      {/* Draft / Explain toggle */}
-      {busy ? (
-        <View style={styles.busy}><ActivityIndicator color={c.navy} /><Text style={styles.busyTxt}>Processing…</Text></View>
-      ) : r.mode !== 'draft' ? (
-        <Pressable style={styles.ghostBtn} onPress={() => reAnalyze('draft')}>
+      {error ? <ErrorBox msg={error} /> : null}
+
+      {/* Reply letter */}
+      {NO_REPLY_TYPES.has(r.document_type) ? (
+        <View style={styles.truthNote} testID="scan-no-reply">
+          <Ionicons name="alert-circle-outline" size={16} color={c.warning} />
+          <Text style={styles.truthNoteTxt}>
+            Do not answer a court or police paper with a letter on your own. Show it to a lawyer soon. Free legal aid: 15100.
+          </Text>
+        </View>
+      ) : busy ? (
+        <View style={styles.busy}><ActivityIndicator color={c.navy} /><Text style={styles.busyTxt}>Writing your reply…</Text></View>
+      ) : !reply ? (
+        <Pressable style={[styles.ghostBtn, { marginTop: 14 }]} onPress={draftReply} testID="scan-draft-reply">
           <Ionicons name="create-outline" size={18} color={c.navy} />
           <Text style={styles.ghostTxt}>Draft a reply to this notice</Text>
         </Pressable>
       ) : (
-        <Pressable style={styles.ghostBtn} onPress={() => reAnalyze('summary')}>
-          <Ionicons name="reader-outline" size={18} color={c.navy} />
-          <Text style={styles.ghostTxt}>Show explanation instead</Text>
-        </Pressable>
+        <View style={[styles.ocrBlock, { marginTop: 14 }]} testID="scan-reply">
+          <Text style={styles.ocrLabel}>YOUR DRAFT REPLY</Text>
+          <Text style={styles.replyHint}>
+            This is a draft, not a government document. Read every line, fill the blanks and change what is wrong. Nothing has been sent. Show it to a lawyer before you send it if you can.
+          </Text>
+          <TextInput
+            style={[styles.ocrInput, styles.replyInput]}
+            multiline
+            value={reply}
+            onChangeText={setReply}
+            textAlignVertical="top"
+            accessibilityLabel="Your draft reply"
+            testID="scan-reply-text"
+          />
+          <View style={styles.resultActionRow}>
+            <Pressable style={styles.secBtn} onPress={copyReply} testID="scan-reply-copy">
+              <Ionicons name={copied ? 'checkmark-circle' : 'copy-outline'} size={18} color={copied ? c.success : c.navy} />
+              <Text style={styles.secTxt}>{copied ? 'Copied' : 'Copy'}</Text>
+            </Pressable>
+            <Pressable style={styles.secBtn} onPress={saveReply} testID="scan-reply-pdf">
+              <Ionicons name="download-outline" size={18} color={c.navy} />
+              <Text style={styles.secTxt}>Save as PDF</Text>
+            </Pressable>
+          </View>
+        </View>
       )}
 
       <Pressable
         style={[styles.ghostBtn, { marginTop: 8 }]}
-        onPress={() => { setStep('entry'); setImageUri(null); setImageBase64(null); setResult(null); }}
+        onPress={scanAnother}
       >
         <Text style={styles.ghostTxt}>Scan another document</Text>
       </Pressable>
@@ -1046,6 +1118,8 @@ const styles = StyleSheet.create({
     borderColor: c.lines, borderRadius: 12, padding: 14,
   },
   resultActionRow: { flexDirection: 'row', gap: 12, marginTop: 18 },
+  replyHint: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, lineHeight: 17, marginTop: 4, marginBottom: 8 },
+  replyInput: { minHeight: 380 },
   secBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     gap: 8, borderWidth: 1, borderColor: c.lines, borderRadius: 12,

@@ -201,7 +201,7 @@ export function reportProgress(a: Answers, hasPin: boolean, filed: boolean): { s
   if (filed) return { status: 'FIR saved', route: '/missing/follow-up' };
   const open = firstOpenStep(a, hasPin);
   return {
-    status: a.declaration ? 'Complaint ready' : 'Complaint started',
+    status: a.declaration ? 'Complaint draft ready' : 'Complaint started',
     route: open ? `/missing/interview?step=${open}` : a.declaration ? '/missing/result' : '/missing/choose',
   };
 }

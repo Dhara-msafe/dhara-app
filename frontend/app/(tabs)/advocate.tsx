@@ -14,6 +14,7 @@ import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { useAndroidBack } from '@/src/useAndroidBack';
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { EXPERT_REVIEWS_ENABLED } from '@/src/expertReview/flag';
 import { ADVOCATE_MODE_ENABLED } from '@/src/advocateMode/flags';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
 
@@ -99,6 +100,18 @@ export default function AdvocateTab() {
 
   // Registered advocate dashboard
   const cards = [
+    {
+      icon: 'briefcase-outline' as const,
+      title: 'Advocate Studio',
+      sub: 'Prepare a matter: documents, facts, research, memorandum, orders and tasks',
+      onPress: () => router.push('/advocate-studio' as any),
+    },
+    ...(EXPERT_REVIEWS_ENABLED ? [{
+      icon: 'ribbon-outline' as const,
+      title: 'Expert reviews',
+      sub: 'Review a client’s contract and sign it off in your name',
+      onPress: () => router.push('/expert-reviews' as any),
+    }] : []),
     {
       icon: 'mic-outline' as const,
       title: 'Consultation Notes',

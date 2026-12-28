@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { translate } from '@/src/lang/translate';
 import { answerRows, firstOpenStep, papersList, type RowGroup } from '@/src/missing/model';
 import { Body, Btn, Card, Gate, H1, H2, Notice, Page, Tick, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
@@ -13,9 +14,11 @@ const GROUPS: [RowGroup, string][] = [
 
 export default function MissingCheckScreen() {
   const router = useRouter();
-  const { answers, support, say, token, loading, patch, saveError } = useMissing();
+  const { answers, support, say, voiceLang, token, loading, patch, saveError } = useMissing();
   const [tried, setTried] = useState(false);
-  const rows = answerRows(answers, say);
+  // Several answers can share one line, so each word is changed before they are joined.
+  const word = (line: string) => translate(say(line), voiceLang);
+  const rows = answerRows(answers, word);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/missing/station'));
   const open = firstOpenStep(answers, !!support?.location);
   const agreed = answers.declaration === 'confirmed';
@@ -37,9 +40,9 @@ export default function MissingCheckScreen() {
     .filter((r) => r[1]).map(([label, value]) => ({ label: say(label!), value: value! }));
 
   return (
-    <Page testID="missing-check-screen" title={say('Your complaint')} onBack={back} backTestID="missing-check-back"
+    <Page testID="missing-check-screen" title={say('Your complaint draft')} onBack={back} backTestID="missing-check-back"
       alert={tried && !agreed && <Notice testID="missing-declaration-needed">{say('Please tick "This is true" at the end of this page first.')}</Notice>}
-      footer={!!token && !loading && <Btn testID="missing-make" label={say('Make my complaint')} grow
+      footer={!!token && !loading && <Btn testID="missing-make" label={say('Make my draft')} grow
         onPress={() => (open ? router.push(`/missing/interview?step=${open}&from=check`) : agreed ? router.push('/missing/result') : setTried(true))} />}>
       <Gate loading={loading} signedIn={!!token} say={say}>
         <View><H1>{say('Check your answers')}</H1><Body>{say('Tap Change to correct anything.')}</Body></View>
@@ -51,7 +54,7 @@ export default function MissingCheckScreen() {
         })}
         {block('photos', 'Photos and papers', [
           ...(support?.photosAttached ? [{ label: say('Photographs'), value: say('Added') }] : []),
-          ...(papersList(answers).length ? [{ label: say('Papers to carry'), value: papersList(answers).map((p) => say(p)).join('\n') }] : []),
+          ...(papersList(answers).length ? [{ label: say('Papers to carry'), value: papersList(answers).map(word).join('\n') }] : []),
         ], '/missing/attachments?from=check')}
         {block('station', 'Police station', answers.police_station ? [{ label: say('Police station'), value: answers.police_station }] : [], '/missing/station?from=check', 'You can write it on the letter by hand')}
         {block('you', 'Your details', you, '/missing/station?from=check', 'You can write it on the letter by hand')}

@@ -22,10 +22,13 @@ from pydantic import BaseModel
 
 from dependencies import db, current_user_optional, logger
 from services import guardian_email as ge
+from services.lang_text import (
+    ReaderLanguageRoute, language_field, language_links, picked_language, read_in, use_language,
+)
 from services.whatsapp import to_e164
 from api.trusted_circle_router import _link_by_invite_token, _notify_owner_accepted
 
-router = APIRouter()
+router = APIRouter(route_class=ReaderLanguageRoute)
 
 
 def _first(name: Optional[str], fallback: str) -> str:
@@ -56,7 +59,7 @@ def _state(link: Optional[dict]) -> str:
     return "open"
 
 
-async def _accept(link: dict, user: Optional[dict] = None) -> None:
+async def _accept(link: dict, user: Optional[dict] = None, lang: Optional[str] = None) -> None:
     now = ge.utc_now_iso()
     wa_e164 = link.get("contact_phone_e164") or to_e164(link.get("contact_phone"))
     sets = {
@@ -65,6 +68,7 @@ async def _accept(link: dict, user: Optional[dict] = None) -> None:
         "whatsapp_consent_at": now if wa_e164 else None,
         "whatsapp_stopped_at": None,
     }
+    sets.update(read_in(link, lang))   # the language they read the page in
     # Tapped OK inside the DHARA app while signed in: link their account, so
     # trip alerts reach them as app notifications.
     if user and user.get("id") and user["id"] != link.get("owner_id"):
@@ -133,8 +137,9 @@ def _closed_page(state: str, owner: str, already: bool = False) -> HTMLResponse:
 
 
 @router.get("/family/ok/{token}", response_class=HTMLResponse, include_in_schema=False)
-async def family_ok_page(token: str):
+async def family_ok_page(token: str, lang: Optional[str] = None):
     link = await _link_by_invite_token(token)
+    use_language(lang, picked_language(link))
     owner = _first((link or {}).get("owner_name"), "Your family member")
     state = _state(link)
     if state != "open":
@@ -143,12 +148,12 @@ async def family_ok_page(token: str):
     t = escape(token)
     return _html(
         f"{owner} added you as family",
-        f"<div class=\"av\">{escape(owner[:1].upper())}</div>"
+        f"{language_links()}<div class=\"av\">{escape(owner[:1].upper())}</div>"
         f"<h1>{o} added you as family for trips</h1>"
         f"<p>Tap OK and you'll get a message when {o}:</p>"
         "<ul><li>✅ reaches the place</li><li>⏰ misses a check-in</li><li>🆘 asks for help</li></ul>"
         "<form method=\"post\" action=\"/api/family/ok/respond\">"
-        f"<input type=\"hidden\" name=\"token\" value=\"{t}\">"
+        f"<input type=\"hidden\" name=\"token\" value=\"{t}\">{language_field()}"
         "<button class=\"ok\" name=\"action\" value=\"ok\">OK</button>"
         "<button class=\"no\" name=\"action\" value=\"not_now\">Not now</button></form>"
         "<p class=\"small\">No app needed. Updates come on WhatsApp or email. "
@@ -157,15 +162,17 @@ async def family_ok_page(token: str):
 
 
 @router.post("/family/ok/respond", response_class=HTMLResponse, include_in_schema=False)
-async def family_ok_respond(token: str = Form(...), action: str = Form(...)):
+async def family_ok_respond(token: str = Form(...), action: str = Form(...),
+                            lang: Optional[str] = Form(None)):
     """A POST, so opening the link (or a mail scanner) can never answer."""
     link = await _link_by_invite_token(token)
+    use_language(lang, picked_language(link))
     owner = _first((link or {}).get("owner_name"), "Your family member")
     state = _state(link)
     if state != "open":
         return _closed_page(state, owner, already=True)
     if action == "ok":
-        await _accept(link)
+        await _accept(link, lang=lang)
         return _closed_page("accepted", owner)
     await _decline(link)
     return _closed_page("declined", owner)

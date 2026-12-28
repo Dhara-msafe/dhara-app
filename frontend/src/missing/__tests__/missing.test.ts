@@ -104,6 +104,16 @@ test('the letter to the SP uses section 173(4) and only the visit that was told'
   assert.ok(!html.includes('Officer I spoke to'));
 });
 
+test('the photo is on the first page of both letters, and only when there is one', () => {
+  const photos = ['data:image/jpeg;base64,AA', 'data:image/jpeg;base64,BB'];
+  const sp = (extra: object) => spLetterHtml({ answers: basic, lang: 'en', say: en, ...extra });
+  for (const html of [letter(basic, { photos }), sp({ photos })]) {
+    assert.match(html, /<figure class="face"><img src="data:image\/jpeg;base64,AA"/);
+    assert.ok(html.indexOf('class="face"') < html.indexOf('<table>'));
+  }
+  assert.ok(!sp({}).includes('<img') && !letter(basic).includes('<img'));
+});
+
 test('every line on the screens and letters is in Hindi and Marathi', () => {
   const files = [...readdirSync(resolve(ROOT, 'app/missing')).map((f) => `app/missing/${f}`),
     ...['ui.tsx', 'PlaceBox.tsx', 'model.ts', 'letter.ts', 'useVoiceTyping.ts'].map((f) => `src/missing/${f}`)];

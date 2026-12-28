@@ -60,7 +60,7 @@ export default function ActionPlan() {
 
   const steps = [
     { n: 1, title: 'Show this to the officer', body: 'A large-text card with the law in your selected language.', btn: 'Open officer card', icon: 'shield-outline', route: '/women/officer-card' },
-    { n: 2, title: 'If they still refuse', body: card?.if_refused || 'Open the released rights card for the applicable procedure.', btn: 'Prepare my complaint', icon: 'document-text-outline', route: '/fir-draft' },
+    { n: 2, title: 'If they still refuse', body: card?.if_refused || 'Open the released rights card for the applicable procedure.', btn: 'Draft my complaint', icon: 'document-text-outline', route: '/fir-draft' },
     { n: 3, title: 'Keep proof safely', body: 'Record only when safe. Save local audio before leaving the recording screen.', btn: 'Open evidence locker', icon: 'mic-outline', route: '/women/evidence-locker' },
     { n: 4, title: 'Talk to someone free', body: 'Legal aid 15100 · Women’s helpline 181', btn: 'Call now', icon: 'call-outline', route: 'tel:15100' },
   ];

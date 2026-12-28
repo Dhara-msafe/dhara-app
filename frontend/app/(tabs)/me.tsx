@@ -1,6 +1,6 @@
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
 import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet, Image, Share } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Image, Platform, Share } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,10 +20,16 @@ import { API_BASE } from '@/src/apiBase';
 import { focusRingStyle } from '@/src/a11yFocus';
 import * as Clipboard from 'expo-clipboard';
 import { inviteMessage } from '@/src/referral';
+import { MessageLanguageSheet } from '@/src/components/MessageLanguage';
+import { loadWords } from '@/src/lang/lists';
+import { startingMessageLanguage, type MessageLanguage } from '@/src/messageLanguage';
 import { TourMenu } from '@/src/guide/TourMenu';
 import { FirstTip } from '@/src/guide/FirstTip';
 
 const c = theme.colors;
+
+// No paid plan for now: nothing about Pro is shown unless this is switched on.
+const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
 
 export default function Me() {
   const barSpace = useFloatingBarSpace();
@@ -56,9 +62,15 @@ export default function Me() {
   // Owner, 20 Dec 2026: "Take the app tour". Batch A: a small menu to
   // replay one part (or Everything) instead of every guide at once.
   const [tourOpen, setTourOpen] = useState(false);
-  const shareInvite = async () => {
+  // 24 Dec 2026: ask which language the friend reads before sharing.
+  const [inviteAsk, setInviteAsk] = useState(false);
+  const shareInvite = async (language: MessageLanguage) => {
+    setInviteAsk(false);
     if (!user?.dhara_id || !invite?.invite_link) return;
-    const message = inviteMessage(user.dhara_id, invite.invite_link);
+    await loadWords(language);
+    const message = inviteMessage(user.dhara_id, invite.invite_link, language);
+    // iPhones cannot open the share sheet while another sheet is closing.
+    if (Platform.OS === 'ios') await new Promise((done) => setTimeout(done, 450));
     try {
       await Share.share({ message });
     } catch {
@@ -77,7 +89,7 @@ export default function Me() {
       ? [{ icon: 'mic-outline' as any, key: 'me.safetyPhrase', route: '/women/code-phrase?from=me' }]
       : []),
     ...(invite?.invite_link
-      ? [{ icon: 'gift-outline' as any, key: 'me.invite', label: 'Invite friends', value: inviteNote ?? `${invite.joined ?? 0} joined`, action: shareInvite }]
+      ? [{ icon: 'gift-outline' as any, key: 'me.invite', label: 'Invite friends', value: inviteNote ?? `${invite.joined ?? 0} joined`, action: () => setInviteAsk(true) }]
       : []),
     ...(familyJourneyEnabled
       ? [{ icon: 'navigate-outline' as any, key: 'me.familyJourney', value: undefined, route: '/family-journey?from=me' }]
@@ -127,7 +139,7 @@ export default function Me() {
             ) : null}
             <Text style={styles.email}>{user?.email || tr('me.guest', lang)}</Text>
           </View>
-          {user?.is_pro && <View style={styles.proPill}><Ionicons name="star" size={13} color={c.navy} /><Text style={styles.proTxt}>PRO</Text></View>}
+          {PRO_UPGRADE_ENABLED && user?.is_pro && <View style={styles.proPill}><Ionicons name="star" size={13} color={c.navy} /><Text style={styles.proTxt}>PRO</Text></View>}
         </View>
 
         {/* Emergency / SOS — moved here from Home so Home stays calm.
@@ -241,6 +253,7 @@ export default function Me() {
           <Text style={styles.signoutTxt}>{tr('me.signout', lang)}</Text>
         </Pressable>
       </ScrollView>
+      <MessageLanguageSheet initial={startingMessageLanguage(language?.code)} visible={inviteAsk} onPick={(code) => { void shareInvite(code); }} onClose={() => setInviteAsk(false)} testID="invite-language" />
       <TourMenu visible={tourOpen} onClose={() => setTourOpen(false)} />
     </View>
   );

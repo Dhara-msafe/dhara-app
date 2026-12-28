@@ -16,9 +16,10 @@ const ALL_OFF: LiveSwitches = { familySend: false, voice: false, lawyer: false, 
 const ALL_ON: LiveSwitches = { familySend: true, voice: true, lawyer: true, pro: true, campus: true, liveMap: true };
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 
-test('with every switch off, eight features are listed (Family Journey and saving files are open), Consumer first', () => {
+test('with every switch off, seven features are listed (Family Journey and saving files are open, no paid plan is promised), Consumer first', () => {
   const keys = comingSoonFeatures(ALL_OFF).map((f) => f.key);
-  assert.equal(keys.length, 8);
+  assert.equal(keys.length, 7);
+  assert.ok(!keys.includes('pro'));
   assert.equal(keys[0], 'consumer');
   assert.ok(!keys.includes('family'));
 });

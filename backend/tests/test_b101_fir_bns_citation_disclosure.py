@@ -37,7 +37,7 @@ draft template but was MISSING from the offline fallback template (used
 whenever the LLM call fails), so a citizen could get a draft with BNS
 sections printed with no caveat at all. Both templates now share one
 _BNS_SECTION_DISCLAIMER string that also makes explicit these sections have
-not individually passed the separate correspondence-verification process.
+not been separately verified.
 
 Pure unit tests — source/string inspection only, no live server needed.
 """
@@ -73,7 +73,7 @@ _check("a shared _BNS_SECTION_DISCLAIMER constant exists", lambda: (
 
 _check("the disclaimer explicitly says sections are not individually verified", lambda: (
     "indicative only" in fir_engine._BNS_SECTION_DISCLAIMER
-    and "correspondence-verification" in fir_engine._BNS_SECTION_DISCLAIMER
+    and "not been separately verified" in fir_engine._BNS_SECTION_DISCLAIMER
 ))
 
 _check("the LLM-prompt draft template includes the shared disclaimer", lambda: (

@@ -82,6 +82,25 @@ async def hard_delete_user(db, user_id: str, keep_fir_grace: bool = True) -> dic
         ("issue_reports",         {"user_id": user_id}),   # B-58
     ):
         counts[name] = (await db[name].delete_many(flt)).deleted_count
+    # Advocate Studio: the person's own matter files, and their place as a
+    # reviewer on other advocates' files.
+    own_files, attached = [], []
+    async for w in db.st_workspaces.find({"owner_id": user_id}, {"_id": 0, "matter_id": 1, "documents.file.path": 1}):
+        own_files.append(w["matter_id"])
+        attached += [d["file"]["path"] for d in w.get("documents", []) if d.get("file")]
+    if attached:
+        from api.advocate_studio_router import _erase_files
+        await _erase_files(attached)
+    for name, flt in (
+        ("st_passages",   {"owner_id": user_id}),
+        ("st_audit",      {"$or": [{"user_id": user_id}, {"matter_id": {"$in": own_files}}]}),
+        ("st_workspaces", {"owner_id": user_id}),
+    ):
+        counts[name] = (await db[name].delete_many(flt)).deleted_count
+    await db.st_workspaces.update_many(
+        {"reviewers.user_id": user_id}, {"$pull": {"reviewers": {"user_id": user_id}}, "$inc": {"rev": 1}})
+    from api.expert_reviews_router import forget_user
+    counts.update(await forget_user(db, user_id))
     # Where this user was SOMEONE ELSE's trusted contact: that link belongs to
     # the other person, so keep it but cut the tie to the deleted account.
     unlinked = await db.trusted_circle_links.update_many(
@@ -250,8 +269,9 @@ def delete_on_text(due_iso: str) -> str:
         return "in 30 days"
 
 
-async def _mail(fn_name: str, to: str, **kw) -> None:
-    """Best effort: an email problem must never block the delete or sign-in."""
+async def _mail(fn_name: str, to: str, lang: str | None = None, **kw) -> None:
+    """Best effort: an email problem must never block the delete or sign-in.
+    `lang` is needed only once the account itself is gone."""
     if not to or "@" not in to:
         return
     try:
@@ -259,7 +279,7 @@ async def _mail(fn_name: str, to: str, **kw) -> None:
         if not mailer.email_configured():
             return
         subject, html = getattr(mailer, fn_name)(**kw)
-        await mailer.send_email(to=to, subject=subject, html=html)
+        await mailer.send_email(to=to, subject=subject, html=html, **({"lang": lang} if lang else {}))
     except Exception as e:
         logger.warning("[account_deletion] %s email failed: %s", fn_name, type(e).__name__)
 
@@ -322,7 +342,7 @@ async def run_due_deletions(db, now: datetime | None = None, limit: int = 200) -
              "$or": [{"deletion_claimed_at": {"$exists": False}},
                      {"deletion_claimed_at": {"$lt": stale_claim}}]},
             {"$set": {"deletion_claimed_at": now.isoformat()}},
-            projection={"_id": 0, "id": 1, "email": 1, "name": 1},
+            projection={"_id": 0, "id": 1, "email": 1, "name": 1, "language": 1},
         )
         if not user:
             break
@@ -333,7 +353,8 @@ async def run_due_deletions(db, now: datetime | None = None, limit: int = 200) -
                 await unregister_device(user["id"])
             except Exception:
                 pass
-            await _mail("account_deleted_email", user.get("email", ""), name=user.get("name") or "")
+            await _mail("account_deleted_email", user.get("email", ""), lang=user.get("language"),
+                        name=user.get("name") or "")
             done += 1
         except Exception as e:
             logger.warning("[account_deletion] scheduled delete failed for %s: %s", user["id"], type(e).__name__)

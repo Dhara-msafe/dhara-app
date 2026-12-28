@@ -40,7 +40,7 @@ export default function ComingSoonScreen() {
           </View>
           <Text style={s.sheetTitle} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} accessibilityRole="header">We're building this</Text>
           <Text style={s.sheetBody} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>
-            This part of DHARA isn't ready yet. Our team is putting it together and it will arrive in a later update. Thank you for testing!
+            This part of DHARA isn't ready yet. Our team is putting it together and it will arrive in a later update.
           </Text>
           <Button label="Back to Home" full testID="coming-soon-back" onPress={goHome} />
         </View>

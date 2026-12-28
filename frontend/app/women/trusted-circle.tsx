@@ -12,6 +12,8 @@ import { useAuth } from '@/src/auth';
 import { inviteContact, listInvitations, revokeInvitation, type InviteLink, type Permissions } from '@/src/trustedCircle/api';
 import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
 import { fullPhoneProblem, toE164 } from '@/src/phoneCountry';
+import { MessageLanguageChoice, PersonLanguageRow } from '@/src/components/MessageLanguage';
+import { isMessageLanguage, startingMessageLanguage, type MessageLanguage } from '@/src/messageLanguage';
 import { mergeCircle, samePhone } from '@/src/women/circleSync';
 import { pickContact, CONTACT_PICKER_AVAILABLE } from '@/src/women/pickContact';
 // NF-UI-REV-07 (Group G, DHARA UI Revision v2.2.1): presentation-only
@@ -42,12 +44,16 @@ const DEFAULT_PERMS: Permissions = {
 };
 
 export default function TrustedCircle() {
-  const { token: authToken } = useAuth();
+  const { token: authToken, language: appLanguage } = useAuth();
   const [list, setList] = useState<Contact[]>([]);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [relationship, setRelationship] = useState('');
+  // The language DHARA writes to this person in (24 Dec 2026).
+  const startLang = startingMessageLanguage(appLanguage?.code);
+  const [msgLang, setMsgLang] = useState<MessageLanguage>(startLang);
+  const [draftLangs, setDraftLangs] = useState<Record<string, MessageLanguage>>({});
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(true);
   const router = useRouter();
@@ -95,6 +101,9 @@ export default function TrustedCircle() {
     ? sentInvites.find(inv => inv.id === ct.linkId)
     : sentInvites.find(inv => samePhone(inv.contact_phone, ct.phone));
 
+  const languageFor = (ct: Contact): MessageLanguage =>
+    draftLangs[ct.id] ?? (isMessageLanguage(ct.language) ? ct.language : startLang);
+
   const inviteStatusText = (res: Awaited<ReturnType<typeof inviteContact>>, ct: { name: string; email?: string }) => {
     if (res.invited_by_whatsapp) return `Invitation sent to ${ct.name} on WhatsApp${res.invited_by_email ? ' and by email' : ''}. Once they accept, they get your Head Out alerts on WhatsApp, without installing DHARA.`;
     if (res.invited_by_email) return `Invitation emailed to ${ct.name} at ${ct.email}. They can accept without installing DHARA.`;
@@ -112,7 +121,7 @@ export default function TrustedCircle() {
       // server invites them by email instead of leaving them unreachable.
       const res = await inviteContact(authToken, {
         name: ct.name, phone: ct.phone, email: ct.email ?? '',
-        permissions: perms, relationship: ct.relationship,
+        permissions: perms, relationship: ct.relationship, language: languageFor(ct),
       });
       refreshInvites();
       setExpandedId(null);
@@ -172,7 +181,7 @@ export default function TrustedCircle() {
         const who = { name: name.trim(), email: email.trim() };
         const res = await inviteContact(authToken!, {
           name: who.name, phone: number, email: who.email, permissions: DEFAULT_PERMS,
-          relationship: relationship.trim() || undefined,
+          relationship: relationship.trim() || undefined, language: msgLang,
         });
         setName(''); setPhone(''); setEmail(''); setRelationship('');
         await load();
@@ -183,7 +192,7 @@ export default function TrustedCircle() {
       }
       return;
     }
-    const newContact: Contact = { id: Date.now().toString(), name: name.trim(), phone: number, notify: true };
+    const newContact: Contact = { id: Date.now().toString(), name: name.trim(), phone: number, notify: true, language: msgLang };
     newContact.email = email.trim();
     if (relationship.trim()) newContact.relationship = relationship.trim();
     const next = [...list, newContact];
@@ -229,6 +238,7 @@ export default function TrustedCircle() {
             />
           </View>
         ))}
+        {languageChoice(ct)}
         <View style={styles.permActionsRow}>
           <Pressable
             testID={`circle-perm-cancel-${ct.id}`}
@@ -250,6 +260,14 @@ export default function TrustedCircle() {
       </View>
     );
   };
+
+  const languageChoice = (ct: Contact) => (
+    <MessageLanguageChoice
+      value={languageFor(ct)}
+      onChange={(code) => setDraftLangs(cur => ({ ...cur, [ct.id]: code }))}
+      testID={`circle-language-${ct.id}`}
+    />
+  );
 
   /** The bottom of each person's card: what is going on with the invitation. */
   const renderInvite = (ct: Contact) => {
@@ -304,6 +322,7 @@ export default function TrustedCircle() {
             {invite?.status === 'declined' ? `${ct.name} declined the last invitation.` : `Sharing with ${ct.name} was stopped.`}
           </Text>
         )}
+        {languageChoice(ct)}
         {/* 14 Dec 2026 (owner): a clear button, sent in one tap. */}
         <Pressable
           testID={again ? `circle-reinvite-${ct.id}` : `circle-invite-${ct.id}`}
@@ -330,7 +349,7 @@ export default function TrustedCircle() {
     );
   };
 
-  const openAdd = () => { setStatus(''); setShowAdd(true); };
+  const openAdd = () => { setStatus(''); setMsgLang(startLang); setShowAdd(true); };
   // 15 Dec 2026: fill the form from ONE contact the person picks.
   const fromContacts = async () => {
     const r = await pickContact();
@@ -425,6 +444,7 @@ export default function TrustedCircle() {
               accessibilityLabel="Email address, required"
             />
             <TextInput ref={relRef} testID="circle-relationship" returnKeyType="done" onSubmitEditing={addAndClose} value={relationship} onChangeText={setRelationship} placeholder="Relationship, e.g. Mother (optional)" placeholderTextColor={c.muted} style={styles.input} accessibilityLabel="Relationship, optional" />
+            <MessageLanguageChoice value={msgLang} onChange={setMsgLang} testID="circle-language" />
             {!!status && <Text testID="circle-status" accessibilityLiveRegion="polite" style={styles.formError}>{status}</Text>}
             </ScrollView>
             <View style={styles.permActionsRow}>
@@ -513,6 +533,14 @@ export default function TrustedCircle() {
                   accessibilityLabel={`Remove ${ct.name} from trusted circle`}
                 ><Ionicons name="trash-outline" size={19} color={c.error} /></Pressable>
               </View>
+              {inv && (st === 'accepted' || st === 'pending') && (
+                <PersonLanguageRow
+                  link={inv}
+                  token={authToken}
+                  onSaved={(change) => setSentInvites(cur => cur.map(l => l.id === inv.id ? { ...l, ...change } : l))}
+                  style={styles.languageRow}
+                />
+              )}
               {TRUSTED_CIRCLE_RECIPIENT && renderInvite(ct)}
             </View>
           );
@@ -568,6 +596,7 @@ const styles = StyleSheet.create({
   waitingBadge: { backgroundColor: c.navySoft, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
   waitingBadgeTxt: { fontFamily: theme.fonts.bodySemiBold, fontSize: 11, color: c.navy },
   iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  languageRow: { paddingHorizontal: 14, paddingBottom: 8 },
   cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: c.lines },
   cardFooterCol: { gap: 6, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6, borderTopWidth: 1, borderTopColor: c.lines },
   footerLine: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },

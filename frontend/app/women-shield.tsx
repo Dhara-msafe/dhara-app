@@ -322,7 +322,7 @@ export default function WomenShield() {
             {RIGHTS.map(r => (
               <Pressable key={r.key} style={(s) => [styles.rightCard, focusRingStyle(s)]} onPress={() => openScenario(r.scenario)} testID={`ws-${r.key}`} accessibilityRole="button" accessibilityLabel={tr(r.key, lang)}>
                 <View style={styles.rightIcon}><Ionicons name={r.icon} size={18} color={UI_V22_S4 ? shieldColors.gold : c.darkGold} /></View>
-                <Text style={styles.rightTxt} numberOfLines={2}>{tr(r.key, lang)}</Text>
+                <Text style={styles.rightTxt} numberOfLines={3}>{tr(r.key, lang)}</Text>
               </Pressable>
             ))}
           </View>

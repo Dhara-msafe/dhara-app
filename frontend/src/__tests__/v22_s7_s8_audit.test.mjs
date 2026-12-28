@@ -40,13 +40,13 @@ test('the draft-letter screen (Letter saved + Your letter states) has no overcla
   assert.doesNotMatch(draftType, /\bverified\b/i);
 });
 
-// -- id32 Ready notices: the manifest corrects the tracking sheet's route --
-// the real "Ready notices" screen is app/drafts/index.tsx (titled "Ready
+// -- id32 Draft notices: the manifest corrects the tracking sheet's route --
+// the real "Draft notices" screen is app/drafts/index.tsx (titled "Ready
 // notices" in its header), not app/drafts/[type].tsx. Lock in the title.
-test('app/drafts/index.tsx is titled "Ready notices" (corrects the tracking sheet\'s old route mapping)', () => {
+test('app/drafts/index.tsx is titled "Draft notices" (corrects the tracking sheet\'s old route mapping)', () => {
   const notices = read('app/drafts/index.tsx');
   // 27 Nov: the title now sits in the shared PageTitleRow.
-  assert.match(notices, /<PageTitleRow\s+title="Ready notices"/);
+  assert.match(notices, /<PageTitleRow\s+title="Draft notices"/);
 });
 
 // -- id31 File a complaint: manifest's caution is "fraud-help navigation

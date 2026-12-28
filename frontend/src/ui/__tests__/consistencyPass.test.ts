@@ -48,8 +48,8 @@ test('disabled buttons use the design system disabled colour', () => {
   assert.match(read('app/women/head-out/destination.tsx'), /nextBtnDisabled: \{ backgroundColor: c\.disabledBg \}/);
 });
 
-test('fraud checklist shows no placeholder clock before it starts', () => {
-  assert.match(read('app/fraud-checklist.tsx'), /\{startedAt \? <Text style=\{\[styles\.timer/);
+test('fraud section has no clock', () => {
+  assert.doesNotMatch(read('app/fraud-checklist.tsx'), /--:--|setInterval/);
 });
 
 // ── Batch A, re-audit of 27 Nov ──────────────────────────────────────────────
@@ -88,6 +88,8 @@ test('screens that had no way back now have a back button', () => {
   const ids: Record<string, string> = {
     'app/all-help.tsx': 'all-help-back',
     'app/(tabs)/voter-roll.tsx': 'voter-roll-back',
+    'app/voter-roll/help.tsx': 'voter-help-back',
+    'app/voter-roll/form.tsx': 'voter-form-back',
     'app/(tabs)/discover.tsx': 'lookup-hub-back',
     'app/delete-account.tsx': 'delete-account-back',
     'app/signup.tsx': 'signup-back',
@@ -98,7 +100,7 @@ test('screens that had no way back now have a back button', () => {
 });
 
 test('no text-arrow back buttons are left', () => {
-  for (const f of ['app/voter-roll/form.tsx', 'app/missing/interview.tsx', 'app/missing/attachments.tsx', 'app/lookup-results.tsx', 'app/lookup-webview.tsx']) {
+  for (const f of ['app/missing/interview.tsx', 'app/missing/attachments.tsx', 'app/lookup-results.tsx', 'app/lookup-webview.tsx']) {
     const s = read(f);
     assert.doesNotMatch(s, /backText\}>←/, f);
     assert.doesNotMatch(s, /arrow-back-outline/, f);

@@ -16,6 +16,7 @@ import { TypingDots } from '@/src/chat/TypingDots';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
+import { isRtlLayout } from '@/src/lang/direction';
 // 26 Nov (Vivek): from Expo SDK 58, expo-router bundles its own React
 // Navigation; the separate @react-navigation/native package has no navigation
 // object here, so its useIsFocused crashed the Ask screen. Use expo-router's.
@@ -72,6 +73,8 @@ import { activateCover } from '@/src/women/coverState';
 import { traceEvent } from '@/src/activityTrace';
 
 import { SosEmergencyBanner, EmergencyCallShortcut } from '@/src/chat/EmergencyBanners';
+import { rightsQuestion } from '@/src/chat/rightsQuestions';
+import { takeForAsk } from '@/src/chat/noticeQuestion';
 import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS, ASK_TOPICS } from '@/src/chat/suggestions';
 import {
   stripStreamMarkdown, nextStepFor, detectFirIntent, civilComplaintAction, splitVerdict, generateId,
@@ -126,7 +129,7 @@ export default function ChatScreen() {
   // Phase 1: shared evidence recorder from provider (needed for safety trigger)
   const { startTriggerRecording, stopTriggerRecording, getOwner: getEvidenceOwner } = useEvidenceRecorder();
   const router = useRouter();
-  const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string; fromTour?: string }>();
+  const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string; ask?: string; fromTour?: string }>();
   const focused = useIsFocused();
   const lastMicEntry = useRef<string | undefined>(undefined);
   const micStartingRef = useRef(false);
@@ -479,7 +482,7 @@ export default function ChatScreen() {
     };
   }, []);
 
-  const isPro = !!user?.is_pro;
+  const isPro = PRO_UPGRADE_ENABLED && !!user?.is_pro;
   // `remaining` tracks pro-mode samples left — used by the backend 402 paywall flow.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const remaining =
@@ -1376,8 +1379,8 @@ export default function ChatScreen() {
           }
           if (message.includes('429')) {
             crossAlert(
-              'Daily limit reached',
-              "You have used all your free questions for today. Free help: NALSA 15100 (legal aid) - Consumer Helpline 1800-11-4000.",
+              'Speaker unavailable',
+              'Dhara is unusually busy today and has paused new answers. Please try again tomorrow.',
             );
             return;
           }
@@ -2278,7 +2281,9 @@ export default function ChatScreen() {
       // Once locked, the gesture is done — ignore any further finger movement.
       if (lockedRef.current) return;
 
-      const { dx, dy } = gs;
+      const { dy } = gs;
+      // In a right-to-left layout the mic is on the left, so cancel is a drag to the right.
+      const dx = isRtlLayout() ? -gs.dx : gs.dx;
       // A predominantly-upward drag locks the recording hands-free; a
       // predominantly-leftward drag cancels it. Whichever axis the user is
       // actually moving on wins, exactly like WhatsApp's own mic gesture.
@@ -2411,6 +2416,44 @@ export default function ChatScreen() {
     // Clear the SOS emergency banner when starting a fresh conversation.
     setHasSosBanner(false);
   }, []);
+
+  // "Ask DHARA about this" on a scanned notice: a new conversation with the
+  // question in the typing box. The person reads it and sends it.
+  useEffect(() => {
+    if (!focused) return;
+    const question = takeForAsk();
+    if (!question) return;
+    startNewChat();
+    setInput(question);
+  }, [focused, startNewChat]);
+
+  // A Rights card opens Ask with its own question already sent, in a new
+  // conversation. Two steps: the new conversation must be on screen (new
+  // session id, old answer stopped) before the question goes out in it.
+  const lastTopicAsk = useRef<string | undefined>(undefined);
+  const [pendingAsk, setPendingAsk] = useState<string | null>(null);
+  useEffect(() => {
+    const request = entryParams.ask;
+    if (!focused || !request || !token || lastTopicAsk.current === request) return;
+    lastTopicAsk.current = request;
+    // Cleared at once, so a page refresh does not ask again.
+    router.setParams({ ask: '' });
+    const question = rightsQuestion(entryParams.topicId, language.code);
+    if (!question) return;
+    setAskGuideDeferred(true);
+    // Same card again while its answer is still on screen: show that answer
+    // instead of spending another of the day's questions on it. Errors and
+    // refusals are one short line, so those are asked again.
+    const answered = messages[1];
+    if (messages[0]?.content === question && (streaming || (answered && !answered.stopped && answered.content.length > 120))) return;
+    startNewChat();
+    setPendingAsk(question);
+  }, [focused, entryParams.ask, entryParams.topicId, token, language.code, messages, streaming, router, startNewChat]);
+  useEffect(() => {
+    if (!pendingAsk || streaming) return;
+    setPendingAsk(null);
+    send(pendingAsk);
+  }, [pendingAsk, streaming, send]);
 
   const activeSuggestions = (() => {
     if (entryParams.topicId && TOPIC_SUGGESTIONS[entryParams.topicId]) {
@@ -2752,7 +2795,7 @@ export default function ChatScreen() {
                     >
                       {m.role === 'user' ? 'You' : 'Dhara'}
                     </Text>
-                    {m.role === 'assistant' && m.mode === 'pro' && (
+                    {PRO_UPGRADE_ENABLED && m.role === 'assistant' && m.mode === 'pro' && (
                       <View style={styles.proTag}>
                         <Text style={styles.proTagText}>PRO</Text>
                       </View>
@@ -3349,7 +3392,7 @@ export default function ChatScreen() {
                   recording ? styles.micRecording : styles.mic,
                   recording && {
                     transform: [
-                      { translateX: slideX },
+                      { translateX: isRtlLayout() ? Animated.multiply(slideX, -1) : slideX },
                       { translateY: slideY },
                       { scale: micPulse },
                     ],

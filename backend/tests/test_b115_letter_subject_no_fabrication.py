@@ -77,9 +77,12 @@ def run():
 
     # ── 3. Long descriptions are truncated the same way the old inline
     #       literal did (80 chars of the actual description), not rewritten. ──
-    long_desc = "A" * 200
+    #       A long one is cut between words, so the letter never shows half a word.
+    long_desc = "Two men on a bike took my phone near the bus stop " * 4
     s3 = fir_engine._subject_line(long_desc)
-    _check("_subject_line() truncates to the description's own first 80 chars", s3 == f"Complaint regarding {long_desc[:80]}", detail=s3)
+    kept = s3.removeprefix("Complaint regarding ").removesuffix("...")
+    _check("_subject_line() keeps the description's own first words, up to 80 chars",
+           len(kept) <= 80 and long_desc.startswith(kept) and long_desc[len(kept)] == " ", detail=s3)
 
     # ── 4. _fallback_draft() uses the exact same helper for its Subject
     #       line (the two code paths can no longer disagree). ───────────────

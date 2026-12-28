@@ -7,6 +7,7 @@
  *          data region & retention policy · Export JSON · Delete account link
  */
 import React, { useEffect, useState, useCallback } from 'react';
+import { LANGUAGES } from '@/src/languages';
 import {
   View,
   Text,
@@ -50,6 +51,9 @@ interface MyDataSummary {
   data_region: string;
   retention_policy: Record<string, string>;
 }
+
+// No paid plan for now: nothing about Pro is shown unless this is switched on.
+const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
 
 export default function MyDataScreen() {
   const router = useRouter();
@@ -190,9 +194,9 @@ export default function MyDataScreen() {
           <DataRow label="Name"       value={profile.name    || '—'} />
           <DataRow label="Email"      value={profile.email   || '—'} />
           <DataRow label="Phone"      value={profile.phone ? profile.phone.replace(/\d(?=\d{4})/g, '•') : '—'} />
-          <DataRow label="Language"   value={profile.language?.toUpperCase() || 'EN'} />
-          <DataRow label="Joined"     value={profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-IN') : '—'} />
-          <DataRow label="Plan"       value={profile.is_pro ? 'Pro' : 'Basic (free)'} last />
+          <DataRow label="Language"   value={LANGUAGES.find((l) => l.code === profile.language)?.native || 'English'} />
+          <DataRow label="Joined"     value={profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-IN') : '—'} last={!PRO_UPGRADE_ENABLED} />
+          {PRO_UPGRADE_ENABLED && <DataRow label="Your plan"  value={profile.is_pro ? 'Pro' : 'Basic (free)'} last />}
         </SectionCard>
 
         {/* ── Consent ── */}

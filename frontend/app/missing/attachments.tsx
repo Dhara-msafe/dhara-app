@@ -82,7 +82,7 @@ export default function MissingAttachments() {
         ? <Btn testID="missing-attachments-done" label={say('Done')} onPress={back} disabled={busy} grow />
         : <>
           <Btn testID="missing-step-back" kind="light" icon="chevron-back" label={say('Back')} onPress={back} disabled={busy} />
-          <Btn testID="missing-attachments-done" label={say('Make my complaint now')} onPress={() => router.push('/missing/station')} disabled={busy} grow />
+          <Btn testID="missing-attachments-done" label={say('Make my draft now')} onPress={() => router.push('/missing/station')} disabled={busy} grow />
         </>)}>
       <Gate loading={reading} signedIn={!!token} say={say}>
         {!editing && <Progress part={1} text={say('Extra {a} of {b}', { a: 5, b: 5 })} />}

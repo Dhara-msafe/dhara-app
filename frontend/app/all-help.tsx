@@ -6,9 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { tr } from '@/src/ui18n';
+import { translate } from '@/src/lang/translate';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { UI_V22_P8, UI_V22_S6 } from '@/src/uiV22Flags';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { EXPERT_REVIEWS_ENABLED } from '@/src/expertReview/flag';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 
 const c = theme.colors;
@@ -40,6 +42,7 @@ export default function AllHelp() {
     ] },
     { id: 'police', label: tr('all.sec.police', lang), cards: [
       { icon: 'ribbon-outline', title: tr('j.police', lang), sub: tr(UI_V22_P8 ? 'all.police.sub' : 'all.shield.sub', lang), route: '/fir-draft' },
+      { icon: 'documents-outline', title: 'Draft notices', sub: 'Draft letters for unpaid salary, deposit, cheque, refund, RTI and more', route: '/drafts' },
       { icon: 'search-outline', title: tr('all.checkcase', lang), sub: tr('all.checkcase.sub', lang), route: '/(tabs)/lookup' },
       { icon: 'library-outline', title: tr('all.bail', lang), sub: tr('all.bail.sub', lang), route: '/action-plan' },
     ] },
@@ -47,6 +50,7 @@ export default function AllHelp() {
       { icon: 'cart-outline', title: tr('j.consumer', lang), sub: tr('all.consumer.sub', lang), route: '/action-plan' },
       { icon: 'home-outline', title: tr('all.rent', lang), sub: tr('all.rent.sub', lang), route: '/action-plan' },
       { icon: 'briefcase-outline', title: tr('all.work', lang), sub: tr('all.work.sub', lang), route: '/action-plan' },
+      ...(EXPERT_REVIEWS_ENABLED ? [{ icon: 'ribbon-outline', title: 'Expert reviews', sub: 'A named professional checks and signs off your contract, HR handbook or cash flow', route: '/expert-reviews', isNew: true }] : []),
       { icon: 'checkbox-outline', title: tr('j.voter', lang), sub: tr('all.voter.sub', lang), route: '/(tabs)/voter-roll' },
       { icon: 'desktop-outline', title: tr('j.cyber', lang), sub: tr('all.cyber.sub', lang), route: '/fraud-checklist' },
     ] },
@@ -60,9 +64,9 @@ export default function AllHelp() {
     const q = query.trim().toLowerCase();
     if (!q) return byCategory;
     return byCategory
-      .map(g => ({ ...g, cards: g.cards.filter(c2 => c2.title.toLowerCase().includes(q) || c2.sub.toLowerCase().includes(q)) }))
+      .map(g => ({ ...g, cards: g.cards.filter(c2 => `${c2.title}\n${c2.sub}\n${translate(c2.title, lang)}\n${translate(c2.sub, lang)}`.toLowerCase().includes(q)) }))
       .filter(g => g.cards.length > 0);
-  }, [groups, filter, query]);
+  }, [groups, filter, query, lang]);
   const noResults = query.trim().length > 0 && filtered.length === 0;
 
   return (
@@ -73,7 +77,7 @@ export default function AllHelp() {
           <Pressable testID="all-help-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))} style={(st) => [{ width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }, focusRingStyle(st)]} accessibilityRole="button" accessibilityLabel="Go back">
             <Ionicons name="chevron-back" size={24} color={c.navy} />
           </Pressable>
-          <Text style={styles.title}>{tr('all.title', lang)} <Text style={styles.titleHi}>सारी मदद</Text></Text>
+          <Text style={styles.title}>{tr('all.title', lang)}{lang === 'en' ? <Text style={styles.titleHi}> सारी मदद</Text> : null}</Text>
         </View>
 
         <View style={styles.searchWrap}>

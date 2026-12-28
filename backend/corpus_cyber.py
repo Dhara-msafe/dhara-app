@@ -12,9 +12,9 @@ corpus_state.py:
                        procedure) whose full gazette wording is not reproduced.
 
 Why the reporting entries exist: for UPI / OTP fraud the LAW is not the urgent
-part — the CLOCK is. Money is recoverable only if the bank is told fast (RBI
-zero-liability window) and the complaint is filed on the national portal /
-helpline 1930 so the receiving account can be frozen.
+part — the CLOCK is. The banks can hold the money only while it is still in an
+account, so the bank and 1930 / the portal must be told fast. Recovery is never
+certain and no text here may promise it.
 """
 
 CYBER_CORPUS = [
@@ -89,6 +89,7 @@ CYBER_CORPUS = [
             "held or stored in any removable storage medium;\n"
             "(c) introduces or causes to be introduced any computer contaminant or computer "
             "virus into any computer, computer system or computer network;\n"
+            "[Clauses (d) to (h) are not reproduced here.]\n"
             "(i) destroys, deletes or alters any information residing in a computer resource or "
             "diminishes its value or utility or affects it injuriously by any means;\n"
             "(j) steals, conceals, destroys or alters or causes any person to steal, conceal, "
@@ -99,10 +100,10 @@ CYBER_CORPUS = [
         "source_url": "https://www.indiacode.nic.in/handle/123456789/1999",
         "verified_at": "2026-06-01",
         "scope_note": (
-            "Besides the police case, you can claim MONEY COMPENSATION from whoever accessed your "
-            "account, phone or data without permission. Claims are filed before the state "
-            "Adjudicating Officer (the IT Secretary) — a civil route that runs parallel to the "
-            "criminal complaint."
+            "Besides the police case, the law lets you ask for compensation from a person who "
+            "accessed your account, phone or data without permission. The claim goes to the state "
+            "Adjudicating Officer (the IT Secretary). You must show who did it and what you lost, "
+            "so it is not quick or certain. Speak to a lawyer first."
         ),
         "keywords": [
             "it 43", "section 43 information technology", "compensation cyber fraud",
@@ -189,27 +190,27 @@ CYBER_CORPUS = [
         "act": "Cyber reporting",
         "text_kind": "official_summary",
         "official_text": (
-            "Financial cyber fraud must be reported on the National Cyber Crime Reporting Portal "
+            "Financial cyber fraud can be reported on the National Cyber Crime Reporting Portal "
             "at cybercrime.gov.in or on the national cyber-crime helpline number 1930, which is "
             "operated under the Citizen Financial Cyber Fraud Reporting and Management System of "
             "the Indian Cyber Crime Coordination Centre, Ministry of Home Affairs.\n"
             "On reporting, the transaction details are placed on a common platform shared by "
             "banks, wallets, payment aggregators and law-enforcement agencies so that the "
-            "beneficiary account through which the money moved can be put on hold. The chance of "
-            "the money being stopped falls sharply with delay, so the report should be made "
-            "within the GOLDEN HOUR — as soon as the fraud is noticed.\n"
+            "beneficiary account through which the money moved can be put on hold. The hold "
+            "works only while the money is still in an account, so the report should be made as "
+            "soon as the fraud is noticed. Recovery is not guaranteed.\n"
             "The portal also accepts complaints about cyber-stalking, obscene content, hacking "
-            "and crimes against women and children (which may be filed anonymously). A complaint "
-            "filed on the portal is routed to the police station having jurisdiction; the "
+            "and crimes against women and children (online rape or gang rape content may be reported anonymously). A complaint "
+            "filed on the portal is handled by the police of the state or union territory chosen in it; the "
             "complainant receives an acknowledgement number and can track the status online."
         ),
         "source_url": "https://cybercrime.gov.in/",
         "verified_at": "2026-06-01",
         "scope_note": (
             "Do this FIRST, within minutes: call 1930 or file on cybercrime.gov.in with the "
-            "transaction reference, amount, date and the number that contacted you. This is what "
-            "gets the fraudster's account frozen — a police station visit alone does not freeze "
-            "the money."
+            "transaction reference, amount, date and the number that contacted you. This lets "
+            "the banks try to hold the money if it is still there. It does not guarantee that the "
+            "money comes back."
         ),
         "keywords": [
             "cyber crime report", "how to report cyber fraud", "1930", "1930 helpline",
@@ -227,7 +228,8 @@ CYBER_CORPUS = [
         "act": "RBI customer protection",
         "text_kind": "official_summary",
         "official_text": (
-            "Where an unauthorised electronic banking transaction happens, the customer's "
+            "FOR TRANSACTIONS BEFORE 1 JANUARY 2027 (2017 directions): where an unauthorised "
+            "electronic banking transaction happens, the customer's "
             "liability depends on WHEN the customer notifies the bank:\n"
             "(a) Contributory fraud, negligence or deficiency on the part of the bank — the "
             "customer bears ZERO liability, irrespective of whether the transaction is reported.\n"
@@ -244,21 +246,35 @@ CYBER_CORPUS = [
             "occurring AFTER the report is borne by the bank.\n"
             "On being notified, the bank must credit (shadow reversal) the amount involved to the "
             "customer's account within TEN working days from the date of notification, and must "
-            "resolve the complaint within ninety days. Banks must provide customers a 24x7 "
+            "resolve the complaint within ninety days. This credit is provisional: it is not a final "
+            "refund until the bank has decided. Banks must provide customers a 24x7 "
             "reporting channel, including a direct link on the home page of the internet banking "
-            "site and in the mobile app, and must send a positive acknowledgement of the report."
+            "site and in the mobile app, and must send a positive acknowledgement of the report.\n"
+            "FOR TRANSACTIONS ON OR AFTER 1 JANUARY 2027 (RBI Third Amendment Directions, 2026): "
+            "in a third-party breach the customer bears ZERO liability if it is reported within "
+            "FIVE CALENDAR days. Where the customer was negligent, the customer bears the loss "
+            "until the transaction is reported. The bank must prove customer liability and decide "
+            "within 45 days (60 days for a cross-border transaction). An individual who loses up "
+            "to Rs 50,000 can be compensated 85% of the net loss, at most Rs 25,000, once in a "
+            "lifetime, if it is reported both to 1930 or cybercrime.gov.in and to the bank within "
+            "five calendar days. This compensation covers a transaction made by a third party "
+            "with credentials obtained by fraud, or approved by the customer under coercion or "
+            "duress. It is paid only for losses in the first year, up to 31 December 2027, and only "
+            "after the bank finds the loss genuine. It is not automatic."
         ),
         "source_url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=11040",
         "verified_at": "2026-06-01",
         "scope_note": (
-            "Tell your BANK in writing within 3 WORKING DAYS of the fraud and your liability is "
-            "ZERO — the bank must put the money back within 10 working days. Report between 4 and "
-            "7 days and you may bear a capped loss. After 7 days it is the bank's policy that "
-            "decides, so never wait."
+            "Call 1930 and tell your BANK in writing the same day. For fraud on or after 1 January "
+            "2027 the limit is 5 calendar days; before that date it is 3 working days. The "
+            "bank checks each case and decides, and a refund is not guaranteed. You bear no loss "
+            "where neither you nor the bank was at fault and you reported in time. If you shared an OTP, PIN or "
+            "password, the loss until you report it can be yours. If you were tricked into paying "
+            "yourself, without threat or force, the bank may not have to return it."
         ),
         "keywords": [
             "rbi zero liability", "unauthorised transaction bank", "money debited without otp",
-            "bank fraud refund", "get money back fraud", "3 working days bank report",
+            "bank fraud refund", "get money back fraud", "3 working days bank report", "5 days bank report",
             "three working days fraud", "10 working days credit", "bank must refund fraud",
             "who pays cyber fraud loss", "shared otp liability", "bank refused refund fraud",
             "unauthorized debit card transaction", "net banking fraud refund",

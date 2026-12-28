@@ -7,6 +7,14 @@
  */
 import { Platform } from 'react-native';
 
+/** An A4 sheet, in points. Without it phones make a US Letter page. Android
+ *  takes the margins from the page's own @page rule; iPhone only from here. */
+const MARGIN = 57; // 20 mm
+export const A4_PAPER = {
+  width: 595, height: 842,
+  margins: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN },
+};
+
 /** Opens the browser's print window for a page of HTML (web only). */
 function printOnWeb(html: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -26,12 +34,19 @@ function printOnWeb(html: string): Promise<void> {
   });
 }
 
+/** Opens the print window, on a phone or in the browser. */
+export async function printHtml(html: string): Promise<void> {
+  if (Platform.OS === 'web') return printOnWeb(html);
+  const Print = await import('expo-print');
+  await Print.printAsync({ html, ...A4_PAPER });
+}
+
 export async function saveHtmlAsPdf(html: string, fileName: string): Promise<void> {
   if (Platform.OS === 'web') return printOnWeb(html);
   const [Print, Sharing, fs] = await Promise.all([
     import('expo-print'), import('expo-sharing'), import('expo-file-system/legacy'),
   ]);
-  const { uri } = await Print.printToFileAsync({ html });
+  const { uri } = await Print.printToFileAsync({ html, ...A4_PAPER });
   // The print module picks a random name; the person should see a clear one.
   const named = `${fs.cacheDirectory}${fileName}`;
   await fs.deleteAsync(named, { idempotent: true });

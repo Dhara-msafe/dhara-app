@@ -60,6 +60,7 @@ from states import STATES, STATE_BY_CODE, is_valid_state, state_name
 from langpolicy import needs_language_repair, repair_prompt, needs_retrieval_translation
 from fir_storage import init_storage as _init_fir_storage
 from config.settings import (
+    PRO_PLAN_ENABLED,
     SERVER_CHAT_MODEL, SERVER_CHAT_PROVIDER, EMERGENT_LLM_KEY,
     LANGUAGES, FEATURE_CHAT, FEATURE_VOICE, FEATURE_FIR,
     FEATURE_COURT, FEATURE_VOTER, FEATURE_BILLING, FEATURE_MISSING_PERSON,
@@ -288,7 +289,7 @@ api = APIRouter(prefix="/api")
 
 # ── Modular routers (Phase 1 extraction) ─────────────────────────────────────
 # db/corpus_db/current_user and shared utilities live in dependencies.py (single connection)
-from dependencies import db, corpus_db, current_user, current_user_optional, hash_pw, check_pw, make_token, public_user, meter_llm_use, build_system_prompt, translate_for_retrieval, logger, check_admin_key as _check_admin_key  # noqa: E501
+from dependencies import has_pro, db, corpus_db, current_user, current_user_optional, hash_pw, check_pw, make_token, public_user, meter_llm_use, build_system_prompt, translate_for_retrieval, logger, check_admin_key as _check_admin_key  # noqa: E501
 from api.auth_router     import router as auth_router
 from api.whatsapp_webhook_router import router as whatsapp_webhook_router
 from api.shield_pin_router import router as shield_pin_router
@@ -301,6 +302,8 @@ from api.journeys_router import router as journeys_router
 from api.women_router    import router as women_router
 from api.evidence_vault_router import router as evidence_vault_router, cleanup_stale_upload_sessions
 from api.scan_router     import router as scan_router
+from api.cyber_router    import router as cyber_router, seed_cyber_contacts
+from api.voter_router    import router as voter_router
 from api.issues_router   import router as issues_router, ensure_indexes as _ensure_issue_indexes
 from api.safety_router   import router as safety_router   # GO1A — saved places
 from api.geocode_router  import router as geocode_router   # GO1A — address search proxy
@@ -324,6 +327,8 @@ from api.alerts_router   import router as alerts_router           # P3/P4 — sa
 from api.notifications_router import router as notifications_router  # 21 Dec 2026: bell -> Notifications (New / Invitations / Completed)
 from api.upi_billing_router import router as upi_billing_router   # UPI payment page (outside the app)
 from api.advocate_notetaker_router import router as notetaker_router  # Consultation Notetaker (Phase 1)
+from api.advocate_studio_router import router as advocate_studio_router  # Advocate Studio (off unless FEATURE_ADVOCATE_STUDIO)
+from api.expert_reviews_router import router as expert_reviews_router  # Expert reviews (off unless FEATURE_EXPERT_REVIEWS)
 from api.tester_router import router as tester_router  # 21 Dec 2026: tester checklist on testing.askdhara.in
 api.include_router(auth_router)
 api.include_router(tester_router)
@@ -340,6 +345,8 @@ api.include_router(geo_router)      # Google Places (New) autocomplete pilot (fl
 api.include_router(journey_router)  # S3 Phase 2 — guardian status
 api.include_router(evidence_vault_router)
 api.include_router(scan_router)
+api.include_router(cyber_router)    # Cyber fraud: state officer contacts
+api.include_router(voter_router)    # Voter help: voter list dates of one state
 api.include_router(issues_router)   # In-app issue reporter (testers + users)
 api.include_router(profile_router)
 api.include_router(referral_router)
@@ -357,6 +364,8 @@ api.include_router(whatsapp_webhook_router)   # Dec 2026: WhatsApp delivery repo
 api.include_router(shield_pin_router)   # 16 Dec 2026: Women's Shield PIN
 api.include_router(upi_billing_router)
 api.include_router(notetaker_router)   # Consultation Notetaker (Phase 1)
+api.include_router(advocate_studio_router)
+api.include_router(expert_reviews_router)
 
 # ---------------------------------------------------------------------------
 # Build-only fix (live prod bug, 2025-06 — stale-client JSON error):
@@ -562,8 +571,16 @@ class IntakeSubmitIn(BaseModel):
     answers: Optional[dict] = None  # structured {question_id: answer}
 
 # ---------- Helpers ----------
+def _require_paid_plan() -> None:
+    """Never take money while there is nothing to sell. Webhooks stay open so a
+    payment already on its way is still recorded."""
+    if not PRO_PLAN_ENABLED:
+        raise HTTPException(503, "DHARA is free to use. There is nothing to pay for.")
+
+
 @api.post("/billing/checkout")
 async def create_checkout(body: CheckoutIn, user: dict = Depends(current_user)):
+    _require_paid_plan()
     if not STRIPE_API_KEY:
         raise HTTPException(500, "Stripe not configured")
     if user.get("is_pro"):
@@ -674,7 +691,7 @@ async def razorpay_config():
         # Only advertise the India payment path when the server can actually
         # verify a payment. Without keys we cannot prove anyone paid, so the
         # option is hidden rather than granted on trust.
-        "enabled": bool(razor_client),
+        "enabled": PRO_PLAN_ENABLED and bool(razor_client),
         "handle": RAZORPAY_ME_HANDLE,
         "link_url": RAZORPAY_ME_URL,
         "key_id_public": RAZORPAY_KEY_ID or None,
@@ -694,6 +711,7 @@ async def razorpay_submit_payment(body: RazorpayVerifyIn, user: dict = Depends(c
     trusting the pasted id whenever server keys were missing, which let anyone
     unlock Pro for free by typing "pay_" followed by anything.
     """
+    _require_paid_plan()
     if user.get("is_pro"):
         return {"is_pro": True, "already_pro": True}
 
@@ -931,13 +949,13 @@ async def pricing():
         "billing_type": "one_time",
         "providers": {
             "stripe": {
-                "enabled": bool(STRIPE_API_KEY),
+                "enabled": PRO_PLAN_ENABLED and bool(STRIPE_API_KEY),
                 "currency": "USD",
                 "amount_label": PRO_PRICE_USD_LABEL,
                 "regions": ["Canada", "International"],
             },
             "razorpay": {
-                "enabled": bool(razor_client),
+                "enabled": PRO_PLAN_ENABLED and bool(razor_client),
                 "currency": "INR",
                 "amount_label": PRO_PRICE_LABEL,
                 "regions": ["India"],
@@ -1967,6 +1985,8 @@ async def _startup():
         asyncio.create_task(_rag.startup(corpus_db))
     except Exception as _e:  # noqa: BLE001
         logger.warning("[startup] rag startup skipped: %s", type(_e).__name__)
+    # Cyber fraud: state officer contacts, from data/cyber_state_contacts.json.
+    asyncio.create_task(seed_cyber_contacts())
     # QA testers added on the admin dashboard (qa_testers collection).
     try:
         from api.admin_dashboard_router import load_qa_testers as _load_qa
@@ -2073,6 +2093,13 @@ async def _startup():
 
     # Advocate Door — ensure indexes exist (idempotent)
     try:
+        await db.st_workspaces.create_index("matter_id", unique=True)
+        await db.st_workspaces.create_index("owner_id")
+        await db.st_workspaces.create_index("reviewers.user_id")
+        await db.st_passages.create_index("id", unique=True)
+        await db.st_passages.create_index("matter_id")
+        await db.st_audit.create_index([("matter_id", 1), ("at", -1)])
+        await db.st_trash.create_index("path")
         await db.advocate_profiles.create_index("user_id", unique=True)
         await db.advocate_profiles.create_index(
             "bar_council_number", unique=True,
@@ -2083,6 +2110,17 @@ async def _startup():
         await db.verification_log.create_index("advocate_id")
     except Exception as e:
         logger.warning(f"[startup] advocate index creation warning: {e}")
+
+    # Expert reviews — ensure indexes exist (idempotent)
+    try:
+        await db.er_reviews.create_index("id", unique=True)
+        await db.er_reviews.create_index("owner_id")
+        await db.er_reviews.create_index("expert_id")
+        await db.er_experts.create_index("user_id", unique=True)
+        await db.er_experts.create_index("code", unique=True)
+        await db.er_audit.create_index([("target", 1), ("at", -1)])
+    except Exception as e:
+        logger.warning(f"[startup] expert review index creation warning: {e}")
 
     # C0 Journey Registry — ensure indexes exist (idempotent)
     try:
@@ -2282,7 +2320,7 @@ async def get_my_data_summary(user: dict = Depends(current_user)):
             "created_at": user.get("created_at", ""),
             "language":   user.get("language", "en"),
             "state":      user.get("state", ""),
-            "is_pro":     user.get("is_pro", False),
+            "is_pro":     has_pro(user),
         },
         "consent": {
             "version":    consent_entry.get("notice_version") if consent_entry else user.get("terms_version"),

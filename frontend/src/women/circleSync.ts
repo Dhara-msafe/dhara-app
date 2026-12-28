@@ -9,7 +9,7 @@ import type { Contact } from './api';
 
 export type CircleLink = {
   id: string; contact_name: string; contact_phone: string; contact_email?: string | null;
-  relationship?: string | null; status: string;
+  relationship?: string | null; contact_language?: string | null; status: string;
 };
 
 export const ACTIVE_LINK_STATUSES = ['pending', 'accepted'];
@@ -35,6 +35,7 @@ export function mergeCircle(links: CircleLink[], local: Contact[]): Contact[] {
     };
     if (l.contact_email) ct.email = l.contact_email;
     if (l.relationship) ct.relationship = l.relationship;
+    if (l.contact_language) ct.language = l.contact_language;
     return ct;
   });
   // A copy of a server person that is no longer active (removed on another

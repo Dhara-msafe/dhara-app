@@ -28,6 +28,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { storage } from '@/src/utils/storage';
 import { API_BASE } from '@/src/apiBase';
+import { outsideWords } from '../lang/outside';
 
 export const FJ_CHANNEL = 'family-journey-running';
 export const FJ_NOTIF_ID = 'family-journey-running';
@@ -71,38 +72,41 @@ function joinNames(n: string[]): string {
   return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0] || '';
 }
 
-let setupDone = false;
+/** The language the channel and buttons were last written in. */
+let setupLang: string | null = null;
 async function ensureSetup(): Promise<void> {
-  if (setupDone) return;
+  const { lang, say } = await outsideWords();
+  if (setupLang === lang) return;
   await Notifications.setNotificationChannelAsync(FJ_CHANNEL, {
-    name: 'Family Journey (trip running)',
+    name: say('Family Journey (trip running)'),
     importance: Notifications.AndroidImportance.DEFAULT,
     sound: null,
     vibrationPattern: [0, 60],
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
   });
   await Notifications.setNotificationCategoryAsync(CAT_RUNNING, [
-    { identifier: ACT_CHECKIN, buttonTitle: '✓ Check in', options: { opensAppToForeground: false } },
-    { identifier: ACT_ARRIVED, buttonTitle: "I've arrived", options: { opensAppToForeground: false } },
-    { identifier: ACT_STOP, buttonTitle: 'Stop', options: { opensAppToForeground: false } },
+    { identifier: ACT_CHECKIN, buttonTitle: say('✓ Check in'), options: { opensAppToForeground: false } },
+    { identifier: ACT_ARRIVED, buttonTitle: say("I've arrived"), options: { opensAppToForeground: false } },
+    { identifier: ACT_STOP, buttonTitle: say('Stop'), options: { opensAppToForeground: false } },
   ]);
   await Notifications.setNotificationCategoryAsync(CAT_ARRIVED, [
-    { identifier: ACT_KEEP, buttonTitle: 'Not yet', options: { opensAppToForeground: false } },
-    { identifier: ACT_ARRIVED_YES, buttonTitle: "Yes, I've arrived", options: { opensAppToForeground: false } },
+    { identifier: ACT_KEEP, buttonTitle: say('Not yet'), options: { opensAppToForeground: false } },
+    { identifier: ACT_ARRIVED_YES, buttonTitle: say("Yes, I've arrived"), options: { opensAppToForeground: false } },
   ]);
   await Notifications.setNotificationCategoryAsync(CAT_STOP, [
-    { identifier: ACT_KEEP, buttonTitle: 'Keep going', options: { opensAppToForeground: false } },
-    { identifier: ACT_STOP_YES, buttonTitle: 'Stop', options: { opensAppToForeground: false } },
+    { identifier: ACT_KEEP, buttonTitle: say('Keep going'), options: { opensAppToForeground: false } },
+    { identifier: ACT_STOP_YES, buttonTitle: say('Stop'), options: { opensAppToForeground: false } },
   ]);
-  setupDone = true;
+  setupLang = lang;
 }
 
 async function post(title: string, body: string, category: string | null, sticky: boolean): Promise<void> {
   await ensureSetup();
+  const { say } = await outsideWords();
   await Notifications.scheduleNotificationAsync({
     identifier: FJ_NOTIF_ID,
     content: {
-      title, body,
+      title: say(title), body: say(body),
       sticky, autoDismiss: !sticky, sound: false,
       ...(category ? { categoryIdentifier: category } : {}),
       data: { dharaFamilyJourney: true, action_url: '/family-journey/active' },

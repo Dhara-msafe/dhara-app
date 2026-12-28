@@ -15,7 +15,7 @@ export type LetterInput = {
   answers: Answers; lang: MissingLang; say: Say; now?: Date;
   location?: { latitude: number; longitude: number; accuracy?: number } | null;
   locationUrl?: string;
-  /** Pictures as data addresses, for the pages after the letter. */
+  /** Pictures as data addresses. The first one is also printed at the top of the letter. */
   photos?: string[];
 };
 
@@ -33,6 +33,9 @@ const STYLE = `
   ol { margin: 0 0 9pt; padding-left: 18pt; } li { margin-bottom: 4pt; }
   .sign { break-inside: avoid; margin-top: 10pt; }
   h2 { font-size: 12pt; margin: 14pt 0 6pt; } figure { margin: 0 0 12pt; break-inside: avoid; }
+  .face { float: right; margin: 0 0 8pt 14pt; text-align: center; font-size: 9pt; }
+  .face img { display: block; margin: 0 auto 3pt; max-width: 38mm; max-height: 48mm; border: 1px solid #999; }
+  .rest { clear: both; }
   img { max-width: 100%; max-height: 360px; object-fit: contain; }
   @media screen { body { padding: 20px; max-width: 760px; margin: 0 auto; } }`;
 
@@ -51,6 +54,9 @@ function subjectOf(a: Answers, say: Say): string {
   const age = showAnswer(a.age, say);
   return [orBlank(a.missing_name), age && `${escapeHtml(say('Age'))} ${escapeHtml(age)}`].filter(Boolean).join(', ');
 }
+/** The person's picture, at the top right of the first page. */
+const facePhoto = (a: Answers, photos: string[]) =>
+  photos[0] ? `<figure class="face"><img src="${escapeHtml(photos[0])}"/><figcaption>${orBlank(a.missing_name)}</figcaption></figure>\n` : '';
 function signature(a: Answers, say: Say): string {
   return `<div class="sign"><p>${escapeHtml(say('Yours faithfully,'))}</p>
 <p>${escapeHtml(say('Signature'))}: ${BLANK}${BLANK}</p>
@@ -80,10 +86,10 @@ export function complaintHtml({ answers: a, lang, say, location, locationUrl, ph
     'Share these details with other police stations.',
     'Keep me informed about the search on the mobile number below.',
   ];
-  return page(lang, say('MISSING PERSON COMPLAINT'), `<p>${t('Date')}: ${formatDate(now)}</p>
+  return page(lang, say('MISSING PERSON COMPLAINT'), `${facePhoto(a, photos)}<p>${t('Date')}: ${formatDate(now)}</p>
 <p>${t('To,')}<br/>${t('The Station House Officer')}<br/>${orBlank(a.police_station)}</p>
 <p><strong>${t('Subject: Missing person. Request to register an FIR')} – ${subjectOf(a, say)}</strong></p>
-<p>${t('Sir / Madam,')}</p>
+<p class="rest">${t('Sir / Madam,')}</p>
 <p>${t('I am reporting that the person described below is missing.')}${urgent.length ? ` <strong>${escapeHtml(urgent.join(' '))}</strong>` : ''}</p>
 <table>
 ${rows.join('\n')}
@@ -97,7 +103,7 @@ ${photos.length ? `<h2>${t('Photographs')}</h2>${photos.map((src, i) => `<figure
 }
 
 /** To the Superintendent of Police, when the station did not register the FIR. */
-export function spLetterHtml({ answers: a, lang, say, now = new Date() }: LetterInput): string {
+export function spLetterHtml({ answers: a, lang, say, photos = [], now = new Date() }: LetterInput): string {
   const t = (line: string) => escapeHtml(say(line));
   const rows: [string, string | undefined][] = [
     ['Police station I went to', a.police_station],
@@ -115,10 +121,10 @@ export function spLetterHtml({ answers: a, lang, say, now = new Date() }: Letter
     'Keep me informed about the search on the mobile number below.',
   ];
   const urgent = urgentLines(a, say);
-  return page(lang, say('REQUEST TO REGISTER AN FIR FOR A MISSING PERSON'), `<p>${t('Date')}: ${formatDate(now)}</p>
+  return page(lang, say('REQUEST TO REGISTER AN FIR FOR A MISSING PERSON'), `${facePhoto(a, photos)}<p>${t('Date')}: ${formatDate(now)}</p>
 <p>${t('To,')}<br/>${t('The Superintendent of Police / Commissioner of Police')}<br/>${orBlank(a.sp_district)}</p>
 <p><strong>${t('Subject: FIR not registered for a missing person. Section 173(4), Bharatiya Nagarik Suraksha Sanhita, 2023')} – ${subjectOf(a, say)}</strong></p>
-<p>${t('Sir / Madam,')}</p>
+<p class="rest">${t('Sir / Madam,')}</p>
 <p>${t('I went to the police station named below to report a missing person. The FIR was not registered. I am sending you this information in writing under Section 173(4) of the Bharatiya Nagarik Suraksha Sanhita, 2023.')}${urgent.length ? ` <strong>${escapeHtml(urgent.join(' '))}</strong>` : ''}</p>
 <table>
 ${rows.filter(([, v]) => v?.trim()).map(([k, v]) => `<tr><th>${t(k)}</th><td>${lines(v!.trim())}</td></tr>`).join('\n')}

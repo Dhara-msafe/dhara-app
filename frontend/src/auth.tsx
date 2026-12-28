@@ -30,6 +30,11 @@ import { useLocationUploadQueue } from './safety/locationUploadQueue';
 import { registerGuestScope, touchGuestScope } from './women/guestScopeRegistry';
 import { clearLocationCache } from './safety/locationCache';
 import { languageForCode } from './languages';
+import { languageFromAddress } from './messageLanguage';
+import { applyDirection } from './lang/direction';
+import { loadWords } from './lang/lists';
+import { setAppLang } from './lang/store';
+import { rememberAppLang } from './lang/outside';
 import { crossAlert } from './utils/crossAlert';
 
 // Required for iOS to properly complete the auth session
@@ -94,8 +99,29 @@ const Ctx = createContext<AuthCtx | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [language, setLanguageState] = useState<Language>(DEFAULT_LANG);
+  const [sessionLoading, setLoading] = useState(true);
+  const [pickedLanguage, setLanguageState] = useState<Language>(DEFAULT_LANG);
+  // The screens change language once its words are here (the web downloads
+  // them), and the app opens in the saved language, not in English first.
+  const [language, setShownLanguage] = useState<Language>(DEFAULT_LANG);
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    let latest = true;
+    void loadWords(pickedLanguage?.code || 'en').then(() => {
+      if (!latest) return;
+      setShownLanguage(pickedLanguage);
+      if (!sessionLoading) setOpened(true);
+    });
+    return () => { latest = false; };
+  }, [pickedLanguage, sessionLoading]);
+  const loading = sessionLoading || !opened;
+  // Every Text and button in the app follows this language (src/lang).
+  useEffect(() => {
+    setAppLang(language?.code || 'en');
+    applyDirection(language?.code || 'en');
+  }, [language?.code]);
+  // So do notifications the phone draws while the app is closed.
+  useEffect(() => { if (!loading) void rememberAppLang(language?.code || 'en'); }, [loading, language?.code]);
   // Keep <html lang> in step with the selected language so screen readers pronounce web content correctly.
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined' && language?.code) {
@@ -119,7 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const languageRef = useRef<Language>(DEFAULT_LANG);
   useEffect(() => { tokenRef.current = token; }, [token]);
   useEffect(() => { userRef.current = user; }, [user]);
-  useEffect(() => { languageRef.current = language; }, [language]);
+  useEffect(() => { languageRef.current = pickedLanguage; }, [pickedLanguage]);
 
   useEffect(() => {
     (async () => {
@@ -178,6 +204,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const profileLang = hydratedUser && !hydratedUser.is_guest ? languageForCode(hydratedUser.language) : null;
       if (profileLang) setLanguageState(profileLang);
       else if (l) setLanguageState(JSON.parse(l));
+      // Opened from a link someone shared in this language (?lang=te).
+      else if (Platform.OS === 'web') {
+        const linkLang = languageForCode(languageFromAddress(window.location?.search));
+        if (linkLang) setLanguageState(linkLang);
+      }
       if (a !== null) setAutoSpeakState(a === '1');
       if (v !== null) {
         const n = parseFloat(v);
@@ -502,7 +533,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (fb.code === 'EMAIL_EXISTS') throw new Error(NEUTRAL);
       throw new Error(fbMessage(fb.code, 'Registration failed'));
     }
-    const r = await _exchangeFirebase(fb.idToken, { name, phone, terms_accepted, terms_version, ...extra });
+    const r = await _exchangeFirebase(fb.idToken, {
+      name, phone, terms_accepted, terms_version, language: languageRef.current.code, ...extra,
+    });
     if (r.status === 403) {
       await _throwIfCodeRequired(r, fb.idToken);
       await fbSendVerifyEmail(fb.idToken);
@@ -655,6 +688,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } else {
       await AsyncStorage.setItem(LANG_KEY, JSON.stringify(l));
     }
+    // The next screen should open in the new language.
+    await loadWords(l.code);
   }, []);
 
   const setAutoSpeak = useCallback(async (v: boolean) => {
