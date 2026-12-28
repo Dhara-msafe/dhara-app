@@ -55,12 +55,6 @@ export const COMING_SOON: ComingSoonEntry[] = [
     icon: 'search-outline',
   },
   {
-    routes: ['/upgrade', '/pay-upi', '/admin-upi-review'],
-    title: 'DHARA Pro',
-    reason: 'Payments are being set up.',
-    icon: 'star-outline',
-  },
-  {
     routes: ['/forgot-password'],
     title: 'Reset password by email',
     reason: 'Email sending is being set up. Use Continue with Google, or ask us to reset it.',

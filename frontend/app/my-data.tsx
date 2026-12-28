@@ -52,6 +52,9 @@ interface MyDataSummary {
   retention_policy: Record<string, string>;
 }
 
+// No paid plan for now: nothing about Pro is shown unless this is switched on.
+const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true';
+
 export default function MyDataScreen() {
   const router = useRouter();
   const { token, loading: authLoading, forceLogout } = useAuth();
@@ -192,8 +195,8 @@ export default function MyDataScreen() {
           <DataRow label="Email"      value={profile.email   || '—'} />
           <DataRow label="Phone"      value={profile.phone ? profile.phone.replace(/\d(?=\d{4})/g, '•') : '—'} />
           <DataRow label="Language"   value={LANGUAGES.find((l) => l.code === profile.language)?.native || 'English'} />
-          <DataRow label="Joined"     value={profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-IN') : '—'} />
-          <DataRow label="Your plan"  value={profile.is_pro ? 'Pro' : 'Basic (free)'} last />
+          <DataRow label="Joined"     value={profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-IN') : '—'} last={!PRO_UPGRADE_ENABLED} />
+          {PRO_UPGRADE_ENABLED && <DataRow label="Your plan"  value={profile.is_pro ? 'Pro' : 'Basic (free)'} last />}
         </SectionCard>
 
         {/* ── Consent ── */}

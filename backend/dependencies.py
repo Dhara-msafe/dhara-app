@@ -20,7 +20,7 @@ from config.settings import (
     MONGO_URL, DB_NAME, CORPUS_DB_NAME,
     JWT_SECRET, JWT_ALG, JWT_EXP_DAYS,
     PRO_FREE_SAMPLES, DRAFTS_FREE, drafts_remaining,
-    FREE_DAILY_QUERIES, APP_DAILY_LLM_CALLS,
+    FREE_DAILY_QUERIES, APP_DAILY_CAP_ENABLED, APP_DAILY_LLM_CALLS, PRO_PLAN_ENABLED, PERSON_DAILY_LLM_CALLS,
     EMERGENT_LLM_KEY,
 )
 from corpus_db import STATE_CODE_TO_JURISDICTION
@@ -94,6 +94,11 @@ def make_token(user_id: str, token_version: int = 0) -> str:
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALG)
 
 
+def has_pro(u: dict) -> bool:
+    """Pro counts only while a paid plan exists; the stored mark is kept."""
+    return PRO_PLAN_ENABLED and bool(u.get("is_pro"))
+
+
 def public_user(u: dict) -> dict:
     state_code = u.get("state") or ""
     return {
@@ -106,8 +111,8 @@ def public_user(u: dict) -> dict:
         "language": u.get("language", "en"),
         "state": state_code or None,
         "state_name": state_name(state_code),
-        "is_pro": bool(u.get("is_pro", False)),
-        "pro_since": u.get("pro_since"),
+        "is_pro": has_pro(u),
+        "pro_since": u.get("pro_since") if PRO_PLAN_ENABLED else None,
         "pro_samples_used": int(u.get("pro_samples_used", 0)),
         "pro_samples_limit": PRO_FREE_SAMPLES,
         "pro_samples_remaining": max(0, PRO_FREE_SAMPLES - int(u.get("pro_samples_used", 0))),
@@ -202,9 +207,9 @@ async def current_user_optional(authorization: Optional[str] = Header(None)) -> 
 # ── LLM spend metering ────────────────────────────────────────────────────────
 
 async def meter_llm_use(user: dict, kind: str) -> None:
-    """Count one paid LLM call. Raises 429 when caps are exceeded."""
+    """Count one paid LLM call. Raises 429 only for a cap that is on."""
     day    = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    is_pro = bool(user.get("is_pro"))
+    is_pro = has_pro(user)
 
     app_doc = await db.usage_daily.find_one_and_update(
         {"scope": "app", "day": day},
@@ -212,7 +217,7 @@ async def meter_llm_use(user: dict, kind: str) -> None:
         upsert=True,
         return_document=True,
     )
-    if int(app_doc.get("count", 0)) > APP_DAILY_LLM_CALLS:
+    if APP_DAILY_CAP_ENABLED and int(app_doc.get("count", 0)) > APP_DAILY_LLM_CALLS:
         raise HTTPException(
             status_code=429,
             detail={
@@ -233,6 +238,23 @@ async def meter_llm_use(user: dict, kind: str) -> None:
         return_document=True,
     )
     used = int(doc.get("count", 0))
+    if not PRO_PLAN_ENABLED:
+        # Still counted (to notice misuse and for the daily reminder), but only
+        # refused if a per-person ceiling has been set.
+        if PERSON_DAILY_LLM_CALLS and used > PERSON_DAILY_LLM_CALLS:
+            raise HTTPException(
+                status_code=429,
+                detail={
+                    "limit": True,
+                    "scope": "user",
+                    "kind": "query",
+                    "used": used - 1,
+                    "cap": PERSON_DAILY_LLM_CALLS,
+                    "is_pro": False,
+                    "message": "You have reached your daily question limit. Please try again tomorrow.",
+                },
+            )
+        return
     if used > cap:
         raise HTTPException(
             status_code=429,
