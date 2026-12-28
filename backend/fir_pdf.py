@@ -55,11 +55,13 @@ def _register_fonts() -> None:
 def _paragraph(text: str, bold: bool = False, **style) -> Paragraph:
     text = text.replace("\u2194", "/").replace("\u2192", "to")  # arrows the fonts lack
     family = "HindMadurai" if _TAMIL.search(text) else "Hind"
-    look = {"fontSize": 10, "leading": 13.5, "spaceAfter": 1.5, **style}
+    look = {"fontSize": 10, "leading": 13.5, "spaceAfter": 1.5,
+            # English needs no joining, and joined "ffi" copies out of the PDF as "o cer".
+            "shaping": 0 if text.isascii() else _SHAPING, **style}
     return Paragraph(
         escape(_EMOJI.sub("", text), quote=False),
         ParagraphStyle(
-            "fir", fontName=f"{family}-{'Bold' if bold else 'Regular'}", shaping=_SHAPING, **look),
+            "fir", fontName=f"{family}-{'Bold' if bold else 'Regular'}", **look),
     )
 
 
@@ -82,7 +84,7 @@ def _photo(data: bytes) -> PdfImage | None:
         out = io.BytesIO()
         im.save(out, "JPEG", quality=72)
         out.seek(0)
-        scale = min(17 * cm / im.width, 21.5 * cm / im.height)
+        scale = min(16 * cm / im.width, 21.5 * cm / im.height)
         return PdfImage(out, width=im.width * scale, height=im.height * scale)
     except Exception as exc:
         logger.warning(f"[fir_pdf] a photo could not be added: {exc}")
@@ -141,22 +143,60 @@ def _pdf_opens(data: bytes) -> bool:
 _DRAFT_LINES = {t["draft_note"].strip() for t in FALLBACK_LETTER.values()}
 
 
+# App notes for the person, not part of a letter to the police. The screen shows them.
+_APP_NOTE = re.compile(
+    r"Present (this document )?at the (nearest )?police station|The BNS sections named above are|FREE LEGAL AID\b|-{3,}$")
+
+
 def letter_for_paper(draft: str) -> str:
-    """The letter without its draft note. The app says it is a draft on the
-    screen; the page the person signs and hands in does not."""
+    """The letter as it is handed in: without the app's notes, and with its
+    date at the top. The app says it is a draft on the screen."""
     def is_note(line: str) -> bool:
         line = line.strip()
-        return ("CITIZEN DRAFT" in line or line in _DRAFT_LINES
-                or bool(re.match(r"Present (this document )?at the (nearest )?police station", line)))
+        return "CITIZEN DRAFT" in line or line in _DRAFT_LINES or bool(_APP_NOTE.match(line))
 
-    return "\n".join(line for line in draft.split("\n") if not is_note(line)).strip()
+    parts: list[list[str]] = [[]]
+    for line in draft.split("\n"):
+        if _TRANSLATION.match(line.strip()):
+            parts.append([line.strip(), ""])
+        if not (is_note(line) or _TRANSLATION.match(line.strip())):
+            parts[-1].append(line)
+    return "\n\n".join(_date_first(part) for part in parts).strip()
+
+
+_SIGNATURE = re.compile(
+    "^(?:" + "|".join(["Signature", *(re.escape(t["signature"]) for t in FALLBACK_LETTER.values())]) + r")\s*:")
+_SUBJECT = re.compile(
+    "^(?:" + "|".join(["Subject", *(re.escape(t["subject"].split(":")[0]) for t in FALLBACK_LETTER.values())]) + r")\s*:")
+# The date the letter was written: "Date of report: 28 December 2026", "Date: 28/12/2026".
+_DAY = r"\s*:\s*\d{1,2}(?:\s*[/.-]\s*\d{1,2}\s*[/.-]\s*|\s+[^\W\d]\S*,?\s+)\d{4}\s*[.।]?$"
+_REPORT_DATE = re.compile(
+    r"^(?:Date of (?:the )?(?:report|complaint)|Report date|(?:रिपोर्ट|शिकायत) की (?:तिथि|तारीख|दिनांक)|"
+    r"(?:अहवालाची|तक्रारीची) (?:तारीख|दिनांक)|(?:अहवाल|तक्रार) (?:तारीख|दिनांक)|"
+    r"(?:அறிக்கை|அறிக்கையின்|புகார்|புகாரின்) (?:தேதி|நாள்))" + _DAY, re.I)
+_PLAIN_DATE = re.compile(r"^(?:Date|दिनांक|तारीख|तिथि|தேதி|நாள்)" + _DAY, re.I)
+
+
+def _date_first(lines: list[str]) -> str:
+    """Moves the date the letter was written to its first line. A plain "Date:"
+    counts only after the signature: anywhere else it may be the incident's."""
+    lines = [line.strip() for line in lines]
+    signature = next((i for i, line in enumerate(lines) if _SIGNATURE.match(line)), len(lines))
+    at = next((i for i, line in enumerate(lines)
+               if _REPORT_DATE.match(line) or (i > signature and _PLAIN_DATE.match(line))), None)
+    if at is not None:
+        date = re.sub(r"^(Date of (the )?(report|complaint)|Report date)", "Date", lines.pop(at), flags=re.I)
+        if at < len(lines) and at and not lines[at] and not lines[at - 1]:
+            lines.pop(at)
+        top = 2 if lines and _TRANSLATION.match(lines[0]) else 0
+        lines = [*lines[:top], date, "", *lines[top:]]
+    text = "\n".join(lines).strip()
+    return re.sub(r"\n{3,}", "\n\n", text)
 
 
 # The letter is printed as large as it can be with each language on one sheet.
 _SIZES = (12, 11.5, 11, 10.5, 10)
 _LONG_LETTER_SIZE = 11  # it needs a second sheet anyway, so it stays easy to read
-_SIGNATURE = re.compile(
-    "^(?:" + "|".join(["Signature", *(re.escape(t["signature"]) for t in FALLBACK_LETTER.values())]) + r")\s*:")
 
 
 def _letter_parts(draft: str) -> list[list[str]]:
@@ -171,23 +211,28 @@ def _letter_parts(draft: str) -> list[list[str]]:
 
 
 def _letter_story(parts: list[list[str]], size: float) -> list:
-    look = {"fontSize": size, "leading": size * 1.4, "spaceAfter": 2}
-    story: list = [_paragraph("Police Complaint", bold=True, fontSize=16, leading=22, spaceAfter=10, alignment=1)]
+    look = {"fontSize": size, "leading": size * 1.45, "spaceAfter": 0}
+    story: list = []
     for n, part in enumerate(parts):
         if n:
             story.append(PageBreak())
+        while part and not part[0]:
+            part = part[1:]
         signature = next((i for i, line in enumerate(part) if _SIGNATURE.match(line)), None)
         # "Yours faithfully" and the signature are never split over two sheets.
         closing = max((i for i in range(signature) if part[i]), default=None) if signature else None
         for i, line in enumerate(part):
             if i == closing:
-                story.append(CondPageBreak(size * 10))
+                story.append(CondPageBreak(size * 12))
+                story.append(Spacer(1, size * 0.6))
             if i == signature:
-                story.append(Spacer(1, size * 1.6))  # room to sign
-            if line == "---":
-                story.append(Spacer(1, 0.3 * cm))
+                story.append(Spacer(1, size * 2.2))  # room to sign
+            if not line:
+                story.append(Spacer(1, size * 0.9))
+            elif i == 0 and (_REPORT_DATE.match(line) or _PLAIN_DATE.match(line)):
+                story.append(_paragraph(line, **look, alignment=2))
             else:
-                story.append(_paragraph(line, **look) if line else Spacer(1, size * 0.5))
+                story.append(_paragraph(line, bold=bool(_SUBJECT.match(line)), **look))
     return story
 
 
@@ -201,7 +246,7 @@ def _print(story: list, total: int = 0) -> tuple[bytes, int]:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf, pagesize=A4, title="Police Complaint",
-        rightMargin=2 * cm, leftMargin=2 * cm, topMargin=2 * cm, bottomMargin=2 * cm,
+        rightMargin=2.5 * cm, leftMargin=2.5 * cm, topMargin=2.2 * cm, bottomMargin=2 * cm,
     )
     doc.build(story, onFirstPage=number, onLaterPages=number)
     return buf.getvalue(), doc.page
@@ -230,20 +275,20 @@ def build_fir_pdf(draft: str, evidence_files: list[dict], contents: dict[str, by
         title = f"Exhibit {i}: {ev.get('filename') or 'File'}{note}"
         data = contents.get(ev.get("file_id") or "")
         kind = (ev.get("content_type") or "").lower()
-        where = "Not printed here. Carry this file on your phone."
+        where = "Not printed here."
         if data and kind.startswith("image/") and (photo := _photo(data)):
             photos.append((title, photo))
-            where = "Printed on a page after this letter."
+            where = "Printed after this letter."
         elif data and (kind == "application/pdf" or data[:5] == b"%PDF-") and _pdf_opens(data):
             pdfs.append((title, data))
-            where = "Its pages are at the end of this document."
+            where = "Printed after this letter."
         annex.append(f"{title}. {where}")
 
     def story() -> list:  # ReportLab uses a story up, so each print needs a new one
         out = _letter_story(parts, size)
         if annex:
             out += [Spacer(1, 0.3 * cm), CondPageBreak(2.5 * cm),
-                    _paragraph("EVIDENCE ANNEX", bold=True, fontSize=11, spaceBefore=12)]
+                    _paragraph("Enclosures", bold=True, fontSize=11, spaceBefore=12)]
             out += [_paragraph(line) for line in annex]
         for title, photo in photos:
             out += [PageBreak(), _paragraph(title, bold=True, spaceAfter=8), photo]

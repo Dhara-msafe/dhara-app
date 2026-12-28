@@ -6,6 +6,8 @@
  * Web: opens the browser's print window, which has "Save as PDF".
  */
 import { Platform } from 'react-native';
+import { letterHtml, pdfFileName } from './letterHtml';
+import { shareExternal } from './outbound';
 
 /** An A4 sheet, in points. Without it phones make a US Letter page. Android
  *  takes the margins from the page's own @page rule; iPhone only from here. */
@@ -53,4 +55,11 @@ export async function saveHtmlAsPdf(html: string, fileName: string): Promise<voi
   await fs.moveAsync({ from: uri, to: named });
   if (!(await Sharing.isAvailableAsync())) throw new Error('This phone cannot save or share files.');
   await Sharing.shareAsync(named, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: fileName });
+}
+
+/** The Share button of a letter. A phone shares the PDF, so the letter arrives
+ *  as it prints. A browser cannot make the file here, so it shares the words. */
+export async function shareLetter(title: string, text: string): Promise<void> {
+  if (Platform.OS === 'web') await shareExternal({ message: text, title });
+  else await saveHtmlAsPdf(letterHtml(title, text), pdfFileName(title));
 }
