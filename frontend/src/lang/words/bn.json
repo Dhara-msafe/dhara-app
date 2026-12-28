@@ -6630,5 +6630,20 @@
  "optional": "না দিলেও চলে",
  "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi আর মোবাইল ডেটা বন্ধ করুন। আগে অন্য ফোন দিয়ে অ্যাপ আর মেসেজের ছবি তুলুন, কারণ ওগুলো প্রমাণ। তারপর আপনি যে অ্যাপ বা ফাইল খুলেছেন তা মুছে ফেলুন। অন্য ফোন থেকে ব্যাঙ্ক, ইমেল আর UPI-এর পাসওয়ার্ড ও PIN বদলান। ফোন ঠিক হয়েছে কি না নিশ্চিত না হলে, ফটো ব্যাকআপ নিয়ে ফোন রিসেট করুন।",
  "Source: Election Commission letter of {0}.": "সূত্র: নির্বাচন কমিশনের চিঠি, {0}।",
- "Source: All India Radio News, {0}.": "সূত্র: অল ইন্ডিয়া রেডিও খবর, {0}।"
+ "Source: All India Radio News, {0}.": "সূত্র: অল ইন্ডিয়া রেডিও খবর, {0}।",
+ "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "পুরো সময় একটা নোটিফিকেশন দেখা যায়। আপনি নিরাপদ জানালে, চেক-ইন করলে বা যাত্রার সময় শেষ হলে শেয়ারিং নিজে থেকে বন্ধ হয় — আর আপনি যেকোনো সময় বন্ধ করতে পারেন।",
+ "Agree": "রাজি",
+ "Report": "অভিযোগ করুন",
+ "Report this answer": "এই উত্তর নিয়ে অভিযোগ করুন",
+ "Reported": "অভিযোগ পাঠানো হয়েছে",
+ "What is wrong with this answer?": "এই উত্তরে কী ভুল আছে?",
+ "It is wrong or out of date": "এটা ভুল বা পুরনো",
+ "It could harm someone": "এতে কারও ক্ষতি হতে পারে",
+ "It is offensive": "এটা আপত্তিকর",
+ "Something else": "অন্য কিছু",
+ "Tell us more (optional)": "আরও বলুন (ইচ্ছা হলে)",
+ "The DHARA team will see your question, this answer and your note.": "DHARA টিম আপনার প্রশ্ন, এই উত্তর আর আপনার মন্তব্য দেখবে।",
+ "Send report": "অভিযোগ পাঠান",
+ "Could not send the report. Please try again.": "অভিযোগ পাঠানো গেল না। আবার চেষ্টা করুন।",
+ "Thank you. Our team will check this answer.": "ধন্যবাদ। আমাদের টিম এই উত্তরটি যাচাই করবে।"
 }

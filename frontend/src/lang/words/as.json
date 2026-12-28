@@ -6630,5 +6630,20 @@
  "optional": "নিদিলেও হ'ব",
  "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi আৰু মোবাইল ডাটা বন্ধ কৰক। প্ৰথমে আন এটা ফোনেৰে এপ আৰু মেছেজবোৰৰ ফটো লওক, কিয়নো সেইবোৰ প্ৰমাণ। তাৰ পিছত আপুনি খোলা এপ বা ফাইলটো আঁতৰাওক। আন এটা ফোনৰ পৰা বেংক, ইমেইল আৰু UPI ৰ পাছৱৰ্ড আৰু PIN সলাওক। ফোনটো ঠিক হ'ল নে নাই নিশ্চিত নহ'লে, ফটোবোৰৰ বেকআপ লৈ ফোনটো ৰিছেট কৰক।",
  "Source: Election Commission letter of {0}.": "উৎস: নিৰ্বাচন আয়োগৰ চিঠি, {0}।",
- "Source: All India Radio News, {0}.": "উৎস: অল ইণ্ডিয়া ৰেডিঅ' বাতৰি, {0}।"
+ "Source: All India Radio News, {0}.": "উৎস: অল ইণ্ডিয়া ৰেডিঅ' বাতৰি, {0}।",
+ "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "গোটেই সময় এটা ন’টিফিকেচন দেখা যায়। আপুনি সুৰক্ষিত বুলি জনালে, চেক-ইন কৰিলে বা যাত্ৰাৰ সময় শেষ হ'লে শ্বেয়াৰিং নিজে বন্ধ হয় — আপুনি যিকোনো সময়ত বন্ধ কৰিব পাৰে।",
+ "Agree": "মান্তি",
+ "Report": "অভিযোগ কৰক",
+ "Report this answer": "এই উত্তৰটোৰ বিষয়ে অভিযোগ কৰক",
+ "Reported": "অভিযোগ পঠোৱা হ'ল",
+ "What is wrong with this answer?": "এই উত্তৰটোত কি ভুল আছে?",
+ "It is wrong or out of date": "এইটো ভুল বা পুৰণি",
+ "It could harm someone": "ইয়াৰ ফলত কাৰোবাৰ ক্ষতি হ'ব পাৰে",
+ "It is offensive": "এইটো আপত্তিজনক",
+ "Something else": "অন্য কিবা",
+ "Tell us more (optional)": "আৰু কওক (জৰুৰী নহয়)",
+ "The DHARA team will see your question, this answer and your note.": "DHARA দলে আপোনাৰ প্ৰশ্ন, এই উত্তৰ আৰু আপোনাৰ টোকা চাব।",
+ "Send report": "অভিযোগ পঠাওক",
+ "Could not send the report. Please try again.": "অভিযোগ পঠাব পৰা নগ'ল। আকৌ চেষ্টা কৰক।",
+ "Thank you. Our team will check this answer.": "ধন্যবাদ। আমাৰ দলে এই উত্তৰটো পৰীক্ষা কৰিব।"
 }

@@ -6630,5 +6630,20 @@
  "1930, steps, drafts": "1930, ఏం చేయాలి, డ్రాఫ్ట్‌లు",
  "Turn off Wi-Fi and mobile data. First take pictures of the app and the messages with another phone, because they are proof. Then remove the app or file you opened. From another phone, change your bank, email and UPI passwords and PINs. If you are not sure the phone is clean, back up your photos and reset it.": "Wi-Fi, మొబైల్ డేటా ఆఫ్ చేయండి. ముందు వేరే ఫోన్‌తో ఆ యాప్, మెసేజ్‌ల ఫోటోలు తీయండి, అవి ఆధారాలు. తర్వాత మీరు తెరిచిన యాప్ లేదా ఫైల్ తీసేయండి. వేరే ఫోన్ నుంచి బ్యాంకు, ఇమెయిల్, UPI పాస్‌వర్డ్‌లు, PINలు మార్చండి. ఫోన్ బాగుందో లేదో నమ్మకం లేకపోతే, ఫోటోలు బ్యాకప్ చేసి ఫోన్ రీసెట్ చేయండి.",
  "Source: Election Commission letter of {0}.": "మూలం: ఎన్నికల సంఘం లెటర్, {0}.",
- "Source: All India Radio News, {0}.": "మూలం: ఆల్ ఇండియా రేడియో వార్తలు, {0}."
+ "Source: All India Radio News, {0}.": "మూలం: ఆల్ ఇండియా రేడియో వార్తలు, {0}.",
+ "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "ఈ సమయమంతా ఒక నోటిఫికేషన్ కనిపిస్తూ ఉంటుంది. మీరు సేఫ్‌గా ఉన్నారని చెప్పినప్పుడు, చెక్-ఇన్ చేసినప్పుడు, లేదా ప్రయాణ సమయం ముగిసినప్పుడు ఆటోమేటిక్‌గా ఆగుతుంది. మీరు ఎప్పుడైనా ఆపవచ్చు.",
+ "Agree": "ఒప్పుకుంటున్నాను",
+ "Report": "ఫిర్యాదు చేయండి",
+ "Report this answer": "ఈ సమాధానంపై ఫిర్యాదు చేయండి",
+ "Reported": "ఫిర్యాదు పంపారు",
+ "What is wrong with this answer?": "ఈ సమాధానంలో తప్పు ఏమిటి?",
+ "It is wrong or out of date": "ఇది తప్పు లేదా పాతది",
+ "It could harm someone": "ఇది ఎవరికైనా హాని కలిగించవచ్చు",
+ "It is offensive": "ఇది అభ్యంతరకరంగా ఉంది",
+ "Something else": "మరేదైనా",
+ "Tell us more (optional)": "మరింత చెప్పండి (ఐచ్ఛికం)",
+ "The DHARA team will see your question, this answer and your note.": "DHARA బృందం మీ ప్రశ్న, ఈ సమాధానం, మీ గమనికను చూస్తుంది.",
+ "Send report": "ఫిర్యాదు పంపండి",
+ "Could not send the report. Please try again.": "ఫిర్యాదు పంపలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.",
+ "Thank you. Our team will check this answer.": "ధన్యవాదాలు. మా బృందం ఈ సమాధానాన్ని పరిశీలిస్తుంది."
 }
