@@ -23,20 +23,20 @@ advocate tools, court lookup, payments, password reset email) then show an
 animated "Coming soon" screen. Remove an entry from that list once the feature
 works on our own servers. Phone builds leave the switch unset.
 
-## No QA strip on the web preview
+## Calls, SMS and sharing on the web
 
-Set `EXPO_PUBLIC_OUTBOUND_PROFILE=production` and keep
-`EXPO_PUBLIC_OUTBOUND_MODE=simulate`. The "QA MODE" strip is then hidden, but
-calls, SMS and sharing stay simulated, because a real dispatch needs
-`OUTBOUND_MODE=live` as well (`frontend/src/outbound.ts` `shouldDispatch`).
+Set `EXPO_PUBLIC_OUTBOUND_MODE=live` and `EXPO_PUBLIC_OUTBOUND_PROFILE=push_only`
+after loading the `internal_qa` block, which says `simulate` (owner's decision,
+29 Dec 2026). The policy is in `frontend/src/outbound.ts`:
 
-Since 7 Dec 2026 the owner's rule is that alerts reach the trusted circle only
-as app push notifications. Build the preview with
-`EXPO_PUBLIC_OUTBOUND_PROFILE=push_only` instead: the strip stays hidden and
-Head Out no longer offers its SMS buttons ("Text my emergency contacts").
-The Android
-`production` and `production_apk` profiles in `frontend/eas.json` are
-push-only too (SOS still dials 112 in those live builds).
+- Call buttons, such as 112, open the phone's dialler. The person places the call.
+- Share opens the phone's own share menu. It needs only the profile.
+- SMS stays off, and Head Out offers no SMS or guardian buttons: alerts reach
+  the trusted circle only as app push notifications (owner's rule, 7 Dec 2026).
+- The "QA MODE" strip stays hidden.
+
+Never use the `production` profile here: it brings the SMS buttons back. Leave
+`EXPO_PUBLIC_VOICE_SAFETY_CALL_112` as it is.
 
 ## Keys served at runtime (nothing baked in)
 

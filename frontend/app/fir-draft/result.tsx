@@ -14,12 +14,13 @@ import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE, useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
-import { complaintPrintHtml } from '@/src/letterHtml';
+import { letterHtml } from '@/src/letterHtml';
 import { printHtml } from '@/src/letterPdf';
+import { LetterPaper } from '@/src/ui/LetterPaper';
 import { extraLetter, handOver, phoneStolen, spAnswers, type ComplaintSession } from '@/src/fir/complaintLetters';
 import FirSectionDrawer, { SectionItem, DroppedSection } from '@/src/components/FirSectionDrawer';
 
-import { openExternal, shareExternal } from '@/src/outbound';
+import { openExternal, shareExternal, shareWebFile } from '@/src/outbound';
 // NF-UI-REV-11 (Group I, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels. No
 // draft-fetch/share/export/PDF logic changes.
@@ -151,24 +152,27 @@ export default function FIRResult() {
   const handlePrint = useCallback(async () => {
     if (!letterText) return;
     try {
-      await printHtml(complaintPrintHtml('Police Complaint', letterText));
+      await printHtml(letterHtml('Police Complaint', letterText));
     } catch {
       Alert.alert('Print unavailable', 'Use Download PDF instead.');
     }
   }, [letterText]);
 
-  // ── Share as text ──────────────────────────────────────────────────────────
-  const handleShare = useCallback(async () => {
+  // ── Share: the PDF where the browser can, else the words ───────────────────
+  const handleShareWeb = useCallback(async () => {
     if (!letterText) return;
     setSharing(true);
     try {
+      const pdf = await fetch(`${API_BASE}/api/fir/session/${sessionId}/draft.pdf`, { headers: token ? { Authorization: `Bearer ${token}` } : undefined })
+        .then((res) => (res.ok ? res.blob() : null)).catch(() => null);
+      if (pdf && await shareWebFile(new File([pdf], 'Police_Complaint.pdf', { type: 'application/pdf' }))) return;
       await shareExternal({ message: letterText, title: 'Police Complaint' });
     } catch {
       Alert.alert('Share failed', 'Could not share the draft.');
     } finally {
       setSharing(false);
     }
-  }, [letterText]);
+  }, [letterText, sessionId, token]);
 
   // ── Export as .txt file ────────────────────────────────────────────────────
   const handleExport = useCallback(async () => {
@@ -328,7 +332,10 @@ export default function FIRResult() {
             <Ionicons name="document-text-outline" size={18} color={NAVY} />
             <Text style={styles.draftTitle}>Complaint letter (draft)</Text>
           </View>
-          <Text testID="fir-result-draft-text" style={styles.draftText} selectable>{draftText}</Text>
+          <LetterPaper testID="fir-result-draft-text" text={letterText} />
+          {suggestedSections.length > 0 && (
+            <Text style={styles.letterNote}>The BNS sections named above are suggestions only. They are indicative and have not been separately verified. The investigating officer decides the final sections.</Text>
+          )}
         </View>
 
         {/* Action buttons */}
@@ -344,7 +351,7 @@ export default function FIRResult() {
             <Ionicons name={copyDone ? 'checkmark-circle' : 'copy-outline'} size={20} color={NAVY} />
             <Text style={styles.actionBtnText}>{copyDone ? 'Copied!' : 'Copy Text'}</Text>
           </Pressable>
-          <Pressable testID="fir-result-share" style={(s) => [styles.actionBtn, focusRingStyle(s)]} onPress={handleShare} disabled={sharing} accessibilityRole="button" accessibilityLabel="Share" accessibilityState={{ disabled: sharing, busy: sharing }}>
+          <Pressable testID="fir-result-share" style={(s) => [styles.actionBtn, focusRingStyle(s)]} onPress={Platform.OS === 'web' ? handleShareWeb : handleDownloadPdf} disabled={sharing || downloadingPdf} accessibilityRole="button" accessibilityLabel="Share" accessibilityState={{ disabled: sharing, busy: sharing }}>
             {sharing
               ? <ActivityIndicator size="small" color={NAVY} />
               : <Ionicons name="share-outline" size={20} color={NAVY} />}
@@ -489,7 +496,7 @@ const styles = StyleSheet.create({
   },
   draftHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   draftTitle: { fontSize: 13, fontFamily: 'InterBold', color: NAVY },
-  draftText: { fontSize: 12, color: '#2D2D2D', lineHeight: 19, fontFamily: Platform.OS === 'ios' ? 'Courier New' : 'monospace' },
+  letterNote: { marginTop: 12, fontFamily: 'Inter', fontSize: 12, color: MUTED, lineHeight: 17 },
 
   // Actions
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

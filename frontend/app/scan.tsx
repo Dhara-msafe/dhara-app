@@ -151,7 +151,7 @@ h2{color:#082B4F;font-size:18px;margin-bottom:2px;}
 .fk{color:#8A6A2A;font-size:12px;font-weight:700;min-width:130px;}
 .fv{font-size:12px;color:#1A1A1A;}
 </style></head><body>
-<h2>${isDraft ? 'Drafted reply' : 'Document, explained'} — DHARA</h2>
+<h2>${isDraft ? 'Drafted reply' : 'Document, explained'}</h2>
 <div class="date">${today}</div>
 <div class="badge">${esc(docTypeLabel)}</div>
 ${factsHtml ? `<div class="label">IMPORTANT DETAILS</div>${factsHtml}` : ''}
@@ -159,8 +159,8 @@ ${isDraft
   ? `<div class="label">YOUR DRAFTED REPLY</div><div class="body">${esc(r.summary)}</div>`
   : `<div class="label">WHAT THIS MEANS</div><div class="body">${esc(r.summary)}</div>`}
 ${r.action ? `<div class="label">WHAT YOU CAN DO</div><div class="body">${esc(r.action)}</div>` : ''}
-${r.extracted_text ? `<div class="label">TEXT DHARA READ</div><div class="orig">${esc(r.extracted_text)}</div>` : ''}
-<div class="foot">DHARA's reading of a photographed document, for your reference only. Review all details before acting. DHARA does not create an advocate-client relationship.</div>
+${r.extracted_text ? `<div class="label">TEXT IN THE PHOTO</div><div class="orig">${esc(r.extracted_text)}</div>` : ''}
+<div class="foot">Made from a photo, for your own reference. Check every detail before you act.</div>
 </body></html>`;
 };
 
