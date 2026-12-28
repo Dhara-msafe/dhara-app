@@ -66,6 +66,15 @@ export const COMING_SOON: ComingSoonEntry[] = [
     everywhere: true,
     icon: 'search-outline',
   },
+  {
+    routes: ['/ipc-bns-lookup'],
+    title: 'BNS section search',
+    // 29 Dec 2026: no row is signed off yet, so the server hides every new
+    // section number and a search can't answer. Open it by removing this entry.
+    reason: 'Coming soon',
+    everywhere: true,
+    icon: 'library-outline',
+  },
 ];
 
 function matches(pathname: string, route: string): boolean {

@@ -208,7 +208,7 @@ export default function GrievanceScreen() {
 
           <Text style={styles.legalNote}>
             We will acknowledge your concern within 48 hours and aim to resolve it
-            within 30 days as required under the DPDP Act 2023.
+            within 30 days.
             {!isGrievanceContactPlaceholder() && ` Grievance Officer: ${grievanceOfficerName}, ${grievanceContactEmail}`}
           </Text>
         </ScrollView>
