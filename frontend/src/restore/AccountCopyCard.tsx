@@ -10,7 +10,7 @@ import { shieldColors } from '../shieldTheme';
 import { focusRingStyle } from '../a11yFocus';
 import { useAccountCopy } from './useAccountCopy';
 
-export const COPY_BODY = 'If you change or reset your phone, your safety plan, safety phrases, notices, missing person answers and fraud checklist come back when you sign in. The copy is locked (encrypted) on DHARA\'s server. You can turn it off in Settings any time, and the copy is deleted.';
+export const COPY_BODY = 'If you change your phone, your safety plan, safety phrases, notices, missing person answers and fraud checklist come back when you sign in. The copy is locked on DHARA\'s server. You can turn it off in Settings any time, and the copy is deleted.';
 
 export function AccountCopyCard({ dark = false }: { dark?: boolean }) {
   const { available, asked, choose } = useAccountCopy();

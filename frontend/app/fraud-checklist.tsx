@@ -117,8 +117,9 @@ export default function CyberFraud() {
         <AccountCopyCard />
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Your complaint numbers</Text>
+          {copy.on && <Text style={styles.body}>A locked copy is in your account.</Text>}
           <Text style={styles.body}>{copy.on
-            ? 'A locked copy is in your account. We add your 1930 and FIR numbers to your drafts.'
+            ? 'We add your 1930 and FIR numbers to your drafts.'
             : 'Saved on this phone only. We add your 1930 and FIR numbers to your drafts.'}</Text>
           {NUMBERS.map((n) => (
             <View key={n.key} style={styles.field}>

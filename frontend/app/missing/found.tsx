@@ -40,7 +40,8 @@ export default function MissingFoundScreen() {
         </Card>
         <Card>
           <H2>{say('Close this report')}</H2>
-          <Body>{copy.on ? 'This deletes the answers, FIR number and notes from this phone and from your account, and removes the photos from the app. Save the PDF first if you want to keep it.' : say('This deletes the answers, FIR number and notes from this device and removes the photos from the app. Save the PDF first if you want to keep it.')}</Body>
+          {copy.on && <Body>It is removed from this phone and from your account.</Body>}
+          <Body>{say('This deletes the answers, FIR number and notes from this device and removes the photos from the app. Save the PDF first if you want to keep it.')}</Body>
           {sure && <Notice testID="missing-close-sure">{say('This cannot be undone. Tap again to delete.')}</Notice>}
           {error && <Notice testID="missing-close-error">{say('The report could not be closed. Check your internet and try again.')}</Notice>}
           <Btn testID="missing-close" kind={sure ? 'red' : 'green'} label={say(sure ? 'Yes, delete and close' : 'Close this report')} onPress={close} busy={busy} />

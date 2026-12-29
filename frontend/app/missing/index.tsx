@@ -70,7 +70,8 @@ export default function MissingEntryScreen() {
           )}
           <LinkRow testID="missing-open-rights" icon="call-outline" title={say('Your rights and who to call')} onPress={() => router.push('/missing/rights')} />
           <AccountCopyCard />
-          <Text style={ui.small}>{copy.on ? 'Your answers are saved on this phone, with a locked copy in your account. Only when you speak or search the map, that recording or place goes to our server to get the words or the map. The app does not send anything to the police.' : say('Your answers are saved on this device. Only when you speak or search the map, that recording or place goes to our server to get the words or the map. The app does not send anything to the police.')}</Text>
+          {copy.on && <Text style={ui.small}>A locked copy is in your account.</Text>}
+          <Text style={ui.small}>{say('Your answers are saved on this device. Only when you speak or search the map, that recording or place goes to our server to get the words or the map. The app does not send anything to the police.')}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

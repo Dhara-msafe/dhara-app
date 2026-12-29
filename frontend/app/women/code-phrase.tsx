@@ -269,7 +269,7 @@ export default function CodePhrase() {
 
   return (
     <View style={styles.root}>
-      <ScreenHeader title="Safety phrases" subtitle={copy.on ? 'Private · a locked copy is in your account' : 'Hidden trigger phrases — stored only on this device'} />
+      <ScreenHeader title="Safety phrases" subtitle={copy.on ? 'A locked copy is in your account.' : 'Hidden trigger phrases — stored only on this device'} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
 
         {Platform.OS !== 'web' && <AccountCopyCard />}
@@ -294,7 +294,7 @@ export default function CodePhrase() {
           Choose a normal-sounding sentence. When you type it in Ask DHARA, a recording starts on this phone and your Silent Alert gets ready, without anyone noticing.
         </Text>
         <Text style={styles.note}>
-          {copy.on ? 'A locked copy of your phrase is in your account, so it comes back on a new phone.' : 'Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.'}
+          {copy.on ? 'A locked copy is in your account.' : 'Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.'}
         </Text>
 
         {Platform.OS === 'web' && (
@@ -468,7 +468,7 @@ export default function CodePhrase() {
         <View style={[styles.tip, styles.tipPrivacy]}>
           <Ionicons name="lock-closed-outline" size={18} color={c.onBrandPrimary} />
           <Text style={[styles.tipTxt, { color: c.onBrandPrimary }]}>
-            {copy.on ? 'A locked copy of your phrase is in your account, so it comes back on a new phone.' : 'Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.'}
+            {copy.on ? 'A locked copy is in your account.' : 'Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.'}
           </Text>
         </View>
 

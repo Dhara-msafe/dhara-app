@@ -119,7 +119,7 @@ export default function SafetyPlan() {
 
   const body = (
     <>
-      <ScreenHeader title="My safety plan" subtitle={copy.on ? 'Private · a locked copy is in your account' : 'Private · stored only on this phone'} />
+      <ScreenHeader title="My safety plan" subtitle={copy.on ? 'A locked copy is in your account.' : 'Private · stored only on this phone'} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
 
         <AccountCopyCard dark={UI_V22_S4} />

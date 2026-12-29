@@ -25,9 +25,9 @@ export function AccountCopyRow() {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Yes, keep a copy', onPress: () => { void set(true); } },
     ]);
-    else crossAlert('Delete the copy in your account?', 'What is on this phone stays. If you change or reset your phone, these items will not come back.', [
+    else crossAlert('Delete the copy in your account?', 'What is on this phone stays. If you change your phone, these items will not come back.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete the copy', style: 'destructive', onPress: () => { void set(false); } },
+      { text: 'Delete', style: 'destructive', onPress: () => { void set(false); } },
     ]);
   };
   return (
@@ -35,7 +35,7 @@ export function AccountCopyRow() {
       <View style={s.icon}><Ionicons name="lock-closed-outline" size={20} color={theme.colors.brand} /></View>
       <View style={{ flex: 1 }}>
         <Text style={s.title}>Copy in your account</Text>
-        <Text style={s.sub}>{on ? 'On · your safety plan, phrases and notices come back on a new phone' : 'Off · your safety plan, phrases and notices are only on this phone'}</Text>
+        <Text style={s.sub}>{on ? 'A locked copy is in your account.' : 'Only on this phone'}</Text>
       </View>
       {busy ? <ActivityIndicator color={theme.colors.brand} /> : (
         <Switch testID="account-copy-switch" accessibilityLabel="Copy in your account" accessibilityRole="switch" accessibilityState={{ checked: on }}

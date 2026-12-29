@@ -64,7 +64,7 @@ export default function DraftHistoryScreen() {
 
   const onDelete = (item: DraftHistoryItem) => {
     crossAlert('Delete this notice?', copy.on
-      ? 'It is removed from this phone and from the copy in your account.' : 'This only removes it from your history on this phone.', [
+      ? 'It is removed from this phone and from your account.' : 'This only removes it from your history on this phone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -87,7 +87,7 @@ export default function DraftHistoryScreen() {
           <Text style={styles.emptyTitle}>No notices yet</Text>
           <Text style={styles.emptySub}>
             {copy.on
-              ? 'Every notice you write is saved here, with a locked copy in your account, so you can reopen and resend it later.'
+              ? 'Every notice you write is saved here so you can reopen and resend it later.'
               : 'Every notice you write is saved here on this phone so you can reopen and resend it later.'}
           </Text>
         </View>

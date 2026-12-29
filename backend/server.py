@@ -2350,7 +2350,7 @@ async def get_my_data_summary(user: dict = Depends(current_user)):
             "voice_recordings": "Not retained — deleted after transcription",
             "payment_records":  "7 years (tax law)",
             "consent_records":  "Kept as legal proof of your consent",
-            "account_copy":     "Until you turn it off or delete your account",
+            "account_copy":     "Until you delete your account",
             "otp_logs":         "24 hours",
         },
     }

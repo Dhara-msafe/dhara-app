@@ -213,7 +213,7 @@ export default function MyFiles() {
     actions: [
       openAction(() => openNotice(item)),
       saveAction(item.id, () => saveHtmlAsPdf(letterHtml(item.title, item.text), pdfFileName(item.title))),
-      deleteAction(item.id, copy.on ? 'It is removed from this phone and from the copy in your account.' : 'The notice is kept only on this device.', async () => setNotices(await removeFromHistory(item.id))),
+      deleteAction(item.id, copy.on ? 'It is removed from this phone and from your account.' : 'The notice is kept only on this device.', async () => setNotices(await removeFromHistory(item.id))),
     ],
   });
 
