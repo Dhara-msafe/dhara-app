@@ -201,6 +201,10 @@ _ACUTE_DANGER_RE = re.compile(
     r"|\b(he|she|they|someone|somebody|a man|a woman|my husband|husband|boyfriend)\s+"
     r"(stabbed|cut|slashed|is stabbing|is cutting|is slashing)\s+me\b"
     r"|\b(someone|somebody|a man|he|she|they)\s+(is|are)\s+(breaking|trying to break)\s+in\b"
+    # "Someone is trying to kill", also without "me" at the end. Not "trying to
+    # kill time", and not a question about "a person".
+    r"|\b(someone|somebody|a man|a guy|some men|he|she|they|people|my husband|husband|boyfriend)('s|’s|'re|’re|\s+is|\s+are)\s+"
+    r"(trying|going|about|coming)\s+to\s+(kill|murder|stab|rape|(?:shoot|attack)(?!\s+my\b))(?=\s*(?:$|[.!?,]|(?:me|us|her|him|them|my|now|right now)\b))"
     r"|\bbreaking\s+into\s+my\s+(house|home|room|flat)\s*(right\s+now|now)?\b"
     r"|\bmaar\s*(dega|degi|denge|dalega|dalegi|daalega|daalegi|daalenge)\b|\bjaan\s+se\s+maar"
     r"|\bmujhe\s+bachao\b|मुझे\s*बचाओ|मार\s*डालेगा|मार\s*डालेगी"

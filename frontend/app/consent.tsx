@@ -14,6 +14,7 @@ import { ConsentPublicHelp } from '@/src/components/ConsentPublicHelp';
 import { getAppLang } from '@/src/lang/store';
 import { translate } from '@/src/lang/translate';
 import { API_BASE, useAuth } from '@/src/auth';
+import { SosPill112 } from '@/src/ui/kit';
 import { theme } from '@/src/theme';
 import { updateConsentCache } from '@/src/analytics';
 import { openStaticPage } from '@/src/outbound';
@@ -206,14 +207,16 @@ export default function ConsentScreen() {
           // just show the CURRENT state of the two optional toggles. ──────
           <View style={styles.titleRow}>
             <Image source={require('../assets/images/dhara_logo_badge.png')} style={styles.logoBox} accessibilityLabel="DHARA" resizeMode="contain" />
-            <Text testID="consent-title" style={styles.title}>{copy.updateHeading}</Text>
+            <Text testID="consent-title" style={[styles.title, { flex: 1 }]}>{copy.updateHeading}</Text>
+            <SosPill112 testID="consent-sos" />
           </View>
         ) : (
           <>
             {!user && !next && <Text style={styles.stepEyebrow}>STEP 3 OF 4</Text>}
             <View style={styles.titleRow}>
               <Image source={require('../assets/images/dhara_logo_badge.png')} style={styles.logoBox} accessibilityLabel="DHARA" resizeMode="contain" />
-              <Text testID="consent-title" style={styles.title}>{strings.title}</Text>
+              <Text testID="consent-title" style={[styles.title, { flex: 1 }]}>{strings.title}</Text>
+            <SosPill112 testID="consent-sos" />
             </View>
             <Text testID="consent-intro" style={styles.intro}>{strings.intro}</Text>
             <Pressable testID="consent-open-terms-top" accessibilityRole="button" onPress={() => setShowTerms(true)} style={(s) => [styles.termsLink, focusRingStyle(s)]}>

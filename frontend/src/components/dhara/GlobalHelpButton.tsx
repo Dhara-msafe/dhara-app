@@ -1,7 +1,6 @@
 import { Pressable, Text, StyleSheet } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { useHeaderSosVisible } from '@/src/ui/headerSos';
 import { UI_V22_ONE_SOS } from '../../uiV22Flags';
 import { theme } from '@/src/theme';
@@ -77,31 +76,27 @@ export function GlobalHelpButton({ docked = false }: { docked?: boolean } = {}) 
       // and overlapped the "Code phrase" ToolRow on the Women's Shield screen).
       style={docked ? [styles.btn, styles.btnDocked] : [styles.btn, { bottom: insets.bottom + (overTabBar ? 74 : 16) }]}
     >
-      <Ionicons name="alert-circle" size={18} color="#fff" />
       <Text style={styles.txt}>{UI_V22_ONE_SOS ? 'SOS' : 'Help'}</Text>
     </Pressable>
   );
 }
 
+// The same small round red SOS as in the page header (29 Dec 2026).
 const styles = StyleSheet.create({
   btn: {
     position: 'absolute',
     right: 16,
-    flexDirection: 'row',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: c.emergencyRed || '#C62828',
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
+    justifyContent: 'center',
+    backgroundColor: c.sosRed,
+    borderWidth: 1,
+    borderColor: c.sosBorder,
     zIndex: 999,
   },
   // UI_V22_DOCK: sits in the bottom dock's row, in normal layout flow.
-  btnDocked: { position: 'relative', right: undefined, bottom: undefined, minHeight: 48, elevation: 0, shadowOpacity: 0 },
-  txt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13 },
+  btnDocked: { position: 'relative', right: undefined, bottom: undefined },
+  txt: { color: '#fff', fontFamily: theme.fonts.displayBold, fontSize: 11.5, letterSpacing: 0.4 },
 });

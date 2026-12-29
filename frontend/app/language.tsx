@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View, Text, Pressable, StyleSheet, FlatList, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
+import { SosPill112 } from '@/src/ui/kit';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { backFromMe } from '@/src/meBack';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -73,7 +74,7 @@ export default function LanguageSelect() {
         <View style={styles.topbar}>
           <View style={styles.iconBtnPlaceholder} />
           <Text style={styles.topbarTitle} numberOfLines={1}>Choose language</Text>
-          <View style={styles.iconBtnPlaceholder} />
+          <SosPill112 testID="language-sos" />
         </View>
         {/* ── Step + heading + subtitle ── */}
         <View style={styles.header}>
@@ -201,7 +202,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconBtnPlaceholder: { width: 40, height: 40 },
+  iconBtnPlaceholder: { width: 44, height: 44 },
 
   // ── Header (step + heading + subtitle) ───────────────────────────────────
   // 11 Dec (Callistus): a step smaller everywhere (looked zoomed in on the phone).

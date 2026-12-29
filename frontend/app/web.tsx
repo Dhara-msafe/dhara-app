@@ -354,7 +354,7 @@ export default function WebPortal() {
                 {/* AI avatar */}
                 {m.role === 'assistant' && (
                   <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>ध</Text>
+                    <Text style={styles.avatarText}>D</Text>
                   </View>
                 )}
 

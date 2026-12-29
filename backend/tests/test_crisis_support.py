@@ -1,5 +1,6 @@
 import pytest
 
+from api.chat_router import _is_immediate_danger
 from engine.conversational_intents import is_plain_help_request
 from engine.crisis_support import CRISIS_REPLY, asks_about_law, crisis_reply, is_self_harm
 from services.lang_text import MESSAGE_LANGUAGES
@@ -56,3 +57,19 @@ def test_plain_help_gets_no_call_card(text):
 ])
 def test_cries_and_danger_are_not_plain_help(text):
     assert not is_plain_help_request(text)
+
+
+@pytest.mark.parametrize("text", [
+    "someone is trying to kill", "Someone is trying to kill me", "somebody's trying to kill my sister",
+    "they are going to stab him", "he is trying to rape her",
+])
+def test_threat_to_life_is_immediate_danger(text):
+    assert _is_immediate_danger(text)
+
+
+@pytest.mark.parametrize("text", [
+    "someone is trying to kill time", "what is the punishment if someone is trying to kill a person",
+    "what is the punishment for attempt to murder", "he is going to attack my argument in court",
+])
+def test_law_questions_are_not_immediate_danger(text):
+    assert not _is_immediate_danger(text)
