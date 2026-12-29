@@ -442,3 +442,39 @@ footer or buttons, three variables: contact's name, traveller's name, time.
 
 Go live only after `dhara_says_safe` is approved. Templates are looked up by
 name, so nothing has to be set on the server.
+
+Status 29 Dec 2026: `dhara_journey_ended` approved, `dhara_says_safe` in review. Exact text:
+
+`dhara_says_safe`
+```
+Hi {{1}},
+
+✅ *{{2}} says they are safe.*
+
+🕒 *Time:* {{3}}
+
+Their journey is still on. You will get another message when they arrive, or if they need help.
+
+If you are still worried, please call them.
+
+You are receiving this because you are their trusted contact on DHARA.
+
+— DHARA safety alerts
+```
+
+`dhara_journey_ended`
+```
+Hi {{1}},
+
+✅ *{{2}} says they are safe and has ended their journey.*
+
+🕒 *Time:* {{3}}
+
+You can no longer see their location. DHARA has not confirmed that they reached the destination.
+
+If you are still worried, please call them.
+
+You are receiving this because you are their trusted contact on DHARA.
+
+— DHARA safety alerts
+```
