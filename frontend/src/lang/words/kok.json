@@ -1715,9 +1715,7 @@
  "While your account is active, then 30 days after deletion": "अकाउंट चालू आसता मेरेन, मागीर डिलीट उपरांत 30 दीस",
  "Consent records": "परवानगेचीं रेकॉर्डां",
  "Kept indefinitely as proof of your agreement": "तुमच्या मान्यतायेचो पुरावो म्हूण कायम दवरतात",
- "Your inputs are sent to AI providers in anonymised form only — your name, phone, and account details are never included in AI queries.": "तुमी बरयिल्लें AI कंपन्यांक फकत नांव काडून धाडटात — AI प्रस्नांनी तुमचें नांव, फोन वा अकाउंटाची म्हायती केन्नाच आसना.",
  "DHARA does not use your data to train AI models.": "DHARA तुमचो डेटा AI मॉडेलांक शिकोवपाक वापरिना.",
- "Your FIR drafts are stored on DHARA's servers (encrypted at rest) and are never shared with police, courts, or any third party — DHARA only shows them to you.": "तुमचे FIR ड्राफ्ट DHARA च्या सर्व्हराचेर दवरतात (कोडांत बदलून) आनी पुलीस, कोर्ट वा दुसऱ्या कोणाकच केन्नाच दिनात — DHARA ते फकत तुमकां दाखयता.",
  "We do not sell your data.": "आमी तुमचो डेटा विकनात.",
  "Not given": "दिवंक ना",
  "Saved with the date and time in your record": "तारीख आनी वेळा सयत तुमच्या रेकॉर्डांत सेव्ह जालां",
@@ -6647,5 +6645,12 @@
  "Sign-in codes": "सायन-इन कोड",
  "24 hours": "24 वरां",
  "Kept as legal proof of your consent": "तुमच्या मान्यतायेचो कायद्याचो पुरावो म्हूण दवरतात",
- "No fear, just facts.": "भंय ना, फकत खरें."
+ "No fear, just facts.": "भंय ना, फकत खरें.",
+ "In a Head Out journey you start, shared live with the trusted people you pick, even when the app is closed. Also used when you look for help nearby.": "तुमी सुरू करतात त्या Head Out प्रवासांत, तुमी वेंचिल्ल्या विस्वासाच्या लोकांक लोकेशन लायव दिसता, ॲप बंद आसलें तरी. लागीं मजत सोदतनाय वापरतात.",
+ "Names, phone numbers and emails of people you add, so DHARA can invite and alert them.": "तुमी जोडटात त्या लोकांचीं नांवां, फोन नंबर आनी ईमेल, म्हणजे DHARA तांकां आपोवणें आनी अलर्ट धाडूंक शकता.",
+ "Photos and files": "फोटो आनी फायली",
+ "Only what you choose to add to a complaint, a missing person report or the Evidence Locker.": "फकत तुमी स्वता कागाळेंत, शेणिल्ल्या मनशाच्या रिपोर्टांत वा पुरावो लॉकरांत जोडटात तें.",
+ "To answer you or write a draft, DHARA sends what you tell us to an AI provider. In complaint drafts, your own name, address and phone number are taken out first where we can recognise them. Details about other people may still be sent.": "जाप दिवंक वा मसुदो बरोवंक, तुमी सांगिल्लें DHARA एका AI कंपनीक धाडटा. कागाळेच्या मसुद्यांत तुमचें नांव, पत्तो आनी फोन नंबर, आमकां वळखूंक मेळ्ळ्यार, पयलीं काडटात. हेर लोकांची म्हायती तरी वचूं येता.",
+ "Your FIR drafts are stored on DHARA's servers (encrypted at rest). DHARA never sends them to the police or courts. You decide who gets them.": "तुमचे FIR मसुदे DHARA च्या सर्व्हराचेर एन्क्रिप्ट करून दवरतात. DHARA ते पुलिसांक वा कोर्टाक केन्नाच धाडिना. कोणाक दिवपाचे तें तुमी थारायतात.",
+ "Companies that help run DHARA (AI answers, speech, maps, messages, hosting) get only what they need for that work.": "DHARA चलोवंक मजत करपी कंपन्यांक (AI जापो, आवाज, नकाशे, मेसेज, होस्टिंग) त्या कामाक जाय तितलीच म्हायती मेळटा."
 }

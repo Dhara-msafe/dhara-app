@@ -1715,9 +1715,7 @@
  "While your account is active, then 30 days after deletion": "ଆକାଉଣ୍ଟ ଚାଲୁଥିବା ପର୍ଯ୍ୟନ୍ତ, ପରେ ଡିଲିଟର 30 ଦିନ ପର୍ଯ୍ୟନ୍ତ",
  "Consent records": "ସମ୍ମତି ରେକର୍ଡ",
  "Kept indefinitely as proof of your agreement": "ଆପଣଙ୍କ ସମ୍ମତିର ପ୍ରମାଣ ଭାବେ ସବୁଦିନ ପାଇଁ ରଖାଯାଏ",
- "Your inputs are sent to AI providers in anonymised form only — your name, phone, and account details are never included in AI queries.": "ଆପଣ ଯାହା ଲେଖନ୍ତି ତାହା AI କମ୍ପାନୀକୁ ପରିଚୟ ହଟାଇ ହିଁ ପଠାଯାଏ — ଆପଣଙ୍କ ନାଁ, ଫୋନ୍ ଓ ଆକାଉଣ୍ଟ ବିବରଣୀ AI ପ୍ରଶ୍ନରେ କେବେ ଯାଏ ନାହିଁ।",
  "DHARA does not use your data to train AI models.": "DHARA ଆପଣଙ୍କ ଡାଟାରେ AIକୁ ଟ୍ରେନ୍ କରେ ନାହିଁ।",
- "Your FIR drafts are stored on DHARA's servers (encrypted at rest) and are never shared with police, courts, or any third party — DHARA only shows them to you.": "ଆପଣଙ୍କ FIR ଡ୍ରାଫ୍ଟ DHARA ସର୍ଭରରେ (ଏନକ୍ରିପ୍ଟ କରି) ରଖାଯାଏ ଓ ପୋଲିସ, କୋର୍ଟ ବା ଅନ୍ୟ କାହା ସହ କେବେ ସେୟାର ହୁଏ ନାହିଁ — DHARA କେବଳ ଆପଣଙ୍କୁ ଦେଖାଏ।",
  "We do not sell your data.": "ଆମେ ଆପଣଙ୍କ ଡାଟା ବିକ୍ରି କରୁନାହୁଁ।",
  "Not given": "ଦିଆଯାଇନାହିଁ",
  "Saved with the date and time in your record": "ତାରିଖ ଓ ସମୟ ସହ ଆପଣଙ୍କ ରେକର୍ଡରେ ସେଭ୍ ହେଲା",
@@ -6660,5 +6658,12 @@
  "Sign-in codes": "ସାଇନ୍-ଇନ୍ କୋଡ୍",
  "24 hours": "24 ଘଣ୍ଟା",
  "Kept as legal proof of your consent": "ଆପଣଙ୍କ ସମ୍ମତିର ଆଇନଗତ ପ୍ରମାଣ ଭାବେ ରଖାଯାଏ",
- "No fear, just facts.": "ଡର ନୁହେଁ, କେବଳ ସତ ତଥ୍ୟ।"
+ "No fear, just facts.": "ଡର ନୁହେଁ, କେବଳ ସତ ତଥ୍ୟ।",
+ "In a Head Out journey you start, shared live with the trusted people you pick, even when the app is closed. Also used when you look for help nearby.": "ଆପଣ ଆରମ୍ଭ କରୁଥିବା Head Out ଯାତ୍ରାରେ, ଆପଣ ବାଛିଥିବା ଭରସାର ଲୋକମାନେ ଲୋକେସନ୍ ଲାଇଭ୍ ଦେଖନ୍ତି, ଆପ୍ ବନ୍ଦ ଥିଲେ ମଧ୍ୟ। ପାଖରେ ସାହାଯ୍ୟ ଖୋଜିବା ବେଳେ ମଧ୍ୟ ବ୍ୟବହାର ହୁଏ।",
+ "Names, phone numbers and emails of people you add, so DHARA can invite and alert them.": "ଆପଣ ଯୋଡ଼ୁଥିବା ଲୋକଙ୍କ ନାଁ, ଫୋନ୍ ନମ୍ବର ଓ ଇମେଲ୍, ଯାହାଦ୍ୱାରା DHARA ସେମାନଙ୍କୁ ଆମନ୍ତ୍ରଣ ଓ ଆଲର୍ଟ ପଠାଇପାରିବ।",
+ "Photos and files": "ଫଟୋ ଓ ଫାଇଲ୍",
+ "Only what you choose to add to a complaint, a missing person report or the Evidence Locker.": "କେବଳ ଯାହା ଆପଣ ନିଜେ ଅଭିଯୋଗ, ନିଖୋଜ ବ୍ୟକ୍ତିଙ୍କ ରିପୋର୍ଟ କିମ୍ବା ପ୍ରମାଣ ଲକର୍‌ରେ ଯୋଡ଼ନ୍ତି।",
+ "To answer you or write a draft, DHARA sends what you tell us to an AI provider. In complaint drafts, your own name, address and phone number are taken out first where we can recognise them. Details about other people may still be sent.": "ଉତ୍ତର ଦେବା କିମ୍ବା ଡ୍ରାଫ୍ଟ ଲେଖିବା ପାଇଁ, ଆପଣ ଯାହା କୁହନ୍ତି DHARA ତାହା ଏକ AI କମ୍ପାନୀକୁ ପଠାଏ। ଅଭିଯୋଗ ଡ୍ରାଫ୍ଟରେ ଆପଣଙ୍କ ନାଁ, ଠିକଣା ଓ ଫୋନ୍ ନମ୍ବର, ଆମେ ଚିହ୍ନିପାରିଲେ, ଆଗରୁ କାଢ଼ି ଦିଆଯାଏ। ଅନ୍ୟ ଲୋକଙ୍କ ତଥ୍ୟ ତଥାପି ଯାଇପାରେ।",
+ "Your FIR drafts are stored on DHARA's servers (encrypted at rest). DHARA never sends them to the police or courts. You decide who gets them.": "ଆପଣଙ୍କ FIR ଡ୍ରାଫ୍ଟ DHARA ସର୍ଭରରେ ଏନକ୍ରିପ୍ଟ ହୋଇ ରହେ। DHARA ଏହାକୁ ପୋଲିସ କିମ୍ବା କୋର୍ଟକୁ କେବେ ପଠାଏ ନାହିଁ। କାହାକୁ ଦେବେ ଆପଣ ଠିକ୍ କରନ୍ତି।",
+ "Companies that help run DHARA (AI answers, speech, maps, messages, hosting) get only what they need for that work.": "DHARA ଚଳାଇବାରେ ସାହାଯ୍ୟ କରୁଥିବା କମ୍ପାନୀମାନେ (AI ଉତ୍ତର, ସ୍ୱର, ମ୍ୟାପ୍, ମେସେଜ୍, ହୋଷ୍ଟିଂ) କେବଳ ସେହି କାମ ପାଇଁ ଦରକାରୀ ତଥ୍ୟ ପାଆନ୍ତି।"
 }

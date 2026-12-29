@@ -1715,9 +1715,7 @@
  "While your account is active, then 30 days after deletion": "অদোমগী একাউন্ত চত্থরিঙৈদা, মতুংদা মুৎথৎখ্রবা নুমিৎ 30 ফাওবা",
  "Consent records": "অয়াবগী রেকোর্দ",
  "Kept indefinitely as proof of your agreement": "অদোম্না য়াবগী প্রমান ওইনা মতম চুপ্পা থম্মি",
- "Your inputs are sent to AI providers in anonymised form only — your name, phone, and account details are never included in AI queries.": "অদোম্না ইবা অদু মমিং য়াওদনা খক্তা AI পীবশিংদা থাই — অদোমগী মমিং, ফোন অমসুং একাউন্তকী মরোল AI ৱাহংদা কৈদৌঙৈদসু য়াওদে।",
  "DHARA does not use your data to train AI models.": "DHARA না AI মোদেল তম্বীনবা অদোমগী দেতা শীজিন্নদে।",
- "Your FIR drafts are stored on DHARA's servers (encrypted at rest) and are never shared with police, courts, or any third party — DHARA only shows them to you.": "অদোমগী FIR ড্রাফ্তশিং DHARA গী সর্ভরদা (এনক্রিপ্ত তৌদুনা) থম্মি অমসুং পুলিস, কোর্ত নত্ত্রগা অতোপ্পা কনাগাসু কৈদৌঙৈদসু শিয়র তৌদে — DHARA না মসি অদোমদা খক্তা উৎলি।",
  "We do not sell your data.": "ঐখোয়না অদোমগী দেতা য়োনদে।",
  "Not given": "পীদ্রি",
  "Saved with the date and time in your record": "অদোমগী রেকোর্দতা তাং অমসুং মতমগা লোয়ননা সেভ তৌরে",
@@ -5916,5 +5914,12 @@
  "Sign-in codes": "সাইন-ইন কোদ",
  "24 hours": "পুং 24",
  "Kept as legal proof of your consent": "অদোমগী অয়াবগী আইনগী প্রমান ওইনা থম্মি",
- "No fear, just facts.": "অকিবা লৈত্রে, অচুম্বা খক্তনি।"
+ "No fear, just facts.": "অকিবা লৈত্রে, অচুম্বা খক্তনি।",
+ "In a Head Out journey you start, shared live with the trusted people you pick, even when the app is closed. Also used when you look for help nearby.": "অদোম্না হৌদোকপা Head Out খোঙচৎ অসিদা, অদোম্না খনবা থাজবা য়াবা মীওইশিংনা লোকেসন লাইভ উই, এপ থিংজিল্লবসু। নকপদা মতেং থিবা মতমদসু শীজিন্নৈ।",
+ "Names, phone numbers and emails of people you add, so DHARA can invite and alert them.": "অদোম্না হাপচিনবা মীওইশিংগী মমিং, ফোন নম্বর অমসুং ইমেল, DHARAনা মখোয়দা বার্তোন অমসুং এলার্ট থাবা ঙমনবা।",
+ "Photos and files": "ফোটো অমসুং ফাইল",
+ "Only what you choose to add to a complaint, a missing person report or the Evidence Locker.": "অদোম্না মশামক্না ৱাকৎ, মাংখ্রবা মীওইগী রিপোর্ট নত্ত্রগা প্রমান লকরদা হাপচিনবখক্তমক।",
+ "To answer you or write a draft, DHARA sends what you tell us to an AI provider. In complaint drafts, your own name, address and phone number are taken out first where we can recognise them. Details about other people may still be sent.": "পাউখুম পীনবা নত্ত্রগা ড্রাফ্ত ইনবা, অদোম্না হায়বা ৱা অদু DHARAনা AI কম্পেনী অমদা থাই। ৱাকৎকী ড্রাফ্ততা অদোমগী মমিং, লৈফম অমসুং ফোন নম্বর, ঐখোয়না খঙবা ঙমলবদি, হান্না লৌথোকই। অতোপ্পা মীওইশিংগী ৱারোল্দি চৎপা য়াই।",
+ "Your FIR drafts are stored on DHARA's servers (encrypted at rest). DHARA never sends them to the police or courts. You decide who gets them.": "অদোমগী FIR ড্রাফ্তশিং DHARAগী সর্ভরদা এনক্রিপ্ট তৌদুনা থম্মি। DHARAনা মসিশিং পুলিস নত্ত্রগা কোর্টতা কৈদৌনুংদসু থাদে। কনাদা পীগনি, অদোম্না লেপ্পি।",
+ "Companies that help run DHARA (AI answers, speech, maps, messages, hosting) get only what they need for that work.": "DHARA চলাইবদা মতেং পাংবা কম্পেনীশিংনা (AI পাউখুম, খোনজেল, মেপ, মেসেজ, হোস্তিং) থবক অদুগী মথৌ তাবা ই-পাউখক্তমক ফংই।"
 }

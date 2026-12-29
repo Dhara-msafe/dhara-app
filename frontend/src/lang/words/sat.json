@@ -1715,9 +1715,7 @@
  "While your account is active, then 30 days after deletion": "ᱟᱢᱟᱜ ᱮᱠᱟᱩᱱᱴ ᱪᱟᱹᱞᱩ ᱛᱟᱦᱮᱱ, ᱢᱮᱴᱟᱣ ᱠᱷᱚᱱ 30 ᱢᱟᱦᱟᱸ ᱦᱟᱹᱵᱤᱡ",
  "Consent records": "ᱮᱪᱷᱮᱱ ᱨᱮᱠᱚᱨᱰ",
  "Kept indefinitely as proof of your agreement": "ᱟᱢᱟᱜ ᱨᱮᱵᱮᱱ ᱨᱮᱱᱟᱜ ᱯᱨᱚᱢᱟᱱ ᱞᱮᱠᱟ ᱡᱟᱣᱜᱮ ᱫᱚᱦᱚᱜᱼᱟ",
- "Your inputs are sent to AI providers in anonymised form only — your name, phone, and account details are never included in AI queries.": "ᱟᱢᱟᱜ ᱚᱞ ᱧᱩᱛᱩᱢ ᱵᱮᱜᱚᱨ ᱮᱥᱠᱟᱨ AI ᱮᱢᱤᱡ ᱴᱷᱮᱱ ᱠᱩᱞᱚᱜᱼᱟ — ᱟᱢᱟᱜ ᱧᱩᱛᱩᱢ, ᱯᱷᱳᱱ ᱟᱨ ᱮᱠᱟᱩᱱᱴ ᱵᱤᱵᱨᱚᱬ AI ᱠᱩᱠᱞᱤ ᱨᱮ ᱛᱤᱥ ᱦᱚᱸ ᱵᱟᱝ ᱮᱢᱚᱜᱼᱟ᱾",
  "DHARA does not use your data to train AI models.": "DHARA AI ᱢᱚᱰᱮᱞ ᱥᱮᱬᱮᱫ ᱞᱟᱹᱜᱤᱫ ᱟᱢᱟᱜ ᱰᱟᱴᱟ ᱵᱟᱭ ᱵᱮᱵᱷᱟᱨᱟ᱾",
- "Your FIR drafts are stored on DHARA's servers (encrypted at rest) and are never shared with police, courts, or any third party — DHARA only shows them to you.": "ᱟᱢᱟᱜ FIR ᱰᱨᱟᱯᱷᱴ DHARA ᱥᱟᱨᱵᱷᱟᱨ ᱨᱮ (ᱮᱱᱠᱨᱤᱯᱴ ᱠᱟᱛᱮ) ᱫᱚᱦᱚ ᱟᱠᱟᱱᱟ ᱟᱨ ᱯᱩᱞᱤᱥ, ᱠᱳᱨᱴ ᱥᱮ ᱮᱴᱟᱜ ᱚᱠᱚᱭ ᱥᱟᱶ ᱦᱚᱸ ᱛᱤᱥ ᱦᱚᱸ ᱵᱟᱝ ᱥᱮᱭᱟᱨᱚᱜᱼᱟ — DHARA ᱟᱢ ᱮᱥᱠᱟᱨᱮ ᱩᱫᱩᱜ ᱢᱮᱭᱟ᱾",
  "We do not sell your data.": "ᱟᱞᱮ ᱟᱢᱟᱜ ᱰᱟᱴᱟ ᱵᱟᱞᱮ ᱟᱹᱠᱷᱨᱤᱧᱟ᱾",
  "Not given": "ᱵᱟᱝ ᱮᱢ ᱟᱠᱟᱱᱟ",
  "Saved with the date and time in your record": "ᱟᱢᱟᱜ ᱨᱮᱠᱚᱨᱰ ᱨᱮ ᱢᱟᱹᱦᱤᱛ ᱟᱨ ᱚᱠᱛᱚ ᱥᱟᱶ ᱥᱟᱧᱪᱟᱣ ᱮᱱᱟ",
@@ -5916,5 +5914,12 @@
  "Sign-in codes": "ᱥᱟᱭᱤᱱ ᱤᱱ ᱠᱳᱰ",
  "24 hours": "24 ᱴᱟᱲᱟᱝ",
  "Kept as legal proof of your consent": "ᱟᱢᱟᱜ ᱨᱮᱵᱮᱱ ᱨᱮᱱᱟᱜ ᱟᱹᱱᱟᱹᱨᱤ ᱯᱨᱚᱢᱟᱱ ᱞᱮᱠᱟ ᱫᱚᱦᱚᱜᱼᱟ",
- "No fear, just facts.": "ᱵᱚᱛᱚᱨ ᱵᱟᱹᱱᱩᱜ, ᱥᱟᱹᱨᱤ ᱠᱟᱛᱷᱟ ᱜᱮ᱾"
+ "No fear, just facts.": "ᱵᱚᱛᱚᱨ ᱵᱟᱹᱱᱩᱜ, ᱥᱟᱹᱨᱤ ᱠᱟᱛᱷᱟ ᱜᱮ᱾",
+ "In a Head Out journey you start, shared live with the trusted people you pick, even when the app is closed. Also used when you look for help nearby.": "ᱟᱢ ᱮᱦᱚᱵ ᱟᱠᱟᱫ Head Out ᱫᱟᱲᱟ ᱨᱮ, ᱟᱢ ᱵᱟᱪᱷᱟᱣ ᱟᱠᱟᱫ ᱯᱟᱹᱛᱭᱟᱹᱣ ᱦᱚᱲ ᱠᱚ ᱞᱚᱠᱮᱥᱚᱱ ᱞᱟᱭᱤᱵᱷ ᱠᱚ ᱧᱮᱞᱟ, ᱮᱯ ᱵᱚᱸᱫ ᱛᱟᱦᱮᱱ ᱨᱮᱦᱚᱸ᱾ ᱥᱩᱨ ᱨᱮ ᱜᱚᱲᱚ ᱯᱟᱱᱛᱮ ᱡᱷᱚᱜ ᱦᱚᱸ ᱵᱮᱵᱷᱟᱨᱚᱜᱼᱟ᱾",
+ "Names, phone numbers and emails of people you add, so DHARA can invite and alert them.": "ᱟᱢ ᱥᱮᱞᱮᱫ ᱟᱠᱟᱫ ᱦᱚᱲ ᱠᱚᱣᱟᱜ ᱧᱩᱛᱩᱢ, ᱯᱷᱚᱱ ᱱᱚᱢᱵᱚᱨ ᱟᱨ ᱤᱢᱮᱞ, ᱡᱮᱢᱚᱱ DHARA ᱩᱱᱠᱩ ᱱᱮᱣᱛᱟ ᱟᱨ ᱮᱞᱟᱨᱴ ᱮ ᱠᱩᱞ ᱫᱟᱲᱮᱭᱟᱜ᱾",
+ "Photos and files": "ᱯᱷᱚᱴᱚ ᱟᱨ ᱯᱷᱟᱭᱤᱞ",
+ "Only what you choose to add to a complaint, a missing person report or the Evidence Locker.": "ᱟᱢ ᱟᱡ ᱛᱮ ᱱᱟᱹᱞᱤᱥ, ᱟᱫ ᱦᱚᱲᱟᱜ ᱨᱤᱯᱚᱨᱴ ᱥᱮ ᱯᱨᱚᱢᱟᱱ ᱞᱚᱠᱟᱨ ᱨᱮ ᱥᱮᱞᱮᱫ ᱟᱠᱟᱫ ᱠᱷᱟᱹᱞᱤ᱾",
+ "To answer you or write a draft, DHARA sends what you tell us to an AI provider. In complaint drafts, your own name, address and phone number are taken out first where we can recognise them. Details about other people may still be sent.": "ᱛᱮᱞᱟ ᱮᱢ ᱥᱮ ᱰᱨᱟᱯᱷᱴ ᱚᱞ ᱞᱟᱹᱜᱤᱫ, ᱟᱢ ᱞᱟᱹᱭ ᱟᱠᱟᱫ ᱠᱟᱛᱷᱟ DHARA ᱢᱤᱫ AI ᱠᱚᱢᱯᱟᱱᱤ ᱴᱷᱮᱱ ᱮ ᱠᱩᱞᱟ᱾ ᱱᱟᱹᱞᱤᱥ ᱰᱨᱟᱯᱷᱴ ᱨᱮ ᱟᱢᱟᱜ ᱧᱩᱛᱩᱢ, ᱴᱷᱤᱠᱬᱟᱹ ᱟᱨ ᱯᱷᱚᱱ ᱱᱚᱢᱵᱚᱨ, ᱟᱞᱮ ᱪᱤᱱᱦᱟᱹᱣ ᱫᱟᱲᱮᱭᱟᱜ ᱠᱷᱟᱱ, ᱞᱟᱦᱟ ᱨᱮ ᱞᱮ ᱚᱪᱚᱜᱼᱟ᱾ ᱮᱴᱟᱜ ᱦᱚᱲ ᱨᱮᱱᱟᱜ ᱠᱟᱛᱷᱟ ᱪᱟᱞᱟᱜ ᱫᱟᱲᱮᱭᱟᱜᱼᱟ᱾",
+ "Your FIR drafts are stored on DHARA's servers (encrypted at rest). DHARA never sends them to the police or courts. You decide who gets them.": "ᱟᱢᱟᱜ FIR ᱰᱨᱟᱯᱷᱴ DHARA ᱥᱟᱨᱵᱷᱟᱨ ᱨᱮ ᱮᱱᱠᱨᱤᱯᱴ ᱠᱟᱛᱮ ᱫᱚᱦᱚᱜᱼᱟ᱾ DHARA ᱱᱚᱣᱟ ᱯᱩᱞᱤᱥ ᱥᱮ ᱠᱚᱨᱴ ᱴᱷᱮᱱ ᱛᱤᱥ ᱦᱚᱸ ᱵᱟᱭ ᱠᱩᱞᱟ᱾ ᱚᱠᱚᱭ ᱮᱢ ᱮᱢᱟᱭᱟ, ᱟᱢ ᱜᱮᱢ ᱴᱷᱤᱠᱟ᱾",
+ "Companies that help run DHARA (AI answers, speech, maps, messages, hosting) get only what they need for that work.": "DHARA ᱪᱟᱹᱞᱟᱹᱣ ᱨᱮ ᱜᱚᱲᱚ ᱮᱢᱚᱜ ᱠᱚᱢᱯᱟᱱᱤ ᱠᱚ (AI ᱛᱮᱞᱟ, ᱟᱲᱟᱝ, ᱢᱮᱯ, ᱢᱮᱥᱮᱡᱽ, ᱦᱚᱥᱴᱤᱝ) ᱚᱱᱟ ᱠᱟᱹᱢᱤ ᱞᱟᱹᱜᱤᱫ ᱞᱟᱹᱠᱛᱤ ᱠᱷᱚᱵᱚᱨ ᱮᱥᱠᱟᱨ ᱠᱚ ᱧᱟᱢᱟ᱾"
 }

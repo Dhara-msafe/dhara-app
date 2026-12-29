@@ -1715,9 +1715,7 @@
  "While your account is active, then 30 days after deletion": "یوٚت تام اَکاونٹ چالوٗ چھُ، تَمہِ پَتہٕ ڈیٖلیٖٹ کرنہٕ 30 دۄہ",
  "Consent records": "منظوٗری رِکارڈ",
  "Kept indefinitely as proof of your agreement": "تُہٕنٛزِ منظوٗری ہٕنٛدِ ثبوتہٕ خٲطرٕ چھِ ہمیشہٕ تھاونہٕ یِوان",
- "Your inputs are sent to AI providers in anonymised form only — your name, phone, and account details are never included in AI queries.": "تُہُنٛد لیٖکھمُت چھُ AI کمپنین صِرف ناوہٕ وَرٲے سوزنہٕ یِوان — تُہُنٛد ناو، فون تہٕ اَکاونٹ جانکٲری چھےٚنہٕ زانٛہہ AI سَوالَن منٛز آسان۔",
  "DHARA does not use your data to train AI models.": "DHARA چھےٚنہٕ تُہٕنٛدِ ڈاٹا سۭتۍ AI ماڈل ہیٚچھناوان۔",
- "Your FIR drafts are stored on DHARA's servers (encrypted at rest) and are never shared with police, courts, or any third party — DHARA only shows them to you.": "تُہٕنٛدؠ FIR ڈرافٹ چھِ DHARA سَرورَس پؠٹھ (اِنکرِپٹ کٔرِتھ) تھاونہٕ یِوان تہٕ پُلیس، عدالت یا بیٚیہِ کٲنٛسہِ سۭتۍ چھِنہٕ زانٛہہ شیٚیَر گژھان — DHARA چھِ صِرف توہہِ ہاوان۔",
  "We do not sell your data.": "اَسؠ چھِنہٕ تُہُنٛد ڈاٹا کَنان۔",
  "Not given": "دِیُتمُت نہٕ",
  "Saved with the date and time in your record": "تٲریٖخ تہٕ وَقتہٕ سۭتۍ تُہٕنٛدِس رِکارڈَس منٛز محفوظ گوٚو",
@@ -6647,5 +6645,12 @@
  "Sign-in codes": "سایِن اِن کوڈ",
  "24 hours": "24 گھنٹہٕ",
  "Kept as legal proof of your consent": "تُہٕنٛدِ رَضامندی ہٕنٛدِس قونوٗنی ثبوتَس طور چھُ تھاونہٕ یِوان",
- "No fear, just facts.": "خوف نہٕ، صِرف حقیقت۔"
+ "No fear, just facts.": "خوف نہٕ، صِرف حقیقت۔",
+ "In a Head Out journey you start, shared live with the trusted people you pick, even when the app is closed. Also used when you look for help nearby.": "توٚہؠ یُس Head Out سَفَر شروٗع کٔرِو، تَتھ مَنٛز چھِ تُہنٛدؠ ژارؠمٕتؠ بَھروسہٕ وٲلؠ لُکھ لوکیشن لایِو وُچھان، ایپ بَنٛد آسنہٕ وِزِ تہِ۔ نَزدیٖک مَدَد ژھانٛڈنہٕ وِزِ تہِ چھےٚ کٲم یِوان۔",
+ "Names, phone numbers and emails of people you add, so DHARA can invite and alert them.": "یِمَن لُکَن توٚہؠ شٲمِل کٔرِو، تِہنٛدؠ ناو، فون نَمبَر تہٕ ای میل، تاکہِ DHARA ہیٚکِہ تِمَن دَعوَت تہٕ الرٹ سوٗزِتھ۔",
+ "Photos and files": "فوٹو تہٕ فایلہٕ",
+ "Only what you choose to add to a complaint, a missing person report or the Evidence Locker.": "صِرف تِہ یِہ توٚہؠ پانہٕ شِکایَت، راوؠمٕتؠ نَفرٕچ رِپورٹ یا ثَبوٗت لاکَرَس مَنٛز شٲمِل کٔرِو۔",
+ "To answer you or write a draft, DHARA sends what you tell us to an AI provider. In complaint drafts, your own name, address and phone number are taken out first where we can recognise them. Details about other people may still be sent.": "جَواب دِنہٕ یا ڈرافٹ لیکھنہٕ خٲطرٕ چھےٚ DHARA تُہنٛز وَنمٕژ کَتھ اَکِس AI کَمپَنی سوزان۔ شِکایَتٕکِس ڈرافٹَس مَنٛز چھُ تُہُنٛد ناو، پَتاہ تہٕ فون نَمبَر، یوٚتہِ أسؠ پَرزٕناوِتھ ہیٚکَو، گۄڈٕ کَڈنہٕ یِوان۔ باقی لُکن ہٕنٛز جانکٲری ہیٚکِہ تَوتہِ گَژھِتھ۔",
+ "Your FIR drafts are stored on DHARA's servers (encrypted at rest). DHARA never sends them to the police or courts. You decide who gets them.": "تُہنٛدؠ FIR ڈرافٹ چھِ DHARA سٕنٛدِس سَروَرَس پؠٹھ اِنکرِپٹ کٔرِتھ تھاونہٕ یِوان۔ DHARA چھےٚنہٕ یِم پُلیٖس یا عَدالَتَس زانٛہہ سوزان۔ کَس چھِ دِنؠ، تِہ چھِو توٚہؠ طَے کَران۔",
+ "Companies that help run DHARA (AI answers, speech, maps, messages, hosting) get only what they need for that work.": "DHARA چَلاونَس مَنٛز مَدَد کَرَن واجِنؠ کَمپَنیَن (AI جَواب، آواز، نَقشہٕ، میسیج، ہوسٹِنٛگ) چھےٚ صِرف تیٖژ جانکٲری میلان ییٖژ تَمہِ کامہِ خٲطرٕ ضروٗری آسہِ۔"
 }
