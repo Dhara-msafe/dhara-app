@@ -21,6 +21,7 @@ from config.settings import (
 from corpus_db import STATE_CODE_TO_JURISDICTION
 from legal import TERMS_VERSION
 from states import is_valid_state, state_name
+from services import email_code
 from mailer import send_email, password_reset_otp_email, account_deletion_otp_email, email_configured
 from account_deletion import hard_delete_user, schedule_deletion, cancel_deletion_if_pending
 from push import unregister_device
@@ -57,6 +58,8 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     email: EmailStr
     password: str
+    # Sent by app versions that can show the emailed-code screen (30 Dec 2026).
+    code_step: bool = False
 
 class GuestStartIn(BaseModel):
     language: str = "en"
@@ -215,6 +218,11 @@ async def login(body: LoginIn, request: Request):
         raise HTTPException(401, INVALID_LOGIN_MSG)
 
     await clear_attempts(db, email_key, ip)
+    # The password alone no longer signs anyone in (services/email_code.py).
+    if email_code.login_code_needed(user):
+        if not body.code_step:
+            raise HTTPException(403, "Please update the DHARA app to the newest version, then sign in again.")
+        raise await email_code.ask_for_code(db, user, ticket=email_code.make_ticket(user))
     # 30-day cool-off: signing in cancels a pending account deletion.
     user, restored = await cancel_deletion_if_pending(db, user)
     out = public_user(user)

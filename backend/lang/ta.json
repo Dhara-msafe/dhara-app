@@ -175,5 +175,8 @@
  "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} பயணத்தை முடித்தார். {1} போய்ச் சேர்ந்தாரா என்பதை DHARA உறுதி செய்யவில்லை.",
  "{0} says they are safe and ended their journey": "{0} பாதுகாப்பாக இருப்பதாகவும் பயணத்தை முடித்ததாகவும் சொல்கிறார்",
  "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "வணக்கம் {0}, <b>{1}</b> பாதுகாப்பாக இருப்பதாகவும் பயணத்தை முடித்ததாகவும் சொல்கிறார். இனி லைவ் லொகேஷன் ஷேர் ஆகாது. சேர வேண்டிய இடத்துக்கு வந்தாரா என்பதை DHARA உறுதி செய்யவில்லை.",
- "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "வணக்கம் {0}, <b>{1}</b> \"பாதுகாப்பாக இருக்கிறேன்\" என்று அழுத்தினார். நேரம்: {2}. அவரின் பயணம் இன்னும் நடக்கிறது. இன்னும் கவலையாக இருந்தால் அவரை அழையுங்கள்."
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "வணக்கம் {0}, <b>{1}</b> \"பாதுகாப்பாக இருக்கிறேன்\" என்று அழுத்தினார். நேரம்: {2}. அவரின் பயணம் இன்னும் நடக்கிறது. இன்னும் கவலையாக இருந்தால் அவரை அழையுங்கள்.",
+ "DHARA sign-in code: {0}": "DHARA சைன் இன் கோட்: {0}",
+ "Hi {0}, enter this code in the DHARA app to sign in.": "வணக்கம் {0}, சைன் இன் செய்ய இந்தக் கோடை DHARA ஆப்பில் டைப் செய்யுங்கள்.",
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "இந்தக் கோட் {0} நிமிடத்தில் காலாவதியாகும், ஒரு முறை மட்டுமே பயன்படுத்தலாம். நீங்கள் சைன் இன் செய்யவில்லை என்றால், உங்கள் பாஸ்வேர்டு வேறு யாருக்காவது தெரிந்திருக்கலாம். பாஸ்வேர்டை உடனே மாற்றுங்கள், இந்தக் கோடை யாரிடமும் சொல்லாதீர்கள்."
 }

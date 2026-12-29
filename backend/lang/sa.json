@@ -254,5 +254,8 @@
  "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} यात्रां समापितवान्। {1} गन्तव्यं प्राप्तः इति DHARA न निश्चितवती।",
  "{0} says they are safe and ended their journey": "{0} सुरक्षितः, यात्रां च समापितवान् इति वदति",
  "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "नमस्ते {0}, <b>{1}</b> सुरक्षितः, यात्रां च समापितवान् इति वदति। लाइव-स्थानम् इदानीं न विभज्यते। गन्तव्य-प्राप्तिः DHARA द्वारा न निश्चिता।",
- "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "नमस्ते {0}, <b>{1}</b> {2} समये ‘अहं सुरक्षितः’ इति स्पृष्टवान्/स्पृष्टवती। तस्य यात्रा अधुनापि चलति। तथापि चिन्ता अस्ति चेत् तं कॉल करोतु।"
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "नमस्ते {0}, <b>{1}</b> {2} समये ‘अहं सुरक्षितः’ इति स्पृष्टवान्/स्पृष्टवती। तस्य यात्रा अधुनापि चलति। तथापि चिन्ता अस्ति चेत् तं कॉल करोतु।",
+ "DHARA sign-in code: {0}": "DHARA साइन्-इन्-कोडः: {0}",
+ "Hi {0}, enter this code in the DHARA app to sign in.": "नमस्ते {0}, साइन् इन् कर्तुम् एतं कोडं DHARA ऐप्-मध्ये लिखतु।",
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "एषः कोडः {0} निमेषेषु समाप्यते, एकवारम् एव उपयोज्यः। यदि भवान् साइन् इन् न करोति, तर्हि अन्यः कश्चित् भवतः पासवर्डं जानीयात्। इदानीम् एव पासवर्डं परिवर्तयतु, एतं कोडं कस्मै अपि मा ददातु।"
 }
