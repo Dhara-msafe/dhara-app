@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -30,6 +30,7 @@ import { useLocationUploadQueue } from './safety/locationUploadQueue';
 import { registerGuestScope, touchGuestScope } from './women/guestScopeRegistry';
 import { clearLocationCache } from './safety/locationCache';
 import { languageForCode } from './languages';
+import { RETRY_MS, keepPick, pickFor, pickSaved, readPick, sendLanguage } from './languagePick';
 import { languageFromAddress } from './messageLanguage';
 import { applyDirection } from './lang/direction';
 import { loadWords } from './lang/lists';
@@ -58,7 +59,7 @@ type AuthCtx = {
   user: User | null;
   loading: boolean;
   language: Language;
-  setLanguage: (l: Language) => Promise<void>;
+  setLanguage: (l: Language, picked?: boolean) => Promise<void>;
   autoSpeak: boolean;
   setAutoSpeak: (v: boolean) => Promise<void>;
   /** Playback loudness for spoken answers, 0.0–1.0. Persisted across sessions. */
@@ -155,6 +156,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const href = window.location.href;
         window.history.replaceState(window.history.state, '', window.location.pathname);
         try {
+          // The language used before leaving for Google, also when sign-in fails.
+          const dev = await AsyncStorage.getItem(LANG_KEY).catch(() => null);
+          if (dev) setLanguageState(JSON.parse(dev));
           await _finishGoogle(href);
         } catch (e: any) {
           setGoogleError({ message: e?.message || 'Google sign-in failed. Please try again.', minor: e?.code === 'minor_blocked' });
@@ -201,7 +205,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // previous account's choice leaked into the next one. A signed-in
       // account uses its own saved profile language; the device value is
       // only for guests and before sign-in.
-      const profileLang = hydratedUser && !hydratedUser.is_guest ? languageForCode(hydratedUser.language) : null;
+      // A newer pick not yet saved to the account comes first (src/languagePick.ts).
+      const profileLang = hydratedUser && !hydratedUser.is_guest
+        ? languageForCode(await pickFor(hydratedUser.id)) ?? languageForCode(hydratedUser.language) : null;
       if (profileLang) setLanguageState(profileLang);
       else if (l) setLanguageState(JSON.parse(l));
       // Opened from a link someone shared in this language (?lang=te).
@@ -233,8 +239,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const fresh = await r.json();
             await AsyncStorage.setItem(USER_KEY, JSON.stringify(fresh));
             setUser(fresh);
-            const freshLang = !fresh.is_guest ? languageForCode(fresh.language) : null;
+            const waiting = !fresh.is_guest ? await pickFor(fresh.id) : null;
+            const freshLang = !fresh.is_guest ? languageForCode(waiting) ?? languageForCode(fresh.language) : null;
             if (freshLang) setLanguageState(freshLang);
+            if (waiting) void saveProfileLanguage(t, fresh.id, waiting);
           }
         } catch { /* offline: keep the saved session */ }
       }
@@ -242,23 +250,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Saves a language to the signed-in account's profile and to the cached
-  // user. Best-effort: offline, the choice still applies on this device now
-  // and is sent the next time the user changes language.
-  const saveProfileLanguage = async (t: string, code: string) => {
-    try {
-      const r = await fetch(`${API}/api/auth/language`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
-        body: JSON.stringify({ language: code }),
-      });
-      if (!r.ok) return;
-    } catch { return; }
+  // user. Not saved (no signal, server down): it applies on this phone now,
+  // stays in src/languagePick.ts and is sent again until it is saved.
+  const langRetry = useRef<{ timer: ReturnType<typeof setTimeout> | null; tries: number }>({ timer: null, tries: 0 });
+  const saveProfileLanguage = async (t: string, uid: string, code: string, again = false) => {
+    if (langRetry.current.timer) clearTimeout(langRetry.current.timer);
+    langRetry.current = { timer: null, tries: again ? langRetry.current.tries : 0 };
+    await keepPick(code, uid);
+    const sent = await sendLanguage(`${API}/api/auth/language`, t, code);
+    if (sent === 'failed') {
+      const wait = RETRY_MS[langRetry.current.tries];
+      if (wait != null && !langRetry.current.timer) {
+        langRetry.current.tries += 1;
+        langRetry.current.timer = setTimeout(() => { void retryLanguage(); }, wait);
+      }
+      return;
+    }
+    await pickSaved(code, uid);
+    if (sent === 'refused') return;
     setUser((prev) => {
+      if (prev && prev.id !== uid) return prev;   // another account is signed in by now
       const next = prev ? { ...prev, language: code } : prev;
       if (next) AsyncStorage.setItem(USER_KEY, JSON.stringify(next)).catch(() => {});
       return next;
     });
   };
+
+  const retryLanguage = async () => {
+    const t = tokenRef.current; const u = userRef.current;
+    if (!t || !u || u.is_guest) return;
+    const waiting = await readPick();
+    if (waiting && waiting.uid === u.id) await saveProfileLanguage(t, u.id, waiting.code, true);
+  };
+  // Back in the app: send a language that is still waiting.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void retryLanguage(); });
+    return () => { sub.remove(); if (langRetry.current.timer) clearTimeout(langRetry.current.timer); };
+  }, []);
 
   const persist = async (t: string, u: User, opts: { isNew?: boolean } = {}) => {
     // B-91: a new sign-in ends the "account deleted" notice.
@@ -300,22 +328,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(t);
     setUser(u);
     // Language per account (22 Nov). Guests keep the device language.
-    // A just-created account (sign-up, first Google sign-in) is created with
-    // the "en" default, so save the language the person used through
-    // onboarding to it. An existing account uses its own saved language.
+    // 29 Dec 2026 (Callistus): a language picked just before signing in is the
+    // newest choice, so it wins over the account's older one and is saved to
+    // it. No pick: an existing account opens in its own saved language, and a
+    // just-created one (server default "en") gets the one used so far.
     if (!u.is_guest) {
-      if (opts.isNew) {
-        // Read the onboarding choice from the device value itself: the web
-        // Google redirect lands here before the stored language is loaded.
-        void (async () => {
-          let code = languageRef.current.code;
-          try { const dev = await AsyncStorage.getItem(LANG_KEY); if (dev) code = JSON.parse(dev).code || code; } catch { /* keep current */ }
-          await saveProfileLanguage(t, code);
-        })();
-      } else {
-        const own = languageForCode(u.language);
-        if (own) setLanguageState(own);
+      let code = await pickFor(u.id);
+      if (!code && opts.isNew) {
+        // Read from the device: the web Google redirect lands here before the
+        // stored language is loaded.
+        code = languageRef.current.code;
+        try { const dev = await AsyncStorage.getItem(LANG_KEY); if (dev) code = JSON.parse(dev).code || code; } catch { /* keep current */ }
       }
+      const opensIn = languageForCode(code) ?? languageForCode(u.language);
+      if (opensIn) setLanguageState(opensIn);
+      if (code && languageForCode(code)) void saveProfileLanguage(t, u.id, code);
     }
     // W1-J01 / B-67: the consent given before sign-in was logged under an
     // anonymous id. Attach it to this account once, then forget the id so a
@@ -679,13 +706,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Language per account (22 Nov): signed in to an account -> save to that
   // account's profile (PATCH /api/auth/language); guest or signed out ->
   // the device value (gk_lang), as before. Does not navigate (97ac37d).
-  const setLanguage = useCallback(async (l: Language) => {
+  // `picked` false: the preselected language was only passed over ("Continue"
+  // without choosing), so it must not replace an account's saved language.
+  const setLanguage = useCallback(async (l: Language, picked = true) => {
     setLanguageState(l);
     const t = tokenRef.current;
     const u = userRef.current;
     if (t && u && !u.is_guest) {
-      await saveProfileLanguage(t, l.code);
+      await saveProfileLanguage(t, u.id, l.code);
     } else {
+      if (picked) await keepPick(l.code, null);
       await AsyncStorage.setItem(LANG_KEY, JSON.stringify(l));
     }
     // The next screen should open in the new language.

@@ -2638,7 +2638,7 @@ export default function HeadOut() {
           {!pendingSafe && (
             <Pressable
               testID="headout-end"
-              style={(s) => [{ alignSelf: 'center', paddingVertical: 8, minHeight: 44, justifyContent: 'center' }, focusRingStyle(s)]}
+              style={(s) => [{ alignSelf: 'center', paddingVertical: 8, minHeight: 48, justifyContent: 'center' }, focusRingStyle(s)]}
               onPress={() => setEndAsk('end')}
               accessibilityRole="button"
               accessibilityLabel="End journey"
