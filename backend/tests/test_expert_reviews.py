@@ -176,7 +176,7 @@ def test_from_contract_to_signed_pdf(run):
         assert seen["state"] == "signed" and seen["intact"] and seen["signoff"]["name"] == "Test Advocate"
         from pypdf import PdfReader
         text = "\n".join(p.extract_text() for p in PdfReader(io.BytesIO(await w("client", "GET", path + "/report"))).pages)
-        for words in ("Net 90", "Net 30", "Test Advocate", "SIGNED OFF", "TEST/001/2006", "₹4,80,000", "DHARA by MSafe"):
+        for words in ("Net 90", "Net 30", "Test Advocate", "SIGNED OFF", "TEST/001/2006", "₹4,80,000", "DHARA by Calviltech"):
             assert words in text, words
         # Anything changed behind the signature shows, and there is no file to pass around.
         await w.db.er_reviews.update_one({"id": r["id"]}, {"$set": {"note": "Changed"}})

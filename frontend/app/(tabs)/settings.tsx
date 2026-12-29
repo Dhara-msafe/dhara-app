@@ -331,17 +331,17 @@ export default function Settings() {
         <Text style={styles.section}>{t('settings.section.preferences', language.code)}</Text>
 
         <Pressable testID="pick-language" style={styles.row} onPress={() => setShowLang(true)}>
-          <Ionicons name="language" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="language" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>{t('settings.language', language.code)}</Text>
-            <Text style={styles.rowValue}>{language.native} · {language.name}</Text>
+            <Text style={styles.rowValue}>{language.native === language.name ? language.name : `${language.native} · ${language.name}`}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
         <Pressable testID="pick-state" style={styles.row} onPress={() => router.push('/state')}>
-          <Ionicons name="location-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="location-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>{t('settings.state', language.code)}</Text>
             <Text style={styles.rowValue}>
               {user?.state_name
@@ -349,13 +349,13 @@ export default function Settings() {
                 : 'Not set · tap to get rules that apply where you live'}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
         {VOICE_COMPANION_ENABLED && (
           <View style={styles.row} testID="row-voice-read-aloud">
-            <Ionicons name={voiceOn ? 'mic-outline' : 'mic-off-outline'} size={22} color={theme.colors.brand} />
-            <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+            <View style={styles.rowIcon}><Ionicons name={voiceOn ? 'mic-outline' : 'mic-off-outline'} size={20} color={theme.colors.brand} /></View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Voice: read answers aloud</Text>
               <Text style={styles.rowValue}>
                 {voiceOn
@@ -377,8 +377,8 @@ export default function Settings() {
         )}
 
         <View style={styles.row} testID="row-auto-speak">
-          <Ionicons name="volume-high-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="volume-high-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Answers spoken aloud automatically</Text>
             <Text style={styles.rowValue}>
               {autoSpeak ? 'On · replies read aloud after they finish' : 'Off · tap the speaker to hear a reply'}
@@ -398,8 +398,8 @@ export default function Settings() {
             picks the look for the phone by itself; this is the manual override. */}
         {canSwitchGlass && (
           <View style={styles.row} testID="row-light-mode">
-            <Ionicons name="flash-outline" size={22} color={theme.colors.brand} />
-            <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+            <View style={styles.rowIcon}><Ionicons name="flash-outline" size={20} color={theme.colors.brand} /></View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Light mode</Text>
               <Text style={styles.rowValue}>Simpler look for slower phones. DHARA picks this by itself; change it here if the app feels slow.</Text>
             </View>
@@ -418,8 +418,8 @@ export default function Settings() {
 
         {/* Batch B (20 Dec 2026): screen-guide boxes read themselves aloud. */}
         <View style={styles.row} testID="row-guide-speak">
-          <Ionicons name="compass-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="compass-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>{guideWords.speakSetting}</Text>
             <Text style={styles.rowValue}>{guideWords.speakSettingSub}</Text>
           </View>
@@ -438,8 +438,8 @@ export default function Settings() {
         {pushState !== 'unsupported' && (
           <>
           <View style={styles.row} testID="row-push-notifications">
-            <Ionicons name="notifications-outline" size={22} color={theme.colors.brand} />
-            <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+            <View style={styles.rowIcon}><Ionicons name="notifications-outline" size={20} color={theme.colors.brand} /></View>
+            <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Push notifications</Text>
               <Text style={styles.rowValue}>
                 {pushState === 'granted'
@@ -465,28 +465,25 @@ export default function Settings() {
               onPress={onSendTestPush}
               disabled={pushTestBusy}
             >
-              <Ionicons name="paper-plane-outline" size={22} color={theme.colors.brand} />
-              <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+              <View style={styles.rowIcon}><Ionicons name="paper-plane-outline" size={20} color={theme.colors.brand} /></View>
+              <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle}>Send test notification</Text>
-                <Text style={styles.rowValue}>
-                  Round-trip check via the push relay. Works only on real Android/iOS builds — not Expo Go or web.
-                </Text>
               </View>
               {pushTestBusy
                 ? <ActivityIndicator color={theme.colors.brand} />
-                : <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceSecondary} />}
+                : <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />}
             </Pressable>
           )}
           </>
         )}
 
         <View style={styles.volumeCard} testID="row-tts-volume">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
-            <Ionicons
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={styles.rowIcon}><Ionicons
               name={ttsVolume === 0 ? 'volume-mute-outline' : ttsVolume < 0.5 ? 'volume-low-outline' : 'volume-high-outline'}
-              size={22}
+              size={20}
               color={theme.colors.brand}
-            />
+            /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Speaker volume</Text>
               <Text style={styles.rowValue}>How loud spoken answers play — {Math.round(ttsVolume * 100)}%</Text>
@@ -508,8 +505,8 @@ export default function Settings() {
 
         {/* ── Voice accent ────────────────────────────────────────────── */}
         <View style={styles.volumeCard} testID="row-voice-mode">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, marginBottom: theme.spacing.md }}>
-            <Ionicons name="mic-outline" size={22} color={theme.colors.brand} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: theme.spacing.md }}>
+            <View style={styles.rowIcon}><Ionicons name="mic-outline" size={20} color={theme.colors.brand} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Voice accent</Text>
               <Text style={styles.rowValue}>Choose the accent used for spoken answers</Text>
@@ -517,7 +514,7 @@ export default function Settings() {
           </View>
           {(
             [
-              { key: 'cloud',         label: 'Cloud TTS',      sub: 'High quality', icon: 'cloud-outline' },
+              { key: 'cloud',         label: 'High quality',   sub: '', icon: 'cloud-outline' },
               { key: 'device-female', label: 'Device · Female', sub: 'Free · Indian accent (en-IN)', icon: 'woman-outline' },
               { key: 'device-male',   label: 'Device · Male',   sub: 'Free · Indian accent (en-IN)', icon: 'man-outline'   },
             ] as { key: TtsVoiceMode; label: string; sub: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[]
@@ -535,7 +532,7 @@ export default function Settings() {
               />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.voiceModeLabel, ttsVoiceMode === key && styles.voiceModeLabelActive]}>{label}</Text>
-                <Text style={[styles.voiceModeSub, ttsVoiceMode === key && styles.voiceModeSubActive]}>{sub}</Text>
+                {!!sub && <Text style={[styles.voiceModeSub, ttsVoiceMode === key && styles.voiceModeSubActive]}>{sub}</Text>}
               </View>
               {ttsVoiceMode === key && (
                 <Ionicons name="checkmark-circle" size={18} color={theme.colors.onBrandPrimary} />
@@ -571,43 +568,43 @@ export default function Settings() {
         <Text style={styles.section}>Tools</Text>
 
         <Pressable testID="profile-saved-answers" style={styles.row} onPress={() => router.push('/(tabs)/saved?from=settings' as any)}>
-          <Ionicons name="bookmark-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Saved answers</Text><Text style={styles.rowSub}>Read your bookmarked legal information</Text></View>
-          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceSecondary} />
+          <View style={styles.rowIcon}><Ionicons name="bookmark-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Saved answers</Text><Text style={styles.rowValue}>Read your bookmarked legal information</Text></View>
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
         <Pressable testID="profile-complaints" style={styles.row} onPress={() => router.push('/(tabs)/complaints')}>
-          <Ionicons name="document-text-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Your complaints</Text><Text style={styles.rowSub}>Continue reports and view completed drafts</Text></View>
-          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceSecondary} />
+          <View style={styles.rowIcon}><Ionicons name="document-text-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Your complaints</Text><Text style={styles.rowValue}>Continue reports and view completed drafts</Text></View>
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
         <Pressable testID="profile-legal-lookup" style={styles.row} onPress={() => router.push('/(tabs)/discover')}>
-          <Ionicons name="search-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Legal lookup</Text><Text style={styles.rowSub}>Search sections and official sources</Text></View>
-          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceSecondary} />
+          <View style={styles.rowIcon}><Ionicons name="search-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Legal lookup</Text><Text style={styles.rowValue}>Search sections and official sources</Text></View>
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
         <Pressable testID="profile-chat-history" style={styles.row} onPress={() => router.push('/(tabs)/history?from=settings' as any)}>
-          <Ionicons name="time-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Chat history</Text><Text style={styles.rowSub}>Revisit your conversations</Text></View>
-          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceSecondary} />
+          <View style={styles.rowIcon}><Ionicons name="time-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Chat history</Text><Text style={styles.rowValue}>Revisit your conversations</Text></View>
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
         <Pressable testID="open-drafts" style={styles.row} onPress={() => router.push('/drafts')}>
-          <Ionicons name="document-text-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="document-text-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Draft notices</Text>
             <Text style={styles.rowValue}>
               Unpaid salary · deposit · cheque · refund · RTI and more
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
         <Pressable testID="open-fraud-checklist" style={styles.row} onPress={() => router.push('/fraud-checklist')}>
-          <Ionicons name="shield-half-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="shield-half-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Cyber fraud</Text>
             <Text style={styles.rowValue}>Steps for 25 kinds of fraud · call 1930 · free for everyone</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
         <Text style={styles.section}>Emergency Helplines</Text>
@@ -615,11 +612,12 @@ export default function Settings() {
         {/* The red SOS button lives here on the Settings tab. It opens the
             one-tap dialer sheet for every national helpline. */}
         <View style={styles.sosRow} testID="sos-row">
+          <View style={styles.rowIcon}><Ionicons name="call-outline" size={20} color={theme.colors.brand} /></View>
           <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Emergency SOS</Text>
             <Text style={styles.rowValue}>{UI_V22_P6 ? 'Open your dialler for 112, police, women or child helpline' : 'One tap to call 112, police, women or child helpline'}</Text>
           </View>
-          <SOSButton variant="floating" inline />
+          <SOSButton testID="sos-button-floating" />
         </View>
         <View style={styles.helpCard}>
           <HelpRow label="Police" number="112" />
@@ -627,7 +625,7 @@ export default function Settings() {
           <HelpRow label="Women's Helpline" number="181" />
           <HelpRow label="Legal Aid (NALSA)" number="15100" />
           <HelpRow label="Child Helpline" number="1098" />
-          <HelpRow label="Human Rights Commission" number="14433" />
+          <HelpRow label="Human Rights Commission" number="14433" last />
         </View>
 
         <Text style={styles.section}>Legal</Text>
@@ -638,57 +636,57 @@ export default function Settings() {
           style={styles.row}
           onPress={() => router.push('/settings/data-privacy' as any)}
         >
-          <Ionicons name="shield-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="shield-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Data &amp; Privacy</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
         <Pressable testID="view-terms" style={styles.row} onPress={() => setShowTerms(true)}>
-          <Ionicons name="document-text-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="document-text-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Terms & Conditions</Text>
             <Text style={styles.rowValue}>Accepted v{user?.terms_version || '1.0'}{user?.terms_accepted_at ? ' · ' + formatDateDMY(user.terms_accepted_at) : ''}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
         {/* P0-Fix4: Privacy choices row */}
         <Pressable style={styles.row} onPress={() => router.push('/consent?mode=update' as any)}>
-          <Ionicons name="shield-checkmark-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="shield-checkmark-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Privacy Choices</Text>
             <Text style={styles.rowValue}>Manage analytics & update preferences</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
         {/* Phase 2: My Data portal — DPDP §17 / T&C v2.0 clause 10.3 */}
         <Pressable testID="my-data-button" style={styles.row} onPress={() => router.push('/my-data' as any)}>
-          <Ionicons name="person-circle-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="person-circle-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>My Data</Text>
             <Text style={styles.rowValue}>View, export, or delete your stored data</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
         {/* Phase 2: Privacy Concern / Grievance — DPDP Ch. IV */}
         <Pressable testID="grievance-button" style={styles.row} onPress={() => router.push('/grievance' as any)}>
-          <Ionicons name="flag-outline" size={22} color={theme.colors.brand} />
-          <View style={{ flex: 1, marginHorizontal: theme.spacing.md }}>
+          <View style={styles.rowIcon}><Ionicons name="flag-outline" size={20} color={theme.colors.brand} /></View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Privacy Concern</Text>
             <Text style={styles.rowValue}>Raise a data access, correction, or deletion request</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
         <Text style={styles.section}>About</Text>
         <View style={styles.aboutCard}>
           <Text style={styles.aboutText}>
-            {'Dhara is a free civic empowerment tool. \u201CDhara\u201D (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them.'}
-            {'\n\n'}सत्य • अहिंसा • अधिकार{'\n\n'}
+            {'Dhara is a free civic empowerment tool. \u201CDhara\u201D means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them.'}
+            {'\n\n'}Truth • Non-violence • Rights{'\n\n'}
             Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.
           </Text>
         </View>
@@ -826,9 +824,9 @@ export default function Settings() {
   );
 }
 
-function HelpRow({ label, number }: { label: string; number: string }) {
+function HelpRow({ label, number, last }: { label: string; number: string; last?: boolean }) {
   return (
-    <View style={styles.helpRow} testID={`help-${number}`}>
+    <View style={[styles.helpRow, last && { borderBottomWidth: 0 }]} testID={`help-${number}`}>
       <Text style={styles.helpLabel}>{label}</Text>
       <View style={styles.helpNumBadge}><Text style={styles.helpNum}>{number}</Text></View>
     </View>
@@ -891,7 +889,7 @@ function PickerModal({ visible, title, onClose, items, selectedId, onSelect, tes
                   onPress={() => onSelect(it)}
                 >
                   <Text style={[styles.optText, selectedId === it.id && styles.optTextSel]}>{it.label}</Text>
-                  {selectedId === it.id && <Ionicons name="checkmark-circle" size={22} color={theme.colors.brand} />}
+                  {selectedId === it.id && <View style={styles.rowIcon}><Ionicons name="checkmark-circle" size={20} color={theme.colors.brand} /></View>}
                 </Pressable>
               ))
             )}
@@ -914,10 +912,10 @@ const styles = StyleSheet.create({
   name: { color: theme.colors.onBrandPrimary, fontSize: 15, fontFamily: 'InterBold'},
   email: { color: '#E6DFD1', marginTop: 2, fontFamily: 'Inter', fontSize: 12 },
   section: { fontFamily: theme.fonts.display, fontSize: 14, color: theme.colors.brand, marginTop: theme.spacing.xl, marginBottom: theme.spacing.sm, fontWeight: '700' },
-  row: { flexDirection: 'row', alignItems: 'center', padding: theme.spacing.lg, backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, marginBottom: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border },
-  volumeCard: { overflow: 'hidden', padding: theme.spacing.lg, backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, marginBottom: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, marginBottom: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border },
+  volumeCard: { overflow: 'hidden', paddingVertical: 12, paddingHorizontal: 14, backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, marginBottom: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border },
   voiceModeRow: {
-    flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md,
+    minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md,
     paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface, marginBottom: 6,
@@ -929,31 +927,31 @@ const styles = StyleSheet.create({
   voiceModeLabelActive: { color: theme.colors.onBrandPrimary },
   voiceModeSub: { fontFamily: 'Inter', fontSize: 12, color: theme.colors.onSurfaceSecondary, marginTop: 2 },
   voiceModeSubActive: { color: 'rgba(255,255,255,0.75)' },
-  rowTitle: { color: theme.colors.onSurface, fontFamily: 'InterSemiBold'},
-  rowSub: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, lineHeight: 17, marginTop: 2 },
-  rowValue: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, marginTop: 2 },
+  rowIcon: { width: 40, height: 40, borderRadius: 11, backgroundColor: theme.colors.navySoft, alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { color: theme.colors.onSurface, fontFamily: 'InterSemiBold', fontSize: 14, lineHeight: 19 },
+  rowValue: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, lineHeight: 17, marginTop: 2 },
   sosRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.md,
+    gap: 14,
     backgroundColor: theme.colors.paper,
     borderRadius: theme.radius.md,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.md,
-    minHeight: 54,
+    paddingVertical: 12, paddingHorizontal: 14,
+    marginBottom: theme.spacing.sm,
+    minHeight: 68,
   },
-  helpCard: { backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, padding: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border },
+  helpCard: { backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, paddingHorizontal: 14, paddingVertical: 4, borderWidth: 1, borderColor: theme.colors.border },
   helpRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: theme.spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.divider },
   helpLabel: { color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 13 },
-  helpNumBadge: { backgroundColor: theme.colors.brandSecondary, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs, borderRadius: theme.radius.pill },
+  helpNumBadge: { minWidth: 64, alignItems: 'center', backgroundColor: theme.colors.brandSecondary, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs, borderRadius: theme.radius.pill },
   helpNum: { color: theme.colors.onBrandSecondary, fontFamily: 'InterBold'},
   aboutCard: { backgroundColor: theme.colors.paper, borderRadius: theme.radius.md, padding: theme.spacing.lg, borderWidth: 1, borderColor: theme.colors.border },
   aboutText: { color: theme.colors.onSurfaceSecondary, lineHeight: 19, fontFamily: 'Inter', fontSize: 12 },
-  logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: theme.spacing.lg, marginTop: theme.spacing.xl, borderWidth: 1, borderColor: theme.colors.error, borderRadius: theme.radius.md },
-  logoutText: { color: theme.colors.error, fontFamily: 'InterBold'},
-  deleteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: theme.spacing.lg, marginTop: theme.spacing.sm, borderRadius: theme.radius.md, backgroundColor: theme.colors.paper, borderWidth: 1, borderColor: theme.colors.border },
+  logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, padding: theme.spacing.md, marginTop: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.error, borderRadius: theme.radius.md },
+  logoutText: { color: theme.colors.error, fontFamily: 'InterBold', fontSize: 14 },
+  deleteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, padding: theme.spacing.md, borderRadius: theme.radius.md, backgroundColor: theme.colors.paper, borderWidth: 1, borderColor: theme.colors.border },
   deleteHint: { color: theme.colors.onSurfaceTertiary, fontFamily: 'Inter', fontSize: 12, marginTop: theme.spacing.sm, textAlign: 'center', paddingHorizontal: theme.spacing.md },
   deleteModalBody: { color: theme.colors.onSurfaceSecondary, fontFamily: 'Inter', fontSize: 12, lineHeight: 17, marginTop: theme.spacing.md, marginBottom: theme.spacing.lg },
   deletePasswordInput: {

@@ -78,9 +78,9 @@ class TestSosNoMarkdown:
 class TestSosFastPath:
     """Fix (2) + (3): SOS c1_sos flag fires and response is fast"""
 
-    def test_help_me_c1_sos_flag(self, token):
+    def test_help_me_has_numbers_but_no_card(self, token):
         res = stream(token, "help me")
-        assert res["sos"] is True, "c1_sos not in any delta event"
+        assert res["sos"] is False, "the call card is for emergencies only"
         assert "112" in res["text"]
 
     def test_bachao_c1_sos_flag(self, token):

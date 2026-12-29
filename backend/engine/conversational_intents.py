@@ -149,6 +149,20 @@ _BARE_DISTRESS_RE = re.compile(
 )
 
 
+# The cries among them ("bachao", "save me", "SOS"). The rest only ask for help.
+_CRY_FOR_RESCUE = {
+    "sos", "mayday", "bachao", "bachao mujhe", "बचाओ", "बचाओ मुझे", "वाचवा",
+}
+
+
+def is_plain_help_request(message: str) -> bool:
+    """True for "help" / "help me" and the like, in any language, with no word
+    of danger. These get the reply with the numbers, but no call card on top
+    (Callistus, 29 Dec 2026: the card is for emergencies only)."""
+    words = " ".join((message or "").split()).rstrip(" !?.,।॥").lower()
+    return is_bare_distress(message) and words not in _CRY_FOR_RESCUE
+
+
 def is_bare_distress(message: str) -> bool:
     """True for very short bare panic/distress phrases only (e.g. "help",
     "help me", "bachao", "உதவி").  Longer messages with context (e.g.

@@ -52,7 +52,8 @@ test('every dispatch entry point checks shouldDispatch() before calling the OS',
     const callAt = Math.min(...['Linking.openURL(', 'sendSMSAsync(', 'Share.share('].map(s => body.indexOf(s)).filter(i => i >= 0));
     assert.ok(guardAt >= 0 && guardAt < callAt, `${fn} must check shouldDispatch first`);
   }
-  assert.ok(src.includes("Simulated — nothing sent"));
+  assert.ok(src.includes("'Nothing was sent'"));
+  assert.doesNotMatch(src, /QA mode —|Simulated/); // owner, 29 Dec 2026: no test wording
   // shouldDispatch can only go live when the master switch is live (profile restricts, never enables).
   assert.ok(/OUTBOUND_LIVE\s*&&\s*channelDecision\(channel\)\s*===\s*'live'/.test(src));
 });

@@ -17,12 +17,12 @@ export const UI: Record<string, L> = {
   // ── Bottom navigation ────────────────────────────────────────────
   'nav.home':    { en: 'Home',     hi: 'होम',       mr: 'होम',      ta: 'முகப்பு' },
   'nav.rights':  { en: 'Rights',   hi: 'अधिकार',    mr: 'हक्क',     ta: 'உரிமைகள்' },
-  'nav.ask':     { en: 'Ask · पूछें', hi: 'पूछें',  mr: 'विचारा',   ta: 'கேள்' },
+  'nav.ask':     { en: 'Ask', hi: 'पूछें',  mr: 'विचारा',   ta: 'கேள்' },
   'nav.myfiles': { en: 'My files', hi: 'मेरी फ़ाइलें', mr: 'फाईल्स', ta: 'ஃபைல்கள்', kn: 'ಫೈಲ್‌ಗಳು', ml: 'ഫയലുകൾ', pa: 'ਫ਼ਾਈਲਾਂ', or: 'ମୋ ଫାଇଲ', as: 'মোৰ ফাইল', ne: 'मेरा फाइल', ur: 'فائلیں', sd: 'فائلون', mai: 'हमर फाइल', kok: 'म्हज्यो फायली', sa: 'मम सञ्चिकाः', doi: 'मेरियां फाइलां', ks: 'میانہِ فایلہٕ', brx: 'आंनि फाइल', mni: 'ফাইলশিং', sat: 'ᱯᱷᱟᱭᱤᱞ', },
   'nav.me':      { en: 'Me',       hi: 'मैं',       mr: 'मी',       ta: 'நான்' },
 
   // ── Global shell ─────────────────────────────────────────────────
-  'shell.help':  { en: 'Help / मदद', hi: 'मदद' },
+  'shell.help':  { en: 'Help', hi: 'मदद' },
   'shell.sos':   { en: 'SOS', hi: 'SOS', pa: 'SOS', or: 'SOS', as: 'SOS', ne: 'SOS', ur: 'SOS', sd: 'SOS', mai: 'SOS', kok: 'SOS', sa: 'SOS', doi: 'SOS', ks: 'SOS', brx: 'SOS', mni: 'SOS', sat: 'SOS', },
   'shell.tagline': { en: 'Your legal rights', hi: 'आपके कानूनी अधिकार', mr: 'तुमचे कायदेशीर हक्क', ta: 'உங்கள் சட்ட உரிமைகள்' },
 
@@ -56,7 +56,7 @@ export const UI: Record<string, L> = {
 
   // ── Journey tiles ────────────────────────────────────────────────
   'j.shield':        { en: 'Women\u2019s Shield', hi: 'महिला सुरक्षा', mr: 'महिला कवच', ta: 'பெண்கள் கவசம்' },
-  'j.shield.sub':    { en: 'महिला सुरक्षा', hi: 'महिला सुरक्षा' },
+  'j.shield.sub':    { en: '', hi: 'महिला सुरक्षा' },
   // UI_V22_HOME_SIMPLE: Head out and Family Journey become tiles in the Help
   // journeys grid. English only on purpose — tr() falls back to en, and an
   // invented Hindi/Marathi/Tamil string is worse than an English one. Both
@@ -64,17 +64,17 @@ export const UI: Record<string, L> = {
   'j.headout':       { en: 'Head out safely' },
   'j.family':        { en: 'Family Journey' },
   'j.missing':       { en: 'Missing person', hi: 'गुमशुदा व्यक्ति', mr: 'बेपत्ता व्यक्ती', ta: 'காணாமல் போனவர்' },
-  'j.missing.sub':   { en: 'गुमशुदा', hi: 'गुमशुदा' },
+  'j.missing.sub':   { en: '', hi: 'गुमशुदा' },
   'j.police':        { en: 'Police & FIR', hi: 'पुलिस और FIR', mr: 'पोलीस आणि FIR', ta: 'போலீஸ் & FIR' },
-  'j.police.sub':    { en: 'पुलिस', hi: 'पुलिस' },
+  'j.police.sub':    { en: '', hi: 'पुलिस' },
   'j.visitor':       { en: 'Visitor help', hi: 'पर्यटक सहायता', mr: 'परदेशी पाहुण्यांसाठी मदत', ta: 'வெளிநாட்டவர் உதவி' },
-  'j.visitor.sub':   { en: 'पर्यटक', hi: 'पर्यटक' },
+  'j.visitor.sub':   { en: '', hi: 'पर्यटक' },
   'j.cyber':         { en: 'Cyber fraud', hi: 'साइबर धोखा', mr: 'सायबर फसवणूक', ta: 'சைபர் மோசடி' },
-  'j.cyber.sub':     { en: 'साइबर', hi: 'साइबर' },
+  'j.cyber.sub':     { en: '', hi: 'साइबर' },
   'j.consumer':      { en: 'Consumer', hi: 'उपभोक्ता', mr: 'ग्राहक', ta: 'நுகர்வோர்' },
-  'j.consumer.sub':  { en: 'उपभोक्ता', hi: 'उपभोक्ता' },
+  'j.consumer.sub':  { en: '', hi: 'उपभोक्ता' },
   'j.voter':         { en: 'Voter help', hi: 'मतदाता सहायता', mr: 'मतदार मदत', ta: 'வாக்காளர் உதவி' },
-  'j.voter.sub':     { en: 'मतदाता', hi: 'मतदाता' },
+  'j.voter.sub':     { en: '', hi: 'मतदाता' },
 
   // ── All help ─────────────────────────────────────────────────────
   'all.title':       { en: 'All help', hi: 'सारी मदद', mr: 'सर्व मदत', ta: 'எல்லா உதவிகளும்' },
@@ -115,7 +115,7 @@ export const UI: Record<string, L> = {
 
   // ── Women's Shield ───────────────────────────────────────────────
   'ws.title':        { en: 'Women\u2019s Shield', hi: 'महिला सुरक्षा', mr: 'महिला कवच', ta: 'பெண்கள் கவசம்' },
-  'ws.subtitle':     { en: 'महिला सुरक्षा · मेरे अधिकार', hi: 'महिला सुरक्षा · मेरे अधिकार' },
+  'ws.subtitle':     { en: 'My safety, my rights', hi: 'महिला सुरक्षा · मेरे अधिकार' },
   'ws.discreet':     { en: 'Discreet mode is on', hi: 'गुप्त मोड चालू है', mr: 'गुप्त मोड चालू आहे', ta: 'மறைவு முறை ஆனில் உள்ளது' },
   'ws.discreet.off': { en: 'Discreet mode', hi: 'गुप्त मोड', mr: 'गुप्त मोड', ta: 'மறைவு முறை' },
   'ws.discreet.sub': { en: 'Someone watching? Tap Hide. This page closes and Home opens. Your PIN brings it back.', hi: 'कोई देख रहा है? छिपाएँ दबाएँ। यह पेज बंद होगा और होम खुलेगा।', mr: 'कोणी पाहत आहे का? लपवा दाबा. हे पान बंद होऊन होम उघडेल. तुमचा PIN टाकला की ते परत येईल.', ta: 'யாராவது பார்க்கிறார்களா? ‘மறை’ தட்டுங்கள். இந்தப் பக்கம் மூடி முகப்பு திறக்கும். உங்கள் PIN போட்டால் மீண்டும் வரும்.' },
@@ -123,7 +123,7 @@ export const UI: Record<string, L> = {
   'ws.discreet.hideA11y': { en: 'Hide this page and go to Home', hi: 'यह पेज छिपाएँ और होम पर जाएँ', mr: 'हे पान लपवा आणि होमवर जा', ta: 'இந்தப் பக்கத்தை மறைத்து முகப்புக்குச் செல்ல' },
   'ws.quickexit':    { en: 'Quick exit', hi: 'तुरंत बाहर', mr: 'पटकन बाहेर', ta: 'உடனே வெளியேற' },
   'ws.rights':       { en: 'Know your rights', hi: 'अपने अधिकार जानें', mr: 'तुमचे हक्क जाणून घ्या', ta: 'உங்கள் உரிமைகளைத் தெரிந்துகொள்ளுங்கள்' },
-  'ws.rights.sub':   { en: 'Two-sentence answers, read aloud', hi: 'दो लाइन में जवाब, बोलकर', mr: 'दोन वाक्यांत उत्तरे, वाचून दाखवली जातात', ta: 'இரண்டு வரியில் பதில், சத்தமாகப் படித்துக் காட்டும்' },
+  'ws.rights.sub':   { en: 'Tap one to ask DHARA about it' },
   'ws.r.police':     { en: 'Police won\u2019t file', hi: 'पुलिस शिकायत नहीं लिख रही', mr: 'पोलीस तक्रार घेत नाहीत', ta: 'போலீஸ் புகாரை எடுக்கவில்லை' },
   'ws.r.violence':   { en: 'Violence at home', hi: 'घर में हिंसा', mr: 'घरात हिंसा', ta: 'வீட்டில் வன்முறை' },
   'ws.r.thrown':     { en: 'Thrown out of home', hi: 'घर से निकाल दिया', mr: 'घराबाहेर काढले', ta: 'வீட்டை விட்டு விரட்டினார்கள்' },

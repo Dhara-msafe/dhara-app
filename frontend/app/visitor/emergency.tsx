@@ -7,7 +7,8 @@ import { EmbassyCard } from '@/src/visitor/EmbassyCard';
 import { Banner, Body, Btn, Dial, SpeakForMe, Step, VisitorLoading, VisitorPage } from '@/src/visitor/ui';
 import { wordsFor } from '@/src/visitor/words';
 
-const RED = theme.colors.error;
+const C = theme.colors;
+
 // Opens the phone's own map, which knows where the person is, so this works
 // without an account and without giving DHARA the location.
 const POLICE_MAP = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('police station near me')}`;
@@ -22,20 +23,20 @@ export default function VisitorEmergency() {
 
   return (
     <VisitorPage t={t} title="emg">
-      <Banner icon="alert-circle" title={t('emg')} sub={t('emgTop')} color={RED} />
-      <Step n={1} title={t('e1')} color={RED}>
+      <Banner icon="alert-circle" title={t('emg')} sub={t('emgTop')} color={C.primary} />
+      <Step n={1} title={t('e1')} color={C.primary}>
         <Body>{t('e1b')}</Body>
         <Dial t={t} number="112" />
         <SpeakForMe t={t} phrase="help" lang={officerLang} />
       </Step>
-      <Step n={2} title={t('e2')} color={RED}>
+      <Step n={2} title={t('e2')} color={C.primary}>
         <Body>{t('e2b')}</Body>
-        <Btn label={t('e2btn')} icon="navigate" color={RED} onPress={() => { openExternal(POLICE_MAP).catch(() => {}); }} />
+        <Btn label={t('e2btn')} icon="navigate" color={C.primary} onPress={() => { openExternal(POLICE_MAP).catch(() => {}); }} />
         <SpeakForMe t={t} phrase="police" lang={officerLang} />
       </Step>
-      <Step n={3} title={t('e3')} color={RED}>
+      <Step n={3} title={t('e3')} color={C.primary}>
         <Body>{t('e3b')}</Body>
-        <EmbassyCard t={t} buttonLabel={t('e3btn')} color={RED} />
+        <EmbassyCard t={t} buttonLabel={t('e3btn')} color={C.primary} />
       </Step>
     </VisitorPage>
   );

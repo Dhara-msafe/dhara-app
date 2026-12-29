@@ -18,7 +18,7 @@
  */
 import { API_BASE } from '@/src/apiBase';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Switch, Image, Modal, Platform } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Switch, Image, Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,7 +41,7 @@ import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { useGuideScroll, ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
 import { guideRef } from '@/src/guide/guideRegistry';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
-import { HEADOUT_BG_TRACKING } from '@/src/women/headOutBgTracking';
+import { agreeBgNotice, BG_NOTICE_NEEDED, bgNoticeAgreed, bgNoticeDeclined, clearBgNoticeDecline } from '@/src/women/bgNotice';
 import { DurationWheelSheet, formatDuration } from '@/src/familyJourney/TimeWheelPicker';
 
 const c = theme.colors;
@@ -50,11 +50,6 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 // Must match head-out.tsx's own SESSION_KEY exactly — that screen (not this
 // one) owns reading/rendering the active session; this screen only writes it.
 const SESSION_KEY = 'ws_head_out_session';
-// 29 Dec 2026: Google Play's location notice, shown before her first journey
-// and again each time until she agrees. Only where sharing can run with the
-// app closed (Android). Kept per account, since a phone can be shared.
-const BG_NOTICE_KEY = 'headout_bg_notice_agreed_v1:';
-const BG_NOTICE_NEEDED = HEADOUT_BG_TRACKING && Platform.OS === 'android';
 
 const TRUSTED_CIRCLE_RECIPIENT = process.env.EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT === 'true';
 const GO1B_GPS_ENABLED = process.env.EXPO_PUBLIC_GO1B_GPS === 'true';
@@ -209,6 +204,7 @@ export default function TrustedCircleAndRules() {
   const startJourney = useCallback(async (bgDeclined: boolean) => {
     if (!draft.label.trim() || starting) return;
     setStarting(true);
+    clearBgNoticeDecline();
     const session = {
       destination: draft.label.trim(),
       startTime: Date.now(),
@@ -240,15 +236,16 @@ export default function TrustedCircleAndRules() {
     router.replace('/women/head-out');
   }, [draft, durationMins, remindBeforeMins, autoNotifyOnNoResponse, selectedRecipientIds, starting, resetWizard, router]);
 
-  const noticeKey = `${BG_NOTICE_KEY}${user?.id ?? ''}`;
   const handleStartJourney = useCallback(async () => {
-    if (BG_NOTICE_NEEDED && !(await AsyncStorage.getItem(noticeKey).catch(() => null))) {
+    if (BG_NOTICE_NEEDED && !(await bgNoticeAgreed(user?.id))) {
+      // Answered on Step 1 already: keep that answer for this trip.
+      if (bgNoticeDeclined()) { await startJourney(true); return; }
       setShowRecap(false);
       setShowBgNotice(true);
       return;
     }
     await startJourney(false);
-  }, [noticeKey, startJourney]);
+  }, [user?.id, startJourney]);
 
   const photoUri = (ownerId: string | null) =>
     ownerId && photoToken ? `${API_BASE}/api/profile/photo/${ownerId}?token=${encodeURIComponent(photoToken)}` : null;
@@ -610,7 +607,7 @@ export default function TrustedCircleAndRules() {
         visible={showBgNotice}
         onAgree={() => {
           setShowBgNotice(false);
-          void AsyncStorage.setItem(noticeKey, new Date().toISOString()).catch(() => {});
+          void agreeBgNotice(user?.id);
           void startJourney(false);
         }}
         onDecline={() => { setShowBgNotice(false); void startJourney(true); }}

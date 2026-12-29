@@ -142,25 +142,23 @@ test('QA builds send nothing real', () => {
     const e = profiles[name].env;
     assert.equal(e.EXPO_PUBLIC_OUTBOUND_MODE, 'simulate', name);
     assert.equal(e.EXPO_PUBLIC_OUTBOUND_PROFILE, 'internal_qa', name);
-    assert.equal(e.EXPO_PUBLIC_ALERT_SIMULATION_MODE, 'true', name);
   }
 });
 
 test('A02 does not decide real sending for closed_testing (owner decision X23)', () => {
   const e = profiles.closed_testing.env;
-  for (const k of ['EXPO_PUBLIC_OUTBOUND_MODE', 'EXPO_PUBLIC_OUTBOUND_PROFILE', 'EXPO_PUBLIC_ALERT_SIMULATION_MODE']) {
+  for (const k of ['EXPO_PUBLIC_OUTBOUND_MODE', 'EXPO_PUBLIC_OUTBOUND_PROFILE']) {
     assert.equal(e[k], undefined, `closed_testing.${k} must stay unset here`);
   }
 });
 
 // Owner decision (7 Dec 2026): alerts reach the trusted circle ONLY as app
 // push notifications for now (WhatsApp later). Production is live, but the
-// push_only profile keeps SMS and sharing off; SOS still dials 112.
+// push_only profile keeps SMS alerts off; SOS still dials 112.
 test('production is live, push-only for alerts, and says so deliberately', () => {
   const e = profiles.production.env;
   assert.equal(e.EXPO_PUBLIC_OUTBOUND_MODE, 'live');
   assert.equal(e.EXPO_PUBLIC_OUTBOUND_PROFILE, 'push_only');
-  assert.equal(e.EXPO_PUBLIC_ALERT_SIMULATION_MODE, 'true');
   assert.equal(e.EXPO_PUBLIC_RELEASE_TARGET, 'production');
 });
 
@@ -201,4 +199,10 @@ test('build guard: demo switch off never blocks a build', () => {
   for (const v of ['false', '']) {
     assert.equal(loadConfig({ EXPO_PUBLIC_HEADOUT_DEMO: v, EXPO_PUBLIC_OUTBOUND_MODE: 'live', EXPO_PUBLIC_OUTBOUND_PROFILE: 'production' }), 'ok');
   }
+});
+
+test('no screen says QA mode or Simulated; every person-made send is real in the live profile', () => {
+  assert.doesNotMatch(code, /['"`>][^'"`\n]*(QA MODE|QA mode —|Simulated — nothing sent)/);
+  const src = readFileSync(new URL('../outbound.ts', import.meta.url), 'utf8');
+  assert.match(src, /push_only:\s+\{ dialler: 'live',\s+sms: 'live',\s+external_share: 'live' \}/);
 });

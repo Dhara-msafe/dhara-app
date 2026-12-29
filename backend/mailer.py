@@ -365,7 +365,7 @@ def _shell(inner: str, notice: bool = False) -> str:
         f"{inner}"
         '<tr><td style="padding-top:20px;font-size:12px;color:#8A93A6;line-height:18px">'
         f"{foot}<br><br>"
-        "&copy; Callistus Moses &middot; Calviltech Digital Solutions"
+        "&copy; Calviltech Digital Solutions Pvt Ltd"
         "</td></tr>"
         "</table></td></tr></table>"
     )
@@ -407,7 +407,7 @@ def signup_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
         f"{minutes} minutes and can be used once. If you did not create a DHARA account, "
         "ignore this email.</td></tr>"
         '<tr><td style="font-size:12px;line-height:18px;color:#8A93A6;padding-top:12px">'
-        "DHARA is an MSafe product by Calviltech Digital Solutions.</td></tr>"
+        "DHARA is a product of Calviltech Digital Solutions.</td></tr>"
     )
     return subject, _shell(inner)
 

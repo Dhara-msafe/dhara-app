@@ -452,7 +452,7 @@ function UpgradeScreen() {
           <Text style={styles.disclaimerText}>
             {t?.disclaimer ||
               'Pro provides more detailed AI answers. It is NOT legal advice and does NOT create an advocate-client relationship. For actual legal matters consult a Bar Council-registered advocate.'}{' '}
-            © Callistus Moses · Msafe.
+            © Calviltech Digital Solutions Pvt Ltd.
           </Text>
         </View>
 
@@ -535,7 +535,7 @@ function UpgradeScreen() {
 
         <Text style={styles.footer}>
           Powered by Razorpay (India) & Stripe (Intl) · Secured payments · Refunds at sole discretion of
-          Msafe.
+          Calviltech Digital Solutions Pvt Ltd.
         </Text>
       </ScrollView>
 

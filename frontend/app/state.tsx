@@ -113,9 +113,7 @@ export default function StateSelect() {
             >
               <View style={{ flex: 1 }}>
                 <Text style={[styles.name, active && styles.nameActive]}>{item.name}</Text>
-                {/* \u2068...\u2069 keeps an Urdu (right-to-left) name from swapping places
-                    with " · Union Territory"; textAlign left keeps every row aligned. */}
-                <Text style={styles.native}>{'\u2068' + item.native + '\u2069'}{item.type === 'ut' ? ' · Union Territory' : ''}</Text>
+                {item.type === 'ut' && <Text style={styles.native}>Union Territory</Text>}
               </View>
               {active && <Ionicons name="checkmark-circle" size={20} color={theme.colors.brand} />}
             </Pressable>

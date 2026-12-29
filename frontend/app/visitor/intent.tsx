@@ -11,12 +11,12 @@ import { langName, wordsFor } from '@/src/visitor/words';
 const C = theme.colors;
 
 const MENU = [
-  { title: 'emg', sub: 'emgS', icon: 'alert-circle', color: C.error, bg: '#FFF0F0', border: '#EFC7C7', route: '/visitor/emergency' },
-  { title: 'pass', sub: 'passS', icon: 'document-outline', color: C.primary, bg: C.navySoft, border: '#D2E1FD', route: '/visitor/lost-passport' },
-  { title: 'visa', sub: 'visaS', icon: 'calendar-outline', color: '#1E5BD0', bg: '#EEF5FF', border: '#D2E1FD', route: '/visitor/visa-frro' },
-  { title: 'fraud', sub: 'fraudS', icon: 'shield-outline', color: '#8A6A1E', bg: '#FFF4E6', border: '#FDE68A', route: '/visitor/cyber-fraud' },
-  { title: 'st', sub: 'stS', icon: 'map-outline', color: '#0F6E78', bg: '#EAF6F7', border: '#BFE0E3', route: '/visitor/state-rules' },
-  { title: 'interp', sub: 'interpS', icon: 'language-outline', color: '#087951', bg: '#EDFAF2', border: '#A7F3D0', route: '/visitor/interpreter' },
+  { title: 'emg', sub: 'emgS', icon: 'alert-circle', route: '/visitor/emergency' },
+  { title: 'pass', sub: 'passS', icon: 'document-outline', route: '/visitor/lost-passport' },
+  { title: 'visa', sub: 'visaS', icon: 'calendar-outline', route: '/visitor/visa-frro' },
+  { title: 'fraud', sub: 'fraudS', icon: 'shield-outline', route: '/visitor/cyber-fraud' },
+  { title: 'st', sub: 'stS', icon: 'map-outline', route: '/visitor/state-rules' },
+  { title: 'interp', sub: 'interpS', icon: 'language-outline', route: '/visitor/interpreter' },
 ] as const;
 
 export default function VisitorIntent() {
@@ -47,19 +47,19 @@ export default function VisitorIntent() {
       {MENU.map((m) => (
         <Pressable
           key={m.title}
-          style={({ pressed }) => [s.card, { backgroundColor: m.bg, borderColor: m.border }, pressed && s.pressed]}
+          style={({ pressed }) => [s.card, pressed && s.pressed]}
           onPress={() => router.push(m.route as any)}
           accessibilityRole="button"
           testID={`visitor-menu-${m.title}`}
         >
-          <View style={[s.icon, { backgroundColor: `${m.color}22` }]}>
-            <Ionicons name={m.icon} size={30} color={m.color} />
+          <View style={s.icon}>
+            <Ionicons name={m.icon} size={24} color={C.primary} />
           </View>
           <View style={s.cardText}>
-            <Text style={[s.cardTitle, { color: m.color }]}>{t(m.title)}</Text>
+            <Text style={s.cardTitle}>{t(m.title)}</Text>
             <Text style={s.cardSub}>{t(m.sub, officerLang)}</Text>
           </View>
-          <Ionicons name={t.rtl ? 'chevron-back' : 'chevron-forward'} size={22} color={m.color} />
+          <Ionicons name={t.rtl ? 'chevron-back' : 'chevron-forward'} size={20} color={C.primary} />
         </Pressable>
       ))}
 
@@ -79,11 +79,11 @@ const s = StyleSheet.create({
   badgeChange: { fontSize: 13, color: C.primary, fontFamily: 'InterBold', textDecorationLine: 'underline', marginStart: 4 },
   heading: { fontSize: 21, fontFamily: 'InterExtraBold', color: C.primary, marginBottom: 4 },
   sub: { fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: C.onSurfaceSecondary, marginBottom: 16 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, padding: 16, borderWidth: 1.5, marginBottom: 12 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, marginBottom: 10 },
   pressed: { opacity: 0.8 },
-  icon: { width: 52, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 44, height: 44, borderRadius: 12, backgroundColor: C.navySoft, alignItems: 'center', justifyContent: 'center' },
   cardText: { flex: 1, minWidth: 0 },
-  cardTitle: { fontSize: 15, fontFamily: 'InterExtraBold', marginBottom: 3 },
+  cardTitle: { fontSize: 15, fontFamily: 'InterBold', color: C.primary, marginBottom: 2 },
   cardSub: { fontFamily: 'Inter', fontSize: 13, lineHeight: 18, color: C.onSurfaceSecondary },
   dial: { marginBottom: 12 },
 });
