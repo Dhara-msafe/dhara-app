@@ -935,8 +935,8 @@ async def get_terms():
         "version": TERMS_VERSION,
         "text": TERMS_AND_CONDITIONS,
         "disclaimer_short": DISCLAIMER_SHORT,
-        "copyright": "© Callistus Moses",
-        "company": "Msafe",
+        "copyright": "© Calviltech Digital Solutions Private Limited",
+        "company": "Calviltech Digital Solutions Private Limited",
     }
 
 @api.get("/billing/pricing")
@@ -980,8 +980,8 @@ async def health():
     return {
         "status": "ok",
         "app": "Dhara",
-        "copyright": "© Callistus Moses",
-        "company": "Msafe",
+        "copyright": "© Calviltech Digital Solutions Private Limited",
+        "company": "Calviltech Digital Solutions Private Limited",
         "terms_version": TERMS_VERSION,
         "outbound_mode": outbound_mode(),
         "outbound": policy_snapshot(),
@@ -1336,8 +1336,8 @@ async def admin_overview(
 async def root():
     return {
         "message": "Dhara API - Empowering every Indian citizen with knowledge of their rights.",
-        "copyright": "© Callistus Moses",
-        "company": "Msafe",
+        "copyright": "© Calviltech Digital Solutions Private Limited",
+        "company": "Calviltech Digital Solutions Private Limited",
     }
 
 # ---------- Static downloads (App summary docs) ----------

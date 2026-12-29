@@ -302,7 +302,7 @@ export default function Login() {
 
           </View>
           <Text style={styles.footer}>Truth • Non-violence • Rights</Text>
-          <Text testID="login-copyright" style={styles.copyright}>© {new Date().getFullYear()} Callistus Moses · An Msafe product</Text>
+          <Text testID="login-copyright" style={styles.copyright}>© {new Date().getFullYear()} Calviltech Digital Solutions Pvt Ltd</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -236,7 +236,7 @@ export default function Signup() {
               </Link>
             </View>
           </View>
-          <Text testID="signup-copyright" style={styles.copyright}>© {new Date().getFullYear()} Callistus Moses · An Msafe product</Text>
+          <Text testID="signup-copyright" style={styles.copyright}>© {new Date().getFullYear()} Calviltech Digital Solutions Pvt Ltd</Text>
         </ScrollView>
       </KeyboardAvoidingView>
 

@@ -25,7 +25,7 @@ LANGS = lang_text.LANGUAGES
 URL = "https://api.askdhara.in/x"
 WHEN = "7:30 PM on 24 December"
 # Names used below, and words that stay in English letters in every language.
-KEPT = re.compile(r"DHARA|Dhara|WhatsApp|SOS|PIN|UPI|UTR|Pro\b|OK|MSafe|Calviltech Digital Solutions"
+KEPT = re.compile(r"DHARA|Dhara|WhatsApp|SOS|PIN|UPI|UTR|Pro\b|OK|Calviltech Digital Solutions Pvt Ltd|Calviltech Digital Solutions"
                   r"|Callistus Moses|Solutions|Asha|Ravi|Meena|Warangal|Section 66A|[AP]M(?![A-Za-z])")
 
 

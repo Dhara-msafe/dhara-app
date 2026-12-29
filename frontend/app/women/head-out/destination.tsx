@@ -43,7 +43,8 @@ import { useHeadOutWizard } from '@/src/women/headOutWizardStore';
 import { getRecentDestinations, recordRecentDestination, type RecentDestination } from '@/src/women/headOutRecents';
 import type { DestinationValue } from '@/src/women/DestinationPicker';
 import { useLivePosition } from '@/src/women/useLivePosition';
-import { LocationReadinessCard } from '@/src/women/LocationReadinessCard';
+import { LocationNoticeGate } from '@/src/women/LocationNoticeGate';
+import { BG_NOTICE_NEEDED } from '@/src/women/bgNotice';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { useGuideScroll, ScreenGuide } from '@/src/guide/ScreenGuide';
 import { guideRef } from '@/src/guide/guideRegistry';
@@ -402,15 +403,19 @@ export function DestinationChooser({
   // Auto-request on mount: shows the permission prompt the first time; resumes
   // silently if already granted. A 10-second deadline hides the spinner and
   // shows a "tap to retry" hint if no GPS fix arrives in that window.
+  // 29 Dec 2026: on Android the location notice is answered first; only then
+  // does the phone ask ('now' = just answered, so no second explanation).
+  const [notice, setNotice] = useState<'waiting' | 'before' | 'now'>(showReadinessCard && BG_NOTICE_NEEDED ? 'waiting' : 'before');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (notice === 'waiting') return;
     setLocationTimedOut(false);
     locationTimeoutRef.current = setTimeout(() => setLocationTimedOut(true), 10_000);
-    void live.request();
+    void live.request({ skipWhy: notice === 'now' });
     return () => {
       if (locationTimeoutRef.current) clearTimeout(locationTimeoutRef.current);
     };
-  }, []);
+  }, [notice]);
 
   // As soon as the hook reaches any terminal state (granted / denied / blocked /
   // unavailable), the spinner race is over — cancel the timeout and clear the
@@ -748,8 +753,8 @@ export function DestinationChooser({
       {step && <StepStrip step={step.step} total={step.total} />}
       <ScrollView scrollEnabled={!mapActive} ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]} keyboardShouldPersistTaps="handled">
 
-        {/* 12 Dec 2026: location / "all the time" / notifications check, with fixes. */}
-        {showReadinessCard && <LocationReadinessCard />}
+        {/* The location notice, then the location / "all the time" / notifications check. */}
+        {showReadinessCard && <LocationNoticeGate onAnswered={setNotice} />}
 
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>Where are you going?</Text>
         <View ref={guideRef('ho.search')} collapsable={false} style={styles.searchRow}>

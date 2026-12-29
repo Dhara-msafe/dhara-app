@@ -5,7 +5,7 @@ Prefix : /api/expert-reviews, /api/experts, /api/admin/experts
 Flag   : FEATURE_EXPERT_REVIEWS must be "true"; otherwise every call gives 503.
 Access : the client who owns the review and the expert it was sent to. Anyone else gets 404.
          Before accepting, the expert sees only the names, for a conflict check.
-Experts: a person at MSafe checks every expert (X-Admin-Key). A legal expert must also be an advocate whose
+Experts: a person at Calviltech checks every expert (X-Admin-Key). A legal expert must also be an advocate whose
          Bar Council number DHARA has verified. Advocates are never listed or searchable: the client enters
          the code of an advocate they already chose (see rules.LISTED).
 Writes : each names the revision it was made on (X-Review-Rev). An out-of-date one gets 409 and changes nothing.
@@ -38,7 +38,7 @@ from fir_storage import get_raw_bytes, put_raw_bytes
 logger = logging.getLogger("expert_reviews")
 
 FEATURE_ON = os.environ.get("FEATURE_EXPERT_REVIEWS", "false").lower() == "true"
-FILES_PREFIX, BRAND, MAX_REVIEWS = "msafe-legal-aid/expert-reviews", "DHARA by MSafe", 50
+FILES_PREFIX, BRAND, MAX_REVIEWS = "msafe-legal-aid/expert-reviews", "DHARA by Calviltech", 50
 _CHANGED = "This review was changed somewhere else. It has been refreshed. Check it and try again."
 _READABLE = ("pdf", "docx", "txt", "md", *reading.PICTURES)
 
