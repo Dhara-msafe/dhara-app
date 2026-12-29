@@ -87,7 +87,7 @@ export default function Emergency() {
 
         {/* Outbound-policy-aware status line. In this build's current
             profile (internal_qa) openPhone()/openExternal() already return
-            the "Simulated — nothing sent" message below — nothing here
+            their own message below — nothing here
             claims a call was placed. */}
         {!!callStatus && (
           <Text

@@ -36,7 +36,6 @@ export type Decision = 'live' | 'simulate' | 'disabled';
 type Profile = 'internal_qa' | 'closed_testing' | 'sms_only' | 'push_only' | 'production';
 
 export const OUTBOUND_LIVE = process.env.EXPO_PUBLIC_OUTBOUND_MODE === 'live';
-export const SIMULATED_TEXT = 'Simulated — nothing sent';
 
 const VALID_PROFILES: Profile[] = ['internal_qa', 'closed_testing', 'sms_only', 'push_only', 'production'];
 const _rawProfile = (process.env.EXPO_PUBLIC_OUTBOUND_PROFILE || '') as Profile;
@@ -117,10 +116,10 @@ export function isDispatchUrl(url: string): boolean {
   return channelForUrl(url) !== null;
 }
 
-function showSimulated(detail: string, disabled = false) {
-  // Test wording is for test builds only. A live build never says "QA mode".
-  const head = OUTBOUND_LIVE ? 'Not available here' : disabled ? 'Disabled in this build' : SIMULATED_TEXT;
-  const msg = OUTBOUND_LIVE ? 'Nothing was sent from this phone.' : `QA mode — no real call, message or share left this device.\n\n${detail}`;
+/** Calls, messages and sharing are off in a development copy. Say so plainly. */
+function showNotSent(detail: string) {
+  const head = 'Nothing was sent';
+  const msg = `Calls, messages and sharing are off in this copy of the app. In an emergency, dial 112 on your phone.\n\n${detail}`;
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined' && typeof window.alert === 'function') window.alert(`${head}\n\n${msg}`);
   } else {
@@ -128,7 +127,7 @@ function showSimulated(detail: string, disabled = false) {
   }
 }
 
-/** A live-mode safety rail refused this dispatch — not a QA simulation. */
+/** A live-mode safety rail refused this dispatch. */
 function showBlocked(detail: string) {
   const head = 'Blocked for your safety';
   if (Platform.OS === 'web') {
@@ -145,7 +144,7 @@ export type OpenResult = 'opened' | 'blocked';
 export async function openExternal(url: string): Promise<OpenResult> {
   const channel = channelForUrl(url);
   if (channel && !shouldDispatch(channel)) {
-    showSimulated(url.length > 300 ? `${url.slice(0, 300)}…` : url, channelDecision(channel) === 'disabled');
+    showNotSent(url.length > 300 ? `${url.slice(0, 300)}…` : url);
     return 'blocked';
   }
   // An `sms:` deep link must obey the same rails as composeSms() — otherwise a
@@ -178,7 +177,7 @@ export type SmsResult = 'composer' | 'unavailable' | 'simulated' | 'blocked';
 export async function composeSms(recipients: string[], body: string): Promise<SmsResult> {
   const nums = recipients.map(normNum);
   if (!shouldDispatch('sms')) {
-    showSimulated(`SMS to ${recipients.join(', ') || '(no number)'}:\n${body}`, channelDecision('sms') === 'disabled');
+    showNotSent(`SMS to ${recipients.join(', ') || '(no number)'}:\n${body}`);
     return 'simulated';
   }
   // Live path — enforce safety rails.
@@ -237,7 +236,7 @@ export async function shareWebFile(file: File): Promise<boolean> {
 export async function shareExternal(content: ShareContent, options?: Parameters<typeof Share.share>[1]) {
   if (!shouldDispatch('external_share')) {
     const text = 'message' in content && content.message ? content.message : ('url' in content ? content.url ?? '' : '');
-    showSimulated(`Share:\n${String(text).slice(0, 300)}`, channelDecision('external_share') === 'disabled');
+    showNotSent(`Share:\n${String(text).slice(0, 300)}`);
     return { action: Share.dismissedAction } as const;
   }
   if (Platform.OS === 'web' && typeof navigator.share !== 'function') {
