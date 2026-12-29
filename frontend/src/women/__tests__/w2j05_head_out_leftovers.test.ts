@@ -18,7 +18,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 test('active journey: location-uncertain note is gated on tracking + stale/inaccurate fix', () => {
   const src = read('app/women/head-out/index.tsx');
   assert.match(src, /headout-location-uncertain/);
-  assert.match(src, /Location uncertain — DHARA can't confirm your arrival from this reading\. Tap \\"I'm safe\\" or \\"Need help\\" yourself\./);
+  assert.match(src, /Location uncertain — DHARA can't confirm your arrival from this reading\. Tap \\"I've arrived\\" or \\"Need help\\" yourself\./);
   // The note must key on the same freshness/accuracy guards the arrival check uses.
   assert.match(src, /gps\.tracking && !\(fixIsFresh && fixIsAccurate\)/);
   assert.match(src, /const fixIsFresh = /);

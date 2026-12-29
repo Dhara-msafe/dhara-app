@@ -10,6 +10,7 @@
  * phone per account (it survives closing the app) and only the right PIN
  * clears it (ShieldPinGate). Nothing is deleted and nobody is told.
  */
+import { noteSaved, onRestored } from '../restore/changed';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const KEY = (uid: string) => `dhara_shield_discreet_v1_${uid}`;
@@ -31,7 +32,7 @@ export function isShieldHiddenOnHome(): boolean {
 export function setShieldHiddenOnHome(hidden: boolean): void {
   if (_uid) {
     const k = KEY(_uid);
-    (hidden ? AsyncStorage.setItem(k, '1') : AsyncStorage.removeItem(k)).catch(() => {});
+    (hidden ? AsyncStorage.setItem(k, '1') : AsyncStorage.removeItem(k)).then(noteSaved).catch(() => {});
   }
   if (_hidden === hidden) return;
   _hidden = hidden;
@@ -48,6 +49,8 @@ export async function loadShieldHidden(uid: string | null): Promise<void> {
   if (_uid !== uid) return; // account changed while reading
   if (_hidden !== saved) { _hidden = saved; _emit(); }
 }
+
+onRestored(() => { if (_uid) void loadShieldHidden(_uid); });
 
 export function onShieldHiddenChange(fn: (hidden: boolean) => void): () => void {
   _listeners.add(fn);

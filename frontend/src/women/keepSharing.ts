@@ -48,7 +48,7 @@ export const KEEP_SHARING_COPY = {
   alwaysBody:
     'Right now your trusted circle only sees you move while DHARA is open. ' +
     'Set location to "Allow all the time" so your live location keeps updating when you close the app or lock your phone. ' +
-    'DHARA uses it only during a Head Out journey, shows a notification the whole time, and stops when you tap "I\'m safe" or the journey ends.',
+    'DHARA uses it only during a Head Out journey, shows a notification the whole time, and stops when you tap "I\'ve arrived" or the journey ends.',
   alwaysHint: 'On the next screen, tap "Allow all the time".',
   alwaysButton: 'Allow all the time',
   alwaysBlockedHint: 'In Settings, tap Permissions > Location > "Allow all the time".',

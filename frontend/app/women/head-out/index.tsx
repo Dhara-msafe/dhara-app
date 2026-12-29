@@ -1,3 +1,4 @@
+import { onCircle } from '@/src/restore/changed';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import * as Location from 'expo-location';
 import { View, Text, Pressable, StyleSheet, ScrollView, Linking, Modal, AppState, TextInput, Image, ActivityIndicator, Platform, Vibration } from 'react-native';
@@ -18,12 +19,13 @@ import {
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
 import { KeepSharingCard } from '@/src/women/KeepSharingCard';
 import { fetchWithTimeout } from '@/src/utils/fetchTimeout';
-import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation, onJourneyNotificationAction, takeLastAction, answeredOkayInApp, keepSafeFromApp, helpSentFromApp, type JourneyActionKind } from '@/src/women/headOutJourneyAlerts';
+import { setJourneyAlertTarget, journeyAlertsSupported, K_CLOSED_FROM_NOTIFICATION, reportDeviation, onJourneyNotificationAction, takeLastAction, answeredOkayInApp, keepSafeFromApp, helpSentFromApp, postImSafe, imSafeFromApp, keepImSafeFromApp, tapHeader, helpReply, type JourneyActionKind } from '@/src/women/headOutJourneyAlerts';
 import {
   trackAway, DEVIATION_SNOOZE_MS, type AwayState,
   routeKey, progressAlongRoute, offRouteLately, REROUTE_OFF_M, AWAY_MARGIN_M, MAX_ACCURACY_FOR_DEVIATION_M,
 } from '@/src/women/journeyAlertRules';
 import { thinRoute } from '@/src/women/journeyAlertRules';
+import { PENDING_TEXT } from '@/src/women/pendingAnswer';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { getCircle, type Contact } from '@/src/women/api';
 import { useAuth } from '@/src/auth';
@@ -76,6 +78,8 @@ const GO1C_LIVE_ROUTE_ENABLED = process.env.EXPO_PUBLIC_GO1C_LIVE_ROUTE === 'tru
 // allocated, all handlers are no-ops, and no JSX is rendered.
 const HEADOUT_DEMO_ENABLED = process.env.EXPO_PUBLIC_HEADOUT_DEMO === 'true';
 const DEFAULT_ARRIVAL_RADIUS_M = 200;
+// GPS slack around the destination, same as the trip card (END_NEAR_EXTRA_M).
+const ARRIVED_EXTRA_M = 150;
 // Cost-saving route design (7 Dec 2026). The route + arrival time come from
 // Google's traffic-aware Routes service ($3 per 1,000 in India after 35,000
 // free a month). It used to be re-asked every 2 minutes (~21 requests per
@@ -176,6 +180,10 @@ interface HeadOutSession {
   /** With pendingSafe: 'arrived' when she said she arrived, so her circle
    * still gets "arrived safely" when the retry goes through. */
   pendingReason?: 'arrived' | null;
+  /** 29 Dec 2026: "I'm safe" (journey goes on) the server hasn't confirmed yet. */
+  pendingImSafe?: boolean;
+  /** When her last help alert went out; null once she has said she is safe. */
+  helpSentAt?: number | null;
   /** A35: she tapped "Stop sharing" but the server has not confirmed it yet. */
   pendingRevoke?: boolean;
   /** Server journey token, persisted so a remount never creates a second journey. */
@@ -317,14 +325,23 @@ export default function HeadOut() {
   // Fix 6 (21 Nov): after "I'm safe" is confirmed by the server, show a
   // "You're marked safe" screen instead of silently bouncing to wizard step 1.
   const [safeConfirmed, setSafeConfirmed] = useState(false);
+  const [closedAsArrived, setClosedAsArrived] = useState(false);
   // 12 Dec 2026: "I need help" on the lock-screen prompt opens this screen
   // with ?help=1. Nothing is sent until she taps a choice below.
-  const params = useLocalSearchParams<{ help?: string; safe?: string }>();
+  const params = useLocalSearchParams<{ help?: string; safe?: string; arrived?: string }>();
   const [helpChoiceOpen, setHelpChoiceOpen] = useState(false);
   useEffect(() => { if (params?.help === '1') setHelpChoiceOpen(true); }, [params?.help]);
   // 21 Dec 2026 (owner): "I'm safe" on the Home card opens this screen with
   // ?safe=<tap time>. Each tap is acted on once, by the effect below.
   const safeFromHomeDone = useRef<string | null>(null);
+  // Set further down, once what they use exists.
+  const sayImSafeRef = useRef<() => Promise<void>>(async () => {});
+  const arrivedTapRef = useRef<() => void>(() => {});
+  const handleCheckInNowRef = useRef<() => Promise<void>>(async () => {});
+  // 29 Dec 2026: help tapped on a journey that had already ended. She must
+  // know at once that nobody was told.
+  const [helpRefused, setHelpRefused] = useState(false);
+  const [endAsk, setEndAsk] = useState<'end' | 'away' | null>(null);
   const [extendError, setExtendError] = useState<string | null>(null);
   const [showChangeDest, setShowChangeDest] = useState(false);
   const [changeDestLabel, setChangeDestLabel] = useState('');
@@ -349,6 +366,8 @@ export default function HeadOut() {
   // whole trip, in sync with the app): the same read also runs when DHARA
   // comes back to the front and the moment a notification button ends the
   // trip while the app is alive, so the screen never keeps a finished trip.
+  // The Trusted circle arrives a moment after a new sign-in.
+  useEffect(() => onCircle(() => { getCircle().then(setCircle).catch(() => {}); }), []);
   const loadSavedRef = useRef<(isActive: () => boolean) => Promise<void>>(async () => {});
   // Set further down, once the states it touches exist.
   const notifActionRef = useRef<(kind: JourneyActionKind) => void>(() => {});
@@ -366,9 +385,14 @@ export default function HeadOut() {
       // prompt; show the same "You're marked safe" screen as in the app.
       if (closedByTap) {
         AsyncStorage.removeItem(K_CLOSED_FROM_NOTIFICATION).catch(() => {});
-        if (!saved) setSafeConfirmed(true);
+        if (!saved) {
+          try { setClosedAsArrived(!!JSON.parse(closedByTap)?.arrived); } catch { setClosedAsArrived(false); }
+          setSafeConfirmed(true);
+        }
       }
       setSession(saved);
+      // A help alert still open from before DHARA was closed keeps I'm safe on screen.
+      if (saved?.helpSentAt) setHelpReqState((v) => (v === 'idle' ? 'sent' : v));
       // 23 Dec 2026: a notification button tapped while this screen was not
       // listening (app closed or in the background) is applied now.
       if (saved?.journeyToken) {
@@ -389,7 +413,7 @@ export default function HeadOut() {
         if (st === 'active') void loadSavedRef.current(() => active);
       });
       const off = onJourneyNotificationAction((kind) => {
-        if (kind === 'closed' || kind === 'extended' || kind === 'safe_pending') void loadSavedRef.current(() => active);
+        if (kind === 'closed' || kind === 'extended' || kind === 'safe_pending' || kind === 'said_safe' || kind === 'im_safe_pending') void loadSavedRef.current(() => active);
         if (kind === 'extended') setArrivedDismissedAt(Date.now());
         else notifActionRef.current(kind);
       });
@@ -542,13 +566,21 @@ export default function HeadOut() {
   // first step instead of rendering an inline form (that form now lives at
   // app/women/head-out/destination.tsx, as Step 1 of 3).
   useEffect(() => {
-    if (!loading && !session && !safeConfirmed) router.replace('/women/head-out/destination');
-  }, [loading, session, router]);
+    if (!loading && !session && !safeConfirmed && !helpRefused) router.replace('/women/head-out/destination');
+  }, [loading, session, safeConfirmed, helpRefused, router]);
 
   // 12 Dec 2026: "I arrived" tells her circle she ARRIVED SAFELY; every other
   // close ("I'm safe") says the journey was completed. Kept in a ref so an
   // automatic retry of a failed close still sends the same reason.
   const closeReasonRef = useRef<'arrived' | null>(null);
+  // 29 Dec 2026: what she taps goes to the server in the order she tapped it:
+  // each call waits until the one before it has been answered.
+  const tapQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = useCallback(<T,>(send: () => Promise<T>): Promise<T> => {
+    const mine = tapQueueRef.current.then(send, send);
+    tapQueueRef.current = mine.catch(() => {});
+    return mine;
+  }, []);
   // 23 Dec 2026: never carried over, so an "I arrived" that was still waiting
   // when one journey closed can't mark the next journey as arrived.
   useEffect(() => { closeReasonRef.current = null; }, [journeyToken]);
@@ -567,14 +599,19 @@ export default function HeadOut() {
       closeInFlightRef.current = true;
       setClosingJourney(true);
       let status: number | null = null;
+      const tappedAt = Date.now();
       try {
-        const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/safe`, {
+        const r = await inTurn(() => fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/safe`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+          headers: {
+            'Content-Type': 'application/json', Authorization: `Bearer ${authToken}`,
+            ...tapHeader(closeReasonRef.current === 'arrived' ? "I've arrived" : 'End journey', tappedAt),
+          },
           body: JSON.stringify(closeReasonRef.current === 'arrived'
             ? { reason: 'arrived', at_destination: true } : { reason: 'safe' }),
-        });
+        }));
         status = r.status;
+        if (r.ok) setClosedAsArrived(!!(await r.json().catch(() => null))?.arrived);
       } catch { /* no reply: stays null and is retried */ }
       closeInFlightRef.current = false;
       setClosingJourney(false);
@@ -609,8 +646,9 @@ export default function HeadOut() {
     referenceRouteRef.current = null;
     referenceRouteProviderRef.current = null;
     distanceHistoryRef.current = [];
+    setHelpReqState('idle'); setSafeState('idle'); setSafeFailures(0);
     setCreateFailures(0); // A30: a future session starts its own create attempts from zero
-  }, [authToken, journeyToken, user]);
+  }, [authToken, journeyToken, user, inTurn]);
 
   // A35: keep trying a pending "I'm safe" until the server confirms. Starts
   // straight away when the screen reopens with a pending one saved.
@@ -627,6 +665,7 @@ export default function HeadOut() {
     setExpired(false);
     setSharingRevoked(false);
     setRouteInfo(null);
+    setHelpReqState('idle'); setSafeState('idle'); setSafeFailures(0);
     setCreateFailures(0);
     // Not marked "safe": the server ended the journey, she did not say so.
     try { useLocationUploadQueue.getState().clearAll(); } catch { /* non-blocking */ }
@@ -636,19 +675,20 @@ export default function HeadOut() {
   // A14: a new journey clears the notice from the last one.
   useEffect(() => { if (session) setClosedByServer(false); }, [session]);
 
-  // "I'm safe" tapped on the Home card: close the journey exactly as the
-  // button on this screen does. It waits until the saved journey (and its
+  // "I'm safe" or "I've arrived" tapped on the Home card: does exactly what
+  // the button on this screen does. It waits until the saved journey (and its
   // server token) has loaded here, so the server is always told; closing
   // before the token is in place would clear the phone and leave the server
   // alarm running.
   useEffect(() => {
-    const tap = typeof params?.safe === 'string' ? params.safe : '';
+    const safe = typeof params?.safe === 'string' ? params.safe : '';
+    const tap = safe || (typeof params?.arrived === 'string' ? params.arrived : '');
     if (!tap || safeFromHomeDone.current === tap) return;
     if (loading || !session || session.pendingSafe) return;
     if (session.journeyToken && journeyToken !== session.journeyToken) return;
     safeFromHomeDone.current = tap;
-    void endSession();
-  }, [params?.safe, loading, session, journeyToken, endSession]);
+    if (safe) void sayImSafeRef.current(); else arrivedTapRef.current();
+  }, [params?.safe, params?.arrived, loading, session, journeyToken]);
 
   const pendingSafe = !!session?.pendingSafe;
   useEffect(() => {
@@ -804,18 +844,73 @@ export default function HeadOut() {
     if (!authToken || !journeyToken || helpInFlightRef.current) return;
     helpInFlightRef.current = true;
     setHelpReqState('sending');
-    let ok = false;
+    setSafeState('idle');
+    // Asking for help takes back an "end" that hasn't reached the server yet.
+    const cur = createSessionRef.current;
+    if (cur?.pendingSafe) {
+      const open = { ...cur, pendingSafe: false, pendingReason: null };
+      setSession(open);
+      await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(open)).catch(() => {});
+    }
+    const tappedAt = Date.now();
+    let got: ReturnType<typeof helpReply> = 'failed';
     try {
-      const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/help`, {
-        method: 'POST', headers: { Authorization: `Bearer ${authToken}` },
-      });
+      const r = await inTurn(() => fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/help`, {
+        method: 'POST', headers: { Authorization: `Bearer ${authToken}`, ...tapHeader('Need help', tappedAt) },
+      }));
       // told = 0: the server has it, but there was no one it could tell.
-      ok = r.ok && (await r.json().catch(() => null))?.told !== 0;
-    } catch { /* ok stays false */ }
+      if (r.ok) got = helpReply(await r.json().catch(() => null));
+    } catch { /* stays failed */ }
     helpInFlightRef.current = false;
-    setHelpReqState(ok ? 'sent' : 'failed');
-    if (ok) void helpSentFromApp(journeyToken);
-  }, [authToken, journeyToken]);
+    if (got === 'closed') { setHelpReqState('failed'); setHelpRefused(true); return; }
+    setHelpReqState(got === 'sent' ? 'sent' : 'failed');
+    if (got === 'sent') {
+      await helpSentFromApp(journeyToken);
+      const now = createSessionRef.current;
+      if (now) setSession({ ...now, helpSentAt: Date.now() });
+    }
+  }, [authToken, journeyToken, inTurn]);
+
+  // 29 Dec 2026 (Callistus): "I'm safe" tells her circle and the journey goes
+  // on, live location too. Only "I've arrived" (or End journey) ends it.
+  const [safeState, setSafeState] = useState<'idle' | 'sending' | 'told' | 'noted' | 'failed'>('idle');
+  const [safeFailures, setSafeFailures] = useState(0);
+  const safeInFlightRef = useRef(false);
+  const sayImSafe = useCallback(async () => {
+    if (safeInFlightRef.current) return;
+    if (!authToken || !journeyToken) {       // no server journey: only this phone's timer
+      await handleCheckInNowRef.current();
+      setSafeState('noted');
+      return;
+    }
+    safeInFlightRef.current = true;
+    setSafeState('sending');
+    const tappedAt = Date.now();
+    const r = await inTurn(() => postImSafe(journeyToken, tappedAt, authToken));
+    safeInFlightRef.current = false;
+    if (r.status === 'closed') { handleJourneyClosedByServer(); return; }
+    if (r.status === 'failed') {
+      setSafeState('failed');
+      setSafeFailures((n) => n + 1);
+      await keepImSafeFromApp(journeyToken, tappedAt);
+    } else {
+      setSafeFailures(0);
+      setHelpReqState('idle');
+      setSafeState(r.told > 0 ? 'told' : 'noted');
+      setStopCheck((prev) => { if (prev) stopAnsweredRef.current = prev.askedAt; return null; });
+      setDeviatedDismissedAt(Date.now());
+      await imSafeFromApp(journeyToken, r);
+    }
+    const raw = await AsyncStorage.getItem(SESSION_KEY).catch(() => null);
+    if (raw) { try { setSession(JSON.parse(raw)); } catch { /* keep what is shown */ } }
+  }, [authToken, journeyToken, inTurn, handleJourneyClosedByServer]);
+  sayImSafeRef.current = sayImSafe;
+  const pendingImSafe = !!session?.pendingImSafe && !pendingSafe;
+  useEffect(() => {
+    if (!pendingImSafe || !authToken || !journeyToken) return;
+    const timer = setTimeout(() => { void sayImSafe(); }, retryDelayMs(Math.max(1, safeFailures)));
+    return () => clearTimeout(timer);
+  }, [pendingImSafe, authToken, journeyToken, safeFailures, sayImSafe]);
 
   // GO1C: "Extend time" — pushes the check-in deadline forward without
   // ending the session. Updates the LOCAL session too (startTime/durationMins
@@ -937,6 +1032,7 @@ export default function HeadOut() {
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(updated)).catch(() => {});
     setSession(updated);
   }, [session, extending, authToken, journeyToken, handleExtendTime]);
+  handleCheckInNowRef.current = handleCheckInNow;
 
   // "I'm okay" acknowledges the deviation AND re-plans from here — forcing a
   // fresh Directions fetch (rather than waiting for the next re-route check)
@@ -1155,6 +1251,19 @@ export default function HeadOut() {
       setArrivedDismissedAt(Date.now());
     } else if (kind === 'help_sent') {
       setHelpReqState('sent');
+      setSafeState('idle');
+    } else if (kind === 'help_refused') {
+      setHelpRefused(true);
+    } else if (kind === 'said_safe') {
+      setHelpReqState('idle');
+      setSafeState('told');
+      setSafeFailures(0);
+      setStopCheck((prev) => { if (prev) stopAnsweredRef.current = prev.askedAt; return null; });
+      setDeviatedDismissedAt(Date.now());
+    } else if (kind === 'im_safe_pending') {
+      setSafeState('failed');
+    } else if (kind === 'ended_elsewhere') {
+      handleJourneyClosedByServer();
     }
   };
 
@@ -1336,6 +1445,14 @@ export default function HeadOut() {
   // Only trust a fix that is recent AND at least as precise as the arrival radius.
   const fixIsFresh = gps.lastFixAt != null && Date.now() - gps.lastFixAt < OFFLINE_THRESHOLD_MS;
   const fixIsAccurate = gps.accuracy != null && gps.accuracy <= arrivalRadius;
+  // "I've arrived" is on screen the whole journey. It ends with one tap at the
+  // destination; anywhere else it asks once more, and her circle is told the
+  // journey ended, never that she arrived.
+  arrivedTapRef.current = () => {
+    if (distanceToDestination != null && fixIsFresh && distanceToDestination <= arrivalRadius + ARRIVED_EXTRA_M) {
+      void endSession('arrived');
+    } else setEndAsk(distanceToDestination != null && fixIsFresh ? 'away' : 'end');
+  };
   const hasArrived = GO1C_LIVE_ROUTE_ENABLED && distanceToDestination != null
     && fixIsFresh && fixIsAccurate && distanceToDestination <= arrivalRadius;
 
@@ -1545,13 +1662,61 @@ export default function HeadOut() {
       </View>
     );
   }
+  // Help tapped after the journey had ended: nobody was told. Say so plainly.
+  if (helpRefused) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, padding: 18, gap: 10 }} testID="headout-help-refused" accessibilityRole="alert">
+        <Ionicons name="alert-circle" size={56} color={c.emergencyRed} />
+        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={[styles.activeTitle, { color: c.emergencyRed, textAlign: 'center' }]}>Help was NOT sent. Call 112</Text>
+        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.note, { textAlign: 'center' }]}>This journey had already ended, so nobody was told.</Text>
+        <Pressable
+          testID="headout-help-refused-112"
+          style={(s) => [styles.button, styles.alertButton, { alignSelf: 'stretch', marginTop: 8 }, focusRingStyle(s)]}
+          onPress={() => router.push('/emergency')}
+          accessibilityRole="button"
+          accessibilityLabel="Open emergency numbers"
+        >
+          <Ionicons name="call-outline" size={18} color="#fff" />
+          <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>Open emergency numbers</Text>
+        </Pressable>
+        <Pressable
+          testID="headout-help-refused-done"
+          style={(s) => [focusRingStyle(s)]}
+          onPress={() => { handleJourneyClosedByServer(); setHelpReqState('idle'); setHelpRefused(false); if (router.canGoBack()) router.back(); else router.replace('/(tabs)/home'); }}
+          accessibilityRole="button"
+          accessibilityLabel="Done"
+        >
+          <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.linkTxt, styles.linkTxtUnderline]}>Done</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  // 29 Dec 2026: the tap to end shows at once, and nothing else can be tapped
+  // by mistake while the server is told. 112 stays one tap away.
+  if (session && closingJourney && !session.pendingSafe) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, padding: 18, gap: 12 }} testID="headout-ending" accessibilityLiveRegion="polite">
+        <ActivityIndicator size="large" color={c.verifiedGreen} />
+        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.activeTitle}>Ending your journey…</Text>
+        <Pressable
+          testID="headout-ending-emergency"
+          style={(s) => [focusRingStyle(s)]}
+          onPress={() => router.push('/emergency')}
+          accessibilityRole="button"
+          accessibilityLabel="Open emergency numbers"
+        >
+          <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.linkTxt, styles.linkTxtUnderline, { color: c.emergencyRed }]}>Open emergency numbers</Text>
+        </Pressable>
+      </View>
+    );
+  }
   // Fix 6: "I'm safe" just succeeded — confirm it calmly instead of
   // teleporting the user back into wizard step 1 with no acknowledgement.
   if (!session && safeConfirmed) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface, padding: 18, gap: 10 }} testID="headout-marked-safe">
         <Ionicons name="checkmark-circle" size={56} color={c.verifiedGreen} />
-        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.activeTitle}>{"You're marked safe"}</Text>
+        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.activeTitle}>{closedAsArrived ? "You've arrived ✓" : 'Journey ended ✓'}</Text>
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.note, { textAlign: 'center' }]}>
           Your journey has ended. If your Trusted Circle was following it, they can no longer see your location.
         </Text>
@@ -1587,6 +1752,53 @@ export default function HeadOut() {
   // Fix 5/7 (21 Nov): several actions only make sense when somebody is in the
   // journey's circle; with nobody there, show a way to add someone instead.
   const hasCircleRecipients = (session.recipientLinkIds?.length ?? 0) > 0;
+
+  // 29 Dec 2026 (Callistus): after Need help, and when a check-in is close,
+  // "I'm safe" is right there. It tells her circle; the journey goes on.
+  const helpOpen = helpReqState === 'sending' || helpReqState === 'sent';
+  const safeWanted = helpOpen || (secsLeft > 0 && secsLeft <= 5 * 60);
+  const safeBlock = expired || pendingSafe ? null : (
+    <>
+      {(safeState === 'told' || safeState === 'noted') && !helpOpen && (
+        <View style={styles.saidSafeCard} testID="headout-said-safe" accessibilityLiveRegion="polite">
+          <Ionicons name="checkmark-circle" size={22} color={c.verifiedGreen} />
+          <View style={{ flex: 1 }}>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.saidSafeTitle}>{safeState === 'told' ? 'Your circle was told you are safe' : 'Marked safe. Your journey continues'}</Text>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.saidSafeBody}>Your journey is still on. Tap "I've arrived" when you reach.</Text>
+          </View>
+        </View>
+      )}
+      {safeState === 'failed' && (
+        <View style={styles.alarmOffBanner} testID="headout-im-safe-pending" accessibilityRole="alert">
+          <Ionicons name="warning-outline" size={20} color={c.emergencyRed} />
+          <View style={{ flex: 1 }}>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.alarmBannerTitle, { color: c.emergencyRed }]}>{PENDING_TEXT.im_safe.title}</Text>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.alarmBannerBody}>{PENDING_TEXT.im_safe.body}</Text>
+          </View>
+        </View>
+      )}
+      {(safeWanted || safeState === 'sending' || safeState === 'failed') && (
+        <>
+          <Pressable
+            testID="headout-im-safe"
+            disabled={safeState === 'sending'}
+            style={(s) => [styles.button, styles.safeButton, { marginTop: 10 }, safeState === 'sending' && { opacity: 0.6 }, focusRingStyle(s)]}
+            onPress={() => { void sayImSafe(); }}
+            accessibilityRole="button"
+            accessibilityLabel="I'm safe"
+          >
+            {safeState === 'sending'
+              ? <ActivityIndicator size="small" color="#fff" />
+              : <Ionicons name="shield-checkmark-outline" size={20} color="#fff" />}
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{"I'm safe"}</Text>
+          </Pressable>
+          <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
+            {safeState === 'sending' ? 'Telling your circle you are safe…' : 'Tells your circle you are safe. Your journey and live location stay on.'}
+          </Text>
+        </>
+      )}
+    </>
+  );
 
   return (
     <View style={styles.root}>
@@ -1886,18 +2098,22 @@ export default function HeadOut() {
               {/* 23 Dec 2026 (Callistus: "check in" kept adding 15 minutes):
                   the main button now really checks in (I'm safe ends the
                   trip and tells her circle); more time is a small, separate
-                  choice she has to tap on purpose. */}
+                  choice she has to tap on purpose. 29 Dec 2026: I'm safe tells
+                  her circle and the trip goes on; I've arrived ends it. */}
               <Pressable
                 testID="headout-check-in-now"
-                disabled={pendingSafe}
+                disabled={pendingSafe || safeState === 'sending'}
                 style={(s) => [styles.button, styles.safeButton, { marginTop: 14 }, focusRingStyle(s)]}
-                onPress={() => { void endSession(); }}
+                onPress={() => { void sayImSafe(); }}
                 accessibilityRole="button"
                 accessibilityLabel="I'm safe, check in"
               >
                 <Ionicons name="checkmark-done-outline" size={18} color="#fff" />
-                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{pendingSafe ? 'Checking in…' : "I'm safe, check in"}</Text>
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{safeState === 'sending' ? 'Checking in…' : "I'm safe, check in"}</Text>
               </Pressable>
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
+                {safeState === 'failed' ? PENDING_TEXT.im_safe.body : 'Tells your circle you are safe. Your journey and live location stay on.'}
+              </Text>
               <Pressable
                 testID="headout-more-time"
                 disabled={extending || pendingSafe}
@@ -2165,7 +2381,7 @@ export default function HeadOut() {
               )}
               {GO1C_LIVE_ROUTE_ENABLED && gps.tracking && !(fixIsFresh && fixIsAccurate) && (
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note} testID="headout-location-uncertain">
-                  {"Location uncertain — DHARA can't confirm your arrival from this reading. Tap \"I'm safe\" or \"Need help\" yourself."}
+                  {"Location uncertain — DHARA can't confirm your arrival from this reading. Tap \"I've arrived\" or \"Need help\" yourself."}
                 </Text>
               )}
               {!!session.radiusMeters && (
@@ -2181,7 +2397,7 @@ export default function HeadOut() {
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.timerLbl}>Next check-in in</Text>
                 <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} testID="headout-timer" style={styles.timerDisplay} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{formatCountdown(secsLeft)}</Text>
               </View>
-              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note}>{'Tap "I\'m safe" when you reach. DHARA will help you alert your circle if this timer runs out.'}</Text>
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note}>{'Tap "I\'ve arrived" when you reach. DHARA will help you alert your circle if this timer runs out.'}</Text>
               {ALERTS_PUSH_ONLY && hasCircleRecipients && (
                 // Push-only: her circle already got an app notification when
                 // the journey started, and gets one for a missed check-in or
@@ -2203,7 +2419,7 @@ export default function HeadOut() {
                       <View style={{ flex: 1 }}>
                         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.gpsRationaleTitle}>Share your location with your guardian?</Text>
                         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.gpsRationaleBody}>
-                          DHARA shares your live location with your Trusted Circle during this journey. Sharing stops when you mark yourself safe.
+                          DHARA shares your live location with your Trusted Circle during this journey. Sharing stops when you arrive or end the journey.
                         </Text>
                         <Pressable
                           testID="gps-allow-btn"
@@ -2383,6 +2599,7 @@ export default function HeadOut() {
                   </Text>
                 </>
               )}
+              {safeBlock}
               {journeyToken && hasCircleRecipients && (
                 sharingRevoked ? (
                   <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote} testID="headout-sharing-revoked-note">
@@ -2406,16 +2623,62 @@ export default function HeadOut() {
           </>
       )}
 
-          <Pressable
-            testID="headout-end"
-            style={(s) => [styles.button, styles.safeButton, focusRingStyle(s)]}
-            onPress={endSession}
-            accessibilityRole="button"
-            accessibilityLabel="I'm safe"
-          >
-            <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
-            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{"I'm safe"}</Text>
-          </Pressable>
+          {!expired && journeyPhase !== 'normal' && safeBlock}
+          {/* 29 Dec 2026 (Callistus): only "I've arrived" completes the journey,
+              so it is here from start to end. The arrival card has its own. */}
+          {(expired || journeyPhase !== 'arrived') && !pendingSafe && (
+            <Pressable
+              testID="headout-arrived"
+              style={(s) => [styles.button, styles.arrivedButton, focusRingStyle(s)]}
+              onPress={() => arrivedTapRef.current()}
+              accessibilityRole="button"
+              accessibilityLabel="I've arrived"
+            >
+              <Ionicons name="flag-outline" size={20} color="#fff" />
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>{"I've arrived"}</Text>
+            </Pressable>
+          )}
+          {!pendingSafe && (
+            <Pressable
+              testID="headout-end"
+              style={(s) => [{ alignSelf: 'center', paddingVertical: 8, minHeight: 48, justifyContent: 'center' }, focusRingStyle(s)]}
+              onPress={() => setEndAsk('end')}
+              accessibilityRole="button"
+              accessibilityLabel="End journey"
+            >
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={[styles.linkTxt, styles.linkTxtUnderline]}>End journey</Text>
+            </Pressable>
+          )}
+      <Modal visible={!!endAsk} transparent animationType="fade" onRequestClose={() => setEndAsk(null)}>
+        <View style={styles.helpChoiceBackdrop}>
+          <View style={styles.helpChoiceCard} testID="headout-end-ask">
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.activeTitle}>End your journey now?</Text>
+            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.note}>
+              {endAsk === 'away'
+                ? "You don't seem to be at your destination yet. If you end it, live sharing stops and your circle is told it ended, not that you arrived."
+                : 'Live location stops, and your circle is told you are safe and ended the journey.'}
+            </Text>
+            <Pressable
+              testID="headout-end-keep"
+              style={(s) => [styles.button, styles.safeButton, focusRingStyle(s)]}
+              onPress={() => setEndAsk(null)}
+              accessibilityRole="button"
+              accessibilityLabel="No, keep sharing"
+            >
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>No, keep sharing</Text>
+            </Pressable>
+            <Pressable
+              testID="headout-end-yes"
+              style={(s) => [styles.button, styles.outlineNavyBtn, focusRingStyle(s)]}
+              onPress={() => { setEndAsk(null); void endSession(); }}
+              accessibilityRole="button"
+              accessibilityLabel="Yes, end it"
+            >
+              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={[styles.buttonText, { color: c.navy }]}>Yes, end it</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.disclosureNote}>
         {journeyToken && (session.recipientLinkIds?.length ?? 0) > 0
@@ -2510,6 +2773,10 @@ const styles = StyleSheet.create({
   },
   buttonText: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff', textAlign: 'center', flexShrink: 1 },
   safeButton: { backgroundColor: c.verifiedGreen },
+  arrivedButton: { backgroundColor: c.navy },
+  saidSafeCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#E9F6EF', borderRadius: 14, padding: 12, marginTop: 10, alignSelf: 'stretch' },
+  saidSafeTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 14.5, color: c.ink },
+  saidSafeBody: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 18, color: c.muted, marginTop: 2 },
   bgTrackingNote: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, lineHeight: 17, marginTop: 4 },
   // P9 'Sharing is on' banner (v2.2 On the way header, green)
   sharingOnBanner: {

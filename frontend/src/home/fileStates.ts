@@ -3,6 +3,7 @@
  * account. One shared copy, so a complaint moved to Trash in My files also
  * leaves Home and "Start a complaint" at once.
  */
+import { noteSaved, onRestored } from '../restore/changed';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -23,6 +24,12 @@ function load(userId: string) {
   AsyncStorage.getItem(keyFor(userId)).then((raw) => done(raw ? JSON.parse(raw) : {})).catch(() => done({}));
 }
 
+onRestored(() => {
+  const userId = current.userId;
+  if (!userId) return;
+  AsyncStorage.getItem(keyFor(userId)).then((raw) => { if (raw && current.userId === userId) publish({ userId, states: JSON.parse(raw), ready: true }); }).catch(() => {});
+});
+
 export function useFileStates(userId = 'guest') {
   const snap = useSyncExternalStore(subscribe, () => current, () => current);
   useEffect(() => load(userId), [userId]);
@@ -30,7 +37,7 @@ export function useFileStates(userId = 'guest') {
     if (current.userId !== userId || !current.ready) return;
     const states = { ...current.states, [id]: state };
     publish({ ...current, states });
-    AsyncStorage.setItem(keyFor(userId), JSON.stringify(states)).catch(() => {});
+    AsyncStorage.setItem(keyFor(userId), JSON.stringify(states)).then(noteSaved).catch(() => {});
   }, [userId]);
   const mine = snap.userId === userId;
   return { states: mine ? snap.states : {}, ready: mine && snap.ready, setState };

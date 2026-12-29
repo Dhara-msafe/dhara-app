@@ -92,6 +92,9 @@ TEMPLATES: dict[str, int] = {
     "dhara_pin_code": 1,
     # 17 Dec 2026 (Callistus: "every notification on both app and WhatsApp").
     "dhara_sharing_ended": 2,          # contact, owner  (Stop sharing / journey closed by her)
+    # 29 Dec 2026 (Callistus: the message must match the button), §13.
+    "dhara_says_safe": 3,              # contact, owner, time ("I'm safe", the journey goes on)
+    "dhara_journey_ended": 3,          # contact, owner, time (says safe and ended it)
     "dhara_invite_accepted": 2,        # owner first name, the person who accepted
     # 18 Dec 2026: went a different way, no answer to "Are you okay?" in 5 min.
     "dhara_off_route": 4,              # contact, owner, since (time), area + live link + 112
@@ -234,7 +237,9 @@ ALERT_TEMPLATES: dict[str, str] = {
     "missed_checkin": "dhara_missed_checkin",
     "help_requested": "dhara_help_requested",
     # 23 Dec 2026: ended by her, NOT arrived: never "arrived safely".
-    "journey_completed": "dhara_sharing_ended",
+    "journey_completed": "dhara_journey_ended",
+    # 29 Dec 2026: "I'm safe" while the journey goes on.
+    "says_safe": "dhara_says_safe",
     "arrival_confirmed": "dhara_arrived_safe",
     # 17 Dec 2026: Stop sharing went to the circle as an app notification only.
     "sharing_ended": "dhara_sharing_ended",

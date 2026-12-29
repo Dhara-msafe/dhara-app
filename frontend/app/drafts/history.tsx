@@ -1,3 +1,6 @@
+import { AccountCopyCard } from '@/src/restore/AccountCopyCard';
+import { useAccountCopy } from '@/src/restore/useAccountCopy';
+import { onRestored } from '@/src/restore/changed';
 import { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable } from 'react-native';
 import { crossAlert } from '@/src/utils/crossAlert';
@@ -41,7 +44,8 @@ export default function DraftHistoryScreen() {
     setItems(await loadHistory());
   }, []);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  const copy = useAccountCopy();
+  useFocusEffect(useCallback(() => { load(); return onRestored(() => { void load(); }); }, [load]));
 
   const onCopy = async (item: DraftHistoryItem) => {
     await Clipboard.setStringAsync(item.text);
@@ -59,7 +63,8 @@ export default function DraftHistoryScreen() {
   };
 
   const onDelete = (item: DraftHistoryItem) => {
-    crossAlert('Delete this notice?', 'This only removes it from your history on this phone.', [
+    crossAlert('Delete this notice?', copy.on
+      ? 'It is removed from this phone and from your account.' : 'This only removes it from your history on this phone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -81,7 +86,9 @@ export default function DraftHistoryScreen() {
           <Ionicons name="document-text-outline" size={56} color={theme.colors.brandSecondary} />
           <Text style={styles.emptyTitle}>No notices yet</Text>
           <Text style={styles.emptySub}>
-            Every notice you write is saved here on this phone so you can reopen and resend it later.
+            {copy.on
+              ? 'Every notice you write is saved here so you can reopen and resend it later.'
+              : 'Every notice you write is saved here on this phone so you can reopen and resend it later.'}
           </Text>
         </View>
       ) : (
@@ -89,6 +96,7 @@ export default function DraftHistoryScreen() {
           data={items}
           keyExtractor={(i) => i.id}
           contentContainerStyle={styles.list}
+          ListHeaderComponent={<AccountCopyCard />}
           renderItem={({ item }) => {
             const open = openId === item.id;
             const spec = draftByType(item.type);

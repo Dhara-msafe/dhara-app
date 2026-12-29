@@ -1,4 +1,6 @@
 // Must stay the first import: caps the phone font-size setting app-wide (see file).
+import { AccountRestore } from "@/src/restore/AccountRestore";
+import { useRestoredTick } from "@/src/restore/useRestoredTick";
 import "@/src/ui/fontScaleCap";
 import { installActivityTrace, setTraceScreen } from "@/src/activityTrace";
 import { PhoneStatusBarSpace } from "@/src/ui/phoneStatusBarSpace";
@@ -313,12 +315,13 @@ const PRIVACY_COVER_ENABLED = process.env.EXPO_PUBLIC_PRIVACY_COVER_V1 === 'true
 function ShakeGuard() {
   const { user } = useAuth();
   const [shakeOptIn, setShakeOptIn] = React.useState(false);
+  const restored = useRestoredTick();
 
   React.useEffect(() => {
     if (!PRIVACY_COVER_ENABLED) return;
     const key = `ws_shake_opt_in_${user?.id ?? 'device'}`;
     AsyncStorage.getItem(key).then(v => setShakeOptIn(v === 'true')).catch(() => {});
-  }, [user?.id]);
+  }, [user?.id, restored]);
 
   const onShake = useCallback(async () => {
     if (!PRIVACY_COVER_ENABLED) return;
@@ -653,6 +656,7 @@ export default function RootLayout() {
                   app is open, and the "Alert sent · I'm safe · Call 112" strip.
                   Renders nothing unless EXPO_PUBLIC_VOICE_SAFETY_V1=true. */}
               <HandsFreeSafety />
+              <AccountRestore />
               </EvidenceRecorderProvider>
             </DirectionRoot>
             </AuthProvider>

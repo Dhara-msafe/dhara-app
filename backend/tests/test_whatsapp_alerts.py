@@ -675,7 +675,7 @@ async def test_ended_early_never_says_arrived_on_whatsapp(env):
     db, rec, links, pushes, jr, _ = env
     await jr._notify_linked_recipients(OWNER, rec, "journey_completed")
     names = {c["json"]["template"]["name"] for c in FakeMeta.calls}
-    assert names == {"dhara_sharing_ended"}
+    assert names == {"dhara_journey_ended"}
     # already told that she stopped sharing: not the same message twice
     FakeMeta.calls.clear()
     link = await db.trusted_circle_links.find_one({"contact_phone_e164": {"$ne": None}})

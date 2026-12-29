@@ -41,7 +41,8 @@ test('picked numbers are cleaned; mobile preferred', () => {
 });
 test('Trusted circle screen: add invites at once, remove cancels the invitation, picker button', () => {
   const src = readFileSync(new URL('../../app/women/trusted-circle.tsx', import.meta.url), 'utf8');
-  assert.match(src, /mergeCircle\(links as any, local\)/);
+  assert.match(src, /refreshCircle\(authToken!\)/);
+  assert.match(readFileSync(new URL('../trustedCircle/circleStore.ts', import.meta.url), 'utf8'), /mergeCircle\(/);
   assert.match(src, /Adding = inviting/);
   assert.match(src, /Removing cancels the invitation everywhere/);
   assert.match(src, /testID="circle-pick-contact"/);

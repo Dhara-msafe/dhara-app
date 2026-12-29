@@ -1,3 +1,4 @@
+import { noteCircle, noteSaved } from '../restore/changed';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE } from '../apiBase';
 import { getStoredPhrase, storePhrase } from './codePhraseStore';
@@ -41,7 +42,9 @@ export async function safetyRoute(body: { text?: string; lang: string; state?: s
   } catch { return null; }
 }
 
-// ── On-device safety data (DPDP: private, never leaves the device) ───────────
+// ── On-device safety data (DPDP: private). It leaves the phone only inside the
+// account's locked copy (src/restore/): choices always, the safety plan only
+// after the person said yes.
 // These four keys used to be flat/global — one shared value for the WHOLE
 // DEVICE regardless of which account was signed in. On a shared device,
 // Account B could see Account A's saved Trusted Circle contacts (and
@@ -132,6 +135,7 @@ export async function saveCircle(list: Contact[]): Promise<void> {
   const key = await _identityKeyOrNull(CIRCLE_KEY);
   if (!key) return;   // fail closed — refuse to persist without a known identity
   await AsyncStorage.setItem(key, JSON.stringify(list.slice(0, 3)));
+  noteCircle();
 }
 /** @deprecated use getStoredPhrase() from codePhraseStore directly. */
 export async function getCodePhrase(): Promise<string> {
@@ -159,6 +163,7 @@ export async function setSilentAlertEvidencePref(enabled: boolean): Promise<void
     const key = await _identityKeyOrNull(SILENT_EVIDENCE_KEY);
     if (!key) return;
     await AsyncStorage.setItem(key, enabled ? 'true' : 'false');
+    noteSaved();
   } catch {}
 }
 export async function getPlan(): Promise<Record<string, string>> {
@@ -171,6 +176,7 @@ export async function savePlan(ans: Record<string, string>): Promise<void> {
   const key = await _identityKeyOrNull(PLAN_KEY);
   if (!key) return;
   await AsyncStorage.setItem(key, JSON.stringify(ans));
+  noteSaved();
 }
 export async function getCheckin(): Promise<boolean> {
   await _quarantineLegacyOnce(CHECKIN_KEY);
@@ -182,6 +188,7 @@ export async function setCheckin(v: boolean): Promise<void> {
   const key = await _identityKeyOrNull(CHECKIN_KEY);
   if (!key) return;
   await AsyncStorage.setItem(key, v ? '1' : '0');
+  noteSaved();
 }
 
 // ── Nearest Help — in-app Places (New) search pilot (default OFF) ──────────

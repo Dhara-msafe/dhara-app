@@ -1,4 +1,6 @@
 import { Alert, Platform } from 'react-native';
+import { getAppLang } from '../lang/store';
+import { translate } from '../lang/translate';
 
 export type CrossAlertButton = {
   text: string;
@@ -25,7 +27,8 @@ export function crossAlert(title: string, message?: string, buttons?: CrossAlert
     Alert.alert(title, message, buttons as any);
     return;
   }
-  const text = [title, message].filter(Boolean).join('\n\n');
+  // Native goes through the app's own Alert, which translates; the browser box does not.
+  const text = [title, message].filter((t): t is string => !!t).map((t) => translate(t, getAppLang())).join('\n\n');
   if (!buttons || buttons.length <= 1) {
     if (typeof window !== 'undefined') window.alert(text);
     buttons?.[0]?.onPress?.();
