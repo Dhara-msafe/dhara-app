@@ -249,5 +249,10 @@
  "domestic violence": "ਘਰੇਲੂ ਹਿੰਸਾ",
  "workplace harassment": "ਕੰਮ ਦੀ ਥਾਂ ਤੰਗ ਕਰਨਾ",
  "consumer fraud": "ਖਪਤਕਾਰ ਨਾਲ ਠੱਗੀ",
- "murder": "ਕਤਲ"
+ "murder": "ਕਤਲ",
+ "Their journey is still on. If you are still worried, call them.": "ਉਨ੍ਹਾਂ ਦਾ ਸਫ਼ਰ ਹਾਲੇ ਜਾਰੀ ਹੈ। ਫਿਰ ਵੀ ਚਿੰਤਾ ਹੋਵੇ ਤਾਂ ਉਨ੍ਹਾਂ ਨੂੰ ਕਾਲ ਕਰੋ।",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} ਨੇ ਸਫ਼ਰ ਖ਼ਤਮ ਕੀਤਾ। {1} ਆਪਣੀ ਥਾਂ ਪਹੁੰਚੇ ਜਾਂ ਨਹੀਂ, ਇਹ DHARA ਨੇ ਪੱਕਾ ਨਹੀਂ ਕੀਤਾ।",
+ "{0} says they are safe and ended their journey": "{0} ਕਹਿੰਦੇ ਹਨ ਉਹ ਸੁਰੱਖਿਅਤ ਹਨ ਅਤੇ ਸਫ਼ਰ ਖ਼ਤਮ ਕੀਤਾ",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ {0}, <b>{1}</b> ਕਹਿੰਦੇ ਹਨ ਉਹ ਸੁਰੱਖਿਅਤ ਹਨ ਅਤੇ ਸਫ਼ਰ ਖ਼ਤਮ ਕੀਤਾ। ਲਾਈਵ ਲੋਕੇਸ਼ਨ ਹੁਣ ਸ਼ੇਅਰ ਨਹੀਂ ਹੁੰਦੀ। ਉਹ ਜਾਣ ਦੀ ਥਾਂ ਪਹੁੰਚੇ ਜਾਂ ਨਹੀਂ, DHARA ਨੇ ਪੱਕਾ ਨਹੀਂ ਕੀਤਾ।",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ {0}, <b>{1}</b> ਨੇ {2} ਵਜੇ ‘ਮੈਂ ਸੁਰੱਖਿਅਤ ਹਾਂ’ ਦਬਾਇਆ। ਉਨ੍ਹਾਂ ਦਾ ਸਫ਼ਰ ਹਾਲੇ ਜਾਰੀ ਹੈ। ਫਿਰ ਵੀ ਚਿੰਤਾ ਹੋਵੇ ਤਾਂ ਉਨ੍ਹਾਂ ਨੂੰ ਕਾਲ ਕਰੋ।"
 }

@@ -1,3 +1,4 @@
+import { AccountCopyRow } from '@/src/restore/AccountCopyRow';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Modal, Platform, Switch, Animated, Linking, TextInput, ActivityIndicator } from 'react-native';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
@@ -661,6 +662,8 @@ export default function Settings() {
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
+
+        <AccountCopyRow />
 
         {/* Phase 2: My Data portal — DPDP §17 / T&C v2.0 clause 10.3 */}
         <Pressable testID="my-data-button" style={styles.row} onPress={() => router.push('/my-data' as any)}>

@@ -249,5 +249,10 @@
  "domestic violence": "घरेलु हिंसा",
  "workplace harassment": "काम गर्ने ठाउँमा सताउने",
  "consumer fraud": "उपभोक्ता ठगी",
- "murder": "हत्या"
+ "murder": "हत्या",
+ "Their journey is still on. If you are still worried, call them.": "उहाँको यात्रा अझै जारी छ। अझै चिन्ता लागे उहाँलाई कल गर्नुहोस्।",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} ले यात्रा सकाउनुभयो। {1} जाने ठाउँमा पुग्नुभयो कि भएन, DHARA ले पक्का गरेको छैन।",
+ "{0} says they are safe and ended their journey": "{0} ले आफू सुरक्षित छु र यात्रा सकाएँ भन्नुभयो",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "नमस्ते {0}, <b>{1}</b> ले आफू सुरक्षित छु र यात्रा सकाएँ भन्नुभयो। लाइभ लोकेसन अब सेयर हुँदैन। उहाँ जाने ठाउँ पुग्नुभयो भन्ने DHARA ले पक्का गरेको छैन।",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "नमस्ते {0}, <b>{1}</b> ले {2} मा ‘म सुरक्षित छु’ थिच्नुभयो। उहाँको यात्रा अझै जारी छ। अझै चिन्ता लागे उहाँलाई कल गर्नुहोस्।"
 }

@@ -3,8 +3,9 @@
  * be reopened, copied and re-sent later without spending another draft from the
  * quota (regenerating from history never calls /api/drafts/consume).
  *
- * Device-only by design: a legal notice contains names, addresses and amounts,
- * and there is no product reason to keep that on the server.
+ * A legal notice contains names, addresses and amounts. It stays on the device
+ * unless the person said yes to a locked copy in their account (29 Dec 2026,
+ * src/restore/), which brings the list back on a new phone.
  *
  * B-93 (D-27): that same reasoning means it must not sit in plaintext on the
  * device either -- it's stored encrypted at rest (AES-256-CTR, the same
@@ -16,6 +17,7 @@
  * before this change (a bare JSON array, no envelope) is still read back
  * correctly -- it is simply never re-encrypted until next written.
  */
+import { noteSaved } from './restore/changed';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getOrCreateKey, encryptText, decryptText } from './women/evidenceCrypto';
 import { accountKey } from './accountStorage';
@@ -73,6 +75,26 @@ async function persist(storageKey: string | null, items: DraftHistoryItem[]): Pr
   const { cipherHex, iv } = await encryptText(JSON.stringify(items), key);
   const envelope: StoredEnvelope = { v: 2, iv, cipher: cipherHex };
   await AsyncStorage.setItem(storageKey, JSON.stringify(envelope));
+  noteSaved();
+}
+
+// ── Account copy (29 Dec 2026, src/restore/items.ts) ────────────────────────
+/** Throws when the list is there but cannot be opened: never read as "empty". */
+export async function readHistoryForCopy(uid: string): Promise<string | null> {
+  const raw = await AsyncStorage.getItem(`${STORE}_${uid}`);
+  if (!raw) return null;
+  const parsed = JSON.parse(raw);
+  if (Array.isArray(parsed)) return JSON.stringify(parsed);
+  if (!isEnvelope(parsed)) throw new Error('unknown shape');
+  const text = decryptText(parsed.cipher, await getOrCreateKey(scopeFor(`${STORE}_${uid}`)), parsed.iv);
+  if (!Array.isArray(JSON.parse(text))) throw new Error('unreadable');
+  return text;
+}
+
+export async function writeHistoryFromCopy(uid: string, value: string): Promise<void> {
+  const items = (JSON.parse(value) as DraftHistoryItem[])
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, MAX);
+  await persist(`${STORE}_${uid}`, items);
 }
 
 export async function addToHistory(

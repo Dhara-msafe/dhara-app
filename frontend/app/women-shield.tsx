@@ -1,3 +1,5 @@
+import { refreshCircle } from '@/src/trustedCircle/circleStore';
+import { onCircle, onRestored } from '@/src/restore/changed';
 import React from 'react';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Switch } from 'react-native';
@@ -143,8 +145,8 @@ export default function WomenShield() {
         setCircleCount(circle.length);
         // 17 Dec 2026: the server list is the Trusted circle (same as the
         // circle screen), so a new phone shows the right number too.
-        if (authToken) {
-          listInvitations(authToken, 'sent')
+        if (authToken && !user?.is_guest) {
+          refreshCircle(authToken)
             .then(links => { if (alive) setCircleCount(links.filter(l => l.status === 'accepted' || l.status === 'pending').length); })
             .catch(() => {});
         }
@@ -154,6 +156,10 @@ export default function WomenShield() {
       return () => { alive = false; };
     }, [authToken, user?.id])
   );
+
+  // Brought back after sign-in while this page is open.
+  useEffect(() => onCircle(() => { getCircle().then(list => setCircleCount(list.length)).catch(() => {}); }), []);
+  useEffect(() => onRestored(() => { getCheckin().then(setCheckin).catch(() => {}); }), []);
 
   const onCheckin = async (v: boolean) => { setCheckin(v); await persistCheckin(v); };
 

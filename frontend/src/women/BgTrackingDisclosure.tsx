@@ -38,9 +38,8 @@ export function BgTrackingDisclosure({ visible, onAgree, onDecline, onDismiss }:
             app is closed or not in use.
           </Text>
           <Text style={styles.bodyMuted}>
-            A notification stays visible the whole time. Sharing stops on its own
-            when you mark yourself safe, check in, or the journey times out — and
-            you can stop it any time.
+            A notification stays visible the whole time. Sharing stops
+            when you arrive or end the journey.
           </Text>
           <Pressable
             testID="headout-bg-disclosure-agree"

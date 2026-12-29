@@ -151,6 +151,7 @@
   "⏸ Not moving since {0}. {1} has been asked if they are okay.": "⏸ {0} முதல் நகரவில்லை. நலமா என்று {1} அவர்களிடம் கேட்டிருக்கிறோம்.",
   "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↪️ திட்டமிட்ட வழியில் இல்லை. மாற்று வழியாக இருக்கலாம்; வேண்டுமானால் {0} அவர்களை அழையுங்கள்.",
   "Waiting for the first location from {0}’s phone.": "{0} அவர்களின் ஃபோனிலிருந்து முதல் லொகேஷனுக்குக் காத்திருக்கிறது.",
-  "No new location for {0} min. This is the last place we know.": "{0} நிமிடமாகப் புதிய லொகேஷன் வரவில்லை. எங்களுக்குத் தெரிந்த கடைசி இடம் இது."
+  "No new location for {0} min. This is the last place we know.": "{0} நிமிடமாகப் புதிய லொகேஷன் வரவில்லை. எங்களுக்குத் தெரிந்த கடைசி இடம் இது.",
+  "✅ {0} tapped \"I'm safe\" at {1}. Their journey is still on.": "✅ {0} \"பாதுகாப்பாக இருக்கிறேன்\" என்று அழுத்தினார். நேரம்: {1}. அவரின் பயணம் இன்னும் நடக்கிறது."
  }
 }

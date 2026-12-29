@@ -249,5 +249,10 @@
  "Witnesses": "गवाह",
  "Complainant": "शिकायतकर्ता",
  "from your profile": "अहाँक प्रोफाइलसँ",
- "Incident type": "घटनाक प्रकार"
+ "Incident type": "घटनाक प्रकार",
+ "Their journey is still on. If you are still worried, call them.": "हुनकर यात्रा एखनो जारी अछि। तैयो चिंता हो तँ हुनका कॉल करू।",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} यात्रा खतम कएलनि। {1} मंजिल पर पहुँचलाह कि नहि, DHARA पक्का नहि कएलक अछि।",
+ "{0} says they are safe and ended their journey": "{0} कहै छथि जे ओ सुरक्षित छथि आ यात्रा खतम कएलनि",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "प्रणाम {0}, <b>{1}</b> कहै छथि जे ओ सुरक्षित छथि आ यात्रा खतम कएलनि। लाइव लोकेशन आब शेयर नहि अछि। ओ मंजिल पर पहुँचलाह या नहि, DHARA ई पक्का नहि कएने अछि।",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "प्रणाम {0}, <b>{1}</b> {2} पर \"हम सुरक्षित छी\" दबौलनि। हुनकर यात्रा एखनो जारी अछि। तैयो चिंता हो तँ हुनका कॉल करू।"
 }

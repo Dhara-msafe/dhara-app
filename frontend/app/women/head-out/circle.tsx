@@ -160,6 +160,7 @@ export default function TrustedCircleAndRules() {
         setPending(sentList.filter(l => l.status === 'pending'));
         setPhotoToken(token);
       })
+      .catch(() => { /* no reply: keep the people already shown */ })
       .finally(() => { if (mountedRef.current) setLoadingCircle(false); });
   }, [authToken]);
 
@@ -574,7 +575,7 @@ export default function TrustedCircleAndRules() {
             </ScrollView>
 
             <Text testID="headout-recap-sharing" maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapSharing}>
-              When you start, DHARA shares your live location and route with the people you picked, until you tap "I'm safe". It keeps working with the app in the background.
+              When you start, DHARA shares your live location and route with the people you picked, until you tap "I've arrived". It keeps working with the app in the background.
             </Text>
 
             <Pressable

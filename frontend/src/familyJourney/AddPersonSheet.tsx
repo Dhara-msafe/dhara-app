@@ -12,6 +12,7 @@
  * uses the browser's picker where one exists (Chrome on Android). Only the one
  * contact she picks is read.
  */
+import { refreshCircle } from '../trustedCircle/circleStore';
 import React, { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   View, Text, TextInput, Pressable, StyleSheet, Modal, Platform, KeyboardAvoidingView,
@@ -129,8 +130,8 @@ export function AddPersonSheet({ visible, token, circleCount, onClose, onAdded }
           kind: 'family',
           language: msgLang,
         });
-        const links = await listInvitations(token, 'sent');
-        await saveCircle(mergeCircle(links as any, await getCircle()));
+        // The invitation is already sent: a failed reload here is not a failed add.
+        await refreshCircle(token).catch(() => {});
         // Family wording (16 Dec 2026): they get one message and tap OK.
         const first = name.trim().split(/\s+/)[0];
         const ways = [res.invited_by_whatsapp && 'WhatsApp', res.invited_by_push && 'the DHARA app', res.invited_by_email && 'email']

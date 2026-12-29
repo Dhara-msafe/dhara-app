@@ -6,7 +6,8 @@
  * timeline, "My family" with OK / Waiting badges, and ALL the earlier wording
  * kept, moved to a "Good to know" section at the bottom.
  */
-import React, { useCallback, useState } from 'react';
+import { onCircle } from '@/src/restore/changed';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Switch } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -60,6 +61,7 @@ export default function FamilyJourneyHub() {
     getCircle().then(list => setCircleCount(list.length)).catch(() => {});
   }, [token]);
 
+  useEffect(() => onCircle(reloadFamily), [reloadFamily]);
   useFocusEffect(
     useCallback(() => {
       let alive = true;

@@ -21,6 +21,7 @@ export type SavedTrip = {
   locationConsent?: boolean;
   pendingSafe?: boolean;
   pendingRevoke?: boolean;
+  helpSentAt?: number | null;
   serverDeadlineAt?: string | null;
   clockOffsetMs?: number;
 };
@@ -31,7 +32,9 @@ export type HomeTrip = {
   minutesLeft: number;
   /** The check-in time has passed and she has not checked in. */
   missed: boolean;
-  /** She tapped "I'm safe" and the phone is still telling the server. */
+  /** A help alert went out and she hasn't said she is safe since. */
+  helpOpen: boolean;
+  /** She ended the trip and the phone is still telling the server. */
   closing: boolean;
   /** Check-in time on THIS phone's clock, for "check in by 11:42 PM". */
   dueAtMs: number;
@@ -78,6 +81,7 @@ export function homeTrip(saved: SavedTrip | null, nowMs: number, headOutEnabled 
     destination: (saved.destination || '').trim(),
     minutesLeft: missed ? 0 : Math.ceil(secondsLeft(clock, nowMs) / 60),
     missed,
+    helpOpen: !!saved.helpSentAt,
     closing: !!saved.pendingSafe,
     dueAtMs: localDeadlineAtMs(clock, nowMs),
     dest: hasDest ? { lat: saved.latitude as number, lng: saved.longitude as number } : null,

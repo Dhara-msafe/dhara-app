@@ -1,3 +1,4 @@
+import { noteSaved } from '../restore/changed';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { API_BASE } from '../auth';
@@ -30,8 +31,8 @@ export async function loadSupport(userId: string): Promise<MissingSupport> {
   await saveSupport(userId, support);
   return support;
 }
-export const saveSupport = (userId: string, data: MissingSupport) => AsyncStorage.setItem(supportKey(userId), JSON.stringify(data));
-export const clearSupport = (userId: string) => AsyncStorage.multiRemove([supportKey(userId), answersKey(userId)]);
+export const saveSupport = (userId: string, data: MissingSupport) => AsyncStorage.setItem(supportKey(userId), JSON.stringify(data)).then(noteSaved);
+export const clearSupport = (userId: string) => AsyncStorage.multiRemove([supportKey(userId), answersKey(userId)]).then(noteSaved);
 /** The photo of the FIR is kept apart, so it never goes into the complaint. */
 export const firBundle = (draftId: string) => `${draftId}-fir`;
 export const photoUrl = (draftId: string, id?: string) => `${API_BASE}/api/missing/${draftId}/photos${id ? '/' + id : ''}`;

@@ -329,6 +329,7 @@ from api.upi_billing_router import router as upi_billing_router   # UPI payment 
 from api.advocate_notetaker_router import router as notetaker_router  # Consultation Notetaker (Phase 1)
 from api.advocate_studio_router import router as advocate_studio_router  # Advocate Studio (off unless FEATURE_ADVOCATE_STUDIO)
 from api.expert_reviews_router import router as expert_reviews_router  # Expert reviews (off unless FEATURE_EXPERT_REVIEWS)
+from api.account_copy_router import router as account_copy_router, ensure_indexes as _account_copy_indexes
 from api.tester_router import router as tester_router  # 21 Dec 2026: tester checklist on testing.askdhara.in
 api.include_router(auth_router)
 api.include_router(tester_router)
@@ -362,6 +363,7 @@ api.include_router(alerts_router)
 api.include_router(notifications_router)
 api.include_router(whatsapp_webhook_router)   # Dec 2026: WhatsApp delivery reports
 api.include_router(shield_pin_router)   # 16 Dec 2026: Women's Shield PIN
+api.include_router(account_copy_router)   # 29 Dec 2026: locked copy that comes back after a reinstall
 api.include_router(upi_billing_router)
 api.include_router(notetaker_router)   # Consultation Notetaker (Phase 1)
 api.include_router(advocate_studio_router)
@@ -2173,6 +2175,7 @@ async def _startup():
     # TTL index for send-history records (idempotent)
     try:
         await _send_limit_indexes(db)
+        await _account_copy_indexes(db)
     except Exception as e:
         logger.warning(f"[startup] otp_sends index creation warning: {e}")
 
@@ -2308,8 +2311,11 @@ async def get_my_data_summary(user: dict = Depends(current_user)):
     fir_count   = await db.fir_sessions.count_documents({"user_id": uid})
     saved_count = await db.saved_answers.count_documents({"user_id": uid})
     consent_entry = await db.consent_log.find_one(
-        {"user_id": uid}, sort=[("timestamp", -1)], projection={"_id": 0}
+        # The yes/no to the account copy is logged too, but is not the notice.
+        {"user_id": uid, "event": {"$nin": ["account_copy_on", "account_copy_off"]}},
+        sort=[("timestamp", -1)], projection={"_id": 0}
     )
+    copy_count = await db.account_copies.count_documents({"user_id": uid, "removed": {"$ne": True}})
     tickets = await db.grievance_tickets.find(
         {"user_id": uid},
         {"_id": 0, "ticket_id": 1, "category": 1, "status": 1, "created_at": 1}
@@ -2334,6 +2340,7 @@ async def get_my_data_summary(user: dict = Depends(current_user)):
             "total_questions": msg_count,
             "fir_sessions":    fir_count,
             "saved_answers":   saved_count,
+            "account_copy_items": copy_count,
         },
         "grievances": tickets,
         "data_region": "Encrypted and stored securely",
@@ -2343,9 +2350,18 @@ async def get_my_data_summary(user: dict = Depends(current_user)):
             "voice_recordings": "Not retained — deleted after transcription",
             "payment_records":  "7 years (tax law)",
             "consent_records":  "Kept as legal proof of your consent",
+            "account_copy":     "Until you delete your account",
             "otp_logs":         "24 hours",
         },
     }
+
+
+async def _export_account_copy(uid: str) -> dict:
+    from api.account_copy_router import read_copy, _log
+    items = {k: v for k, v in (await read_copy(uid)).items() if v["value"] is not None}
+    if items:
+        await _log(uid, "exported", items)
+    return items
 
 
 @app.get("/api/user/my-data/export")
@@ -2368,6 +2384,7 @@ async def export_my_data(user: dict = Depends(current_user)):
         "saved_answers":  saved_answers,
         "grievances":     grievances,
         "answer_reports": reports,
+        "account_copy":   await _export_account_copy(uid),
     }
 
 
