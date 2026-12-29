@@ -40,7 +40,7 @@ const TOOLS: Tool[] = [
   },
   {
     key: 'missing', title: 'Report a missing person', icon: 'people-outline', route: '/missing',
-    sub: 'A guided, private interview. Your answers stay on your phone.',
+    sub: 'A guided, private interview.',
   },
   {
     key: 'notice', title: 'Draft a legal notice', icon: 'document-text-outline', route: '/drafts',
