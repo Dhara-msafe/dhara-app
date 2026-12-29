@@ -176,7 +176,7 @@
         "EXPO_PUBLIC_AUDIO_ARBITER_ENABLED": "true",
         "EXPO_PUBLIC_COMING_SOON_V1": "true",
         "EXPO_PUBLIC_VOICE_SAFETY_V1": "true",
-        "EXPO_PUBLIC_VOICE_SAFETY_CALL_112": "false"
+        "EXPO_PUBLIC_VOICE_SAFETY_CALL_112": "true"
       },
       "android": {
         "buildType": "app-bundle"
