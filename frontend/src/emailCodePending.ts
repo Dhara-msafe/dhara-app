@@ -16,6 +16,10 @@ export type PendingEmailCode = {
   emailHint: string;
   sent: boolean;
   resendAfterSeconds: number;
+  /** Signing in again (30 Dec 2026), not finishing a new account. */
+  login?: boolean;
+  /** Runs once with the new session, e.g. to move an old account to Firebase. */
+  onSession?: (token: string) => Promise<void>;
   at: number;
 };
 
@@ -36,7 +40,7 @@ export function clearPendingEmailCode(): void {
 }
 
 /** Reads the server's 403 body. Returns the detail when it asks for a code. */
-export function codeRequiredDetail(body: any): { message: string; email_hint: string; sent: boolean; resend_after_seconds: number } | null {
+export function codeRequiredDetail(body: any): { message: string; email_hint: string; sent: boolean; resend_after_seconds: number; login: boolean; ticket?: string } | null {
   const d = body?.detail;
   if (!d || typeof d !== 'object' || d.code !== EMAIL_CODE_REQUIRED) return null;
   return {
@@ -44,6 +48,8 @@ export function codeRequiredDetail(body: any): { message: string; email_hint: st
     email_hint: typeof d.email_hint === 'string' ? d.email_hint : 'your email',
     sent: d.sent !== false,
     resend_after_seconds: Number(d.resend_after_seconds) > 0 ? Number(d.resend_after_seconds) : 30,
+    login: d.login === true,
+    ticket: typeof d.ticket === 'string' ? d.ticket : undefined,
   };
 }
 

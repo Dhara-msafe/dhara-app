@@ -254,5 +254,8 @@
  "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} हांणी प्रवास सोंपयलो. {1} सुवातेर पावल्यात काय ना तें DHARA न पक्कें करूंक ना.",
  "{0} says they are safe and ended their journey": "{0} सुरक्षीत आसात आनी प्रवास सोंपयलो म्हूण सांगतात",
  "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "नमस्कार {0}, <b>{1}</b> सुरक्षीत आसात आनी प्रवास सोंपयलो म्हूण सांगतात. लायव लोकेशन आतां शॅर ना. तीं सुवातेर पावलीं काय ना तें DHARA न पक्कें करूंक ना.",
- "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "नमस्कार {0}, <b>{1}</b> हांणी {2} हांगा \"हांव सुरक्षीत आसां\" दामलें. तांचो प्रवास अजून चालू आसा. तरीय काळजी जाल्यार तांकां कॉल करात."
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "नमस्कार {0}, <b>{1}</b> हांणी {2} हांगा \"हांव सुरक्षीत आसां\" दामलें. तांचो प्रवास अजून चालू आसा. तरीय काळजी जाल्यार तांकां कॉल करात.",
+ "DHARA sign-in code: {0}": "DHARA साइन इन कोड: {0}",
+ "Hi {0}, enter this code in the DHARA app to sign in.": "नमस्कार {0}, साइन इन करपाक हो कोड DHARA ॲपांत घालात.",
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "हो कोड {0} मिनटां चलता आनी एकूच फावट वापरूंक मेळटा. तुमी साइन इन करिनात जाल्यार, दुसऱ्या कोणाक तरी तुमचो पासवर्ड खबर आसूं येता. पासवर्ड आतांच बदलात आनी हो कोड कोणाकूच दिवंक नाकात."
 }

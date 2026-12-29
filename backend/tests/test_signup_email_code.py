@@ -156,12 +156,132 @@ async def test_google_verified_needs_no_code(env):
 
 
 @pytest.mark.asyncio
-async def test_old_accounts_are_not_asked(env):
+async def test_old_accounts_get_a_sign_in_code(env):
     db, sent = env
-    db.users.docs.append({"id": "old", "email": "nila@example.com", "name": "Nila",
-                          "firebase_uid": "fb1"})
-    out = await _signup()
+    db.users.docs.append(dict(OLD))
+    with pytest.raises(HTTPException) as e:
+        await _signup()
+    assert e.value.status_code == 403
+    assert e.value.detail["code"] == "email_code_required" and e.value.detail["login"] is True
+    assert sent[0]["subject"] == "DHARA sign-in code: 123456"
+
+
+# ── 30 Dec 2026 (Callistus): the emailed code when signing in again ─────────
+
+OLD = {"id": "old", "email": "nila@example.com", "name": "Nila", "firebase_uid": "fb1",
+       "email_verified": True, "token_version": 2}
+
+
+def _verify(token, code):
+    return far.verify_email_code(far.EmailCodeVerifyIn(id_token=token, code=code))
+
+
+@pytest.mark.asyncio
+async def test_sign_in_code_is_needed_every_time(env, monkeypatch):
+    db, sent = env
+    db.users.docs.append(dict(OLD))
+    monkeypatch.setattr(far, "firebase_enabled", lambda: True)
+    monkeypatch.setattr(far, "_verify_sync", lambda t: dict(CLAIMS))
+    for n in (1, 2):
+        with pytest.raises(HTTPException):
+            await _signup()
+        assert len(sent) == n
+        with pytest.raises(HTTPException) as e:
+            await _verify("x" * 30, "000000")       # Firebase's proof alone is not enough
+        assert e.value.status_code == 400
+        out = await _verify("x" * 30, "123456")
+        assert out["token"] and out["is_new"] is False
+    with pytest.raises(HTTPException):
+        await _verify("x" * 30, "123456")           # a code works once
+
+
+@pytest.mark.asyncio
+async def test_google_sign_in_needs_no_code(env):
+    db, sent = env
+    db.users.docs.append(dict(OLD))
+    out = await _signup({**CLAIMS, "firebase": {"sign_in_provider": "google.com"}})
     assert out["token"] and sent == []
+
+
+@pytest.mark.asyncio
+async def test_reviewer_login_and_off_switch(env, monkeypatch):
+    db, sent = env
+    db.users.docs.append(dict(OLD))
+    monkeypatch.setenv("LOGIN_CODE_SKIP_EMAILS", "someone@x.com, Nila@Example.com")
+    assert (await _signup())["token"]
+    monkeypatch.setenv("LOGIN_CODE_SKIP_EMAILS", "someone@x.com")
+    with pytest.raises(HTTPException):
+        await _signup()
+    monkeypatch.setenv("LOGIN_CODE_REQUIRED", "false")
+    assert (await _signup())["token"]
+
+
+@pytest.mark.asyncio
+async def test_ticket_is_not_a_session_and_dies_with_the_sessions(env):
+    from dependencies import make_token
+    db, _ = env
+    db.users.docs.append(dict(OLD))
+    ticket = ec.make_ticket(OLD)
+    assert not far.session_proves(f"Bearer {ticket}", OLD)
+    assert ec.read_ticket(make_token("old", 2)) is None
+    raise_ = await ec.ask_for_code(db, OLD, ticket=ticket)
+    assert raise_.detail["ticket"] == ticket
+    with pytest.raises(HTTPException) as e:
+        await _verify(ticket, "000000")
+    assert e.value.status_code == 400
+    assert (await _verify(ticket, "123456"))["token"]
+    db.users.docs[0]["token_version"] = 3
+    with pytest.raises(HTTPException) as e:
+        await _verify(ticket, "123456")
+    assert e.value.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_sign_up_code_cannot_be_used_to_sign_in(env):
+    db, _ = env
+    await ec.send_code(db, OLD)
+    with pytest.raises(HTTPException):
+        await ec.check_code(db, OLD, "123456", login=True)
+
+
+@pytest.mark.asyncio
+async def test_resend_while_signing_in(env):
+    db, sent = env
+    db.users.docs.append(dict(OLD))
+    out = await far.resend_email_code(far.EmailCodeResendIn(id_token=ec.make_ticket(OLD)))
+    assert out["sent"] is True and out["email_hint"] == "n•••@example.com"
+    assert sent[0]["subject"].startswith("DHARA sign-in code")
+    assert (await _verify(ec.make_ticket(OLD), "123456"))["token"]
+
+
+@pytest.mark.asyncio
+async def test_pressing_sign_in_twice_keeps_the_first_code(env, monkeypatch):
+    db, sent = env
+    assert (await ec.ask_for_code(db, OLD)).detail["sent"] is True
+    monkeypatch.setattr(ec, "check_and_record_send", AsyncMock(return_value="wait"))
+    assert (await ec.ask_for_code(db, OLD)).detail["sent"] is True
+    assert len(sent) == 1
+    db.email_verification_codes.docs.clear()
+    assert (await ec.ask_for_code(db, OLD)).detail["sent"] is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("new_app", [True, False])
+async def test_original_password_route_asks_too(monkeypatch, new_app):
+    import api.auth_router as ar
+    monkeypatch.setattr(ar, "db", _DB())
+    ar.db.users.docs.append({**OLD, "password_hash": "h"})
+    for name, value in (("check_lock", 0), ("clear_attempts", None)):
+        monkeypatch.setattr(ar, name, AsyncMock(return_value=value))
+    monkeypatch.setattr(ar, "check_pw", lambda a, b: True)
+    monkeypatch.setattr(ar, "client_ip", lambda r: None)
+    monkeypatch.setattr(ec, "code_check_enabled", lambda: True)
+    ask = AsyncMock(return_value=HTTPException(403, {"code": "email_code_required"}))
+    monkeypatch.setattr(ec, "ask_for_code", ask)
+    with pytest.raises(HTTPException) as e:
+        await ar.login(ar.LoginIn(email="nila@example.com", password="p", code_step=new_app), None)
+    assert e.value.status_code == 403
+    assert ask.await_count == (1 if new_app else 0)
 
 
 @pytest.mark.asyncio
