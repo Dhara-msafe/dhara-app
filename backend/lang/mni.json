@@ -254,5 +254,8 @@
  "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} না খোঙচৎ লোইশিল্লে। {1} চৎকদবা মফমদা য়ৌরে হায়না DHARA না চুমহনদ্রি।",
  "{0} says they are safe and ended their journey": "{0} না সেফ ওই অমসুং খোঙচৎ লোইশিল্লে হায়না হায়রি",
  "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "খুরুমজরি {0}, <b>{1}</b> না সেফ ওই অমসুং খোঙচৎ লোইশিল্লে হায়না হায়রি। লাইভ মফম শিয়র তৌবা লেপ্লে। মহাক চৎকদবা মফমদা য়ৌরে হায়না DHARA না চুমহনদ্রি।",
- "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "খুরুমজরি {0}, <b>{1}</b> না {2} দা \"ঐ সেফ ওইরে\" নমখ্রে। মহাক্কী খোঙচৎ হৌজিক্সু চত্থরি। হৌজিক্সু ৱাখল ৱারবদি, মহাকপু কোল তৌবিয়ু।"
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "খুরুমজরি {0}, <b>{1}</b> না {2} দা \"ঐ সেফ ওইরে\" নমখ্রে। মহাক্কী খোঙচৎ হৌজিক্সু চত্থরি। হৌজিক্সু ৱাখল ৱারবদি, মহাকপু কোল তৌবিয়ু।",
+ "DHARA sign-in code: {0}": "DHARA সাইন ইন কোদ: {0}",
+ "Hi {0}, enter this code in the DHARA app to sign in.": "খুরুমজরি {0}, সাইন ইন তৌনবা কোদ অসি DHARA এপতা ইবিয়ু।",
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "কোদ অসিগী মতম মিনিৎ {0} দা লোইগনি অমসুং অমুক্তা খক্তা শীজিন্নবা য়াই। অদোমনা সাইন ইন তৌদ্রিবদি, অতোপ্পা মী অমনা অদোমগী পাসৱার্দ খঙবা য়াই। হৌজিক পাসৱার্দ হোংবিয়ু অমসুং কোদ অসি কনাদসু পীবিগনু।"
 }

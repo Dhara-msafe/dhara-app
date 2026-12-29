@@ -213,17 +213,19 @@ async def session_from_claims(claims: dict, body: FirebaseSignInIn,
                 user = await email_code.mark_verified(db, user)
                 await link_pending_invites(db, user["id"], user.get("phone", ""), email)
             else:
-                sent, why = await email_code.send_code(db, user)
-                raise HTTPException(403, email_code.required_detail(
-                    email, sent=sent,
-                    message=None if sent else "Enter the 6-digit code we emailed you to finish signing up.",
-                ))
+                raise await email_code.ask_for_code(db, user)
         if decision == "link":
             await db.users.update_one(
                 {"id": user["id"]},
                 {"$set": {"firebase_uid": fb_uid, "firebase_linked_at": now}},
             )
             user = {**user, "firebase_uid": fb_uid}
+        # 30 Dec 2026 (Callistus): a password sign-in also needs the code sent
+        # to the email. Google has already checked the person. A caller who
+        # holds this account's session has just entered the code (/auth/login).
+        if (provider != "google.com" and email_code.login_code_needed(user)
+                and not session_proves(authorization, existing)):
+            raise await email_code.ask_for_code(db, user)
         # 30-day cool-off: signing in cancels a pending account deletion.
         from account_deletion import cancel_deletion_if_pending
         user, restored = await cancel_deletion_if_pending(db, user)
@@ -313,6 +315,12 @@ class EmailCodeResendIn(BaseModel):
 
 
 async def _user_for_token(id_token: str) -> dict:
+    ticket = email_code.read_ticket(id_token)
+    if ticket:
+        user = await db.users.find_one({"id": ticket["sub"]}, {"_id": 0})
+        if not user or int(user.get("token_version", 0) or 0) != ticket.get("tv"):
+            raise HTTPException(401, "Please sign in again with your email and password.")
+        return user
     if not firebase_enabled():
         raise HTTPException(503, "Firebase sign-in is not configured")
     try:
@@ -329,25 +337,35 @@ async def _user_for_token(id_token: str) -> dict:
 @router.post("/auth/email-code/verify", response_model=AuthOut)
 async def verify_email_code(body: EmailCodeVerifyIn):
     user = await _user_for_token(body.id_token)
-    if email_code.needs_code(user):
+    new_account = email_code.needs_code(user)
+    if new_account:
         await email_code.check_code(db, user, body.code)
         user = await email_code.mark_verified(db, user)
         await link_pending_invites(db, user["id"], user.get("phone", ""), user["email"])
         await email_code.mark_firebase_verified(user.get("firebase_uid"), FIREBASE_PROJECT_ID)
         logger.info("[email_code] email confirmed for user %s", user["id"])
+    elif email_code.login_code_needed(user):
+        await email_code.check_code(db, user, body.code, login=True)
+    # 30-day cool-off: signing in cancels a pending account deletion.
+    from account_deletion import cancel_deletion_if_pending
+    user, restored = await cancel_deletion_if_pending(db, user)
+    out = public_user(user)
+    if restored:
+        out["account_restored"] = True
     return {
         "token": make_token(user["id"], user.get("token_version", 0)),
-        "user": public_user(user),
-        "is_new": True,
+        "user": out,
+        "is_new": new_account,
     }
 
 
 @router.post("/auth/email-code/resend")
 async def resend_email_code(body: EmailCodeResendIn):
     user = await _user_for_token(body.id_token)
-    if not email_code.needs_code(user):
+    login = not email_code.needs_code(user)
+    if login and not email_code.login_code_needed(user):
         return {"sent": False, "already_verified": True}
-    sent, why = await email_code.send_code(db, user)
+    sent, why = await email_code.send_code(db, user, login=login)
     if not sent:
         raise HTTPException(429, why or "Please wait a moment before asking for another code.")
     return {

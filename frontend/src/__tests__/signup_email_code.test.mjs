@@ -52,3 +52,15 @@ test('code screen: one-time-code autofill, resend timer, change email', () => {
   assert.match(screen, /Resend code in 0:/);
   assert.match(screen, /Use a different email/);
 });
+
+// 30 Dec 2026 (Callistus): signing in again with a password asks for a code too.
+test('sign-in code: login mode, ticket for the original password route, and the right next screen', () => {
+  const d = codeRequiredDetail({ detail: { code: 'email_code_required', login: true, ticket: 'tk' } });
+  assert.equal(d.login, true);
+  assert.equal(d.ticket, 'tk');
+  assert.equal(codeRequiredDetail({ detail: { code: 'email_code_required' } }).login, false);
+  assert.match(auth, /code_step: true/);
+  assert.match(auth, /isNew: data\.is_new !== false/);
+  assert.match(screen, /if \(login\) \{ router\.replace\(after as any\); return; \}/);
+  assert.match(screen, /login \? 'Sign in' : 'Verify email'/);
+});
