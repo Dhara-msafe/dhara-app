@@ -25,7 +25,9 @@ flock -n 9 || exit 0          # another update is still running
 # the server, never shown and never in GitHub. Keep it: without it the copies
 # cannot be opened (it is part of the server's daily snapshot).
 ENVF=/opt/dhara/.env
-if [ -s "$ENVF" ] && ! grep -q '^ACCOUNT_COPY_KEY=.' "$ENVF"; then
+# Only when this user may read and write the file: a refused write here would
+# stop every later update (set -e).
+if [ -s "$ENVF" ] && [ -r "$ENVF" ] && [ -w "$ENVF" ] && ! grep -q '^ACCOUNT_COPY_KEY=.' "$ENVF"; then
   [ -z "$(tail -c1 "$ENVF")" ] || echo >> "$ENVF"
   printf 'ACCOUNT_COPY_KEY=%s\n' "$(openssl rand -base64 32)" >> "$ENVF"
   echo "$(date -Is) made ACCOUNT_COPY_KEY"
