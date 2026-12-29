@@ -434,12 +434,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Original sign-in against DHARA's own password check. Still used when
   // Firebase is off, and as the fallback for accounts created before Firebase.
-  const _legacyLogin = async (email: string, password: string): Promise<{ token: string; user: any }> => {
+  // 30 Dec 2026: it asks for an emailed code too; `onSession` runs after it.
+  const _legacyLogin = async (
+    email: string, password: string, onSession?: (token: string) => Promise<void>,
+  ): Promise<{ token: string; user: any }> => {
     const r = await _fetchAuth(`${API}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, code_step: true }),
     });
+    if (r.status === 403) await _throwIfCodeRequired(r.clone(), '', onSession);
     if (!r.ok) throw new Error(await _extractError(r, 'Login failed'));
     return r.json();
   };
@@ -471,17 +475,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // 12 Dec: a new email + password account must enter the 6-digit code the
   // server emailed. Keeps Firebase's proof in memory for the code screen.
   // Reads the body, so call it only on a 403 that is not used afterwards.
-  const _throwIfCodeRequired = async (r: Response, idToken: string): Promise<void> => {
+  const _throwIfCodeRequired = async (
+    r: Response, idToken: string, onSession?: (token: string) => Promise<void>,
+  ): Promise<void> => {
     const body = await r.json().catch(() => null);
     const d = codeRequiredDetail(body);
     if (!d) return;
-    setPendingEmailCode({ idToken, emailHint: d.email_hint, sent: d.sent, resendAfterSeconds: d.resend_after_seconds });
+    setPendingEmailCode({
+      idToken: d.ticket || idToken, emailHint: d.email_hint, sent: d.sent,
+      resendAfterSeconds: d.resend_after_seconds, login: d.login, onSession,
+    });
     throw codeRequiredError(d.message);
   };
 
   const verifyEmailCode = async (code: string) => {
     const p = getPendingEmailCode();
-    if (!p) throw new Error('Your sign-up timed out. Please sign in again with your email and password.');
+    if (!p) throw new Error('Please sign in again with your email and password.');
     const r = await _fetchAuth(`${API}/api/auth/email-code/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -489,13 +498,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     if (!r.ok) throw new Error(await _extractError(r, 'That code did not work. Please try again.'));
     const data = await r.json();
-    await _finishSignIn(data, { isNew: true });
+    await _finishSignIn(data, { isNew: data.is_new !== false });
     clearPendingEmailCode();
+    if (p.onSession) void p.onSession(data.token);
   };
 
   const resendEmailCode = async (): Promise<string> => {
     const p = getPendingEmailCode();
-    if (!p) throw new Error('Your sign-up timed out. Please sign in again with your email and password.');
+    if (!p) throw new Error('Please sign in again with your email and password.');
     const r = await _fetchAuth(`${API}/api/auth/email-code/resend`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -530,15 +540,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Firebase does not know this email + password. It may be an account made
     // before Firebase, so try the original sign-in (same lockout rules apply).
-    const data = await _legacyLogin(email, password);
-    await _finishSignIn(data);
-
-    // The password was just proven, so move the account to Firebase quietly.
+    // The password is proven then, so move the account to Firebase quietly.
     // Best effort: a failure here never blocks the sign-in that just worked.
-    try {
-      const made = await fbSignUp(email, password);
-      if (made.ok) await _exchangeFirebase(made.idToken, {}, data.token);
-    } catch { /* ignore */ }
+    const moveToFirebase = async (sessionToken: string) => {
+      try {
+        const made = await fbSignUp(email, password);
+        if (made.ok) await _exchangeFirebase(made.idToken, {}, sessionToken);
+      } catch { /* ignore */ }
+    };
+    const data = await _legacyLogin(email, password, moveToFirebase);
+    await _finishSignIn(data);
+    await moveToFirebase(data.token);
   };
 
   const register = async (email: string, password: string, name: string, phone: string, terms_accepted: boolean, terms_version: string, extra: { dob?: string; gender?: string; referral_code?: string } = {}) => {

@@ -254,5 +254,8 @@
  "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} نے سفر ختم کیا۔ {1} منزل پر پہنچے یا نہیں، DHARA نے پکا نہیں کیا ہے۔",
  "{0} says they are safe and ended their journey": "{0} کہتے ہیں کہ وہ محفوظ ہیں اور سفر ختم کیا",
  "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "آداب {0}، <b>{1}</b> کہتے ہیں کہ وہ محفوظ ہیں اور سفر ختم کیا۔ لائیو لوکیشن اب شیئر نہیں ہے۔ وہ منزل پر پہنچے یا نہیں، DHARA نے یہ پکا نہیں کیا ہے۔",
- "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "آداب {0}، <b>{1}</b> نے {2} پر \"میں محفوظ ہوں\" دبایا۔ ان کا سفر ابھی جاری ہے۔ پھر بھی فکر ہو تو انہیں کال کریں۔"
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "آداب {0}، <b>{1}</b> نے {2} پر \"میں محفوظ ہوں\" دبایا۔ ان کا سفر ابھی جاری ہے۔ پھر بھی فکر ہو تو انہیں کال کریں۔",
+ "DHARA sign-in code: {0}": "DHARA سائن ان کوڈ: {0}",
+ "Hi {0}, enter this code in the DHARA app to sign in.": "آداب {0}، سائن ان کرنے کے لیے یہ کوڈ DHARA ایپ میں لکھیں۔",
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "یہ کوڈ {0} منٹ چلتا ہے اور ایک ہی بار استعمال ہوتا ہے۔ اگر آپ سائن ان نہیں کر رہے، تو شاید کسی اور کو آپ کا پاس ورڈ معلوم ہے۔ پاس ورڈ ابھی بدلیں اور یہ کوڈ کسی کو نہ دیں۔"
 }
