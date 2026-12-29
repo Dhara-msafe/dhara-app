@@ -210,6 +210,10 @@ function ConsentGuard() {
     // account that has never consented (e.g. a new Google account) is asked
     // right after sign-in. First install reaches /consent from How it helps.
     if (!user && (segments[0] === 'login' || segments[0] === 'forgot-password' || segments[0] === 'verify-email')) return;
+    // 29 Dec 2026: the public account deletion link (Google Play asks for one)
+    // must open for people who removed the app. It creates nothing, so it needs
+    // no privacy notice first.
+    if (!user && segments[0] === 'delete-account') return;
     let active = true;
     void (async () => {
       const stored = await AsyncStorage.getItem(consentVersionKey(user?.id)).catch(() => null);
