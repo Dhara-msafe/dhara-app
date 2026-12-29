@@ -84,7 +84,7 @@ export default function MissingResultScreen() {
           <LinkRow testID="missing-result-rights" icon="call-outline" title={say('Your rights and who to call')} onPress={() => router.push('/missing/rights')} />
           <LinkRow testID="missing-result-found" icon="heart-outline" title={say('{name} is found')} onPress={() => router.push('/missing/found')} />
           {copy.on && <Body>A locked copy is in your account.</Body>}
-          <Body>{copy.on ? 'Photos are stored privately, only with your agreement.' : say('Answers stay on this device. Photos are stored privately, only with your agreement.')}</Body>
+          <Body>{copy.on ? say('Photos are stored privately, only with your agreement.') : say('Answers stay on this device. Photos are stored privately, only with your agreement.')}</Body>
         </>}
       </Gate>
     </Page>
