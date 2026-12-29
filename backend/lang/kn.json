@@ -249,5 +249,10 @@
  "domestic violence": "ಕೌಟುಂಬಿಕ ಹಿಂಸೆ",
  "workplace harassment": "ಕೆಲಸದ ಜಾಗದಲ್ಲಿ ಕಿರುಕುಳ",
  "consumer fraud": "ಗ್ರಾಹಕ ಮೋಸ",
- "murder": "ಕೊಲೆ"
+ "murder": "ಕೊಲೆ",
+ "Their journey is still on. If you are still worried, call them.": "ಅವರ ಪ್ರಯಾಣ ಇನ್ನೂ ನಡೆಯುತ್ತಿದೆ. ಇನ್ನೂ ಚಿಂತೆಯಿದ್ದರೆ ಅವರಿಗೆ ಕರೆ ಮಾಡಿ.",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} ಪ್ರಯಾಣ ಮುಗಿಸಿದ್ದಾರೆ. {1} ತಲುಪಿದ್ದಾರೆ ಎಂದು DHARA ಖಚಿತಪಡಿಸಿಲ್ಲ.",
+ "{0} says they are safe and ended their journey": "{0} ಸುರಕ್ಷಿತವಾಗಿದ್ದೇನೆ, ಪ್ರಯಾಣ ಮುಗಿಸಿದ್ದೇನೆ ಎಂದಿದ್ದಾರೆ",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "ನಮಸ್ಕಾರ {0}, <b>{1}</b> ಸುರಕ್ಷಿತವಾಗಿದ್ದೇನೆ, ಪ್ರಯಾಣ ಮುಗಿಸಿದ್ದೇನೆ ಎಂದಿದ್ದಾರೆ. ಇನ್ನು ಲೈವ್ ಲೊಕೇಶನ್ ಶೇರ್ ಆಗುವುದಿಲ್ಲ. ಅವರು ಜಾಗ ತಲುಪಿದ್ದಾರೆಯೇ ಎಂದು DHARA ಖಚಿತಪಡಿಸಿಲ್ಲ.",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "ನಮಸ್ಕಾರ {0}, <b>{1}</b> \"ನಾನು ಸುರಕ್ಷಿತ\" ಒತ್ತಿದ್ದಾರೆ. ಸಮಯ: {2}. ಅವರ ಪ್ರಯಾಣ ಇನ್ನೂ ನಡೆಯುತ್ತಿದೆ. ಇನ್ನೂ ಚಿಂತೆಯಿದ್ದರೆ ಅವರಿಗೆ ಕರೆ ಮಾಡಿ."
 }

@@ -224,6 +224,6 @@ async def test_im_safe_on_a_closed_journey_says_closed(trip):
 
 def test_live_page_says_she_is_safe():
     page = jr._LIVE_PAGE
-    assert "said they are safe at" in page and ".banner.ok:empty{display:none}" in page
+    assert "Their journey is still on." in page and ".banner.ok:empty{display:none}" in page
     assert "safe_said_at" in jr._LIVE_SIG_FIELDS
     assert jr._live_version({}) != jr._live_version({"safe_said_at": _iso()})

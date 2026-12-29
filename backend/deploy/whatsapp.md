@@ -428,3 +428,17 @@ Please call them to check they are okay.
 ```
 
 Sample values: {{1}} Ravi · {{2}} Asha · {{3}} 5:12 PM · {{4}} Last known area: Hasanparti. Follow it live: https://api.askdhara.in/api/guardian/live/… If you cannot reach them and are worried, call 112.
+
+## 13. "I'm safe" and "ended the journey" (29 Dec 2026)
+
+During a Head Out journey "I'm safe" no longer ends it, so it has its own
+message. Both templates: category Utility, language English (`en`), no header,
+footer or buttons, three variables: contact's name, traveller's name, time.
+
+| Template | Sent when | If it is not approved yet |
+|---|---|---|
+| `dhara_says_safe` | she taps I'm safe and the journey goes on | nothing on WhatsApp (push and email still go) |
+| `dhara_journey_ended` | she ends the journey before the destination | `dhara_sharing_ended` is sent, as before |
+
+Go live only after `dhara_says_safe` is approved. Templates are looked up by
+name, so nothing has to be set on the server.

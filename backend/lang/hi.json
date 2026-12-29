@@ -170,5 +170,10 @@
  "No location is shared with you for this journey.": "इस सफ़र की लोकेशन आपसे शेयर नहीं है।",
  "No location is shared with you for this trip.": "इस सफ़र की लोकेशन आपसे शेयर नहीं है।",
  "If you cannot reach them and are worried, call 112.": "बात न हो पाए और चिंता हो तो 112 पर कॉल करें।",
- "their destination": "अपनी मंज़िल"
+ "their destination": "अपनी मंज़िल",
+ "Their journey is still on. If you are still worried, call them.": "उनका सफ़र अभी जारी है। फिर भी चिंता हो तो उन्हें कॉल करें।",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} ने सफ़र खत्म किया। DHARA ने पुष्टि नहीं की है कि {1} मंज़िल पर पहुँचे।",
+ "{0} says they are safe and ended their journey": "{0} ने बताया कि वे सुरक्षित हैं और सफ़र खत्म किया",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "नमस्ते {0}, <b>{1}</b> ने बताया कि वे सुरक्षित हैं और सफ़र खत्म किया। लाइव लोकेशन अब शेयर नहीं हो रही। DHARA ने पुष्टि नहीं की है कि वे मंज़िल पर पहुँचे।",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "नमस्ते {0}, <b>{1}</b> ने {2} पर \"मैं सुरक्षित हूँ\" दबाया। उनका सफ़र अभी जारी है। फिर भी चिंता हो तो उन्हें कॉल करें।"
 }

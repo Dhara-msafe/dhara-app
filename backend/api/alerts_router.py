@@ -93,7 +93,7 @@ def circle_push_text(type_: str, owner_name: str) -> tuple[str, str]:
         "arrival_confirmed": (f"✅ {who} arrived safely", f"{who} is at the destination and closed the journey. No action needed."),
         # 29 Dec 2026 (Callistus): the message says what the button said.
         "says_safe": (f"✅ {who} says they are safe",
-                      f"{who}'s journey is still on. If you are still worried, call {who}."),
+                      "Their journey is still on. If you are still worried, call them."),
         "journey_completed": (f"✅ {who} says they are safe",
                               f"{who} ended the journey. DHARA has not confirmed that {who} reached the destination."),
         "sharing_ended": (f"{who} stopped sharing", f"{who}'s live location is no longer shared with you."),

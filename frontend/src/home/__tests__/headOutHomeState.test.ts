@@ -71,7 +71,7 @@ test('Home reads the same saved trip the Head Out screens write, and never write
   assert.doesNotMatch(card, /\.request\(/);
 });
 
-test('"I\'m safe" from Home waits for the server token before closing', () => {
+test('"I\'m safe" and "I\'ve arrived" from Home wait for the server token', () => {
   const headOut = readFileSync(new URL('../../../app/women/head-out/index.tsx', import.meta.url), 'utf8');
-  assert.match(headOut, /if \(session\.journeyToken && journeyToken !== session\.journeyToken\) return;\s*safeFromHomeDone\.current = tap;\s*void endSession\(\);/);
+  assert.match(headOut, /if \(session\.journeyToken && journeyToken !== session\.journeyToken\) return;\s*safeFromHomeDone\.current = tap;\s*if \(safe\) void sayImSafeRef\.current\(\); else arrivedTapRef\.current\(\);/);
 });

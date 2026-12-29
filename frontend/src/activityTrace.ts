@@ -90,7 +90,8 @@ export function installActivityTrace() {
         h.set('X-Dhara-Session', SESSION);
         if (screen) h.set('X-Dhara-Screen', screen);
         const act = currentAction();
-        if (act) h.set('X-Dhara-Action', act);
+        // A call that says itself which button and when (Head Out) keeps that.
+        if (act && !h.has('X-Dhara-Action')) h.set('X-Dhara-Action', act);
         h.set('X-Dhara-Platform', Platform.OS);
         if (version) h.set('X-Dhara-App-Version', version);
         return orig(input, { ...(init || {}), headers: h });

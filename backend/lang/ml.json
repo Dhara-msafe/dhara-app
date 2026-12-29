@@ -249,5 +249,10 @@
  "domestic violence": "ഗാർഹിക പീഡനം",
  "workplace harassment": "ജോലി സ്ഥലത്തെ ഉപദ്രവം",
  "consumer fraud": "ഉപഭോക്തൃ തട്ടിപ്പ്",
- "murder": "കൊലപാതകം"
+ "murder": "കൊലപാതകം",
+ "Their journey is still on. If you are still worried, call them.": "അവരുടെ യാത്ര ഇപ്പോഴും തുടരുന്നു. ഇനിയും ആശങ്കയുണ്ടെങ്കിൽ അവരെ വിളിക്കൂ.",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} യാത്ര അവസാനിപ്പിച്ചു. {1} എത്തിയെന്ന് DHARA ഉറപ്പാക്കിയിട്ടില്ല.",
+ "{0} says they are safe and ended their journey": "{0} സുരക്ഷിതമാണെന്നും യാത്ര അവസാനിപ്പിച്ചെന്നും പറയുന്നു",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "നമസ്കാരം {0}, <b>{1}</b> സുരക്ഷിതമാണെന്നും യാത്ര അവസാനിപ്പിച്ചെന്നും പറയുന്നു. ഇനി ലൈവ് ലൊക്കേഷൻ ഷെയർ ചെയ്യില്ല. എത്തേണ്ട സ്ഥലത്ത് എത്തിയോ എന്ന് DHARA ഉറപ്പാക്കിയിട്ടില്ല.",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "നമസ്കാരം {0}, <b>{1}</b> \"ഞാൻ സുരക്ഷിതമാണ്\" ടാപ്പ് ചെയ്തു. സമയം: {2}. അവരുടെ യാത്ര ഇപ്പോഴും തുടരുന്നു. ഇനിയും ആശങ്കയുണ്ടെങ്കിൽ അവരെ വിളിക്കൂ."
 }

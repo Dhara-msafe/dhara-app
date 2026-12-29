@@ -2621,7 +2621,7 @@ function render(d){var was=last;last=d;var name=d.name||T('Your contact');var of
  else if(off&&!stale)banner('warn','↪️ Off the planned route. Maybe a detour; you may want to call '+name+'.','Off route');
  else if(!d.position)banner('warn quiet','Waiting for the first location from '+name+'’s phone.','Waiting');
  else if(stale)banner('warn quiet','No new location for '+Math.floor(age/60)+' min. This is the last place we know.','No new update');
- else if(d.said_safe_at&&Date.parse(d.server_time)-Date.parse(d.said_safe_at)<9e5)banner('ok','✅ '+name+' said they are safe at '+clock(d.said_safe_at)+'. The journey is still on.');
+ else if(d.said_safe_at&&Date.parse(d.server_time)-Date.parse(d.said_safe_at)<9e5)banner('ok','✅ '+name+' tapped "I\'m safe" at '+clock(d.said_safe_at)+'. Their journey is still on.');
  else banner('ok','');
  $('call').classList.toggle('hide',!loud);
  if(d.position){setTxt('agek',stale?'Last seen':'Updated');setTxt('age',ago(age));g0(stale);var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;

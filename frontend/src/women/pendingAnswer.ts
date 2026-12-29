@@ -9,7 +9,9 @@
  * One answer at a time; the newest wins, except that "I'm okay" never
  * replaces a waiting "I'm safe" or "help". Pure functions only.
  */
-export type PendingKind = 'safe' | 'help' | 'fine';
+export type PendingKind = 'safe' | 'im_safe' | 'help' | 'fine';
+// 'safe' ends the journey ("I've arrived", "End journey"). 'im_safe' (29 Dec
+// 2026) is "I'm safe" during a journey: her circle is told, the journey goes on.
 export interface PendingAnswer {
   journeyToken: string;
   kind: PendingKind;
@@ -24,6 +26,8 @@ const FINE_MAX_AGE_MS = 10 * 60_000;
 
 export function mergePending(prev: PendingAnswer | null, next: PendingAnswer): PendingAnswer {
   if (next.kind === 'fine' && prev && prev.journeyToken === next.journeyToken && prev.kind !== 'fine') return prev;
+  // A journey she has ended stays ended; "I'm safe" adds nothing to it.
+  if (next.kind === 'im_safe' && prev?.kind === 'safe' && prev.journeyToken === next.journeyToken) return prev;
   return next;
 }
 
@@ -35,6 +39,10 @@ export function pendingFor(p: PendingAnswer | null, journeyToken: string, nowMs:
 export const PENDING_TEXT: Record<PendingKind, { title: string; body: string }> = {
   safe: {
     title: "Marked safe on this phone. Waiting for signal",
+    body: "Your circle hasn't been told yet. DHARA will tell them by itself as soon as you're back online.",
+  },
+  im_safe: {
+    title: 'No signal. Your answer is waiting to send',
     body: "Your circle hasn't been told yet. DHARA will tell them by itself as soon as you're back online.",
   },
   help: {

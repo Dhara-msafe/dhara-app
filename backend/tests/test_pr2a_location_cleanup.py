@@ -329,12 +329,13 @@ class TestHelpPreservedAfterRevoke:
         mock_notify.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_help_request_succeeds_on_safe_journey(self):
-        """After safe, help must still reach recipients (traveller may have
-        reached destination but then encountered danger)."""
+    async def test_help_on_an_ended_journey_is_refused_plainly(self):
+        """29 Dec 2026 (Callistus): no help message after the journey ended.
+        The reply says so, and the phone shows "Help was NOT sent. Call 112"."""
         db = _mock_db(find_return=_rec(status="safe"))
         with patch.object(jr_module, "db", db), \
              patch.object(jr_module, "_notify_linked_recipients", new=AsyncMock()) as mock_notify:
             result = await jr_module.report_help_requested(_TOKEN, user=_OWNER)
         assert result["ok"] is True
-        mock_notify.assert_called_once()
+        mock_notify.assert_not_called()
+        assert result["told"] == 0 and result["closed"] is True

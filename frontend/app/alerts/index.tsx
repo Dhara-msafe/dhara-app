@@ -20,7 +20,7 @@ const TABS = ['all', 'active', 'completed', 'invitations'] as const;
 const TAB_LABEL: Record<string, string> = { all: 'All', active: 'Active', completed: 'Completed', invitations: 'Invitations' };
 
 const URGENT_TYPES = ['missed_checkin', 'route_deviation', 'help_requested', 'silent_alert', 'location_unavailable'];
-const DONE_TYPES = ['arrival_confirmed', 'journey_completed', 'sharing_ended', 'silent_alert_clear', 'location_back'];
+const DONE_TYPES = ['arrival_confirmed', 'journey_completed', 'says_safe', 'sharing_ended', 'silent_alert_clear', 'location_back'];
 
 function iconFor(type: string): any {
   switch (type) {
@@ -28,6 +28,7 @@ function iconFor(type: string): any {
     case 'route_deviation': return 'navigate-outline';
     case 'help_requested': return 'warning';
     case 'silent_alert': return 'warning';
+    case 'says_safe':
     case 'silent_alert_clear': return 'shield-checkmark';
     case 'journey_started': return 'navigate';
     case 'journey_completed': return 'flag';

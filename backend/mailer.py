@@ -646,8 +646,8 @@ def guardian_journey_ended_email(*, owner_name: str, contact_name: str) -> tuple
     inner = (
         '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
-        f"<b>{escape(owner_name)}</b> says they are safe and has ended their journey. You can no longer "
-        "see their location. DHARA has not confirmed that they reached the destination.</td></tr>"
+        f"<b>{escape(owner_name)}</b> says they are safe and has ended their journey. "
+        "Live location is no longer shared. DHARA has not confirmed that they reached the destination.</td></tr>"
         f"{_circle_note(owner_name)}"
     )
     return subject, _shell(inner, notice=True)
@@ -667,8 +667,8 @@ def guardian_says_safe_email(*, owner_name: str, contact_name: str, said_at: str
     inner = (
         '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
-        f"<b>{escape(owner_name)}</b> tapped I'm safe at {escape(said_at)}. Their journey is still on. "
-        "If you are still worried, please call them.</td></tr>"
+        f"<b>{escape(owner_name)}</b> tapped \"I'm safe\" at {escape(said_at)}. Their journey is still on. "
+        "If you are still worried, call them.</td></tr>"
         f"{link}{_circle_note(owner_name)}"
     )
     return subject, _shell(inner, notice=True)
