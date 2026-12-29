@@ -31,12 +31,6 @@ export type ComingSoonEntry = {
 
 export const COMING_SOON: ComingSoonEntry[] = [
   {
-    routes: ['/session', '/history'],
-    title: 'Ask DHARA (AI legal help)',
-    reason: 'The AI assistant is being moved to our own servers.',
-    icon: 'chatbubbles-outline',
-  },
-  {
     routes: ['/action-plan'],
     title: 'Action plan',
     reason: 'Step-by-step plans for your problem are being prepared.',
