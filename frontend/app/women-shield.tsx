@@ -13,7 +13,7 @@ import { listInvitations } from '@/src/trustedCircle/api';
 import { tr } from '@/src/ui18n';
 import { translate } from '@/src/lang/translate';
 import { Divider } from '@/src/components/dhara/SosPill';
-import { fetchFlags, fetchHelplines, safetyRoute, setCheckin as persistCheckin, getCheckin, getCircle, type Helpline } from '@/src/women/api';
+import { fetchFlags, fetchHelplines, setCheckin as persistCheckin, getCheckin, getCircle, type Helpline } from '@/src/women/api';
 import { loadVisibleRecordings, releaseRecordings } from '@/src/women/evidenceStore'; // Fix (S1-2): count only visible (non-segment) items
 import { noteQuickExit } from '@/src/voice/speechGate';
 import { activateCover } from '@/src/women/coverState';
@@ -46,17 +46,17 @@ const CAMPUS_ENABLED   = process.env.EXPO_PUBLIC_CAMPUS_LAYER === 'true';
 const c = theme.colors;
 const PANIC_LESSON_SEEN_KEY = 'ws_panic_lesson_seen';
 
-const RIGHTS: { key: string; icon: any; scenario: string }[] = [
-  { key: 'ws.r.police', icon: 'ribbon-outline', scenario: 'police_wont_file' },
-  { key: 'ws.r.violence', icon: 'home-outline', scenario: 'violence_at_home' },
-  { key: 'ws.r.thrown', icon: 'exit-outline', scenario: 'thrown_out_of_home' },
-  { key: 'ws.r.dowry', icon: 'card-outline', scenario: 'dowry_demands' },
-  { key: 'ws.r.work', icon: 'briefcase-outline', scenario: 'harassment_at_work' },
-  { key: 'ws.r.stalking', icon: 'eye-off-outline', scenario: 'stalking_online_abuse' },
-  { key: 'ws.r.photos', icon: 'image-outline', scenario: 'private_photos_leaked' },
-  { key: 'ws.r.assault', icon: 'heart-outline', scenario: 'after_assault' },
-  { key: 'ws.r.arrested', icon: 'shield-outline', scenario: 'woman_arrested' },
-  { key: 'ws.r.children', icon: 'people-outline', scenario: 'children_safety' },
+const RIGHTS: { key: string; icon: any }[] = [
+  { key: 'ws.r.police', icon: 'ribbon-outline' },
+  { key: 'ws.r.violence', icon: 'home-outline' },
+  { key: 'ws.r.thrown', icon: 'exit-outline' },
+  { key: 'ws.r.dowry', icon: 'card-outline' },
+  { key: 'ws.r.work', icon: 'briefcase-outline' },
+  { key: 'ws.r.stalking', icon: 'eye-off-outline' },
+  { key: 'ws.r.photos', icon: 'image-outline' },
+  { key: 'ws.r.assault', icon: 'heart-outline' },
+  { key: 'ws.r.arrested', icon: 'shield-outline' },
+  { key: 'ws.r.children', icon: 'people-outline' },
 ];
 
 const HELPLINES = ['112', '181', '14490', '1930', '15100', '14416'];
@@ -178,9 +178,11 @@ export default function WomenShield() {
     router.replace('/(tabs)/home');
   };
 
-  const openScenario = async (scenarioKey: string) => {
-    await safetyRoute({ scenario_key: scenarioKey, lang });
-    router.push({ pathname: '/action-plan', params: { scenario: scenarioKey } });
+  // 29 Dec 2026: the tiles used to open Action plan, which is Coming soon on
+  // every build. They now open Ask with the question filled in; the person sends it.
+  const askRight = (key: string) => {
+    const draft = `${tr(key, lang)}: ${translate('What are my rights?', lang)}`;
+    router.push({ pathname: '/(tabs)', params: { draft, entry: Date.now().toString() } } as any);
   };
 
   // Prefer the verified service directory; fall back to the static labels.
@@ -333,7 +335,7 @@ export default function WomenShield() {
           <Text style={styles.h2sub}>{tr('ws.rights.sub', lang)}</Text>
           <View style={styles.grid}>
             {RIGHTS.map(r => (
-              <Pressable key={r.key} style={(s) => [styles.rightCard, focusRingStyle(s)]} onPress={() => openScenario(r.scenario)} testID={`ws-${r.key}`} accessibilityRole="button" accessibilityLabel={tr(r.key, lang)}>
+              <Pressable key={r.key} style={(s) => [styles.rightCard, focusRingStyle(s)]} onPress={() => askRight(r.key)} testID={`ws-${r.key}`} accessibilityRole="button" accessibilityLabel={tr(r.key, lang)}>
                 <View style={styles.rightIcon}><Ionicons name={r.icon} size={18} color={UI_V22_S4 ? shieldColors.gold : c.darkGold} /></View>
                 <Text style={styles.rightTxt} numberOfLines={3}>{tr(r.key, lang)}</Text>
               </Pressable>

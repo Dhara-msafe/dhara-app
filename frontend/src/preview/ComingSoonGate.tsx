@@ -42,9 +42,9 @@ export function ComingSoonScreen({ entry }: { entry: ComingSoonEntry }) {
                 <View key={i} style={[styles.stripe, { backgroundColor: i % 2 ? c.navy : c.gold }]} />
               ))}
             </View>
-            <Text style={styles.sheetTitle} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} accessibilityRole="header">We're building this</Text>
+            <Text style={styles.sheetTitle} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} accessibilityRole="header">Coming soon</Text>
             <Text style={styles.sheetBody} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>
-              This part of DHARA isn't ready yet. Our team is putting it together and it will arrive in a later update.
+              This part of DHARA will come in a later update.
             </Text>
             <Button label="Back to Home" full testID="coming-soon-home" onPress={goHome} />
           </View>
@@ -53,7 +53,7 @@ export function ComingSoonScreen({ entry }: { entry: ComingSoonEntry }) {
         <View style={styles.body}>
           <BuildingAnimation />
           <Text style={styles.feat} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{entry.title}</Text>
-          <Text style={styles.what} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{entry.reason}</Text>
+          {!!entry.reason && <Text style={styles.what} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{entry.reason}</Text>}
           {entry.danger && (
             <View style={styles.danger} testID="coming-soon-danger">
               <Button label="In danger now? Call 112" full testID="coming-soon-emergency" onPress={() => router.replace('/emergency' as any)} />

@@ -109,7 +109,7 @@ export default function AdminUpiReview() {
       <SafeAreaView style={styles.safe} testID="admin-upi-review-unavailable">
         <View style={styles.centerPad}>
           <Text style={styles.heading}>Not available</Text>
-          <Text style={styles.sub}>This page isn&apos;t available in this build.</Text>
+          <Text style={styles.sub}>This page isn&apos;t available.</Text>
         </View>
       </SafeAreaView>
     );

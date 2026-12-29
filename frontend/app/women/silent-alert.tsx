@@ -1,3 +1,4 @@
+import { formatDateTimeDMY } from '@/src/dateFormat';
 import { useCallback, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator, Switch } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -86,7 +87,7 @@ export default function SilentAlert() {
       const fix = pickEmergencyFix(fresh, last, Date.now());
       if (!fix) throw new Error('Could not find your location in time. Try again outdoors, or send the alert without it.');
       const { point, stale } = fix;
-      setLocation(`My ${stale ? 'last known ' : ''}location at ${new Date(point.timestamp).toLocaleString()}: https://maps.google.com/?q=${point.coords.latitude},${point.coords.longitude}`);
+      setLocation(`My ${stale ? 'last known ' : ''}location at ${formatDateTimeDMY(point.timestamp)}: https://maps.google.com/?q=${point.coords.latitude},${point.coords.longitude}`);
       setCoords({ lat: point.coords.latitude, lng: point.coords.longitude, accuracy: point.coords.accuracy ?? null });
     } catch (e: any) { if (request.current === id) setStatus(e.message || 'Location unavailable. Continue without location.'); }
     finally { if (request.current === id) setBusy(false); }

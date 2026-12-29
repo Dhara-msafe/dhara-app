@@ -19,7 +19,7 @@ export type ComingSoonEntry = {
   /** Route prefixes, matched as the whole path or the path plus "/…". */
   routes: string[];
   title: string;
-  /** Plain reason shown under the title. */
+  /** One line on what it will do, or empty. Never say why it is not open yet. */
   reason: string;
   /** Also gated in phone builds, not only in the web preview (owner, 28 Dec 2026). */
   everywhere?: boolean;
@@ -33,7 +33,7 @@ export const COMING_SOON: ComingSoonEntry[] = [
   {
     routes: ['/action-plan'],
     title: 'Action plan',
-    reason: 'Step-by-step plans for your problem are being prepared.',
+    reason: '',
     everywhere: true,
     danger: true,
     icon: 'list-outline',
@@ -43,20 +43,20 @@ export const COMING_SOON: ComingSoonEntry[] = [
     title: 'Scan a notice',
     // 28 Dec 2026 (Callistus): Coming soon on phones too, and say nothing about
     // whether it works. Open it by removing this entry (and rebuild web + APK).
-    reason: 'Coming soon',
+    reason: '',
     everywhere: true,
     icon: 'scan-outline',
   },
   {
     routes: ['/notetaker', '/intake', '/intake-view', '/intakes', '/lawyer-home', '/advocate-register'],
     title: 'Advocate tools',
-    reason: 'Consultation notes and client intake are being moved to our own servers.',
+    reason: 'Tools for advocates: clients, consultation notes and secure client forms.',
     icon: 'briefcase-outline',
   },
   {
     routes: ['/lookup', '/lookup-results', '/lookup-webview'],
     title: 'Court case lookup',
-    reason: 'The eCourts connection is being set up.',
+    reason: '',
     everywhere: true,
     icon: 'search-outline',
   },
@@ -65,7 +65,7 @@ export const COMING_SOON: ComingSoonEntry[] = [
     title: 'BNS section search',
     // 29 Dec 2026: no row is signed off yet, so the server hides every new
     // section number and a search can't answer. Open it by removing this entry.
-    reason: 'Coming soon',
+    reason: '',
     everywhere: true,
     icon: 'library-outline',
   },

@@ -9,7 +9,7 @@ const KNOWN: Record<string, string> = {
   voice_recordings: 'Voice recordings',
   payment_records: 'Payment records',
   consent_records: 'Consent records',
-  otp_logs: 'OTP logs',
+  otp_logs: 'Sign-in codes',
 };
 
 const ACRONYMS = new Set(['fir', 'otp', 'sms', 'upi', 'id', 'pin', 'sos', 'pdf', 'cnr']);

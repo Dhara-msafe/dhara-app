@@ -123,7 +123,7 @@ export const UI: Record<string, L> = {
   'ws.discreet.hideA11y': { en: 'Hide this page and go to Home', hi: 'यह पेज छिपाएँ और होम पर जाएँ', mr: 'हे पान लपवा आणि होमवर जा', ta: 'இந்தப் பக்கத்தை மறைத்து முகப்புக்குச் செல்ல' },
   'ws.quickexit':    { en: 'Quick exit', hi: 'तुरंत बाहर', mr: 'पटकन बाहेर', ta: 'உடனே வெளியேற' },
   'ws.rights':       { en: 'Know your rights', hi: 'अपने अधिकार जानें', mr: 'तुमचे हक्क जाणून घ्या', ta: 'உங்கள் உரிமைகளைத் தெரிந்துகொள்ளுங்கள்' },
-  'ws.rights.sub':   { en: 'Two-sentence answers, read aloud', hi: 'दो लाइन में जवाब, बोलकर', mr: 'दोन वाक्यांत उत्तरे, वाचून दाखवली जातात', ta: 'இரண்டு வரியில் பதில், சத்தமாகப் படித்துக் காட்டும்' },
+  'ws.rights.sub':   { en: 'Tap one to ask DHARA about it' },
   'ws.r.police':     { en: 'Police won\u2019t file', hi: 'पुलिस शिकायत नहीं लिख रही', mr: 'पोलीस तक्रार घेत नाहीत', ta: 'போலீஸ் புகாரை எடுக்கவில்லை' },
   'ws.r.violence':   { en: 'Violence at home', hi: 'घर में हिंसा', mr: 'घरात हिंसा', ta: 'வீட்டில் வன்முறை' },
   'ws.r.thrown':     { en: 'Thrown out of home', hi: 'घर से निकाल दिया', mr: 'घराबाहेर काढले', ta: 'வீட்டை விட்டு விரட்டினார்கள்' },

@@ -52,9 +52,9 @@ export default function AllHelp() {
       { icon: 'library-outline', title: tr('all.bail', lang), sub: tr('all.bail.sub', lang), route: '/action-plan' },
     ] },
     { id: 'everyday', label: tr('all.sec.everyday', lang), cards: [
-      { icon: 'cart-outline', title: tr('j.consumer', lang), sub: tr('all.consumer.sub', lang), route: '/action-plan' },
-      { icon: 'home-outline', title: tr('all.rent', lang), sub: tr('all.rent.sub', lang), route: '/action-plan' },
-      { icon: 'briefcase-outline', title: tr('all.work', lang), sub: tr('all.work.sub', lang), route: '/action-plan' },
+      { icon: 'cart-outline', title: tr('j.consumer', lang), sub: tr('all.consumer.sub', lang), route: '/drafts/consumer_notice' },
+      { icon: 'home-outline', title: tr('all.rent', lang), sub: 'Security deposit refund notice', route: '/drafts/deposit_refund' },
+      { icon: 'briefcase-outline', title: tr('all.work', lang), sub: 'Unpaid salary demand notice', route: '/drafts/unpaid_salary' },
       ...(EXPERT_REVIEWS_ENABLED ? [{ icon: 'ribbon-outline', title: 'Expert reviews', sub: 'A named professional checks and signs off your contract, HR handbook or cash flow', route: '/expert-reviews', isNew: true }] : []),
       { icon: 'checkbox-outline', title: tr('j.voter', lang), sub: tr('all.voter.sub', lang), route: '/(tabs)/voter-roll' },
       { icon: 'desktop-outline', title: tr('j.cyber', lang), sub: tr('all.cyber.sub', lang), route: '/fraud-checklist' },

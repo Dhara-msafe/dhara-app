@@ -761,7 +761,7 @@ export default function DataPrivacyScreen() {
             <Text style={styles.actionTitle}>Family Journey</Text>
             <Text style={styles.actionSub}>
               {fjEnabled
-                ? 'On — a contact is only messaged when you press Send yourself. No location is collected.'
+                ? 'On. The family members you pick get updates by app, WhatsApp or email. Your location is not collected.'
                 : 'Off — hidden everywhere in DHARA.'}
             </Text>
           </View>
@@ -774,17 +774,6 @@ export default function DataPrivacyScreen() {
             thumbColor="#fff"
           />
         </View>
-
-        {/* ══════════════════════════════════════════════════════════
-            SECTION 4 — Our commitments  (static, no accordion)
-            ══════════════════════════════════════════════════════════ */}
-        <Text style={[styles.sectionHeader, { marginTop: theme.spacing.xl }]}>Our commitments</Text>
-
-        <Text style={styles.reviewNote}>
-          Pending legal and implementation review. This flow is intended to support rights under
-          India&apos;s DPDP Act 2023. It is not a certification and has
-          not been confirmed as sufficient.
-        </Text>
 
         <Text style={styles.operatorNote}>
           {`${operatorName} · ${operatorPlace}`}
@@ -1008,11 +997,6 @@ const styles = StyleSheet.create({
     color: UI_REVISION_V1 ? theme.colors.onSurfaceSecondary : theme.colors.onSurfaceTertiary,
     lineHeight: 17,
     marginTop: theme.spacing.md,
-  },
-  reviewNote: {
-    fontFamily: 'Inter', fontSize: 12,
-    color: theme.colors.onSurfaceSecondary,
-    lineHeight: 16,
   },
 
   // ── Consent record card (Screen 54) ───────────────────────────────────────
