@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { useRightsCard } from '@/src/hooks/useRightsCard';
+import { useRightsGuide } from '@/src/hooks/useRightsGuide';
 import { useScreenSpeech } from '@/src/hooks/useScreenSpeech';
 import { openPhone } from '@/src/women/helpActions';
 import { UI_REVISION_V1 } from '@/src/designRevision';
@@ -41,6 +42,11 @@ export default function OfficerCard() {
   const [silent, setSilent] = useState(false);
 
   const card = res?.card;
+  // 29 Dec 2026: with no released card, show what the Rights tab already says.
+  const scenario = params.scenario || 'police_wont_file';
+  const [guideTry, setGuideTry] = useState(0);
+  const { guide, english, loading: guideLoading } = useRightsGuide(scenario, language.code, !loading && !card, guideTry);
+  const tryAgain = () => { retry(); setGuideTry((n) => n + 1); };
 
   // A4 — Silent toggle: nothing is ever spoken aloud at a counter unless the
   // citizen explicitly leaves Silent off. Stop immediately if she flips it on.
@@ -76,7 +82,7 @@ export default function OfficerCard() {
       </View>
       <ScrollView contentContainerStyle={{ padding: 22, paddingBottom: insets.bottom + 40 }}>
         <Text style={styles.kicker}>SHOW THIS TO THE OFFICER</Text>
-        {loading ? <ActivityIndicator testID="officer-loading" color={c.gold} /> : card ? (
+        {loading || (!card && guideLoading) ? <ActivityIndicator testID="officer-loading" color={c.gold} /> : card ? (
           <>
             <Pressable onPress={speakVerdict} disabled={silent} testID="officer-speak-verdict">
               <Text testID="officer-verdict" style={styles.big}>{card.verdict}</Text>
@@ -110,7 +116,7 @@ export default function OfficerCard() {
                 <Text style={styles.revealTxt}>
                   {card.law?.length
                     ? card.law.map((l: any, i: number) => `${l.act} ${l.section}${l.status ? ` (${l.status})` : ''}`).join('\n')
-                    : 'Source citation is pending advocate review.'}
+                    : 'Ask DHARA about this'}
                 </Text>
               </View>
             )}
@@ -122,18 +128,27 @@ export default function OfficerCard() {
           </>
         ) : (
           <>
-            {/* Show matched scenario name if we got a result but no card */}
-            {res?.scenario_key && (
-              <View style={styles.scenarioBox}>
-                <Ionicons name="search-circle-outline" size={18} color={c.gold} />
-                <Text style={styles.scenarioTxt}>
-                  {SCENARIO_TITLES[res.scenario_key] || res.scenario_key.replace(/_/g, ' ')}
-                </Text>
+            <View style={styles.scenarioBox}>
+              <Ionicons name="shield-checkmark-outline" size={18} color={c.gold} />
+              <Text style={styles.scenarioTxt}>{SCENARIO_TITLES[scenario] || scenario.replace(/_/g, ' ')}</Text>
+            </View>
+            {guide ? (
+              <View testID="officer-guide">
+                {[guide, ...(english ? [english] : [])].map((g, n) => (
+                  <View key={n} style={n ? styles.originalBox : undefined}>
+                    {n > 0 && <Text style={styles.originalLabel}>ENGLISH (for the officer)</Text>}
+                    {g.points.map((p, i) => (
+                      <View key={i} style={styles.guideRow}>
+                        <Text style={styles.guideNum}>{i + 1}</Text>
+                        <Text style={styles.guideTxt}>{p}</Text>
+                      </View>
+                    ))}
+                    {!!g.law && <View style={styles.lawChip}><Ionicons name="book-outline" size={15} color={UI_V22_S3 ? c.navy : '#fff'} /><Text style={[styles.lawTxt, { flexShrink: 1 }]}>{g.law}</Text></View>}
+                  </View>
+                ))}
               </View>
-            )}
-            {/* 27 Nov: a failed load is a small, calm notice — it used to fill
-                half the screen in the headline size. */}
-            {error ? (
+            ) : error ? (
+              /* 27 Nov: a failed load is a small, calm notice. */
               <View testID="officer-unavailable" style={styles.errBox} accessibilityLiveRegion="polite">
                 <Ionicons name="cloud-offline-outline" size={22} color={c.muted} />
                 <View style={{ flex: 1 }}>
@@ -142,18 +157,9 @@ export default function OfficerCard() {
                 </View>
               </View>
             ) : (
-              <Text testID="officer-unavailable" style={styles.big}>
-                A rights card for this situation is being reviewed by an advocate.
-              </Text>
+              <Text testID="officer-ask" style={styles.why}>Ask DHARA about this</Text>
             )}
-            <View style={styles.pendingChip}>
-              <Ionicons name="time-outline" size={14} color={c.navy} />
-              <Text style={styles.pendingTxt}>Detailed law citations are pending advocate review before release</Text>
-            </View>
-            <Text style={styles.why}>
-              Ask DHARA your question below — it checks live law before answering, even without a pre-built card.
-            </Text>
-            {!!error && <Pressable testID="officer-retry" style={[styles.askBtn, styles.retryBtn]} onPress={retry} accessibilityRole="button"><Text style={[styles.askTxt, { color: '#fff' }]}>Try again</Text></Pressable>}
+            {!!error && !guide && <Pressable testID="officer-retry" style={[styles.askBtn, styles.retryBtn]} onPress={tryAgain} accessibilityRole="button"><Text style={[styles.askTxt, { color: '#fff' }]}>Try again</Text></Pressable>}
             <Pressable testID="officer-ask-dhara" style={styles.askBtn} onPress={() => router.push({ pathname: '/(tabs)', params: { autostartMic: Date.now().toString() } })}>
               <Ionicons name="mic" size={18} color={c.navy} />
               <Text style={styles.askTxt}>Ask DHARA now</Text>
@@ -193,8 +199,9 @@ const styles = StyleSheet.create({
     : { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, alignSelf: 'flex-start', marginTop: 16 },
   lawTxt: { color: UI_V22_S3 ? c.navy : '#fff', fontFamily: theme.fonts.bodySemiBold, fontSize: 13 },
   why: { color: UI_V22_S3 ? c.muted : c.onNavyMuted, fontFamily: theme.fonts.body, fontSize: 15, lineHeight: 23, marginTop: 18 },
-  pendingChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.gold, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, alignSelf: 'flex-start', marginTop: 18 },
-  pendingTxt: { color: c.navy, fontFamily: theme.fonts.bodySemiBold, fontSize: 12 },
+  guideRow: { flexDirection: 'row', gap: 12, marginTop: 14 },
+  guideNum: { width: 26, height: 26, borderRadius: 13, overflow: 'hidden', backgroundColor: c.navy, color: '#fff', textAlign: 'center', lineHeight: 26, fontFamily: theme.fonts.bodyBold, fontSize: 13 },
+  guideTxt: { flex: 1, color: UI_V22_S3 ? c.ink : '#fff', fontFamily: theme.fonts.bodySemiBold, fontSize: 16, lineHeight: 24 },
   askBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.gold, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignSelf: 'flex-start', marginTop: 20 },
   askTxt: { color: c.navy, fontFamily: theme.fonts.bodyBold, fontSize: 14 },
   retryBtn: { backgroundColor: c.navy, borderRadius: 14, minHeight: 48, justifyContent: 'center' },

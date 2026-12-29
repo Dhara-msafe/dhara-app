@@ -64,7 +64,7 @@ const FEATURES: {
   {
     icon: 'flash-outline', iconBg: '#FFE8C6', iconColor: c.darkGold,
     title: 'Take action',
-    body: 'File complaints, draft legal notices, scan documents. DHARA guides you step by step.',
+    body: 'Draft police complaints and legal notices. DHARA guides you step by step.',
   },
   {
     icon: 'shield-half-outline', iconBg: '#F8C8D4', iconColor: c.emergencyRed,

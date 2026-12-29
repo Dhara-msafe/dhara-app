@@ -46,12 +46,15 @@ test('header keeps its existing navy background — not reskinned (already dark)
 test('rights-grid, tool-card and helpline-card surfaces switch to the shield card background', () => {
   assert.match(screen, /rightCard: UI_V22_S4\s*\n\s*\? \{ width: '47\.5%', [^]*?backgroundColor: shieldColors\.cardBg,/);
   assert.match(screen, /toolCard: UI_V22_S4\s*\n\s*\? \{ backgroundColor: shieldColors\.cardBg,/);
-  assert.match(screen, /hlCard: UI_V22_S4\s*\n\s*\? \{ width: '31%', backgroundColor: shieldColors\.cardBg,/);
+  assert.match(screen, /hlList: \{[^\n]*backgroundColor: UI_V22_S4 \? shieldColors\.cardBg : c\.surface/);
 });
 
 test('UI_V22_P6 (tap-to-call dialler) branching is untouched', () => {
   assert.match(screen, /icon="school-outline" title="Anti-Ragging helpline"/);
-  assert.match(screen, /shownHelplines\.map\(h => \(UI_V22_P6 \? \(/);
+  assert.match(screen, /\{UI_V22_P6 \? \(\s*\n\s*<>[\s\S]*?testID=\{`hl-\$\{h\.num\}`\}/);
+  // 112 is the red card; the other helplines are listed under it, none left out.
+  assert.match(screen, /shownHelplines\.filter\(h => h\.num === '112'\)/);
+  assert.match(screen, /shownHelplines\.filter\(h => h\.num !== '112'\)/);
   assert.match(screen, /onPress=\{async \(\) => setDialStatus\(await openPhone\(h\.num\)\)\}/);
 });
 

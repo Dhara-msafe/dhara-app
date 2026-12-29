@@ -165,7 +165,7 @@ export async function catchUpProofs(scope: string, items: RecordingItem[], token
 
 /** Within 10 min of the phone's own time = the server confirms the capture
  * time; later than that it only confirms the item existed by then. */
-export function proofLine(entry: ManifestEntry | null | undefined, fmt: (iso: string) => string = (s) => new Date(s).toLocaleString()): string {
+export function proofLine(entry: ManifestEntry | null | undefined, fmt: (iso: string) => string = (s) => new Date(s).toLocaleString('en-IN')): string {
   if (!entry) return 'Saved on this phone';
   if (entry.anchor?.serverTime) {
     const gap = Math.abs(Date.parse(entry.anchor.serverTime) - Date.parse(entry.createdAt));

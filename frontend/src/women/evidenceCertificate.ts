@@ -20,13 +20,13 @@ function buildHtml(item: RecordingItem, entry: ManifestEntry): string {
     ? `${entry.gps.lat.toFixed(6)}, ${entry.gps.lng.toFixed(6)} (accuracy ~${Math.round(entry.gps.accuracy || 0)}m)`
     : 'Not recorded — citizen did not attach a location to this item.';
   const anchorLine = entry.anchor
-    ? `Receipt ${entry.anchor.receiptId} — DHARA server time ${new Date(entry.anchor.serverTime).toLocaleString()}`
+    ? `Receipt ${entry.anchor.receiptId} — DHARA server time ${new Date(entry.anchor.serverTime).toLocaleString('en-IN')}`
     : 'Not yet timestamped by the server.';
   const sealLine = entry.sealHash
     ? `${entry.sealHash} = SHA-256 of "file hash | phone time | location". Only this value and the phone time were sent to DHARA; the file and the location never left the phone.`
     : 'Not sealed.';
   const backupLine = entry.backup
-    ? `Encrypted copy stored at ${new Date(entry.backup.uploadedAt).toLocaleString()}`
+    ? `Encrypted copy stored at ${new Date(entry.backup.uploadedAt).toLocaleString('en-IN')}`
     : 'Not backed up to cloud storage.';
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
 <style>@page{size:A4;margin:20mm;}
@@ -44,7 +44,7 @@ td:first-child{font-weight:bold;width:200px;color:#082B4F;word-break:normal;}
 <div class="warn"><strong>CITIZEN-PREPARED DRAFT — NOT AN OFFICIAL CERTIFICATE.</strong> Complete every blank below, verify each detail yourself, and have it signed/attested as your advocate or the police station advises before relying on it for a Section 63, Bharatiya Sakshya Adhiniyam 2023 (electronic record) certification.</div>
 <table>
 <tr><td>Record type</td><td>${esc(item.type)}</td></tr>
-<tr><td>Captured on device at</td><td>${esc(new Date(item.createdAt).toLocaleString())}</td></tr>
+<tr><td>Captured on device at</td><td>${esc(new Date(item.createdAt).toLocaleString('en-IN'))}</td></tr>
 <tr><td>Location at capture</td><td>${esc(gpsLine)}</td></tr>
 <tr><td>File hash (SHA-256)</td><td>${esc(entry.sha256)}</td></tr>
 <tr><td>Chain hash (links to the item recorded before it)</td><td>${esc(entry.chainHash)}</td></tr>

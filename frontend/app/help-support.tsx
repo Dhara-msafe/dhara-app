@@ -46,7 +46,7 @@ export default function HelpSupport() {
   const [open, setOpen] = useState<number | null>(null);
 
   return (
-    <SafeAreaView style={styles.safe} testID="help-support-screen">
+    <SafeAreaView style={styles.safe} edges={['bottom', 'left', 'right']} testID="help-support-screen">
       <PageTitleRow title="Help & Support" subtitle="Get help fast, or learn how DHARA works" onBack={back} backTestID="help-back" testID="help-title" />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.section}>Emergency</Text>

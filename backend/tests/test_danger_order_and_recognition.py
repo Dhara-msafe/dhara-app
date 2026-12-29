@@ -94,16 +94,16 @@ def test_greetings_still_get_conversational_reply(msg):
 def test_danger_computed_before_every_shortcut_in_chat_stream():
     start = SRC.index("async def chat_stream(")
     body = SRC[start:]
-    first_emergency = body.index("_emergency = _is_immediate_danger(body.message)")
+    first_emergency = body.index("_emergency = _self_harm or _is_immediate_danger(body.message)")
     for marker in ("_c1_pre = (", "is_bare_distress(body.message):", "classify_conversational_intent(body.message, body.language)"):
         assert first_emergency < body.index(marker), marker
-    assert body.count("_emergency = _is_immediate_danger") == 1
+    assert body.count("_is_immediate_danger(body.message)") == 1
 
 
 def test_sos_fast_path_skipped_when_danger():
     i = SRC.index("# ── SOS fast-path")
     gate = SRC[i:i + 800]
-    assert "and not _emergency and is_bare_distress(body.message)" in gate
+    assert "if _care_only or not _emergency:\n        _sos_reply = _distress_reply(" in gate
 
 
 def test_gujarati_sos_is_single_script():

@@ -212,7 +212,7 @@ export default function MyDataScreen() {
         {/* ── Activity ── */}
         <SectionCard title="Your Activity" icon="bar-chart-outline">
           <DataRow label="Questions asked" value={String(activity.total_questions)} />
-          <DataRow label="FIR sessions"    value={String(activity.fir_sessions)}    />
+          <DataRow label="Police complaints" value={String(activity.fir_sessions)}    />
           <DataRow label="Saved answers"   value={String(activity.saved_answers)}   last />
         </SectionCard>
 
@@ -237,7 +237,7 @@ export default function MyDataScreen() {
 
         {/* ── Retention ── */}
         <SectionCard title="How Long We Keep Your Data" icon="time-outline">
-          {Object.entries(retention).map(([key, val], i, arr) => (
+          {Object.entries(retention).filter(([key]) => PRO_UPGRADE_ENABLED || key !== 'payment_records').map(([key, val], i, arr) => (
             <DataRow
               key={key}
               label={UI_V22_MYDATA ? retentionLabel(key) : key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
@@ -254,7 +254,7 @@ export default function MyDataScreen() {
             onPress={handleExport}
             disabled={exporting}
             accessibilityRole="button"
-            accessibilityLabel={exporting ? 'Preparing export' : 'Export my data as JSON, downloads a copy of your consent record'}
+            accessibilityLabel={exporting ? 'Preparing export' : 'Download my data'}
             accessibilityState={{ disabled: exporting, busy: exporting }}
           >
             {exporting
@@ -262,7 +262,7 @@ export default function MyDataScreen() {
               : <Ionicons name="download-outline" size={20} color="#fff" />
             }
             <Text style={styles.exportBtnText}>
-              {exporting ? 'Preparing export…' : 'Export my data (JSON)'}
+              {exporting ? 'Preparing export…' : 'Download my data'}
             </Text>
           </Pressable>
           {exportFailed && (

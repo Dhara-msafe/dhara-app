@@ -293,7 +293,7 @@ export default function Login() {
                 </>
               )}
             </Pressable>
-            <Text style={styles.guestBody}>Ask up to 5 legal questions free, no account needed.</Text>
+            <Text style={styles.guestBody}>Ask legal questions free, no account needed.</Text>
             {/* 14 Dec 2026 (Callistus): a clear way in for under-18s. */}
             <Pressable testID="login-under18-link" onPress={() => router.push('/under-18' as any)} accessibilityRole="link" accessibilityLabel="Under 18? See what you can use" style={(s) => [{ paddingVertical: 8, alignItems: 'center' }, focusRingStyle(s)]}>
               <Text style={styles.guestBody}>Under 18? <Text style={{ textDecorationLine: 'underline' }}>See what you can use</Text></Text>
@@ -301,8 +301,8 @@ export default function Login() {
           </View>
 
           </View>
-          <Text style={styles.footer}>सत्य • अहिंसा • अधिकार</Text>
-          <Text testID="login-copyright" style={styles.copyright}>© {new Date().getFullYear()} Callistus Moses · An Msafe product</Text>
+          <Text style={styles.footer}>Truth • Non-violence • Rights</Text>
+          <Text testID="login-copyright" style={styles.copyright}>© {new Date().getFullYear()} Calviltech Digital Solutions Pvt Ltd</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

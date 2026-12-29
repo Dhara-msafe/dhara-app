@@ -26,7 +26,7 @@ test('every backend retention key gets a plain label with correct acronyms', () 
   assert.ok(keys.length >= 6, 'found the backend keys');
   const expected = {
     chat_history: 'Chat history', fir_drafts: 'FIR drafts', voice_recordings: 'Voice recordings',
-    payment_records: 'Payment records', consent_records: 'Consent records', otp_logs: 'OTP logs',
+    payment_records: 'Payment records', consent_records: 'Consent records', otp_logs: 'Sign-in codes',
   };
   for (const k of keys) assert.equal(retentionLabel(k), expected[k] ?? retentionLabel(k));
   for (const [k, v] of Object.entries(expected)) assert.equal(retentionLabel(k), v);

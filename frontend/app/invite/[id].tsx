@@ -77,7 +77,10 @@ export default function InviteDetail() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.background }}>
         <ScreenHeader title="Trusted Circle invitation" />
-        <View style={styles.center}><Text style={styles.hint}>This invitation could not be found.</Text></View>
+        <View style={styles.center}>
+          <Text style={styles.hint}>This invitation could not be found.</Text>
+          <Text style={styles.hint}>Ask the person who invited you to send it again.</Text>
+        </View>
       </SafeAreaView>
     );
   }

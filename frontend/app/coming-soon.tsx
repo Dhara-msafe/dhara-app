@@ -38,9 +38,9 @@ export default function ComingSoonScreen() {
               <View key={i} style={[s.stripe, { backgroundColor: i % 2 ? c.navy : c.gold }]} />
             ))}
           </View>
-          <Text style={s.sheetTitle} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} accessibilityRole="header">We're building this</Text>
+          <Text style={s.sheetTitle} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} accessibilityRole="header">Coming soon</Text>
           <Text style={s.sheetBody} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>
-            This part of DHARA isn't ready yet. Our team is putting it together and it will arrive in a later update.
+            This part of DHARA will come in a later update.
           </Text>
           <Button label="Back to Home" full testID="coming-soon-back" onPress={goHome} />
         </View>
@@ -49,7 +49,6 @@ export default function ComingSoonScreen() {
       <View style={s.body}>
         <BuildingAnimation />
         <Text style={s.feat} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{name}</Text>
-        {!!f?.hi && <Text style={s.hi} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{f.hi}</Text>}
         {!!f?.what && <Text style={s.what} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{f.what}</Text>}
       </View>
     </Screen>

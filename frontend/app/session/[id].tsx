@@ -40,6 +40,7 @@ export default function SessionView() {
       try {
         const r = await fetch(`${API_BASE}/api/chat/sessions/${id}/messages`, { headers: { Authorization: `Bearer ${token}` } });
         const data = await r.json();
+        if (!r.ok || !Array.isArray(data.messages)) return;
         setSession(data.session);
         setMessages(data.messages);
       } catch {}
@@ -121,6 +122,8 @@ export default function SessionView() {
       </View>
       {loading ? (
         <View style={styles.center}><ActivityIndicator color={theme.colors.brand} /></View>
+      ) : !session ? (
+        <View style={styles.center} testID="session-not-found"><Text style={styles.missing}>This chat could not be found.</Text></View>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll}>
           {messages.map((m, i) => (
@@ -169,6 +172,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: theme.spacing.lg, borderBottomWidth: 1, borderBottomColor: theme.colors.divider },
   title: { flex: 1, textAlign: 'center', fontFamily: theme.fonts.display, fontSize: 15, color: theme.colors.brand, fontWeight: '700', marginHorizontal: theme.spacing.md },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  missing: { fontFamily: theme.fonts.body, fontSize: 14, color: theme.colors.muted, textAlign: 'center', padding: theme.spacing.lg },
   scroll: { padding: theme.spacing.lg, paddingBottom: theme.spacing.xxl },
   msg: { marginBottom: theme.spacing.lg, borderRadius: theme.radius.lg, padding: theme.spacing.lg },
   userMsg: { backgroundColor: theme.colors.brand, alignSelf: 'flex-end', maxWidth: '90%', borderBottomRightRadius: 4 },

@@ -16,10 +16,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 const { detectFirIntent, civilComplaintAction } = await import(join(root, 'src', 'chat', 'messageUtils.ts'));
 
-test("owner's example: consumer complaint -> no FIR card, consumer steps instead", () => {
+test("owner's example: consumer complaint -> no FIR card, consumer notice instead", () => {
   const q = 'What is the time limit to file a consumer complaint?';
   assert.equal(detectFirIntent(q), false);
-  assert.deepEqual(civilComplaintAction(q), { label: 'See the steps for a consumer complaint', route: '/action-plan', icon: 'cart-outline' });
+  assert.deepEqual(civilComplaintAction(q), { label: 'Notice for a bad product or service', route: '/drafts/consumer_notice', icon: 'cart-outline' });
 });
 
 test('crime and danger questions still get the FIR card (and no civil action)', () => {
@@ -44,7 +44,7 @@ test('civil complaints get the matching ready notice', () => {
     ['How do I file a complaint against my landlord for my deposit?', '/drafts/deposit_refund'],
     ['My employer has not paid my salary, how do I file a complaint?', '/drafts/unpaid_salary'],
     ['Can I file a case for a cheque bounce?', '/drafts/cheque_bounce'],
-    ['How to file a complaint for a defective product refund', '/action-plan'],
+    ['How to file a complaint for a defective product refund', '/drafts/consumer_notice'],
   ];
   for (const [q, route] of cases) {
     assert.equal(detectFirIntent(q), false, `no FIR card: ${q}`);

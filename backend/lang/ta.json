@@ -88,7 +88,7 @@
  "DHARA account verification code: {0}": "DHARA கணக்கைச் சரிபார்க்கும் கோட்: {0}",
  "Hi {0}, welcome to DHARA. Enter this code in the DHARA app to confirm your email address and finish creating your account.": "வணக்கம் {0}, DHARA-வுக்கு வரவேற்கிறோம். உங்கள் இமெயில் முகவரியை உறுதி செய்து கணக்கை உருவாக்கி முடிக்க, இந்தக் கோடை DHARA ஆப்பில் டைப் செய்யுங்கள்.",
  "This code expires in {0} minutes and can be used once. If you did not create a DHARA account, ignore this email.": "இந்தக் கோட் {0} நிமிடத்தில் காலாவதியாகும், ஒரு முறை மட்டுமே பயன்படுத்தலாம். நீங்கள் DHARA கணக்கு உருவாக்கவில்லை என்றால், இந்த இமெயிலை விட்டுவிடுங்கள்.",
- "DHARA is an MSafe product by Calviltech Digital Solutions.": "DHARA என்பது Calviltech Digital Solutions-இன் MSafe தயாரிப்பு.",
+ "DHARA is a product of Calviltech Digital Solutions.": "DHARA என்பது Calviltech Digital Solutions-இன் தயாரிப்பு.",
  "Confirm deletion of your Dhara account": "உங்கள் Dhara கணக்கை டெலிட் செய்வதை உறுதி செய்யுங்கள்",
  "Hi {0}, use this code to confirm deleting your Dhara account. Your account and all its data will be permanently deleted 30 days after you confirm. Signing in before then cancels the deletion.": "வணக்கம் {0}, உங்கள் Dhara கணக்கை டெலிட் செய்வதை உறுதி செய்ய இந்தக் கோடைப் பயன்படுத்துங்கள். உறுதி செய்த 30 நாளில் உங்கள் கணக்கும் அதன் எல்லாத் தகவலும் நிரந்தரமாக டெலிட் ஆகும். அதற்கு முன் உள்நுழைந்தால் டெலிட் ரத்தாகும்.",
  "This code expires in {0} minutes and can be used once. If you did not request this, ignore this email — your account will not be deleted without it.": "இந்தக் கோட் {0} நிமிடத்தில் காலாவதியாகும், ஒரு முறை மட்டுமே பயன்படுத்தலாம். நீங்கள் கேட்கவில்லை என்றால், இந்த இமெயிலை விட்டுவிடுங்கள். கோட் இல்லாமல் உங்கள் கணக்கு டெலிட் ஆகாது.",

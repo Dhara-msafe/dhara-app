@@ -13,7 +13,7 @@ import { focusRingStyle } from '@/src/a11yFocus';
 
 import { FirstTip } from '@/src/guide/FirstTip';
 import { tr } from '@/src/ui18n';
-import { GlossCard, type GlossTone } from '@/src/ui/GlossCard';
+import { GlossCard } from '@/src/ui/GlossCard';
 import { comingSoonFor } from '@/src/preview/comingSoon';
 import { hasOwnRightsTopic, parseTopics } from '@/src/rightsTopics';
 import { RightsTopicSheet } from '@/src/ui/RightsTopicSheet';
@@ -31,16 +31,6 @@ const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
 };
 
 // Icon colours, one per topic so the cards are easy to tell apart.
-const TONES: Record<string, GlossTone> = {
-  'police-stop': ['#3B82D6', '#123F78'],
-  arrest: ['#7C6BD6', '#3A2C86'],
-  fir: ['#2F9E9A', '#0E5557'],
-  'women-safety': ['#E0689A', '#8E2356'],
-  traffic: ['#F0A044', '#A2560D'],
-  rti: ['#4C9BE0', '#1C5590'],
-  consumer: ['#46AE78', '#13623B'],
-  'domestic-violence': ['#E27A63', '#94311E'],
-};
 
 // Last good copy per language, so the page still opens with no internet.
 const TOPICS_CACHE = (lang: string) => `dhara_rights_topics_v1_${lang}`;
@@ -133,7 +123,6 @@ export default function Rights() {
           <GlossCard
             solid
             testID="women-entry-card"
-            tone={[primaryInterest.color, primaryInterest.color]}
             icon="shield-checkmark"
             title="Women's Shield"
             subtitle="Evidence locker · Safe journey · Trusted circle"
@@ -144,7 +133,6 @@ export default function Rights() {
           <GlossCard
             solid
             testID="fir-entry-card"
-            tone={[theme.colors.primaryMid, theme.colors.deepNavy]}
             icon="document-text"
             title={tr('rights.fir', lang)}
             subtitle={firComingSoon ? tr('rights.soon', lang) : tr('rights.firSub', lang)}
@@ -174,7 +162,6 @@ export default function Rights() {
           <GlossCard
             key={t.id}
             testID={`topic-${t.id}`}
-            tone={TONES[t.id]}
             icon={ICON_MAP[t.icon] || 'library-outline'}
             title={t.title}
             subtitle={t.summary}
@@ -188,7 +175,7 @@ export default function Rights() {
         topic={open}
         lang={lang}
         icon={(open && ICON_MAP[open.icon]) || 'library-outline'}
-        color={(open && TONES[open.id]?.[0]) || theme.colors.brand}
+        color={theme.colors.navy}
         onClose={() => setOpen(null)}
         onAskMore={(topicId) => {
           setOpen(null);
