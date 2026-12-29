@@ -46,6 +46,7 @@ _TITLES = {
     "silent_alert_clear":    "Silent alert cancelled",
     "arrival_confirmed":     "Arrived safely",
     "journey_completed":     "Journey ended",
+    "says_safe":             "Says they are safe",
     "location_unavailable":  "Location temporarily unavailable",
     "location_back":         "Back online",
     "not_moving":            "Not moving",
@@ -59,7 +60,7 @@ URGENT_ALERT_TYPES = frozenset({"help_requested", "missed_checkin", "silent_aler
 _ALERT_COLOURS = {
     "help_requested": "#C62828", "silent_alert": "#C62828", "missed_checkin": "#E08A00",
     "route_deviation": "#E08A00", "location_unavailable": "#C62828", "not_moving": "#E08A00",
-    "arrival_confirmed": "#1E8E4A", "journey_completed": "#1E8E4A", "silent_alert_clear": "#1E8E4A",
+    "arrival_confirmed": "#1E8E4A", "journey_completed": "#1E8E4A", "says_safe": "#1E8E4A", "silent_alert_clear": "#1E8E4A",
     "location_back": "#1E8E4A",
 }
 
@@ -90,8 +91,11 @@ def circle_push_text(type_: str, owner_name: str) -> tuple[str, str]:
         "not_moving": (f"⏸ {who} hasn't moved for a while",
                        f"{who} has not moved for over 15 minutes and hasn't answered. Open DHARA to see where they are, then call {who}."),
         "arrival_confirmed": (f"✅ {who} arrived safely", f"{who} is at the destination and closed the journey. No action needed."),
-        "journey_completed": (f"{who} ended the journey",
-                              f"{who} closed it from their phone. DHARA has not confirmed that {who} reached the destination."),
+        # 29 Dec 2026 (Callistus): the message says what the button said.
+        "says_safe": (f"✅ {who} says they are safe",
+                      f"{who}'s journey is still on. If you are still worried, call {who}."),
+        "journey_completed": (f"✅ {who} says they are safe",
+                              f"{who} ended the journey. DHARA has not confirmed that {who} reached the destination."),
         "sharing_ended": (f"{who} stopped sharing", f"{who}'s live location is no longer shared with you."),
         "journey_status": (f"{who}'s journey was updated", "Open DHARA to see what changed."),
     }
@@ -123,7 +127,11 @@ _TYPE_PERMISSION_KEY = {
     "silent_alert_clear":   "emergency_requests",   # 18 Dec 2026: same people who got the alert
     "arrival_confirmed":    "expected_arrival",
     "journey_completed":    "expected_arrival",
+    # 29 Dec 2026: ends a help request or a missed check-in, so everyone who
+    # may be told about either is told this too (see _type_permission_granted).
+    "says_safe":            "expected_arrival",
 }
+_ANY_OF_PERMISSIONS = {"says_safe": ("expected_arrival", "emergency_requests", "missed_checkin")}
 
 
 def _type_permission_granted(alert_type: str, link: Optional[dict]) -> bool:
@@ -138,8 +146,11 @@ def _type_permission_granted(alert_type: str, link: Optional[dict]) -> bool:
     currently allow, it only ever narrows."""
     if not link or link.get("status") != "accepted":
         return False
+    perms = link.get("permissions") or {}
+    if alert_type in _ANY_OF_PERMISSIONS:
+        return any(perms.get(k) is True for k in _ANY_OF_PERMISSIONS[alert_type])
     perm_key = _TYPE_PERMISSION_KEY.get(alert_type, "journey_status")
-    return (link.get("permissions") or {}).get(perm_key) is True
+    return perms.get(perm_key) is True
 
 
 def _exact_location_permission_live(link: Optional[dict], journey: Optional[dict] = None) -> bool:
@@ -234,7 +245,8 @@ def _public_alert(a: dict, link: Optional[dict] = None, journey: Optional[dict] 
 # person's routine journey updates. Mute is labelled "Mute routine journey
 # updates" on the invite screen; it must never silence the alerts that mean
 # the traveller may need help.
-_ALWAYS_PUSH_TYPES = frozenset({"missed_checkin", "help_requested", "silent_alert", "silent_alert_clear"})
+_ALWAYS_PUSH_TYPES = frozenset({"missed_checkin", "help_requested", "silent_alert", "silent_alert_clear",
+                                "says_safe"})
 
 
 _alert_key_index_ready = False
@@ -370,7 +382,7 @@ async def list_alerts(filter: str = "all", user: dict = Depends(current_user)):
         q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "silent_alert", "silent_alert_clear", "location_unavailable", "not_moving"]}
         q["cancelled_at"] = {"$exists": False}   # a cancelled silent alert is history, not active
     elif filter == "completed":
-        q["type"] = {"$in": ["arrival_confirmed", "journey_completed", "sharing_ended", "location_back"]}
+        q["type"] = {"$in": ["arrival_confirmed", "journey_completed", "says_safe", "sharing_ended", "location_back"]}
     alerts = [a async for a in db.safety_alerts.find(q).sort("created_at", -1).limit(200)]
 
     # Server-side enforcement: fetch the LIVE link/permission record for

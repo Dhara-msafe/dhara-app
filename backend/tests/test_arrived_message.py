@@ -88,8 +88,9 @@ def test_ended_is_never_worded_as_arrived():
     from api.alerts_router import circle_push_text
     from mailer import guardian_journey_ended_email
     title, body = circle_push_text("journey_completed", "Asha Rao")
-    assert title == "Asha ended the journey" and "has not confirmed" in body
-    assert wa.ALERT_TEMPLATES["journey_completed"] == "dhara_sharing_ended"
+    assert title == "✅ Asha says they are safe"
+    assert "ended the journey" in body and "has not confirmed" in body
+    assert wa.ALERT_TEMPLATES["journey_completed"] == "dhara_journey_ended"
     assert "arrived" not in guardian_journey_ended_email(owner_name="Asha", contact_name="Ravi")[0]
     now = datetime.now(timezone.utc)
     closed = {"status": "safe", "safe_at": now.isoformat()}
