@@ -254,5 +254,8 @@
  "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} کوٚر سفر خَتم۔ DHARA کوٚر نہٕ پکہٕ زِ {1} واتؠ مَنٛزِلَس پؠٹھ۔",
  "{0} says they are safe and ended their journey": "{0} چھِ وَنان تِم چھِ محفوظ تہٕ سفر کوٚرُکھ خَتم",
  "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "آداب {0}، <b>{1}</b> چھِ وَنان تِم چھِ محفوظ تہٕ سفر کوٚرُکھ خَتم۔ لایِو لوکیشَن چھےٚنہٕ وُنؠ شیٚیَر گژھان۔ DHARA ہَن کوٚر نہٕ یہِ پکہٕ زِ تِم واتؠ مَنٛزِلَس۔",
- "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "آداب {0}، <b>{1}</b> ہَن دَبوو {2} \"بہٕ چھُس محفوظ\"۔ تِہُنٛد سفر چھُ وُنؠ چَلان۔ وُنؠ تہِ فِکر آسہِ، تِمَن کٔرِو کال۔"
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "آداب {0}، <b>{1}</b> ہَن دَبوو {2} \"بہٕ چھُس محفوظ\"۔ تِہُنٛد سفر چھُ وُنؠ چَلان۔ وُنؠ تہِ فِکر آسہِ، تِمَن کٔرِو کال۔",
+ "DHARA sign-in code: {0}": "DHARA سائن اِن کوڈ: {0}",
+ "Hi {0}, enter this code in the DHARA app to sign in.": "آداب {0}، سائن اِن کرنہٕ خٲطرٕ لیٖکھِو یہِ کوڈ DHARA ایپَس منٛز۔",
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "یہِ کوڈ چھُ {0} مِنَٹَن منٛز خَتم گژھان تہٕ اَکہِ لَٹہِ چَلان۔ اگر تۄہؠ سائن اِن چھِوٕ نہٕ کران، تیٚلہِ ہیٚکہِ کٲنٛسہِ بیٚیِس تُہنٛد پاسوَرڈ پتاہ ٲسِتھ۔ پاسوَرڈ بَدلٲوِو وُنؠ تہٕ یہِ کوڈ مہٕ دِیِو کٲنٛسہِ۔"
 }

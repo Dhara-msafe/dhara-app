@@ -3,7 +3,8 @@
  *
  * Opens after Create account (and after signing in to an account that never
  * entered its code). The account is signed in only when the right code is
- * entered. Firebase's proof is kept in memory (src/emailCodePending.ts).
+ * entered. 30 Dec 2026: also every time someone signs in with their email and
+ * password. Firebase's proof is kept in memory (src/emailCodePending.ts).
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
@@ -20,7 +21,7 @@ const CODE_LENGTH = 6;
 export default function VerifyEmail() {
   useLightStatusBar();
   const router = useRouter();
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { next, mode } = useLocalSearchParams<{ next?: string; mode?: string }>();
   const { verifyEmailCode, resendEmailCode } = useAuth();
   const pending = getPendingEmailCode();
   const [code, setCode] = useState('');
@@ -44,8 +45,12 @@ export default function VerifyEmail() {
     // 12 Dec: then "A few more details" (phone, date of birth, gender).
     const after = next === 'onboarding' ? '/state?onboarding=1'
       : (typeof next === 'string' && next.startsWith('/')) ? next : '/(tabs)/home';
+    // Signing in again: straight in. The profile step asks by itself if needed.
+    if (login) { router.replace(after as any); return; }
     router.replace({ pathname: '/complete-profile', params: { next: after } } as any);
   };
+  // Kept from the first render: a finished code clears `pending`.
+  const [login] = useState(pending?.login === true || mode === 'login');
 
   const submit = async (value: string) => {
     if (submitting.current || value.length !== CODE_LENGTH) return;
@@ -97,7 +102,7 @@ export default function VerifyEmail() {
           <View style={styles.topRow}>
             <Pressable
               testID="verify-back"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/signup'))}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace(login ? '/login' : '/signup'))}
               style={styles.back}
               accessibilityRole="button"
               accessibilityLabel="Go back"
@@ -158,7 +163,7 @@ export default function VerifyEmail() {
                   disabled={busy || code.length !== CODE_LENGTH}
                   style={[styles.btn, (busy || code.length !== CODE_LENGTH) && styles.btnOff]}
                 >
-                  {busy ? <ActivityIndicator color={theme.colors.onBrandPrimary} /> : <Text style={styles.btnText}>Verify email</Text>}
+                  {busy ? <ActivityIndicator color={theme.colors.onBrandPrimary} /> : <Text style={styles.btnText}>{login ? 'Sign in' : 'Verify email'}</Text>}
                 </Pressable>
 
                 <View style={styles.row}>
@@ -171,14 +176,15 @@ export default function VerifyEmail() {
                 </View>
                 <Text style={styles.hint}>Check your spam or promotions folder too. The code works for 10 minutes.</Text>
 
-                <Pressable testID="verify-change-email" onPress={() => router.replace('/signup')} style={styles.changeEmail} hitSlop={8}>
+                <Pressable testID="verify-change-email" onPress={() => router.replace(login ? '/login' : '/signup')} style={styles.changeEmail} hitSlop={8}>
                   <Text style={styles.changeEmailText}>Use a different email</Text>
                 </Pressable>
               </>
             ) : (
               <>
                 <Text style={styles.sub}>
-                  This step timed out. Sign in with the email and password you just chose, and we'll send you a new code.
+                  {login ? 'Please sign in again with your email and password.'
+                    : "This step timed out. Sign in with the email and password you just chose, and we'll send you a new code."}
                 </Text>
                 <Pressable testID="verify-sign-in" onPress={signInAgain} style={styles.btn}>
                   <Text style={styles.btnText}>Go to sign in</Text>
