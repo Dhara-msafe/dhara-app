@@ -54,6 +54,7 @@ function look(type: string): { icon: keyof typeof Ionicons.glyphMap; tone: Tone 
     case 'law_changed': return { icon: 'book-outline', tone: AMBER };
     case 'arrival_confirmed': return { icon: 'home-outline', tone: GREEN };
     case 'journey_completed': return { icon: 'flag-outline', tone: NAVY };
+    case 'says_safe':
     case 'location_back':
     case 'silent_alert_clear': return { icon: 'checkmark-circle-outline', tone: GREEN };
     case 'invite_accepted': return { icon: 'people-outline', tone: GREEN };

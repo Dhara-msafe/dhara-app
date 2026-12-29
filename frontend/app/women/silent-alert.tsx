@@ -1,3 +1,4 @@
+import { onCircle, onRestored } from '@/src/restore/changed';
 import { formatDateTimeDMY } from '@/src/dateFormat';
 import { useCallback, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator, Switch } from 'react-native';
@@ -47,14 +48,17 @@ export default function SilentAlert() {
 
   useFocusEffect(useCallback(() => {
     let active = true;
-    getCircle()
+    const readCircle = () => getCircle()
       .then(list => { if (active) setContacts(list); })
       .catch(() => {});
+    void readCircle();
+    const offCircle = onCircle(() => { void readCircle(); });
+    const offRestored = onRestored(() => { if (SILENT_EVIDENCE_ENABLED) getSilentAlertEvidencePref().then(v => { if (active) setEvidenceEnabled(v); }); });
     if (token) listAcceptedRecipients(token).then(list => { if (active) setPeople(list); }).catch(() => {});
     if (SILENT_EVIDENCE_ENABLED) {
       getSilentAlertEvidencePref().then(v => { if (active) setEvidenceEnabled(v); });
     }
-    return () => { active = false; request.current++; setBusy(false); };
+    return () => { active = false; offCircle(); offRestored(); request.current++; setBusy(false); };
   }, [token]));
 
   const toggleEvidence = async (val: boolean) => {

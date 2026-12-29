@@ -41,8 +41,8 @@ test('Plus Code card, checklist and question cards all switch to the shield card
 });
 
 test('ScreenHeader (shared navy header) and all data/logic are untouched', () => {
-  assert.match(screen, /<ScreenHeader title="My safety plan" subtitle="Private · stored only on this phone" \/>/);
-  assert.match(screen, /useEffect\(\(\) => \{ getPlan\(\)\.then\(setAns\); \}, \[\]\);/);
+  assert.match(screen, /<ScreenHeader title="My safety plan" subtitle=\{copy\.on \? 'A locked copy is in your account\.' : 'Private · stored only on this phone'\} \/>/);
+  assert.match(screen, /useEffect\(\(\) => \{ getPlan\(\)\.then\(\(p\) => setAns\(\(cur\) => \(\{ \.\.\.p, \.\.\.cur \}\)\)\); \}, \[restored\]\);/);
   assert.match(screen, /const save = async \(\) => \{ await savePlan\(ans\); setDone\(true\); setTimeout\(\(\) => router\.back\(\), 1200\); \};/);
   assert.match(screen, /FAILSAFE_ITEMS\.map/);
   assert.match(screen, /QUESTIONS\.map/);

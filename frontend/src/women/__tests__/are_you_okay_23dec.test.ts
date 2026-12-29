@@ -125,16 +125,12 @@ test('the card reacts before the server answers; an impatient second tap is harm
 });
 
 test('close to check-in time or at the destination, the second tap is not taken either', async () => {
-  for (const [dest, stage] of [[far, 'soon'], [near, 'arrived'], [far, 'missed']] as const) {
+  for (const [dest, stage, first] of [[far, 'soon', "I'm safe"], [near, 'arrived', "I've arrived"], [far, 'missed', "I'm safe"]] as const) {
     trip(dest, { stage }); await ask(); await press(0);
-    assert.equal(buttons()[0], "I'm safe");
+    assert.equal(buttons()[0], first);
     await press(0);
-    assert.ok(!paths().includes('safe'), stage); assert.ok(session());
+    assert.ok(!paths().includes('safe') && !paths().includes('im-safe'), stage); assert.ok(session());
   }
-  later(); await press(0);
-  assert.ok(!paths().includes('safe')); assert.equal(buttons()[2], 'Yes, end it');
-  await press(2);
-  assert.deepEqual(calls.at(-1), { path: 'safe', body: {} }, 'ended before the destination: never "arrived"');
 });
 
 test('"I\'ve arrived" away from the destination asks first; No keeps sharing, Yes ends it', async () => {
@@ -188,13 +184,13 @@ test('a button on any notification does not also open its page', () => {
   assert.equal(push.match(/actionIdentifier !== Notifications\.DEFAULT_ACTION_IDENTIFIER/g)?.length, 2);
 });
 
-test('"I\'m safe": arrived only at the destination, also when she was there and left again', async () => {
+test('"I\'ve arrived": arrived only at the destination, also when she was there and left again', async () => {
   trip(near, { stage: 'arrived' }); await alerts.answeredOkayInApp('J'); await ask(); await press(0); later();
   await press(0);
   assert.deepEqual(calls.at(-1), { path: 'safe', body: { reason: 'arrived', at_destination: true } });
   phone.store.set('ws_head_out_session', JSON.stringify({ journeyToken: 'J' })); calls = [];
   phone.store.set('headout_alert_state_v1', JSON.stringify({ arrivedNotifiedAtMs: Date.now() - 6e5 }));
-  trip(far, { stage: 'missed' }); await ask(); await press(0); later(); await press(0); await press(2);
+  trip(far); await ask(); await press(0); later(); await press(0); await press(2);
   assert.deepEqual(calls.at(-1), { path: 'safe', body: {} });
 });
 
@@ -228,4 +224,60 @@ test('"your circle is told" is only said when that will happen', async () => {
   phone.store.set('headout_alert_target_v1', JSON.stringify({ ...t, autoNotify: false }));
   await ask();
   assert.doesNotMatch(card().body, /circle/);
+});
+
+// ── 29 Dec 2026 (Callistus): "I'm safe" keeps the journey going ─────────────
+const askHelp = async () => { trip(far); await ask(); await press(0); later(); await press(1); await press(0); };
+
+test('after a help alert the card offers I\'m safe; it tells the circle and the journey goes on', async () => {
+  reply = { told: 1 }; await askHelp();
+  assert.match(card().title, /Help alert sent/);
+  assert.deepEqual(buttons(), ["I'm safe", "I've arrived", 'I need help']);
+  assert.ok(session().helpSentAt, 'also after the app is reopened');
+  await fix(); later(); await fix();
+  assert.deepEqual(buttons(), ["I'm safe", "I've arrived", 'I need help'], 'still there on the next location');
+  later(); calls = [];
+  await press(0);
+  assert.deepEqual(paths(), ['im-safe']);
+  assert.match(card().title, /Your circle was told you are safe/);
+  assert.equal(session().helpSentAt, null);
+  assert.equal(phone.running, true, 'live location goes on');
+  later(); await fix();
+  assert.equal(calls.at(-1)!.path, 'location');
+  assert.deepEqual(buttons(), ["I've arrived", 'I need help']);
+});
+
+test('I\'m safe after a missed check-in moves the check-in time; only I\'ve arrived ends it', async () => {
+  const due = new Date(Date.now() + 15 * 60_000).toISOString();
+  trip(far, { stage: 'missed' }); await ask(); await press(0); later();
+  reply = { told: 2, expected_checkin_at: due }; calls = [];
+  await press(0);
+  assert.deepEqual(paths(), ['im-safe']);
+  assert.equal(session().serverDeadlineAt, due);
+  assert.equal(JSON.parse(phone.store.get('headout_alert_target_v1')).dueAtMs, Date.parse(due));
+  assert.ok(session());
+});
+
+test('I\'m safe with no signal: says so, keeps sharing location, tells them once back online', async () => {
+  trip(far, { stage: 'soon' }); await ask(); await press(0); later();
+  online = false; await press(0);
+  assert.match(card().title, /waiting to send/);
+  assert.equal(session().pendingImSafe, true);
+  await fix(); assert.match(card().title, /waiting to send/);
+  online = true; reply = { told: 1 }; calls = []; await fix();
+  assert.deepEqual(paths(), ['im-safe', 'location']);
+  assert.equal(session().pendingImSafe, false);
+  await fix(); assert.equal(paths().filter((p) => p === 'im-safe').length, 1);
+});
+
+test('help on a journey that had already ended: says NOT sent and points to 112', async () => {
+  reply = { told: 0, closed: true }; await askHelp();
+  assert.match(card().title, /Help was NOT sent\. Call 112/);
+  assert.equal(card().data.openEmergency, true);
+  assert.ok(!phone.cards.some((c: any) => /Help alert sent/.test(c.title)));
+});
+
+test('each call says which button and when it was tapped', () => {
+  const at = new Date(2026, 11, 29, 21, 10, 5).getTime();
+  assert.deepEqual(alerts.tapHeader("I'm safe", at), { 'X-Dhara-Action': "I'm safe (tapped 21:10:05)" });
 });

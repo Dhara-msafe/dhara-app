@@ -170,5 +170,10 @@
  "No location is shared with you for this journey.": "இந்தப் பயணத்தின் லொகேஷன் உங்களுடன் ஷேர் ஆகவில்லை.",
  "No location is shared with you for this trip.": "இந்தப் பயணத்தின் லொகேஷன் உங்களுடன் ஷேர் ஆகவில்லை.",
  "If you cannot reach them and are worried, call 112.": "அவரைத் தொடர்புகொள்ள முடியாமல் கவலையாக இருந்தால், 112-ஐ அழையுங்கள்.",
- "their destination": "அவர் சேர வேண்டிய இடம்"
+ "their destination": "அவர் சேர வேண்டிய இடம்",
+ "Their journey is still on. If you are still worried, call them.": "அவரின் பயணம் இன்னும் நடக்கிறது. இன்னும் கவலையாக இருந்தால் அவரை அழையுங்கள்.",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} பயணத்தை முடித்தார். {1} போய்ச் சேர்ந்தாரா என்பதை DHARA உறுதி செய்யவில்லை.",
+ "{0} says they are safe and ended their journey": "{0} பாதுகாப்பாக இருப்பதாகவும் பயணத்தை முடித்ததாகவும் சொல்கிறார்",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "வணக்கம் {0}, <b>{1}</b> பாதுகாப்பாக இருப்பதாகவும் பயணத்தை முடித்ததாகவும் சொல்கிறார். இனி லைவ் லொகேஷன் ஷேர் ஆகாது. சேர வேண்டிய இடத்துக்கு வந்தாரா என்பதை DHARA உறுதி செய்யவில்லை.",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "வணக்கம் {0}, <b>{1}</b> \"பாதுகாப்பாக இருக்கிறேன்\" என்று அழுத்தினார். நேரம்: {2}. அவரின் பயணம் இன்னும் நடக்கிறது. இன்னும் கவலையாக இருந்தால் அவரை அழையுங்கள்."
 }

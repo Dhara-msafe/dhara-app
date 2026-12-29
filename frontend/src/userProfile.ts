@@ -10,6 +10,8 @@
  *  - Rights topic ordering
  *  - Chat empty-state headline
  */
+import { noteSaved } from './restore/changed';
+import { useRestoredTick } from './restore/useRestoredTick';
 import { useState, useEffect, useCallback } from 'react';
 import { storage } from '@/src/utils/storage';
 import { useAuth } from '@/src/auth';
@@ -307,6 +309,7 @@ export function useUserProfile() {
   const uid = user?.id ?? null;
   const [interests, setInterests] = useState<ProfileInterest[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const restored = useRestoredTick();
 
   useEffect(() => {
     let alive = true;
@@ -320,13 +323,13 @@ export function useUserProfile() {
       setLoaded(true);
     })();
     return () => { alive = false; };
-  }, [uid]);
+  }, [uid, restored]);
 
   const saveInterests = useCallback(async (next: ProfileInterest[]) => {
     const limited = next.slice(0, MAX_INTERESTS);
     setInterests(limited);
     const key = await accountKey(PROFILE_KEY);
-    if (key) await storage.setItem(key, limited as any);
+    if (key) { await storage.setItem(key, limited as any); noteSaved(); }
   }, []);
 
   const primaryInterest = interests.length > 0

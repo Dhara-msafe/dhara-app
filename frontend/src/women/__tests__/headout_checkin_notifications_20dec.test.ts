@@ -28,7 +28,7 @@ test('arrived before the check-in time: Uber-style "You\'ve arrived" with check-
   assert.equal(s.stage, 'arrived');
   assert.equal(s.title, "You've arrived ✓");
   assert.match(s.body, /━━━━━━━━━━━━━━○⚑/);
-  assert.match(s.body, /Tap I'm safe to tell your circle · check in by 11:19 PM/);
+  assert.match(s.body, /Tap I've arrived to tell your circle · check in by 11:19 PM/);
 });
 
 test('past the check-in time: missed, then told after the 2-minute grace', () => {

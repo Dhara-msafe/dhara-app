@@ -3,6 +3,7 @@
  * New, additive module. Does not touch src/women/api.ts (local-device
  * circle) — this governs the separate, authenticated, in-app linking layer.
  */
+import { fetchWithTimeout } from '../utils/fetchTimeout';
 import { API_BASE } from '../apiBase';
 import type { MessageLanguage } from '../messageLanguage';
 import { uploadForm } from '../utils/upload';
@@ -104,11 +105,14 @@ export async function inviteContact(
   if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.detail || 'Could not send invitation');
   return r.json();
 }
+/** Throws when it could not be loaded: a failure must never look like "no one"
+ *  (29 Dec 2026; it used to return an empty list, which was then saved). */
 export async function listInvitations(token: string, direction: 'sent' | 'received'): Promise<InviteLink[]> {
-  try {
-    const r = await fetch(`${base}/trusted-circle/invitations?direction=${direction}`, { headers: authHeaders(token) });
-    return r.ok ? await r.json() : [];
-  } catch { return []; }
+  const r = await fetchWithTimeout(`${base}/trusted-circle/invitations?direction=${direction}`, { headers: authHeaders(token) });
+  if (!r.ok) throw new Error(`invitations ${r.status}`);
+  const list = await r.json();
+  if (!Array.isArray(list)) throw new Error('invitations: not a list');
+  return list;
 }
 export async function getInvitation(token: string, id: string): Promise<InviteLink | null> {
   try {

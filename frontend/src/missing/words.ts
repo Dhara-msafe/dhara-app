@@ -295,6 +295,7 @@ export const WORDS: Record<string, [string, string]> = {
   'The police refused': ['पुलिस ने मना कर दिया', 'पोलिसांनी नकार दिला'],
   'What you can do next': ['अब आप क्या कर सकते हैं', 'आता तुम्ही काय करू शकता'],
   '{name} is found': ['{name} मिल गए', '{name} सापडले'],
+  'Photos are stored privately, only with your agreement.': ['फ़ोटो आपकी सहमति से ही निजी तौर पर रखी जाती हैं।', 'फोटो फक्त तुमच्या संमतीनेच खाजगी ठेवले जातात.'],
   'Answers stay on this device. Photos are stored privately, only with your agreement.': ['जवाब इसी डिवाइस पर रहते हैं। फ़ोटो आपकी सहमति से ही निजी तौर पर रखी जाती हैं।', 'उत्तरे याच डिव्हाइसवर राहतात. फोटो फक्त तुमच्या संमतीनेच खाजगी ठेवले जातात.'],
   // Refused
   'If the police refuse': ['अगर पुलिस मना करे', 'पोलिसांनी नकार दिल्यास'],

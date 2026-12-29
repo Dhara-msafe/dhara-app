@@ -249,5 +249,10 @@
  "Witnesses": "گَواہ",
  "Complainant": "شِکایت کرن وول",
  "from your profile": "تُہٕنٛدِ پروفایِلہٕ منٛزٕ",
- "Incident type": "واقعُک قٕسٕم"
+ "Incident type": "واقعُک قٕسٕم",
+ "Their journey is still on. If you are still worried, call them.": "تِہُنٛد سفر چھُ وُنؠ چَلان۔ وُنؠ تہِ فِکر آسہِ، تِمَن کٔرِو کال۔",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} کوٚر سفر خَتم۔ DHARA کوٚر نہٕ پکہٕ زِ {1} واتؠ مَنٛزِلَس پؠٹھ۔",
+ "{0} says they are safe and ended their journey": "{0} چھِ وَنان تِم چھِ محفوظ تہٕ سفر کوٚرُکھ خَتم",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "آداب {0}، <b>{1}</b> چھِ وَنان تِم چھِ محفوظ تہٕ سفر کوٚرُکھ خَتم۔ لایِو لوکیشَن چھےٚنہٕ وُنؠ شیٚیَر گژھان۔ DHARA ہَن کوٚر نہٕ یہِ پکہٕ زِ تِم واتؠ مَنٛزِلَس۔",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "آداب {0}، <b>{1}</b> ہَن دَبوو {2} \"بہٕ چھُس محفوظ\"۔ تِہُنٛد سفر چھُ وُنؠ چَلان۔ وُنؠ تہِ فِکر آسہِ، تِمَن کٔرِو کال۔"
 }

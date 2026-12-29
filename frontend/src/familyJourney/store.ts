@@ -9,6 +9,7 @@
  *    account id (same fail-closed pattern as src/women/api.ts) so a shared
  *    device never leaks one account's journey into another's.
  */
+import { noteSaved, onRestored } from '../restore/changed';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { getActiveUserIdSync, whenAuthHydrated } from '../auth';
@@ -155,6 +156,7 @@ export async function setFamilyJourneyEnabled(on: boolean): Promise<void> {
     const key = await scopedKey(ENABLED_KEY);
     if (!key) return;
     await AsyncStorage.setItem(key, on ? '1' : '0');
+    noteSaved();
   } catch {}
 }
 
@@ -203,7 +205,8 @@ export function useFamilyJourneyEnabled() {
     // Stay in sync with the switch wherever it is flipped (hub, Data & Privacy).
     const listener = (on: boolean) => { if (alive) setEnabledState(on); };
     enabledListeners.add(listener);
-    return () => { alive = false; enabledListeners.delete(listener); };
+    const off = onRestored(() => { void isFamilyJourneyEnabled().then((v) => { if (alive) setEnabledState(v); }); });
+    return () => { alive = false; off(); enabledListeners.delete(listener); };
   }, []);
 
   const update = useCallback(async (on: boolean) => {

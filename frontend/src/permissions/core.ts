@@ -35,7 +35,7 @@ export const PERMISSION_ITEMS: ReadonlyArray<PermissionItem> = [
   { key: 'location', icon: 'location-outline', title: 'Location', why: 'Share where you are in an emergency and find help nearby. Only while DHARA is open.' },
   {
     key: 'background_location', icon: 'navigate-outline', title: 'Location all the time',
-    why: 'Only during a Head Out journey you start: DHARA shares your live location with your Trusted Circle even when the app is closed or the phone is locked. It stops when you mark yourself safe. On the next screen choose "Allow all the time".',
+    why: 'Only during a Head Out journey you start: DHARA shares your live location with your Trusted Circle even when the app is closed or the phone is locked. Sharing stops when you arrive or end the journey. On the next screen choose "Allow all the time".',
     backgroundTracking: true,
   },
   { key: 'notifications', icon: 'notifications-outline', title: 'Notifications', why: 'Get alerts from your trusted circle and updates on your requests.' },

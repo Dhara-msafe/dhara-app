@@ -151,6 +151,7 @@
   "⏸ Not moving since {0}. {1} has been asked if they are okay.": "⏸ {0} پؠٹھہٕ چھُنہٕ ہِلان۔ {1} ہَس چھُ پرٛژھنہٕ آمُت ٹھیٖک چھِوا۔",
   "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↩️ طَے وَتہِ نؠبَر۔ ہیٚکہِ ٲسِتھ بیٚیہِ وَتھ آسہِ رٔٹمٕژ؛ یَژھِو تہٕ {0} ہَس کال کٔرِو۔",
   "Waiting for the first location from {0}’s phone.": "{0} سٕنٛدِ فونہٕ پؠٹھہٕ گۄڈنِچہِ لوکیشَنُک اِنتِظار۔",
-  "No new location for {0} min. This is the last place we know.": "{0} مِنَٹَو پؠٹھہٕ چھےٚنہٕ نٔو لوکیشَن۔ یہِ چھےٚ اَسہِ پَے آخری جاے۔"
+  "No new location for {0} min. This is the last place we know.": "{0} مِنَٹَو پؠٹھہٕ چھےٚنہٕ نٔو لوکیشَن۔ یہِ چھےٚ اَسہِ پَے آخری جاے۔",
+  "✅ {0} tapped \"I'm safe\" at {1}. Their journey is still on.": "✅ {0} ہَن دَبوو {1} \"بہٕ چھُس محفوظ\"۔ تِہُنٛد سفر چھُ وُنؠ چَلان۔"
  }
 }

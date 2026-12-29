@@ -16,6 +16,8 @@ DPDP-compliance:
 from __future__ import annotations
 
 import asyncio
+import weakref
+from contextlib import asynccontextmanager
 import json
 import os
 import secrets
@@ -205,12 +207,13 @@ async def _guardian_access_check(
 # record is created either way; this only decides how it leaves the building.
 
 _EMAIL_ALERT_TYPES = {"journey_started", "missed_checkin", "journey_completed",
-                      "arrival_confirmed", "help_requested"}
+                      "arrival_confirmed", "help_requested", "says_safe"}
 # 16 Dec 2026 (Callistus: "add email wherever notifications are sent"): a
 # trusted person who HAS the app gets the push, and for the two urgent alerts
 # an email too, in case the phone is silent or the push is late. Trip started
 # and arrived stay push-only for app users so their inbox is not flooded.
-_EMAIL_BACKUP_FOR_APP_USERS = {"missed_checkin", "help_requested"}
+# 29 Dec 2026: whoever got the worrying email also gets the one that ends it.
+_EMAIL_BACKUP_FOR_APP_USERS = {"missed_checkin", "help_requested", "says_safe"}
 
 
 def _email_recipient(link: dict, type_: str = "") -> Optional[str]:
@@ -244,7 +247,9 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
     """Send one guardian email. Never raises: a mail failure must not break
     the journey action that triggered it."""
     address = _email_recipient(link, type_)
-    if not address and type_ in _EMAIL_BACKUP_FOR_APP_USERS and link.get("status") == "accepted" \
+    calms = type_ in ("journey_completed", "arrival_confirmed") and (
+        rec.get("help_alert_at") or rec.get("missed_checkin_notified_at"))
+    if not address and (type_ in _EMAIL_BACKUP_FOR_APP_USERS or calms) and link.get("status") == "accepted" \
             and not link.get("muted"):
         address = await _app_user_email(link)
     family = rec.get("kind") == "family"
@@ -257,6 +262,7 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
             email_configured, send_email,
             guardian_journey_started_email, guardian_missed_checkin_email,
             guardian_journey_safe_email, guardian_journey_ended_email, guardian_help_email,
+            guardian_says_safe_email,
         )
         if not email_configured() or not ge.may_email(address):
             return False
@@ -320,6 +326,11 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
                 asked_at=_local_clock(datetime.now(timezone.utc).isoformat()),
                 last_area=(last or {}).get("area"),
                 view_url=view_url,
+            )
+        elif type_ == "says_safe":
+            subject, html = guardian_says_safe_email(
+                owner_name=owner_name, contact_name=contact_name,
+                said_at=_local_clock(datetime.now(timezone.utc).isoformat()), view_url=view_url,
             )
         elif type_ == "journey_completed":
             subject, html = guardian_journey_ended_email(
@@ -419,11 +430,22 @@ async def _whatsapp_linked_recipient(link: dict, rec: dict, owner_name: str, typ
         # and Family Journey. No location, no live link (it has just ended).
         # 23 Dec 2026: "I'm safe" before the destination says the same, never
         # "arrived safely". Nothing more to say if she had already stopped sharing.
-        if type_ == "journey_completed" and rec.get("sharing_revoked_at"):
+        if type_ == "journey_completed" and rec.get("sharing_revoked_at") and not rec.get("help_alert_at"):
             return False
-        if type_ in ("sharing_ended", "journey_completed"):
+        # 29 Dec 2026 (Callistus: the message must match the button): "I'm
+        # safe" says safe and that the journey goes on; ending it says safe and
+        # ended. "Stopped sharing" is only for Stop sharing.
+        now_txt = _local_clock(datetime.now(timezone.utc).isoformat())
+        if type_ in ("sharing_ended", "journey_completed", "says_safe"):
+            choices = {
+                "sharing_ended": [("dhara_sharing_ended", [hi, owner_name], None)],
+                "says_safe": [("dhara_says_safe", [hi, owner_name, now_txt], None)],
+                # The old wording only while Meta has not approved the new one.
+                "journey_completed": [("dhara_journey_ended", [hi, owner_name, now_txt], None),
+                                      ("dhara_sharing_ended", [hi, owner_name], None)],
+            }[type_]
             res = await wa.send_first(
-                to_phone=number, choices=[("dhara_sharing_ended", [hi, owner_name], None)],
+                to_phone=number, choices=choices,
                 link_id=link.get("id"), alert_type=type_,
             )
             return res.get("status") in ("sent", "simulated")
@@ -557,6 +579,33 @@ def _family_push_text(type_: str, rec: dict, user: dict) -> tuple[str, str]:
     return f"✅ {who} reached {place}", f"{who} tapped \"I've arrived\" at {when}."
 
 
+# 29 Dec 2026 (Callistus: "needs help" arrived after "stopped sharing"): the
+# messages of one journey reach each person in the order things happened. A
+# later message waits until the earlier one has left on every channel. The
+# wait is capped, so a stuck send can never hold back a help message.
+IN_TURN_MAX_S = 20.0
+_send_queues: "weakref.WeakValueDictionary[tuple[str, str], asyncio.Lock]" = weakref.WeakValueDictionary()
+
+
+@asynccontextmanager
+async def _in_turn(token: str, link_id: str):
+    key = (token, link_id)
+    lock = _send_queues.get(key)
+    if lock is None:
+        lock = _send_queues[key] = asyncio.Lock()
+    mine = False
+    try:
+        await asyncio.wait_for(lock.acquire(), IN_TURN_MAX_S)
+        mine = True
+    except asyncio.TimeoutError:
+        logger.warning("[journey] an earlier message is stuck; sending the next one now")
+    try:
+        yield
+    finally:
+        if mine:
+            lock.release()
+
+
 async def _notify_linked_recipients(
     user: dict, rec: dict, type_: str, extra_payload: Optional[dict] = None,
     idempotency_suffix: Optional[str] = None,
@@ -572,10 +621,10 @@ async def _notify_linked_recipients(
     uniquely identifies the episode (e.g. when it started) so each episode
     gets its own key, while retries of the SAME episode's call still dedupe.
 
-    A31: returns the ids of the links an alert record now exists for (newly
-    created or already there from an earlier identical call). A link is left
-    out when it is missing, not accepted, lacks the permission this alert type
-    needs, or its alert failed to save. This says an alert was RAISED on the
+    A31: returns the ids of the links that were told: an alert record exists
+    (new, or from an earlier identical call), or WhatsApp or email took the
+    message. A link is left out when it is missing, not accepted, lacks the
+    permission this alert type needs, or every channel failed. This says an alert was RAISED on the
     server; it does not say a push reached the person or that they saw it.
     """
     link_ids = rec.get("recipient_link_ids") or []
@@ -615,51 +664,66 @@ async def _notify_linked_recipients(
         if not mode:
             return alerted          # e.g. journey_started: not part of Family Journey
         push_title, push_message = _family_push_text(type_, rec, user)
-    for link_id in link_ids:
-        try:
-            if family and mode not in ((rec.get("recipient_alerts") or {}).get(link_id) or []):
-                continue            # she did not choose this alert for this person
-            link = await db.trusted_circle_links.find_one({"id": link_id, "owner_id": user["id"]})
-            if not link:
-                continue
-            base_key = f"{rec['token']}:{type_}:{link_id}" if type_ != "journey_status" else None
-            idempotency_key = f"{base_key}:{idempotency_suffix}" if base_key and idempotency_suffix else base_key
-            doc = await create_alert_and_notify(
-                type_=type_, owner_id=user["id"], owner_name=user.get("name") or "A DHARA user",
-                link=link, payload=payload, journey_token=rec["token"],
-                idempotency_key=idempotency_key,
-                push_title=push_title, push_message=push_message,
-            )
-            if doc:
-                alerted.append(link_id)
-            # A45: the same news by email, for a trusted person with no app.
-            # Independent of `doc`: an alert record is for the app's own
-            # Alerts screen, which an email guardian will never open.
-            # Push-only (7 Dec 2026): sent at most once per alert key, so a
-            # retry or a second trigger never emails the same news twice.
-            if doc and doc.get("deduplicated"):
-                continue
-            # WhatsApp (Dec 2026): the same news on WhatsApp for every
-            # trusted person who agreed to it, app users included (17 Dec). Claimed separately from
-            # email so one channel's retry never silences the other, and each
-            # still goes at most once per alert key.
-            wa_number, wa_why = await _whatsapp_recipient(link, type_)
-            if (idempotency_key and wa_number
-                    and await _claim_once(f"wa:{idempotency_key}")):
-                await _whatsapp_linked_recipient(
-                    link, rec, user.get("name") or "A DHARA user", type_, number=wa_number,
+
+    async def tell(link_id: str) -> bool:
+        """One person, every channel. True when any of them took it."""
+        async with _in_turn(rec["token"], link_id):
+            raised = False
+            try:
+                if family and mode not in ((rec.get("recipient_alerts") or {}).get(link_id) or []):
+                    return False        # she did not choose this alert for this person
+                link = await db.trusted_circle_links.find_one({"id": link_id, "owner_id": user["id"]})
+                if not link:
+                    return False
+                base_key = f"{rec['token']}:{type_}:{link_id}" if type_ != "journey_status" else None
+                idempotency_key = f"{base_key}:{idempotency_suffix}" if base_key and idempotency_suffix else base_key
+                doc = await create_alert_and_notify(
+                    type_=type_, owner_id=user["id"], owner_name=user.get("name") or "A DHARA user",
+                    link=link, payload=payload, journey_token=rec["token"],
+                    idempotency_key=idempotency_key,
+                    push_title=push_title, push_message=push_message,
                 )
-            elif idempotency_key and wa_why and await _claim_once(f"waskip:{idempotency_key}"):
-                # 18 Dec 2026: say on the dashboard WHY no WhatsApp went out.
-                from services import whatsapp as wa
-                await wa.log_skipped(link, type_, wa_why)
-            if idempotency_key and not await _claim_once(f"email:{idempotency_key}"):
-                continue
-            await _email_linked_recipient(
-                link, rec, user.get("name") or "A DHARA user", type_,
-            )
-        except Exception as e:
-            logger.warning("[journey] alert fan-out failed for link %s: %s", link_id, e)
+                raised = bool(doc)
+                # A45: the same news by email, for a trusted person with no app.
+                # Independent of `doc`: an alert record is for the app's own
+                # Alerts screen, which an email guardian will never open.
+                # Push-only (7 Dec 2026): sent at most once per alert key, so a
+                # retry or a second trigger never emails the same news twice.
+                if doc and doc.get("deduplicated"):
+                    return raised
+                # WhatsApp (Dec 2026): the same news on WhatsApp for every
+                # trusted person who agreed to it, app users included (17 Dec). Claimed separately from
+                # email so one channel's retry never silences the other, and each
+                # still goes at most once per alert key.
+                wa_number, wa_why = await _whatsapp_recipient(link, type_)
+                if idempotency_key and wa_number:
+                    # 29 Dec 2026: someone reached on WhatsApp or email only
+                    # was told too. Counting app alerts alone made her phone
+                    # say "NOT told" after her circle had the message.
+                    if not await _claim_once(f"wa:{idempotency_key}"):
+                        raised = True           # an earlier identical call sent it
+                    elif await _whatsapp_linked_recipient(
+                        link, rec, user.get("name") or "A DHARA user", type_, number=wa_number,
+                    ):
+                        raised = True
+                elif idempotency_key and wa_why and await _claim_once(f"waskip:{idempotency_key}"):
+                    # 18 Dec 2026: say on the dashboard WHY no WhatsApp went out.
+                    from services import whatsapp as wa
+                    await wa.log_skipped(link, type_, wa_why)
+                if idempotency_key and not await _claim_once(f"email:{idempotency_key}"):
+                    return raised
+                if await _email_linked_recipient(
+                    link, rec, user.get("name") or "A DHARA user", type_,
+                ):
+                    raised = True
+            except Exception as e:
+                logger.warning("[journey] alert fan-out failed for link %s: %s", link_id, e)
+            return raised
+
+    # 29 Dec 2026 (Callistus): everyone is told at the same moment, so one
+    # slow email never makes the next person wait for a help message.
+    raised = await asyncio.gather(*(tell(link_id) for link_id in link_ids))
+    alerted = [link_id for link_id, ok in zip(link_ids, raised) if ok]
     return alerted
 
 
@@ -1164,6 +1228,12 @@ async def report_help_requested(token: str, user: dict = Depends(current_user)):
         raise HTTPException(404, "Journey not found")
     if rec["user_id"] != user["id"]:
         raise HTTPException(403, "Not your journey")
+    # 29 Dec 2026 (Callistus): never "needs help" about a journey that is
+    # over; its live link shows nothing. told=0 makes the phone say plainly
+    # that nobody was told, and to call 112.
+    if rec.get("status") == "safe":
+        logger.info("[journey] help tapped after the journey ended: not sent")
+        return {"ok": True, "told": 0, "closed": True}
     # Push-only (7 Dec 2026): a double tap, or a retry of the same press,
     # must not alert her circle twice. The first press claims a short window
     # atomically; presses inside it reuse the same alert. A press after the
@@ -1171,13 +1241,16 @@ async def report_help_requested(token: str, user: dict = Depends(current_user)):
     now = datetime.now(timezone.utc)
     window_start = (now - timedelta(seconds=HELP_DEDUPE_WINDOW_S)).isoformat()
     claim = await db.safety_journeys.update_one(
-        {"token": token, "$or": [
+        {"token": token, "status": {"$ne": "safe"}, "$or": [
             {"help_alert_at": None},
             {"help_alert_at": {"$lt": window_start}},
         ]},
         {"$set": {"help_alert_at": now.isoformat()}},
     )
     if claim.modified_count == 0:
+        cur = await db.safety_journeys.find_one({"token": token}, {"status": 1}) or {}
+        if cur.get("status") == "safe":        # ended in this very moment
+            return {"ok": True, "told": 0, "closed": True}
         return {"ok": True, "deduplicated": True}
     # Asking for help answers any open "Are you okay?" (18 Dec 2026).
     await db.safety_journeys.update_one({"token": token}, {"$set": {"deviation_asked_at": None}})
@@ -1186,6 +1259,83 @@ async def report_help_requested(token: str, user: dict = Depends(current_user)):
     )
     # told=0: the phone must say nobody was reached, never "help sent".
     return {"ok": True, "told": len(alerted)}
+
+
+# "I'm safe" during a journey: the next check-in is at least this far away.
+SAFE_NEXT_CHECKIN_MIN = 15
+SAFE_CHECKIN_SOON_MIN = 5
+
+
+@router.post("/journey/status/{token}/im-safe", status_code=200)
+async def say_safe(token: str, user: dict = Depends(current_user)):
+    """29 Dec 2026 (Callistus): "when clicked on I am safe, the journey still
+    continues". Tells her circle she says she is safe, takes back an open help
+    or missed check-in, and keeps the journey and the live location running.
+    Only "I've arrived" (or End journey) closes it: PATCH .../safe.
+
+    Its own address on purpose: app builds before this one forget the journey
+    when they send .../safe, so that call must keep ending it. Otherwise their
+    alarm would run on with nobody to answer it.
+
+    If the check-in time has passed or is close, it moves to
+    SAFE_NEXT_CHECKIN_MIN minutes from now, so she is still looked after."""
+    rec = await db.safety_journeys.find_one({"token": token})
+    if not rec:
+        raise HTTPException(404, "Journey not found")
+    if rec["user_id"] != user["id"]:
+        raise HTTPException(403, "Not your journey")
+    if rec.get("status") == "safe":
+        return {"ok": True, "closed": True, "told": 0}
+    now = datetime.now(timezone.utc)
+    worried = bool(
+        rec.get("help_alert_at") or rec.get("missed_checkin_notified_at")
+        or (rec.get("deviation_asked_at") and rec.get("deviation_alerted_for") == rec.get("deviation_asked_at"))
+        or (rec.get("stop_asked_at") and rec.get("stop_alerted_for") == rec.get("stop_asked_at")))
+    said_before = rec.get("safe_said_at")
+    again = _age_seconds(said_before, now) if said_before else None
+    deadline = rec.get("expected_checkin_at")
+    try:
+        due = datetime.fromisoformat(deadline)
+    except (TypeError, ValueError):
+        due = now
+    change: dict = {
+        "help_alert_at": None, "deviation_asked_at": None, "deviation_answered_at": now.isoformat(),
+        "stop_asked_at": None, "stop_answered_at": now.isoformat(),
+    }
+    if (rec.get("still_anchor") or {}).get("lat") is not None:
+        change["still_anchor.since"] = now.isoformat()
+    if due < now + timedelta(minutes=SAFE_CHECKIN_SOON_MIN):
+        due = now + timedelta(minutes=SAFE_NEXT_CHECKIN_MIN)
+        deadline = due.isoformat()
+        change.update({
+            "expected_checkin_at": deadline, "missed_checkin_notified_at": None,
+            "reminder_sent_at": None,
+            "purge_at": _purge_moment(due, incident=bool(rec.get("incident")), now=now),
+        })
+    # A double tap says nothing twice; a new worry since then always does.
+    repeat = not worried and again is not None and again < HELP_DEDUPE_WINDOW_S
+    if not repeat:
+        change["safe_said_at"] = now.isoformat()
+    claim = await db.safety_journeys.update_one(
+        {"token": token, "status": {"$ne": "safe"}, "safe_said_at": said_before,
+         "help_alert_at": rec.get("help_alert_at")},
+        {"$set": change},
+    )
+    reply = {"ok": True, "expected_checkin_at": deadline, "server_time": now.isoformat()}
+    if claim.modified_count == 0:
+        cur = await db.safety_journeys.find_one({"token": token}) or {}
+        if cur.get("status") == "safe":
+            return {"ok": True, "closed": True, "told": 0}
+        if cur.get("help_alert_at") and cur.get("help_alert_at") != rec.get("help_alert_at"):
+            # Help was tapped in this very moment: never hide it.
+            raise HTTPException(409, "Help was just sent. Tap I'm safe again.")
+        return {**reply, "expected_checkin_at": cur.get("expected_checkin_at"), "deduplicated": True}
+    if repeat or (rec.get("sharing_revoked_at") and not worried):
+        return {**reply, "deduplicated": True}
+    alerted = await _notify_linked_recipients(
+        user, {**rec, "expected_checkin_at": deadline}, "says_safe", idempotency_suffix=now.isoformat(),
+    )
+    return {**reply, "told": len(alerted)}
 
 
 # ── Not moving / phone went silent (21 Dec 2026, Callistus) ────────────────
@@ -2174,7 +2324,7 @@ LIVE_WAIT_STEP_S = 0.25   # 21 Dec 2026: quicker (was 0.4)
 _LIVE_SIG_FIELDS = {"_id": 0, "status": 1, "safe_at": 1, "sharing_revoked_at": 1,
                     "expected_checkin_at": 1, "expires_at": 1, "help_alert_at": 1,
                     "deviation_asked_at": 1, "deviation_answered_at": 1,
-                    "missed_checkin_notified_at": 1, "last_location.updated_at": 1,
+                    "missed_checkin_notified_at": 1, "last_location.updated_at": 1, "safe_said_at": 1,
                     # Everything _live_version reads must be here, or the wait
                     # ends at once and the page asks again and again.
                     "stop_asked_at": 1, "stop_alerted_for": 1, "silent_alerted_for": 1,
@@ -2188,7 +2338,8 @@ def _live_version(rec: dict) -> str:
     parts = [rec.get(k) for k in ("status", "safe_at", "sharing_revoked_at", "expected_checkin_at",
                                   "expires_at", "help_alert_at", "deviation_asked_at",
                                   "deviation_answered_at", "missed_checkin_notified_at",
-                                  "stop_asked_at", "stop_alerted_for", "silent_alerted_for")]
+                                  "stop_asked_at", "stop_alerted_for", "silent_alerted_for",
+                                  "safe_said_at")]
     parts += [(rec.get("last_location") or {}).get("updated_at"),
               route.get("computed_at"),
               len(rec.get("recipient_link_ids") or [])]
@@ -2230,6 +2381,8 @@ async def guardian_live_data(token: str, v: Optional[str] = None, wait: int = 0)
         "started_at": rec.get("started_at"),
         "expected_at": rec.get("expected_checkin_at"),
         "help_at": rec.get("help_alert_at"),
+        # Newest "I'm safe"; shown only while nothing newer needs attention.
+        "said_safe_at": rec.get("safe_said_at") if phase == "on_the_way" else None,
         "off_route_since": rec.get("deviation_asked_at") if phase == "off_route" else None,
     })
     # 21 Dec 2026: not moving / phone went silent (deadline_worker._run_stops).
@@ -2311,7 +2464,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-
 .toast{position:fixed;z-index:3;left:50%;top:calc(env(safe-area-inset-top) + 120px);transform:translateX(-50%);padding:8px 14px;border-radius:999px;background:rgba(14,26,51,.88);color:#fff;font-weight:700;font-size:13px;opacity:0;transition:opacity .3s ease;pointer-events:none}
 .toast.on{opacity:1}
 .snd{display:block;margin:8px auto 0;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer}
-.banner.ok{display:none}.warn.banner{background:rgba(255,236,200,.86);color:#7A4200}.bad.banner{background:rgba(255,226,226,.9);color:#9B1C1C}
+.banner.ok:empty{display:none}.banner.ok{background:rgba(214,240,222,.92);color:#14532D}.warn.banner{background:rgba(255,236,200,.86);color:#7A4200}.bad.banner{background:rgba(255,226,226,.9);color:#9B1C1C}
 .bar{position:fixed;z-index:2;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);border-radius:22px;padding:10px}
 .stats{display:flex;gap:6px}
 .st{flex:1;min-width:0;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);border-radius:14px;padding:6px 8px;text-align:center}
@@ -2468,6 +2621,7 @@ function render(d){var was=last;last=d;var name=d.name||T('Your contact');var of
  else if(off&&!stale)banner('warn','↪️ Off the planned route. Maybe a detour; you may want to call '+name+'.','Off route');
  else if(!d.position)banner('warn quiet','Waiting for the first location from '+name+'’s phone.','Waiting');
  else if(stale)banner('warn quiet','No new location for '+Math.floor(age/60)+' min. This is the last place we know.','No new update');
+ else if(d.said_safe_at&&Date.parse(d.server_time)-Date.parse(d.said_safe_at)<9e5)banner('ok','✅ '+name+' tapped "I\'m safe" at '+clock(d.said_safe_at)+'. Their journey is still on.');
  else banner('ok','');
  $('call').classList.toggle('hide',!loud);
  if(d.position){setTxt('agek',stale?'Last seen':'Updated');setTxt('age',ago(age));g0(stale);var g=$('gmaps');g.href='https://www.google.com/maps/dir/?api=1&destination='+d.position.lat+','+d.position.lng;

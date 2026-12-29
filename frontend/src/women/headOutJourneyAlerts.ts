@@ -38,6 +38,12 @@
  *   - "arrived" is only ever sent from the destination itself. Ended anywhere
  *     else, her circle is told the journey ended, not that she arrived.
  *
+ * 29 Dec 2026 (Callistus): "I'm safe" no longer ends anything. It tells her
+ * circle she is safe, takes back an open help or missed check-in, moves a
+ * check-in time that is due to 15 minutes from now, and the journey and the
+ * live location go on. Only "I've arrived" ends it. After a help alert the
+ * card keeps [I'm safe] [I've arrived] in front of her.
+ *
  * Lock-screen text never names the destination or a place (push.ts privacy rule).
  * Android only, like the background tracking itself; elsewhere a no-op.
  */
@@ -99,6 +105,10 @@ export const NOTIFICATION_TASK = 'headout-journey-alert-actions';
 // (deadline_worker._GRACE_MINUTES).
 export const CHECKIN_GRACE_MIN = 2;
 export const CAT_LIVE_CHECKIN = 'headout-live-checkin';
+/** 29 Dec 2026: at the destination, before the check-in time. */
+export const CAT_LIVE_THERE = 'headout-live-there';
+/** After a help alert, or a missed check-in at the destination. */
+export const CAT_LIVE_SAFE = 'headout-live-safe';
 export const CAT_DEADLINE = 'headout-deadline';
 export const ACT_CHECKIN_SAFE = 'checkin_safe';
 /** 23 Dec 2026 (his pick): "+15 min" next to I'm safe, only on a tap. */
@@ -124,6 +134,8 @@ export const ACT_KEEP_SHARING = 'keep_sharing';
 export const ACT_END_YES = 'end_yes';
 /** After the buttons change, a tap that would end the journey is not taken. */
 export const END_TAP_GUARD_MS = 6_000;
+/** "I'm safe" ends nothing, so only a double tap is ignored. */
+export const SAFE_TAP_GUARD_MS = 2_000;
 /** How long "journey continues" / the "End your journey?" question stay. */
 const OKAY_NOTE_MS = 10_000;
 const END_CONFIRM_MS = 60_000;
@@ -145,6 +157,10 @@ interface LiveState {
   /** 20 Dec 2026: what the one trip card shows now. */
   lastTitle?: string | null;
   stage?: 'soon' | 'arrived' | 'missed' | 'told' | null;
+  /** She is inside the arrival circle (which buttons the card needs). */
+  near?: boolean;
+  /** A help alert went out and she hasn't said she is safe since. */
+  helpOpen?: boolean;
   /** "Are you okay?" stays on the card until answered or until this time. */
   holdUntil?: number | null;
   /** 22 Dec 2026: recent {t, d} readings for the real-pace arrival time. */
@@ -272,8 +288,18 @@ export async function ensureJourneyAlertSetup(): Promise<void> {
       { identifier: ACT_ADD15, buttonTitle: say('+15 min'), options: { opensAppToForeground: false } },
       { identifier: ACT_END_YES, buttonTitle: say('Yes, end it'), options: { opensAppToForeground: false } },
     ]);
-    // 23 Dec 2026 (Callistus's pick): I'm safe first (checks in, ends the
-    // trip), "+15 min" only moves the check-in time when tapped, I need help.
+    await Notifications.setNotificationCategoryAsync(CAT_LIVE_THERE, [
+      { identifier: ACT_ARRIVED, buttonTitle: say("I've arrived"), options: { opensAppToForeground: false } },
+      { identifier: ACT_ADD15, buttonTitle: say('+15 min'), options: { opensAppToForeground: false } },
+      { identifier: ACT_LIVE_HELP, buttonTitle: say('I need help'), options: { opensAppToForeground: false } },
+    ]);
+    await Notifications.setNotificationCategoryAsync(CAT_LIVE_SAFE, [
+      { identifier: ACT_CHECKIN_SAFE, buttonTitle: say("I'm safe"), options: { opensAppToForeground: false } },
+      { identifier: ACT_ARRIVED, buttonTitle: say("I've arrived"), options: { opensAppToForeground: false } },
+      { identifier: ACT_LIVE_HELP, buttonTitle: say('I need help'), options: { opensAppToForeground: false } },
+    ]);
+    // 23 Dec 2026 (Callistus's pick): I'm safe first (checks in; the trip goes
+    // on), "+15 min" only moves the check-in time when tapped, I need help.
     await Notifications.setNotificationCategoryAsync(CAT_LIVE_CHECKIN, [
       { identifier: ACT_CHECKIN_SAFE, buttonTitle: say("I'm safe"), options: { opensAppToForeground: false } },
       { identifier: ACT_ADD15, buttonTitle: say('+15 min'), options: { opensAppToForeground: false } },
@@ -302,6 +328,15 @@ async function show(title: string, body: string, categoryIdentifier?: string, ex
 }
 
 // ── Pinned live notification ────────────────────────────────────────────────
+
+/** Which buttons the trip card needs right now. */
+function cardButtons(st: Pick<LiveState, 'stage' | 'near' | 'helpOpen'> | null | undefined): string {
+  if (!st) return CAT_LIVE;
+  if (st.helpOpen) return CAT_LIVE_SAFE;
+  if (st.stage === 'arrived') return CAT_LIVE_THERE;
+  if (st.stage === 'missed' || st.stage === 'told') return st.near ? CAT_LIVE_SAFE : CAT_LIVE_CHECKIN;
+  return st.stage ? CAT_LIVE_CHECKIN : CAT_LIVE;
+}
 
 let postSeq = 0;
 async function postLive(journeyToken: string, title: string, body: string, category: string = CAT_LIVE, channelId: string = LIVE_CHANNEL_ID): Promise<void> {
@@ -353,13 +388,15 @@ async function updateLive(journeyToken: string, target: StoredTarget, fix: Fix, 
     near: live.done >= 1, dueAtMs: target.dueAtMs, nowMs, autoNotify: target.autoNotify, graceMin: CHECKIN_GRACE_MIN,
     remindMin: target.remindMin ?? undefined, leftText: live.body.split('\n')[1] ?? '',
   });
-  const title = stage ? stage.title : live.title;
+  // After a help alert the card keeps saying so until she taps I'm safe.
+  const title = st.helpOpen ? HELP_SENT_TITLE : stage ? stage.title : live.title;
   const body = stage ? stage.body : live.body;
   const stageNow = stage?.stage ?? null;
+  st.near = live.done >= 1;
   const changedStage = stageNow !== (st.stage ?? null);
   // Something (a question, a tap) took the card while this ran: leave it.
   const latest = await readJson<LiveState>(K_LIVE);
-  if (latest && latest.journeyToken === journeyToken && latest.holdUntil && nowMs < latest.holdUntil) return;
+  if (latest && latest.journeyToken === journeyToken && ((latest.holdUntil && nowMs < latest.holdUntil) || !!latest.helpOpen !== !!st.helpOpen)) return;
   const due = (wasHeld || title !== st.lastTitle || body !== st.lastBody)
     && (wasHeld || changedStage || nowMs - st.lastPostAt >= LIVE_MIN_GAP_MS || live.done >= 1);
   if (due) {
@@ -367,7 +404,7 @@ async function updateLive(journeyToken: string, target: StoredTarget, fix: Fix, 
     // 22 Dec 2026: "Check in by T" also beeps once (it replaces the server reminder).
     const loud = changedStage && (stageNow === 'arrived' || stageNow === 'soon') && AppState.currentState !== 'active';
     if (wasHeld) await markSwapped(journeyToken, nowMs);
-    await postLive(journeyToken, title, body, stage ? CAT_LIVE_CHECKIN : CAT_LIVE, loud ? CHANNEL_ID : LIVE_CHANNEL_ID);
+    await postLive(journeyToken, title, body, cardButtons({ stage: stageNow, near: st.near, helpOpen: st.helpOpen }), loud ? CHANNEL_ID : LIVE_CHANNEL_ID);
     // The check-in-time alarm folds back into the one trip card.
     if (changedStage && (stageNow === 'missed' || stageNow === 'told')) {
       try { await Notifications.dismissNotificationAsync(DEADLINE_NOTIF_ID); } catch { /* ignore */ }
@@ -387,9 +424,9 @@ export async function clearLiveNotification(): Promise<void> {
 async function markSwapped(journeyToken: string, at = Date.now()): Promise<void> {
   try { await AsyncStorage.setItem(K_SWAPPED, JSON.stringify({ journeyToken, at })); } catch { /* ignore */ }
 }
-async function justSwapped(journeyToken: string, nowMs: number): Promise<boolean> {
+async function justSwapped(journeyToken: string, nowMs: number, guardMs = END_TAP_GUARD_MS): Promise<boolean> {
   const x = await readJson<{ journeyToken: string; at: number }>(K_SWAPPED);
-  return !!x && x.journeyToken === journeyToken && nowMs - x.at >= 0 && nowMs - x.at < END_TAP_GUARD_MS;
+  return !!x && x.journeyToken === journeyToken && nowMs - x.at >= 0 && nowMs - x.at < guardMs;
 }
 
 /** Is she at the place she was going to? Unknown counts as no: then ending
@@ -419,8 +456,8 @@ async function restoreLive(journeyToken: string, note?: string, holdMs = 0): Pro
   const st = await readJson<LiveState>(K_LIVE);
   if (st) { st.holdUntil = holdMs > 0 ? Date.now() + holdMs : null; await AsyncStorage.setItem(K_LIVE, JSON.stringify(st)).catch(() => {}); }
   const body = st?.lastBody ?? 'Your trusted circle can see where you are.';
-  const title = note ?? st?.lastTitle ?? 'Head Out · sharing your live location';
-  await postLive(journeyToken, title, body, st?.stage ? CAT_LIVE_CHECKIN : CAT_LIVE).catch(() => {});
+  const title = note ?? (st?.helpOpen ? HELP_SENT_TITLE : st?.lastTitle) ?? 'Head Out · sharing your live location';
+  await postLive(journeyToken, title, body, cardButtons(st)).catch(() => {});
 }
 
 /** 21 Dec 2026: the server says she hasn't moved for a while. Puts "Are you
@@ -520,9 +557,7 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   if (fromLive && journeyToken && action === ACT_HELP_YES) {
     const sent = await sendHelp(journeyToken);
     if (sent !== 'failed') {
-      await clearPending(journeyToken);
-      if (sent === 'sent') await emitAction('help_sent', journeyToken);
-      await restoreLive(journeyToken, sent === 'sent' ? HELP_SENT_TITLE : HELP_NOBODY_TITLE);
+      await afterHelp(journeyToken, sent);
       return;
     }
     // No signal: keep it and send it the moment the phone is back online.
@@ -534,9 +569,10 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   const now = Date.now();
   // A second tap that landed on the card's new buttons must not end the
   // journey. The card is posted again so a real tap still counts later.
-  if (fromLive && journeyToken && (action === ACT_ARRIVED || action === ACT_CHECKIN_SAFE) && await justSwapped(journeyToken, now)) {
+  if (fromLive && journeyToken && (action === ACT_ARRIVED || action === ACT_CHECKIN_SAFE)
+      && await justSwapped(journeyToken, now, action === ACT_ARRIVED ? END_TAP_GUARD_MS : SAFE_TAP_GUARD_MS)) {
     await postLive(journeyToken, content?.title ?? 'Head Out · sharing your live location', content?.body ?? '',
-      action === ACT_ARRIVED ? CAT_LIVE : CAT_LIVE_CHECKIN).catch(() => {});
+      cardButtons(await readJson<LiveState>(K_LIVE))).catch(() => {});
     return;
   }
   if (action === ACT_NOT_YET || action === ACT_SAFE) {
@@ -562,13 +598,14 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
     await closeJourney(journeyToken, await atDestination(journeyToken, now) ? 'arrived' : null);
     return;
   }
-  // 20 Dec 2026: "I'm safe" on the pinned check-in notification or the
-  // check-in-time alert = check in (same as the app's I'm safe button).
+  // "I'm safe" on the trip card or the check-in-time alert = the app's own
+  // I'm safe button: her circle is told, the journey goes on (29 Dec 2026).
   if (action === ACT_CHECKIN_SAFE && journeyToken) {
-    // 23 Dec 2026: "I'm safe" can be meant as "I'm okay" while still on the
-    // way, so away from the destination it asks once more before ending.
-    const there = await atDestination(journeyToken, now);
-    if (there) await closeJourney(journeyToken, 'arrived'); else await askBeforeEnding(journeyToken, now);
+    // Answer her at once; the server can take seconds on a weak signal.
+    await restoreLive(journeyToken, 'Telling your circle you are safe…', OKAY_NOTE_MS);
+    const r = await postImSafe(journeyToken, now);
+    if (r.status === 'failed') { await keepPending({ journeyToken, kind: 'im_safe', at: now }); return; }
+    await afterImSafe(journeyToken, r);
     return;
   }
   if (action === ACT_ADD15 && journeyToken) {
@@ -578,6 +615,10 @@ export async function handleJourneyAlertResponse(resp: Notifications.Notificatio
   if (action === ACT_HELP) {
     if (fromLive && journeyToken) await restoreLive(journeyToken);
     openHeadOut({ help: '1' });
+    return;
+  }
+  if (data.openEmergency) {
+    setTimeout(() => { try { router.push('/emergency' as any); } catch { /* app not ready */ } }, 800);
     return;
   }
   // A tap on the notification itself (or the "couldn't reach" note).
@@ -687,25 +728,130 @@ function openHeadOut(params: Record<string, string>) {
   }, 800);
 }
 
-/** 'nobody' = the server has it, but there was no one it could tell. */
-async function sendHelp(journeyToken: string): Promise<'sent' | 'nobody' | 'failed'> {
+/** For the activity log: which button, and when it was tapped on this phone
+ *  (a slow network can make the call arrive much later than the tap). */
+export function tapHeader(button: string, atMs: number): Record<string, string> {
+  const d = new Date(atMs);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return { 'X-Dhara-Action': `${button} (tapped ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())})` };
+}
+
+export type HelpReply = 'sent' | 'nobody' | 'closed' | 'failed';
+/** 'nobody' = the server has it, but there was no one it could tell.
+ *  'closed' = the journey had already ended, so nobody was told. */
+export function helpReply(data: any): HelpReply {
+  if (data?.closed) return 'closed';
+  return data?.told === 0 ? 'nobody' : 'sent';
+}
+
+async function sendHelp(journeyToken: string, atMs = Date.now()): Promise<HelpReply> {
   try {
     const auth = await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null);
     if (!auth) return 'failed';
     const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/help`, {
-      method: 'POST', headers: { Authorization: `Bearer ${auth}` },
+      method: 'POST', headers: { Authorization: `Bearer ${auth}`, ...tapHeader('Need help', atMs) },
     });
     if (!r.ok) return 'failed';
-    const reply = await r.json().catch(() => null);
-    return reply?.told === 0 ? 'nobody' : 'sent';
+    return helpReply(await r.json().catch(() => null));
   } catch { return 'failed'; }
+}
+
+/** The trip card and the app after the server answered a help alert. */
+async function afterHelp(journeyToken: string, sent: Exclude<HelpReply, 'failed'>): Promise<void> {
+  await clearPending(journeyToken);
+  if (sent === 'closed') {
+    // Never let her think help is on its way.
+    await clearLiveNotification();
+    await emitAction('help_refused', journeyToken);
+    await show('Help was NOT sent. Call 112', 'This journey had already ended, so nobody was told.', undefined, { openEmergency: true }, ALERT_CHANNEL_ID).catch(() => {});
+    return;
+  }
+  if (sent === 'sent') {
+    await noteHelp(journeyToken, true);
+    await emitAction('help_sent', journeyToken);
+  }
+  await restoreLive(journeyToken, sent === 'sent' ? HELP_SENT_TITLE : HELP_NOBODY_TITLE);
+}
+
+/** Remember (or forget) an open help alert: on the trip card and in the saved
+ *  journey, so the I'm safe button is still there after the app is reopened. */
+export async function noteHelp(journeyToken: string, open: boolean): Promise<void> {
+  try {
+    const st = await readJson<LiveState>(K_LIVE);
+    if (st && st.journeyToken === journeyToken) await AsyncStorage.setItem(K_LIVE, JSON.stringify({ ...st, helpOpen: open }));
+    await patchSession(journeyToken, { helpSentAt: open ? Date.now() : null });
+  } catch { /* the server knows; this is only what the phone shows */ }
+}
+
+async function patchSession(journeyToken: string, patch: Record<string, unknown>): Promise<void> {
+  const saved = await readJson<Record<string, unknown>>(SESSION_KEY);
+  if (saved && saved.journeyToken === journeyToken) await AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ ...saved, ...patch }));
+}
+
+// ── "I'm safe", the journey goes on (29 Dec 2026, Callistus) ────────────────
+
+export type ImSafeReply = { status: 'ok' | 'closed' | 'failed'; told: number; dueIso: string | null };
+/** Same call for the button in the app and on the notification. Never throws. */
+export async function postImSafe(journeyToken: string, atMs = Date.now(), auth?: string | null): Promise<ImSafeReply> {
+  const failed: ImSafeReply = { status: 'failed', told: 0, dueIso: null };
+  try {
+    const token = auth ?? await storage.secureGet<string | null>(AUTH_TOKEN_KEY, null);
+    if (!token) return failed;
+    const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/im-safe`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, ...tapHeader("I'm safe", atMs) },
+    });
+    // The server has no open journey of hers under this token.
+    if (r.status === 403 || r.status === 404 || r.status === 410) return { status: 'closed', told: 0, dueIso: null };
+    if (!r.ok) return failed;
+    const d = (await r.json().catch(() => null)) ?? {};
+    return { status: d.closed ? 'closed' : 'ok', told: Number(d.told) || 0, dueIso: d.expected_checkin_at ?? null };
+  } catch { return failed; }
+}
+
+/** What this phone keeps after the server took "I'm safe": no open help, the
+ *  new check-in time, nothing waiting. The app and the card both use it. */
+export async function applyImSafe(journeyToken: string, r: ImSafeReply): Promise<void> {
+  const p = await readJson<PendingAnswer>(K_PENDING);
+  if (p?.journeyToken === journeyToken && p.kind !== 'safe') await clearPending(journeyToken);
+  await noteHelp(journeyToken, false);
+  await patchSession(journeyToken, { pendingImSafe: false });
+  if (r.dueIso) await moveDeadline(journeyToken, r.dueIso);
+}
+
+async function afterImSafe(journeyToken: string, r: ImSafeReply): Promise<void> {
+  if (r.status === 'closed') {
+    await clearPending(journeyToken);
+    await clearLiveNotification();
+    await show('This journey has ended', 'It was already closed. Location sharing has stopped.').catch(() => {});
+    await emitAction('ended_elsewhere', journeyToken);
+    return;
+  }
+  await applyImSafe(journeyToken, r);
+  await restoreLive(journeyToken, r.told > 0 ? SAFE_TOLD_TITLE : SAFE_NOTED_TITLE, OKAY_NOTE_MS);
+  await emitAction('said_safe', journeyToken);
+}
+
+/** "I'm safe" tapped in the app: the trip card follows. */
+export async function imSafeFromApp(journeyToken: string, r: ImSafeReply): Promise<void> {
+  await applyImSafe(journeyToken, r);
+  if (journeyAlertsSupported() && await readJson<LiveState>(K_LIVE)) {
+    await restoreLive(journeyToken, r.told > 0 ? SAFE_TOLD_TITLE : SAFE_NOTED_TITLE, OKAY_NOTE_MS);
+  }
+}
+
+/** No signal for "I'm safe" in the app: the pocket service sends it too. */
+export async function keepImSafeFromApp(journeyToken: string, atMs = Date.now()): Promise<void> {
+  await patchSession(journeyToken, { pendingImSafe: true });
+  if (journeyAlertsSupported()) await keepPending({ journeyToken, kind: 'im_safe', at: atMs });
 }
 
 // 22-23 Dec 2026 (Callistus: every notification button must be "responsive
 // with the application"): each button tap is told to an open Head Out screen
 // at once, and saved so a screen opened later (or brought back to the front)
 // applies it too.
-export type JourneyActionKind = 'closed' | 'fine' | 'help_sent' | 'not_yet' | 'extended' | 'safe_pending';
+export type JourneyActionKind = 'closed' | 'fine' | 'help_sent' | 'not_yet' | 'extended' | 'safe_pending'
+  // 29 Dec 2026: I'm safe sent / waiting for signal, help refused, journey already over.
+  | 'said_safe' | 'im_safe_pending' | 'help_refused' | 'ended_elsewhere';
 export const K_LAST_ACTION = 'headout_last_notification_action_v1';
 const actionListeners = new Set<(kind: JourneyActionKind, journeyToken: string) => void>();
 export function onJourneyNotificationAction(fn: (kind: JourneyActionKind, journeyToken: string) => void): () => void {
@@ -749,6 +895,32 @@ async function reportFineWithRetry(journeyToken: string): Promise<boolean> {
   return false;
 }
 
+/** The new check-in time on this phone: alarm, trip card, saved journey. */
+async function moveDeadline(journeyToken: string, newIso: string, nowMs = Date.now()): Promise<void> {
+  const newDue = Date.parse(newIso);
+  if (!Number.isFinite(newDue)) return;
+  try {
+    const target = await readJson<StoredTarget>(K_TARGET);
+    if (target && target.journeyToken === journeyToken) {
+      const next = { ...target, dueAtMs: newDue };
+      await AsyncStorage.setItem(K_TARGET, JSON.stringify(next));
+      await scheduleDeadlineAlert(next);
+    }
+    const saved = await readJson<any>(SESSION_KEY);
+    if (saved && saved.journeyToken === journeyToken) {
+      const mins = Math.max(saved.durationMins ?? 0, Math.ceil((newDue - (saved.startTime ?? nowMs)) / 60000));
+      await patchSession(journeyToken, { durationMins: mins, serverDeadlineAt: newIso });
+    }
+    const st = await readJson<LiveState>(K_LIVE);
+    if (st && st.journeyToken === journeyToken) {
+      await AsyncStorage.setItem(K_LIVE, JSON.stringify({ ...st, stage: null, holdUntil: null, lastTitle: null, lastBody: null }));
+    }
+    if (journeyAlertsSupported()) await Notifications.dismissNotificationAsync(DEADLINE_NOTIF_ID).catch(() => {});
+    const bg = await import('./headOutBgTracking');
+    await bg.updateBgTrackingDeadline(journeyToken, newIso);
+  } catch { /* the server already has the new time */ }
+}
+
 /** "+15 min" on the trip card / check-in alarm: the new check-in time is 15
  *  minutes after the later of now and the old time. Server first; then this
  *  phone's copies (trip card, alarm, saved journey) follow, and an open
@@ -770,38 +942,18 @@ async function addFifteenMinutes(journeyToken: string, nowMs = Date.now()): Prom
     }
   } catch { /* newIso stays null */ }
   const newDue = newIso ? Date.parse(newIso) : NaN;
-  if (!Number.isFinite(newDue)) {
+  if (!newIso || !Number.isFinite(newDue)) {
     await restoreLive(journeyToken, "Couldn't add time. Open DHARA or tap I'm safe").catch(() => {});
     return;
   }
-  try {
-    if (target && target.journeyToken === journeyToken) {
-      const next = { ...target, dueAtMs: newDue };
-      await AsyncStorage.setItem(K_TARGET, JSON.stringify(next));
-      await scheduleDeadlineAlert(next);
-    }
-    const raw = await AsyncStorage.getItem(SESSION_KEY);
-    const saved = raw ? JSON.parse(raw) : null;
-    if (saved && saved.journeyToken === journeyToken) {
-      const mins = Math.max(saved.durationMins ?? 0, Math.ceil((newDue - (saved.startTime ?? nowMs)) / 60000));
-      await AsyncStorage.setItem(SESSION_KEY, JSON.stringify({ ...saved, durationMins: mins, serverDeadlineAt: newIso }));
-    }
-    const st = await readJson<LiveState>(K_LIVE);
-    if (st && st.journeyToken === journeyToken) {
-      st.stage = null; st.holdUntil = null; st.lastTitle = null; st.lastBody = null;
-      await AsyncStorage.setItem(K_LIVE, JSON.stringify(st));
-    }
-    await Notifications.dismissNotificationAsync(DEADLINE_NOTIF_ID).catch(() => {});
-    const bg = await import('./headOutBgTracking');
-    await bg.updateBgTrackingDeadline(journeyToken, newIso);
-  } catch { /* the server already has the new time */ }
+  await moveDeadline(journeyToken, newIso, nowMs);
   await postLive(journeyToken, `New check-in time ${clockText(newDue)} ✓`,
     'Your trusted circle can still see where you are.', CAT_LIVE).catch(() => {});
   await emitAction('extended', journeyToken);
 }
 
 /** Ends the journey. 'arrived' only when she is at the destination. */
-async function closeJourney(journeyToken: string, reason: 'arrived' | null): Promise<void> {
+async function closeJourney(journeyToken: string, reason: 'arrived' | null, atMs = Date.now()): Promise<void> {
   let status: number | null = null;
   let reply: { arrived?: boolean; told?: number } = {};
   try {
@@ -809,7 +961,7 @@ async function closeJourney(journeyToken: string, reason: 'arrived' | null): Pro
     if (auth) {
       const r = await fetchWithTimeout(`${API_BASE}/api/journey/status/${journeyToken}/safe`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth}`, ...tapHeader(reason ? "I've arrived" : 'End journey', atMs) },
         body: JSON.stringify(reason ? { reason, at_destination: true } : {}),
       });
       status = r.status;
@@ -831,7 +983,7 @@ async function closeJourney(journeyToken: string, reason: 'arrived' | null): Pro
     const saved = raw ? JSON.parse(raw) : null;
     if (!saved || saved.journeyToken === journeyToken) await AsyncStorage.removeItem(SESSION_KEY);
     await AsyncStorage.multiRemove([K_BG_CTX, K_TARGET, K_STATE, K_REROUTE, K_PENDING]);
-    await AsyncStorage.setItem(K_CLOSED_FROM_NOTIFICATION, JSON.stringify({ journeyToken, at: new Date().toISOString() }));
+    await AsyncStorage.setItem(K_CLOSED_FROM_NOTIFICATION, JSON.stringify({ journeyToken, at: new Date().toISOString(), arrived: !!reply.arrived }));
   } catch { /* ignore */ }
   await emitAction('closed', journeyToken);
   // Says only what the server confirmed, never "your circle knows" on a guess.
@@ -846,12 +998,14 @@ async function closeJourney(journeyToken: string, reason: 'arrived' | null): Pro
 // ── Taps made with no signal (23 Dec 2026) ──────────────────────────────────
 
 const HELP_SENT_TITLE = '🆘 Help alert sent to your circle';
+const SAFE_TOLD_TITLE = '✅ Your circle was told you are safe';
+const SAFE_NOTED_TITLE = '✅ Marked safe. Your journey continues';
 const HELP_NOBODY_TITLE = 'Nobody was told: no one is following this trip. Call 112';
 
 async function postPending(p: PendingAnswer): Promise<void> {
   const t = PENDING_TEXT[p.kind];
   await markSwapped(p.journeyToken);
-  await postLive(p.journeyToken, t.title, t.body, CAT_LIVE).catch(() => {});
+  await postLive(p.journeyToken, t.title, t.body, p.kind === 'help' ? CAT_LIVE_SAFE : CAT_LIVE).catch(() => {});
 }
 
 /** Keep a tap the server didn't get. The card says so once; the pocket
@@ -863,6 +1017,11 @@ async function keepPending(next: PendingAnswer): Promise<void> {
   if (!again) {
     await AsyncStorage.setItem(K_PENDING, JSON.stringify(keep)).catch(() => {});
     if (journeyAlertsSupported()) await postPending(keep);
+  }
+  if (keep.kind === 'im_safe') {
+    await cancelDeadlineAlert();
+    await patchSession(keep.journeyToken, { pendingImSafe: true });
+    if (!again) await emitAction('im_safe_pending', keep.journeyToken);
   }
   if (keep.kind !== 'safe') return;
   // She has said she is safe: no "You haven't checked in" alarm, and the
@@ -891,10 +1050,10 @@ export async function keepSafeFromApp(journeyToken: string, reason: 'arrived' | 
 
 /** Help went out from the app: nothing left to retry. */
 export async function helpSentFromApp(journeyToken: string): Promise<void> {
+  await noteHelp(journeyToken, true);
   const p = await readJson<PendingAnswer>(K_PENDING);
-  if (p?.kind !== 'help' || p.journeyToken !== journeyToken) return;
-  await clearPending(journeyToken);
-  await restoreLive(journeyToken, HELP_SENT_TITLE);
+  if (p?.kind === 'help' && p.journeyToken === journeyToken) await clearPending(journeyToken);
+  if (journeyAlertsSupported() && await readJson<LiveState>(K_LIVE)) await restoreLive(journeyToken, HELP_SENT_TITLE);
 }
 
 /**
@@ -907,18 +1066,26 @@ export async function flushPendingAnswer(journeyToken: string, nowMs = Date.now(
   const p = pendingFor(await readJson<PendingAnswer>(K_PENDING), journeyToken, nowMs);
   if (!p) return 'none';
   if (p.kind === 'safe') {
-    await closeJourney(journeyToken, p.reason ?? null);
+    await closeJourney(journeyToken, p.reason ?? null, p.at);
     return 'safe';
   }
-  const help = p.kind === 'help' ? await sendHelp(journeyToken) : null;
+  if (p.kind === 'im_safe') {
+    const r = await postImSafe(journeyToken, p.at);
+    if (r.status === 'failed') return 'help_waiting';   // the card keeps saying it isn't sent
+    const now = await readJson<PendingAnswer>(K_PENDING);
+    if (now && (now.kind !== p.kind || now.at !== p.at)) return 'none';   // she tapped something newer
+    await afterImSafe(journeyToken, r);
+    return r.status === 'closed' ? 'safe' : 'none';
+  }
+  const help = p.kind === 'help' ? await sendHelp(journeyToken, p.at) : null;
   const ok = help ? help !== 'failed' : await reportDeviation(journeyToken, 'fine');
   if (!ok) return p.kind === 'help' ? 'help_waiting' : 'none';
   // She may have tapped something newer while this was on its way.
   const cur = await readJson<PendingAnswer>(K_PENDING);
   if (cur && (cur.kind !== p.kind || cur.at !== p.at)) return 'none';
+  if (help) { await afterHelp(journeyToken, help as Exclude<HelpReply, 'failed'>); return help === 'closed' ? 'safe' : 'none'; }
   await clearPending(journeyToken);
-  if (help === 'sent') await emitAction('help_sent', journeyToken);
-  await restoreLive(journeyToken, help === 'sent' ? HELP_SENT_TITLE : help === 'nobody' ? HELP_NOBODY_TITLE : undefined);
+  await restoreLive(journeyToken);
   return 'none';
 }
 

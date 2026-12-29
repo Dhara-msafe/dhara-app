@@ -7,6 +7,7 @@
  * the new person joins the one Trusted circle list and is ticked here. Each permission needs its own explicit confirmation and can
  * be turned on or off on its own — they are not stacked levels.
  */
+import { onCircle } from '@/src/restore/changed';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Switch, ActivityIndicator } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -46,6 +47,7 @@ export default function JourneyContacts() {
   const refreshCircleCount = useCallback(() => {
     getCircle().then(list => setCircleCount(list.length)).catch(() => {});
   }, []);
+  useEffect(() => onCircle(refreshCircleCount), [refreshCircleCount]);
   useFocusEffect(refreshCircleCount);
 
   useFocusEffect(

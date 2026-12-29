@@ -428,3 +428,53 @@ Please call them to check they are okay.
 ```
 
 Sample values: {{1}} Ravi · {{2}} Asha · {{3}} 5:12 PM · {{4}} Last known area: Hasanparti. Follow it live: https://api.askdhara.in/api/guardian/live/… If you cannot reach them and are worried, call 112.
+
+## 13. "I'm safe" and "ended the journey" (29 Dec 2026)
+
+During a Head Out journey "I'm safe" no longer ends it, so it has its own
+message. Both templates: category Utility, language English (`en`), no header,
+footer or buttons, three variables: contact's name, traveller's name, time.
+
+| Template | Sent when | If it is not approved yet |
+|---|---|---|
+| `dhara_says_safe` | she taps I'm safe and the journey goes on | nothing on WhatsApp (push and email still go) |
+| `dhara_journey_ended` | she ends the journey before the destination | `dhara_sharing_ended` is sent, as before |
+
+Go live only after `dhara_says_safe` is approved. Templates are looked up by
+name, so nothing has to be set on the server.
+
+Status 29 Dec 2026: `dhara_journey_ended` approved, `dhara_says_safe` in review. Exact text:
+
+`dhara_says_safe`
+```
+Hi {{1}},
+
+✅ *{{2}} says they are safe.*
+
+🕒 *Time:* {{3}}
+
+Their journey is still on. You will get another message when they arrive, or if they need help.
+
+If you are still worried, please call them.
+
+You are receiving this because you are their trusted contact on DHARA.
+
+— DHARA safety alerts
+```
+
+`dhara_journey_ended`
+```
+Hi {{1}},
+
+✅ *{{2}} says they are safe and has ended their journey.*
+
+🕒 *Time:* {{3}}
+
+You can no longer see their location. DHARA has not confirmed that they reached the destination.
+
+If you are still worried, please call them.
+
+You are receiving this because you are their trusted contact on DHARA.
+
+— DHARA safety alerts
+```

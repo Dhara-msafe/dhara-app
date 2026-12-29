@@ -269,6 +269,7 @@ def _email_type(subject: str) -> str:
         ("not checked in", "Head Out: not checked in"),
         ("arrived safely", "Head Out: arrived safely"),
         ("ended their journey", "Head Out: ended before arriving"),
+        ("says they are safe", "Head Out: says they are safe"),
         ("added you as family", "Family Journey: invite"),
         ("asked for help", "Asked for help"),
         ("accepted your", "Invite accepted"),
@@ -640,14 +641,35 @@ def guardian_journey_safe_email(*, owner_name: str, contact_name: str) -> tuple[
 
 
 def guardian_journey_ended_email(*, owner_name: str, contact_name: str) -> tuple[str, str]:
-    """23 Dec 2026: she ended the journey, but nothing shows she arrived."""
-    subject = f"{owner_name} ended their journey"
+    """She says she is safe and ended the journey; nothing shows she arrived."""
+    subject = f"{owner_name} says they are safe and ended their journey"
     inner = (
         '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
-        f"<b>{escape(owner_name)}</b> ended the journey from their phone, so the location is no "
-        "longer being shared. DHARA has not confirmed that they reached the destination.</td></tr>"
+        f"<b>{escape(owner_name)}</b> says they are safe and has ended their journey. "
+        "Live location is no longer shared. DHARA has not confirmed that they reached the destination.</td></tr>"
         f"{_circle_note(owner_name)}"
+    )
+    return subject, _shell(inner, notice=True)
+
+
+def guardian_says_safe_email(*, owner_name: str, contact_name: str, said_at: str,
+                             view_url: str | None) -> tuple[str, str]:
+    """29 Dec 2026: "I'm safe" during a journey. The journey goes on."""
+    subject = f"{owner_name} says they are safe"
+    link = (
+        f'<tr><td align="center" style="padding:18px 0 6px"><a href="{escape(view_url)}" '
+        'style="background:#12203A;color:#FFFFFF;text-decoration:none;font-size:16px;'
+        'font-weight:700;border-radius:10px;padding:14px 28px;display:inline-block">'
+        'Watch live journey</a></td></tr>'
+        if view_url else ""
+    )
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
+        f"<b>{escape(owner_name)}</b> tapped \"I'm safe\" at {escape(said_at)}. Their journey is still on. "
+        "If you are still worried, call them.</td></tr>"
+        f"{link}{_circle_note(owner_name)}"
     )
     return subject, _shell(inner, notice=True)
 

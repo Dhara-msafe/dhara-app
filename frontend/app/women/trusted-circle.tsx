@@ -1,5 +1,6 @@
+import { refreshCircle } from '@/src/trustedCircle/circleStore';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { View, Text, TextInput, Pressable, Switch, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Modal, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, View, Text, TextInput, Pressable, Switch, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Modal, useWindowDimensions } from 'react-native';
 import { useKeyboardInset } from '@/src/ui/useKeyboardInset';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -9,12 +10,12 @@ import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { getCircle, saveCircle, type Contact } from '@/src/women/api';
 import { openPhone } from '@/src/women/helpActions';
 import { useAuth } from '@/src/auth';
-import { inviteContact, listInvitations, revokeInvitation, type InviteLink, type Permissions } from '@/src/trustedCircle/api';
+import { inviteContact, revokeInvitation, type InviteLink, type Permissions } from '@/src/trustedCircle/api';
 import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
 import { fullPhoneProblem, toE164 } from '@/src/phoneCountry';
 import { MessageLanguageChoice, PersonLanguageRow } from '@/src/components/MessageLanguage';
 import { isMessageLanguage, startingMessageLanguage, type MessageLanguage } from '@/src/messageLanguage';
-import { mergeCircle, samePhone } from '@/src/women/circleSync';
+import { samePhone } from '@/src/women/circleSync';
 import { pickContact, CONTACT_PICKER_AVAILABLE } from '@/src/women/pickContact';
 // NF-UI-REV-07 (Group G, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels/targets.
@@ -76,21 +77,28 @@ export default function TrustedCircle() {
   // Trusted circle, so this screen, Head Out and every phone on the account
   // show the same people. The phone keeps a copy for Silent alert / SOS.
   const serverMode = !!authToken && TRUSTED_CIRCLE_RECIPIENT;
+  // No reply from the server: say so and try again by itself, never "No one yet".
+  const [problem, setProblem] = useState(false);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadRef = useRef<() => Promise<void>>(async () => {});
   const load = async () => {
     try {
       const local = await getCircle();
       if (!serverMode) { setList(local); return; }
-      const links = await listInvitations(authToken!, 'sent');
-      setSentInvites(links);
-      const merged = mergeCircle(links as any, local);
-      setList(merged);
-      await saveCircle(merged).catch(() => {});
+      setList(local);   // the phone's copy at once, the server's a moment later
+      setSentInvites(await refreshCircle(authToken!));
+      setList(await getCircle());
+      setProblem(false);
     } catch {
-      setStatus('Could not load contacts. Please reopen this screen.');
+      setProblem(true);
+      if (retry.current) clearTimeout(retry.current);
+      retry.current = setTimeout(() => { void loadRef.current(); }, 5000);
     } finally {
       setBusy(false);
     }
   };
+  loadRef.current = load;
+  useEffect(() => () => { if (retry.current) clearTimeout(retry.current); }, []);
   const refreshInvites = () => { void load(); };
   useEffect(refreshInvites, [authToken]);
   // 14 Dec 2026: re-read on every visit, so tapping the "accepted" push
@@ -475,7 +483,23 @@ export default function TrustedCircle() {
           </View>
         )}
 
-        {list.length === 0 && !showAdd && (
+        {serverMode && problem && !showAdd && (
+          <View style={styles.statusBox} testID="circle-problem" accessibilityRole="alert">
+            <ActivityIndicator size="small" color={c.navy} />
+            <Text style={styles.statusTxt}>Could not load your Trusted circle. Trying again…</Text>
+            <Pressable onPress={() => { void load(); }} hitSlop={10} accessibilityRole="button" testID="circle-try-now">
+              <Text style={styles.tryNow}>Try again</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {list.length === 0 && !showAdd && busy && (
+          <View style={styles.empty} testID="circle-loading">
+            <ActivityIndicator color={c.navy} />
+            <Text style={styles.emptyTxt}>Loading your Trusted circle…</Text>
+          </View>
+        )}
+        {list.length === 0 && !showAdd && !busy && !problem && (
           <View style={styles.empty}>
             <Ionicons name="people-outline" size={30} color={c.muted} />
             <Text style={styles.emptyTxt}>No one yet. Add up to 3 people you trust.</Text>
@@ -579,6 +603,7 @@ const styles = StyleSheet.create({
   input: { backgroundColor: c.background, borderWidth: 1, borderColor: c.lines, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontFamily: theme.fonts.body, fontSize: 14, color: c.ink, marginBottom: 10 },
   formError: { fontFamily: theme.fonts.body, fontSize: 12, color: c.error, marginBottom: 6 },
   statusBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 12, padding: 12, marginBottom: 14 },
+  tryNow: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy, paddingVertical: 6 },
   statusTxt: { flex: 1, fontFamily: theme.fonts.body, fontSize: 12.5, color: c.ink, lineHeight: 18 },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 28 },
   emptyTxt: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted },

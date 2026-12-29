@@ -1,3 +1,6 @@
+import { AccountCopyCard } from '@/src/restore/AccountCopyCard';
+import { useAccountCopy } from '@/src/restore/useAccountCopy';
+import { useRestoredTick } from '@/src/restore/useRestoredTick';
 import { useCallback, useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -105,7 +108,10 @@ export default function SafetyPlan() {
     setTimeout(() => setPlusCodeCopied(false), 2000);
   }, [cachedLoc]);
 
-  useEffect(() => { getPlan().then(setAns); }, []);
+  const copy = useAccountCopy();
+  const restored = useRestoredTick();
+  // What is typed here already stays; the rest fills in.
+  useEffect(() => { getPlan().then((p) => setAns((cur) => ({ ...p, ...cur }))); }, [restored]);
 
   const set = (i: number, v: string) => setAns(p => ({ ...p, [i]: v }));
   const save = async () => { await savePlan(ans); setDone(true); setTimeout(() => router.back(), 1200); };
@@ -113,8 +119,10 @@ export default function SafetyPlan() {
 
   const body = (
     <>
-      <ScreenHeader title="My safety plan" subtitle="Private · stored only on this phone" />
+      <ScreenHeader title="My safety plan" subtitle={copy.on ? 'A locked copy is in your account.' : 'Private · stored only on this phone'} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
+
+        <AccountCopyCard dark={UI_V22_S4} />
 
         {/* ── F0-B: Plus Code emergency card ──
             B-96: cachedLoc.source === 'demo' means locationCache.ts never

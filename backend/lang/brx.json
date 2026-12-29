@@ -249,5 +249,10 @@
  "Witnesses": "साखिफोर",
  "Complainant": "अजदगिरि",
  "from your profile": "नोंथांनि प्रफाइलनिफ्राय",
- "Incident type": "जाथायनि थाखो"
+ "Incident type": "जाथायनि थाखो",
+ "Their journey is still on. If you are still worried, call them.": "बिथांनि दावबायनाया दासिमबो सोलिगासिनो दं। दासिमबो जिंगासिनो थाब्ला, बिथांनो कल खालाम।",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} आ दावबायनाय बन्द खालामबाय। {1} थांनाय जायगायाव सौहैबाय होन्ना DHARA आ थि खालामाखै।",
+ "{0} says they are safe and ended their journey": "{0} आ रैखाथियाव दं आरो दावबायनायखौ जोबहोबाय होन्ना बुंगासिनो दं",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "खुलुमबाय {0}, <b>{1}</b> आ रैखाथियाव दं आरो दावबायनायखौ जोबहोबाय होन्ना बुंगासिनो दं। लाइभ जायगाखौ शेयार खालामनाया बन्द जाबाय। बिसोर थांनाय जायगायाव सौहैदों होन्ना DHARA या थि खालामाखै।",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "खुलुमबाय {0}, <b>{1}</b> आ {2} आव \"आं रैखाथियाव दं\" थुदोंमोन। बिथांनि दावबायनाया दासिमबो सोलिगासिनो दं। दासिमबो जिंगासिनो थाब्ला, बिथांनो कल खालाम।"
 }

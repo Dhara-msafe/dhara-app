@@ -10,7 +10,9 @@
  * expo-secure-store documents.
  *
  * PRIVACY CONTRACT:
- *   — Phrases are NEVER logged, sent to analytics, or transmitted off-device.
+ *   — Phrases are NEVER logged or sent to analytics. They leave the phone only
+ *     inside the account's locked copy, and only after the person said yes to
+ *     it (29 Dec 2026, src/restore/).
  *   — Only isCodePhraseMatch() in codePhraseMatcher consumes the raw SOS value.
  *   — The D1-V intercept in index.tsx consumes the raw hide value locally.
  *   — Everything else works with booleans (isPhraseArmed / isHidePhraseArmed).
@@ -41,6 +43,7 @@
  *   copied into any account's live key; _quarantineLegacyOnce() moves them
  *   once into a private quarantine key that no get/isArmed function ever reads.
  */
+import { noteSaved } from '../restore/changed';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -179,6 +182,7 @@ export async function storePhrase(phrase: string): Promise<StorePhraseResult> {
       await SecureStore.deleteItemAsync(key);
       await appendAuditEntry('CODE_PHRASE_CLEARED');
       await appendAuditEntry('CODE_PHRASE_DISARMED');
+      noteSaved();
       return { outcome: 'saved', stored: '' };
     }
 
@@ -203,6 +207,7 @@ export async function storePhrase(phrase: string): Promise<StorePhraseResult> {
 
     await appendAuditEntry(isFirst ? 'CODE_PHRASE_CONFIGURED' : 'CODE_PHRASE_CHANGED');
     await appendAuditEntry('CODE_PHRASE_ARMED');
+    noteSaved();
     return { outcome: 'saved', stored: trimmed };
   } catch {
     return { outcome: 'storage_failure' };
@@ -214,6 +219,7 @@ export async function clearPhrase(): Promise<void> {
   if (key) await SecureStore.deleteItemAsync(key).catch(() => {});
   await appendAuditEntry('CODE_PHRASE_CLEARED');
   await appendAuditEntry('CODE_PHRASE_DISARMED');
+  noteSaved();
 }
 
 export async function isPhraseArmed(): Promise<boolean> {
@@ -291,6 +297,7 @@ export async function setHidePhrase(phrase: string): Promise<SaveHideResult> {
     } else {
       await SecureStore.deleteItemAsync(key).catch(() => {});
     }
+    noteSaved();
     return { saved: true, conflict: false, storageError: false, armed: trimmed.length > 0 };
   } catch {
     return { saved: false, conflict: false, storageError: true };
@@ -314,6 +321,7 @@ export async function clearHidePhrase(): Promise<{ cleared: boolean; storageErro
   }
   try {
     await SecureStore.deleteItemAsync(HIDE_SECURE_KEY(uid)).catch(() => {});
+    noteSaved();
     return { cleared: true, storageError: false };
   } catch {
     return { cleared: false, storageError: true };
@@ -332,4 +340,17 @@ export async function isHidePhraseArmed(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// ── Account copy (29 Dec 2026, src/restore/items.ts) ──────────────────────────
+type CopiedPhrase = 'code_phrase' | 'hide_phrase';
+const COPY_KEY = (which: CopiedPhrase, uid: string) => (which === 'code_phrase' ? `${SECURE_KEY_BASE}_${uid}` : HIDE_SECURE_KEY(uid));
+
+/** Unlike getStoredPhrase, throws when the secure store cannot be read. */
+export async function readPhraseForCopy(which: CopiedPhrase, uid: string): Promise<string | null> {
+  return (await SecureStore.getItemAsync(COPY_KEY(which, uid)))?.trim() || null;
+}
+export async function writePhraseFromCopy(which: CopiedPhrase, uid: string, value: string): Promise<void> {
+  if (value.trim()) await SecureStore.setItemAsync(COPY_KEY(which, uid), value.trim());
+  else await SecureStore.deleteItemAsync(COPY_KEY(which, uid));
 }

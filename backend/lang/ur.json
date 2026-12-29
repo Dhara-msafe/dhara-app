@@ -249,5 +249,10 @@
  "Witnesses": "گواہ",
  "Complainant": "شکایت کرنے والا",
  "from your profile": "آپ کی پروفائل سے",
- "Incident type": "واقعے کی قسم"
+ "Incident type": "واقعے کی قسم",
+ "Their journey is still on. If you are still worried, call them.": "ان کا سفر ابھی جاری ہے۔ پھر بھی فکر ہو تو انہیں کال کریں۔",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} نے سفر ختم کیا۔ {1} منزل پر پہنچے یا نہیں، DHARA نے پکا نہیں کیا ہے۔",
+ "{0} says they are safe and ended their journey": "{0} کہتے ہیں کہ وہ محفوظ ہیں اور سفر ختم کیا",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "آداب {0}، <b>{1}</b> کہتے ہیں کہ وہ محفوظ ہیں اور سفر ختم کیا۔ لائیو لوکیشن اب شیئر نہیں ہے۔ وہ منزل پر پہنچے یا نہیں، DHARA نے یہ پکا نہیں کیا ہے۔",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "آداب {0}، <b>{1}</b> نے {2} پر \"میں محفوظ ہوں\" دبایا۔ ان کا سفر ابھی جاری ہے۔ پھر بھی فکر ہو تو انہیں کال کریں۔"
 }

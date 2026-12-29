@@ -87,6 +87,9 @@ const accountDeletionAsyncKeys = (uid: string): string[] => [
   `lang_onboarded_v1_${uid}`,              // src/components/LanguageOnboardModal.tsx
   `gk_consent_version:${uid}`,             // src/consentStorage.ts
   `gk_consent_prefs:${uid}`,               // src/consentStorage.ts
+  `dhara_shield_discreet_v1_${uid}`,       // src/women/discreetHome.ts
+  `account_copy_marks_v1_${uid}`,          // src/restore/accountCopy.ts
+  `account_copy_choice_v1_${uid}`,         // src/restore/accountCopy.ts
 ];
 const accountDeletionSecureKeys = (uid: string): string[] => [
   `ws_code_phrase_v2_${uid}`,              // src/women/codePhraseStore.ts
