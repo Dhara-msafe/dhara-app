@@ -190,8 +190,9 @@ export function useJourneyGPS(
 
   // A14: the 25-second throttle below is per journey. Without this reset, a
   // journey started within 9 seconds of the last one would have its first
-  // position skipped, which is the one her circle waits for.
-  useEffect(() => { lastSent.current = 0; }, [journeyToken]);
+  // position skipped, which is the one her circle waits for. The last sent place
+  // goes too: standing still, a new journey would otherwise wait up to 15 s.
+  useEffect(() => { lastSent.current = 0; lastSentPos.current = null; }, [journeyToken]);
 
   // ── A14: the server has closed this journey ───────────────────────────────
   // Told once per journey token, so a retry round cannot fire it repeatedly.

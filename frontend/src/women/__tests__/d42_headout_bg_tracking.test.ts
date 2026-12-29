@@ -138,7 +138,16 @@ test('21 Dec 2026: a still phone still sends a heartbeat every 15 s; moving send
 
 test('29 Dec 2026: the location notice comes before the first journey, and "not now" is kept', () => {
   const circle = read('app/women/head-out/circle.tsx');
-  assert.match(circle, /if \(BG_NOTICE_NEEDED && !\(await AsyncStorage\.getItem\(noticeKey\)/);
+  assert.match(circle, /if \(BG_NOTICE_NEEDED && !\(await bgNoticeAgreed\(user\?\.id\)\)\)/);
+  assert.match(circle, /if \(bgNoticeDeclined\(\)\) \{ await startJourney\(true\); return; \}/);
+  // Step 1: the notice, and only then the card that asks the phone.
+  assert.match(read('app/women/head-out/destination.tsx'), /showReadinessCard && <LocationNoticeGate onAnswered=\{setNotice\} \/>/);
+  assert.match(read('app/women/head-out/destination.tsx'), /if \(notice === 'waiting'\) return;/);
+  const gate = read('src/women/LocationNoticeGate.tsx');
+  assert.ok(gate.indexOf("if (answer === 'ask')") < gate.indexOf('return <LocationReadinessCard'));
+  assert.match(gate, /askAllTheTime=\{answer === 'agreed'\}/);
+  // First opening never asks for "all the time".
+  assert.match(read('src/permissions/setup.ts'), /return setupItems\(false\);/);
   assert.match(circle, /onDecline=\{\(\) => \{ setShowBgNotice\(false\); void startJourney\(true\); \}\}/);
   // Declined: no auto-start, and no card that starts it by itself.
   const idx = read('app/women/head-out/index.tsx');

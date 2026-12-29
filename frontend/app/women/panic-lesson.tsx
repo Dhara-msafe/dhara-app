@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { goBackOr } from '@/src/goBackOr';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
@@ -118,7 +119,7 @@ export default function PanicLesson() {
             <Ionicons name="information-circle-outline" size={18} color={UI_V22_S4 ? shieldColors.tipIcon : c.darkGold} />
             <Text style={styles.noteTxt}>{lesson.note}</Text>
           </View>
-          <Pressable style={(s) => [styles.btn, focusRingStyle(s)]} onPress={() => { speech.stop(); router.back(); }} accessibilityRole="button" accessibilityLabel="I understand">
+          <Pressable style={(s) => [styles.btn, focusRingStyle(s)]} onPress={() => { speech.stop(); goBackOr(router, '/women-shield'); }} accessibilityRole="button" accessibilityLabel="I understand">
             <Text style={styles.btnTxt}>I understand</Text>
           </Pressable>
         </ScrollView>

@@ -56,7 +56,7 @@ class TestSosFastPath:
     def test_help_me_fast_and_flagged(self, token):
         res = stream(token, "help me")
         print(f"help me elapsed={res['elapsed']*1000:.0f}ms")
-        assert res["sos"], res["events"]
+        assert not res["sos"], res["events"]  # numbers only, no call card
         assert "112" in res["text"]
         assert res["events"][-1].get("type") == "done"
         assert res["elapsed"] < 1.5  # network overhead through ingress; target <500ms server side
@@ -70,7 +70,7 @@ class TestSosFastPath:
 
     def test_hindi_madad_karo(self, token):
         res = stream(token, "मदद करो", language="hi")
-        assert res["sos"] and "112" in res["text"]
+        assert not res["sos"] and "112" in res["text"]
 
     def test_sos_message_persisted(self, token):
         res = stream(token, "help")

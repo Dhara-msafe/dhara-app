@@ -31,7 +31,6 @@ test('.env.example names every Head Out flag (names only, no secrets)', () => {
     'EXPO_PUBLIC_GO1B_GPS',
     'EXPO_PUBLIC_GO1C_LIVE_ROUTE',
     'EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT',
-    'EXPO_PUBLIC_ALERT_SIMULATION_MODE',
     'EXPO_PUBLIC_HEADOUT_DEMO',
   ]) {
     assert.match(env, new RegExp(`^${flag}=`, 'm'), `${flag} missing from .env.example`);

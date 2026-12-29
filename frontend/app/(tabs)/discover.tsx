@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { theme } from '@/src/theme';
 import { ADVOCATE_MODE_ENABLED } from '@/src/advocateMode/flags';
+import { comingSoonFor } from '@/src/preview/comingSoon';
 
 const colors = theme.colors;
 const allTools = [
@@ -31,7 +32,7 @@ export default function LookupHub() {
     <ScrollView testID="lookup-tools" contentContainerStyle={styles.content}>
       {tools.map(tool => <Pressable key={tool.id} testID={`lookup-${tool.id}`} accessibilityRole="button" onPress={() => router.push(tool.route)} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
         <View style={styles.icon}><Ionicons name={tool.icon} size={24} color={colors.primary} /></View>
-        <View style={styles.heading}><Text testID={`lookup-${tool.id}-title`} style={styles.cardTitle}>{tool.title}</Text><Text testID={`lookup-${tool.id}-description`} style={styles.description}>{tool.description}</Text></View>
+        <View style={styles.heading}><Text testID={`lookup-${tool.id}-title`} style={styles.cardTitle}>{tool.title}</Text><Text testID={`lookup-${tool.id}-description`} style={styles.description}>{comingSoonFor(tool.route) ? 'Coming soon' : tool.description}</Text></View>
         <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceTertiary} />
       </Pressable>)}
     </ScrollView>

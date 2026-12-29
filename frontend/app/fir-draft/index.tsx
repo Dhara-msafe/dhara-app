@@ -79,6 +79,8 @@ const FIR_LANGUAGES = [
   { code: 'mr', label: 'Marathi',  native: 'मराठी',    sttLang: 'mr-IN' },
   { code: 'ta', label: 'Tamil',    native: 'தமிழ்',    sttLang: 'ta-IN' },
 ];
+// With the app in English every name is in English; otherwise each language keeps its own script.
+const langShown = (l: (typeof FIR_LANGUAGES)[number]) => (getAppLang() === 'en' ? l.label : l.native);
 const FIR_LANG_KEY = 'fir_draft_lang_v3';
 const FIR_SESSION_KEY = 'fir_active_session_v3';
 // B-107/B-80: whatever is sitting unsent in the composer (typed or
@@ -102,7 +104,6 @@ const INCIDENT_MODULES = [
     label: 'Cybercrime',
     sublabel: 'Online fraud · UPI scam · Hacking',
     bns: 'IT Act · BNS 318',
-    color: '#082B4F',
   },
   {
     key: 'domestic_violence',
@@ -112,7 +113,6 @@ const INCIDENT_MODULES = [
     // line already gives the BNS reference.
     sublabel: UI_V22_P8 ? 'Dowry · Cruelty by husband or in-laws · DV Act' : 'Dowry · 498A · DV Act',
     bns: 'BNS 85 · DV Act',
-    color: '#7B2D8B',
   },
   {
     key: 'theft',
@@ -120,7 +120,6 @@ const INCIDENT_MODULES = [
     label: 'Theft / Robbery',
     sublabel: 'Stolen phone · Snatching · Burglary',
     bns: 'BNS 303–310',
-    color: '#8A6A1E',
   },
   {
     key: 'posh',
@@ -128,7 +127,6 @@ const INCIDENT_MODULES = [
     label: 'Workplace Harassment',
     sublabel: 'POSH Act · Sexual harassment at work',
     bns: 'BNS 74–75 · POSH 2013',
-    color: '#0F766E',
   },
   {
     key: 'consumer_fraud',
@@ -136,7 +134,6 @@ const INCIDENT_MODULES = [
     label: 'Consumer / Banking Fraud',
     sublabel: 'E-commerce · UPI · Defective goods',
     bns: 'BNS 318 · Consumer Act',
-    color: '#1E5BD0',
   },
   {
     key: 'other',
@@ -144,7 +141,6 @@ const INCIDENT_MODULES = [
     label: 'Other Incident',
     sublabel: 'Assault · Murder · General complaint',
     bns: 'All BNS sections',
-    color: '#64788A',
   },
 ] as const;
 
@@ -1448,43 +1444,38 @@ ${data.bot_message}`);
 
           {/* ── Incident Module Picker ────────────────────────────────── */}
           <Text style={styles.langLabel}>What happened?</Text>
-          <View style={styles.moduleGrid}>
-            {INCIDENT_MODULES.map(mod => {
+          <View style={styles.moduleList}>
+            {INCIDENT_MODULES.map((mod, i) => {
               const isSelected = selectedModule === mod.key;
               return (
                 <Pressable
                   key={mod.key}
                   testID={`module-${mod.key}`}
-                  style={(s) => [styles.moduleCard, isSelected && { borderColor: mod.color, borderWidth: 2.5, backgroundColor: `${mod.color}12` }, focusRingStyle(s)]}
+                  style={(s) => [styles.moduleRow, i > 0 && styles.moduleLine, isSelected && styles.moduleRowOn, focusRingStyle(s)]}
                   onPress={() => setSelectedModule(isSelected ? null : mod.key)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${mod.label}, ${mod.sublabel}, ${mod.bns}`}
+                  accessibilityLabel={`${mod.label}, ${mod.sublabel}`}
                   accessibilityState={{ selected: isSelected }}
                 >
-                  <View style={[styles.moduleEmojiBadge, { backgroundColor: `${mod.color}18` }]}>
-                    {/* Redesign v3: one line-icon set instead of emoji. */}
-                    <Ionicons name={MODULE_ICONS[mod.emoji] ?? 'document-text-outline'} size={20} color={mod.color} />
+                  <View style={[styles.moduleIcon, isSelected && { backgroundColor: NAVY }]}>
+                    <Ionicons name={MODULE_ICONS[mod.emoji] ?? 'document-text-outline'} size={20} color={isSelected ? '#fff' : NAVY} />
                   </View>
                   <View style={styles.moduleInfo}>
-                    {/* UI_V22_SWEEP: two lines at 390px instead of cutting the text off. */}
-                    <Text style={[styles.moduleLabel, isSelected && { color: mod.color }]} numberOfLines={UI_V22_SWEEP ? 3 : 1}>{mod.label}</Text>
-                    <Text style={styles.moduleSub} numberOfLines={UI_V22_SWEEP ? 5 : 1}>{mod.sublabel}</Text>
-                    <Text style={[styles.moduleBns, { color: mod.color }]} numberOfLines={UI_V22_SWEEP ? 2 : 1}>{mod.bns}</Text>
+                    <Text style={styles.moduleLabel}>{mod.label}</Text>
+                    <Text style={styles.moduleSub}>{mod.sublabel}</Text>
                   </View>
-                  {isSelected && (
-                    <Ionicons name="checkmark-circle" size={18} color={mod.color} style={styles.moduleCheck} />
-                  )}
+                  <Ionicons name={isSelected ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={isSelected ? NAVY : BORDER} />
                 </Pressable>
               );
             })}
           </View>
 
-          <View style={styles.otherRows}>
-            {OTHER_LETTERS.map((o) => (
-              <Pressable key={o.route} testID={o.testID} style={(s) => [styles.otherRow, focusRingStyle(s)]} onPress={() => router.push(o.route)} accessibilityRole="button" accessibilityLabel={`${o.title}, ${o.sub}`}>
-                <Ionicons name={o.icon} size={20} color={NAVY} />
+          <View style={styles.moduleList}>
+            {OTHER_LETTERS.map((o, i) => (
+              <Pressable key={o.route} testID={o.testID} style={(s) => [styles.moduleRow, i > 0 && styles.moduleLine, focusRingStyle(s)]} onPress={() => router.push(o.route)} accessibilityRole="button" accessibilityLabel={`${o.title}, ${o.sub}`}>
+                <View style={styles.moduleIcon}><Ionicons name={o.icon} size={20} color={NAVY} /></View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.otherTitle}>{o.title}</Text>
+                  <Text style={styles.moduleLabel}>{o.title}</Text>
                   <Text style={styles.moduleSub}>{o.sub}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={MUTED} />
@@ -1501,11 +1492,11 @@ ${data.bot_message}`);
                 style={(s) => [styles.langChip, language === l.code && styles.langChipActive, focusRingStyle(s)]}
                 onPress={() => saveLanguage(l.code)}
                 accessibilityRole="button"
-                accessibilityLabel={l.native}
+                accessibilityLabel={langShown(l)}
                 accessibilityState={{ selected: language === l.code }}
               >
                 <Text style={[styles.langChipText, language === l.code && styles.langChipTextActive]}>
-                  {l.native}
+                  {langShown(l)}
                 </Text>
               </Pressable>
             ))}
@@ -1568,7 +1559,7 @@ ${data.bot_message}`);
         </Pressable>
         <View style={styles.headerCenter}>
           <Text testID="fir-header-title" style={styles.headerTitle} numberOfLines={1}>FIR Draft Assistant</Text>
-          <Text style={styles.headerLang}>{selectedLang.native}</Text>
+          <Text style={styles.headerLang}>{langShown(selectedLang)}</Text>
         </View>
         {/* UI fix: header actions inline in the title row (they used to wrap
             onto a second row and leave an empty navy band). */}
@@ -2493,22 +2484,14 @@ const styles = StyleSheet.create({
   langChipText: { fontSize: 12, color: MUTED, fontFamily: 'InterMedium'},
   langChipTextActive: { color: '#fff' },
   // ── Module grid ────────────────────────────────────────────────────────────
-  otherRows: { gap: 10, marginBottom: 22 },
-  otherRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: BORDER, backgroundColor: SURFACE },
-  otherTitle: { color: NAVY, fontFamily: 'InterSemiBold', fontSize: 13 },
-  moduleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 22 },
-  moduleCard: {
-    width: '47.5%', flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: SURFACE, borderRadius: 12, borderWidth: 1.5,
-    borderColor: BORDER, paddingVertical: 10, paddingHorizontal: 10, minHeight: 66,
-  },
-  moduleEmojiBadge: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  moduleEmoji: { fontSize: 17 },
+  moduleList: { backgroundColor: SURFACE, borderRadius: 16, borderWidth: 1, borderColor: BORDER, overflow: 'hidden', marginBottom: 22 },
+  moduleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingVertical: 12, paddingHorizontal: 14 },
+  moduleLine: { borderTopWidth: 1, borderTopColor: BORDER },
+  moduleRowOn: { backgroundColor: theme.colors.navySoft },
+  moduleIcon: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.navySoft },
   moduleInfo: { flex: 1, minWidth: 0 },
-  moduleLabel: { fontSize: 13, fontFamily: 'InterBold', color: NAVY, lineHeight: 17 },
-  moduleSub: { fontFamily: 'Inter', fontSize: 12, color: MUTED, marginTop: 1, lineHeight: 14 },
-  moduleBns: { fontSize: 11, fontFamily: 'InterSemiBold', marginTop: 2 },
-  moduleCheck: { position: 'absolute', top: 6, right: 6 },
+  moduleLabel: { fontSize: 14, fontFamily: 'InterSemiBold', color: NAVY, lineHeight: 19 },
+  moduleSub: { fontFamily: 'Inter', fontSize: 12, color: MUTED, marginTop: 2, lineHeight: 17 },
   disclaimer: {
     flexDirection: 'row', gap: 8, backgroundColor: '#EEF5FF',
     borderRadius: 10, padding: 12, marginBottom: 18,

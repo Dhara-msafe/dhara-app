@@ -47,15 +47,15 @@ test('phones (B-122 + 390px sweep): the tab SOS never floats with the flag on', 
 // Redesign v3, stage 9: the navy header holds the brand and SOS only; New chat
 // and History moved to the labelled tools row under it.
 test('Ask keeps exactly one SOS: in its navy header, above the tools row', () => {
-  const sos = ask.indexOf('{UI_V22_ONE_SOS && <SosPill compact />}');
+  const sos = ask.indexOf('{UI_V22_ONE_SOS && <SosPill />}');
   const tools = ask.indexOf('testID="ask-tools"');
   const newChat = ask.indexOf('testID="new-chat-button"');
   const history = ask.indexOf('testID="history-header-btn"');
   assert.ok(sos > 0 && tools > sos && newChat > tools && history > newChat, 'SOS in the header; New chat + History in the tools row below');
-  assert.equal(ask.split('<SosPill compact />').length - 1, 1, 'exactly one SOS on Ask');
+  assert.equal(ask.split('<SosPill />').length - 1, 1, 'exactly one SOS on Ask');
 });
 
-test('compact pill keeps the 48px target', () => {
-  assert.match(pill, /sosCompact: \{ paddingHorizontal: 14 \}/);
+test('the round SOS keeps the 48px target', () => {
+  assert.match(pill, /sosDot: \{ width: 40, height: 40, borderRadius: 20/);
   assert.match(pill, /sos: \{[^}]*height: 48/);
 });

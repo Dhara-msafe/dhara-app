@@ -94,9 +94,7 @@ export function civilComplaintAction(text: string):
     return { label: 'Draft an unpaid-salary notice', route: '/drafts/unpaid_salary', icon: 'briefcase-outline' };
   }
   if (/\b(consumer|refund|defective|faulty|warranty|product|seller|shop|e-?commerce|online order|delivery|service provider)\b/.test(low)) {
-    // No ready consumer notice exists; the consumer journey's steps (the
-    // same place All help -> Consumer opens).
-    return { label: 'See the steps for a consumer complaint', route: '/action-plan', icon: 'cart-outline' };
+    return { label: 'Notice for a bad product or service', route: '/drafts/consumer_notice', icon: 'cart-outline' };
   }
   return null;
 }

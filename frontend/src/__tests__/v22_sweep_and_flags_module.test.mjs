@@ -34,13 +34,14 @@ test('sweep flag defaults OFF', () => {
   assert.match(read('src', 'uiV22Flags.ts'), /export const UI_V22_SWEEP = process\.env\.EXPO_PUBLIC_UI_V22_SWEEP === 'true';/);
 });
 
-test('FIR draft tiles: longer words in Indian languages get more lines', () => {
+test('FIR draft choices: longer words in Indian languages are never cut', () => {
+  // One clean list since 29 Dec 2026: no line limit on the title or the line under it.
   const s = read('app', 'fir-draft', 'index.tsx');
-  for (const [field, lines] of [['mod.label', 3], ['mod.sublabel', 5], ['mod.bns', 2]]) {
-    assert.match(s, new RegExp(`numberOfLines=\\{UI_V22_SWEEP \\? ${lines} : 1\\}>\\{${field.replace('.', '\\.')}\\}`), `${field} must wrap with the flag`);
+  for (const field of ['label', 'sublabel']) {
+    const line = s.split('\n').find((l) => l.includes(`{mod.${field}}</Text>`));
+    assert.ok(line, `mod.${field} is shown`);
+    assert.doesNotMatch(line, /numberOfLines/);
   }
-  // Tiles grow with the text (minHeight, not a fixed height).
-  assert.match(s, /moduleCard: \{[\s\S]*?minHeight: 66,/);
 });
 
 test('Family journey header title wraps instead of being cut off', () => {

@@ -69,9 +69,7 @@ export function StatusBarCap({ color = c.deepNavy }: { color?: string }) {
   return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: color, zIndex: 50 }} />;
 }
 
-export function SosPill112({ onPress, testID = 'header-sos', guideId, compact }: { onPress?: () => void; testID?: string; guideId?: string;
-  /** 21 Dec 2026 (owner): a small round red "SOS" the size of the bell beside it. Still 44 to tap. */
-  compact?: boolean }) {
+export function SosPill112({ onPress, testID = 'header-sos', guideId }: { onPress?: () => void; testID?: string; guideId?: string }) {
   const router = useRouter();
   useHeaderSosPresent();
   return (
@@ -84,17 +82,10 @@ export function SosPill112({ onPress, testID = 'header-sos', guideId, compact }:
       onPress={onPress ?? (() => router.push('/emergency'))}
       style={({ pressed }) => [s.sos, pressed && s.pressed]}
     >
-      {/* 44 tall to tap (s.sos), drawn as a smaller pill (9 Dec 2026). */}
-      {compact ? (
-        <View style={s.sosDot}>
+      {/* One small round red SOS on every screen (owner, 29 Dec 2026). 44 to tap (s.sos). */}
+      <View style={s.sosDot}>
           <Text style={s.sosDotText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>SOS</Text>
-        </View>
-      ) : (
-        <View style={s.sosPill}>
-          <Ionicons name="warning" size={12} color="#fff" />
-          <Text style={s.sosText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>SOS 112</Text>
-        </View>
-      )}
+      </View>
     </Pressable>
   );
 }
@@ -118,10 +109,9 @@ export function DharaMark({ size = 34, testID = 'header-logo' }: { size?: number
 
 export function AppHeader({
   showBack = true, onBack, tagline = 'Your legal rights. Always with you.', showSos = true, right, testID = 'app-header',
-  title, backTestID = 'header-back', sosGuideId, sosCompact,
+  title, backTestID = 'header-back', sosGuideId,
 }: {
   /** Draw SOS as the small round button (Home, 21 Dec 2026). */
-  sosCompact?: boolean;
   showBack?: boolean; onBack?: () => void; tagline?: string; showSos?: boolean; right?: React.ReactNode; testID?: string;
   /** 27 Nov: a page title shown in the bar itself, under a small DHARA line,
    *  so inner pages need no second title row. */
@@ -181,7 +171,7 @@ export function AppHeader({
         {/* A page's own control (history, listen, profile) was drawn for a
             light page, so in the navy bar it sits on a white disc. */}
         {title && right ? <View style={s.barRight}>{right}</View> : right}
-        {showSos && <SosPill112 guideId={sosGuideId} compact={sosCompact} />}
+        {showSos && <SosPill112 guideId={sosGuideId} />}
       </View>
     </LinearGradient>
   );
@@ -435,11 +425,9 @@ const s = StyleSheet.create({
   barRight: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   brandEyebrow: { color: c.headerTagline, fontFamily: f.brand, fontSize: 10, letterSpacing: 2 },
   barTitle: { color: '#fff', fontFamily: f.displayBold, fontSize: 15, lineHeight: 19, marginTop: 0 },
-  sos: { minHeight: 44, justifyContent: 'center' },
-  sosPill: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingHorizontal: 10, borderRadius: 999, backgroundColor: c.sosRed, borderWidth: 1, borderColor: c.sosBorder },
+  sos: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   sosDot: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.sosRed, borderWidth: 1, borderColor: c.sosBorder },
   sosDotText: { color: '#fff', fontFamily: f.displayBold, fontSize: 11.5, letterSpacing: 0.4 },
-  sosText: { color: '#fff', fontFamily: f.displayBold, fontSize: 12 },
 
   titleBlock: { marginBottom: 14 },
   eyebrow: { color: c.goldText, fontFamily: f.displayBold, fontSize: t.eyebrow, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 },

@@ -65,11 +65,6 @@ const c = theme.colors;
 // GO1B: Live GPS tracking — default OFF
 const GO1B_GPS_ENABLED = process.env.EXPO_PUBLIC_GO1B_GPS === 'true';
 const TRUSTED_CIRCLE_RECIPIENT = process.env.EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT === 'true';
-// Pilot simulation environment: when ON, "Prepare alert" shows an in-app
-// "Simulated — nothing sent" preview instead of opening the device's real
-// SMS composer. Default ON for this isolated pilot. Set to "false" to
-// restore the original production sms: intent behaviour everywhere.
-const ALERT_SIMULATION_MODE = process.env.EXPO_PUBLIC_ALERT_SIMULATION_MODE !== 'false';
 // GO1C: live route map, ETA, arrival-zone detection, route-deviation
 // detection. Independently gated from GO1B (raw GPS upload) — GO1C reuses
 // GO1B's position stream but adds the Directions fetch + client-side
@@ -270,9 +265,6 @@ export default function HeadOut() {
   // showPermDeniedSettings: hook reported canAskAgain=false — show "Open Settings" prompt
   const [showPermDeniedSettings, setShowPermDeniedSettings] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  // Pilot simulation preview for "Prepare alert" (Batch 2) — holds the
-  // message body + recipient names shown in the preview Modal; never sent.
-  const [simPreview, setSimPreview] = useState<{ body: string; recipients: string[] } | null>(null);
   // A30: registering the journey with the server is retried until it works.
   // createInFlightRef stops two requests overlapping; createFailures drives
   // the retry timing and what the screen tells her (see src/safety/journeyAlarm.ts).
@@ -1535,14 +1527,6 @@ export default function HeadOut() {
       }
     } catch {}
 
-    if (ALERT_SIMULATION_MODE) {
-      // Pilot simulation: never open a real sms: intent — show an in-app
-      // preview only, so no real alert can leave this device during the
-      // pilot. Production behaviour (below) is preserved when this flag
-      // is explicitly turned off.
-      setSimPreview({ body, recipients: notifyContacts.map(ct => ct.name) });
-      return;
-    }
     if (notifyContacts.length > 0) {
       const phones = notifyContacts.map(ct => ct.phone).join(',');
       openExternal(`sms:${phones}?body=${encodeURIComponent(body)}`).catch(() => {});
@@ -2443,43 +2427,6 @@ export default function HeadOut() {
               : 'Nothing has been sent and DHARA\u2019s server could not record this journey \u2014 your session is saved on this device only, and no alerts can be sent.'}
       </Text>
 
-      {/* Pilot simulation preview — replaces the real sms: intent while
-          ALERT_SIMULATION_MODE is on. Clearly labelled, nothing is sent. */}
-      <Modal
-        visible={!!simPreview}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSimPreview(null)}
-      >
-        <View style={styles.simOverlay}>
-          <View style={styles.simBox} testID="headout-sim-preview-modal">
-            <View style={styles.simBadge}>
-              <Ionicons name="flask-outline" size={14} color={c.navy} />
-              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.simBadgeTxt}>Simulated — nothing sent</Text>
-            </View>
-            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.simTitle}>Pilot preview of your alert</Text>
-            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.simHint}>
-              This is a pilot simulation. No SMS, call, or notification has been sent to anyone.
-            </Text>
-            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.simLabel}>Would be sent to:</Text>
-            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.simValue}>
-              {simPreview && simPreview.recipients.length > 0 ? simPreview.recipients.join(', ') : 'No trusted circle contacts set up'}
-            </Text>
-            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.simLabel}>Message:</Text>
-            <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.simValue}>{simPreview?.body}</Text>
-            <Pressable
-              style={(s) => [styles.button, { marginTop: 8 }, focusRingStyle(s)]}
-              onPress={() => setSimPreview(null)}
-              accessibilityRole="button"
-              accessibilityLabel="Close simulated alert preview"
-              testID="headout-sim-preview-close"
-            >
-              <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.buttonText}>Close</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-
       {/* GO1C: Change destination — a lightweight inline picker, not the full
           first-time-setup wizard (see handleOpenChangeDestination). */}
       <Modal
@@ -2616,15 +2563,7 @@ const styles = StyleSheet.create({
   gpsSettingsBtnText: { fontFamily: theme.fonts.body, fontSize: 12, color: '#fff', fontWeight: '600' },
   simOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', alignItems: 'center', padding: 18 },
   simBox: { backgroundColor: '#fff', borderRadius: 18, padding: 22, width: '100%', maxWidth: 400, gap: 6 },
-  simBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
-    backgroundColor: c.navySoft, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 6,
-  },
-  simBadgeTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.navy },
   simTitle: { fontFamily: theme.fonts.displayBold, fontSize: 16, color: c.ink },
-  simHint: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, lineHeight: 17, marginBottom: 6 },
-  simLabel: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.muted, marginTop: 6, textTransform: 'uppercase', letterSpacing: 0.4 },
-  simValue: { fontFamily: theme.fonts.body, fontSize: 13, color: c.ink, lineHeight: 18 },
   // GO1C: live route / arrival / deviation
   buttonDisabled: { opacity: 0.6 },
   stopSharingBtn: { backgroundColor: c.surfaceSecondary, borderWidth: 1, borderColor: c.lines },

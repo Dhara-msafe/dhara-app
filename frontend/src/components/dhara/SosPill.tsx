@@ -9,8 +9,8 @@ import { useInDesktopFrame } from './desktopFrameContext';
 
 const c = theme.colors;
 
-/** Red SOS pill used in screen headers — routes to the Emergency screen. */
-export function SosPill({ onPress, compact }: { onPress?: () => void; compact?: boolean }) {
+/** The same small round red SOS as SosPill112 in ui/kit. Opens the Emergency screen. */
+export function SosPill({ onPress }: { onPress?: () => void }) {
   const router = useRouter();
   useHeaderSosPresent();
   // UI_V22_ONE_SOS: inside the desktop frame the sidebar SOS is the one entry.
@@ -22,10 +22,9 @@ export function SosPill({ onPress, compact }: { onPress?: () => void; compact?: 
       accessibilityRole="button"
       accessibilityLabel="Emergency SOS"
       onPress={onPress || (() => router.push('/emergency'))}
-      style={({ pressed }) => [styles.sos, compact && styles.sosCompact, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [styles.sos, pressed && { opacity: 0.85 }]}
     >
-      <Ionicons name="warning-outline" size={16} color="#fff" />
-      <Text style={styles.sosTxt}>SOS 112</Text>
+      <View style={styles.sosDot}><Text style={styles.sosTxt} maxFontSizeMultiplier={1.2}>SOS</Text></View>
     </Pressable>
   );
 }
@@ -62,9 +61,9 @@ export function Divider() {
 }
 
 const styles = StyleSheet.create({
-  sos: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.sosRed, borderWidth: 1, borderColor: c.sosBorder, paddingHorizontal: 16, height: 48, borderRadius: 999 },
-  sosCompact: { paddingHorizontal: 14 },
-  sosTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 13, letterSpacing: 0.3 },
+  sos: { minWidth: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  sosDot: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: c.sosRed, borderWidth: 1, borderColor: c.sosBorder },
+  sosTxt: { color: '#fff', fontFamily: theme.fonts.displayBold, fontSize: 11.5, letterSpacing: 0.4 },
   qe: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', paddingHorizontal: 16, height: 48, borderRadius: 999 },
   qeDark: { backgroundColor: 'rgba(255,255,255,0.14)' },
   qeTxt: { color: c.navy, fontFamily: theme.fonts.bodyBold, fontSize: 13 },

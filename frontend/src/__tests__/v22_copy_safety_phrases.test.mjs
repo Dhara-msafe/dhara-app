@@ -29,9 +29,10 @@ test('no blanket "encrypted" claim remains', () => {
 });
 
 test('SOS phrase note uses the qualified, accurate storage wording', () => {
-  assert.match(screen, /Stored in OS-protected device storage \(authenticated users\) or device memory only \(guest\)\./);
+  assert.match(screen, /Your phrase stays on this phone and is never sent to our servers\. Without an account, it is forgotten when you close the app\./);
+  assert.doesNotMatch(screen, /OS-protected device storage \(auth|full app build/);
 });
 
-test('the matching qualified wording already used for the Privacy phrase note is untouched', () => {
-  assert.match(screen, /Stored in OS-protected device storage \(authenticated users\) or device memory only \(guest\)\.\s*\n\s*Phrase matching happens entirely on this phone/);
+test('the Privacy phrase note uses the same wording', () => {
+  assert.equal(screen.split('Your phrase stays on this phone and is never sent to our servers.').length, 3);
 });

@@ -74,7 +74,7 @@ import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import { activateCover } from '@/src/women/coverState';
 import { traceEvent } from '@/src/activityTrace';
 
-import { SosEmergencyBanner, EmergencyCallShortcut } from '@/src/chat/EmergencyBanners';
+import { SosEmergencyBanner, EmergencyCallShortcut, CrisisSupportCard } from '@/src/chat/EmergencyBanners';
 import { rightsQuestion } from '@/src/chat/rightsQuestions';
 import { takeForAsk } from '@/src/chat/noticeQuestion';
 import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS, ASK_TOPICS } from '@/src/chat/suggestions';
@@ -287,7 +287,17 @@ export default function ChatScreen() {
    */
   const [voiceBanner, setVoiceBanner] = useState<{ title: string; message: string } | null>(null);
   // SOS emergency banner: shown after a bare-distress reply (c1_sos SSE flag)
-  const [hasSosBanner, setHasSosBanner] = useState(false);
+  const [hasSosBanner, setHasSosBanner] = useState<false | 'danger' | 'crisis'>(false);
+  // A reply with a call card above it is read from its first line: the keyboard
+  // goes down and the chat stops at the top of the reply, not at its end.
+  const lastMsgY = useRef(0);
+  useEffect(() => {
+    if (!hasSosBanner || streaming) return;
+    hideKeyboard();
+    const toStart = () => scrollRef.current?.scrollTo({ y: Math.max(0, lastMsgY.current - 8), animated: true });
+    const timers = [setTimeout(toStart, 200), setTimeout(toStart, 800)];
+    return () => timers.forEach(clearTimeout);
+  }, [hasSosBanner, streaming, hideKeyboard]);
   const voiceBannerTimerRef = useRef<any>(null);
   const notify = useCallback((title: string, message: string) => {
     if (Platform.OS === 'web') {
@@ -818,7 +828,7 @@ export default function ChatScreen() {
         // SSE session-frame update against a stale in-flight response.
         const capturedConvKey = convKeyRef.current;
         const stateMeta: { prompt: string | null; note: string | null } = { prompt: null, note: null };
-        const sosMeta: { triggered: boolean } = { triggered: false };
+        const sosMeta: { triggered: false | 'danger' | 'crisis' } = { triggered: false };
         const guestMeta: {
           count: number | null; limit: number | null; warning: boolean;
           limitReached: boolean; limitMessage: string | null;
@@ -881,9 +891,9 @@ export default function ChatScreen() {
               case 'delta':
                 if (typeof payload.content === 'string') acc += payload.content;
                 if (payload.c1_sos === true) {
-                  sosMeta.triggered = true;
+                  sosMeta.triggered = payload.crisis === true ? 'crisis' : 'danger';
                   // At once: the answer itself can take several seconds.
-                  if (capturedConvKey === convKeyRef.current) setHasSosBanner(true);
+                  if (capturedConvKey === convKeyRef.current) setHasSosBanner(sosMeta.triggered);
                 }
                 break;
               case 'final':
@@ -1026,7 +1036,7 @@ export default function ChatScreen() {
 
         // SOS emergency banner: show when the backend flagged c1_sos
         if (sosMeta.triggered) {
-          setHasSosBanner(true);
+          setHasSosBanner(sosMeta.triggered);
         }
 
         // Auto-speak the reply unless the user has muted (header mute button
@@ -2557,7 +2567,7 @@ export default function ChatScreen() {
         </View>
         {/* UI_V22_ONE_SOS (B-122): SOS sits in the header row, in normal
             layout. Hidden inside the desktop frame (sidebar SOS). */}
-        {UI_V22_ONE_SOS && <SosPill compact />}
+        {UI_V22_ONE_SOS && <SosPill />}
       </View>
 
       <View ref={guideRef('ask.tools')} collapsable={false} style={styles.askTools} testID="ask-tools">
@@ -2687,9 +2697,10 @@ export default function ChatScreen() {
       <ChatKeyboardZone style={styles.chatZone}>
         <ChatBackdrop />
         {/* SOS Emergency Banner — shown after a distress reply, dismissible */}
-        {hasSosBanner && (
+        {hasSosBanner === 'danger' && (
           <SosEmergencyBanner onDismiss={() => setHasSosBanner(false)} language={language.code} />
         )}
+        {hasSosBanner === 'crisis' && <CrisisSupportCard onDismiss={() => setHasSosBanner(false)} />}
         <ScrollView
           testID="chat-reading-area"
           ref={scrollRef}
@@ -2789,6 +2800,7 @@ export default function ChatScreen() {
             messages.map((m, i) => (
               <View
                 key={m.id}
+                onLayout={i === messages.length - 1 ? (e) => { lastMsgY.current = e.nativeEvent.layout.y; } : undefined}
                 style={[styles.msg, m.role === 'user' ? styles.userMsg : styles.aiMsg]}
               >
                 <View style={styles.msgHeader}>

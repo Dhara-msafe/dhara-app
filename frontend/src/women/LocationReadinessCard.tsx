@@ -76,8 +76,8 @@ async function openBrandScreen(guide: BrandGuide): Promise<void> {
   await Linking.openSettings();
 }
 
-export async function readReadiness(): Promise<ReadinessSnapshot> {
-  const wantsBackground = HEADOUT_BG_TRACKING && Platform.OS === 'android';
+export async function readReadiness(askAllTheTime = true): Promise<ReadinessSnapshot> {
+  const wantsBackground = askAllTheTime && HEADOUT_BG_TRACKING && Platform.OS === 'android';
   const [servicesOn, fg, bg, notif, batteryOptimized] = await Promise.all([
     Location.hasServicesEnabledAsync().catch(() => true),
     Location.getForegroundPermissionsAsync().catch(() => null),
@@ -101,7 +101,11 @@ export async function readReadiness(): Promise<ReadinessSnapshot> {
   };
 }
 
-export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID?: string }) {
+export function LocationReadinessCard({ testID = 'headout-readiness', askAllTheTime = true }: {
+  testID?: string;
+  /** false = they chose "only while the app is open" on the notice. */
+  askAllTheTime?: boolean;
+}) {
   const lang = useAppLang();
   // Web preview/demo only: a fake phone state can be injected to show the pop-up.
   const demo: ReadinessSnapshot | undefined = Platform.OS === 'web' ? (globalThis as any).__DHARA_READINESS_DEMO__ : undefined;
@@ -114,8 +118,8 @@ export function LocationReadinessCard({ testID = 'headout-readiness' }: { testID
 
   const refresh = useCallback(async () => {
     if (!native) return null;
-    try { const next = await readReadiness(); setSnap(next); return next; } catch { return null; }
-  }, [native]);
+    try { const next = await readReadiness(askAllTheTime); setSnap(next); return next; } catch { return null; }
+  }, [native, askAllTheTime]);
 
   useEffect(() => {
     void refresh();

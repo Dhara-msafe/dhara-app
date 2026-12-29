@@ -5,7 +5,7 @@
  * cream and navy. The PIN stays on this phone (src/women/evidenceLock.ts);
  * the server only sends a code when she forgets it.
  *
- *   gate   : first time  -> choose (6-digit / 4-digit / Women's Shield PIN)
+ *   gate   : first time  -> choose (4-digit / Women's Shield PIN); an older 6-digit PIN still opens it
  *                         -> type -> type again -> "Your locker is locked"
  *            next times  -> enter (wrong PIN: tries left, then a wait)
  *   manage : "Your locker PIN" -> change / use Shield PIN / forgot
@@ -34,7 +34,7 @@ import {
 const c = theme.colors;
 const CODE_LEN = 6;
 
-type Kind = 'six' | 'four' | 'shield';
+type Kind = 'four' | 'shield';
 type Step =
   | 'loading' | 'choose' | 'set1' | 'set2' | 'shield' | 'done'
   | 'enter' | 'manage' | 'cur' | 'send' | 'code';
@@ -79,7 +79,7 @@ export function LockerPin({ mode, onUnlock, onClose }: {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const [step, setStep] = useState<Step>('loading');
-  const [kind, setKind] = useState<Kind>('six');
+  const [kind, setKind] = useState<Kind>('four');
   const [pinLen, setPinLen] = useState<number | null>(6);   // null = older 4-6 digit PIN
   const [pinMode, setPinMode] = useState<PinMode>('own');
   const [shieldReady, setShieldReady] = useState(false);
@@ -132,7 +132,7 @@ export function LockerPin({ mode, onUnlock, onClose }: {
   const lenFor = (s: Step): number | null => {
     if (s === 'code') return CODE_LEN;
     if (s === 'shield') return 4;
-    if (s === 'set1' || s === 'set2') return kind === 'four' ? 4 : 6;
+    if (s === 'set1' || s === 'set2') return 4;
     if (s === 'enter' || s === 'cur') return pinLen;   // null: 4-6, needs Unlock
     return null;
   };
@@ -242,11 +242,10 @@ export function LockerPin({ mode, onUnlock, onClose }: {
     router.canGoBack() ? router.back() : router.replace('/(tabs)/home');
   };
 
-  const kindLabel = kind === 'four' ? '4-digit' : '6-digit';
   const T: Record<Step, { title: string; sub?: string; icon?: 'lock' | 'ok' | 'shield' }> = {
     loading: { title: '' },
     choose: { title: 'Lock your evidence', sub: 'Choose a PIN. Only you can open your recordings and photos.', icon: 'lock' },
-    set1: { title: `Set a ${kindLabel} PIN`, sub: kind === 'four' ? "Don't use your birthday or 1234." : "Don't use your birthday or 123456.", icon: 'lock' },
+    set1: { title: 'Set a 4-digit PIN', sub: "Don't use your birthday or 1234.", icon: 'lock' },
     set2: { title: 'Type the PIN again', sub: "To make sure it's right.", icon: 'lock' },
     shield: { title: "Type your Women's Shield PIN", sub: 'The locker will open with the same 4 digits. If you change your Shield PIN later, the locker follows.', icon: 'shield' },
     done: { title: 'Your locker is locked', sub: "You'll enter this PIN each time you open it. Forgot it? Reset it with a code sent to your email and WhatsApp.", icon: 'ok' },
@@ -282,13 +281,11 @@ export function LockerPin({ mode, onUnlock, onClose }: {
             {step === 'choose' && (
               <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 11 }}>
                 {!!msg && <Text style={[styles.msg, { textAlign: 'left', marginTop: 0 }]}>{msg}</Text>}
-                <Choice testID="evidence-pin-kind-six" on={kind === 'six'} onPress={() => setKind('six')}
-                  title="6-digit PIN" tag="Safest" sub="Hardest for anyone to guess" meter={[3, 'good']} />
                 <Choice testID="evidence-pin-kind-four" on={kind === 'four'} onPress={() => setKind('four')}
-                  title="4-digit PIN" sub="Quicker to type" meter={[2, 'mid']} />
+                  title="4-digit PIN" sub="Quicker to type" />
                 <Choice testID="evidence-pin-kind-shield" on={kind === 'shield'} disabled={!shieldReady}
                   onPress={() => setKind('shield')} title="Use my Women's Shield PIN"
-                  sub={shieldReady ? 'One PIN for both. Less safe.' : "Set up your Women's Shield PIN first."} meter={[1, 'low']} />
+                  sub={shieldReady ? 'One PIN for both. Less safe.' : "Set up your Women's Shield PIN first."} />
               </ScrollView>
             )}
 
@@ -343,7 +340,7 @@ export function LockerPin({ mode, onUnlock, onClose }: {
               </Pressable>
             )}
             {step === 'shield' && (
-              <Pressable onPress={() => { setKind('six'); go('set1'); }} style={(s) => [styles.link, focusRingStyle(s)]} accessibilityRole="button">
+              <Pressable onPress={() => { setKind('four'); go('set1'); }} style={(s) => [styles.link, focusRingStyle(s)]} accessibilityRole="button">
                 <Text style={styles.linkTxt}>Make a separate locker PIN instead</Text>
               </Pressable>
             )}
@@ -391,25 +388,17 @@ function Big({ label, onPress, testID, disabled }: { label: string; onPress: () 
   );
 }
 
-function Choice({ title, sub, tag, on, onPress, meter, testID, disabled }: {
-  title: string; sub: string; tag?: string; on: boolean; onPress: () => void; testID: string; disabled?: boolean;
-  meter: [number, 'good' | 'mid' | 'low'];
+function Choice({ title, sub, on, onPress, testID, disabled }: {
+  title: string; sub: string; on: boolean; onPress: () => void; testID: string; disabled?: boolean;
 }) {
-  const col = meter[1] === 'good' ? '#1d9a57' : meter[1] === 'mid' ? '#E0A526' : '#d9822b';
   return (
     <Pressable onPress={onPress} disabled={disabled} testID={testID}
       accessibilityRole="radio" accessibilityState={{ checked: on, disabled }}
       style={(s) => [styles.choice, on && styles.choiceOn, disabled && { opacity: 0.5 }, focusRingStyle(s)]}>
       <View style={[styles.radio, on && styles.radioOn]} />
       <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={styles.optTitle}>{title}</Text>
-          {!!tag && <Text style={styles.tag}>{tag}</Text>}
-        </View>
+        <Text style={styles.optTitle}>{title}</Text>
         <Text style={styles.optSub}>{sub}</Text>
-        <View style={styles.meter}>
-          {[0, 1, 2].map((i) => <View key={i} style={[styles.bar, i < meter[0] && { backgroundColor: col }]} />)}
-        </View>
       </View>
     </Pressable>
   );
@@ -468,9 +457,6 @@ const styles = StyleSheet.create({
   choiceOn: { borderColor: c.navy, borderWidth: 2 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#C9C0AD' },
   radioOn: { borderWidth: 7, borderColor: c.navy },
-  tag: { fontFamily: theme.fonts.bodyBold, fontSize: 11.5, color: '#1d7a46', backgroundColor: '#EDFAF2', borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
-  meter: { flexDirection: 'row', gap: 4, marginTop: 8 },
-  bar: { flex: 1, height: 5, borderRadius: 3, backgroundColor: '#E7E2D6' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 8, marginBottom: 8 },
   dot: { width: 17, height: 17, borderRadius: 9, borderWidth: 2.5, borderColor: c.navy },
   dotOn: { backgroundColor: c.navy },

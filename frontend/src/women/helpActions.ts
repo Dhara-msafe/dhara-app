@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { openExternal, composeSms, OUTBOUND_LIVE, SIMULATED_TEXT } from '@/src/outbound';
+import { openExternal, composeSms, OUTBOUND_LIVE } from '@/src/outbound';
 
 /** Opening a dialler/composer is not confirmation of a call or delivery.
  *
@@ -20,7 +20,7 @@ export async function openPhone(number: string): Promise<string> {
   try {
     const result = await openExternal(`tel:${clean}`);
     if (result === 'blocked') {
-      return `${SIMULATED_TEXT}. QA mode — the dialler was not opened and no call was placed to ${number}.`;
+      return `This device could not open a dialler. Use a phone to dial ${number}.`;
     }
     return `Continue in your phone's dialler. If it did not open, dial ${number} manually. DHARA has not placed a call.`;
   } catch {
@@ -32,13 +32,13 @@ export async function openPhone(number: string): Promise<string> {
  * citizen must still tap Send themselves; DHARA never sends anything in the
  * background. Prefers expo-sms; falls back to a bare `sms:` link where
  * expo-sms isn't available (e.g. web preview, some emulators/data-only
- * devices), so the composer still opens either way. In QA (outbound mode not
- * "live") nothing is opened and the user sees "Simulated — nothing sent". */
+ * devices), so the composer still opens either way. When the outbound
+ * mode is not "live" nothing is opened and the notice says so. */
 export async function composeAlert(phone: string, message: string): Promise<string> {
   const clean = phone.replace(/[^+\d]/g, '');
   if (!OUTBOUND_LIVE) {
     await composeSms([clean], message);
-    return `${SIMULATED_TEXT}. QA mode — no SMS app was opened and no alert left this device.`;
+    return 'No message was prepared — see the notice shown just now for the reason. Nothing left this device.';
   }
   try {
     const result = await composeSms([clean], message);
