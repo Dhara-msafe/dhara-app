@@ -28,7 +28,7 @@ test('ending the trip from the notification re-syncs an open screen', () => {
   assert.match(bg, /await emitAction\(.closed., journeyToken\)/);
   const idx = readFileSync(join('app', 'women', 'head-out', 'index.tsx'), 'utf8');
   assert.match(idx, /AppState\.addEventListener\('change'[\s\S]{0,120}loadSavedRef\.current/);
-  assert.match(idx, /onJourneyNotificationAction\(\(kind\) => \{\s*if \(kind === 'closed' \|\| kind === 'extended' \|\| kind === 'safe_pending'\) void loadSavedRef\.current/);
+  assert.match(idx, /onJourneyNotificationAction\(\(kind\) => \{\s*if \(kind === 'closed' \|\| kind === 'extended' \|\| kind === 'safe_pending' \|\| kind === 'said_safe' \|\| kind === 'im_safe_pending'\) void loadSavedRef\.current/);
   assert.match(idx, /else if \(!saved\) setJourneyToken\(null\);/);
 });
 
@@ -68,7 +68,7 @@ test('23 Dec: every Head Out notification button is mirrored on the screen; in-a
   const bg = readFileSync(join('src', 'women', 'headOutJourneyAlerts.ts'), 'utf8');
   assert.match(bg, /emitAction\('fine', journeyToken\)/);
   assert.match(bg, /emitAction\('not_yet', journeyToken\)/);
-  assert.match(bg, /if \(sent !== 'failed'\) \{\s*await clearPending\(journeyToken\);\s*if \(sent === 'sent'\) await emitAction\('help_sent', journeyToken\)/);
+  assert.match(bg, /if \(sent === 'sent'\) \{\s*await noteHelp\(journeyToken, true\);\s*await emitAction\('help_sent', journeyToken\)/);
   assert.match(bg, /await emitAction\('closed', journeyToken\)/);
   assert.match(bg, /reportFineWithRetry/);
   // Pocket re-route keeps the trip card's time right.
@@ -92,7 +92,7 @@ test('23 Dec (his pick): check-in = I\'m safe; +15 min only on a tap, in the app
   assert.match(bg, /emitAction\('extended', journeyToken\)/);
   const idx = readFileSync(join('app', 'women', 'head-out', 'index.tsx'), 'utf8');
   // The big button checks in; it no longer quietly adds time.
-  assert.match(idx, /testID="headout-check-in-now"[\s\S]{0,200}onPress=\{\(\) => \{ void endSession\(\); \}\}/);
+  assert.match(idx, /testID="headout-check-in-now"[\s\S]{0,230}onPress=\{\(\) => \{ void sayImSafe\(\); \}\}/);
   assert.match(idx, /"I'm safe, check in"/);
   assert.match(idx, /testID="headout-more-time"[\s\S]{0,120}onPress=\{handleCheckInNow\}/);
 });

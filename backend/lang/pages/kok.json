@@ -151,6 +151,7 @@
   "⏸ Not moving since {0}. {1} has been asked if they are okay.": "⏸ {0} सावन एकेच सुवातेर आसात. {1} हांकां तीं बरीं आसात काय अशें विचारलां.",
   "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↪️ थारायिल्ले वाटे भायर. दुसरी वाट घेतिल्ली आसूं येता; {0} हांकां कॉल केल्यार बरें.",
   "Waiting for the first location from {0}’s phone.": "{0} हांच्या फोना वयल्या पयल्या लोकेशनाची वाट पळयतात.",
-  "No new location for {0} min. This is the last place we know.": "{0} मिनटां सावन नवें लोकेशन येवंक ना. आमकां खबर आशिल्ली ही निमाणी सुवात."
+  "No new location for {0} min. This is the last place we know.": "{0} मिनटां सावन नवें लोकेशन येवंक ना. आमकां खबर आशिल्ली ही निमाणी सुवात.",
+  "✅ {0} tapped \"I'm safe\" at {1}. Their journey is still on.": "✅ {0} हांणी {1} हांगा \"हांव सुरक्षीत आसां\" दामलें. तांचो प्रवास अजून चालू आसा."
  }
 }

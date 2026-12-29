@@ -38,7 +38,7 @@ test('no "all the time" card where locked-phone tracking does not exist', () => 
 
 test('"all the time" card is a prominent disclosure: what, when, who, and that it works when closed', () => {
   const bg = PERMISSION_ITEMS.find((p) => p.key === 'background_location')!;
-  for (const words of ['Head Out', 'Trusted Circle', 'even when the app is closed', 'mark yourself safe']) assert.ok(bg.why.includes(words), words);
+  for (const words of ['Head Out', 'Trusted Circle', 'even when the app is closed', 'arrive or end the journey']) assert.ok(bg.why.includes(words), words);
 });
 
 import { pickEmergencyFix, LAST_KNOWN_MAX_AGE_MS } from '../core.ts';

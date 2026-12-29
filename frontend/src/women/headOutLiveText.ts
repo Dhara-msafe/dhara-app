@@ -72,6 +72,8 @@ export function sameText(a: { body: string } | null, b: { body: string }): boole
 // Phone in the pocket, in a hurry: after she reaches the destination the
 // pinned notification keeps an "I'm safe" button in front of her until the
 // check-in time, and says plainly when that time has passed.
+// 29 Dec 2026 (Callistus): "I'm safe" checks in and the journey goes on;
+// "I've arrived" is what ends it, so arrival asks for that one.
 
 /** "11:19 PM" on this phone's clock. */
 export function clockText(ms: number): string {
@@ -93,7 +95,7 @@ export function checkinStageText(i: { near: boolean; dueAtMs: number | null | un
   const tellAt = due + (i.graceMin ?? 2) * 60_000;
   if (i.nowMs >= due) {
     if (i.autoNotify === false) {
-      return { stage: 'missed', title: "You haven't checked in", body: "Tap I'm safe to end your journey." };
+      return { stage: 'missed', title: "You haven't checked in", body: "Tap I'm safe when you're safe." };
     }
     if (i.nowMs >= tellAt) {
       return {
@@ -112,7 +114,7 @@ export function checkinStageText(i: { near: boolean; dueAtMs: number | null | un
     return {
       stage: 'arrived',
       title: "You've arrived ✓",
-      body: `${progressLine(1)}\nTap I'm safe to tell your circle · check in by ${clockText(due)}`,
+      body: `${progressLine(1)}\nTap I've arrived to tell your circle · check in by ${clockText(due)}`,
     };
   }
   // 22 Dec 2026 (test report #7: "asked are u safe but no option to click
@@ -135,7 +137,7 @@ export function deadlineAlertText(i: { dueAtMs: number; graceMin: number; autoNo
   return {
     title: "You haven't checked in",
     body: i.autoNotify === false
-      ? "Tap I'm safe now to end your journey."
+      ? "Tap I'm safe when you're safe."
       : `Tap I'm safe now, or your trusted circle is told at ${clockText(i.dueAtMs + i.graceMin * 60_000)}.`,
   };
 }

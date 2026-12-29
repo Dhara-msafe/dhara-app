@@ -249,5 +249,10 @@
  "domestic violence": "ઘરેલુ હિંસા",
  "workplace harassment": "કામના સ્થળે હેરાનગતિ",
  "consumer fraud": "ગ્રાહક છેતરપિંડી",
- "murder": "ખૂન"
+ "murder": "ખૂન",
+ "Their journey is still on. If you are still worried, call them.": "તેમની મુસાફરી હજી ચાલુ છે. હજી ચિંતા હોય તો તેમને કૉલ કરો.",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} એ મુસાફરી પૂરી કરી. {1} સ્થળે પહોંચ્યાં તેની DHARA એ ખાતરી કરી નથી.",
+ "{0} says they are safe and ended their journey": "{0} કહે છે કે તેઓ સલામત છે અને મુસાફરી પૂરી કરી",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "નમસ્તે {0}, <b>{1}</b> કહે છે કે તેઓ સલામત છે અને મુસાફરી પૂરી કરી. લાઇવ લોકેશન હવે શેર થતું નથી. તેઓ સ્થળે પહોંચ્યા કે નહીં તે DHARA એ કન્ફર્મ કર્યું નથી.",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "નમસ્તે {0}, <b>{1}</b> એ \"હું સલામત છું\" ટૅપ કર્યું. સમય: {2}. તેમની મુસાફરી હજી ચાલુ છે. હજી ચિંતા હોય તો તેમને કૉલ કરો."
 }

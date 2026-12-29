@@ -79,9 +79,12 @@ export function HeadOutHomeCard({ enabled }: { enabled: boolean }) {
   const point = wantPosition ? live.point : null;
   const map = showTripMap(trip, point) && mapWorks !== false;
   const open = () => router.push('/women/head-out' as any);
-  const safe = () => router.push({ pathname: '/women/head-out', params: { safe: String(Date.now()) } } as any);
+  // 29 Dec 2026: "I'm safe" when she missed a check-in or asked for help (the
+  // trip goes on); otherwise "I've arrived", which ends it.
+  const sayWhat = trip.missed || trip.helpOpen ? 'safe' : 'arrived';
+  const answer = () => router.push({ pathname: '/women/head-out', params: { [sayWhat]: String(Date.now()) } } as any);
 
-  const title = trip.closing ? 'Marking you safe…' : trip.missed ? 'Check-in missed' : 'Head Out is on';
+  const title = trip.closing ? 'Ending your journey…' : trip.missed ? 'Check-in missed' : 'Head Out is on';
   const where = trip.destination ? `To ${trip.destination}` : 'Your trip is being watched';
   const due = trip.closing
     ? 'Telling your trusted circle'
@@ -110,9 +113,9 @@ export function HeadOutHomeCard({ enabled }: { enabled: boolean }) {
         <Text style={[s.due, trip.missed && s.dueMissed]} numberOfLines={2} testID="home-headout-due">{due}</Text>
         <View style={s.btnRow}>
           {!trip.closing && (
-            <Pressable onPress={safe} style={(st) => [s.safeBtn, focusRingStyle(st)]} testID="home-headout-safe" accessibilityRole="button" accessibilityLabel="I'm safe. End this Head Out trip">
-              <Ionicons name="checkmark" size={15} color="#FFFFFF" />
-              <Text style={s.safeTxt} numberOfLines={1}>{"I'm safe"}</Text>
+            <Pressable onPress={answer} style={(st) => [s.safeBtn, focusRingStyle(st)]} testID={`home-headout-${sayWhat}`} accessibilityRole="button" accessibilityLabel={sayWhat === 'safe' ? "I'm safe" : "I've arrived"}>
+              <Ionicons name={sayWhat === 'safe' ? 'shield-checkmark-outline' : 'flag-outline'} size={15} color="#FFFFFF" />
+              <Text style={s.safeTxt} numberOfLines={1}>{sayWhat === 'safe' ? "I'm safe" : "I've arrived"}</Text>
             </Pressable>
           )}
           <Pressable onPress={open} style={(st) => [s.openBtn, focusRingStyle(st)]} testID="home-headout-open" accessibilityRole="button" accessibilityLabel="Open Head Out">

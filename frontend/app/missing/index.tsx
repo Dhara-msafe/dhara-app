@@ -5,6 +5,8 @@
  * made on the device. Photos are stored privately only when the person agrees.
  * Route: /missing
  */
+import { AccountCopyCard } from '@/src/restore/AccountCopyCard';
+import { useAccountCopy } from '@/src/restore/useAccountCopy';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -22,6 +24,7 @@ const RED = theme.colors.error;
 const BG = theme.colors.background;
 
 export default function MissingEntryScreen() {
+  const copy = useAccountCopy();
   const router = useRouter();
   const { answers, support, say, loading, saveError } = useMissing();
   useEffect(() => { trackEvent('missing_person_flow_started'); }, []);
@@ -66,6 +69,8 @@ export default function MissingEntryScreen() {
             </Card>
           )}
           <LinkRow testID="missing-open-rights" icon="call-outline" title={say('Your rights and who to call')} onPress={() => router.push('/missing/rights')} />
+          <AccountCopyCard />
+          {copy.on && <Text style={ui.small}>A locked copy is in your account.</Text>}
           <Text style={ui.small}>{say('Your answers are saved on this device. Only when you speak or search the map, that recording or place goes to our server to get the words or the map. The app does not send anything to the police.')}</Text>
         </View>
       </ScrollView>

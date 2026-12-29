@@ -151,6 +151,7 @@
   "⏸ Not moving since {0}. {1} has been asked if they are okay.": "⏸ {0} निफ्राय लोरियाखै। {1} आ मोजाङै दं नामा सोंबाय।",
   "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↪️ थि खालामनाय लामानिफ्राय बायजोआव। गुबुन लामाजों थांनो हागौ; नोंथाङा {0} नो कल खालामनो हागोन।",
   "Waiting for the first location from {0}’s phone.": "{0} नि फननिफ्राय सिगांथार जायगानि थाखाय नेथोगासिनो दं।",
-  "No new location for {0} min. This is the last place we know.": "{0} मिनिटनिफ्राय गोदान जायगा मोनाखै। बेयो जों मिथिनाय जोबथा जायगा।"
+  "No new location for {0} min. This is the last place we know.": "{0} मिनिटनिफ्राय गोदान जायगा मोनाखै। बेयो जों मिथिनाय जोबथा जायगा।",
+  "✅ {0} tapped \"I'm safe\" at {1}. Their journey is still on.": "✅ {0} आ {1} आव \"आं रैखाथियाव दं\" थुदोंमोन। बिथांनि दावबायनाया दासिमबो सोलिगासिनो दं।"
  }
 }

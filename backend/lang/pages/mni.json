@@ -151,6 +151,7 @@
   "⏸ Not moving since {0}. {1} has been asked if they are okay.": "⏸ {0} দগী লেংদ্রে। {1} অফবা লৈব্রা হায়না হংলে।",
   "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↪️ লেপ্লবা লম্বীদগী তোখাইরে। অতোপ্পা লম্বী ওইবা য়াই; অদোম্না {0} দা কোল তৌবা য়াই।",
   "Waiting for the first location from {0}’s phone.": "{0} গী ফোনদগী অহানবা মফম ঙাইরি।",
-  "No new location for {0} min. This is the last place we know.": "মিনিৎ {0} দগী অনৌবা মফম ফংদ্রে। মসি ঐখোয়না খঙবা অকোনবা মফমনি।"
+  "No new location for {0} min. This is the last place we know.": "মিনিৎ {0} দগী অনৌবা মফম ফংদ্রে। মসি ঐখোয়না খঙবা অকোনবা মফমনি।",
+  "✅ {0} tapped \"I'm safe\" at {1}. Their journey is still on.": "✅ {0} না {1} দা \"ঐ সেফ ওইরে\" নমখ্রে। মহাক্কী খোঙচৎ হৌজিক্সু চত্থরি।"
  }
 }

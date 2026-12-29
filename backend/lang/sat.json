@@ -249,5 +249,10 @@
  "Witnesses": "ᱥᱟᱠᱷᱤ ᱠᱚ",
  "Complainant": "ᱱᱟᱹᱞᱤᱥᱤᱡ",
  "from your profile": "ᱟᱢᱟᱜ ᱯᱨᱚᱯᱷᱟᱭᱤᱞ ᱠᱷᱚᱱ",
- "Incident type": "ᱜᱷᱚᱴᱱᱟ ᱨᱮᱱᱟᱜ ᱦᱟᱹᱴᱤᱧ"
+ "Incident type": "ᱜᱷᱚᱴᱱᱟ ᱨᱮᱱᱟᱜ ᱦᱟᱹᱴᱤᱧ",
+ "Their journey is still on. If you are still worried, call them.": "ᱩᱱᱤᱭᱟᱜ ᱡᱟᱛᱨᱟ ᱱᱤᱛ ᱦᱚᱸ ᱪᱟᱹᱞᱩ ᱢᱮᱱᱟᱜᱼᱟ᱾ ᱱᱤᱛ ᱦᱚᱸ ᱵᱷᱟᱵᱱᱟ ᱢᱮᱱᱟᱜ ᱠᱷᱟᱱ, ᱩᱱᱤ ᱠᱚᱞᱟᱭ ᱢᱮ᱾",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} ᱡᱟᱛᱨᱟ ᱮ ᱪᱟᱵᱟ ᱠᱮᱫᱟ᱾ {1} ᱪᱟᱞᱟᱜ ᱴᱷᱟᱶ ᱨᱮ ᱮ ᱥᱮᱴᱮᱨ ᱮᱱᱟ ᱢᱮᱱᱛᱮ DHARA ᱵᱟᱭ ᱯᱟᱠᱟ ᱟᱠᱟᱫᱟ᱾",
+ "{0} says they are safe and ended their journey": "{0} ᱥᱮᱯᱷ ᱢᱮᱱᱟᱭᱟ ᱟᱨ ᱡᱟᱛᱨᱟ ᱮ ᱪᱟᱵᱟ ᱠᱮᱫᱟ ᱮ ᱢᱮᱱ ᱮᱫᱟ",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "ᱡᱚᱦᱟᱨ {0}, <b>{1}</b> ᱥᱮᱯᱷ ᱢᱮᱱᱟᱭᱟ ᱟᱨ ᱡᱟᱛᱨᱟ ᱮ ᱪᱟᱵᱟ ᱠᱮᱫᱟ ᱮ ᱢᱮᱱ ᱮᱫᱟ᱾ ᱞᱟᱭᱤᱵᱷ ᱴᱷᱟᱶ ᱟᱨ ᱵᱟᱝ ᱥᱮᱭᱟᱨᱚᱜ ᱠᱟᱱᱟ᱾ ᱩᱱᱤ ᱪᱟᱞᱟᱜ ᱴᱷᱟᱶ ᱨᱮ ᱮ ᱥᱮᱴᱮᱨ ᱟᱠᱟᱱᱟ ᱢᱮᱱᱛᱮ DHARA ᱵᱟᱭ ᱯᱟᱠᱟ ᱟᱠᱟᱫᱟ᱾",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "ᱡᱚᱦᱟᱨ {0}, <b>{1}</b> {2} ᱨᱮ \"ᱤᱧ ᱥᱮᱯᱷ ᱢᱮᱱᱟᱧᱟ\" ᱮ ᱚᱛᱟ ᱠᱮᱫᱟ᱾ ᱩᱱᱤᱭᱟᱜ ᱡᱟᱛᱨᱟ ᱱᱤᱛ ᱦᱚᱸ ᱪᱟᱹᱞᱩ ᱢᱮᱱᱟᱜᱼᱟ᱾ ᱱᱤᱛ ᱦᱚᱸ ᱵᱷᱟᱵᱱᱟ ᱢᱮᱱᱟᱜ ᱠᱷᱟᱱ, ᱩᱱᱤ ᱠᱚᱞᱟᱭ ᱢᱮ᱾"
 }

@@ -165,7 +165,7 @@ export function popupCopy(item: ReadinessItem, s: ReadinessSnapshot, os: string)
     case 'always':
       return {
         title: 'Allow location all the time',
-        body: 'So your trusted circle keeps seeing you move when you close DHARA or lock your phone. Without it, your live location freezes until you open the app again. DHARA uses it only during a Head Out journey, shows a notification the whole time, and stops when you tap "I\'m safe" or the journey ends.',
+        body: 'So your trusted circle keeps seeing you move when you close DHARA or lock your phone. Without it, your live location freezes until you open the app again. DHARA uses it only during a Head Out journey, shows a notification the whole time, and stops when you tap "I\'ve arrived" or the journey ends.',
         primary: 'Open settings',
         hint: 'On the next screen, tap "Allow all the time".',
       };

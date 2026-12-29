@@ -10,6 +10,7 @@ const KNOWN: Record<string, string> = {
   payment_records: 'Payment records',
   consent_records: 'Consent records',
   otp_logs: 'Sign-in codes',
+  account_copy: 'Copy of your settings and saved items',
 };
 
 const ACRONYMS = new Set(['fir', 'otp', 'sms', 'upi', 'id', 'pin', 'sos', 'pdf', 'cnr']);

@@ -80,6 +80,7 @@ async def hard_delete_user(db, user_id: str, keep_fir_grace: bool = True) -> dic
         ("account_deletion_otps", {"user_id": user_id}),
         ("shield_pins",           {"user_id": user_id}),   # 16 Dec 2026
         ("shield_pin_codes",      {"user_id": user_id}),
+        ("account_copies",        {"user_id": user_id}),   # 29 Dec 2026 (its access log expires after a year)
         ("issue_reports",         {"user_id": user_id}),   # B-58
     ):
         counts[name] = (await db[name].delete_many(flt)).deleted_count

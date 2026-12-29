@@ -1,7 +1,9 @@
 /**
  * What a person ticked and the complaint numbers they saved, kept on the
- * phone per account (src/accountStorage.ts). Nothing here goes to the server.
+ * phone per account (src/accountStorage.ts), and in the account's locked copy
+ * when they said yes to it (src/restore/).
  */
+import { noteSaved, onRestored } from '../restore/changed';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { accountKey } from '../accountStorage';
@@ -44,14 +46,14 @@ export function useFraudProgress() {
       setProgress(latest.current);
     } catch {}
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); return onRestored(() => { void load(); }); }, [load]);
 
   const save = useCallback(async (change: (p: Progress) => Progress) => {
     latest.current = change(latest.current);
     setProgress(latest.current);
     try {
       const key = await accountKey(STORE);
-      if (key) await AsyncStorage.setItem(key, JSON.stringify(latest.current));
+      if (key) { await AsyncStorage.setItem(key, JSON.stringify(latest.current)); noteSaved(); }
     } catch {}
   }, []);
 

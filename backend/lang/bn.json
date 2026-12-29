@@ -249,5 +249,10 @@
  "domestic violence": "গার্হস্থ্য হিংসা",
  "workplace harassment": "কাজের জায়গায় হেনস্থা",
  "consumer fraud": "ক্রেতা প্রতারণা",
- "murder": "খুন"
+ "murder": "খুন",
+ "Their journey is still on. If you are still worried, call them.": "তাঁর যাত্রা এখনও চলছে। তবুও চিন্তা হলে তাঁকে কল করুন।",
+ "{0} ended the journey. DHARA has not confirmed that {1} reached the destination.": "{0} যাত্রা শেষ করেছেন। {1} গন্তব্যে পৌঁছেছেন কিনা DHARA নিশ্চিত করেনি।",
+ "{0} says they are safe and ended their journey": "{0} জানিয়েছেন তিনি নিরাপদ এবং যাত্রা শেষ করেছেন",
+ "Hi {0}, <b>{1}</b> says they are safe and has ended their journey. Live location is no longer shared. DHARA has not confirmed that they reached the destination.": "নমস্কার {0}, <b>{1}</b> জানিয়েছেন তিনি নিরাপদ এবং যাত্রা শেষ করেছেন। লাইভ লোকেশন আর শেয়ার হচ্ছে না। তিনি গন্তব্যে পৌঁছেছেন কিনা DHARA নিশ্চিত করেনি।",
+ "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "নমস্কার {0}, <b>{1}</b> \"আমি নিরাপদ\" ট্যাপ করেছেন। সময়: {2}। তাঁর যাত্রা এখনও চলছে। তবুও চিন্তা হলে তাঁকে কল করুন।"
 }

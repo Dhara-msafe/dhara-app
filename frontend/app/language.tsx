@@ -31,6 +31,7 @@ export default function LanguageSelect() {
   // through "How it helps" to the sign-in page.
   const isChange = from === 'home' || !!user;
   const [selected, setSelected] = useState<Language>(language);
+  const [tapped, setTapped] = useState(false);
   const [query,    setQuery]    = useState('');
 
   const normalise = (s: string) => s.toLowerCase().normalize('NFC');
@@ -49,7 +50,7 @@ export default function LanguageSelect() {
     if (selected.code !== language.code) {
       trackEvent('language_changed', { from_lang: language.code, to_lang: selected.code });
     }
-    await setLanguage(selected);
+    await setLanguage(selected, tapped);
     if (isChange) {
       if (router.canGoBack()) router.back();
       else router.replace('/(tabs)/home');
@@ -128,7 +129,7 @@ export default function LanguageSelect() {
             <Pressable
               testID={`lang-${item.code}`}
               style={(s) => [styles.row, active && styles.rowActive, focusRingStyle(s)]}
-              onPress={() => setSelected(item)}
+              onPress={() => { setSelected(item); setTapped(true); }}
               accessibilityRole="radio"
               accessibilityLabel={`${item.native}, ${item.name}`}
               accessibilityState={{ checked: active }}

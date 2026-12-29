@@ -125,15 +125,18 @@ test('"Yes, send help" with no signal: says NOT sent, then sends it once by itse
 test('"I\'m safe" after an unsent help replaces it: no late help alert', async () => {
   online = false; await tap('help_yes');
   phone.store.delete('headout_card_swapped_v1');   // a few seconds later, not a double tap
-  await tap('checkin_safe'); await tap('end_yes');   // no place known: it asks once more
+  await tap('checkin_safe');
   online = true; await fix();
-  assert.deepEqual(calls.map((c) => c.path), ['safe']);
+  assert.deepEqual(calls.map((c) => c.path), ['im-safe', 'location'], 'the journey goes on');
 });
 
 test('waiting-answer rules', () => {
   const p = (kind: any, at = 0) => ({ journeyToken: 'J', kind, at });
   assert.equal(mergePending(p('help'), p('fine')).kind, 'help');
   assert.equal(mergePending(p('safe'), p('help')).kind, 'help');
+  assert.equal(mergePending(p('safe'), p('im_safe')).kind, 'safe');
+  assert.equal(mergePending(p('help'), p('im_safe')).kind, 'im_safe');
+  assert.equal(mergePending(p('im_safe'), p('fine')).kind, 'im_safe');
   assert.equal(pendingFor(p('safe'), 'OTHER', 0), null);
   assert.equal(pendingFor(p('fine'), 'J', 11 * 60_000), null);
   assert.equal(pendingFor(p('help'), 'J', 60 * 60_000)?.kind, 'help');

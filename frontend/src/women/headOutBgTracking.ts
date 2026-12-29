@@ -245,7 +245,7 @@ export async function startJourneyBgTracking(opts: {
       foregroundService: {
         // The visible notification D-42 requires: honest about what runs and why.
         notificationTitle: say('DHARA — journey sharing is on'),
-        notificationBody: say('Your live location is shared with your Trusted Circle until you mark yourself safe.'),
+        notificationBody: say('Your trusted circle can see where you are. Sharing stops when you arrive or end the journey.'),
         notificationColor: '#0B2545',
         killServiceOnDestroy: false,             // keep tracking with the app swiped away
       },

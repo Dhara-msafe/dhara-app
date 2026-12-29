@@ -151,6 +151,7 @@
   "⏸ Not moving since {0}. {1} has been asked if they are okay.": "⏸ {0} तः गतिः नास्ति। {1} कुशलः वा इति पृष्टम्।",
   "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↪️ निश्चित-मार्गात् बहिः। अन्यः मार्गः स्यात्; {0} कॉल कर्तुम् अर्हति।",
   "Waiting for the first location from {0}’s phone.": "{0} इत्यस्य फोनात् प्रथमं स्थानं प्रतीक्ष्यते।",
-  "No new location for {0} min. This is the last place we know.": "{0} निमेषेभ्यः नवं स्थानं नास्ति। एतत् ज्ञातम् अन्तिमं स्थानम्।"
+  "No new location for {0} min. This is the last place we know.": "{0} निमेषेभ्यः नवं स्थानं नास्ति। एतत् ज्ञातम् अन्तिमं स्थानम्।",
+  "✅ {0} tapped \"I'm safe\" at {1}. Their journey is still on.": "✅ {0} {1} समये ‘अहं सुरक्षितः’ इति स्पृष्टवान्/स्पृष्टवती। तस्य यात्रा अधुनापि चलति।"
  }
 }

@@ -88,6 +88,11 @@ const COLLECTED = [
     retention: 'Only what you choose to add to a complaint, a missing person report or the Evidence Locker.',
   },
   {
+    icon: 'lock-closed-outline',
+    label: 'Copy of your settings and saved items',
+    retention: 'Until you delete your account',
+  },
+  {
     icon: 'checkmark-circle-outline',
     label: 'Consent records',
     retention: 'Kept indefinitely as proof of your agreement',

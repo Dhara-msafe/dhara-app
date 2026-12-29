@@ -151,6 +151,7 @@
   "⏸ Not moving since {0}. {1} has been asked if they are okay.": "⏸ {0} से रुके हुए हैं। {1} से पूछा गया है कि वे ठीक हैं या नहीं।",
   "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↪️ तय रास्ते से हटे हैं। शायद दूसरा रास्ता लिया है, चाहें तो {0} को कॉल करें।",
   "Waiting for the first location from {0}’s phone.": "{0} के फ़ोन से पहली लोकेशन का इंतज़ार है।",
-  "No new location for {0} min. This is the last place we know.": "{0} मिनट से नई लोकेशन नहीं आई। यह आखिरी पता जगह है।"
+  "No new location for {0} min. This is the last place we know.": "{0} मिनट से नई लोकेशन नहीं आई। यह आखिरी पता जगह है।",
+  "✅ {0} tapped \"I'm safe\" at {1}. Their journey is still on.": "✅ {0} ने {1} पर \"मैं सुरक्षित हूँ\" दबाया। उनका सफ़र अभी जारी है।"
  }
 }

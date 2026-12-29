@@ -151,6 +151,7 @@
   "⏸ Not moving since {0}. {1} has been asked if they are okay.": "⏸ {0} থেকে নড়ছেন না। {1}-কে জিজ্ঞেস করা হয়েছে ঠিক আছেন কিনা।",
   "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↪️ ঠিক করা রাস্তা থেকে দূরে। হয়তো ঘুরপথ; চাইলে {0}-কে কল করুন।",
   "Waiting for the first location from {0}’s phone.": "{0}-এর ফোন থেকে প্রথম লোকেশনের অপেক্ষা।",
-  "No new location for {0} min. This is the last place we know.": "{0} মিনিট ধরে নতুন লোকেশন নেই। এটাই শেষ জানা জায়গা।"
+  "No new location for {0} min. This is the last place we know.": "{0} মিনিট ধরে নতুন লোকেশন নেই। এটাই শেষ জানা জায়গা।",
+  "✅ {0} tapped \"I'm safe\" at {1}. Their journey is still on.": "✅ {0} \"আমি নিরাপদ\" ট্যাপ করেছেন। সময়: {1}। তাঁর যাত্রা এখনও চলছে।"
  }
 }

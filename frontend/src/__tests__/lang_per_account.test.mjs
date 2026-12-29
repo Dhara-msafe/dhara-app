@@ -40,16 +40,25 @@ test('language list moved unchanged to src/languages.ts, with a code lookup', as
   assert.match(read('app', 'language.tsx'), /import \{ LANGUAGES, isOffered \} from '@\/src\/languages';/);
 });
 
-test('startup: a signed-in account uses its profile language; guests the device value', () => {
-  assert.match(auth, /const profileLang = hydratedUser && !hydratedUser\.is_guest \? languageForCode\(hydratedUser\.language\) : null;\s*\n\s*if \(profileLang\) setLanguageState\(profileLang\);\s*\n\s*else if \(l\) setLanguageState\(JSON\.parse\(l\)\);/);
-  assert.match(auth, /const freshLang = !fresh\.is_guest \? languageForCode\(fresh\.language\) : null;/);
+test('startup: a pick not saved yet, then the profile language; guests the device value', () => {
+  assert.match(auth, /languageForCode\(await pickFor\(hydratedUser\.id\)\) \?\? languageForCode\(hydratedUser\.language\) : null;\s*\n\s*if \(profileLang\) setLanguageState\(profileLang\);\s*\n\s*else if \(l\) setLanguageState\(JSON\.parse\(l\)\);/);
+  assert.match(auth, /const freshLang = !fresh\.is_guest \? languageForCode\(waiting\) \?\? languageForCode\(fresh\.language\) : null;/);
 });
 
-test('sign-in: existing account -> own language; new account -> save onboarding choice; guest -> untouched', () => {
-  assert.match(auth, /if \(!u\.is_guest\) \{\s*\n\s*if \(opts\.isNew\) \{/);
-  assert.match(auth, /const own = languageForCode\(u\.language\);\s*\n\s*if \(own\) setLanguageState\(own\);/);
-  // new account reads the device (onboarding) value, not in-memory state
-  assert.match(auth, /const dev = await AsyncStorage\.getItem\(LANG_KEY\); if \(dev\) code = JSON\.parse\(dev\)\.code \|\| code;/);
+test('29 Dec: sign-in: the newest pick wins and is saved; no pick -> own language; new account -> onboarding choice', () => {
+  const fn = auth.slice(auth.indexOf('const persist = async'), auth.indexOf('/** Safely extract'));
+  assert.match(fn, /if \(!u\.is_guest\) \{\s*\n\s*let code = await pickFor\(u\.id\);\s*\n\s*if \(!code && opts\.isNew\)/);
+  assert.match(fn, /const dev = await AsyncStorage\.getItem\(LANG_KEY\); if \(dev\) code = JSON\.parse\(dev\)\.code \|\| code;/);
+  assert.match(fn, /const opensIn = languageForCode\(code\) \?\? languageForCode\(u\.language\);\s*\n\s*if \(opensIn\) setLanguageState\(opensIn\);/);
+  assert.match(fn, /void saveProfileLanguage\(t, u\.id, code\)/);
+  // "Continue" without tapping a language is not a pick.
+  assert.match(read('app', 'language.tsx'), /await setLanguage\(selected, tapped\);/);
+});
+
+test('29 Dec: a language that could not be saved is sent again', () => {
+  assert.match(auth, /if \(sent === 'failed'\) \{[\s\S]{0,300}setTimeout\(\(\) => \{ void retryLanguage\(\); \}, wait\)/);
+  assert.match(auth, /AppState\.addEventListener\('change', \(s\) => \{ if \(s === 'active'\) void retryLanguage\(\); \}\)/);
+  assert.match(auth, /if \(waiting\) void saveProfileLanguage\(t, fresh\.id, waiting\);/);
 });
 
 test('which sign-in paths count as new', () => {
@@ -70,9 +79,9 @@ test('backend tells the app when an account was just created (additive field)', 
 
 test('changing language: account -> profile; guest/signed-out -> device; no navigation (97ac37d)', () => {
   const fn = auth.slice(auth.indexOf('const setLanguage = useCallback'), auth.indexOf('const setAutoSpeak = useCallback'));
-  assert.match(fn, /if \(t && u && !u\.is_guest\) \{\s*\n\s*await saveProfileLanguage\(t, l\.code\);\s*\n\s*\} else \{\s*\n\s*await AsyncStorage\.setItem\(LANG_KEY, JSON\.stringify\(l\)\);/);
+  assert.match(fn, /if \(t && u && !u\.is_guest\) \{\s*\n\s*await saveProfileLanguage\(t, u\.id, l\.code\);\s*\n\s*\} else \{\s*\n\s*if \(picked\) await keepPick\(l\.code, null\);\s*\n\s*await AsyncStorage\.setItem\(LANG_KEY, JSON\.stringify\(l\)\);/);
   assert.ok(!/router|navigate|replace\(/.test(fn), 'setLanguage must not navigate');
-  assert.match(auth, /fetch\(`\$\{API\}\/api\/auth\/language`, \{\s*\n\s*method: 'PATCH'/);
+  assert.match(auth, /sendLanguage\(`\$\{API\}\/api\/auth\/language`, t, code\)/);
   // 97ac37d: the language screen still routes by isChange.
   assert.match(read('app', 'language.tsx'), /if \(isChange\) \{\s*\n\s*if \(router\.canGoBack\(\)\) router\.back\(\);/);
 });

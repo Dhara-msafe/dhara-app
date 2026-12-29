@@ -151,6 +151,7 @@
   "⏸ Not moving since {0}. {1} has been asked if they are okay.": "⏸ {0} ᱠᱷᱚᱱ ᱵᱟᱭ ᱩᱪᱟᱹᱲ ᱟᱠᱟᱱᱟ᱾ {1} ᱵᱮᱥ ᱢᱮᱱᱟᱭᱟ ᱥᱮ ᱠᱩᱞᱤ ᱟᱠᱟᱱᱟᱭ᱾",
   "↪️ Off the planned route. Maybe a detour; you may want to call {0}.": "↪️ ᱴᱷᱤᱠ ᱦᱚᱨ ᱠᱷᱚᱱ ᱵᱟᱦᱨᱮ᱾ ᱮᱴᱟᱜ ᱦᱚᱨ ᱦᱩᱭ ᱫᱟᱲᱮᱭᱟᱜᱼᱟ; {0} ᱠᱚᱞ ᱫᱟᱲᱮᱭᱟᱭᱟᱢ᱾",
   "Waiting for the first location from {0}’s phone.": "{0} ᱨᱮᱱᱟᱜ ᱯᱷᱳᱱ ᱠᱷᱚᱱ ᱯᱩᱭᱞᱩ ᱴᱷᱟᱶ ᱛᱟᱺᱜᱤ ᱢᱮᱱᱟᱜᱼᱟ᱾",
-  "No new location for {0} min. This is the last place we know.": "{0} ᱢᱤᱱᱤᱴ ᱠᱷᱚᱱ ᱱᱟᱶᱟ ᱴᱷᱟᱶ ᱵᱟᱝ ᱧᱟᱢ ᱟᱠᱟᱱᱟ᱾ ᱱᱚᱶᱟ ᱟᱞᱮ ᱵᱟᱰᱟᱭ ᱢᱩᱪᱟᱹᱫ ᱴᱷᱟᱶ ᱠᱟᱱᱟ᱾"
+  "No new location for {0} min. This is the last place we know.": "{0} ᱢᱤᱱᱤᱴ ᱠᱷᱚᱱ ᱱᱟᱶᱟ ᱴᱷᱟᱶ ᱵᱟᱝ ᱧᱟᱢ ᱟᱠᱟᱱᱟ᱾ ᱱᱚᱶᱟ ᱟᱞᱮ ᱵᱟᱰᱟᱭ ᱢᱩᱪᱟᱹᱫ ᱴᱷᱟᱶ ᱠᱟᱱᱟ᱾",
+  "✅ {0} tapped \"I'm safe\" at {1}. Their journey is still on.": "✅ {0} {1} ᱨᱮ \"ᱤᱧ ᱥᱮᱯᱷ ᱢᱮᱱᱟᱧᱟ\" ᱮ ᱚᱛᱟ ᱠᱮᱫᱟ᱾ ᱩᱱᱤᱭᱟᱜ ᱡᱟᱛᱨᱟ ᱱᱤᱛ ᱦᱚᱸ ᱪᱟᱹᱞᱩ ᱢᱮᱱᱟᱜᱼᱟ᱾"
  }
 }
