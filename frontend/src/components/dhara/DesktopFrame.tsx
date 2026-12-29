@@ -5,8 +5,6 @@ import { useRouter, usePathname } from 'expo-router';
 import { theme } from '../../theme';
 import { useAuth } from '../../auth';
 import { tr } from '../../ui18n';
-import { shieldOnHome } from '../../shieldFirst';
-import { useUserProfile } from '../../userProfile';
 import { useComplaintsPassive, isDraftReady, complaintTitle, complaintProgress } from '../../home/complaints';
 import { ADVOCATE_MODE_ENABLED } from '../../advocateMode/flags';
 import { UI_V22_P5_HOME, UI_V22_P6, UI_V22_ONE_SOS } from '../../uiV22Flags';
@@ -62,7 +60,6 @@ export function DesktopFrame({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { user, language } = useAuth();
-  const { interests } = useUserProfile();
   const lang = language.code;
 
   // Same real case data as the Home shelf / My Files — keeps the rail in
@@ -91,7 +88,7 @@ export function DesktopFrame({ children }: { children: ReactNode }) {
   const journeys: NavItem[] = [
     { label: 'Dhara Engine', icon: 'construct-outline', route: '/engine', match: 'engine' },
     { label: tr('home.allHelp', lang), icon: 'apps-outline', route: '/all-help', match: 'all-help' },
-    ...(shieldOnHome(user, interests) ? [{ label: tr('j.shield', lang), icon: 'shield-half', route: '/women-shield', match: 'women-shield' } as NavItem] : []),
+    { label: tr('j.shield', lang), icon: 'shield-half', route: '/women-shield', match: 'women-shield' },
     { label: tr('j.police', lang), icon: 'ribbon-outline', route: '/fir-draft', match: 'fir-draft' },
     { label: tr('j.cyber', lang), icon: 'desktop-outline', route: '/fraud-checklist', match: 'fraud' },
     { label: tr('all.emergency', lang), icon: 'warning-outline', route: '/emergency', match: 'emergency' },

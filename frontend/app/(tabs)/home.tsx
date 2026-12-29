@@ -26,7 +26,6 @@ import { useAuth } from '@/src/auth';
 import { tr } from '@/src/ui18n';
 import { useComplaints, isDraftReady, complaintTitle, complaintProgress } from '@/src/home/complaints';
 import { useUserProfile } from '@/src/userProfile';
-import { shieldOnHome } from '@/src/shieldFirst';
 import { notificationCounts, onNotificationsChanged } from '@/src/notifications/api';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 import { UI_V22_P5_HOME, UI_V22_P8, UI_V22_HOME_SIMPLE } from '@/src/uiV22Flags';
@@ -140,7 +139,6 @@ export default function Home() {
   };
 
   const { interests, primaryInterest: savedInterest, loaded } = useUserProfile();
-  const shieldFirst = shieldOnHome(user, interests);
   // While the Shield is hidden, a women's-safety interest must not bring it
   // back through the "For you" card or the Try saying questions.
   const primaryInterest = shieldHidden && savedInterest && SHIELD_ROUTES.includes(savedInterest.route)
@@ -150,7 +148,7 @@ export default function Home() {
 
   const journeys = [
     { key: 'engine.title', sub: 'Every way DHARA can write something for you', icon: 'construct-outline', route: '/engine', navy: true, isNew: true },
-    ...(shieldFirst ? [{ key: 'j.shield',   sub: tr('all.shield.sub', lang), icon: 'shield-half', route: '/women-shield' }] : []),
+    { key: 'j.shield',   sub: tr('all.shield.sub', lang), icon: 'shield-half', route: '/women-shield' },
     { key: 'j.missing',  sub: tr('all.missing.sub', lang),      icon: 'people-outline', route: '/missing' },
     { key: 'j.police',   sub: tr('all.police.sub', lang),        icon: 'ribbon-outline', route: '/fir-draft' },
     { key: 'j.visitor',  sub: tr('all.intlvisitor.sub', lang),       icon: 'globe-outline', route: '/visitor' },
@@ -327,9 +325,7 @@ export default function Home() {
         {!shieldHidden && (
         <View ref={guideRef('home.shield')} collapsable={false} style={{ paddingHorizontal: size.margin }}>
           <Panel tone="blue" testID="home-shield-panel">
-            {/* Owner, 20 Dec: the title is one navy button into Women's Shield.
-                30 Dec: for a man the same tools stand here without it. */}
-            {!shieldFirst ? <Text style={styles.sectionTitle} accessibilityRole="header" testID="home-safety-title">Stay safe</Text> : (
+            {/* Owner, 20 Dec: the title is one navy button into Women's Shield. */}
             <Pressable
               ref={guideRef('home.shieldBtn')}
               style={(state) => [styles.shieldBtn, state.pressed && { opacity: 0.9 }, focusRingStyle(state)]}
@@ -345,7 +341,6 @@ export default function Home() {
               </View>
               <Ionicons name="chevron-forward" size={20} color={c.gold} />
             </Pressable>
-            )}
             <View style={{ height: 10 }} />
             <Body>Safe journeys, trusted people, your records and emergency help.</Body>
             <View style={{ height: 10 }} />
@@ -361,8 +356,8 @@ export default function Home() {
               <Button label="Record now" icon="mic-outline" full testID="home-record-evidence" accessibilityLabel="Record evidence now. Your locker PIN is asked first." onPress={() => openLocker('record')} />
               <Button label="Photo proof" icon="camera-outline" variant="outline" full testID="home-photo-evidence" accessibilityLabel="Take a photo as evidence. Your locker PIN is asked first." onPress={() => openLocker('photo')} />
             </ButtonRow>
-            {shieldFirst && <View style={{ height: 10 }} />}
-            {shieldFirst && <Button label="Open Women’s Shield" variant="outline" full testID="home-open-shield" onPress={() => router.push('/women-shield')} />}
+            <View style={{ height: 10 }} />
+            <Button label="Open Women’s Shield" variant="outline" full testID="home-open-shield" onPress={() => router.push('/women-shield')} />
           </Panel>
         </View>
         )}

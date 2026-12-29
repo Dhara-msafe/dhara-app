@@ -13,8 +13,6 @@ import { useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { isShieldHiddenOnHome } from '@/src/women/discreetHome';
-import { shieldOnHome } from '@/src/shieldFirst';
-import { useUserProfile } from '@/src/userProfile';
 import { guideLang } from './guideStrings';
 import { guideExtra, type GuideExtra } from './guideExtra';
 import { GUIDE_HEADOUT, GUIDE_SCREENS, GUIDE_TIPS, resetGuide } from './guideRegistry';
@@ -33,8 +31,7 @@ const CHOICES: Choice[] = [
 export function TourMenu({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user, language } = useAuth();
-  const { interests } = useUserProfile();
+  const { language } = useAuth();
   const X = guideExtra(language?.code);
   const rtl = guideLang(language?.code).rtl;
   const hidden = isShieldHiddenOnHome();
@@ -54,7 +51,7 @@ export function TourMenu({ visible, onClose }: { visible: boolean; onClose: () =
         <View style={st.grab} />
         <Text style={[st.title, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body} accessibilityRole="header">{X.tourTitle}</Text>
         <Text style={[st.sub, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{X.tourSub}</Text>
-        {CHOICES.filter((ch) => !(ch.shield && hidden) && (ch.id !== 'shield' || shieldOnHome(user, interests))).map((ch) => (
+        {CHOICES.filter((ch) => !(ch.shield && hidden)).map((ch) => (
           <Pressable
             key={ch.id}
             onPress={() => { void pick(ch); }}
