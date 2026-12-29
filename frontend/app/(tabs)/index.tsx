@@ -74,7 +74,7 @@ import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import { activateCover } from '@/src/women/coverState';
 import { traceEvent } from '@/src/activityTrace';
 
-import { SosEmergencyBanner, EmergencyCallShortcut } from '@/src/chat/EmergencyBanners';
+import { SosEmergencyBanner, EmergencyCallShortcut, CrisisSupportCard } from '@/src/chat/EmergencyBanners';
 import { rightsQuestion } from '@/src/chat/rightsQuestions';
 import { takeForAsk } from '@/src/chat/noticeQuestion';
 import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS, ASK_TOPICS } from '@/src/chat/suggestions';
@@ -288,6 +288,16 @@ export default function ChatScreen() {
   const [voiceBanner, setVoiceBanner] = useState<{ title: string; message: string } | null>(null);
   // SOS emergency banner: shown after a bare-distress reply (c1_sos SSE flag)
   const [hasSosBanner, setHasSosBanner] = useState<false | 'danger' | 'crisis'>(false);
+  // A reply to a self-harm message is read from its first line: the keyboard
+  // goes down and the chat stops at the top of the reply, not at its end.
+  const lastMsgY = useRef(0);
+  useEffect(() => {
+    if (hasSosBanner !== 'crisis' || streaming) return;
+    hideKeyboard();
+    const toStart = () => scrollRef.current?.scrollTo({ y: Math.max(0, lastMsgY.current - 8), animated: true });
+    const timers = [setTimeout(toStart, 200), setTimeout(toStart, 800)];
+    return () => timers.forEach(clearTimeout);
+  }, [hasSosBanner, streaming, hideKeyboard]);
   const voiceBannerTimerRef = useRef<any>(null);
   const notify = useCallback((title: string, message: string) => {
     if (Platform.OS === 'web') {
@@ -2687,9 +2697,10 @@ export default function ChatScreen() {
       <ChatKeyboardZone style={styles.chatZone}>
         <ChatBackdrop />
         {/* SOS Emergency Banner — shown after a distress reply, dismissible */}
-        {hasSosBanner && (
-          <SosEmergencyBanner onDismiss={() => setHasSosBanner(false)} language={language.code} crisis={hasSosBanner === 'crisis'} />
+        {hasSosBanner === 'danger' && (
+          <SosEmergencyBanner onDismiss={() => setHasSosBanner(false)} language={language.code} />
         )}
+        {hasSosBanner === 'crisis' && <CrisisSupportCard onDismiss={() => setHasSosBanner(false)} />}
         <ScrollView
           testID="chat-reading-area"
           ref={scrollRef}
@@ -2789,6 +2800,7 @@ export default function ChatScreen() {
             messages.map((m, i) => (
               <View
                 key={m.id}
+                onLayout={i === messages.length - 1 ? (e) => { lastMsgY.current = e.nativeEvent.layout.y; } : undefined}
                 style={[styles.msg, m.role === 'user' ? styles.userMsg : styles.aiMsg]}
               >
                 <View style={styles.msgHeader}>

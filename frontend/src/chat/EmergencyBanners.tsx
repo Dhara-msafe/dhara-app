@@ -19,16 +19,9 @@ const SOS_NUMBERS = [
   { label: '1091', desc: 'Women' },
   { label: '100', desc: 'Police' },
 ] as const;
-// After a self-harm message: Tele-MANAS, the government's free mental health
-// helpline, first; then 112.
-const CRISIS_NUMBERS = [
-  { label: '14416', desc: 'Tele-MANAS' },
-  { label: '112', desc: 'Emergency' },
-] as const;
 
-export function SosEmergencyBanner({ onDismiss, language, crisis = false }: { onDismiss: () => void; language: string; crisis?: boolean }) {
+export function SosEmergencyBanner({ onDismiss, language }: { onDismiss: () => void; language: string }) {
   const headline =
-    crisis ? 'Talk to someone free' :
     language === 'hi' ? 'तुरंत खतरा? अभी कॉल करें' :
     language === 'mr' ? 'आत्ता धोका आहे? लगेच कॉल करा' :
     language === 'ta' ? 'இப்போதே ஆபத்தா? உடனே அழையுங்கள்' :
@@ -63,7 +56,7 @@ export function SosEmergencyBanner({ onDismiss, language, crisis = false }: { on
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={{ color: '#FFFFFF', fontFamily: 'InterBold', fontSize: 12 }}>{headline}</Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          {(crisis ? CRISIS_NUMBERS : SOS_NUMBERS).map(({ label, desc }) => (
+          {SOS_NUMBERS.map(({ label, desc }) => (
             <Pressable
               key={label}
               testID={`sos-call-${label}`}
@@ -97,6 +90,80 @@ export function SosEmergencyBanner({ onDismiss, language, crisis = false }: { on
       >
         <Text style={{ color: '#FFFFFF', fontSize: 17, fontFamily: 'Inter', lineHeight: 19 }}>✕</Text>
       </Pressable>
+    </View>
+  );
+}
+
+// ── Someone to talk to ──────────────────────────────────────────────────────
+// After a self-harm message (crisis SSE flag). A calm card, not the red alarm
+// bar: Tele-MANAS, the government's free mental health helpline, comes first
+// and 112 stands beside it.
+export function CrisisSupportCard({ onDismiss }: { onDismiss: () => void }) {
+  const number = { fontFamily: 'InterExtraBold', fontSize: 19, lineHeight: 24 } as const;
+  const label = { fontFamily: 'InterMedium', fontSize: 12, lineHeight: 16 } as const;
+  const button = {
+    flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64,
+    borderRadius: theme.radius.md, paddingHorizontal: 14, paddingVertical: 10,
+  } as const;
+  return (
+    <View testID="crisis-support-card" style={{
+      marginHorizontal: theme.spacing.lg, marginVertical: theme.spacing.sm, padding: 14, gap: 12,
+      backgroundColor: theme.colors.surface, borderRadius: theme.radius.cardLg,
+      borderWidth: 1, borderColor: theme.colors.border,
+      shadowColor: theme.dhara.navy, shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3,
+    }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{
+          width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: theme.colors.goldMuted,
+        }}>
+          <Ionicons name="heart" size={19} color={theme.colors.goldText} />
+        </View>
+        <Text accessibilityRole="header" style={{ flex: 1, color: theme.dhara.navy, fontFamily: 'InterBold', fontSize: 17, lineHeight: 23 }}>
+          Talk to someone free
+        </Text>
+        <Pressable
+          testID="crisis-card-dismiss"
+          onPress={onDismiss}
+          hitSlop={8}
+          accessibilityLabel="Close"
+          accessibilityRole="button"
+          style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Ionicons name="close" size={20} color={theme.dhara.navy} />
+        </Pressable>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Pressable
+          testID="sos-call-14416"
+          onPress={() => openExternal('tel:14416')}
+          accessibilityRole="button"
+          accessibilityLabel="Call 14416 — Tele-MANAS Mental Health"
+          style={({ pressed }) => [button, { flex: 3, backgroundColor: theme.dhara.navy, opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Ionicons name="call" size={20} color={theme.dhara.gold} />
+          <View style={{ flex: 1 }}>
+            <Text style={[number, { color: '#FFFFFF' }]}>14416</Text>
+            <Text style={[label, { color: 'rgba(255,255,255,0.88)' }]}>Tele-MANAS Mental Health</Text>
+          </View>
+        </Pressable>
+        <Pressable
+          testID="sos-call-112"
+          onPress={() => openExternal('tel:112')}
+          accessibilityRole="button"
+          accessibilityLabel="Call 112 — Emergency"
+          style={({ pressed }) => [button, {
+            flex: 2, backgroundColor: theme.colors.surface, borderWidth: 1.5, borderColor: theme.colors.emergencyRed,
+            opacity: pressed ? 0.7 : 1,
+          }]}
+        >
+          <Ionicons name="call" size={18} color={theme.colors.emergencyRed} />
+          <View style={{ flex: 1 }}>
+            <Text style={[number, { color: theme.colors.emergencyRed }]}>112</Text>
+            <Text style={[label, { color: theme.dhara.navy }]}>Emergency</Text>
+          </View>
+        </Pressable>
+      </View>
     </View>
   );
 }
