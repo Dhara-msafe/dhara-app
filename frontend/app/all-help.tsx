@@ -55,6 +55,7 @@ export default function AllHelp() {
       { icon: 'cart-outline', title: tr('j.consumer', lang), sub: tr('all.consumer.sub', lang), route: '/drafts/consumer_notice' },
       { icon: 'home-outline', title: tr('all.rent', lang), sub: 'Security deposit refund notice', route: '/drafts/deposit_refund' },
       { icon: 'briefcase-outline', title: tr('all.work', lang), sub: 'Unpaid salary demand notice', route: '/drafts/unpaid_salary' },
+      { icon: 'document-text-outline', title: tr('all.rti', lang), sub: 'Ask a government office for information', route: '/drafts/rti_application' },
       ...(EXPERT_REVIEWS_ENABLED ? [{ icon: 'ribbon-outline', title: 'Expert reviews', sub: 'A named professional checks and signs off your contract, HR handbook or cash flow', route: '/expert-reviews', isNew: true }] : []),
       { icon: 'checkbox-outline', title: tr('j.voter', lang), sub: tr('all.voter.sub', lang), route: '/(tabs)/voter-roll' },
       { icon: 'desktop-outline', title: tr('j.cyber', lang), sub: tr('all.cyber.sub', lang), route: '/fraud-checklist' },
@@ -176,7 +177,7 @@ export default function AllHelp() {
           <View style={styles.section}>
             <Text style={styles.secLabel}>{tr('all.sec.soon', lang)}</Text>
             <View style={styles.grid}>
-              {[['map-outline', tr('all.land', lang)], ['document-text-outline', tr('all.rti', lang)]].map(([icon, title]) => (
+              {[['map-outline', tr('all.land', lang)]].map(([icon, title]) => (
                 <View key={title} style={[styles.card, styles.cardSoon]}>
                   <Ionicons name={icon as any} size={24} color={c.muted} />
                   <Text style={[styles.cardTitle, { color: c.muted }]}>{title}</Text>
