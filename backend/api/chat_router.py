@@ -137,6 +137,7 @@ from engine.conversational_intents import (
     get_conversational_template,
     is_denylisted,
     is_bare_distress,
+    is_plain_help_request,
 )
 
 
@@ -301,7 +302,10 @@ def _emergency_lead(message: str, language: str) -> str:
 
 
 def _sos_flags(message: str) -> dict:
-    """c1_sos: the app shows its red bar. crisis: that bar offers Tele-MANAS."""
+    """c1_sos: the app shows its call card. crisis: the card offers Tele-MANAS.
+    A bare "help me" gets the reply with the numbers, without the card."""
+    if is_plain_help_request(message):
+        return {}
     return {"c1_sos": True, **({"crisis": True} if is_self_harm(message) else {})}
 
 
@@ -342,7 +346,7 @@ def _gate_safety_stream(message: str, language: str, emergency: bool, session_fr
         _flags = _sos_flags(message)
     elif emergency:
         _sos_text = _EMERGENCY_BANNER.get(language, _EMERGENCY_BANNER["en"])
-        _flags = {"emergency": True}
+        _flags = {"emergency": True, **_sos_flags(message)}
     elif FEATURE_C1_CONVERSATIONAL_REPLIES and is_bare_distress(message):
         _sos_text = (
             get_conversational_template("distress_sos", language)
@@ -669,13 +673,13 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
                                       **_sos_flags(body.message)})
                 elif _emergency:
                     _banner = _EMERGENCY_BANNER.get(body.language, _EMERGENCY_BANNER["en"])
-                    yield _guest_sse({"type": "delta", "content": _banner, "emergency": True})
+                    yield _guest_sse({"type": "delta", "content": _banner, "emergency": True, **_sos_flags(body.message)})
                 elif FEATURE_C1_CONVERSATIONAL_REPLIES and is_bare_distress(body.message):
                     _sos = (
                         get_conversational_template("distress_sos", body.language)
                         or _EMERGENCY_BANNER.get(body.language, _EMERGENCY_BANNER["en"])
                     )
-                    yield _guest_sse({"type": "delta", "content": _sos, "c1_sos": True})
+                    yield _guest_sse({"type": "delta", "content": _sos, **_sos_flags(body.message)})
                 else:
                     yield _guest_sse({
                         "type": "guest_limit_reached",
@@ -1948,7 +1952,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         if FEATURE_C1_CONVERSATIONAL_REPLIES and not _emergency and is_bare_distress(body.message):
             _sos_reply = get_conversational_template("distress_sos", body.language)
             if _sos_reply:
-                yield sse({"type": "delta", "content": _sos_reply, "c1_sos": True})
+                yield sse({"type": "delta", "content": _sos_reply, **_sos_flags(body.message)})
                 await save_assistant(_sos_reply, error=None)
                 await save_case_state(db, session_id, _v2_state)
                 yield sse({"type": "done"})

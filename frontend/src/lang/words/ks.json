@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "چیک باونس · جمع رَقم واپسی · نہٕ میج تَنخاہ · 1 مُفت باقی",
  "Accepted v1.0 · {0}": "v1.0 مونمُت · {0}",
  "Accepted v1.0": "v1.0 مونمُت",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara چھُ لُکَن خٲطرٕ مُفت ٹوٗل۔ “Dhara” (धारा) گوٚو قونوٗنٕچ دَفعہٕ — تاکہِ پَرؠتھ ہِندوستانی شہریَس آسہِ پَے زِ Bharatiya Nyaya Sanhita (BNS)، ہِندوستانُک آیٖن تہٕ باقی قونوٗنٕچ کۄسہٕ دَفعہٕ چھےٚ تَمِس بَچاوان۔ सत्य • अहिंसा • अधिकार۔ نوٹ: Dhara چھِ قونوٗنی جانکٲری دِوان — قونوٗنی صلاح نہٕ۔ سَنجیدٕ مُعامَلَن منٛز وَکیٖلَس سۭتۍ یا مُفت قونوٗنی مدد خٲطرٕ NALSA (15100) سۭتۍ کَتھ کٔرِو۔",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara چھُ لُکَن خٲطرٕ مُفت ٹوٗل۔ “Dhara” (धारा) گوٚو قونوٗنٕچ دَفعہٕ — تاکہِ پَرؠتھ ہِندوستانی شہریَس آسہِ پَے زِ Bharatiya Nyaya Sanhita (BNS)، ہِندوستانُک آیٖن تہٕ باقی قونوٗنٕچ کۄسہٕ دَفعہٕ چھےٚ تَمِس بَچاوان۔ پوٚز • عدم تشدد • حق۔ نوٹ: Dhara چھِ قونوٗنی جانکٲری دِوان — قونوٗنی صلاح نہٕ۔ سَنجیدٕ مُعامَلَن منٛز وَکیٖلَس سۭتۍ یا مُفت قونوٗنی مدد خٲطرٕ NALSA (15100) سۭتۍ کَتھ کٔرِو۔",
  "Begin": "شروٗع کٔرِو",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in پؠٹھ گٔژھِو",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in پؠٹھ حالَت وُچھِو",
@@ -6631,5 +6631,8 @@
  "Source: Election Commission letter of {0}.": "ذَریعہٕ: اِلیکشَن کمیشنٕچ چِٹھؠ، {0}۔",
  "Source: All India Radio News, {0}.": "ذَریعہٕ: آل اِنڈیا ریڈیو خبرٕ، {0}۔",
  "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "اَکھ اِطلاع چھےٚ پوٗرٕ وَقت بوزنہٕ یِوان۔ محفوظ وَننَس، چیک اِن کرنَس یا سفرُک وَقت خَتم گژھنَس پؠٹھ چھُ شیٚیَر کَرُن پانہٕ رُکان — تہٕ توٚہؠ ہیٚکِو کُنِہ وِزِ رُکٲوِتھ۔",
- "Agree": "مٲنؠ"
+ "Agree": "مٲنؠ",
+ "Truth • Non-violence • Rights": "پوٚز • عدم تشدد • حق",
+ "Union Territory": "مرکزی زیر انتظام علاقہٕ",
+ "My safety, my rights": "میٲنؠ حِفاظت، میٲنؠ حقوٗق"
 }

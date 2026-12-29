@@ -288,11 +288,11 @@ export default function ChatScreen() {
   const [voiceBanner, setVoiceBanner] = useState<{ title: string; message: string } | null>(null);
   // SOS emergency banner: shown after a bare-distress reply (c1_sos SSE flag)
   const [hasSosBanner, setHasSosBanner] = useState<false | 'danger' | 'crisis'>(false);
-  // A reply to a self-harm message is read from its first line: the keyboard
+  // A reply with a call card above it is read from its first line: the keyboard
   // goes down and the chat stops at the top of the reply, not at its end.
   const lastMsgY = useRef(0);
   useEffect(() => {
-    if (hasSosBanner !== 'crisis' || streaming) return;
+    if (!hasSosBanner || streaming) return;
     hideKeyboard();
     const toStart = () => scrollRef.current?.scrollTo({ y: Math.max(0, lastMsgY.current - 8), animated: true });
     const timers = [setTimeout(toStart, 200), setTimeout(toStart, 800)];
@@ -2567,7 +2567,7 @@ export default function ChatScreen() {
         </View>
         {/* UI_V22_ONE_SOS (B-122): SOS sits in the header row, in normal
             layout. Hidden inside the desktop frame (sidebar SOS). */}
-        {UI_V22_ONE_SOS && <SosPill compact />}
+        {UI_V22_ONE_SOS && <SosPill />}
       </View>
 
       <View ref={guideRef('ask.tools')} collapsable={false} style={styles.askTools} testID="ask-tools">

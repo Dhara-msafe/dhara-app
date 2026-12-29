@@ -163,7 +163,7 @@ export default function Me() {
               <Text style={styles.emergencySub}>Helplines, SOS numbers, what to do next</Text>
             </View>
           </Pressable>
-          <SOSButton variant="chip" />
+          <SOSButton />
         </View>
 
         <View style={styles.card}>

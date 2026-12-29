@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "चेक बाउंस · जमा वापसी · नहि भेटल दरमाहा · 1 फ्री बाकी",
  "Accepted v1.0 · {0}": "v1.0 मंजूर कएल · {0}",
  "Accepted v1.0": "v1.0 मंजूर कएल",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara लोककेँ ताकत देबाक फ्री टूल अछि। हिंदीमे \"Dhara\" (धारा) क मतलब कानूनक धारा होइत अछि — भारतक हर नागरिक भारतीय न्याय संहिता (BNS), भारतक संविधान आ आन कानूनक ओ धारा जानथि जे हुनकर रक्षा करैत अछि। सत्य • अहिंसा • अधिकार नोट: Dhara कानूनी जानकारी दैत अछि — कानूनी सलाह नहि। गंभीर मामिलामे वकीलसँ मिलू या फ्री कानूनी मदतिक लेल NALSA (15100) सँ संपर्क करू।",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara लोककेँ ताकत देबाक फ्री टूल अछि। हिंदीमे \"Dhara\" (धारा) क मतलब कानूनक धारा होइत अछि — भारतक हर नागरिक भारतीय न्याय संहिता (BNS), भारतक संविधान आ आन कानूनक ओ धारा जानथि जे हुनकर रक्षा करैत अछि। सत्य • अहिंसा • अधिकार नोट: Dhara कानूनी जानकारी दैत अछि — कानूनी सलाह नहि। गंभीर मामिलामे वकीलसँ मिलू या फ्री कानूनी मदतिक लेल NALSA (15100) सँ संपर्क करू।",
  "Begin": "शुरू करू",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in पर जाउ",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in पर स्थिति देखू",
@@ -6631,5 +6631,8 @@
  "Source: Election Commission letter of {0}.": "स्रोत: चुनाव आयोगक पत्र, {0}।",
  "Source: All India Radio News, {0}.": "स्रोत: ऑल इंडिया रेडियो समाचार, {0}।",
  "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "पूरा समय एकटा सूचना देखाइत रहैत अछि। सुरक्षित छी बतौला, चेक-इन कएला या यात्राक समय खतम भेला पर शेयर अपने बंद भऽ जाइत अछि — आ अहाँ एकरा कखनो बंद कऽ सकै छी।",
- "Agree": "ठीक अछि"
+ "Agree": "ठीक अछि",
+ "Truth • Non-violence • Rights": "सत्य • अहिंसा • अधिकार",
+ "Union Territory": "केंद्र शासित प्रदेश",
+ "My safety, my rights": "हमर सुरक्षा, हमर अधिकार"
 }

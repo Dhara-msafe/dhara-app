@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "चॅक बावन्स · ठेव परत · मेळूंक नाशिल्लो पगार · 1 फुकट उरला",
  "Accepted v1.0 · {0}": "v1.0 मान्य केलें · {0}",
  "Accepted v1.0": "v1.0 मान्य केलें",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara हें लोकांक बळगें दिवपी फुकट साधन. हिंदींत \"Dhara\" (धारा) म्हणल्यार कायद्याचें कलम — भारताच्या दरेक नागरिकाक भारतीय न्याय संहिता (BNS), भारताचें संविधान आनी हेर कायद्यांतलें आपली राखण करपी कलम खबर आसचें म्हूण. सत्य • अहिंसा • अधिकार नोंद: Dhara कायद्याची म्हायती दिता — कायद्याचो सल्लो न्हय. गंभीर गजालींनी वकिलाक मेळात वा फुकट कायद्याचे मजती खातीर NALSA (15100) क संपर्क करात.",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara हें लोकांक बळगें दिवपी फुकट साधन. हिंदींत \"Dhara\" (धारा) म्हणल्यार कायद्याचें कलम — भारताच्या दरेक नागरिकाक भारतीय न्याय संहिता (BNS), भारताचें संविधान आनी हेर कायद्यांतलें आपली राखण करपी कलम खबर आसचें म्हूण. सत्य • अहिंसा • हक्क नोंद: Dhara कायद्याची म्हायती दिता — कायद्याचो सल्लो न्हय. गंभीर गजालींनी वकिलाक मेळात वा फुकट कायद्याचे मजती खातीर NALSA (15100) क संपर्क करात.",
  "Begin": "सुरू करात",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in चेर वचात",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in चेर स्थिती पळयात",
@@ -6631,5 +6631,8 @@
  "Source: Election Commission letter of {0}.": "मूळ: वेंचणूक आयोगाचें पत्र, {0}.",
  "Source: All India Radio News, {0}.": "मूळ: ऑल इंडिया रेडियो खबरो, {0}.",
  "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "पुराय वेळ एक सुचोवणी दिसता. सुरक्षीत म्हूण सांगतकच, चॅक-इन करतकच वा प्रवासाचो वेळ सोंपतकच शॅर करप आपशींच थांबता — आनी तुमी तें केन्नाय थांबोवंक शकतात.",
- "Agree": "बरें"
+ "Agree": "बरें",
+ "Truth • Non-violence • Rights": "सत्य • अहिंसा • हक्क",
+ "Union Territory": "केंद्रशासित प्रदेश",
+ "My safety, my rights": "म्हजी सुरक्षा, म्हजे हक्क"
 }

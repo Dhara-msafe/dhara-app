@@ -1,5 +1,6 @@
 import pytest
 
+from engine.conversational_intents import is_plain_help_request
 from engine.crisis_support import CRISIS_REPLY, asks_about_law, crisis_reply, is_self_harm
 from services.lang_text import MESSAGE_LANGUAGES
 
@@ -43,3 +44,15 @@ def test_every_language_gets_both_numbers():
 def test_legal_question_is_noticed():
     assert asks_about_law("I want to end my life, can I file a case against him")
     assert not asks_about_law("I want to die, what should I do")
+
+
+@pytest.mark.parametrize("text", ["help", "help me", "Help!!", "please help", "मदद करो", "உதவி"])
+def test_plain_help_gets_no_call_card(text):
+    assert is_plain_help_request(text)
+
+
+@pytest.mark.parametrize("text", [
+    "bachao", "SOS", "बचाओ", "someone is trying to kill me", "help me file an FIR", "he is beating me",
+])
+def test_cries_and_danger_are_not_plain_help(text):
+    assert not is_plain_help_request(text)

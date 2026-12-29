@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "चेक बाउन्स · डिपोजिट फिर्ता · बाँकी तलब · 1 निःशुल्क बाँकी",
  "Accepted v1.0 · {0}": "v1.0 स्वीकार · {0}",
  "Accepted v1.0": "v1.0 स्वीकार",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara नागरिकलाई बलियो बनाउने निःशुल्क टुल हो। हिन्दीमा “Dhara” (धारा) भनेको कानुनको धारा हो — ताकि हरेक भारतीय नागरिकलाई भारतीय न्याय संहिता (BNS), भारतको संविधान र अरू कानुनको कुन धाराले जोगाउँछ थाहा होस्। सत्य • अहिंसा • अधिकार नोट: Dhara ले कानुनी जानकारी दिन्छ — कानुनी सल्लाह होइन। गम्भीर कुरामा वकिलसँग कुरा गर्नुहोस् वा निःशुल्क कानुनी मद्दतका लागि NALSA (15100) मा कल गर्नुहोस्।",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara नागरिकलाई बलियो बनाउने निःशुल्क टुल हो। हिन्दीमा “Dhara” (धारा) भनेको कानुनको धारा हो — ताकि हरेक भारतीय नागरिकलाई भारतीय न्याय संहिता (BNS), भारतको संविधान र अरू कानुनको कुन धाराले जोगाउँछ थाहा होस्। सत्य • अहिंसा • अधिकार नोट: Dhara ले कानुनी जानकारी दिन्छ — कानुनी सल्लाह होइन। गम्भीर कुरामा वकिलसँग कुरा गर्नुहोस् वा निःशुल्क कानुनी मद्दतका लागि NALSA (15100) मा कल गर्नुहोस्।",
  "Begin": "सुरु गर्नुहोस्",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in मा जानुहोस्",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in मा स्थिति हेर्नुहोस्",
@@ -6631,5 +6631,8 @@
  "Source: Election Commission letter of {0}.": "स्रोत: निर्वाचन आयोगको पत्र, {0}।",
  "Source: All India Radio News, {0}.": "स्रोत: अल इन्डिया रेडियो समाचार, {0}।",
  "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "पूरै समय एउटा नोटिफिकेसन देखिइरहन्छ। तपाईंले सुरक्षित भएको जनाए, चेक-इन गरे वा यात्राको समय सकिए सेयरिङ आफैं बन्द हुन्छ — तपाईं जहिले पनि बन्द गर्न सक्नुहुन्छ।",
- "Agree": "सहमत"
+ "Agree": "सहमत",
+ "Truth • Non-violence • Rights": "सत्य • अहिंसा • अधिकार",
+ "Union Territory": "केन्द्र शासित प्रदेश",
+ "My safety, my rights": "मेरो सुरक्षा, मेरा अधिकार"
 }

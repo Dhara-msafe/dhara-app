@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "চেক বাউন্স · দিপোজিৎ অমুক পীবা · পীদ্রবা তলব · লেমনা 1 লেমহৌরি",
  "Accepted v1.0 · {0}": "v1.0 য়ারে · {0}",
  "Accepted v1.0": "v1.0 য়ারে",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara মসি নাগরিকশিংবু মপাঙ্গল কনখৎহন্নবা লেমনা ফংবা তুলনি। হিন্দিদা “Dhara” (ধারা) হায়বসি আইনগী সেক্সন হায়বনি — ভারতকী নাগরিক খুদিংমক্না মখোয়বু ঙাকপা Bharatiya Nyaya Sanhita (BNS), ভারতকী সংবিধান অমসুং অতোপ্পা আইনগী চপ চাবা সেক্সন খঙনবা। সত্য • অহিংসা • অধিকার খঙবিয়ু: Dhara না আইনগী পাউ পী — আইনগী পাউতাক নত্তে। মরুওইবা ৱাফমদা ওকিলগা তান্নবিয়ু নত্ত্রগা লেমনা আইনগী মতেংগীদমক NALSA (15100) গা পাউ ফাওনবিয়ু।",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara মসি নাগরিকশিংবু মপাঙ্গল কনখৎহন্নবা লেমনা ফংবা তুলনি। হিন্দিদা “Dhara” (ধারা) হায়বসি আইনগী সেক্সন হায়বনি — ভারতকী নাগরিক খুদিংমক্না মখোয়বু ঙাকপা Bharatiya Nyaya Sanhita (BNS), ভারতকী সংবিধান অমসুং অতোপ্পা আইনগী চপ চাবা সেক্সন খঙনবা। সত্য • অহিংসা • অধিকার খঙবিয়ু: Dhara না আইনগী পাউ পী — আইনগী পাউতাক নত্তে। মরুওইবা ৱাফমদা ওকিলগা তান্নবিয়ু নত্ত্রগা লেমনা আইনগী মতেংগীদমক NALSA (15100) গা পাউ ফাওনবিয়ু।",
  "Begin": "হৌবিয়ু",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in দা চৎপিয়ু",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in দা স্তেতস য়েংবিয়ু",
@@ -5900,5 +5900,8 @@
  "Lost something, not stolen? Make a report for a lost phone or document": "হুরানখিবা নত্তে, মাংখিবনি? মাংখ্রবা ফোন নত্ত্রগা চে-চাংগী রিপোর্ত শেম্বিয়ু",
  "Ready notices Letters for unpaid salary, deposit, cheque, refund, RTI and more": "শেম শাবা নোতিসশিং: পীদ্রবা তলব, দিপোজিৎ, চেক, শেন হনবা, RTI অমসুং হেন্নগী চিঠীশিং",
  "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "মতম চুপ্পা নোতিফিকেসন অমা উবা লৈগনি। অদোম সেফ ওই হায়রবদা, চেক-ইন তৌরবদা, নত্ত্রগা খোঙচৎকী মতম লোইরবদা শিয়র মশানা লেপখিগনি — অদোম্না মতম পুম্নমক্তা লেপহনবা য়াই।",
- "Agree": "য়ারে"
+ "Agree": "য়ারে",
+ "Truth • Non-violence • Rights": "অচুম্বা • অহিংসা • হক",
+ "Union Territory": "কেন্দ্রনা পায়বা লমদম",
+ "My safety, my rights": "ঐগী সেফটি, ঐগী হক"
 }

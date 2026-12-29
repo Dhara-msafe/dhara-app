@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "چيڪ بائونس · ڊپازٽ واپسي · نه مليل پگهار · 1 مفت باقي",
  "Accepted v1.0 · {0}": "v1.0 قبول ڪيو · {0}",
  "Accepted v1.0": "v1.0 قبول ڪيو",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara ماڻهن کي طاقت ڏيندڙ مفت ٽول آهي۔ هنديءَ ۾ \"Dhara\" (धारा) جو مطلب قانون جو دفعو آهي — ڀارت جو هر شهري ڀارتيه نيائي سنهتا (BNS)، ڀارت جي آئين ۽ ٻين قانونن جو اهو دفعو ڄاڻي جيڪو سندس حفاظت ڪري ٿو۔ सत्य • अहिंसा • अधिकार نوٽ: Dhara قانوني معلومات ڏئي ٿي — قانوني صلاح نه۔ سنگين معاملن ۾ وڪيل سان ملو يا مفت قانوني مدد لاءِ NALSA (15100) سان رابطو ڪريو۔",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara ماڻهن کي طاقت ڏيندڙ مفت ٽول آهي۔ هنديءَ ۾ \"Dhara\" (धारा) جو مطلب قانون جو دفعو آهي — ڀارت جو هر شهري ڀارتيه نيائي سنهتا (BNS)، ڀارت جي آئين ۽ ٻين قانونن جو اهو دفعو ڄاڻي جيڪو سندس حفاظت ڪري ٿو۔ سچ • عدم تشدد • حق نوٽ: Dhara قانوني معلومات ڏئي ٿي — قانوني صلاح نه۔ سنگين معاملن ۾ وڪيل سان ملو يا مفت قانوني مدد لاءِ NALSA (15100) سان رابطو ڪريو۔",
  "Begin": "شروع ڪريو",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in تي وڃو",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in تي حالت ڏسو",
@@ -6631,5 +6631,8 @@
  "Source: Election Commission letter of {0}.": "ذريعو: اليڪشن ڪميشن جو خط، {0}.",
  "Source: All India Radio News, {0}.": "ذريعو: آل انڊيا ريڊيو خبرون، {0}.",
  "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "سڄو وقت هڪ اطلاع ڏسبي رهي ٿي۔ محفوظ آهيان ٻڌائڻ، چيڪ ان ڪرڻ يا سفر جو وقت ختم ٿيڻ تي شيئر ڪرڻ پاڻ بند ٿي وڃي ٿو — ۽ توهان ان کي ڪڏهن به بند ڪري سگهو ٿا۔",
- "Agree": "ٺيڪ آهي"
+ "Agree": "ٺيڪ آهي",
+ "Truth • Non-violence • Rights": "سچ • عدم تشدد • حق",
+ "Union Territory": "مرڪز جي انتظام هيٺ علائقو",
+ "My safety, my rights": "منهنجي حفاظت، منهنجا حق"
 }

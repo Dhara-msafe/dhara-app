@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "चेक-बाउन्स · जमा-प्रत्यर्पणम् · अदत्तं वेतनम् · 1 निःशुल्कं शिष्टम्",
  "Accepted v1.0 · {0}": "v1.0 स्वीकृतम् · {0}",
  "Accepted v1.0": "v1.0 स्वीकृतम्",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara नागरिकेभ्यः निःशुल्कम् उपकरणम् अस्ति। “Dhara” (धारा) इति विधेः धारा — येन प्रत्येकं भारतीय-नागरिकः जानीयात् यत् Bharatiya Nyaya Sanhita (BNS), भारतस्य संविधानम्, अन्ये विधयः च कया धारया तं रक्षन्ति। सत्य • अहिंसा • अधिकार। सूचना: Dhara विधिक-सूचनां ददाति — विधिकपरामर्शं न। गम्भीर-विषयेषु अधिवक्त्रा सह वदतु, निःशुल्क-विधिक-साहाय्यार्थं NALSA (15100) प्रति वा।",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara नागरिकेभ्यः निःशुल्कम् उपकरणम् अस्ति। “Dhara” (धारा) इति विधेः धारा — येन प्रत्येकं भारतीय-नागरिकः जानीयात् यत् Bharatiya Nyaya Sanhita (BNS), भारतस्य संविधानम्, अन्ये विधयः च कया धारया तं रक्षन्ति। सत्यम् • अहिंसा • अधिकारः। सूचना: Dhara विधिक-सूचनां ददाति — विधिकपरामर्शं न। गम्भीर-विषयेषु अधिवक्त्रा सह वदतु, निःशुल्क-विधिक-साहाय्यार्थं NALSA (15100) प्रति वा।",
  "Begin": "आरभताम्",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in प्रति गच्छतु",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in मध्ये स्थितिं पश्यतु",
@@ -6631,5 +6631,8 @@
  "Source: Election Commission letter of {0}.": "स्रोतः: निर्वाचन-आयोगस्य पत्रम्, {0}।",
  "Source: All India Radio News, {0}.": "स्रोतः: ऑल इण्डिया रेडियो वार्ताः, {0}।",
  "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "सूचना सर्वदा दृश्यते। सुरक्षितः इति सूचिते, चेक-इन कृते, यात्रा-समये समाप्ते वा विभाजनं स्वयमेव स्थगयति — कदापि स्थगयितुं शक्यते।",
- "Agree": "स्वीकरोमि"
+ "Agree": "स्वीकरोमि",
+ "Truth • Non-violence • Rights": "सत्यम् • अहिंसा • अधिकारः",
+ "Union Territory": "केन्द्रशासितप्रदेशः",
+ "My safety, my rights": "मम सुरक्षा, मम अधिकाराः"
 }

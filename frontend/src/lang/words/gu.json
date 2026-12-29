@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "ચેક બાઉન્સ · ડિપોઝિટ પાછી · ન મળેલો પગાર · 1 ફ્રી બાકી",
  "Accepted v1.0 · {0}": "સ્વીકાર્યું v1.0 · {0}",
  "Accepted v1.0": "સ્વીકાર્યું v1.0",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara લોકોને તેમના હક જણાવતી ફ્રી ઍપ છે. હિન્દીમાં \"ધારા\" એટલે કાયદાની કલમ, જેથી દરેક ભારતીય નાગરિક જાણે કે ભારતીય ન્યાય સંહિતા (BNS), ભારતનું બંધારણ અને બીજા કાયદાની કઈ કલમ તેમનું રક્ષણ કરે છે. સત્ય • અહિંસા • અધિકાર નોંધ: Dhara કાનૂની માહિતી આપે છે, કાનૂની સલાહ નહીં. ગંભીર બાબત માટે વકીલ સાથે વાત કરો અથવા ફ્રી કાનૂની મદદ માટે NALSA (15100) નો સંપર્ક કરો.",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara લોકોને તેમના હક જણાવતી ફ્રી ઍપ છે. હિન્દીમાં \"ધારા\" એટલે કાયદાની કલમ, જેથી દરેક ભારતીય નાગરિક જાણે કે ભારતીય ન્યાય સંહિતા (BNS), ભારતનું બંધારણ અને બીજા કાયદાની કઈ કલમ તેમનું રક્ષણ કરે છે. સત્ય • અહિંસા • અધિકાર નોંધ: Dhara કાનૂની માહિતી આપે છે, કાનૂની સલાહ નહીં. ગંભીર બાબત માટે વકીલ સાથે વાત કરો અથવા ફ્રી કાનૂની મદદ માટે NALSA (15100) નો સંપર્ક કરો.",
  "Begin": "શરૂ કરો",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in પર જાઓ",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in પર સ્થિતિ જુઓ",
@@ -6644,5 +6644,8 @@
  "The DHARA team will see your question, this answer and your note.": "DHARA ટીમ તમારો પ્રશ્ન, આ જવાબ અને તમારી નોંધ જોશે.",
  "Send report": "ફરિયાદ મોકલો",
  "Could not send the report. Please try again.": "ફરિયાદ મોકલી શકાઈ નહીં. ફરી પ્રયાસ કરો.",
- "Thank you. Our team will check this answer.": "આભાર. અમારી ટીમ આ જવાબ તપાસશે."
+ "Thank you. Our team will check this answer.": "આભાર. અમારી ટીમ આ જવાબ તપાસશે.",
+ "Truth • Non-violence • Rights": "સત્ય • અહિંસા • અધિકાર",
+ "Union Territory": "કેન્દ્રશાસિત પ્રદેશ",
+ "My safety, my rights": "મારી સુરક્ષા, મારા અધિકાર"
 }

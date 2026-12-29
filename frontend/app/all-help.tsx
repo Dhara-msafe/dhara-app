@@ -82,7 +82,7 @@ export default function AllHelp() {
           <Pressable testID="all-help-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))} style={(st) => [{ width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }, focusRingStyle(st)]} accessibilityRole="button" accessibilityLabel="Go back">
             <Ionicons name="chevron-back" size={24} color={c.navy} />
           </Pressable>
-          <Text style={styles.title}>{tr('all.title', lang)}{lang === 'en' ? <Text style={styles.titleHi}> सारी मदद</Text> : null}</Text>
+          <Text style={styles.title}>{tr('all.title', lang)}</Text>
         </View>
 
         <View style={styles.searchWrap}>
@@ -195,7 +195,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.background, paddingHorizontal: 16 },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.ink },
-  titleHi: { color: c.darkGold, fontFamily: 'Inter', fontSize: 17 },
   searchWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 14, paddingHorizontal: 14, height: 52, marginTop: 16 },
   search: { flex: 1, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink },
   // UI-revision pilot: 36x36 was below the 48px minimum touch target.

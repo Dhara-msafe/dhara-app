@@ -49,7 +49,6 @@ export default function ComingSoonScreen() {
       <View style={s.body}>
         <BuildingAnimation />
         <Text style={s.feat} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{name}</Text>
-        {!!f?.hi && <Text style={s.hi} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{f.hi}</Text>}
         {!!f?.what && <Text style={s.what} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{f.what}</Text>}
       </View>
     </Screen>

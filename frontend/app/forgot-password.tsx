@@ -297,7 +297,7 @@ export default function ForgotPassword() {
           </View>
         </View>
 
-        <Text style={styles.footer}>सत्य • अहिंसा • अधिकार</Text>
+        <Text style={styles.footer}>Truth • Non-violence • Rights</Text>
         <Text style={styles.copyright}>
           © {new Date().getFullYear()} Callistus Moses · An Msafe product
         </Text>

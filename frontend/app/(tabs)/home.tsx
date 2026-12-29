@@ -139,26 +139,26 @@ export default function Home() {
   const profileRoutes = primaryInterest ? (journeyProfileMap[primaryInterest.key] ?? []) : [];
 
   const journeys = [
-    { key: 'engine.title', sub: 'FIR · नोटिस · मिसिंग', icon: 'construct-outline', route: '/engine', navy: true, isNew: true },
-    { key: 'j.shield',   sub: 'महिला सुरक्षा', icon: 'shield-half', route: '/women-shield' },
-    { key: 'j.missing',  sub: 'गुमशुदा',      icon: 'people-outline', route: '/missing' },
-    { key: 'j.police',   sub: 'पुलिस',        icon: 'ribbon-outline', route: '/fir-draft' },
-    { key: 'j.visitor',  sub: 'पर्यटक',       icon: 'globe-outline', route: '/visitor' },
-    { key: 'j.cyber',    sub: 'साइबर',        icon: 'desktop-outline', route: '/fraud-checklist' },
-    ...(CONSUMER_SOON ? [] : [{ key: 'j.consumer', sub: 'उपभोक्ता',     icon: 'cart-outline', route: '/all-help' }]),
-    { key: 'j.voter',    sub: 'मतदाता',       icon: 'checkbox-outline', route: '/(tabs)/voter-roll' },
+    { key: 'engine.title', sub: 'Every way DHARA can write something for you', icon: 'construct-outline', route: '/engine', navy: true, isNew: true },
+    { key: 'j.shield',   sub: tr('all.shield.sub', lang), icon: 'shield-half', route: '/women-shield' },
+    { key: 'j.missing',  sub: tr('all.missing.sub', lang),      icon: 'people-outline', route: '/missing' },
+    { key: 'j.police',   sub: tr('all.police.sub', lang),        icon: 'ribbon-outline', route: '/fir-draft' },
+    { key: 'j.visitor',  sub: tr('all.intlvisitor.sub', lang),       icon: 'globe-outline', route: '/visitor' },
+    { key: 'j.cyber',    sub: tr('all.cyber.sub', lang),        icon: 'desktop-outline', route: '/fraud-checklist' },
+    ...(CONSUMER_SOON ? [] : [{ key: 'j.consumer', sub: tr('all.consumer.sub', lang),     icon: 'cart-outline', route: '/all-help' }]),
+    { key: 'j.voter',    sub: tr('all.voter.sub', lang),       icon: 'checkbox-outline', route: '/(tabs)/voter-roll' },
     // v2.2 phase 5b: with the flag on, this tile is dropped — the "All help"
     // link above the grid is the one way in, not two side by side.
-    ...(UI_V22_P5_HOME ? [] : [{ key: 'home.allHelp', sub: 'सारी मदद',   icon: 'apps-outline', route: '/all-help', allHelp: true }]),
+    ...(UI_V22_P5_HOME ? [] : [{ key: 'home.allHelp', sub: '',   icon: 'apps-outline', route: '/all-help', allHelp: true }]),
     // UI_V22_HOME_SIMPLE: these two lose their cards in "For you right now",
     // so they become tiles here — the grid is where every other destination
     // already lives. Both keep their own gates, so a switched-off feature
     // does not gain an entry point.
     ...(UI_V22_HOME_SIMPLE && HEAD_OUT_ENABLED
-      ? [{ key: 'j.headout', sub: 'सुरक्षित यात्रा', icon: 'navigate-outline', route: '/women/head-out' }]
+      ? [{ key: 'j.headout', sub: 'Plan a safe check-in', icon: 'navigate-outline', route: '/women/head-out' }]
       : []),
     ...(UI_V22_HOME_SIMPLE && familyJourneyEnabled && !FAMILY_SOON
-      ? [{ key: 'j.family', sub: 'परिवार', icon: 'people-circle-outline', route: '/family-journey' }]
+      ? [{ key: 'j.family', sub: 'Plan a trip. Family hear if you arrive, miss a check-in or need help', icon: 'people-circle-outline', route: '/family-journey' }]
       : []),
   ];
 
@@ -240,7 +240,7 @@ export default function Home() {
     <View style={styles.root}>
       {/* Redesign v3, stage 3: the shared navy header (wordmark + SOS 112),
           fixed above the scroll. Wide web has the desktop frame instead. */}
-      {!isWide && <AppHeader showBack={false} testID="home-header" sosGuideId="home.sos" sosCompact right={alertsBell(true)} />}
+      {!isWide && <AppHeader showBack={false} testID="home-header" sosGuideId="home.sos" right={alertsBell(true)} />}
       <ScrollView ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={{ paddingBottom: 28 + barSpace }} showsVerticalScrollIndicator={false}>
         {/* ── Greeting + voice ─────────────────────────── */}
         <View style={[styles.hero, { paddingHorizontal: size.margin }]}>
@@ -521,7 +521,7 @@ export default function Home() {
                   )}
                   <Ionicons name={j.icon as any} size={26} color={j.navy ? c.gold : isForYou ? primaryInterest?.color ?? c.navy : c.navy} />
                   <Text style={[styles.tileTitle, j.navy && { color: '#fff' }, isForYou && { color: primaryInterest?.color ?? c.ink }]} numberOfLines={2}>{jLabel(j.key)}</Text>
-                  <Text style={[styles.tileSub, j.navy && { color: c.onNavyMuted }]} numberOfLines={2}>{j.sub}</Text>
+                  <Text style={[styles.tileSub, j.navy && { color: c.onNavyMuted }]} numberOfLines={3}>{j.sub}</Text>
                 </Pressable>
               );
             })}
@@ -550,7 +550,6 @@ export default function Home() {
                   <View style={styles.soonBadge}><Text style={styles.soonTxt}>SOON</Text></View>
                   <Ionicons name={f.icon as any} size={26} color={c.navy} />
                   <Text style={styles.tileTitle} numberOfLines={2}>{f.name}</Text>
-                  <Text style={styles.tileSub} numberOfLines={1}>{f.hi}</Text>
                 </Pressable>
               ))}
             </View>

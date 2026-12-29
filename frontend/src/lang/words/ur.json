@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "چیک باؤنس · ڈپازٹ واپسی · نہ ملی تنخواہ · 1 مفت باقی",
  "Accepted v1.0 · {0}": "v1.0 قبول کیا · {0}",
  "Accepted v1.0": "v1.0 قبول کیا",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara لوگوں کو طاقت دینے والا مفت ٹول ہے۔ ہندی میں \"Dhara\" (धारा) کا مطلب قانون کی دفعہ ہے — بھارت کا ہر شہری بھارتیہ نیائے سنہتا (BNS)، بھارت کے آئین اور دوسرے قانونوں کی وہ دفعہ جانے جو اس کی حفاظت کرتی ہے۔ सत्य • अहिंसा • अधिकार نوٹ: Dhara قانونی معلومات دیتی ہے — قانونی صلاح نہیں۔ سنگین معاملوں میں وکیل سے ملیں یا مفت قانونی مدد کے لیے NALSA (15100) سے رابطہ کریں۔",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara لوگوں کو طاقت دینے والا مفت ٹول ہے۔ ہندی میں \"Dhara\" (धारा) کا مطلب قانون کی دفعہ ہے — بھارت کا ہر شہری بھارتیہ نیائے سنہتا (BNS)، بھارت کے آئین اور دوسرے قانونوں کی وہ دفعہ جانے جو اس کی حفاظت کرتی ہے۔ سچ • عدم تشدد • حق نوٹ: Dhara قانونی معلومات دیتی ہے — قانونی صلاح نہیں۔ سنگین معاملوں میں وکیل سے ملیں یا مفت قانونی مدد کے لیے NALSA (15100) سے رابطہ کریں۔",
  "Begin": "شروع کریں",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in پر جائیں",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in پر حالت دیکھیں",
@@ -6644,5 +6644,8 @@
  "The DHARA team will see your question, this answer and your note.": "DHARA ٹیم آپ کا سوال، یہ جواب اور آپ کا نوٹ دیکھے گی۔",
  "Send report": "شکایت بھیجیں",
  "Could not send the report. Please try again.": "شکایت نہیں بھیجی جا سکی۔ دوبارہ کوشش کریں۔",
- "Thank you. Our team will check this answer.": "شکریہ۔ ہماری ٹیم اس جواب کی جانچ کرے گی۔"
+ "Thank you. Our team will check this answer.": "شکریہ۔ ہماری ٹیم اس جواب کی جانچ کرے گی۔",
+ "Truth • Non-violence • Rights": "سچ • عدم تشدد • حق",
+ "Union Territory": "مرکز کے زیر انتظام علاقہ",
+ "My safety, my rights": "میری حفاظت، میرے حقوق"
 }

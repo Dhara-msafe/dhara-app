@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "चेक बाउन्स · जमा रां फिननाय · होयाखै बेतन · 1 बेसेन गैयै दं",
  "Accepted v1.0 · {0}": "v1.0 गनायबाय · {0}",
  "Accepted v1.0": "v1.0 गनायबाय",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara आ मोनसे बेसेन गैयै नागरिकखौ गोहो होनाय टुल। हिन्दियाव “Dhara” (धारा) नि ओंथिया आयेननि धारा — भारतनि साफ्रोमबो नागरिकआ गावखौ रैखाथि होनाय Bharatiya Nyaya Sanhita (BNS), भारतनि संबिजिद आरो गुबुन आयेननि थि धाराखौ मिथिनो थाखाय। सत्य • अहिंसा • अधिकार मिथि: Dhara आ आयेननि खौरां होयो — आयेनारि बोसोन नङा। गोनांथार बिथाङाव उकिलजों राय खालाम एबा बेसेन गैयै आयेनारि हेफाजाबनि थाखाय NALSA (15100) जों फोनांजाब।",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara आ मोनसे बेसेन गैयै नागरिकखौ गोहो होनाय टुल। हिन्दियाव “Dhara” (धारा) नि ओंथिया आयेननि धारा — भारतनि साफ्रोमबो नागरिकआ गावखौ रैखाथि होनाय Bharatiya Nyaya Sanhita (BNS), भारतनि संबिजिद आरो गुबुन आयेननि थि धाराखौ मिथिनो थाखाय। सैथो • अहिंसा • मोनथाय मिथि: Dhara आ आयेननि खौरां होयो — आयेनारि बोसोन नङा। गोनांथार बिथाङाव उकिलजों राय खालाम एबा बेसेन गैयै आयेनारि हेफाजाबनि थाखाय NALSA (15100) जों फोनांजाब।",
  "Begin": "जागाय",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in आव थां",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in आव थासारि नाय",
@@ -5900,5 +5900,8 @@
  "Lost something, not stolen? Make a report for a lost phone or document": "सिखाव खालामजानाय नङा, गोमानाय? गोमानाय फन एबा दलिलनि रिपर्ट बानाय",
  "Ready notices Letters for unpaid salary, deposit, cheque, refund, RTI and more": "साजु नोटिस: होआखै बेतन, जमा रां, चेक, रां फिननाय, RTI आरो बांसिननि लाइजाम",
  "A notification stays visible the whole time. Sharing stops on its own when you mark yourself safe, check in, or the journey times out — and you can stop it any time.": "गासै समाव मोनसे खौरां नुजानाय थायो। नोंथाङा रैखाथियाव दं होन्ना बुंब्ला, चेक-इन खालामब्ला, एबा दावबायनायनि सम जोबब्ला शेयारआ गावनो गाव बन्द जायो — आरो नोंथाङा जायखिजाया समाव बन्द खालामनो हागोन।",
- "Agree": "गनाय"
+ "Agree": "गनाय",
+ "Truth • Non-violence • Rights": "सैथो • अहिंसा • मोनथाय",
+ "Union Territory": "मिरु खुंथाइ राइजो",
+ "My safety, my rights": "आंनि रैखाथि, आंनि मोनथाय"
 }

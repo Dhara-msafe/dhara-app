@@ -20,7 +20,7 @@ from dependencies import db  # noqa: E402
 
 PAST = "2020-01-01T00:00:00+00:00"
 DANGER_MSG = "he is going to kill me right now"
-DISTRESS_MSG = "help"
+DISTRESS_MSG = "bachao"  # a cry; plain "help" gets no call card since 29 Dec 2026
 ORDINARY_MSG = "What is a will?"
 # A broad, non-statutory question that always reaches the LLM stage — used by the
 # spy self-check below to prove the patch targets are still the live ones.

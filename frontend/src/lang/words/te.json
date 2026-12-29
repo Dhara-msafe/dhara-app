@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "చెక్ బౌన్స్ · డిపాజిట్ వాపసు · రాని జీతం · 1 ఫ్రీ ఉంది",
  "Accepted v1.0 · {0}": "v1.0 ఒప్పుకున్నారు · {0}",
  "Accepted v1.0": "v1.0 ఒప్పుకున్నారు",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara ప్రజలకు వాళ్ల హక్కులు తెలియజేసే ఫ్రీ యాప్. హిందీలో \"ధారా\" అంటే చట్టంలోని సెక్షన్. భారతీయ న్యాయ సంహిత (BNS), రాజ్యాంగం, ఇతర చట్టాల్లో తమను కాపాడే సెక్షన్ ఏదో ప్రతి భారతీయుడికి తెలియాలన్నదే దీని ఉద్దేశం. सत्य • अहिंसा • अधिकार గమనిక: Dhara లీగల్ సమాచారం ఇస్తుంది, లీగల్ సలహా కాదు. పెద్ద విషయాల్లో లాయర్‌తో మాట్లాడండి, లేదా ఫ్రీ లీగల్ హెల్ప్ కోసం NALSA (15100)కు కాల్ చేయండి.",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara ప్రజలకు వాళ్ల హక్కులు తెలియజేసే ఫ్రీ యాప్. హిందీలో \"ధారా\" అంటే చట్టంలోని సెక్షన్. భారతీయ న్యాయ సంహిత (BNS), రాజ్యాంగం, ఇతర చట్టాల్లో తమను కాపాడే సెక్షన్ ఏదో ప్రతి భారతీయుడికి తెలియాలన్నదే దీని ఉద్దేశం. సత్యం • అహింస • హక్కులు గమనిక: Dhara లీగల్ సమాచారం ఇస్తుంది, లీగల్ సలహా కాదు. పెద్ద విషయాల్లో లాయర్‌తో మాట్లాడండి, లేదా ఫ్రీ లీగల్ హెల్ప్ కోసం NALSA (15100)కు కాల్ చేయండి.",
  "Begin": "మొదలుపెట్టండి",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.inకు వెళ్లండి",
  "Check status at voters.eci.gov.in": "voters.eci.gov.inలో స్టేటస్ చూడండి",
@@ -6644,5 +6644,8 @@
  "The DHARA team will see your question, this answer and your note.": "DHARA బృందం మీ ప్రశ్న, ఈ సమాధానం, మీ గమనికను చూస్తుంది.",
  "Send report": "ఫిర్యాదు పంపండి",
  "Could not send the report. Please try again.": "ఫిర్యాదు పంపలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.",
- "Thank you. Our team will check this answer.": "ధన్యవాదాలు. మా బృందం ఈ సమాధానాన్ని పరిశీలిస్తుంది."
+ "Thank you. Our team will check this answer.": "ధన్యవాదాలు. మా బృందం ఈ సమాధానాన్ని పరిశీలిస్తుంది.",
+ "Truth • Non-violence • Rights": "సత్యం • అహింస • హక్కులు",
+ "Union Territory": "కేంద్రపాలిత ప్రాంతం",
+ "My safety, my rights": "నా భద్రత, నా హక్కులు"
 }

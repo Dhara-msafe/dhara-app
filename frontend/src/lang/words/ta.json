@@ -2616,7 +2616,7 @@
  "Cheque bounce · deposit refund · unpaid salary · 1 free left": "செக் பவுன்ஸ் · டெபாசிட் திரும்பப் பெற · சம்பளம் தரவில்லை · 1 இலவசம் மீதி",
  "Accepted v1.0 · {0}": "ஏற்றது v1.0 · {0}",
  "Accepted v1.0": "ஏற்றது v1.0",
- "Dhara is a free civic empowerment tool. “Dhara” (धारा) means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. सत्य • अहिंसा • अधिकार Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara இலவசமாகக் கிடைக்கும் மக்கள் உதவி டூல். இந்தியில் “Dhara” (धारा) என்றால் சட்டத்தின் ஒரு பிரிவு — பாரதிய நியாய சன்ஹிதா (BNS), இந்திய அரசியலமைப்பு மற்றும் பிற சட்டங்களில் தங்களைப் பாதுகாக்கும் சரியான பிரிவை ஒவ்வொரு இந்தியரும் தெரிந்துகொள்ள இது உதவுகிறது. सत्य • अहिंसा • अधिकार குறிப்பு: Dhara சட்டத் தகவல் தருகிறது — சட்ட ஆலோசனை அல்ல. முக்கியமான விஷயங்களுக்கு வக்கீலிடம் கேளுங்கள் அல்லது இலவசச் சட்ட உதவிக்கு NALSA-வை (15100) தொடர்புகொள்ளுங்கள்.",
+ "Dhara is a free civic empowerment tool. “Dhara” means a section of law in Hindi — for every Indian citizen to know the exact section of the Bharatiya Nyaya Sanhita (BNS), the Constitution of India, and other laws that protects them. Truth • Non-violence • Rights Note: Dhara provides legal information — not legal advice. For serious matters, consult a lawyer or contact NALSA (15100) for free legal aid.": "Dhara இலவசமாகக் கிடைக்கும் மக்கள் உதவி டூல். இந்தியில் “Dhara” (धारा) என்றால் சட்டத்தின் ஒரு பிரிவு — பாரதிய நியாய சன்ஹிதா (BNS), இந்திய அரசியலமைப்பு மற்றும் பிற சட்டங்களில் தங்களைப் பாதுகாக்கும் சரியான பிரிவை ஒவ்வொரு இந்தியரும் தெரிந்துகொள்ள இது உதவுகிறது. உண்மை • அகிம்சை • உரிமை குறிப்பு: Dhara சட்டத் தகவல் தருகிறது — சட்ட ஆலோசனை அல்ல. முக்கியமான விஷயங்களுக்கு வக்கீலிடம் கேளுங்கள் அல்லது இலவசச் சட்ட உதவிக்கு NALSA-வை (15100) தொடர்புகொள்ளுங்கள்.",
  "Begin": "தொடங்கு",
  "voters.eci.gov.in पर जाएं": "voters.eci.gov.in திற",
  "Check status at voters.eci.gov.in": "voters.eci.gov.in-இல் நிலையைப் பார்",
@@ -6644,5 +6644,8 @@
  "The DHARA team will see your question, this answer and your note.": "உங்கள் கேள்வி, இந்தப் பதில், உங்கள் குறிப்பு ஆகியவற்றை DHARA குழு பார்க்கும்.",
  "Send report": "புகாரை அனுப்பு",
  "Could not send the report. Please try again.": "புகாரை அனுப்ப முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
- "Thank you. Our team will check this answer.": "நன்றி. எங்கள் குழு இந்தப் பதிலைச் சரிபார்க்கும்."
+ "Thank you. Our team will check this answer.": "நன்றி. எங்கள் குழு இந்தப் பதிலைச் சரிபார்க்கும்.",
+ "Truth • Non-violence • Rights": "உண்மை • அகிம்சை • உரிமை",
+ "Union Territory": "யூனியன் பிரதேசம்",
+ "My safety, my rights": "என் பாதுகாப்பு, என் உரிமைகள்"
 }

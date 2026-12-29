@@ -164,7 +164,7 @@ export default function LanguageSelect() {
           accessibilityRole="button"
           accessibilityLabel="Continue"
         >
-          <Text style={styles.btnText}>Continue · जारी रखें</Text>
+          <Text style={styles.btnText}>Continue</Text>
         </Pressable>
       </View>
     </SafeAreaView>
