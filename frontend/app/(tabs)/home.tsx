@@ -1,3 +1,5 @@
+import { onCircle } from '@/src/restore/changed';
+import { circleStatus } from '@/src/trustedCircle/circleStore';
 import { HomeMicOrb } from '@/src/home/HomeMicOrb';
 import { HeadOutHomeCard } from '@/src/home/HeadOutHomeCard';
 import { dayGreeting } from '@/src/home/headOutHomeState';
@@ -6,7 +8,7 @@ import { getCircle } from '@/src/women/api';
 import { useGuideScroll, ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
 import { guideRef } from '@/src/guide/guideRegistry';
 import { useFloatingBarSpace } from '@/src/ui/floatingTabBar';
-import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
+import { ActivityIndicator, View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { loadVisibleRecordings } from '@/src/women/evidenceStore';
 import { setEvidenceAutoRecord, type EvidenceAutoAction } from '@/src/women/evidenceAutoRecord';
@@ -88,11 +90,17 @@ export default function Home() {
     read();
     setShieldHidden(isShieldHiddenOnHome());
     setHour(new Date().getHours());
-    getCircle().then((list) => { if (alive) setCircleCount(list.length); }).catch(() => {});
+    // On a new install the circle arrives a moment after sign-in: until then
+    // the chip stays away rather than saying "Add trusted person".
+    const readCircle = () => getCircle().then((list) => {
+      if (alive) setCircleCount(list.length || !token || user?.is_guest || !TRUSTED_CIRCLE_RECIPIENT || circleStatus() === 'ok' ? list.length : null);
+    }).catch(() => {});
+    void readCircle();
+    const offCircle = onCircle(() => { void readCircle(); });
     // Leaving the locker mid-recording saves in the background; read again once that has finished.
     const later = setTimeout(read, 4000);
-    return () => { alive = false; clearTimeout(later); };
-  }, [lockerScope]));
+    return () => { alive = false; offCircle(); clearTimeout(later); };
+  }, [lockerScope, token, user?.is_guest]));
   const lockerHint = lockerCount && !shieldHidden && !isCoverActive() ? `${lockerCount} saved` : 'Keep records private';
   const recordNowAt = useRef(0);
   const openLocker = (autoRecord?: EvidenceAutoAction) => {
@@ -273,6 +281,12 @@ export default function Home() {
                 <Ionicons name="location-outline" size={14} color={c.navy} />
                 <Text style={styles.chipTxt} numberOfLines={1}>{stateName || 'Add your state'}</Text>
               </Pressable>
+              {HEAD_OUT_ENABLED && !shieldHidden && !isCoverActive() && circleCount === null && !!token && (
+                <Pressable style={(state) => [styles.chip, focusRingStyle(state)]} onPress={() => router.push('/women/trusted-circle')} accessibilityRole="button" accessibilityLabel="Loading your Trusted circle…" testID="home-circle-loading">
+                  <ActivityIndicator size="small" color={c.navy} />
+                  <Text style={styles.chipTxt} numberOfLines={1}>Trusted circle</Text>
+                </Pressable>
+              )}
               {HEAD_OUT_ENABLED && !shieldHidden && !isCoverActive() && circleCount !== null && (
                 <Pressable style={(state) => [styles.chip, circleCount > 0 && styles.chipGreen, focusRingStyle(state)]} onPress={() => router.push('/women/trusted-circle')} accessibilityRole="button" accessibilityLabel={circleCount > 0 ? `${circleCount} in your Trusted circle` : 'Add a trusted person'} testID="home-circle-chip">
                   {circleCount > 0

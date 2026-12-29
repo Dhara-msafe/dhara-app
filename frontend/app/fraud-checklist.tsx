@@ -3,6 +3,8 @@
  * the person's own complaint numbers. The steps of one fraud are on
  * app/fraud-checklist/[case].tsx, the content in src/cyber/cases.ts.
  */
+import { AccountCopyCard } from '@/src/restore/AccountCopyCard';
+import { useAccountCopy } from '@/src/restore/useAccountCopy';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +27,7 @@ const NUMBERS: { key: NumberKey; label: string }[] = [
 ];
 
 export default function CyberFraud() {
+  const copy = useAccountCopy();
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -111,9 +114,12 @@ export default function CyberFraud() {
 
         <Text style={styles.h2} accessibilityRole="header">Already filed a complaint?</Text>
         <StateCard />
+        <AccountCopyCard />
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Your complaint numbers</Text>
-          <Text style={styles.body}>Saved on this phone only. We add your 1930 and FIR numbers to your drafts.</Text>
+          <Text style={styles.body}>{copy.on
+            ? 'A locked copy is in your account. We add your 1930 and FIR numbers to your drafts.'
+            : 'Saved on this phone only. We add your 1930 and FIR numbers to your drafts.'}</Text>
           {NUMBERS.map((n) => (
             <View key={n.key} style={styles.field}>
               <Text style={styles.label}>{n.label}</Text>

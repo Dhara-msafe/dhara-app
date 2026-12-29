@@ -16,6 +16,7 @@
  *     switch — only an explicit user tap resumes;
  *   - on web, silence until the first tap on this page load.
  */
+import { noteSaved } from '../restore/changed';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { maySpeakOn, toVoicePlatform } from './core/voicePlatform';
@@ -46,6 +47,15 @@ let quietAfterQuickExit = false;
 
 function platform() {
   return toVoicePlatform(Platform.OS);
+}
+
+/** The account copy put the voice choice back: apply it. */
+export async function rereadVoiceChoice(): Promise<void> {
+  try {
+    const [q, p, src] = (await AsyncStorage.multiGet([K_QUIET, K_PREF_KNOWN, K_QUIET_SOURCE])).map((r) => r[1]);
+    if (q != null && src === 'user') flags = { ...flags, quiet: q === 'true' };
+    if (p != null) speakingPreferenceKnown = p === 'true';
+  } catch { /* keep what is loaded */ }
 }
 
 /** Load persisted Quiet / preference and attach lifecycle listeners. Idempotent. */
@@ -138,6 +148,7 @@ export async function setQuiet(v: boolean): Promise<void> {
   try {
     await AsyncStorage.setItem(K_QUIET, v ? 'true' : 'false');
     await AsyncStorage.setItem(K_QUIET_SOURCE, 'user');
+    noteSaved();
   } catch {}
 }
 

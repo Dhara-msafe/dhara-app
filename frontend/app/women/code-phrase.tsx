@@ -1,3 +1,7 @@
+import { AccountCopyCard } from '@/src/restore/AccountCopyCard';
+import { useAccountCopy } from '@/src/restore/useAccountCopy';
+import { noteSaved } from '@/src/restore/changed';
+import { useRestoredTick } from '@/src/restore/useRestoredTick';
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, Platform, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -73,6 +77,10 @@ export default function CodePhrase() {
   /** Set when the store's persisted-value conflict check rejects a hide save. */
   const [hidePersistedConflict, setHidePersistedConflict] = useState(false);
 
+  // The account copy may put the phrases back while this page is open.
+  const restored = useRestoredTick();
+  const copy = useAccountCopy();
+
   // Shake opt-in (PRIVACY_COVER_V1 gate)
   const [shakeOptIn, setShakeOptIn] = useState(false);
   const shakeKey = `ws_shake_opt_in_${user?.id ?? 'device'}`;
@@ -91,16 +99,16 @@ export default function CodePhrase() {
   // Load SOS phrase on mount
   useEffect(() => {
     getStoredPhrase().then(p => {
-      setPhrase(p);
+      setPhrase(cur => cur || p);   // never over something being typed
       setArmed(p.trim().length > 0);
     });
-  }, []);
+  }, [restored]);
 
   // Load hide phrase from codePhraseStore (SecureStore for auth, in-memory for guests).
   // Depends on `scope` so we re-load when the user logs in/out/switches accounts.
   useEffect(() => {
     getHidePhrase().then(p => {
-      setHidePhrase(p);
+      setHidePhrase(cur => cur || p);
       setHideArmed(p.trim().length > 0);
     });
     // Load shake opt-in preference
@@ -108,7 +116,7 @@ export default function CodePhrase() {
       AsyncStorage.getItem(shakeKey).then(v => setShakeOptIn(v === 'true')).catch(() => {});
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope]);
+  }, [scope, restored]);
 
   // ── SOS phrase actions ───────────────────────────────────────────────────────
   const [saveStorageError, setSaveStorageError] = useState<string | null>(null);
@@ -261,8 +269,10 @@ export default function CodePhrase() {
 
   return (
     <View style={styles.root}>
-      <ScreenHeader title="Safety phrases" subtitle="Hidden trigger phrases — stored only on this device" />
+      <ScreenHeader title="Safety phrases" subtitle={copy.on ? 'Private · a locked copy is in your account' : 'Hidden trigger phrases — stored only on this device'} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
+
+        {Platform.OS !== 'web' && <AccountCopyCard />}
 
         {/* ── SECTION A: SOS phrase ────────────────────────────────────── */}
         <Text style={styles.sectionLabel}>SOS PHRASE</Text>
@@ -284,7 +294,7 @@ export default function CodePhrase() {
           Choose a normal-sounding sentence. When you type it in Ask DHARA, a recording starts on this phone and your Silent Alert gets ready, without anyone noticing.
         </Text>
         <Text style={styles.note}>
-          Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.
+          {copy.on ? 'A locked copy of your phrase is in your account, so it comes back on a new phone.' : 'Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.'}
         </Text>
 
         {Platform.OS === 'web' && (
@@ -458,7 +468,7 @@ export default function CodePhrase() {
         <View style={[styles.tip, styles.tipPrivacy]}>
           <Ionicons name="lock-closed-outline" size={18} color={c.onBrandPrimary} />
           <Text style={[styles.tipTxt, { color: c.onBrandPrimary }]}>
-            Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.
+            {copy.on ? 'A locked copy of your phrase is in your account, so it comes back on a new phone.' : 'Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.'}
           </Text>
         </View>
 
@@ -519,7 +529,7 @@ export default function CodePhrase() {
                 value={shakeOptIn}
                 onValueChange={async v => {
                   setShakeOptIn(v);
-                  try { await AsyncStorage.setItem(shakeKey, v ? 'true' : 'false'); } catch {}
+                  try { await AsyncStorage.setItem(shakeKey, v ? 'true' : 'false'); noteSaved(); } catch {}
                 }}
                 testID="shake-opt-in-switch"
                 accessibilityLabel="Shake to hide toggle"

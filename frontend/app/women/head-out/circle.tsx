@@ -160,6 +160,7 @@ export default function TrustedCircleAndRules() {
         setPending(sentList.filter(l => l.status === 'pending'));
         setPhotoToken(token);
       })
+      .catch(() => { /* no reply: keep the people already shown */ })
       .finally(() => { if (mountedRef.current) setLoadingCircle(false); });
   }, [authToken]);
 

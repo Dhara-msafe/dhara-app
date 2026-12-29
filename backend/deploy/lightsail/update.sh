@@ -21,6 +21,17 @@ export DHARA_DOMAIN="${DHARA_DOMAIN:-:80}"
 exec 9>/opt/dhara/update.lock
 flock -n 9 || exit 0          # another update is still running
 
+# 29 Dec 2026: the key that locks each account's saved copy. Made once, here on
+# the server, never shown and never in GitHub. Keep it: without it the copies
+# cannot be opened (it is part of the server's daily snapshot).
+ENVF=/opt/dhara/.env
+if [ -s "$ENVF" ] && ! grep -q '^ACCOUNT_COPY_KEY=.' "$ENVF"; then
+  [ -z "$(tail -c1 "$ENVF")" ] || echo >> "$ENVF"
+  printf 'ACCOUNT_COPY_KEY=%s\n' "$(openssl rand -base64 32)" >> "$ENVF"
+  echo "$(date -Is) made ACCOUNT_COPY_KEY"
+  set -- --force          # restart so the app reads it
+fi
+
 cd "$APP"
 git fetch --quiet origin "$BRANCH"
 NEW=$(git rev-parse FETCH_HEAD)

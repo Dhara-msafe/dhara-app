@@ -1,4 +1,5 @@
 /** Missing Person: the person is found. Last steps, then delete the report. */
+import { useAccountCopy } from '@/src/restore/useAccountCopy';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -9,6 +10,7 @@ import { Body, Btn, CallBtn, Card, Gate, H1, H2, Notice, Page, Tick, ui } from '
 import { useMissing } from '@/src/missing/useMissing';
 
 export default function MissingFoundScreen() {
+  const copy = useAccountCopy();
   const router = useRouter();
   const { say, token, userId, loading } = useMissing();
   const [told, setTold] = useState(false);
@@ -38,7 +40,7 @@ export default function MissingFoundScreen() {
         </Card>
         <Card>
           <H2>{say('Close this report')}</H2>
-          <Body>{say('This deletes the answers, FIR number and notes from this device and removes the photos from the app. Save the PDF first if you want to keep it.')}</Body>
+          <Body>{copy.on ? 'This deletes the answers, FIR number and notes from this phone and from your account, and removes the photos from the app. Save the PDF first if you want to keep it.' : say('This deletes the answers, FIR number and notes from this device and removes the photos from the app. Save the PDF first if you want to keep it.')}</Body>
           {sure && <Notice testID="missing-close-sure">{say('This cannot be undone. Tap again to delete.')}</Notice>}
           {error && <Notice testID="missing-close-error">{say('The report could not be closed. Check your internet and try again.')}</Notice>}
           <Btn testID="missing-close" kind={sure ? 'red' : 'green'} label={say(sure ? 'Yes, delete and close' : 'Close this report')} onPress={close} busy={busy} />

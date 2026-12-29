@@ -73,13 +73,13 @@ export default function AlertsInbox() {
         const alerts = await listAlerts(token, filter as any);
         let r: Row[] = alerts.map(data => ({ kind: 'alert', data } as Row));
         if (tab === 'all') {
-          const invites = await listInvitations(token, 'received');
+          const invites = await listInvitations(token, 'received').catch(() => []);
           r = [...r, ...invites.filter(i => i.status === 'pending').map(data => ({ kind: 'invite', data } as Row))];
         }
         r.sort((a, b) => new Date(b.data.created_at).getTime() - new Date(a.data.created_at).getTime());
         setRows(r);
       }
-    } finally {
+    } catch { /* no reply: keep what is shown */ } finally {
       setLoading(false);
     }
   }, [token, tab]);

@@ -1,3 +1,5 @@
+import { noteSaved, onRestored } from './restore/changed';
+import { rereadVoiceChoice } from './voice/speechGate';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, Platform } from 'react-native';
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
@@ -722,20 +724,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await loadWords(l.code);
   }, []);
 
+  // The account copy (src/restore/) put the read-aloud choices back.
+  useEffect(() => onRestored(() => {
+    void rereadVoiceChoice();
+    AsyncStorage.multiGet([AUTO_SPEAK_KEY, TTS_VOLUME_KEY, TTS_VOICE_KEY]).then((rows) => {
+      const [a, v, vm] = rows.map((r) => r[1]);
+      if (a != null) setAutoSpeakState(a === '1');
+      const n = v != null ? parseFloat(v) : NaN;
+      if (!Number.isNaN(n)) setTtsVolumeState(Math.min(1, Math.max(0, n)));
+      if (vm === 'cloud' || vm === 'device-female' || vm === 'device-male') setTtsVoiceModeState(vm);
+    }).catch(() => {});
+  }), []);
+
   const setAutoSpeak = useCallback(async (v: boolean) => {
     setAutoSpeakState(v);
-    await AsyncStorage.setItem(AUTO_SPEAK_KEY, v ? '1' : '0');
+    await AsyncStorage.setItem(AUTO_SPEAK_KEY, v ? '1' : '0'); noteSaved();
   }, []);
 
   const setTtsVolume = useCallback(async (v: number) => {
     const clamped = Math.min(1, Math.max(0, v));
     setTtsVolumeState(clamped);
-    await AsyncStorage.setItem(TTS_VOLUME_KEY, String(clamped));
+    await AsyncStorage.setItem(TTS_VOLUME_KEY, String(clamped)); noteSaved();
   }, []);
 
   const setTtsVoiceMode = useCallback(async (v: TtsVoiceMode) => {
     setTtsVoiceModeState(v);
-    await AsyncStorage.setItem(TTS_VOICE_KEY, v);
+    await AsyncStorage.setItem(TTS_VOICE_KEY, v); noteSaved();
   }, []);
 
   // "Continue with Google" through Firebase, done on our server (see

@@ -1,3 +1,4 @@
+import { onCircle } from '@/src/restore/changed';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import * as Location from 'expo-location';
 import { View, Text, Pressable, StyleSheet, ScrollView, Linking, Modal, AppState, TextInput, Image, ActivityIndicator, Platform, Vibration } from 'react-native';
@@ -365,6 +366,8 @@ export default function HeadOut() {
   // whole trip, in sync with the app): the same read also runs when DHARA
   // comes back to the front and the moment a notification button ends the
   // trip while the app is alive, so the screen never keeps a finished trip.
+  // The Trusted circle arrives a moment after a new sign-in.
+  useEffect(() => onCircle(() => { getCircle().then(setCircle).catch(() => {}); }), []);
   const loadSavedRef = useRef<(isActive: () => boolean) => Promise<void>>(async () => {});
   // Set further down, once the states it touches exist.
   const notifActionRef = useRef<(kind: JourneyActionKind) => void>(() => {});

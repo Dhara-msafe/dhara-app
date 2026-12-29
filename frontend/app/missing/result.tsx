@@ -5,6 +5,7 @@
  * agreed to store are read back from private storage to print with it.
  * Route: /missing/result
  */
+import { useAccountCopy } from '@/src/restore/useAccountCopy';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -20,6 +21,7 @@ import { Body, Btn, Card, Gate, H1, H2, LinkRow, Notice, Page, Steps, ui } from 
 import { useMissing } from '@/src/missing/useMissing';
 
 export default function MissingResultScreen() {
+  const copy = useAccountCopy();
   const router = useRouter();
   const { userId, token, lang, answers, support, say, loading } = useMissing();
   const [busy, setBusy] = useState<'save' | 'read' | null>(null);
@@ -81,7 +83,7 @@ export default function MissingResultScreen() {
           <LinkRow testID="missing-refused" icon="alert-circle-outline" title={say('The police refused')} sub={say('What you can do next')} onPress={() => router.push('/missing/refused')} />
           <LinkRow testID="missing-result-rights" icon="call-outline" title={say('Your rights and who to call')} onPress={() => router.push('/missing/rights')} />
           <LinkRow testID="missing-result-found" icon="heart-outline" title={say('{name} is found')} onPress={() => router.push('/missing/found')} />
-          <Body>{say('Answers stay on this device. Photos are stored privately, only with your agreement.')}</Body>
+          <Body>{copy.on ? 'A locked copy of your answers is in your account. Photos are stored privately, only with your agreement.' : say('Answers stay on this device. Photos are stored privately, only with your agreement.')}</Body>
         </>}
       </Gate>
     </Page>

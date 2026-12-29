@@ -2,6 +2,7 @@
  * The saved missing-person report: read when a screen opens, written on every
  * change. Answers and the map point stay on this device.
  */
+import { noteSaved } from '../restore/changed';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
@@ -52,7 +53,7 @@ export function useMissing() {
     for (const k of Object.keys(next)) if (!next[k]) delete next[k];
     latest.current = next;
     setAnswers(next);
-    queue(() => AsyncStorage.setItem(answersKey(userId), JSON.stringify(next)))
+    queue(() => AsyncStorage.setItem(answersKey(userId), JSON.stringify(next)).then(noteSaved))
       .then(() => setSaveError(false), () => setSaveError(true));
   }, [userId]);
 

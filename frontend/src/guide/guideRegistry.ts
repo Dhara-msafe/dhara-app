@@ -6,6 +6,7 @@
  * Pressable). The guide measures it with measureInWindow when its box opens,
  * so nothing here changes layout. Owner, 20 Dec 2026.
  */
+import { noteSaved } from '../restore/changed';
 import { useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -85,9 +86,9 @@ export async function guideShouldShow(screen: string): Promise<boolean> {
     return !off && !seen;
   } catch { return false; }
 }
-export function markGuideSeen(screen: string) { AsyncStorage.setItem(SEEN(screen), '1').catch(() => {}); }
+export function markGuideSeen(screen: string) { AsyncStorage.setItem(SEEN(screen), '1').then(noteSaved).catch(() => {}); }
 /** "Skip tour": no more guide boxes on any screen. */
-export function turnGuideOff() { AsyncStorage.setItem(ALL_OFF, '1').catch(() => {}); }
+export function turnGuideOff() { AsyncStorage.setItem(ALL_OFF, '1').then(noteSaved).catch(() => {}); }
 /** Head Out's guide screens, as one group for the tour menu. */
 export const GUIDE_HEADOUT = ['headout.card', 'headout.destination', 'headout.radius', 'headout.circle', 'headout.trip'];
 /** One-line first-time tips on the Rights, My files and Me tabs (Batch A, 20 Dec 2026). */
@@ -119,3 +120,8 @@ export async function setGuideSpeak(on: boolean) {
   speakCache = on;
   try { await AsyncStorage.setItem(SPEAK, on ? '1' : '0'); } catch {}
 }
+
+/** The tour keys kept in the account copy: someone who comes back is not shown the tour again. */
+export const GUIDE_COPY_KEYS = [ALL_OFF, SPEAK, ...GUIDE_SCREENS.map(SEEN), ...GUIDE_TIPS.map(TIP)];
+/** The account copy put the tour settings back: read them again. */
+export function forgetGuideCache() { speakCache = null; }
