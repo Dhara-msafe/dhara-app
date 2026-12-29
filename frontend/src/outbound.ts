@@ -50,11 +50,13 @@ const POLICY: Record<Profile, Record<Channel, Decision>> = {
   // sms_only: real SMS/share; calls stay simulated (NF-SAFETY-02).
   sms_only:       { dialler: 'simulate', sms: 'live',     external_share: 'live' },
   // push_only (7 Dec 2026): alerts reach the trusted circle ONLY as app push
-  // notifications sent by the server. No SMS from the app. The phone's share
-  // menu is not an alert (28 Dec 2026): the person shares their own letter.
+  // notifications sent by the server, so Head Out keeps its SMS buttons hidden
+  // (ALERTS_PUSH_ONLY). The phone's share menu and its own SMS app are not
+  // alerts (28 and 29 Dec 2026): the person writes to someone and presses Send,
+  // for example "Message" on a safety alert.
   // The dialler stays live so SOS can still call 112 in a live build (a call
   // she places herself, not a message to her circle). Backend: push_only.
-  push_only:      { dialler: 'live',     sms: 'simulate', external_share: 'live' },
+  push_only:      { dialler: 'live',     sms: 'live',     external_share: 'live' },
   production:     { dialler: 'live',     sms: 'live',     external_share: 'live' },
 };
 
@@ -116,8 +118,9 @@ export function isDispatchUrl(url: string): boolean {
 }
 
 function showSimulated(detail: string, disabled = false) {
-  const head = disabled ? 'Disabled in this build' : SIMULATED_TEXT;
-  const msg = `QA mode — no real call, message or share left this device.\n\n${detail}`;
+  // Test wording is for test builds only. A live build never says "QA mode".
+  const head = OUTBOUND_LIVE ? 'Not available here' : disabled ? 'Disabled in this build' : SIMULATED_TEXT;
+  const msg = OUTBOUND_LIVE ? 'Nothing was sent from this phone.' : `QA mode — no real call, message or share left this device.\n\n${detail}`;
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined' && typeof window.alert === 'function') window.alert(`${head}\n\n${msg}`);
   } else {

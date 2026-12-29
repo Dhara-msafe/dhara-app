@@ -174,7 +174,7 @@
         "EXPO_PUBLIC_HEADOUT_BG_TRACKING": "true",
         "EXPO_PUBLIC_OUTBOUND_MODE": "live",
         "EXPO_PUBLIC_OUTBOUND_PROFILE": "push_only",
-        "EXPO_PUBLIC_ALERT_SIMULATION_MODE": "true",
+        "EXPO_PUBLIC_ALERT_SIMULATION_MODE": "false",
         "EXPO_PUBLIC_RELEASE_TARGET": "production",
         "EXPO_PUBLIC_AUDIO_ARBITER_ENABLED": "true",
         "EXPO_PUBLIC_COMING_SOON_V1": "true",

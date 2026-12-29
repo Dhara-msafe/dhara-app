@@ -25,17 +25,19 @@ works on our own servers. Phone builds leave the switch unset.
 
 ## Calls, SMS and sharing on the web
 
-Set `EXPO_PUBLIC_OUTBOUND_MODE=live` and `EXPO_PUBLIC_OUTBOUND_PROFILE=push_only`
+Set `EXPO_PUBLIC_OUTBOUND_MODE=live`, `EXPO_PUBLIC_OUTBOUND_PROFILE=push_only`
+and `EXPO_PUBLIC_ALERT_SIMULATION_MODE=false`
 after loading the `internal_qa` block, which says `simulate` (owner's decision,
 29 Dec 2026). The policy is in `frontend/src/outbound.ts`:
 
 - Call buttons, such as 112, open the phone's dialler. The person places the call.
 - Share opens the phone's own share menu. It needs only the profile.
-- SMS stays off, and Head Out offers no SMS or guardian buttons: alerts reach
+- "Message" on a safety alert opens the person's own SMS app. They press Send.
+- Head Out offers no SMS or guardian buttons: alerts reach
   the trusted circle only as app push notifications (owner's rule, 7 Dec 2026).
 - The "QA MODE" strip stays hidden.
 
-Never use the `production` profile here: it brings the SMS buttons back. Leave
+Never use the `production` profile here: it brings the Head Out SMS buttons back. Leave
 `EXPO_PUBLIC_VOICE_SAFETY_CALL_112` as it is.
 
 ## Keys served at runtime (nothing baked in)
