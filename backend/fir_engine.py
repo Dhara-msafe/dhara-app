@@ -34,6 +34,7 @@ from fir_texts import (
 )
 from services.lang_text import say
 from services.llm_client import LlmChat, UserMessage, light_model, main_model
+from services.private_details import AI_NOTE, PrivateDetails, unknown_code
 
 logger = logging.getLogger("fir_engine")
 
@@ -1721,25 +1722,37 @@ def _own_words(narrative: str, limit: int = 2000) -> str:
     return text if len(text) <= limit else text[:limit].rsplit(None, 1)[0] + "..."
 
 
-async def extract_slots_llm(narrative: str, llm_key: str) -> dict:
+def _private(slots: Optional[dict]) -> PrivateDetails:
+    slots = slots or {}
+    return PrivateDetails(slots.get("informant_name"), slots.get("informant_address"), slots.get("informant_phone"))
+
+
+def _real_answers(private: PrivateDetails, data: dict) -> dict:
+    """The AI's answers with the person's details put back. An answer with a
+    code we never gave is dropped, so that it is asked instead."""
+    return {k: (None if unknown_code(v) else v) for k, v in private.restore(data).items()}
+
+
+async def extract_slots_llm(narrative: str, llm_key: str, known: Optional[dict] = None) -> dict:
     """Extract slots from free narrative using Claude Haiku (cost-efficient)."""
+    private = _private(known)
     try:
         chat = (
             LlmChat(
                 api_key=llm_key,
                 session_id=f"fir-extract-{uuid.uuid4()}",
-                system_message=_make_extract_sys(),
+                system_message=f"{_make_extract_sys()}{AI_NOTE}",
             )
             .with_model(*light_model())
             .with_params(max_tokens=1200)
         )
-        result = await chat.send_message(UserMessage(text=f"NARRATIVE:\n{narrative[:2000]}"))
+        result = await chat.send_message(UserMessage(text=f"NARRATIVE:\n{private.scrub(narrative)[:2000]}"))
         raw = (result or "").strip()
         # Strip possible markdown fences
         if raw.startswith("```"):
             raw = re.sub(r"^```[^\n]*\n?", "", raw)
             raw = re.sub(r"\n?```$", "", raw.strip())
-        return json.loads(raw)
+        return _real_answers(private, json.loads(raw))
     except Exception as e:
         logger.warning(f"[extract_slots_llm] failed: {e}")
         return {
@@ -1791,25 +1804,26 @@ Use "description" only if they want the account of what happened itself changed,
 """  # noqa: E501
 
 
-async def extract_correction_llm(correction_text: str, llm_key: str) -> dict:
+async def extract_correction_llm(correction_text: str, llm_key: str, known: Optional[dict] = None) -> dict:
     """Extract ONLY the explicitly-corrected canonical fields from a free-text
     correction sentence. Never returns the raw sentence itself as a value."""
+    private = _private(known)
     try:
         chat = (
             LlmChat(
                 api_key=llm_key,
                 session_id=f"fir-correct-{uuid.uuid4()}",
-                system_message=_make_correction_sys(),
+                system_message=f"{_make_correction_sys()}{AI_NOTE}",
             )
             .with_model(*light_model())
             .with_params(max_tokens=400)
         )
-        result = await chat.send_message(UserMessage(text=correction_text[:800]))
+        result = await chat.send_message(UserMessage(text=private.scrub(correction_text)[:800]))
         raw = (result or "").strip()
         if raw.startswith("```"):
             raw = re.sub(r"^```[^\n]*\n?", "", raw)
             raw = re.sub(r"\n?```$", "", raw.strip())
-        data = json.loads(raw)
+        data = _real_answers(private, json.loads(raw))
         return {k: v for k, v in data.items() if v is not None and str(v).strip() != ""}
     except Exception as e:
         logger.warning(f"[extract_correction_llm] failed: {e}")
@@ -2031,11 +2045,14 @@ async def generate_draft(
     # answers, never left to the model to compose.
     subject_line = _letter_subject(slots, types)
 
+    private = _private(slots)
+    if has_real_gps:
+        gps_line = gps_line.replace(f"{gps['lat']}, {gps['lng']}", private.hide("LOCATION", f"{gps['lat']}, {gps['lng']}"))
     prompt = f"""Generate a formal FIR complaint letter with the following details:
 
-Complainant name: {slots.get('informant_name') or 'Not provided'}
-Complainant address: {slots.get('informant_address') or 'Not provided'}
-Contact number: {slots.get('informant_phone') or 'Not provided'}
+Complainant name: {private.name or 'Not provided'}
+Complainant address: {private.address or 'Not provided'}
+Contact number: {private.phone or 'Not provided'}
 Date of incident: {slots.get('incident_date') or 'Not specified'}
 Time of incident: {_plain_time(slots.get('incident_time')) or 'Not specified'}
 Place of incident: {place_display}
@@ -2056,6 +2073,7 @@ Include EVERY detail listed above. Do not leave any of them out.
 Write in first person throughout.
 Close the letter with a request to register the FIR and to give a free copy of it under Section 173(2) BNSS. Then write "Yours faithfully,", a line for the signature ("Signature: ____________"), the complainant's name and the contact number.
 IMPORTANT: The letter's Subject line must read EXACTLY (verbatim, do not reword, embellish, or substitute any object/crime term in it): "Subject: {subject_line}"
+IMPORTANT: {AI_NOTE if private else 'Write nothing that is not given above.'}
 IMPORTANT: NEVER use [bracket placeholders] in the letter. If a detail is missing or not provided, write "Not provided" or omit the sentence entirely. Do not leave any square bracket text in the output.
 IMPORTANT: If Injury or Force or threat used above are stated as "no", explicitly state that none occurred (e.g. "No injuries were sustained," "No force or weapon was used"). Never imply force, a weapon, or an injury happened unless the corresponding field above says "yes".
 IMPORTANT: Say each fact once. Do not write the same thing in two sentences, such as "no injuries were sustained" and "nobody was hurt".
@@ -2083,7 +2101,8 @@ FREE LEGAL AID: NALSA 15100 | Women Helpline 181 | Cybercrime 1930 | Police 112"
             .with_params(max_tokens=_DRAFT_MAX_TOKENS)
         )
         letter = (await asyncio.wait_for(
-            chat.send_message(UserMessage(text=prompt)), _DRAFT_TIMEOUT_S) or "").strip()
+            chat.send_message(UserMessage(text=private.scrub(prompt))), _DRAFT_TIMEOUT_S) or "").strip()
+        letter = private.restore(letter)
         missing = _missing_from_letter(letter, slots, subject_line, language, language_name, heads)
         if missing:
             raise ValueError(f"incomplete letter, missing: {', '.join(missing)}")
@@ -2109,6 +2128,7 @@ def _missing_from_letter(
         "subject": subject_line,
         "name": slots.get("informant_name"),
         "phone": slots.get("informant_phone"),
+        "address": slots.get("informant_address"),
         "closing note": "NALSA 15100",
     }
     if language not in ("en", "english"):
@@ -2116,6 +2136,13 @@ def _missing_from_letter(
     must_have.update({f"translated heading {i}": line for i, line in enumerate(heads or [], 1)})
     text = " ".join(letter.split())
     missing = [what for what, part in must_have.items() if part and " ".join(str(part).split()) not in text]
+    if unknown_code(text):
+        missing.append("a detail the AI left as a code")
+    # The translated half needs the person's name and number too.
+    half = text.partition(f"--- {language_name.upper()} TRANSLATION ---")[2]
+    if half:
+        missing += [f"{what} in the translation" for what in ("name", "phone")
+                    if must_have[what] and " ".join(str(must_have[what]).split()) not in half]
     # Their own story may show it, and then it is not a guess.
     if _GENDER_GUESSED.search(text) and not _GENDER_GUESSED.search(slots.get("description") or ""):
         missing.append("neutral wording for the writer")
@@ -2684,7 +2711,7 @@ async def _dispatch(
                 "completed": False,
             }
 
-        extracted = await extract_slots_llm(narrative, llm_key)
+        extracted = await extract_slots_llm(narrative, llm_key, slots)
         # The complaint tells the story in the person's own words. The AI's
         # shorter version lost small things ("my phone" became "a phone").
         extracted["description"] = _own_words(narrative)
@@ -3346,7 +3373,7 @@ async def _dispatch(
                 "bot_message": _tm("what_to_change", language),
                 "input_type": INPUT_TEXT, "quick_replies": [], "completed": False,
             }
-        updates = await extract_correction_llm(correction_text, llm_key)
+        updates = await extract_correction_llm(correction_text, llm_key, slots)
         # Validate any corrected date/time deterministically before accepting it
         date_correction_err = None
         if updates.get("incident_date"):

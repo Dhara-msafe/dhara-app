@@ -13,7 +13,6 @@ import { Banner, Body, Btn, Small, SpeakForMe, Step, VisitorLoading, VisitorPage
 import { wordsFor } from '@/src/visitor/words';
 
 const C = theme.colors;
-const BLUE = '#1E5BD0';
 const VISA_URL = 'https://indianvisaonline.gov.in/evisa/';
 const OVERSTAY = [
   ['d1', '₹10,000'],
@@ -33,19 +32,19 @@ export default function VisitorVisaFRRO() {
 
   return (
     <VisitorPage t={t} title="visa">
-      <Banner icon="calendar-outline" title={t('visa')} sub={t('visaS')} color={BLUE} />
-      <Step n={1} title={t('v1')} color={BLUE}>
+      <Banner icon="calendar-outline" title={t('visa')} sub={t('visaS')} color={C.primary} />
+      <Step n={1} title={t('v1')} color={C.primary}>
         <Body>{t('v1b')}</Body>
-        <Btn label={t('v1btn')} icon="globe-outline" color={BLUE} onPress={() => { openExternal(VISA_URL).catch(() => {}); }} />
+        <Btn label={t('v1btn')} icon="globe-outline" color={C.primary} onPress={() => { openExternal(VISA_URL).catch(() => {}); }} />
       </Step>
-      <Step n={2} title={t('v2')} color={BLUE}>
+      <Step n={2} title={t('v2')} color={C.primary}>
         <Body>{t('v2b')}</Body>
       </Step>
-      <Step n={3} title={t('v3')} color={BLUE}>
+      <Step n={3} title={t('v3')} color={C.primary}>
         <Body>{t('v3b')}</Body>
-        <Btn label={t('frroBtn')} icon="globe-outline" color={BLUE} onPress={openFrro} />
+        <Btn label={t('frroBtn')} icon="globe-outline" color={C.primary} onPress={openFrro} />
       </Step>
-      <Step n={4} title={t('v4')} color={BLUE}>
+      <Step n={4} title={t('v4')} color={C.primary}>
         <Body>{t('v4b')}</Body>
         <View style={s.table}>
           {OVERSTAY.map(([days, amount]) => (

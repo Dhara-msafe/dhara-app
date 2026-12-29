@@ -28,7 +28,7 @@ class Chat:
     """One conversation with the real engine; only the AI and maps are replaced."""
 
     def __init__(self, monkeypatch, language="en", module="theft", user=USER, facts=None):
-        async def extract(_narrative, _key):
+        async def extract(_narrative, _key, _known=None):
             return {"description": STORY, **(facts or {})}
 
         async def geocode(_lat, _lng):

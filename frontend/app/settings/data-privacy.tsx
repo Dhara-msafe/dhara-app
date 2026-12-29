@@ -73,6 +73,21 @@ const COLLECTED = [
     retention: 'While your account is active, then 30 days after deletion',
   },
   {
+    icon: 'location-outline',
+    label: 'Location',
+    retention: 'In a Head Out journey you start, shared live with the trusted people you pick, even when the app is closed. Also used when you look for help nearby.',
+  },
+  {
+    icon: 'people-outline',
+    label: 'Trusted circle',
+    retention: 'Names, phone numbers and emails of people you add, so DHARA can invite and alert them.',
+  },
+  {
+    icon: 'images-outline',
+    label: 'Photos and files',
+    retention: 'Only what you choose to add to a complaint, a missing person report or the Evidence Locker.',
+  },
+  {
     icon: 'checkmark-circle-outline',
     label: 'Consent records',
     retention: 'Kept indefinitely as proof of your agreement',
@@ -81,9 +96,10 @@ const COLLECTED = [
 
 // ── How we use data bullets ───────────────────────────────────────────────────
 const USES = [
-  'Your inputs are sent to AI providers in anonymised form only — your name, phone, and account details are never included in AI queries.',
+  'To answer you or write a draft, DHARA sends what you tell us to an AI provider. In complaint drafts, your own name, address and phone number are taken out first where we can recognise them. Details about other people may still be sent.',
   'DHARA does not use your data to train AI models.',
-  'Your FIR drafts are stored on DHARA\'s servers (encrypted at rest) and are never shared with police, courts, or any third party — DHARA only shows them to you.',
+  'Your FIR drafts are stored on DHARA\'s servers (encrypted at rest). DHARA never sends them to the police or courts. You decide who gets them.',
+  'Companies that help run DHARA (AI answers, speech, maps, messages, hosting) get only what they need for that work.',
   'We do not sell your data.',
 ];
 
@@ -361,9 +377,6 @@ export default function DataPrivacyScreen() {
                 </View>
               </View>
             ))}
-            <Text style={styles.paymentsNote}>
-              💳 Payments processed by Razorpay are retained for 7 years as required by law.
-            </Text>
           </View>
         )}
 
@@ -761,7 +774,7 @@ export default function DataPrivacyScreen() {
             <Text style={styles.actionTitle}>Family Journey</Text>
             <Text style={styles.actionSub}>
               {fjEnabled
-                ? 'On — a contact is only messaged when you press Send yourself. No location is collected.'
+                ? 'On. The family members you pick get updates by app, WhatsApp or email. Your location is not collected.'
                 : 'Off — hidden everywhere in DHARA.'}
             </Text>
           </View>
@@ -774,17 +787,6 @@ export default function DataPrivacyScreen() {
             thumbColor="#fff"
           />
         </View>
-
-        {/* ══════════════════════════════════════════════════════════
-            SECTION 4 — Our commitments  (static, no accordion)
-            ══════════════════════════════════════════════════════════ */}
-        <Text style={[styles.sectionHeader, { marginTop: theme.spacing.xl }]}>Our commitments</Text>
-
-        <Text style={styles.reviewNote}>
-          Pending legal and implementation review. This flow is intended to support rights under
-          India&apos;s DPDP Act 2023. It is not a certification and has
-          not been confirmed as sufficient.
-        </Text>
 
         <Text style={styles.operatorNote}>
           {`${operatorName} · ${operatorPlace}`}
@@ -875,15 +877,6 @@ const styles = StyleSheet.create({
     color: theme.colors.onSurfaceSecondary,
     marginTop: 2,
     lineHeight: 17,
-  },
-  paymentsNote: {
-    fontFamily: 'Inter', fontSize: 12,
-    color: theme.colors.onSurfaceTertiary,
-    lineHeight: 16,
-    marginTop: theme.spacing.sm,
-    paddingTop: theme.spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.divider,
   },
 
   // ── Section 2 bullets ──────────────────────────────────────────────────────
@@ -1008,11 +1001,6 @@ const styles = StyleSheet.create({
     color: UI_REVISION_V1 ? theme.colors.onSurfaceSecondary : theme.colors.onSurfaceTertiary,
     lineHeight: 17,
     marginTop: theme.spacing.md,
-  },
-  reviewNote: {
-    fontFamily: 'Inter', fontSize: 12,
-    color: theme.colors.onSurfaceSecondary,
-    lineHeight: 16,
   },
 
   // ── Consent record card (Screen 54) ───────────────────────────────────────

@@ -135,25 +135,6 @@ const baseConsentStyles = {
     color: colors.navy,
   },
 
-  // ── DPDP / Pending legal review note ──────────────────────────────────────
-  pendingNote: {
-    backgroundColor: '#F1ECDD',
-    borderWidth: 1.5,
-    borderColor: '#E0D5B8',
-    borderRadius: 14,
-    padding: 14,
-    marginTop: 12,
-  },
-  pendingNoteText: {
-    fontFamily: theme.fonts.body,
-    fontSize: 13,
-    color: colors.ink,
-    lineHeight: 18,
-  },
-  pendingNoteBold: {
-    fontFamily: theme.fonts.bodyBold,
-  },
-
   // ── Footer ────────────────────────────────────────────────────────────────
   footer: { flexShrink: 0, paddingHorizontal: 16, paddingVertical: 10, gap: 6, borderTopWidth: 1, borderColor: colors.divider, backgroundColor: colors.cream },
   guidance: { fontFamily: 'Inter', fontSize: 12, lineHeight: 17, color: colors.onSurfaceSecondary, textAlign: 'center' },

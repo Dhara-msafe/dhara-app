@@ -32,3 +32,19 @@ export function shownPoints(topic: { id: string; points: string[] }): string[] {
   const held = HELD_POINTS[topic.id] ?? [];
   return topic.points.filter((_, i) => !held.includes(i));
 }
+
+export type GuideTopic = { id: string; title: string; law: string; points: string[] };
+
+/** The Rights tab topic that covers a Women's Shield situation. No entry = ask DHARA. */
+const GUIDE_TOPIC: Record<string, string> = {
+  police_wont_file: 'fir',
+  violence_at_home: 'domestic-violence',
+  thrown_out_of_home: 'domestic-violence',
+  harassment_at_work: 'women-safety',
+  after_assault: 'women-safety',
+  woman_arrested: 'arrest',
+};
+
+export function guideTopicFor(scenario: string): string | null {
+  return GUIDE_TOPIC[scenario] ?? null;
+}

@@ -11,8 +11,9 @@ import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
 import { listInvitations } from '@/src/trustedCircle/api';
 import { tr } from '@/src/ui18n';
+import { translate } from '@/src/lang/translate';
 import { Divider } from '@/src/components/dhara/SosPill';
-import { fetchFlags, fetchHelplines, safetyRoute, setCheckin as persistCheckin, getCheckin, getCircle, type Helpline } from '@/src/women/api';
+import { fetchFlags, fetchHelplines, setCheckin as persistCheckin, getCheckin, getCircle, type Helpline } from '@/src/women/api';
 import { loadVisibleRecordings, releaseRecordings } from '@/src/women/evidenceStore'; // Fix (S1-2): count only visible (non-segment) items
 import { noteQuickExit } from '@/src/voice/speechGate';
 import { activateCover } from '@/src/women/coverState';
@@ -45,27 +46,39 @@ const CAMPUS_ENABLED   = process.env.EXPO_PUBLIC_CAMPUS_LAYER === 'true';
 const c = theme.colors;
 const PANIC_LESSON_SEEN_KEY = 'ws_panic_lesson_seen';
 
-const RIGHTS: { key: string; icon: any; scenario: string }[] = [
-  { key: 'ws.r.police', icon: 'ribbon-outline', scenario: 'police_wont_file' },
-  { key: 'ws.r.violence', icon: 'home-outline', scenario: 'violence_at_home' },
-  { key: 'ws.r.thrown', icon: 'exit-outline', scenario: 'thrown_out_of_home' },
-  { key: 'ws.r.dowry', icon: 'card-outline', scenario: 'dowry_demands' },
-  { key: 'ws.r.work', icon: 'briefcase-outline', scenario: 'harassment_at_work' },
-  { key: 'ws.r.stalking', icon: 'eye-off-outline', scenario: 'stalking_online_abuse' },
-  { key: 'ws.r.photos', icon: 'image-outline', scenario: 'private_photos_leaked' },
-  { key: 'ws.r.assault', icon: 'heart-outline', scenario: 'after_assault' },
-  { key: 'ws.r.arrested', icon: 'shield-outline', scenario: 'woman_arrested' },
-  { key: 'ws.r.children', icon: 'people-outline', scenario: 'children_safety' },
+const RIGHTS: { key: string; icon: any }[] = [
+  { key: 'ws.r.police', icon: 'ribbon-outline' },
+  { key: 'ws.r.violence', icon: 'home-outline' },
+  { key: 'ws.r.thrown', icon: 'exit-outline' },
+  { key: 'ws.r.dowry', icon: 'card-outline' },
+  { key: 'ws.r.work', icon: 'briefcase-outline' },
+  { key: 'ws.r.stalking', icon: 'eye-off-outline' },
+  { key: 'ws.r.photos', icon: 'image-outline' },
+  { key: 'ws.r.assault', icon: 'heart-outline' },
+  { key: 'ws.r.arrested', icon: 'shield-outline' },
+  { key: 'ws.r.children', icon: 'people-outline' },
 ];
 
-const HELPLINES = [
-  { num: '112', key: 'hl.emergency' },
-  { num: '181', key: 'hl.women' },
-  { num: '14490', key: 'hl.ncw' },
-  { num: '1930', key: 'hl.cyber' },
-  { num: '15100', key: 'hl.legalaid' },
-  { num: '14416', key: 'hl.talk' },
-];
+const HELPLINES = ['112', '181', '14490', '1930', '15100', '14416'];
+
+// Full names: the old one-word labels ("NCW", "Talk") did not say who answers.
+const HELPLINE_NAMES: Record<string, string> = {
+  '112': 'Police / Emergency',
+  '181': 'Women Helpline',
+  '14490': 'National Commission for Women',
+  '1930': 'Cyber Crime Helpline',
+  '15100': 'NALSA Legal Aid',
+  '14416': 'Tele-MANAS Mental Health',
+  '1098': 'Childline',
+};
+const HELPLINE_ICONS: Record<string, any> = {
+  '181': 'woman-outline',
+  '14490': 'ribbon-outline',
+  '1930': 'laptop-outline',
+  '15100': 'briefcase-outline',
+  '14416': 'heart-outline',
+  '1098': 'happy-outline',
+};
 
 // Screen guide, first open after install (owner, 20 Dec 2026). It waits
 // while the Shield PIN is on screen.
@@ -165,16 +178,18 @@ export default function WomenShield() {
     router.replace('/(tabs)/home');
   };
 
-  const openScenario = async (scenarioKey: string) => {
-    await safetyRoute({ scenario_key: scenarioKey, lang });
-    router.push({ pathname: '/action-plan', params: { scenario: scenarioKey } });
+  // 29 Dec 2026: the tiles used to open Action plan, which is Coming soon on
+  // every build. They now open Ask with the question filled in; the person sends it.
+  const askRight = (key: string) => {
+    const draft = `${tr(key, lang)}: ${translate('What are my rights?', lang)}`;
+    router.push({ pathname: '/(tabs)', params: { draft, entry: Date.now().toString() } } as any);
   };
 
   // Prefer the verified service directory; fall back to the static labels.
-  const SHORT: Record<string, string> = { '112': tr('hl.emergency', lang), '181': tr('hl.women', lang), '14490': tr('hl.ncw', lang), '1930': tr('hl.cyber', lang), '15100': tr('hl.legalaid', lang), '14416': tr('hl.talk', lang), '1098': 'Childline' };
+  const nameOf = (num: string) => (HELPLINE_NAMES[num] ? translate(HELPLINE_NAMES[num], lang) : '');
   const shownHelplines = helplines.length
-    ? helplines.map(h => ({ num: h.number, label: SHORT[h.number] || h.name, verified: h.verified }))
-    : HELPLINES.map(h => ({ num: h.num, label: tr(h.key, lang), verified: false }));
+    ? helplines.map(h => ({ num: h.number, label: nameOf(h.number) || h.name, verified: h.verified }))
+    : HELPLINES.map(num => ({ num, label: nameOf(num), verified: false }));
 
   // Privacy cover — visible "Hide" action (amendment: manual trigger)
   const activatePrivacyCover = useCallback(async () => {
@@ -320,7 +335,7 @@ export default function WomenShield() {
           <Text style={styles.h2sub}>{tr('ws.rights.sub', lang)}</Text>
           <View style={styles.grid}>
             {RIGHTS.map(r => (
-              <Pressable key={r.key} style={(s) => [styles.rightCard, focusRingStyle(s)]} onPress={() => openScenario(r.scenario)} testID={`ws-${r.key}`} accessibilityRole="button" accessibilityLabel={tr(r.key, lang)}>
+              <Pressable key={r.key} style={(s) => [styles.rightCard, focusRingStyle(s)]} onPress={() => askRight(r.key)} testID={`ws-${r.key}`} accessibilityRole="button" accessibilityLabel={tr(r.key, lang)}>
                 <View style={styles.rightIcon}><Ionicons name={r.icon} size={18} color={UI_V22_S4 ? shieldColors.gold : c.darkGold} /></View>
                 <Text style={styles.rightTxt} numberOfLines={3}>{tr(r.key, lang)}</Text>
               </Pressable>
@@ -402,26 +417,51 @@ export default function WomenShield() {
         <View style={styles.section}>
           <Text style={styles.h2}>{tr('ws.talk', lang)}</Text>
           <Text style={styles.h2sub}>{tr(UI_V22_P6 ? 'ws.talk.sub.v22' : 'ws.talk.sub', lang)}</Text>
-          <View style={styles.hlGrid}>
-            {shownHelplines.map(h => (UI_V22_P6 ? (
-              /* v2.2 phase 6: same control as the Emergency 112 button —
-                 openPhone() via the Outbound Guard, dialler only, the user
-                 presses call; number stays selectable text as the fallback. */
-              <Pressable key={h.num} style={(s) => [styles.hlCard, focusRingStyle(s)]} testID={`hl-${h.num}`}
-                onPress={async () => setDialStatus(await openPhone(h.num))}
-                accessibilityRole="button" accessibilityLabel={`${dialLabel(h.num)} — ${h.label}`} accessibilityHint={dialHint(h.num)}>
-                {h.verified && <Ionicons name="checkmark-circle" size={13} color={UI_V22_S4 ? shieldColors.green : c.verifiedGreen} style={styles.hlVerified} />}
-                <Text style={styles.hlNum} selectable>{h.num}</Text>
-                <Text style={styles.hlLabel} numberOfLines={1}>{h.label}</Text>
-              </Pressable>
-            ) : (
-              <View key={h.num} style={styles.hlCard} testID={`hl-${h.num}`} accessibilityLabel={`${h.num} — ${h.label}. Calling not yet active.`}>
-                {h.verified && <Ionicons name="checkmark-circle" size={13} color={UI_V22_S4 ? shieldColors.green : c.verifiedGreen} style={styles.hlVerified} />}
-                <Text style={styles.hlNum}>{h.num}</Text>
-                <Text style={styles.hlLabel} numberOfLines={1}>{h.label}</Text>
+          {UI_V22_P6 ? (
+            <>
+              {/* 29 Dec 2026: 112 stands out as the red card; the
+                  other helplines are rows with their full names. Every control
+                  opens the dialler only (openPhone(), Outbound Guard); the
+                  person presses call. The number stays selectable text. */}
+              {shownHelplines.filter(h => h.num === '112').map(h => (
+                <Pressable key={h.num} style={(s) => [styles.hlMain, s.pressed && styles.hlPressed, focusRingStyle(s)]} testID={`hl-${h.num}`}
+                  onPress={async () => setDialStatus(await openPhone(h.num))}
+                  accessibilityRole="button" accessibilityLabel={`${dialLabel(h.num)} — ${h.label}`} accessibilityHint={dialHint(h.num)}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.hlMainNum} selectable>{h.num}</Text>
+                    <Text style={styles.hlMainLabel}>{h.label}</Text>
+                  </View>
+                  <View style={styles.hlMainCall}><Ionicons name="call" size={22} color={c.emergencyRed} /></View>
+                </Pressable>
+              ))}
+              <View style={styles.hlList}>
+                {shownHelplines.filter(h => h.num !== '112').map((h, i) => (
+                  <Pressable key={h.num} style={(s) => [styles.hlRow, i > 0 && styles.hlRowLine, s.pressed && styles.hlPressed, focusRingStyle(s)]} testID={`hl-${h.num}`}
+                    onPress={async () => setDialStatus(await openPhone(h.num))}
+                    accessibilityRole="button" accessibilityLabel={`${dialLabel(h.num)} — ${h.label}`} accessibilityHint={dialHint(h.num)}>
+                    <View style={styles.hlIcon}><Ionicons name={HELPLINE_ICONS[h.num] || 'help-buoy-outline'} size={20} color={UI_V22_S4 ? shieldColors.text : c.navy} /></View>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.hlNameLine}>
+                        <Text style={styles.hlName}>{h.label}</Text>
+                        {h.verified && <Ionicons name="checkmark-circle" size={14} color={UI_V22_S4 ? shieldColors.green : c.verifiedGreen} />}
+                      </View>
+                      <Text style={styles.hlNum} selectable>{h.num}</Text>
+                    </View>
+                    <View style={styles.hlCall}><Ionicons name="call" size={18} color="#fff" /></View>
+                  </Pressable>
+                ))}
               </View>
-            )))}
-          </View>
+            </>
+          ) : (
+            <View style={styles.hlList}>
+              {shownHelplines.map((h, i) => (
+                <View key={h.num} style={[styles.hlRow, i > 0 && styles.hlRowLine]} testID={`hl-${h.num}`} accessibilityLabel={`${h.num} — ${h.label}. Calling not yet active.`}>
+                  <Text style={[styles.hlName, { flex: 1 }]}>{h.label}</Text>
+                  <Text style={styles.hlNum}>{h.num}</Text>
+                </View>
+              ))}
+            </View>
+          )}
           {UI_V22_P6 && !!dialStatus && (
             <Text testID="ws-dial-status" style={styles.hlNote} accessibilityLiveRegion="polite" accessibilityRole="alert" selectable>{dialStatus}</Text>
           )}
@@ -568,18 +608,24 @@ const styles = StyleSheet.create({
   toolSub: { fontFamily: theme.fonts.body, fontSize: 12, lineHeight: 16, color: UI_V22_S4 ? shieldColors.textMuted : c.muted },
   toolAction: { fontFamily: theme.fonts.bodyBold, fontSize: 12, marginTop: 6, color: UI_V22_S4 ? shieldColors.gold : c.blue },
 
-  hlGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 },
-  hlCard: UI_V22_S4
-    ? { width: '31%', backgroundColor: shieldColors.cardBg, borderRadius: 14, borderWidth: 1, borderColor: shieldColors.cardBorder, paddingVertical: 16, alignItems: 'center', position: 'relative' }
-    : { width: '31%', backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.lines, paddingVertical: 16, alignItems: 'center', position: 'relative' },
-  hlVerified: { position: 'absolute', top: 8, right: 8 },
+  hlMain: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.emergencyRed, borderRadius: 17, paddingVertical: 14, paddingHorizontal: 18, minHeight: 80 },
+  hlMainNum: { fontFamily: theme.fonts.displayBold, fontSize: 30, lineHeight: 36, color: '#fff' },
+  hlMainLabel: { fontFamily: theme.fonts.bodySemiBold, fontSize: 14, lineHeight: 19, color: '#fff' },
+  hlMainCall: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  hlList: { marginTop: 12, borderRadius: 17, borderWidth: 1, backgroundColor: UI_V22_S4 ? shieldColors.cardBg : c.surface, borderColor: UI_V22_S4 ? shieldColors.cardBorder : c.lines },
+  hlRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, minHeight: 66 },
+  hlRowLine: { borderTopWidth: 1, borderTopColor: UI_V22_S4 ? shieldColors.divider : c.divider },
+  hlPressed: { opacity: 0.8 },
+  hlIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: UI_V22_S4 ? shieldColors.chipBg : c.navySoft, alignItems: 'center', justifyContent: 'center' },
+  hlNameLine: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  hlName: { flexShrink: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 14, lineHeight: 19, color: UI_V22_S4 ? shieldColors.text : c.ink },
+  hlCall: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.safeGreen, alignItems: 'center', justifyContent: 'center' },
+  hlNum: { fontFamily: theme.fonts.displayBold, fontSize: 17, lineHeight: 23, color: UI_V22_S4 ? shieldColors.text : c.navy },
   hlNote: { marginTop: 10, fontFamily: theme.fonts.body, fontSize: 12, color: UI_V22_S4 ? shieldColors.textMuted : c.muted, lineHeight: 16 },
   newBadge: { backgroundColor: c.gold, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   newBadgeTxt: { fontSize: 11, fontWeight: '800', color: c.navy },
   lessonRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI_V22_S4 ? shieldColors.goldBg : c.goldMuted, borderRadius: 14, padding: 14, marginTop: 14 },
   lessonTxt: { flex: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 13, color: UI_V22_S4 ? shieldColors.text : c.ink },
-  hlNum: { fontFamily: theme.fonts.displayBold, fontSize: 19, color: UI_V22_S4 ? shieldColors.text : c.navy },
-  hlLabel: { fontFamily: theme.fonts.body, fontSize: 12, color: UI_V22_S4 ? shieldColors.textMuted : c.muted, marginTop: 2 },
 
   planCard: UI_V22_S4
     ? { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: shieldColors.goldBg, borderRadius: 18, borderWidth: 1, borderColor: shieldColors.tipBorder, padding: 18 }

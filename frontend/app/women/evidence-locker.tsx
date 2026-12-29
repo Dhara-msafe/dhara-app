@@ -1,3 +1,4 @@
+import { formatDateTimeDMY } from '@/src/dateFormat';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator, Platform, AppState, Image, TextInput, Linking, Modal } from 'react-native';
 import { useFocusEffect, useRouter, useNavigation } from 'expo-router';
@@ -1262,7 +1263,7 @@ export default function EvidenceLocker() {
         {recoverable.length > 0 && recoverable.map(ses => (
           <View key={ses.sessionId} style={[styles.secondary, { borderColor: c.gold }]} testID={`recovery-${ses.sessionId}`}>
             <Text style={styles.label}>Interrupted recording found — {ses.segments.length} segment(s) saved</Text>
-            <Text style={styles.note}>Started {new Date(ses.startedAt).toLocaleString()}</Text>
+            <Text style={styles.note}>Started {formatDateTimeDMY(ses.startedAt)}</Text>
             <View style={styles.captureRow}>
               <Pressable style={(s) => [styles.control, { flex: 1 }, focusRingStyle(s)]} onPress={() => handleRecover(ses)} disabled={busy} accessibilityRole="button" accessibilityLabel="Recover interrupted recording" accessibilityState={{ disabled: busy }}>
                 <Text style={[styles.label, { color: c.verifiedGreen }]}>Recover</Text>
@@ -1307,7 +1308,7 @@ export default function EvidenceLocker() {
                 {item.recording_format_version === 2 ? ` (${item.segment_count ?? 0} segments)` : ''}
               </Text>
               <Text style={styles.itemDate}>
-                {new Date(item.createdAt).toLocaleString()}
+                {formatDateTimeDMY(item.createdAt)}
                 {item.type === 'audio' && (waves[item.id]?.d || item.total_duration_ms) ? ` · ${formatLen(waves[item.id]?.d || item.total_duration_ms || 0)}` : ''}
               </Text>
             </View>

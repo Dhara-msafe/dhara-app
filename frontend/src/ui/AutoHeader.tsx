@@ -32,6 +32,8 @@ export const AUTO_HEADER_ROUTES: readonly string[] = [
   '/edit-profile', '/women/trusted-circle', '/alerts', '/family-journey',
   // 21 Dec 2026: bell on Home -> Notifications (New / Invitations / Completed).
   '/notifications', '/file-view',
+  // 29 Dec 2026: the round SOS sits at the top here too, not over a question row.
+  '/help-support',
 ];
 
 /** Only for a signed-in person: Language is also the first-launch screen,

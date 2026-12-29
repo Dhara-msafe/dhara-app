@@ -9,7 +9,7 @@ import { t } from '@/src/i18n';
  * Rendered below the tab bar, inside the layout's bottom safe area.
  */
 export const DISCLAIMER_TEXT =
-  'DHARA provides legal information, not legal advice. This does not create an advocate-client relationship. Verify with a qualified advocate before acting. © Callistus Moses · Calviltech Digital Solutions.';
+  'DHARA provides legal information, not legal advice. This does not create an advocate-client relationship. Verify with a qualified advocate before acting. © Calviltech Digital Solutions Pvt Ltd.';
 
 export function DisclaimerBanner({ testID = 'global-disclaimer' }: { testID?: string }) {
   const { language } = useAuth();

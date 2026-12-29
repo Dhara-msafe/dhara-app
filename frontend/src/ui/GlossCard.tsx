@@ -24,7 +24,7 @@ type Props = {
   accessibilityHint?: string;
 };
 
-const DEFAULT_TONE: GlossTone = [theme.colors.primaryMid, theme.colors.navy];
+const DEFAULT_TONE: GlossTone = [theme.colors.navy, theme.colors.navy];
 
 export function GlossCard({ title, subtitle, icon, tone = DEFAULT_TONE, solid, onPress, testID, accessibilityLabel, accessibilityHint }: Props) {
   return (

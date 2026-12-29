@@ -31,7 +31,7 @@ export type PermissionItem = { key: PermissionKey; icon: string; title: string; 
 
 export const PERMISSION_ITEMS: ReadonlyArray<PermissionItem> = [
   { key: 'microphone', icon: 'mic-outline', title: 'Microphone', why: 'Ask questions by voice and record evidence when you choose to.' },
-  { key: 'camera', icon: 'camera-outline', title: 'Camera', why: 'Scan documents, add photos to a report and save evidence when you choose to.' },
+  { key: 'camera', icon: 'camera-outline', title: 'Camera', why: 'Add photos to a report and save evidence when you choose to.' },
   { key: 'location', icon: 'location-outline', title: 'Location', why: 'Share where you are in an emergency and find help nearby. Only while DHARA is open.' },
   {
     key: 'background_location', icon: 'navigate-outline', title: 'Location all the time',

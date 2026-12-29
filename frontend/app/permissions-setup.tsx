@@ -7,7 +7,7 @@
  * context if it was skipped or denied. See src/permissions/core.ts.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, Pressable, ActivityIndicator, StyleSheet, Linking } from 'react-native';
+import { Platform, View, Text, ScrollView, Pressable, ActivityIndicator, StyleSheet, Linking } from 'react-native';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -99,7 +99,7 @@ export default function PermissionsSetupScreen() {
           );
         })}
 
-        {anyBlocked && (
+        {anyBlocked && Platform.OS !== 'web' && (
           <Pressable
             testID="perm-open-settings"
             accessibilityRole="button"

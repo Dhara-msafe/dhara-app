@@ -28,7 +28,7 @@ test('Scan a notice says only Coming soon on phones too (owner, 28 Dec 2026)', (
   for (const path of ['/scan', '/scan/abc']) {
     const e = comingSoonFor(path, false);
     assert.equal(e?.title, 'Scan a notice', path);
-    assert.equal(e?.reason, 'Coming soon', 'no hint that it already works');
+    assert.equal(e?.reason, '', 'the page itself says Coming soon; no hint that it already works');
   }
   // Everything else stays as it was on phones.
   for (const path of ['/engine', '/fir-draft', '/notetaker', '/forgot-password', '/home']) assert.equal(comingSoonFor(path, false), null, path);

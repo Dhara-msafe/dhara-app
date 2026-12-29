@@ -7,7 +7,6 @@
  *   • Expiry detection (secsLeft === 0 → expired)
  *   • Radius display text logic (GPS enabled vs disabled)
  *   • Session round-trip serialisation (JSON.stringify / JSON.parse)
- *   • ALERT_SIMULATION_MODE guard (env var default)
  *   • HeadOutSession required fields
  *
  * These are pure-function tests — no React rendering, no AsyncStorage,
@@ -256,55 +255,6 @@ test('SS-04: null latitude/longitude survive round-trip', () => {
   const parsed = JSON.parse(JSON.stringify(s));
   assertEqual(parsed.latitude, null);
   assertEqual(parsed.longitude, null);
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// ALERT_SIMULATION_MODE guard
-// ─────────────────────────────────────────────────────────────────────────────
-
-console.log('\n─── ALERT_SIMULATION_MODE guard ───');
-
-test('SIM-01: default env (no EXPO_PUBLIC_ALERT_SIMULATION_MODE) → simulation ON', () => {
-  // head-out.tsx line 29:
-  // const ALERT_SIMULATION_MODE = process.env.EXPO_PUBLIC_ALERT_SIMULATION_MODE !== 'false';
-  // Without the env var, the expression evaluates: undefined !== 'false' = true → simulation ON
-  const val = undefined !== 'false';
-  assert(val === true, 'Default should be simulation ON');
-});
-
-test('SIM-02: env="true" → simulation ON', () => {
-  const val = 'true' !== 'false';
-  assert(val === true, '"true" should keep simulation ON');
-});
-
-test('SIM-03: env="false" → simulation OFF (production behaviour)', () => {
-  const val = 'false' !== 'false';
-  assert(val === false, '"false" should turn simulation OFF');
-});
-
-test('SIM-04: simulation mode intercepts before Linking.openURL', () => {
-  // head-out.tsx logic (lines 278-284):
-  //   if (ALERT_SIMULATION_MODE) {
-  //     setSimPreview({ body, recipients: ... });
-  //     return;                          // ← returns before Linking.openURL
-  //   }
-  // Verify the guard structure:
-  let linkingCalled = false;
-  function mockLinkingOpenURL() { linkingCalled = true; }
-  const ALERT_SIMULATION_MODE = true;
-  const body = 'NEED HELP';
-  let simPreview = null;
-  function setSimPreview(v) { simPreview = v; }
-
-  if (ALERT_SIMULATION_MODE) {
-    setSimPreview({ body, recipients: ['Priya'] });
-    // function returns here — no Linking.openURL
-  } else {
-    mockLinkingOpenURL();
-  }
-  assert(simPreview !== null, 'simPreview should be set in simulation mode');
-  assert(simPreview.body === body, 'simPreview.body should match');
-  assert(!linkingCalled, 'Linking.openURL must NOT be called in simulation mode');
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -20,8 +20,7 @@
  * missing or placeholder key throws immediately — no silent blank-map APK/IPA.
  *
  * B-02 ("build check" + "-qa version name") — D-01 describes four things an
- * internal_qa build must have: a QA MODE banner (B-06, src/components/dhara/
- * QaModeBanner.tsx), a `-qa` version name, a build check, and a release
+ * internal_qa build must have: a `-qa` version name, a build check, and a release
  * preflight (tracked separately, not part of B-02). Before this, only the
  * dialler/SMS/share simulation itself existed — nothing actually appended
  * "-qa" to the version, and nothing refused a build whose version and
@@ -66,10 +65,7 @@ module.exports = ({ config, platform }) => {
   //
   // Fix: `expo.version` always stays plain semver now. The QA marker moves to
   // `extra.qaVersionLabel` (a free-form string Expo does not validate) so it
-  // is still available to code that wants it, without blocking deploys. The
-  // in-app "QA MODE" banner (src/components/dhara/QaModeBanner.tsx) already
-  // marks QA builds just as visibly at runtime, independent of the version
-  // string, and the closed_testing/production refusal below (which protects
+  // is still available to code that wants it, without blocking deploys. The closed_testing/production refusal below (which protects
   // against a real release accidentally carrying a hand-set "-qa" version)
   // is unchanged.
   const profile = resolveOutboundProfile();

@@ -51,9 +51,10 @@ export default function AllHelp() {
       { icon: 'library-outline', title: tr('all.bail', lang), sub: tr('all.bail.sub', lang), route: '/action-plan' },
     ] },
     { id: 'everyday', label: tr('all.sec.everyday', lang), cards: [
-      { icon: 'cart-outline', title: tr('j.consumer', lang), sub: tr('all.consumer.sub', lang), route: '/action-plan' },
-      { icon: 'home-outline', title: tr('all.rent', lang), sub: tr('all.rent.sub', lang), route: '/action-plan' },
-      { icon: 'briefcase-outline', title: tr('all.work', lang), sub: tr('all.work.sub', lang), route: '/action-plan' },
+      { icon: 'cart-outline', title: tr('j.consumer', lang), sub: tr('all.consumer.sub', lang), route: '/drafts/consumer_notice' },
+      { icon: 'home-outline', title: tr('all.rent', lang), sub: 'Security deposit refund notice', route: '/drafts/deposit_refund' },
+      { icon: 'briefcase-outline', title: tr('all.work', lang), sub: 'Unpaid salary demand notice', route: '/drafts/unpaid_salary' },
+      { icon: 'document-text-outline', title: tr('all.rti', lang), sub: 'Ask a government office for information', route: '/drafts/rti_application' },
       { icon: 'checkbox-outline', title: tr('j.voter', lang), sub: tr('all.voter.sub', lang), route: '/(tabs)/voter-roll' },
       { icon: 'desktop-outline', title: tr('j.cyber', lang), sub: tr('all.cyber.sub', lang), route: '/fraud-checklist' },
     ] },
@@ -80,7 +81,7 @@ export default function AllHelp() {
           <Pressable testID="all-help-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))} style={(st) => [{ width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center' }, focusRingStyle(st)]} accessibilityRole="button" accessibilityLabel="Go back">
             <Ionicons name="chevron-back" size={24} color={c.navy} />
           </Pressable>
-          <Text style={styles.title}>{tr('all.title', lang)}{lang === 'en' ? <Text style={styles.titleHi}> सारी मदद</Text> : null}</Text>
+          <Text style={styles.title}>{tr('all.title', lang)}</Text>
         </View>
 
         <View style={styles.searchWrap}>
@@ -174,7 +175,7 @@ export default function AllHelp() {
           <View style={styles.section}>
             <Text style={styles.secLabel}>{tr('all.sec.soon', lang)}</Text>
             <View style={styles.grid}>
-              {[['map-outline', tr('all.land', lang)], ['document-text-outline', tr('all.rti', lang)]].map(([icon, title]) => (
+              {[['map-outline', tr('all.land', lang)]].map(([icon, title]) => (
                 <View key={title} style={[styles.card, styles.cardSoon]}>
                   <Ionicons name={icon as any} size={24} color={c.muted} />
                   <Text style={[styles.cardTitle, { color: c.muted }]}>{title}</Text>
@@ -193,7 +194,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.background, paddingHorizontal: 16 },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { fontFamily: theme.fonts.displayBold, fontSize: 24, color: c.ink },
-  titleHi: { color: c.darkGold, fontFamily: 'Inter', fontSize: 17 },
   searchWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.surface, borderWidth: 1, borderColor: c.lines, borderRadius: 14, paddingHorizontal: 14, height: 52, marginTop: 16 },
   search: { flex: 1, fontFamily: theme.fonts.body, fontSize: 13, color: c.ink },
   // UI-revision pilot: 36x36 was below the 48px minimum touch target.

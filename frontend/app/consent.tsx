@@ -14,6 +14,7 @@ import { ConsentPublicHelp } from '@/src/components/ConsentPublicHelp';
 import { getAppLang } from '@/src/lang/store';
 import { translate } from '@/src/lang/translate';
 import { API_BASE, useAuth } from '@/src/auth';
+import { SosPill112 } from '@/src/ui/kit';
 import { theme } from '@/src/theme';
 import { updateConsentCache } from '@/src/analytics';
 import { openStaticPage } from '@/src/outbound';
@@ -206,14 +207,16 @@ export default function ConsentScreen() {
           // just show the CURRENT state of the two optional toggles. ──────
           <View style={styles.titleRow}>
             <Image source={require('../assets/images/dhara_logo_badge.png')} style={styles.logoBox} accessibilityLabel="DHARA" resizeMode="contain" />
-            <Text testID="consent-title" style={styles.title}>{copy.updateHeading}</Text>
+            <Text testID="consent-title" style={[styles.title, { flex: 1 }]}>{copy.updateHeading}</Text>
+            <SosPill112 testID="consent-sos" />
           </View>
         ) : (
           <>
             {!user && !next && <Text style={styles.stepEyebrow}>STEP 3 OF 4</Text>}
             <View style={styles.titleRow}>
               <Image source={require('../assets/images/dhara_logo_badge.png')} style={styles.logoBox} accessibilityLabel="DHARA" resizeMode="contain" />
-              <Text testID="consent-title" style={styles.title}>{strings.title}</Text>
+              <Text testID="consent-title" style={[styles.title, { flex: 1 }]}>{strings.title}</Text>
+            <SosPill112 testID="consent-sos" />
             </View>
             <Text testID="consent-intro" style={styles.intro}>{strings.intro}</Text>
             <Pressable testID="consent-open-terms-top" accessibilityRole="button" onPress={() => setShowTerms(true)} style={(s) => [styles.termsLink, focusRingStyle(s)]}>
@@ -321,27 +324,13 @@ export default function ConsentScreen() {
             trackColor={{ false: colors.border, true: colors.primary }} thumbColor={colors.onBrandPrimary} />
         </View>
         {!isUpdateMode && <Text testID="consent-disclaimer" style={styles.note}>{strings.disclaimer}</Text>}
-        {/* ── Design v2.2: "You get a record" card + DPDP note ── */}
+        {/* ── Design v2.2: "You get a record" card ── */}
         {!isUpdateMode && (
-          <>
-            <View style={styles.recordCard}>
-              <Text style={styles.recordCardText}>
-                <Text style={styles.recordCardBold}>Your choices are logged. </Text>
-                DHARA logs the terms version, timestamp, and each consent choice on the server for all users.
-                {'\n\n'}
-                <Text style={styles.recordCardBold}>Signed-in users</Text>
-                {' '}can review and change their choices any time in Profile → My Data.{' '}
-                <Text style={styles.recordCardBold}>Guest users</Text>
-                {' '}cannot retrieve the log without signing in first.
-              </Text>
-            </View>
-            <View style={styles.pendingNote}>
-              <Text style={styles.pendingNoteText}>
-                <Text style={styles.pendingNoteBold}>Pending legal and implementation review. </Text>
-                This flow is intended to support rights under India's DPDP Act 2023. It is not a certification and has not been confirmed as sufficient.
-              </Text>
-            </View>
-          </>
+          <View style={styles.recordCard}>
+            <Text testID="consent-record-note" style={styles.recordCardText}>
+              We save the choices you make here, with the date. If you have an account, you can change them any time in Settings.
+            </Text>
+          </View>
         )}
       </ScrollView>
 

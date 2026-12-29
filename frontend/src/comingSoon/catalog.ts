@@ -63,7 +63,7 @@ const LIVE: Record<ComingSoonKey, (s: LiveSwitches) => boolean> = {
   pro:       () => true,           // 28 Dec 2026: no paid plan for now, so nothing is promised
   campus:    (s) => s.campus,
   land:      () => false,          // "Coming soon" in All help
-  rti:       () => false,          // "Coming soon" in All help
+  rti:       () => true,           // 29 Dec 2026: Draft notices writes the RTI application
   savefiles: () => true,           // My files saves complaints, proof, scans and notices
   livemap:   (s) => s.liveMap,
 };

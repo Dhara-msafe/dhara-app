@@ -281,10 +281,10 @@ export default function CodePhrase() {
         )}
 
         <Text style={styles.note}>
-          Choose a normal-sounding sentence. When you type it in Ask DHARA, it will
-          request microphone permission if not already granted, then immediately begin
-          local recording {'—'} and prepare your Silent Alert without anyone noticing.
-          Stored in OS-protected device storage (authenticated users) or device memory only (guest).
+          Choose a normal-sounding sentence. When you type it in Ask DHARA, a recording starts on this phone and your Silent Alert gets ready, without anyone noticing.
+        </Text>
+        <Text style={styles.note}>
+          Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.
         </Text>
 
         {Platform.OS === 'web' && (
@@ -319,7 +319,7 @@ export default function CodePhrase() {
         <TextInput
           value={phrase}
           onChangeText={v => { if (Platform.OS !== 'web') { setPhrase(v); setSosConflictsWithHide(false); setSaveStorageError(null); } }}
-          placeholder={Platform.OS === 'web' ? 'Phrase input unavailable on web' : 'Type your code phrase'}
+          placeholder={Platform.OS === 'web' ? 'Available in the DHARA mobile app' : 'Type your code phrase'}
           placeholderTextColor={c.muted}
           style={[styles.input, sosConflictsWithHide && styles.inputConflict, Platform.OS === 'web' && { opacity: 0.45 }]}
           multiline
@@ -359,7 +359,7 @@ export default function CodePhrase() {
         <View style={styles.tip}>
           <Ionicons name="information-circle-outline" size={18} color={c.navy} />
           <Text style={styles.tipTxt}>
-            Type your exact phrase in Ask DHARA to test it. Live voice detection activates on a full app build only.
+            To test it, type your exact phrase in Ask DHARA.
           </Text>
         </View>
 
@@ -458,8 +458,7 @@ export default function CodePhrase() {
         <View style={[styles.tip, styles.tipPrivacy]}>
           <Ionicons name="lock-closed-outline" size={18} color={c.onBrandPrimary} />
           <Text style={[styles.tipTxt, { color: c.onBrandPrimary }]}>
-            Stored in OS-protected device storage (authenticated users) or device memory only (guest).
-            Phrase matching happens entirely on this phone {'—'} never logged, never sent to any server.
+            Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.
           </Text>
         </View>
 

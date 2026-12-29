@@ -7,12 +7,13 @@ import { AudioModule } from 'expo-audio';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
-import { HEADOUT_BG_TRACKING } from '../women/headOutBgTracking';
 import { setupItems, toOutcome, type PermissionItem, type PermissionKey, type PermissionOutcome } from './core';
 
-/** Permission cards for this phone ("all the time" location only on Android with locked-phone tracking). */
+/** Permission cards for the first opening. */
 export function setupPermissionItems(): ReadonlyArray<PermissionItem> {
-  return setupItems(HEADOUT_BG_TRACKING && Platform.OS === 'android');
+  // 29 Dec 2026: "all the time" is asked in Head Out, right after its location
+  // notice (Google Play wants the notice first), not on first opening.
+  return setupItems(false);
 }
 
 /** Device-level (not per-account): permissions belong to the phone. */

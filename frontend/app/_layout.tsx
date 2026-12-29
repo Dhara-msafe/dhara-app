@@ -20,8 +20,6 @@ import { useIconFonts } from "@/src/hooks/use-icon-fonts";
 import { useAppFonts } from "@/src/hooks/use-app-fonts";
 import { DesktopFrame } from "@/src/components/dhara/DesktopFrame";
 import { GlobalHelpButton } from "@/src/components/dhara/GlobalHelpButton";
-import { QaModeBanner } from "@/src/components/dhara/QaModeBanner";
-import { QaInsetFrame } from "@/src/components/dhara/QaModeBanner";
 import { AutoHeaderFrame } from "@/src/ui/AutoHeader";
 import { IssueReporterButton } from "@/src/components/IssueReporterButton";
 import { DockedStack } from "@/src/components/dhara/FloatingDock";
@@ -615,7 +613,6 @@ export default function RootLayout() {
               <PushRegistrationSync />
               <LanguageOnboardModal />
               <PermissionWhyHost />
-              <QaModeBanner />
               <GuestRecoveryGate />
               <StatusBar style="dark" />
               {isWideWeb ? (
@@ -631,11 +628,9 @@ export default function RootLayout() {
                   </DockedStack>
                 ) : (
                 <View style={{ flex: 1 }}>
-                  <QaInsetFrame>
                     <AutoHeaderFrame>
                     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
                     </AutoHeaderFrame>
-                  </QaInsetFrame>
                   <GlobalHelpButton />
                   <IssueReporterButton />
                 </View>

@@ -21,40 +21,17 @@ const HELPLINES: Helpline[] = [
   { label: 'Ambulance', number: '108', icon: 'medkit' },
 ];
 
-/**
- * SOS helpline entry point — lives on the Settings tab.
- *
- * variant="floating" renders the big red pill; pass `inline` so it sits inside
- * the Settings row instead of being absolutely positioned (an absolutely
- * positioned FAB used to cover the chat composer / mic button).
- * variant="chip" is the small header chip.
- */
-export function SOSButton({
-  variant = 'chip',
-  inline = false,
-}: { variant?: 'chip' | 'floating'; inline?: boolean }) {
+/** Small round SOS on Me and Settings. Opens the list of helplines. */
+export function SOSButton({ testID = 'sos-button' }: { testID?: string }) {
   const [open, setOpen] = useState(false);
   // v2.2 phase 6: status from openPhone() (same line as on Emergency).
   const [dialStatus, setDialStatus] = useState('');
 
   return (
     <>
-      {variant === 'floating' ? (
-        <Pressable
-          testID="sos-button-floating"
-          style={[styles.floating, inline && styles.floatingInline]}
-          onPress={() => setOpen(true)}
-          accessibilityLabel="Emergency helplines"
-        >
-          <Ionicons name="call" size={16} color="#FFFFFF" />
-          <Text style={styles.floatingText}>SOS</Text>
-        </Pressable>
-      ) : (
-        <Pressable testID="sos-button" style={styles.headerChip} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Open emergency helplines">
-          <Ionicons name="call" size={13} color="#FFFFFF" />
-          <Text style={styles.headerChipText}>SOS</Text>
-        </Pressable>
-      )}
+      <Pressable testID={testID} style={styles.round} onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Open emergency helplines">
+        <View style={styles.dot}><Text style={styles.dotText} maxFontSizeMultiplier={1.2}>SOS</Text></View>
+      </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
@@ -114,46 +91,10 @@ export function SOSButton({
 }
 
 const styles = StyleSheet.create({
-  floating: {
-    position: 'absolute',
-    right: 0,
-    top: '42%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingLeft: 12,
-    paddingRight: 10,
-    height: 48,
-    minWidth: 64,
-    borderTopLeftRadius: 24,
-    borderBottomLeftRadius: 24,
-    backgroundColor: '#C73236',
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    shadowOffset: { width: -2, height: 2 },
-    elevation: 8,
-    zIndex: 999,
-  },
-  floatingText: { color: '#FFFFFF', fontFamily: 'InterExtraBold', fontSize: 12, letterSpacing: 0.5 },
-  floatingInline: {
-    position: 'relative',
-    right: undefined,
-    top: undefined,
-    borderRadius: 24,
-    paddingHorizontal: 18,
-  },
-  headerChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: theme.colors.error,
-    borderRadius: theme.radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    minHeight: 32,
-  },
-  headerChipText: { color: '#FFFFFF', fontFamily: 'InterExtraBold', fontSize: 12, letterSpacing: 0.5 },
+  // The same small round red SOS as in the page header (owner, 29 Dec 2026).
+  round: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.sosRed, borderWidth: 1, borderColor: theme.colors.sosBorder },
+  dotText: { color: '#FFFFFF', fontFamily: theme.fonts.displayBold, fontSize: 11.5, letterSpacing: 0.4 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: theme.colors.surface,

@@ -1,4 +1,4 @@
-"""Terms & disclaimers for Dhara - DHARA MSafe Legal Aid.
+"""Terms & disclaimers for DHARA.
 Version 2.1 (29 Dec 2026): Calviltech Digital Solutions Private Limited, Pune,
 is the only operator. Version 2.0 (Sept 2026) aligned the Terms with the DPDP
 Act 2023 (India) and removed the personal name from the liability and
@@ -7,13 +7,13 @@ indemnity clauses.
 
 TERMS_VERSION = "2.1"
 
-TERMS_AND_CONDITIONS = """TERMS AND CONDITIONS OF USE — DHARA MSafe Legal Aid
+TERMS_AND_CONDITIONS = """TERMS AND CONDITIONS OF USE — DHARA
 Version 2.1 · Effective: 29 December 2026 · Last Updated: 29 December 2026
 
 Calviltech Digital Solutions Private Limited, Pune, Maharashtra, India
 
 1. DEFINITIONS
-   1.1 "Application" or "DHARA" means the DHARA / MSafe Legal Aid mobile application, website, and any related services.
+   1.1 "Application" or "DHARA" means the DHARA mobile application, website, and any related services.
    1.2 "We", "us", "our" means Calviltech Digital Solutions Private Limited, a company with its office in Pune, Maharashtra, India.
    1.3 "You", "your", "User" means any person who accesses or uses the Application.
    1.4 "Content" means any information, answer, summary, citation, document, draft, or other output produced by or through the Application.
@@ -122,7 +122,7 @@ Calviltech Digital Solutions Private Limited, Pune, Maharashtra, India
     11.1 The Application, including its software, design, branding, structure, and compiled content, is owned by Calviltech Digital Solutions Private Limited and is protected by copyright and other intellectual property laws.
     11.2 Indian statutory and constitutional text reproduced in the Application is government material reproduced for informational purposes and remains subject to its own terms.
     11.3 You are granted a limited, personal, non-exclusive, non-transferable, revocable licence to use the Application for the purposes permitted by these Terms. No other rights are granted.
-    11.4 "DHARA", "MSafe", "MSafe Legal Aid", and associated logos and marks are the property of Calviltech Digital Solutions Private Limited and may not be used without written permission.
+    11.4 "DHARA" and associated logos and marks are the property of Calviltech Digital Solutions Private Limited and may not be used without written permission.
 
 12. DISCLAIMER OF WARRANTIES
     12.1 To the maximum extent permitted by applicable law, the Application and all Content are provided "as is" and "as available", without warranty of any kind, whether express, implied, statutory, or otherwise.
@@ -188,7 +188,7 @@ Pune, Maharashtra, India
 Email: callistus@askdhara.in
 Grievance Officer: Varuna Moses — grievances@askdhara.in
 
-© 2026 Calviltech Digital Solutions Private Limited. DHARA and MSafe Legal Aid are products of Calviltech Digital Solutions Private Limited. All rights reserved.
+© 2026 Calviltech Digital Solutions Private Limited. DHARA is a product of Calviltech Digital Solutions Private Limited. All rights reserved.
 """
 
 DISCLAIMER_SHORT = (

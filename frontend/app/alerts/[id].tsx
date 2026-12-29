@@ -1,3 +1,4 @@
+import { formatDateTimeDMY } from '@/src/dateFormat';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
@@ -50,6 +51,7 @@ export default function AlertDetail() {
   const { token } = useAuth();
   const [alert, setAlert] = useState<SafetyAlert | null>(null);
   const [loading, setLoading] = useState(true);
+  const [ackFailed, setAckFailed] = useState(false);
   const [acking, setAcking] = useState(false);
   const [openingLive, setOpeningLive] = useState(false);
 
@@ -116,8 +118,9 @@ export default function AlertDetail() {
   }
   async function onAck() {
     if (!token) return;
-    setAcking(true);
-    try { await ackAlert(token, id as string); setAlert(alert && { ...alert, state: 'ACKNOWLEDGED', acknowledged_at: new Date().toISOString() }); } finally { setAcking(false); }
+    setAcking(true); setAckFailed(false);
+    try { await ackAlert(token, id as string); setAlert(alert && { ...alert, state: 'ACKNOWLEDGED', acknowledged_at: new Date().toISOString() }); }
+    catch { setAckFailed(true); } finally { setAcking(false); }
   }
 
   const msgFn = PRIMARY_MSG[alert.type] || PRIMARY_MSG.journey_status;
@@ -174,7 +177,7 @@ export default function AlertDetail() {
             </>
           )}
           <Text style={styles.cardLabel}>Last update</Text>
-          <Text style={styles.cardVal}>{new Date(alert.created_at).toLocaleString()}</Text>
+          <Text style={styles.cardVal}>{formatDateTimeDMY(alert.created_at)}</Text>
         </View>
 
         <View style={styles.card}>
@@ -215,6 +218,7 @@ export default function AlertDetail() {
             <Ionicons name="checkmark-done-outline" size={18} color={c.navy} />
             <Text style={styles.actionBtnSecondaryTxt}>{alert.acknowledged_at ? 'Acknowledged' : 'Acknowledge alert'}</Text>
           </Pressable>
+          {ackFailed && <Text testID="alert-ack-failed" accessibilityLiveRegion="polite" style={styles.disclaimer}>Could not save. Please try again.</Text>}
           <Text style={styles.disclaimer}>Acknowledging only records that you saw this — it doesn't confirm {alert.owner_name} is safe.</Text>
         </View>
       </ScrollView>

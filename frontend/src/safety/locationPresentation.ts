@@ -88,7 +88,7 @@ function _formatCapturedAt(capturedAt: string | Date | null | undefined): string
   try {
     const d = capturedAt instanceof Date ? capturedAt : new Date(capturedAt as string);
     if (!isFinite(d.getTime())) return 'Unknown';
-    return d.toLocaleString();
+    return d.toLocaleString('en-IN');
   } catch {
     return 'Unknown';
   }

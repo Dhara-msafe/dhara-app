@@ -387,7 +387,7 @@ const s = StyleSheet.create({
 
   bubble: { borderRadius: 14, padding: 14, marginBottom: 10, width: '88%' },
   bubbleMe: { backgroundColor: C.navySoft, alignSelf: 'flex-end' },
-  bubbleOfficer: { backgroundColor: '#EDFAF2', alignSelf: 'flex-start', borderWidth: 1, borderColor: '#A7F3D0' },
+  bubbleOfficer: { backgroundColor: C.navySoft, alignSelf: 'flex-start', borderWidth: 1, borderColor: '#D2E1FD' },
   bubbleLabel: { fontSize: 12, fontFamily: 'InterSemiBold', color: C.onSurfaceSecondary, marginBottom: 4 },
   original: { fontFamily: 'Inter', fontSize: 14, color: C.onSurface, lineHeight: 21 },
   line: { height: 1, backgroundColor: '#D8DFE8', marginVertical: 8 },

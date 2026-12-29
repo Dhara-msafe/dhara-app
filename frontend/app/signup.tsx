@@ -114,7 +114,7 @@ export default function Signup() {
 
           <View style={styles.card}>
             <Text style={styles.heading}>Create your account</Text>
-            <Text style={styles.sub}>Free during community launch. No fear, just facts.</Text>
+            <Text style={styles.sub}>No fear, just facts.</Text>
 
             <Text style={styles.label}>Full name</Text>
             <TextInput testID="signup-name-input" style={styles.input} value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={theme.colors.onSurfaceTertiary} />
@@ -236,7 +236,7 @@ export default function Signup() {
               </Link>
             </View>
           </View>
-          <Text testID="signup-copyright" style={styles.copyright}>© {new Date().getFullYear()} Callistus Moses · An Msafe product</Text>
+          <Text testID="signup-copyright" style={styles.copyright}>© {new Date().getFullYear()} Calviltech Digital Solutions Pvt Ltd</Text>
         </ScrollView>
       </KeyboardAvoidingView>
 

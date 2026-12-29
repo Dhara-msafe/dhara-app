@@ -63,7 +63,7 @@ test('W2-J01: emergency.tsx never calls Linking/Share/SMS directly (must go thro
 /* ---------------- W2-J03: Call 112/181 for quota-exhausted guests ------- */
 
 test('W2-J03: EmergencyCallShortcut (112 + 181) is gated behind the guest quota actually being exhausted', () => {
-  assert.ok(chatScreenSrc.includes("import { SosEmergencyBanner, EmergencyCallShortcut } from '@/src/chat/EmergencyBanners';"));
+  assert.ok(chatScreenSrc.includes("import { SosEmergencyBanner, EmergencyCallShortcut, CrisisSupportCard } from '@/src/chat/EmergencyBanners';"));
   const gateIdx = chatScreenSrc.indexOf('!!user?.is_guest && guestQuota.limitReached && (');
   const mountIdx = chatScreenSrc.indexOf('<EmergencyCallShortcut');
   assert.ok(gateIdx !== -1, 'guest-limit-reached gate not found');
