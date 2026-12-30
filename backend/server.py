@@ -2416,6 +2416,18 @@ _DHARA_ANDROID_CERT_SHA256: list[str] = [
 ]
 
 
+# The app and Google Play link to /privacy-policy on this server, and it opens
+# the page below. When the policy moves, change only this address: phones that
+# already have the app follow it without an update.
+PRIVACY_POLICY_PAGE = "https://dhara.msafesolutions.com/privacy.html"
+
+
+@app.get("/privacy-policy", include_in_schema=False)
+async def _privacy_policy():
+    from fastapi.responses import RedirectResponse as _RR
+    return _RR(PRIVACY_POLICY_PAGE, status_code=302, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/.well-known/assetlinks.json", include_in_schema=False)
 async def _android_assetlinks():
     from fastapi.responses import JSONResponse as _JR
