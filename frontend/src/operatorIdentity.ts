@@ -21,9 +21,9 @@ export const grievanceContactEmail = 'grievances@askdhara.in'; // B-70 owner-con
 export const privacyContactEmail = 'callistus@askdhara.in';
 
 /**
- * The privacy policy link shown in the app. Our own server sends people on to
- * the page that is current (PRIVACY_POLICY_PAGE in backend/server.py), so the
- * page can move without a new app version.
+ * The privacy policy link shown in the app. Our own server shows the policy,
+ * or sends people on to the website page when PRIVACY_POLICY_PAGE is set in
+ * backend/server.py, so the page can move without a new app version.
  */
 export const privacyPolicyUrl = 'https://api.askdhara.in/privacy-policy';
 
