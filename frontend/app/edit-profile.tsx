@@ -14,18 +14,10 @@ import { fullPhoneProblem, toE164 } from '@/src/phoneCountry';
 import { useAuth } from '@/src/auth';
 import { editProfileName, getPhotoViewToken } from '@/src/trustedCircle/api';
 import { API_BASE } from '@/src/apiBase';
+import { GENDER_OPTIONS, type Gender } from '@/src/profileCompletion';
 import { focusRingStyle } from '@/src/a11yFocus';
 
 const c = theme.colors;
-
-const GENDER_OPTIONS = [
-  { value: 'female',           label: 'Female' },
-  { value: 'male',             label: 'Male' },
-  { value: 'other',            label: 'Other' },
-  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
-] as const;
-
-type Gender = typeof GENDER_OPTIONS[number]['value'];
 
 /** Returns true when dob (YYYY-MM-DD) makes the user at least 18 today. */
 function isAtLeast18(dob: string): boolean {
