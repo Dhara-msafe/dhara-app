@@ -16,17 +16,19 @@ const ALL_OFF: LiveSwitches = { familySend: false, voice: false, lawyer: false, 
 const ALL_ON: LiveSwitches = { familySend: true, voice: true, lawyer: true, pro: true, liveMap: true };
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 
-test('with every switch off, five features are listed (Family Journey, Campus safety, RTI and saving files are open, no paid plan is promised), Consumer first', () => {
+test('with every switch off, four features are listed (Talk to DHARA is off Home, Family Journey, Campus safety, RTI and saving files are open, no paid plan is promised), Consumer first', () => {
   const keys = comingSoonFeatures(ALL_OFF).map((f) => f.key);
-  assert.equal(keys.length, 5);
+  assert.equal(keys.length, 4);
   assert.ok(!keys.includes('pro'));
   assert.equal(keys[0], 'consumer');
-  assert.ok(!keys.includes('family') && !keys.includes('campus'));
+  assert.ok(!keys.includes('family') && !keys.includes('campus') && !keys.includes('voice'));
 });
 
 test('a feature leaves Coming soon by itself when its switch turns on', () => {
-  assert.equal(isComingSoon('voice', ALL_OFF), true);
-  assert.equal(isComingSoon('voice', { ...ALL_OFF, voice: true }), false);
+  assert.equal(isComingSoon('lawyer', ALL_OFF), true);
+  assert.equal(isComingSoon('lawyer', { ...ALL_OFF, lawyer: true }), false);
+  // Talk to DHARA is off Home since 30 Dec 2026, whatever its switch says.
+  assert.equal(isComingSoon('voice', ALL_OFF), false);
   // Family Journey opened 15 Dec 2026, whatever the SMS switch says.
   assert.equal(isComingSoon('family', ALL_OFF), false);
   const keys = comingSoonFeatures(ALL_ON).map((f) => f.key);
