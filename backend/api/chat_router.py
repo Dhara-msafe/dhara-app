@@ -71,6 +71,7 @@ from personal_law import (
     act_disclaimer,
 )
 from push import register_device, unregister_device
+from services.chat_continuity import EARLIER_TURNS_NOTE, earlier_questions, earlier_turns, refers_back
 from services.ai_gateway import build_chat as _ai_build_chat, gateway_status, current_chat_model as _current_chat_model
 from engine.answer_generator import (
     all_provisions_dead,
@@ -809,6 +810,8 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         is_sample_consumption = True
 
     session = await db.sessions.find_one({"id": session_id, "user_id": user["id"]})
+    # Read before this question is saved, so it holds only what came earlier.
+    _earlier = await earlier_turns(db, session_id, user["id"]) if session else []
     if not session:
         title = body.message[:60]
         await db.sessions.insert_one({
@@ -945,6 +948,27 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         )
     else:
         logger.info("retrieval-bridge | indic=False | q=%r", body.message[:80])
+
+    # A follow-up whose own words match no law ("What documents do I need?")
+    # is looked up together with the question it follows, instead of being
+    # refused. Needed most in an older chat continued from the history.
+    # A named section (active_statute_ref) already says what the chat is about,
+    # and an emergency is answered exactly as before.
+    if _earlier and not _emergency and not (_v2_state and _v2_state.active_statute_ref):
+        _turn_now = ((_v2_state.turn_type_history or [None])[-1]) if _v2_state else None
+        _own_topic = bool(_v2_lq.candidate_issues or _v2_lq.actions)
+        if refers_back(retrieval_text, _turn_now, _own_topic) and not corpus_retrieve(retrieval_text, limit=1):
+            # Newest first: the one just before may be a follow-up itself, so
+            # go back until one names a topic the law search knows (3 at most).
+            _with: list[str] = []
+            for _prev_q in earlier_questions(_earlier)[:3]:
+                if needs_retrieval_translation(_prev_q):
+                    _prev_q = await translate_for_retrieval(_prev_q)
+                _with.insert(0, _prev_q[:300])
+                if corpus_retrieve(_prev_q, limit=1):
+                    break
+            retrieval_text = " ".join([*_with, retrieval_text])
+            logger.info("continuity | looked up with %d earlier question(s)", len(_with))
 
     # -------- Retrieval + citation integrity (P1) --------
     # (a) Non-legal / non-Indian jurisdiction → hard refusal, no LLM call
@@ -1717,7 +1741,9 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
         )
         logger.info("general_lane | used | has_sources=%s", bool(corpus_context))
 
-    chat = _ai_build_chat(session_id=session_id, system_message=system_prompt)
+    if _earlier:
+        system_prompt += EARLIER_TURNS_NOTE
+    chat = _ai_build_chat(session_id=session_id, system_message=system_prompt).with_history(_earlier)
 
     def sse(obj: dict) -> bytes:
         return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n".encode("utf-8")
@@ -2045,7 +2071,7 @@ async def chat_stream(body: ChatIn, user: dict = Depends(current_user)):
             if not full:
                 try:
                     from services.ai_gateway import FALLBACK as _FB
-                    fb_chat = _ai_build_chat(session_id=session_id, system_message=system_prompt, spec=_FB)
+                    fb_chat = _ai_build_chat(session_id=session_id, system_message=system_prompt, spec=_FB).with_history(_earlier)
                     async for out in _stream(fb_chat):
                         yield out
                     errored = None
@@ -2218,7 +2244,8 @@ async def session_messages(session_id: str, user: dict = Depends(current_user)):
     session = await db.sessions.find_one({"id": session_id, "user_id": user["id"]}, {"_id": 0})
     if not session:
         raise HTTPException(404, "Session not found")
-    msgs = await db.messages.find({"session_id": session_id, "user_id": user["id"], "purged": {"$ne": True}}, {"_id": 0}).sort("created_at", 1).to_list(1000)
+    msgs = await db.messages.find({"session_id": session_id, "user_id": user["id"], "purged": {"$ne": True}}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    msgs.reverse()  # oldest first; a very long chat keeps its newest messages
     return {"session": session, "messages": msgs}
 
 @router.delete("/chat/sessions/{session_id}")

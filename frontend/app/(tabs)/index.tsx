@@ -77,6 +77,7 @@ import { traceEvent } from '@/src/activityTrace';
 import { SosEmergencyBanner, EmergencyCallShortcut, CrisisSupportCard } from '@/src/chat/EmergencyBanners';
 import { rightsQuestion } from '@/src/chat/rightsQuestions';
 import { takeForAsk } from '@/src/chat/noticeQuestion';
+import { takeContinuedChat } from '@/src/chat/continuedChat';
 import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS, ASK_TOPICS } from '@/src/chat/suggestions';
 import {
   stripStreamMarkdown, nextStepFor, detectFirIntent, civilComplaintAction, splitVerdict, generateId,
@@ -2441,6 +2442,24 @@ export default function ChatScreen() {
     if (!question) return;
     startNewChat();
     setInput(question);
+  }, [focused, startNewChat]);
+
+  // "Continue this chat" on an old chat: its messages are handed over by the
+  // screen that already loaded them, and its session id is kept, so the next
+  // question joins the same chat on the server.
+  useEffect(() => {
+    if (!focused) return;
+    const chat = takeContinuedChat();
+    if (!chat) return;
+    setAskGuideDeferred(true);
+    if (chat.id === sessionId && messages.length > 0) return; // already open here
+    startNewChat();
+    setSessionId(chat.id);
+    setMessages(chat.messages);
+    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 150);
+    return () => clearTimeout(t);
+    // Only on arrival: later messages must not run this again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused, startNewChat]);
 
   // A Rights card opens Ask with its own question already sent, in a new
