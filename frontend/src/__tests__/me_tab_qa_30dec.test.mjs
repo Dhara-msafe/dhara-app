@@ -28,3 +28,9 @@ test('the new button has words in every app language', () => {
   assert.ok(files.length >= 22);
   for (const f of files) assert.ok(JSON.parse(readFileSync(join(dir, f), 'utf8'))['Continue this chat'], f);
 });
+
+test('closing the Ask guide never starts the mic; only a tap does', () => {
+  const s = read('app', '(tabs)', 'index.tsx');
+  assert.match(s, /if \(!show\) startEntryMicRef\.current\(\);/);
+  assert.doesNotMatch(s, /onAskGuideClose|pendingGuideMic/);
+});

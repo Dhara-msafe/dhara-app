@@ -2208,12 +2208,9 @@ export default function ChatScreen() {
       startEntryMicRef.current();
       return;
     }
-    // Owner, 20 Dec 2026: the very first time, the Ask guide runs first and
-    // the mic turns on when it is over (ASK_GUIDE onClose below).
-    guideShouldShow('ask').then((show) => {
-      if (show) { pendingGuideMic.current = true; return; }
-      startEntryMicRef.current();
-    });
+    // 30 Dec 2026 (QA report): the very first time, only the Ask guide opens.
+    // Closing it used to turn the mic on by itself; now she taps the mic.
+    guideShouldShow('ask').then((show) => { if (!show) startEntryMicRef.current(); });
   }, [focused, entryParams.autostartMic, token, recording, transcribing, streaming, router, notify]);
 
   const startEntryMic = () => {
@@ -2231,18 +2228,12 @@ export default function ChatScreen() {
   };
   const startEntryMicRef = useRef(startEntryMic);
   startEntryMicRef.current = startEntryMic;
-  const pendingGuideMic = useRef(false);
   const [askGuideDeferred, setAskGuideDeferred] = useState(false);
   useEffect(() => { if (!focused) setAskGuideDeferred(false); }, [focused]);
-  const onAskGuideClose = useCallback(() => {
-    if (!pendingGuideMic.current) return;
-    pendingGuideMic.current = false;
-    startEntryMicRef.current();
-  }, []);
 
   // Tabs stay mounted: unmount-only cleanup does not stop the microphone.
   useEffect(() => {
-    if (!focused) { pendingGuideMic.current = false; onLockedCancel(); stopCloudTTS(); stopNativeTTS(); }
+    if (!focused) { onLockedCancel(); stopCloudTTS(); stopNativeTTS(); }
   }, [focused, onLockedCancel, stopCloudTTS]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
@@ -3598,7 +3589,7 @@ export default function ChatScreen() {
         </View>
       </Modal>
       {/* Screen guide, first open after install (owner, 20 Dec 2026). */}
-      <ScreenGuide screen="ask" steps={ASK_GUIDE} ready={!recording && !transcribing && !paywall && !askGuideDeferred} onClose={onAskGuideClose} />
+      <ScreenGuide screen="ask" steps={ASK_GUIDE} ready={!recording && !transcribing && !paywall && !askGuideDeferred} />
     </SafeAreaView>
   );
 }
