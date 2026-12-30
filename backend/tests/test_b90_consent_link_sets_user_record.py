@@ -168,6 +168,23 @@ async def run():
         detail=str(fake_db3.users.update_calls),
     )
 
+    # ── 4. ME-06: the Terms revision accepted at sign-up is kept when
+    #       terms_version becomes the privacy notice date. ────────────────
+    def _row(anon, **extra):
+        return {"anon_id": anon, "user_id": None, "notice_version": "2026-12-30", "purposes": {}, "timestamp": "2026-12-30T00:00:00Z", **extra}
+    for name, user4, row, want in (
+        ("kept from sign-up", {"id": "u4", "terms_version": "2.1"}, _row("anon-7890"), "2.1"),
+        ("taken from the consent row", {"id": "u5", "terms_version": None}, _row("anon-7890", legal_terms_version="2.2"), "2.2"),
+        ("not made up when unknown", {"id": "u6", "terms_version": None}, _row("anon-7890"), None),
+    ):
+        fake_db4 = _FakeDb([row])
+        server.db = fake_db4
+        await server.link_anonymous_consent(server.ConsentLinkIn(anon_id="anon-7890"), user4)
+        got = fake_db4.users.last_set
+        _check(f"Terms revision {name}", got.get("legal_terms_version") == want and got["terms_version"] == "2026-12-30", detail=str(got))
+    from legal import accepted_terms_version
+    _check("a notice date is never shown as a Terms revision", accepted_terms_version({"terms_version": "2026-12-30"}) is None)
+
 
 if __name__ == "__main__":
     asyncio.run(run())

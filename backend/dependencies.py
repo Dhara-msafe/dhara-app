@@ -26,6 +26,7 @@ from config.settings import (
 )
 from corpus_db import STATE_CODE_TO_JURISDICTION
 from states import state_name
+from legal import accepted_terms_version
 from corpus import REFUSAL_NO_CORPUS, REFUSAL_NOT_LEGAL
 
 logger = logging.getLogger("gandhikar")
@@ -127,6 +128,7 @@ def public_user(u: dict) -> dict:
         ),
         "terms_accepted": u.get("terms_accepted", False),
         "terms_version": u.get("terms_version"),
+        "legal_terms_version": accepted_terms_version(u),
         "terms_accepted_at": u.get("terms_accepted_at"),
         # Profile photo (P1) — additive; never embeds image bytes in the user doc.
         "photo_url": (f"/api/profile/photo/{u['id']}?v={u.get('photo_version')}" if u.get("photo_path") else None),

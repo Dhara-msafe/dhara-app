@@ -648,7 +648,7 @@ export default function Settings() {
           <View style={styles.rowIcon}><Ionicons name="document-text-outline" size={20} color={theme.colors.brand} /></View>
           <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>Terms & Conditions</Text>
-            <Text style={styles.rowValue}>Accepted v{user?.terms_version || '1.0'}{user?.terms_accepted_at ? ' · ' + formatDateDMY(user.terms_accepted_at) : ''}</Text>
+            <Text style={styles.rowValue}>{user?.legal_terms_version ? `Accepted v${user.legal_terms_version}` : 'Accepted'}{user?.terms_accepted_at ? ' · ' + formatDateDMY(user.terms_accepted_at) : ''}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceTertiary} />
         </Pressable>

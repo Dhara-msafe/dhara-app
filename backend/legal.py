@@ -8,6 +8,18 @@ indemnity clauses.
 
 TERMS_VERSION = "2.2"
 
+
+def accepted_terms_version(user: dict):
+    """The Terms revision this account accepted, such as "2.2", or None if it
+    was not kept. users.terms_version alone can't say: once consent is given it
+    holds the privacy notice date (ME-06)."""
+    kept = user.get("legal_terms_version")
+    if kept:
+        return kept
+    value = str(user.get("terms_version") or "")
+    major, dot, minor = value.partition(".")
+    return value if dot and major.isdigit() and minor.isdigit() else None
+
 TERMS_AND_CONDITIONS = """TERMS AND CONDITIONS OF USE — DHARA
 Version 2.2 · Effective: 30 December 2026 · Last Updated: 30 December 2026
 

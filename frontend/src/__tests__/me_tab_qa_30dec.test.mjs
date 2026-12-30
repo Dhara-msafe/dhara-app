@@ -61,3 +61,11 @@ test('the saved mark in Ask follows the Saved answers list', async () => {
 test('sign-up confirms a correct birth date like Edit profile', () => {
   assert.match(read('app', 'signup.tsx'), /length === 8 && !liveDobMsg && \(\s*<Text testID="signup-dob-ok"[^>]*>✓ Age confirmed 18\+/);
 });
+
+test('Settings shows the Terms version, never the privacy notice date', () => {
+  const s = read('app', '(tabs)', 'settings.tsx');
+  assert.match(s, /user\?\.legal_terms_version \? `Accepted v\$\{user\.legal_terms_version\}` : 'Accepted'/);
+  assert.doesNotMatch(s, /user\?\.terms_version/);
+  const dir = join(root, 'src', 'lang', 'words');
+  for (const f of readdirSync(dir).filter((x) => x !== 'districts.json')) assert.ok(JSON.parse(readFileSync(join(dir, f), 'utf8'))['Accepted · {0}'], f);
+});
