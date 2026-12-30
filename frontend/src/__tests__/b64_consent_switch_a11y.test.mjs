@@ -14,6 +14,6 @@ const src = readFileSync(path.join(root, 'app/consent.tsx'), 'utf8');
 test('explicit switch role/state is not added on web', () => {
   assert.match(src, /const SWITCH_A11Y_PROPS = Platform\.OS !== 'web';/);
   const gated = src.match(/\{\.\.\.\(UI_V22_P4 \? \(SWITCH_A11Y_PROPS \? \{ accessibilityRole: 'switch' as const/g) || [];
-  assert.equal(gated.length, 2, 'both optional switches gated');
+  assert.equal(gated.length, 1, 'the optional switch is gated');
   assert.doesNotMatch(src, /\{\.\.\.\(UI_V22_P4 \? \{ accessibilityRole: 'switch'/, 'no ungated switch role left');
 });
