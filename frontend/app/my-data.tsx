@@ -69,6 +69,7 @@ export default function MyDataScreen() {
   }, [authLoading, token, router]);
   const [exporting, setExporting] = useState(false);
   const [exportFailed, setExportFailed] = useState(false);
+  const [exportDone, setExportDone] = useState(false);
 
   const fetchSummary = useCallback(async () => {
     if (!token) return;
@@ -99,6 +100,7 @@ export default function MyDataScreen() {
     if (!token) return;
     setExporting(true);
     setExportFailed(false);
+    setExportDone(false);
     try {
       const res = await fetch(`${API_BASE}/api/user/my-data/export`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -118,6 +120,7 @@ export default function MyDataScreen() {
         a.download = `dhara-my-data-${Date.now()}.json`;
         a.click();
         URL.revokeObjectURL(url);
+        setExportDone(true);
       } else {
         // M: migrated to the expo-file-system ~19 File/Paths API (the old
         // cacheDirectory/EncodingType/writeAsStringAsync calls no longer
@@ -132,6 +135,7 @@ export default function MyDataScreen() {
               mimeType: 'application/json',
               dialogTitle: 'Export your Dhara data',
             });
+            setExportDone(true);
           } else {
             Alert.alert('Export complete', 'Your data export is ready, but sharing is not available on this device.');
           }
@@ -265,6 +269,15 @@ export default function MyDataScreen() {
               {exporting ? 'Preparing export…' : 'Download my data'}
             </Text>
           </Pressable>
+          {/* Same words as Data & Privacy. It stays until the next download. */}
+          {exportDone && (
+            <View testID="my-data-export-done" style={styles.exportDone} accessibilityLiveRegion="polite">
+              <Ionicons name="checkmark-circle" size={18} color="#087951" />
+              <Text style={styles.exportDoneText}>
+                {Platform.OS === 'web' ? 'Your data export has downloaded' : 'Your data export is ready to share'}
+              </Text>
+            </View>
+          )}
           {exportFailed && (
             <Text testID="my-data-export-failed" style={{ color: '#C73236', textAlign: 'center', marginTop: 8 }}>
               Could not export your data. Please try again.
@@ -444,6 +457,12 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: theme.spacing.xl,
   },
+  exportDone: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: theme.spacing.sm,
+    padding: theme.spacing.md, borderRadius: theme.radius.md,
+    backgroundColor: '#ECFDF3', borderWidth: 1, borderColor: '#BBF7D0',
+  },
+  exportDoneText: { flex: 1, fontSize: 13, fontFamily: 'InterSemiBold', color: '#087951' },
   exportBtnText: {
     color: '#fff',
     fontFamily: 'InterBold',

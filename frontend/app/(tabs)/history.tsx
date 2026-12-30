@@ -30,7 +30,7 @@ export default function History() {
     try {
       const r = await fetch(`${API_BASE}/api/chat/sessions`, { headers: { Authorization: `Bearer ${token}` } });
       const data = await r.json();
-      setSessions(data);
+      if (r.ok && Array.isArray(data)) setSessions(data);
     } catch {}
     finally { setLoading(false); }
   }, [token]);
