@@ -19,6 +19,8 @@ export type LetterSpec<T extends string = string> = {
   /** Someone in the same home may look at this phone: the letter is not kept
    *  in the notice history, and its file name does not say what it is. */
   keepOffDevice?: boolean;
+  /** Boxes without which the letter means nothing: asked for before it is made. */
+  required?: string[];
   /** The deadline the user must respect — shown prominently before they draft */
   deadline: string;
   fields: DraftField[];

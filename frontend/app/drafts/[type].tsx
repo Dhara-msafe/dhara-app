@@ -50,6 +50,7 @@ export default function DraftForm() {
   }), [user, typed]);
   const [generated, setGenerated] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showMissing, setShowMissing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [savingPdf, setSavingPdf] = useState(false);
   const hasPrefill = !!prefill;
@@ -63,10 +64,17 @@ export default function DraftForm() {
     );
   }
 
+  const empty = (k: string) => !(values[k] || '').trim();
+  // Asked for before the letter is made. Without them it says nothing (QA report, 29 Dec 2026).
+  const missing = spec.fields.filter((f) => spec.required?.includes(f.key) && empty(f.key));
+  // Not needed to make it, but still a blank line on paper. "(if any)" boxes may stay empty.
+  const blanks = spec.fields.filter((f) => empty(f.key) && !/\((if|only if|write NIL)/i.test(f.label));
+
   const dateCheck = spec.dateCheck?.(values) || null;
   const set = (k: string, v: string) => setTyped((p) => ({ ...p, [k]: v }));
 
   const onGenerate = async () => {
+    if (missing.length) { setShowMissing(true); return; }
     if (!token) return;
     setBusy(true);
     try {
@@ -178,6 +186,18 @@ export default function DraftForm() {
                 </Text>
               </View>
             )}
+            {blanks.length > 0 && (
+              <View style={styles.deadlineCard} testID="draft-not-finished">
+                <Ionicons name="alert-circle-outline" size={16} color={theme.colors.error} />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={styles.deadlineText}>Not finished yet. Fill these in before you send it:</Text>
+                  {blanks.map((f) => <Text key={f.key} style={styles.blankItem}>{f.label}</Text>)}
+                  <Pressable testID="draft-fill-blanks" onPress={() => setGenerated(null)} style={(s) => [styles.fillBtn, focusRingStyle(s)]} accessibilityRole="button">
+                    <Text style={styles.fillBtnText}>Go back and fill them in</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
             <View testID="draft-output">
               <DraftBadge />
               <LetterPaper text={generated} />
@@ -278,15 +298,22 @@ export default function DraftForm() {
                   placeholderTextColor={UI_REVISION_V1 ? theme.colors.onSurfaceSecondary : theme.colors.onSurfaceTertiary}
                   keyboardType={f.keyboard === 'numeric' ? 'numeric' : 'default'}
                   multiline={!!f.multiline}
-                  style={[styles.input, f.multiline && styles.inputMulti]}
+                  style={[styles.input, f.multiline && styles.inputMulti, showMissing && missing.includes(f) && styles.inputMissing]}
                   accessibilityLabel={f.label}
                 />
+                {showMissing && missing.includes(f) && <Text testID={`missing-${f.key}`} style={styles.missingText}>Please fill this in</Text>}
               </View>
             ))}
             <Text style={styles.hint}>
-              Leave a field blank and a blank line appears in the letter for you to fill by hand.
+              If you leave another box empty, a blank line appears in the letter for you to fill by hand.
             </Text>
           </KeyboardAwareScrollView>
+          {showMissing && missing.length > 0 && (
+            <View style={styles.missingBar} testID="draft-missing" accessibilityRole="alert">
+              <Ionicons name="alert-circle-outline" size={16} color={theme.colors.error} />
+              <Text style={styles.deadlineText}>Fill in the boxes marked in red first. The letter needs them.</Text>
+            </View>
+          )}
           <View style={styles.actionBar}>
             <Pressable
               testID="draft-generate"
@@ -334,6 +361,12 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.md, color: theme.colors.onSurface, fontFamily: 'Inter', fontSize: 13, minHeight: 48,
   },
   inputMulti: { minHeight: 76, textAlignVertical: 'top' },
+  inputMissing: { borderColor: theme.colors.error, borderWidth: 1.5 },
+  missingText: { color: theme.colors.error, fontSize: 12, fontFamily: 'InterSemiBold' },
+  missingBar: { flexDirection: 'row', gap: theme.spacing.sm, alignItems: 'center', backgroundColor: '#FFF0F0', paddingHorizontal: theme.spacing.lg, paddingVertical: 12 },
+  blankItem: { color: '#690F16', fontSize: 12, lineHeight: 17, fontFamily: 'Inter' },
+  fillBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  fillBtnText: { color: '#690F16', fontSize: 13, fontFamily: 'InterSemiBold', textDecorationLine: 'underline' },
   hint: { color: theme.colors.onSurfaceTertiary, fontFamily: 'Inter', fontSize: 12, marginTop: theme.spacing.sm },
   actionBar: {
     flexDirection: 'row', gap: theme.spacing.md, padding: theme.spacing.lg,

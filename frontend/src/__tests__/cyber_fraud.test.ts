@@ -32,7 +32,7 @@ test('1930 comes first whenever money was taken, and every case with it says so'
 test('no promise of a refund, and the old rule for everyone is gone', () => {
   const text = JSON.stringify(CASES);
   assert.doesNotMatch(text, /liability is ZERO|ten working days|guarantee/i);
-  assert.match(text, /on or after 1 January 2027, report within 5 days/);
+  assert.match(text, /within 5 days for fraud on or after 1 January 2027/);
 });
 
 test('no false hope: no compensation amounts, chances or promises', () => {

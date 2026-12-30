@@ -129,10 +129,11 @@ TOPICS = [
         "law": "Sec 173, 175 BNSS; Sec 199 BNS; Lalita Kumari vs Govt of UP (2013)",
         "points": [
             "Go to the police station of jurisdiction, or any station for a Zero FIR.",
-            "Refusing to register a cognizable-offence FIR is itself a punishable offence for the officer (Sec 199(c) BNS).",
+            "For some serious crimes, such as rape or an acid attack, an officer who refuses to record the complaint can be punished (Sec 199(c) BNS).",
             "FIR is mandatory for all cognizable offences (Lalita Kumari vs Govt of UP, 2013).",
             "Right to a free copy of the FIR, given immediately (Sec 173(2) BNSS).",
-            "If refused, send a written complaint to the SP (Sec 173(4) BNSS); the Magistrate can then order the FIR to be registered (Sec 175(3) BNSS).",
+            "If refused, send a written complaint to the SP (Sec 173(4) BNSS). If that fails, apply to the Magistrate with a sworn affidavit; the Magistrate can order an investigation (Sec 175(3) BNSS).",
+            "For some crimes with 3 to under 7 years of jail, police may first check the facts for up to 14 days (Sec 173(3) BNSS). For smaller, non-cognizable matters they make a diary entry and send you to the Magistrate (Sec 174 BNSS).",
             "A Zero FIR can be filed at ANY police station, regardless of where the offence happened.",
         ],
         "citations": [
