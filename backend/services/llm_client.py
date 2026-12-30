@@ -182,6 +182,11 @@ class LlmChat:
         self.model = model
         return self
 
+    def with_history(self, turns: list) -> "LlmChat":
+        """Earlier user/assistant turns, oldest first, before the next message."""
+        self._history = [dict(t) for t in turns or []]
+        return self
+
     def with_params(self, **kwargs: Any) -> "LlmChat":
         self.params.update(kwargs)
         return self
