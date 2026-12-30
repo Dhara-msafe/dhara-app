@@ -77,6 +77,7 @@ import { traceEvent } from '@/src/activityTrace';
 import { SosEmergencyBanner, EmergencyCallShortcut, CrisisSupportCard } from '@/src/chat/EmergencyBanners';
 import { rightsQuestion } from '@/src/chat/rightsQuestions';
 import { takeForAsk } from '@/src/chat/noticeQuestion';
+import { takeContinuedChat } from '@/src/chat/continuedChat';
 import { getBasicSuggestions, getProSuggestions, TOPIC_SUGGESTIONS, ASK_TOPICS } from '@/src/chat/suggestions';
 import {
   stripStreamMarkdown, nextStepFor, detectFirIntent, civilComplaintAction, splitVerdict, generateId,
@@ -131,7 +132,7 @@ export default function ChatScreen() {
   // Phase 1: shared evidence recorder from provider (needed for safety trigger)
   const { startTriggerRecording, stopTriggerRecording, getOwner: getEvidenceOwner } = useEvidenceRecorder();
   const router = useRouter();
-  const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string; ask?: string; fromTour?: string; continueChat?: string }>();
+  const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string; ask?: string; fromTour?: string }>();
   const focused = useIsFocused();
   const lastMicEntry = useRef<string | undefined>(undefined);
   const micStartingRef = useRef(false);
@@ -2443,37 +2444,23 @@ export default function ChatScreen() {
     setInput(question);
   }, [focused, startNewChat]);
 
-  // "Continue this chat" on an old chat: bring its messages back here and keep
-  // its session id, so the next question joins the same chat on the server.
-  const lastContinue = useRef<string | undefined>(undefined);
+  // "Continue this chat" on an old chat: its messages are handed over by the
+  // screen that already loaded them, and its session id is kept, so the next
+  // question joins the same chat on the server.
   useEffect(() => {
-    const id = entryParams.continueChat;
-    if (!id) { lastContinue.current = undefined; return; }
-    if (!focused || !token || lastContinue.current === id) return;
-    lastContinue.current = id;
-    router.setParams({ continueChat: '' });
+    if (!focused) return;
+    const chat = takeContinuedChat();
+    if (!chat) return;
     setAskGuideDeferred(true);
-    if (id === sessionId && messages.length > 0) return; // already open here
+    if (chat.id === sessionId && messages.length > 0) return; // already open here
     startNewChat();
-    const key = convKeyRef.current;
-    (async () => {
-      try {
-        const r = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(id)}/messages`, { headers: { Authorization: `Bearer ${token}` } });
-        const data = await r.json();
-        if (!r.ok || !Array.isArray(data.messages)) throw new Error(`chat ${r.status}`);
-        if (key !== convKeyRef.current) return; // a newer chat was started meanwhile
-        setSessionId(id);
-        // Old answers carry only the short name of each source, not its text,
-        // so the source cards are left out rather than shown empty.
-        setMessages(data.messages
-          .filter((m: any) => (m.role === 'user' || m.role === 'assistant') && m.content)
-          .map((m: any): Msg => ({ id: m.id, role: m.role, content: m.content, mode: m.mode === 'pro' ? 'pro' : 'basic' })));
-        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 150);
-      } catch {
-        if (key === convKeyRef.current) crossAlert('This chat could not be found.', 'Please try again.');
-      }
-    })();
-  }, [focused, entryParams.continueChat, token, sessionId, messages.length, router, startNewChat]);
+    setSessionId(chat.id);
+    setMessages(chat.messages);
+    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 150);
+    return () => clearTimeout(t);
+    // Only on arrival: later messages must not run this again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, startNewChat]);
 
   // A Rights card opens Ask with its own question already sent, in a new
   // conversation. Two steps: the new conversation must be on screen (new

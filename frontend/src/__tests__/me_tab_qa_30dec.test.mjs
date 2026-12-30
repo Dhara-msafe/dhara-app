@@ -8,13 +8,12 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (...p) => readFileSync(join(root, ...p), 'utf8');
 
-test('an old chat offers "Continue this chat" and hands its id to Ask', () => {
-  assert.match(read('app', 'session', '[id].tsx'), /testID="continue-chat"[\s\S]*params: \{ continueChat: id \}/);
+test('an old chat offers "Continue this chat" and hands its messages to Ask', () => {
+  assert.match(read('app', 'session', '[id].tsx'), /testID="continue-chat"[\s\S]*continueInAsk\(id, messages\);[\s\S]*router\.dismissTo\('\/\(tabs\)'\)/);
 });
 
-test('Ask loads that chat and keeps its session id', () => {
-  const s = read('app', '(tabs)', 'index.tsx');
-  assert.match(s, /setSessionId\(id\);[\s\S]*setMessages\(data\.messages/);
+test('Ask shows that chat and keeps its session id', () => {
+  assert.match(read('app', '(tabs)', 'index.tsx'), /takeContinuedChat\(\)[\s\S]*setSessionId\(chat\.id\);\s*setMessages\(chat\.messages\)/);
 });
 
 test('My data confirms the download on web and phone', () => {

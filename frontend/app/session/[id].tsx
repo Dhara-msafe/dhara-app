@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Platform } from 'react-native';
+import { continueInAsk } from '@/src/chat/continuedChat';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -43,7 +44,7 @@ export default function SessionView() {
         const data = await r.json();
         if (!r.ok || !Array.isArray(data.messages)) return;
         setSession(data.session);
-        setMessages(data.messages);
+        setMessages(data.messages.filter((m: any) => m?.content?.trim())); // failed answers were saved empty
       } catch {}
       finally { setLoading(false); }
     })();
@@ -165,7 +166,7 @@ export default function SessionView() {
         </ScrollView>
       )}
       {/* 30 Dec 2026 (QA report): an old chat could be read but not continued. */}
-      {!loading && !!session && (
+      {!loading && !!session && messages.length > 0 && (
         <View style={styles.footer}>
           <Pressable
             testID="continue-chat"
@@ -174,7 +175,9 @@ export default function SessionView() {
             style={(s) => [styles.continueBtn, s.pressed && { opacity: 0.8 }, focusRingStyle(s)]}
             onPress={() => {
               stopSpeaking();
-              router.navigate({ pathname: '/(tabs)', params: { continueChat: id } } as any);
+              continueInAsk(id, messages);
+              // Back to the Ask screen already open below; navigate() would open a second one.
+              router.dismissTo('/(tabs)');
             }}
           >
             <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.colors.onBrandPrimary} />
