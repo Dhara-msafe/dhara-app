@@ -12,6 +12,7 @@ import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { ReportAnswer } from '@/src/chat/ReportAnswer';
 import { canSpeakNow, noteSpeakIntent } from '@/src/voice/speechGate';
+import { focusRingStyle } from '@/src/a11yFocus';
 
 type Msg = { id: string; role: string; content: string };
 type Session = { id: string; title: string; language: string };
@@ -163,6 +164,24 @@ export default function SessionView() {
           ))}
         </ScrollView>
       )}
+      {/* 30 Dec 2026 (QA report): an old chat could be read but not continued. */}
+      {!loading && !!session && (
+        <View style={styles.footer}>
+          <Pressable
+            testID="continue-chat"
+            accessibilityRole="button"
+            accessibilityLabel="Continue this chat"
+            style={(s) => [styles.continueBtn, s.pressed && { opacity: 0.8 }, focusRingStyle(s)]}
+            onPress={() => {
+              stopSpeaking();
+              router.navigate({ pathname: '/(tabs)', params: { continueChat: id } } as any);
+            }}
+          >
+            <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.colors.onBrandPrimary} />
+            <Text style={styles.continueText}>Continue this chat</Text>
+          </Pressable>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -184,4 +203,7 @@ const styles = StyleSheet.create({
   msgText: { fontSize: 13, lineHeight: 19 },
   userText: { color: theme.colors.onBrandPrimary },
   aiText: { color: theme.colors.onSurface },
+  footer: { padding: theme.spacing.lg, borderTopWidth: 1, borderTopColor: theme.colors.divider, backgroundColor: theme.colors.surface },
+  continueBtn: { minHeight: 52, borderRadius: theme.radius.lg, backgroundColor: theme.colors.brand, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: theme.spacing.lg },
+  continueText: { flexShrink: 1, fontSize: 16, fontFamily: 'InterBold', color: theme.colors.onBrandPrimary, textAlign: 'center' },
 });

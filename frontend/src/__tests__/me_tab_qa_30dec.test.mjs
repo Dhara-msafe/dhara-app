@@ -1,0 +1,31 @@
+// 30 Dec 2026, QA report on the Me tab: ME-03 (continue an old chat) and
+// ME-05 (say that the download worked).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = (...p) => readFileSync(join(root, ...p), 'utf8');
+
+test('an old chat offers "Continue this chat" and hands its id to Ask', () => {
+  assert.match(read('app', 'session', '[id].tsx'), /testID="continue-chat"[\s\S]*params: \{ continueChat: id \}/);
+});
+
+test('Ask loads that chat and keeps its session id', () => {
+  const s = read('app', '(tabs)', 'index.tsx');
+  assert.match(s, /setSessionId\(id\);[\s\S]*setMessages\(data\.messages/);
+});
+
+test('My data confirms the download on web and phone', () => {
+  const s = read('app', 'my-data.tsx');
+  assert.equal(s.match(/setExportDone\(true\)/g).length, 2);
+  assert.match(s, /my-data-export-done/);
+});
+
+test('the new button has words in every app language', () => {
+  const dir = join(root, 'src', 'lang', 'words');
+  const files = readdirSync(dir).filter((f) => f !== 'districts.json');
+  assert.ok(files.length >= 22);
+  for (const f of files) assert.ok(JSON.parse(readFileSync(join(dir, f), 'utf8'))['Continue this chat'], f);
+});

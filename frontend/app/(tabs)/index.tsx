@@ -131,7 +131,7 @@ export default function ChatScreen() {
   // Phase 1: shared evidence recorder from provider (needed for safety trigger)
   const { startTriggerRecording, stopTriggerRecording, getOwner: getEvidenceOwner } = useEvidenceRecorder();
   const router = useRouter();
-  const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string; ask?: string; fromTour?: string }>();
+  const entryParams = useLocalSearchParams<{ draft?: string; entry?: string; voiceHint?: string; autostartMic?: string; topicId?: string; ask?: string; fromTour?: string; continueChat?: string }>();
   const focused = useIsFocused();
   const lastMicEntry = useRef<string | undefined>(undefined);
   const micStartingRef = useRef(false);
@@ -2442,6 +2442,38 @@ export default function ChatScreen() {
     startNewChat();
     setInput(question);
   }, [focused, startNewChat]);
+
+  // "Continue this chat" on an old chat: bring its messages back here and keep
+  // its session id, so the next question joins the same chat on the server.
+  const lastContinue = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const id = entryParams.continueChat;
+    if (!id) { lastContinue.current = undefined; return; }
+    if (!focused || !token || lastContinue.current === id) return;
+    lastContinue.current = id;
+    router.setParams({ continueChat: '' });
+    setAskGuideDeferred(true);
+    if (id === sessionId && messages.length > 0) return; // already open here
+    startNewChat();
+    const key = convKeyRef.current;
+    (async () => {
+      try {
+        const r = await fetch(`${API_BASE}/api/chat/sessions/${encodeURIComponent(id)}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+        const data = await r.json();
+        if (!r.ok || !Array.isArray(data.messages)) throw new Error(`chat ${r.status}`);
+        if (key !== convKeyRef.current) return; // a newer chat was started meanwhile
+        setSessionId(id);
+        // Old answers carry only the short name of each source, not its text,
+        // so the source cards are left out rather than shown empty.
+        setMessages(data.messages
+          .filter((m: any) => (m.role === 'user' || m.role === 'assistant') && m.content)
+          .map((m: any): Msg => ({ id: m.id, role: m.role, content: m.content, mode: m.mode === 'pro' ? 'pro' : 'basic' })));
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 150);
+      } catch {
+        if (key === convKeyRef.current) crossAlert('This chat could not be found.', 'Please try again.');
+      }
+    })();
+  }, [focused, entryParams.continueChat, token, sessionId, messages.length, router, startNewChat]);
 
   // A Rights card opens Ask with its own question already sent, in a new
   // conversation. Two steps: the new conversation must be on screen (new
