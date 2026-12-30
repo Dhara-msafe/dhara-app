@@ -48,7 +48,6 @@ export type LiveSwitches = {
   voice: boolean;        // EXPO_PUBLIC_VOICE_COMPANION_ENABLED
   lawyer: boolean;       // EXPO_PUBLIC_ADVOCATE_MODE_V2
   pro: boolean;          // EXPO_PUBLIC_PRO_UPGRADE_ENABLED
-  campus: boolean;       // EXPO_PUBLIC_CAMPUS_LAYER
   liveMap: boolean;      // EXPO_PUBLIC_UI_V22_JOURNEY
 };
 
@@ -61,7 +60,7 @@ const LIVE: Record<ComingSoonKey, (s: LiveSwitches) => boolean> = {
   voice:     (s) => s.voice,
   lawyer:    (s) => s.lawyer,
   pro:       () => true,           // 28 Dec 2026: no paid plan for now, so nothing is promised
-  campus:    (s) => s.campus,
+  campus:    () => true,           // 30 Dec 2026: open, on Home and in Women's Shield
   land:      () => false,          // "Coming soon" in All help
   rti:       () => true,           // 29 Dec 2026: Draft notices writes the RTI application
   savefiles: () => true,           // My files saves complaints, proof, scans and notices
@@ -90,6 +89,5 @@ export const LIVE_SWITCHES: LiveSwitches = {
   voice:      process.env.EXPO_PUBLIC_VOICE_COMPANION_ENABLED === 'true',
   lawyer:     process.env.EXPO_PUBLIC_ADVOCATE_MODE_V2 === 'true',
   pro:        process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'true',
-  campus:     process.env.EXPO_PUBLIC_CAMPUS_LAYER === 'true',
   liveMap:    process.env.EXPO_PUBLIC_UI_V22_JOURNEY === 'true',
 };

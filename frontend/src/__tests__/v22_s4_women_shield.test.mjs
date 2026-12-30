@@ -50,7 +50,8 @@ test('rights-grid, tool-card and helpline-card surfaces switch to the shield car
 });
 
 test('UI_V22_P6 (tap-to-call dialler) branching is untouched', () => {
-  assert.match(screen, /icon="school-outline" title="Anti-Ragging helpline"/);
+  // 30 Dec 2026: the ragging helpline moved to the Campus safety page.
+  assert.match(screen, /icon="school-outline" title="Campus safety"/);
   assert.match(screen, /\{UI_V22_P6 \? \(\s*\n\s*<>[\s\S]*?testID=\{`hl-\$\{h\.num\}`\}/);
   // 112 is the red card; the other helplines are listed under it, none left out.
   assert.match(screen, /shownHelplines\.filter\(h => h\.num === '112'\)/);
