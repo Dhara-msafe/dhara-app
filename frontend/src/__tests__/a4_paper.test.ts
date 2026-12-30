@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { CAMPUS_LETTERS } from '../campus/letters';
 import { CYBER_LETTERS } from '../cyber/letters';
 import { DRAFTS } from '../drafts';
 import { letterHtml, letterParts } from '../letterHtml';
@@ -38,7 +39,7 @@ test('the date on the first line of the complaint goes to the right', () => {
 });
 
 test('every notice has the police letter\'s layout: date first, bold subject, room to sign, nothing about the app', () => {
-  for (const spec of [...DRAFTS, ...CYBER_LETTERS]) {
+  for (const spec of [...DRAFTS, ...CYBER_LETTERS, ...CAMPUS_LETTERS]) {
     const text = spec.build({}), html = letterHtml(spec.title, text);
     assert.doesNotMatch(html, /dhara|msafe|calvil/i, spec.type);
     if (spec.type === 'cyber_portal_text') continue; // pasted into a website, never printed

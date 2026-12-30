@@ -62,6 +62,7 @@ export const UI: Record<string, L> = {
   // invented Hindi/Marathi/Tamil string is worse than an English one. Both
   // need a native check before the grid ships in those languages.
   'j.headout':       { en: 'Head out safely' },
+  'j.campus':        { en: 'Campus safety' },
   'j.family':        { en: 'Family Journey' },
   'j.missing':       { en: 'Missing person', hi: 'गुमशुदा व्यक्ति', mr: 'बेपत्ता व्यक्ती', ta: 'காணாமல் போனவர்' },
   'j.missing.sub':   { en: '', hi: 'गुमशुदा' },

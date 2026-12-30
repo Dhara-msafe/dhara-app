@@ -1,0 +1,455 @@
+{
+ "checked_on": "2026-12-30",
+ "states": {
+  "AP": {
+   "law": {
+    "name": "Prohibition of Ragging Act, 1997",
+    "punishment": [
+     "Teasing or humiliating: up to 6 months in jail, or a fine up to Rs 1,000, or both",
+     "Assault or threats: up to 1 year, or a fine up to Rs 2,000, or both",
+     "Locking up or hurting: up to 2 years, or a fine up to Rs 5,000, or both",
+     "Serious injury, kidnapping or rape: up to 5 years, and a fine up to Rs 10,000",
+     "Death or suicide: life, or up to 10 years, and a fine up to Rs 50,000"
+    ],
+    "college": "Look into a complaint at once. If it seems true, the college can suspend the student.",
+    "also": "A student sentenced to more than 6 months cannot join another college. A college head who does nothing can be punished too.",
+    "note": null,
+    "source_url": "https://www.casemine.com/act/in/5a9ccbeb4a93265347811d85"
+   },
+   "commission": null,
+   "helplines": [
+    {
+     "label": "Sakthi, Andhra Pradesh Police",
+     "number": "7993485111",
+     "kind": "whatsapp",
+     "about": "WhatsApp, women's safety"
+    }
+   ]
+  },
+  "AR": {
+   "law": null,
+   "commission": {
+    "number": "0360-2290549",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "AS": {
+   "law": {
+    "name": "Prohibition of Ragging Act, 1998",
+    "punishment": [
+     "Up to 6 months in jail, or a fine up to Rs 10,000, or both"
+    ],
+    "college": "Look into a written complaint at once. If it is true, suspend the student.",
+    "also": "A student can be removed for at least one academic session.",
+    "note": null,
+    "source_url": "https://www.lawsisto.com/Read-State-Act/OTA1/THE-ASSAM-PROHIBITION-OF-RAGGING-ACT-1998"
+   },
+   "commission": {
+    "number": "0361-2519875",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "BR": {
+   "law": null,
+   "commission": {
+    "number": "0612-2507800",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "CG": {
+   "law": {
+    "name": "Ragging Act, 2001 (Act 27 of 2001)",
+    "punishment": [
+     "Up to 5 years in jail, or a fine up to Rs 5,000, or both"
+    ],
+    "college": "It may suspend the student and keep them out of the hostel during the case.",
+    "also": "Police can arrest without a warrant. A convicted student cannot join another college in the state for 3 years.",
+    "note": null,
+    "source_url": "https://prsindia.org/files/bills_acts/acts_states/chhattisgarh/2001/2001CG27.pdf"
+   },
+   "commission": {
+    "number": "0771-2433488",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "GA": {
+   "law": {
+    "name": "Prohibition of Ragging Act, 2008",
+    "punishment": [
+     "The college removes the student. This Act has no jail term."
+    ],
+    "college": "Look into a written complaint within 7 days. A head who does not act can face disciplinary action.",
+    "also": "The student cannot join any other college in Goa for 3 years. Police can still act under the criminal law.",
+    "note": null,
+    "source_url": "https://prsindia.org/files/bills_acts/acts_states/goa/2009/2009GOA9.pdf"
+   },
+   "commission": {
+    "number": "0832-2421080",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "GJ": {
+   "law": null,
+   "commission": {
+    "number": "079-23251613",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "HR": {
+   "law": {
+    "name": "Prohibition of Ragging in Educational Institution Act, 2012",
+    "punishment": [
+     "Suspension for at least two semesters",
+     "The college can also remove a student for up to 3 years, or fine up to Rs 25,000"
+    ],
+    "college": "Inquire, and file an FIR at once if it is a crime.",
+    "also": "A college head who breaks this law can get up to 6 months in jail, or a fine up to Rs 25,000.",
+    "note": "Taken from the Bill. Check the final Act before you rely on the exact amounts.",
+    "source_url": "https://prsindia.org/files/bills_acts/bills_states/haryana/2012/Bill22of2012HR.pdf"
+   },
+   "commission": {
+    "number": "0172-2584039",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "HP": {
+   "law": {
+    "name": "Prohibition of Ragging Act, 2009",
+    "punishment": [
+     "Up to 3 years in jail, or a fine up to Rs 50,000, or both"
+    ],
+    "college": "Look into a written complaint within 24 hours. File an FIR if you or your parents are not satisfied with what the college did.",
+    "also": "Police can arrest without a warrant. A convicted student is expelled and cannot join another college for 3 years. Staff who delay an FIR can be punished too.",
+    "note": null,
+    "source_url": "https://www.indiacode.nic.in/bitstream/123456789/3298/1/THE%20HIMACHAL%20PRADESH%20EDUCATIONAL%20INSTITUTIONS%20%28PROHIBITION%20OF%20RAGGING%29%20ACT%2c%202009.pdf"
+   },
+   "commission": {
+    "number": "0177-2627171",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "JH": {
+   "law": null,
+   "commission": {
+    "number": "0651-2401849",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "KA": {
+   "law": {
+    "name": "Karnataka Education Act, 1983, section 116",
+    "punishment": [
+     "Up to 1 year in jail, or a fine up to Rs 2,000, or both"
+    ],
+    "college": "The national rules say what the college must do.",
+    "also": "This Act leaves out some colleges, such as deemed universities. The national rules still cover them.",
+    "note": null,
+    "source_url": "https://future.indiankanoon.org/doc/67636987/"
+   },
+   "commission": {
+    "number": "080-22216485",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "KL": {
+   "law": {
+    "name": "Prohibition of Ragging Act, 1998",
+    "punishment": [
+     "Up to 2 years in jail, and a fine up to Rs 10,000"
+    ],
+    "college": "Look into a written complaint within 7 days. If it seems true, suspend the student and send the complaint to the police.",
+    "also": "A convicted student cannot join another college for 3 years. A new, stricter law was passed in December 2026 and is waiting for the Governor's signature.",
+    "note": null,
+    "source_url": "https://www.indiacode.nic.in/bitstream/123456789/21672/1/act_10_of_1998.eng.new.pdf"
+   },
+   "commission": {
+    "number": "0471-2307590",
+    "kind": "office"
+   },
+   "helplines": [
+    {
+     "label": "Pink Police Patrol",
+     "number": "1515",
+     "kind": "call",
+     "about": "women's safety"
+    }
+   ]
+  },
+  "MP": {
+   "law": null,
+   "commission": {
+    "number": "0755-2661802",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "MH": {
+   "law": {
+    "name": "Prohibition of Ragging Act, 1999",
+    "punishment": [
+     "Up to 2 years in jail, and a fine up to Rs 10,000"
+    ],
+    "college": "Look into a written complaint within 7 days. If it seems true, suspend the student and send the complaint to the police.",
+    "also": "A convicted student cannot join another college for 5 years. A college head who does nothing can be punished too.",
+    "note": null,
+    "source_url": "https://www.casemine.com/act/in/5ed4fb2d894ef23297d8c30c"
+   },
+   "commission": {
+    "number": "022-26590739",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "MN": {
+   "law": null,
+   "commission": {
+    "number": "0385-2411880",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "ML": {
+   "law": null,
+   "commission": {
+    "number": "0364-2501998",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "MZ": {
+   "law": null,
+   "commission": {
+    "number": "0389-2319614",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "NL": {
+   "law": null,
+   "commission": {
+    "number": "0370-2242670",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "OD": {
+   "law": null,
+   "commission": {
+    "number": "0674-2573850",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "PB": {
+   "law": {
+    "name": "Educational Institutions (Prohibition of Ragging) Act, 2013",
+    "punishment": [
+     "The college's Anti-Ragging Committee decides the punishment"
+    ],
+    "college": "The committee decides a written complaint within 15 days. The head acts on it within a week.",
+    "also": "You can appeal within 21 days of getting the decision.",
+    "note": null,
+    "source_url": "https://www.casemine.com/act/in/67dba4a27130eb43ca5275d2"
+   },
+   "commission": {
+    "number": "0172-2783607",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "RJ": {
+   "law": null,
+   "commission": {
+    "number": "0141-2744000",
+    "kind": "helpline"
+   },
+   "helplines": []
+  },
+  "SK": {
+   "law": null,
+   "commission": {
+    "number": "03592-203051",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "TN": {
+   "law": {
+    "name": "Prohibition of Ragging Act, 1997",
+    "punishment": [
+     "Up to 2 years in jail, and a fine up to Rs 10,000"
+    ],
+    "college": "Look into a complaint at once. If it is true, suspend the student.",
+    "also": "A convicted student is dismissed and cannot join another college. A college head who does nothing can be punished too.",
+    "note": null,
+    "source_url": "https://www.indiacode.nic.in/bitstream/123456789/16936/1/07_0f_1997.pdf"
+   },
+   "commission": {
+    "number": "044-28551155",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "TG": {
+   "law": {
+    "name": "Prohibition of Ragging Act, 1997",
+    "punishment": [
+     "Teasing or humiliating: up to 6 months in jail, or a fine up to Rs 1,000, or both",
+     "Assault or threats: up to 1 year, or a fine up to Rs 2,000, or both",
+     "Locking up or hurting: up to 2 years, or a fine up to Rs 5,000, or both",
+     "Serious injury, kidnapping or rape: up to 5 years, and a fine up to Rs 10,000",
+     "Death or suicide: life, or up to 10 years, and a fine up to Rs 50,000"
+    ],
+    "college": "Look into a complaint at once. If it seems true, the college can suspend the student.",
+    "also": "A student sentenced to more than 6 months cannot join another college. A college head who does nothing can be punished too.",
+    "note": null,
+    "source_url": "https://indiacode.nic.in/bitstream/123456789/8518/1/act_26_of_1997.pdf"
+   },
+   "commission": {
+    "number": "040-27542017",
+    "kind": "office"
+   },
+   "helplines": [
+    {
+     "label": "SHE Teams, Telangana Police",
+     "number": "8712656856",
+     "kind": "whatsapp",
+     "about": "WhatsApp, women's safety"
+    }
+   ]
+  },
+  "TR": {
+   "law": {
+    "name": "Prevention of Ragging Act, 1990",
+    "punishment": [
+     "Up to 4 years in jail, or a fine, or both"
+    ],
+    "college": "The national rules say what the college must do.",
+    "also": "Police can arrest without a warrant. A convicted student is expelled.",
+    "note": null,
+    "source_url": "https://prsindia.org/files/bills_acts/acts_states/tripura/1990/1990TRIPURA12.pdf"
+   },
+   "commission": {
+    "number": "0381-2323355",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "UP": {
+   "law": {
+    "name": "Prohibition of Ragging in Educational Institutions Act, 2010",
+    "punishment": [
+     "Up to 2 years in jail, or a fine up to Rs 10,000, or both"
+    ],
+    "college": "Look into a written complaint within 7 days. If it seems true, remove the student and send the complaint to the police.",
+    "also": "A convicted student can be kept out of every college for up to 5 years.",
+    "note": null,
+    "source_url": "https://future.indiankanoon.org/doc/110079243/"
+   },
+   "commission": {
+    "number": "0522-2728670",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "UK": {
+   "law": null,
+   "commission": {
+    "number": "0135-2775817",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "WB": {
+   "law": {
+    "name": "Prohibition of Ragging in Educational Institutions Act, 2000",
+    "punishment": [
+     "Up to 2 years in jail, or a fine up to Rs 5,000, or both"
+    ],
+    "college": "Look into a complaint at once. If it is true, expel the student.",
+    "also": "A convicted student is dismissed and cannot come back to that college.",
+    "note": null,
+    "source_url": "https://wbxpress.com/west-bengal-prohibition-ragging-educational-institutions-act-2000/"
+   },
+   "commission": {
+    "number": "033-23595609",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "AN": {
+   "law": null,
+   "commission": null,
+   "helplines": []
+  },
+  "CH": {
+   "law": null,
+   "commission": null,
+   "helplines": []
+  },
+  "DH": {
+   "law": null,
+   "commission": null,
+   "helplines": []
+  },
+  "DL": {
+   "law": null,
+   "commission": {
+    "number": "011-23379150",
+    "kind": "office"
+   },
+   "helplines": []
+  },
+  "JK": {
+   "law": {
+    "name": "Prohibition of Ragging Act, 2011",
+    "punishment": [
+     "Up to 2 years in jail, or a fine up to Rs 10,000, or both"
+    ],
+    "college": "Look into a written complaint within 7 days. If it seems true, send it to the police and suspend the student.",
+    "also": "A convicted student is removed and cannot take admission for 3 years.",
+    "note": null,
+    "source_url": "https://indiacode.nic.in/bitstream/123456789/16489/1/prohibition_of_ragging_act%2c_2011.pdf"
+   },
+   "commission": null,
+   "helplines": []
+  },
+  "LA": {
+   "law": {
+    "name": "Jammu and Kashmir Prohibition of Ragging Act, 2011",
+    "punishment": [
+     "Up to 2 years in jail, or a fine up to Rs 10,000, or both"
+    ],
+    "college": "Look into a written complaint within 7 days. If it seems true, send it to the police and suspend the student.",
+    "also": "A convicted student is removed and cannot take admission for 3 years.",
+    "note": null,
+    "source_url": "https://www.indiacode.nic.in/handle/123456789/16310"
+   },
+   "commission": null,
+   "helplines": []
+  },
+  "LD": {
+   "law": null,
+   "commission": null,
+   "helplines": []
+  },
+  "PY": {
+   "law": null,
+   "commission": {
+    "number": "0413-2205153",
+    "kind": "office"
+   },
+   "helplines": []
+  }
+ }
+}

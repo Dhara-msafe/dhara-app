@@ -36,6 +36,7 @@ export default function AllHelp() {
     { id: 'safety', label: tr('all.sec.safety', lang), cards: [
       { icon: 'shield-half', title: tr('j.shield', lang), sub: tr('all.shield.sub', lang), route: '/women-shield', isNew: true },
       ...(familyJourneyOn ? [{ icon: 'people-circle-outline', title: 'Family Journey', sub: 'Plan a trip. Family hear if you arrive, miss a check-in or need help', route: '/family-journey', isNew: true }] : []),
+      { icon: 'school-outline', title: tr('j.campus', lang), sub: 'Ragging and harassment at college', route: '/campus-safety', isNew: true },
       { icon: 'people-outline', title: tr('j.missing', lang), sub: tr('all.missing.sub', lang), route: '/missing' },
       { icon: 'warning-outline', title: tr('all.emergency', lang), sub: tr('all.emergency.sub', lang), route: '/emergency' },
       // 29 Dec 2026: while the action plan is Coming soon this card opens the
