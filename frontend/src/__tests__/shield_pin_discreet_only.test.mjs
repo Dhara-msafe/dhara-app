@@ -25,7 +25,7 @@ test('gate: no 5-minute timer, no lock on background; right PIN ends Discreet mo
   assert.doesNotMatch(g, /touchShieldUnlock|AppState\.addEventListener/);
   assert.match(g, /shieldNeedsPin\(/);
   assert.match(g, /setShieldHiddenOnHome\(false\)/);
-  assert.match(g, /mode === 'setup' && st\.has_pin\) \{ onDone\(\); return; \}/);
+  assert.match(g, /mode === 'setup' && st\.has_pin\) \{ done\.current\(\); return; \}/);
 });
 
 test('Discreet mode is remembered on the phone per account until the PIN clears it', () => {
