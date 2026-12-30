@@ -113,6 +113,8 @@ function PinFlow({ uid, token, mode, onDone, onCloseManage }: {
   const offline = useRef(false);
 
   // First look: has she set a PIN?
+  const done = useRef(onDone);
+  done.current = onDone;
   useEffect(() => {
     let alive = true;
     pinApi.status(token).then((st) => {
@@ -120,7 +122,7 @@ function PinFlow({ uid, token, mode, onDone, onCloseManage }: {
       setStatus(st);
       if (st.has_pin) markPinKnown(uid);
       // A PIN set earlier is only asked for to leave Discreet mode.
-      if (mode === 'setup' && st.has_pin) { onDone(); return; }
+      if (mode === 'setup' && st.has_pin) { done.current(); return; }
       if (!startManage) setStep(st.has_pin ? 'enter' : 'set1');
       if (st.wait_seconds) setMsg(`Too many tries. Wait ${st.wait_seconds} seconds.`);
     }).catch(async () => {
@@ -128,10 +130,12 @@ function PinFlow({ uid, token, mode, onDone, onCloseManage }: {
       // No network: use the PIN remembered on this phone; with none, let her
       // in, so her safety tools still work offline.
       offline.current = true;
-      if (await hasLocalPin(uid)) setStep('enter'); else onDone();
+      if (await hasLocalPin(uid)) setStep('enter'); else done.current();
     });
     return () => { alive = false; };
-  }, [token, uid, startManage, mode, onDone]);
+    // onDone is new on every render of the gate; asking again then put the
+    // person back on the first step while typing the PIN.
+  }, [token, uid, startManage, mode]);
 
   // "Send again" countdown.
   useEffect(() => {

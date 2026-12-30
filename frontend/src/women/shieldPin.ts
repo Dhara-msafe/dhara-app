@@ -49,7 +49,11 @@ export function isShieldPinRoute(pathname: string | null | undefined): boolean {
 
 /** Accounts known to have a PIN already (memory; seeded from the phone's copy). */
 const _pinKnown = new Set<string>();
-export function markPinKnown(userId: string): void { _pinKnown.add(userId); }
+export function markPinKnown(userId: string): void {
+  if (_pinKnown.has(userId)) return;
+  _pinKnown.add(userId);
+  _emit(); // a Shield screen waiting for this opens now (ShieldScreenLock)
+}
 export function isPinKnown(userId: string): boolean { return _pinKnown.has(userId); }
 
 export { shieldNeedsPin } from './shieldPinRule';

@@ -24,6 +24,8 @@ import { grievanceOfficerName, grievanceContactEmail, isGrievanceContactPlacehol
 // NF-UI-REV-12 (Group J, DHARA UI Revision v2.2.1): visible keyboard-focus
 // ring only. No consent/age/purposes logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
+import { goBackOr } from '@/src/goBackOr';
+import { isRtlLayout } from '@/src/lang/direction';
 import { isPermissionSetupDone } from '@/src/permissions/setup';
 
 const colors = theme.colors;
@@ -228,7 +230,10 @@ export default function ConsentScreen() {
           // optional choice. No age/terms/required-data re-confirmation;
           // just show the CURRENT state of the optional toggle. ──────
           <View style={styles.titleRow}>
-            <Image source={require('../assets/images/dhara_logo_badge.png')} style={styles.logoBox} accessibilityLabel="DHARA" resizeMode="contain" />
+            <Pressable testID="consent-back" accessibilityRole="button" accessibilityLabel="Go back"
+              onPress={() => goBackOr(router, '/(tabs)/settings')} style={(s) => [styles.backBtn, focusRingStyle(s)]}>
+              <Ionicons name={isRtlLayout() ? 'chevron-forward' : 'chevron-back'} size={24} color={colors.primary} />
+            </Pressable>
             <Text testID="consent-title" style={[styles.title, { flex: 1 }]}>{copy.updateHeading}</Text>
             <SosPill112 testID="consent-sos" />
           </View>

@@ -14,22 +14,17 @@ import { fullPhoneProblem, toE164 } from '@/src/phoneCountry';
 import { useAuth } from '@/src/auth';
 import { editProfileName, getPhotoViewToken } from '@/src/trustedCircle/api';
 import { API_BASE } from '@/src/apiBase';
-import { GENDER_OPTIONS, type Gender } from '@/src/profileCompletion';
+import { GENDER_OPTIONS, dobProblem, UNDER_18_DOB_MSG, type Gender } from '@/src/profileCompletion';
 import { focusRingStyle } from '@/src/a11yFocus';
 
 const c = theme.colors;
 
-/** Returns true when dob (YYYY-MM-DD) makes the user at least 18 today. */
-function isAtLeast18(dob: string): boolean {
-  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return false;
-  const d = new Date(dob);
-  if (isNaN(d.getTime())) return false;
-  const today = new Date();
-  const age =
-    today.getFullYear() - d.getFullYear() -
-    ((today.getMonth() * 100 + today.getDate()) <
-     (d.getMonth()   * 100 + d.getDate()) ? 1 : 0);
-  return age >= 18;
+/** What is wrong with a YYYY-MM-DD date of birth, by the same rules as sign-up
+ * (30 Feb is not a date). Null when it is a real date and the person is 18+. */
+function dobIsoProblem(dob: string): string | null {
+  const [y, m, d] = dob.split('-');
+  const problem = dobProblem(`${d}/${m}/${y}`);
+  return problem === UNDER_18_DOB_MSG ? 'An account needs you to be 18 or older.' : problem;
 }
 
 /** PATCH /api/profile/me with the extended body. */
@@ -64,6 +59,18 @@ export default function EditProfileScreen() {
   const [gender, setGender] = useState<Gender | null>((user as any)?.gender ?? null);
   const [dob,    setDob]    = useState<string>((user as any)?.dob ?? '');
 
+  // After a page refresh the account loads later than this screen: fill the
+  // boxes once when it arrives, never over something being typed.
+  const filledFor = React.useRef<string | undefined>(user?.id);
+  React.useEffect(() => {
+    if (!user || filledFor.current === user.id) return;
+    filledFor.current = user.id;
+    setName(user.name || '');
+    setPhone(user.phone || '');
+    setGender((user as any).gender ?? null);
+    setDob((user as any).dob ?? '');
+  }, [user]);
+
   const [saving,     setSaving]     = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [viewToken,  setViewToken]  = useState<string | null>(null);
@@ -86,9 +93,7 @@ export default function EditProfileScreen() {
     if (ph) { const m = fullPhoneProblem(ph); if (m) return m; }
     if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob))
       return 'Date of birth must be in YYYY-MM-DD format.';
-    if (dob && !isAtLeast18(dob))
-      return 'An account needs you to be 18 or older.';
-    return null;
+    return dob ? dobIsoProblem(dob) : null;
   }, [name, phone, dob]);
 
   async function onSave() {
@@ -221,9 +226,9 @@ export default function EditProfileScreen() {
             accessibilityLabel="Date of birth, YYYY-MM-DD format, you must be 18 or older"
           />
           {dob.length === 10 && (
-            isAtLeast18(dob)
-              ? <Text style={[styles.hint, { color: '#087951' }]}>✓ Age confirmed 18+</Text>
-              : <Text style={[styles.hint, { color: c.error }]}>⚠ An account needs you to be 18 or older.</Text>
+            dobIsoProblem(dob) === null
+              ? <Text testID="edit-profile-dob-hint" style={[styles.hint, { color: '#087951' }]}>✓ Age confirmed 18+</Text>
+              : <Text testID="edit-profile-dob-hint" style={[styles.hint, { color: c.error }]}>{dobIsoProblem(dob)}</Text>
           )}
         </View>
 

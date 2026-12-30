@@ -17,6 +17,7 @@ const baseConsentStyles = {
   // 11 Dec (Callistus): first-run screens looked zoomed in on the phone, so
   // titles, text, rows and the button are a step smaller here.
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
+  backBtn: { width: 48, height: 48, marginLeft: -12, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
   logoBox: { width: 40, height: 40 },
   stepEyebrow: v22SectionLabel({
     fontSize: 12,

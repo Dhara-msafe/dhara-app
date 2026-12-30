@@ -27,6 +27,7 @@ import { IssueReporterButton } from "@/src/components/IssueReporterButton";
 import { DockedStack } from "@/src/components/dhara/FloatingDock";
 import { ComingSoonGate } from "@/src/preview/ComingSoonGate";
 import { ShieldPinGate } from "@/src/women/ShieldPinGate";
+import { shieldScreenLayout } from "@/src/women/ShieldScreenLock";
 import { HandsFreeSafety } from "@/src/safety/HandsFreeSafety";
 import { UI_V22_DOCK } from "@/src/uiV22Flags";
 import { LanguageOnboardModal } from "@/src/components/LanguageOnboardModal";
@@ -624,19 +625,19 @@ export default function RootLayout() {
               <StatusBar style="dark" />
               {isWideWeb ? (
                 <DesktopFrame>
-                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
+                  <Stack screenLayout={shieldScreenLayout} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
                 </DesktopFrame>
               ) : (
                 UI_V22_DOCK ? (
                   // UI_V22_DOCK: Help + bug-report live in a bottom dock that
                   // takes real space, so they can never cover a screen's content.
                   <DockedStack>
-                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
+                    <Stack screenLayout={shieldScreenLayout} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
                   </DockedStack>
                 ) : (
                 <View style={{ flex: 1 }}>
                     <AutoHeaderFrame>
-                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
+                    <Stack screenLayout={shieldScreenLayout} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.surface } }} />
                     </AutoHeaderFrame>
                   <GlobalHelpButton />
                   <IssueReporterButton />
