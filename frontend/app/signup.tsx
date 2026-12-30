@@ -159,6 +159,9 @@ export default function Signup() {
             />
             {/* 14 Dec 2026: say what is wrong as soon as the full date is typed. */}
             {liveDobMsg && <Text testID="signup-dob-hint" style={styles.dobHint}>{liveDobMsg}</Text>}
+            {dob.replace(/\D/g, '').length === 8 && !liveDobMsg && (
+              <Text testID="signup-dob-ok" style={[styles.dobHint, { color: '#087951' }]}>✓ Age confirmed 18+</Text>
+            )}
             {/* 14 Dec 2026 (Callistus): someone who picked "18 or older" but is
                 under 18 gets a way forward right here. No under-18 account with a
                 guardian exists yet, so this opens the Under 18 page. */}

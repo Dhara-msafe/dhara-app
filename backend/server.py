@@ -33,7 +33,7 @@ from openai import AsyncOpenAI
 
 from services.llm_client import LlmChat, UserMessage, TextDelta, StreamDone, light_model, main_model
 
-from legal import TERMS_AND_CONDITIONS, TERMS_VERSION, DISCLAIMER_SHORT
+from legal import TERMS_AND_CONDITIONS, TERMS_VERSION, DISCLAIMER_SHORT, accepted_terms_version
 from mailer import send_email, password_reset_otp_email, account_deletion_otp_email, email_configured
 from corpus import (
     retrieve as corpus_retrieve,
@@ -2687,6 +2687,8 @@ async def log_consent(
         "user_id":          user["id"] if user else None,
         "anon_id":          body.anon_id if not user else None,
         "notice_version":   body.notice_version,
+        # The consent screen also asks for the Terms: keep which revision.
+        "legal_terms_version": TERMS_VERSION,
         "purposes":         purposes,
         "language":         body.language,
         "age_confirmed_18": body.age_confirmed_18,
@@ -2700,7 +2702,10 @@ async def log_consent(
         await db.users.update_one(
             {"id": user["id"]},
             {"$set": {
+                # terms_version holds the privacy NOTICE date (the app compares
+                # it to know if consent is current); the Terms revision is apart.
                 "terms_version":      body.notice_version,
+                "legal_terms_version": TERMS_VERSION,
                 "terms_accepted":     True,
                 "terms_accepted_at":  entry["timestamp"],
                 "consent_purposes":   purposes,
@@ -2741,10 +2746,14 @@ async def link_anonymous_consent(body: ConsentLinkIn, user: dict = Depends(curre
             sort=[("timestamp", -1)],
         )
         if latest and user.get("terms_version") != latest.get("notice_version"):
+            # Keep the Terms revision accepted at sign-up before terms_version
+            # becomes the notice date.
+            legal = accepted_terms_version(user) or latest.get("legal_terms_version")
             await db.users.update_one(
                 {"id": user["id"]},
                 {"$set": {
                     "terms_version":      latest.get("notice_version"),
+                    **({"legal_terms_version": legal} if legal else {}),
                     "terms_accepted":     True,
                     "terms_accepted_at":  latest.get("timestamp", now),
                     "consent_purposes":   latest.get("purposes"),
@@ -2770,7 +2779,8 @@ async def update_privacy_choices(
     now = datetime.now(timezone.utc).isoformat()
     await db.users.update_one(
         {"id": user["id"]},
-        {"$set": {"consent_purposes": new_purposes, "terms_accepted_at": now}},
+        # Not terms_accepted_at: a privacy choice does not accept the Terms again.
+        {"$set": {"consent_purposes": new_purposes}},
     )
     # Write a consent_log entry so every change is auditable
     await db.consent_log.insert_one({

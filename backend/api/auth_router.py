@@ -623,7 +623,7 @@ async def accept_terms(body: AcceptTermsIn, user: dict = Depends(current_user)):
     now = datetime.now(timezone.utc).isoformat()
     await db.users.update_one(
         {"id": user["id"]},
-        {"$set": {"terms_accepted": True, "terms_version": body.terms_version, "terms_accepted_at": now}},
+        {"$set": {"terms_accepted": True, "terms_version": body.terms_version, "legal_terms_version": body.terms_version, "terms_accepted_at": now}},
     )
     await db.terms_acknowledgements.insert_one({
         "id": str(uuid.uuid4()),
