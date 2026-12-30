@@ -47,12 +47,14 @@ test('Home Women\u2019s Shield title is one navy button into the Shield', () => 
   assert.doesNotMatch(home, /<Panel tone="blue" title="Women’s Shield"/);
 });
 
-test('Me has "Take the app tour"; first Ask visit runs the guide before the mic', () => {
+test('Me has "Take the app tour"; first Ask visit runs the guide, and closing it never starts the mic', () => {
   const me = readFileSync('app/(tabs)/me.tsx', 'utf8');
   assert.match(me, /key: 'me\.tour'/);
   // Batch A: the row opens a small menu (src/guide/TourMenu.tsx).
   assert.match(me, /<TourMenu visible=\{tourOpen\}/);
   const ask = readFileSync('app/(tabs)/index.tsx', 'utf8');
   assert.match(ask, /guideShouldShow\('ask'\)\.then/);
-  assert.match(ask, /onClose=\{onAskGuideClose\}/);
+  // 30 Dec 2026 (QA report): only a tap starts the mic.
+  assert.match(ask, /if \(!show\) startEntryMicRef\.current\(\);/);
+  assert.doesNotMatch(ask, /onAskGuideClose|pendingGuideMic/);
 });

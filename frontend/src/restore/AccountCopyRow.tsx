@@ -38,7 +38,7 @@ export function AccountCopyRow() {
         <Text style={s.sub}>{on ? 'A locked copy is in your account.' : 'Only on this phone'}</Text>
       </View>
       {busy ? <ActivityIndicator color={theme.colors.brand} /> : (
-        <Switch testID="account-copy-switch" accessibilityLabel="Copy in your account" accessibilityRole="switch" accessibilityState={{ checked: on }}
+        <Switch testID="account-copy-switch" accessibilityLabel="Copy in your account"
           value={on} onValueChange={change} trackColor={{ true: theme.colors.brandSecondary, false: theme.colors.borderStrong }} thumbColor={theme.colors.surface} />
       )}
     </View>

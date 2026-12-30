@@ -42,6 +42,7 @@ export default function Me() {
   const { interests, saveInterests, loaded } = useUserProfile();
   const { enabled: familyJourneyEnabled } = useFamilyJourneyEnabled();
   const [selected, setSelected] = useState<ProfileInterest[]>([]);
+  const [limitHint, setLimitHint] = useState(false); // tapped a 4th topic
   const [viewToken, setViewToken] = useState<string | null>(null);
   useEffect(() => { if (loaded) setSelected(interests); }, [loaded, interests]);
   useEffect(() => { if (token && user?.photo_url) getPhotoViewToken(token).then(setViewToken); }, [token, user?.photo_url]);
@@ -216,8 +217,10 @@ export default function Me() {
                     } else if (canPick) {
                       next = [...selected, interest.key];
                     } else {
+                      setLimitHint(true);
                       return;
                     }
+                    setLimitHint(false);
                     setSelected(next);
                     void saveInterests(next);
                   }}
@@ -238,7 +241,11 @@ export default function Me() {
               );
             })}
           </View>
-          {selected.length > 0 ? (
+          {limitHint ? (
+            <Text testID="interest-limit" style={styles.interestLimit} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              You can pick up to 3. Tap one to remove it first.
+            </Text>
+          ) : selected.length > 0 ? (
             <Text style={styles.interestSaved}>
               ✓ Saved · your home is now personalized
             </Text>
@@ -297,6 +304,7 @@ const styles = StyleSheet.create({
   chipLabel: { flex: 1, fontFamily: theme.fonts.bodySemiBold, fontSize: 12, color: c.ink, lineHeight: 17 },
   chipCheck: { width: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   interestSaved: { fontFamily: theme.fonts.body, fontSize: 12, color: '#087951', marginTop: 14, textAlign: 'center' },
+  interestLimit: { fontFamily: theme.fonts.body, fontSize: 13, color: c.error, marginTop: 14, textAlign: 'center' },
   interestHint: { fontFamily: theme.fonts.body, fontSize: 12, color: c.onSurfaceTertiary, marginTop: 14, textAlign: 'center' },
   signout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: c.surface, borderRadius: 16, borderWidth: 1, borderColor: c.lines, paddingVertical: 16, marginTop: 20 },
   signoutTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.error },

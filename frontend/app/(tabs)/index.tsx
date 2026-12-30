@@ -53,7 +53,8 @@ import { canSpeakNow, noteAudioInterruption, noteSpeakIntent, noteAutoReadQuesti
 import { VoiceStateMachine } from '@/src/voice/core/voiceStateMachine';
 import { needsConfirmation } from '@/src/voice/core/voicePolicy';
 import { classifyFact } from '@/src/voice/factClassifier';
-import { addBookmark } from '@/src/bookmarks';
+import { addBookmark, loadLocal } from '@/src/bookmarks';
+import { questionFor, withSavedMarks } from '@/src/chat/savedMarks';
 import { ReportAnswer } from '@/src/chat/ReportAnswer';
 import { comingSoonFor } from '@/src/preview/comingSoon';
 import { t } from '@/src/i18n';
@@ -149,6 +150,10 @@ export default function ChatScreen() {
   const [inputFocused, setInputFocused] = useState(false);
   const [askTopic, setAskTopic] = useState<string | null>(null);
   const hideKeyboard = useCallback(() => { inputRef.current?.blur(); Keyboard.dismiss(); }, []);
+  // Web: pressing Send or the mic took focus from the box, the typing bar moved
+  // down before the finger or mouse was up, and the first tap was lost. Keep the
+  // focus until the tap is done; the button then closes the keyboard itself.
+  const keepTypingBarStill: any = Platform.OS === 'web' ? { onMouseDown: (e: any) => e.preventDefault() } : {};
   // Opening the keyboard must not hide the newest message behind it.
   useEffect(() => {
     if (!inputFocused) return;
@@ -2208,12 +2213,9 @@ export default function ChatScreen() {
       startEntryMicRef.current();
       return;
     }
-    // Owner, 20 Dec 2026: the very first time, the Ask guide runs first and
-    // the mic turns on when it is over (ASK_GUIDE onClose below).
-    guideShouldShow('ask').then((show) => {
-      if (show) { pendingGuideMic.current = true; return; }
-      startEntryMicRef.current();
-    });
+    // 30 Dec 2026 (QA report): the very first time, only the Ask guide opens.
+    // Closing it used to turn the mic on by itself; now she taps the mic.
+    guideShouldShow('ask').then((show) => { if (!show) startEntryMicRef.current(); });
   }, [focused, entryParams.autostartMic, token, recording, transcribing, streaming, router, notify]);
 
   const startEntryMic = () => {
@@ -2231,18 +2233,12 @@ export default function ChatScreen() {
   };
   const startEntryMicRef = useRef(startEntryMic);
   startEntryMicRef.current = startEntryMic;
-  const pendingGuideMic = useRef(false);
   const [askGuideDeferred, setAskGuideDeferred] = useState(false);
   useEffect(() => { if (!focused) setAskGuideDeferred(false); }, [focused]);
-  const onAskGuideClose = useCallback(() => {
-    if (!pendingGuideMic.current) return;
-    pendingGuideMic.current = false;
-    startEntryMicRef.current();
-  }, []);
 
   // Tabs stay mounted: unmount-only cleanup does not stop the microphone.
   useEffect(() => {
-    if (!focused) { pendingGuideMic.current = false; onLockedCancel(); stopCloudTTS(); stopNativeTTS(); }
+    if (!focused) { onLockedCancel(); stopCloudTTS(); stopNativeTTS(); }
   }, [focused, onLockedCancel, stopCloudTTS]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
@@ -2513,18 +2509,22 @@ export default function ChatScreen() {
 
   /** Minimum pixel height the chat zone must occupy (40% of screen) */
 
+  // The bookmark follows the Saved answers list: checked when Ask comes back on
+  // screen (an answer may have been deleted there) and when an old chat opens.
+  useEffect(() => {
+    if (!focused || !chatIsActive || streaming) return;
+    let live = true;
+    loadLocal().then((items) => { if (live) setMessages((prev) => withSavedMarks(prev, items)); }).catch(() => {});
+    return () => { live = false; };
+  }, [focused, chatIsActive, streaming, sessionId]);
+
   /** Keep an answer on this phone so it opens with no network at all. */
   const saveAnswer = useCallback(
     async (m: Msg) => {
       if (!m.content.trim()) return;
-      const idx = messages.findIndex((x) => x.id === m.id);
-      const question =
-        idx > 0
-          ? [...messages.slice(0, idx)].reverse().find((x) => x.role === 'user')?.content || ''
-          : '';
       try {
         await addBookmark(API_BASE as string, token, {
-          question,
+          question: questionFor(messages, m.id),
           answer: m.content,
           language: language.code,
           citations: (m.citations || []) as any,
@@ -3406,7 +3406,8 @@ export default function ChatScreen() {
             ) : (!recording && input.trim().length > 0) ? (
               <Pressable
                 testID="send-button"
-                onPress={() => send(input)}
+                {...keepTypingBarStill}
+                onPress={() => { if (Platform.OS === 'web') hideKeyboard(); send(input); }}
                 disabled={streaming}
                 style={(s) => [styles.send, focusRingStyle(s)]}
                 accessibilityRole="button"
@@ -3420,7 +3421,8 @@ export default function ChatScreen() {
               // the web: one tap opens the pop-up, Done or Cancel closes it.
               <Pressable
                 testID="mic-button"
-                onPress={onWebMicPress}
+                {...keepTypingBarStill}
+                onPress={() => { hideKeyboard(); onWebMicPress(); }}
                 style={(s) => [recording ? styles.micRecording : styles.mic, focusRingStyle(s)]}
                 accessibilityRole="button"
                 accessibilityLabel={recording ? 'Stop recording and send' : 'Record a voice message'}
@@ -3598,7 +3600,7 @@ export default function ChatScreen() {
         </View>
       </Modal>
       {/* Screen guide, first open after install (owner, 20 Dec 2026). */}
-      <ScreenGuide screen="ask" steps={ASK_GUIDE} ready={!recording && !transcribing && !paywall && !askGuideDeferred} onClose={onAskGuideClose} />
+      <ScreenGuide screen="ask" steps={ASK_GUIDE} ready={!recording && !transcribing && !paywall && !askGuideDeferred} />
     </SafeAreaView>
   );
 }
