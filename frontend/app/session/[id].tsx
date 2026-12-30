@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Platform } from 'react-native';
+import { continueInAsk } from '@/src/chat/continuedChat';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -12,6 +13,7 @@ import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { ReportAnswer } from '@/src/chat/ReportAnswer';
 import { canSpeakNow, noteSpeakIntent } from '@/src/voice/speechGate';
+import { focusRingStyle } from '@/src/a11yFocus';
 
 type Msg = { id: string; role: string; content: string };
 type Session = { id: string; title: string; language: string };
@@ -42,7 +44,7 @@ export default function SessionView() {
         const data = await r.json();
         if (!r.ok || !Array.isArray(data.messages)) return;
         setSession(data.session);
-        setMessages(data.messages);
+        setMessages(data.messages.filter((m: any) => m?.content?.trim())); // failed answers were saved empty
       } catch {}
       finally { setLoading(false); }
     })();
@@ -163,6 +165,26 @@ export default function SessionView() {
           ))}
         </ScrollView>
       )}
+      {/* 30 Dec 2026 (QA report): an old chat could be read but not continued. */}
+      {!loading && !!session && messages.length > 0 && (
+        <View style={styles.footer}>
+          <Pressable
+            testID="continue-chat"
+            accessibilityRole="button"
+            accessibilityLabel="Continue this chat"
+            style={(s) => [styles.continueBtn, s.pressed && { opacity: 0.8 }, focusRingStyle(s)]}
+            onPress={() => {
+              stopSpeaking();
+              continueInAsk(id, messages);
+              // Back to the Ask screen already open below; navigate() would open a second one.
+              router.dismissTo('/(tabs)');
+            }}
+          >
+            <Ionicons name="chatbubble-ellipses-outline" size={20} color={theme.colors.onBrandPrimary} />
+            <Text style={styles.continueText}>Continue this chat</Text>
+          </Pressable>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -184,4 +206,7 @@ const styles = StyleSheet.create({
   msgText: { fontSize: 13, lineHeight: 19 },
   userText: { color: theme.colors.onBrandPrimary },
   aiText: { color: theme.colors.onSurface },
+  footer: { padding: theme.spacing.lg, borderTopWidth: 1, borderTopColor: theme.colors.divider, backgroundColor: theme.colors.surface },
+  continueBtn: { minHeight: 52, borderRadius: theme.radius.lg, backgroundColor: theme.colors.brand, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: theme.spacing.lg },
+  continueText: { flexShrink: 1, fontSize: 16, fontFamily: 'InterBold', color: theme.colors.onBrandPrimary, textAlign: 'center' },
 });

@@ -2309,9 +2309,10 @@ async def get_my_data_summary(user: dict = Depends(current_user)):
     """Return a structured summary of everything stored for the user.
     Used by the 'My Data' portal (Settings → My Data) — T&C v2.0 clause 10.3."""
     uid = user["id"]
-    msg_count   = await db.messages.count_documents({"user_id": uid})
+    from services.data_export import count_questions, count_saved_answers
+    msg_count   = await count_questions(db, uid)
     fir_count   = await db.fir_sessions.count_documents({"user_id": uid})
-    saved_count = await db.saved_answers.count_documents({"user_id": uid})
+    saved_count = await count_saved_answers(db, uid)
     consent_entry = await db.consent_log.find_one(
         # The yes/no to the account copy is logged too, but is not the notice.
         {"user_id": uid, "event": {"$nin": ["account_copy_on", "account_copy_off"]}},
@@ -2372,18 +2373,20 @@ async def export_my_data(user: dict = Depends(current_user)):
     uid = user["id"]
     messages      = await db.messages.find({"user_id": uid, "purged": {"$ne": True}}, {"_id": 0}).sort("created_at", 1).to_list(5000)
     fir_sessions  = await db.fir_sessions.find({"user_id": uid}, {"_id": 0}).sort("updated_at", -1).to_list(200)
-    saved_answers = await db.saved_answers.find({"user_id": uid}, {"_id": 0}).to_list(500)
+    from services.data_export import saved_answers as _saved_answers, circle_and_journeys
+    saved_answers = await _saved_answers(db, uid)
     consent_log   = await db.consent_log.find({"user_id": uid}, {"_id": 0}).sort("timestamp", 1).to_list(100)
     grievances    = await db.grievance_tickets.find({"user_id": uid}, {"_id": 0}).sort("created_at", -1).to_list(50)
     reports       = await db.answer_reports.find({"user_id": uid}, {"_id": 0}).sort("created_at", -1).to_list(500)
     return {
         "exported_at":    datetime.now(timezone.utc).isoformat(),
-        "schema_version": "2.0",
+        "schema_version": "2.1",
         "profile":        {k: v for k, v in user.items() if k not in ("password_hash", "_id")},
         "consent_log":    consent_log,
         "messages":       messages,
         "fir_sessions":   fir_sessions,
         "saved_answers":  saved_answers,
+        **await circle_and_journeys(db, uid),
         "grievances":     grievances,
         "answer_reports": reports,
         "account_copy":   await _export_account_copy(uid),
