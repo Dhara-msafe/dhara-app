@@ -34,3 +34,11 @@ test('closing the Ask guide never starts the mic; only a tap does', () => {
   assert.match(s, /if \(!show\) startEntryMicRef\.current\(\);/);
   assert.doesNotMatch(s, /onAskGuideClose|pendingGuideMic/);
 });
+
+test('Edit profile checks the birth date with the same rules as sign-up', () => {
+  const s = read('app', 'edit-profile.tsx');
+  assert.match(s, /dobProblem\(`\$\{d\}\/\$\{m\}\/\$\{y\}`\)/);
+  assert.match(s, /return dob \? dobIsoProblem\(dob\) : null;/);
+  assert.match(s, /dobIsoProblem\(dob\) === null\s*\? <Text[^>]*>✓ Age confirmed 18\+/);
+  assert.doesNotMatch(s, /new Date\(dob\)/);
+});
