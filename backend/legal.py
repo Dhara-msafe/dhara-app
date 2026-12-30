@@ -1,14 +1,15 @@
 """Terms & disclaimers for DHARA.
+Version 2.2 (30 Dec 2026): the app is free for now (clauses 9.1 to 9.3, 10.5).
 Version 2.1 (29 Dec 2026): Calviltech Digital Solutions Private Limited, Pune,
 is the only operator. Version 2.0 (Sept 2026) aligned the Terms with the DPDP
 Act 2023 (India) and removed the personal name from the liability and
 indemnity clauses.
 """
 
-TERMS_VERSION = "2.1"
+TERMS_VERSION = "2.2"
 
 TERMS_AND_CONDITIONS = """TERMS AND CONDITIONS OF USE — DHARA
-Version 2.1 · Effective: 29 December 2026 · Last Updated: 29 December 2026
+Version 2.2 · Effective: 30 December 2026 · Last Updated: 30 December 2026
 
 Calviltech Digital Solutions Private Limited, Pune, Maharashtra, India
 
@@ -94,9 +95,9 @@ Calviltech Digital Solutions Private Limited, Pune, Maharashtra, India
    8.9 Access to your FIR Draft is restricted to your authenticated account. No other user, administrator, or staff member can view your draft content except where required by a valid court order or lawful compulsion.
 
 9. PAYMENTS
-   9.1 Core rights-lookup functionality is provided free of charge.
-   9.2 Certain features are chargeable. Prices are displayed before purchase.
-   9.3 Payments are collected and processed by Calviltech Digital Solutions Private Limited.
+   9.1 The Application is free to use for now, including all its features. We do not take any payment.
+   9.2 If we introduce paid features later, we will show the price and ask for your agreement before any purchase.
+   9.3 Clauses 9.4 to 9.6 apply only if paid features are introduced. Payments would then be collected by Calviltech Digital Solutions Private Limited.
    9.4 Payments are processed by third-party payment providers subject to their own terms. We do not store your full payment card or UPI details.
    9.5 Except where required by applicable consumer protection law, payments are non-refundable. Where a payment is taken but the purchased feature is not delivered due to a fault on our side, we will either deliver the feature or refund that payment.
    9.6 You may raise a payment issue through the Application. We will respond within a reasonable period.
@@ -111,7 +112,7 @@ Calviltech Digital Solutions Private Limited, Pune, Maharashtra, India
         • Chat history and legal queries: retained for 2 years from last activity, or until account deletion
         • FIR Drafts and interview answers: retained while your account is active, deleted within 30 days of account deletion
         • Voice recordings: not retained; deleted immediately after transcription
-        • Payment records: retained as required by applicable tax law (typically 7 years)
+        • Payment records (none while the Application is free): retained as required by applicable tax law (typically 7 years)
         • Consent records: retained indefinitely as evidence of lawful processing
         • OTP and authentication logs: retained for 90 days
     10.6 Account deletion: You may delete your account at any time through Settings > My Data > Delete Account. Deletion is immediate and permanent within 30 days. After deletion, only the consent log entry and the minimum data required for legal obligations are retained, in anonymised form.
