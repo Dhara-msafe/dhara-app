@@ -10,6 +10,7 @@ import { consentStrings, CONSENT_NOTICE_VERSION } from '@/src/consentStrings';
 import { consentCopy } from '@/src/consentCopy';
 import { CONSENT_ANON_KEY, saveConsentLocally } from '@/src/consentStorage';
 import { ConsentTermsModal } from '@/src/components/ConsentTermsModal';
+import { ConsentNoticeRows, ConsentPoints, type NoticeRow } from '@/src/components/ConsentNoticeRows';
 import { ConsentPublicHelp } from '@/src/components/ConsentPublicHelp';
 import { getAppLang } from '@/src/lang/store';
 import { translate } from '@/src/lang/translate';
@@ -32,8 +33,8 @@ const colors = theme.colors;
  * control announces its name, role and on/off state to screen readers —
  * the age pair becomes a labelled radiogroup, the two required checkboxes
  * get explicit accessible names (today the name is derived from child
- * text, which some readers skip), and the two optional Switch controls
- * (kept as switches per owner decision, 21 Nov) get an explicit switch
+ * text, which some readers skip), and the optional Switch control
+ * (kept as a switch per owner decision, 21 Nov) gets an explicit switch
  * role and checked state. OFF (the default, including when the env var is
  * unset): today's markup byte-for-byte. Defaults, visible labels, saved
  * records and layout are identical either way; consentStrings is untouched
@@ -42,7 +43,6 @@ const colors = theme.colors;
 const UI_V22_P4 = process.env.EXPO_PUBLIC_UI_V22_P4 === 'true';
 
 const PLACEHOLDERS: Record<string, string> = {
-  '{{DATA_LOCATION}}': 'India (cloud-hosted, encrypted at rest)',
   '{{GRIEVANCE_OFFICER_NAME}}': grievanceOfficerName,
   '{{GRIEVANCE_EMAIL}}': grievanceContactEmail,
 };
@@ -64,8 +64,8 @@ export default function ConsentScreen() {
   const { mode, next } = useLocalSearchParams<{ mode?: string; next?: string }>();
   // B-81: this same screen is reused from Settings/Data & Privacy's "Withdraw
   // consent" action (routed as /consent?mode=update) for an ALREADY-signed-up,
-  // already-consented user who only wants to flip their two optional
-  // (analytics/updates) choices -- not redo age/terms/required-data consent.
+  // already-consented user who only wants to flip their optional
+  // (analytics) choice -- not redo age/terms/required-data consent.
   const isUpdateMode = mode === 'update';
   const { token, user, language, refreshUser, continueAsGuest } = useAuth();
   const langCode = consentStrings[language.code] ? language.code : 'en';
@@ -75,6 +75,7 @@ export default function ConsentScreen() {
   const [termsTicked, setTerms] = useState(false);
   const [dataTicked, setData] = useState(false);
   const [analytics, setAnalytics] = useState(false);
+  // No switch on screen: DHARA sends no updates today. An earlier choice is kept as it was.
   const [updates, setUpdates] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -93,6 +94,27 @@ export default function ConsentScreen() {
     setUpdates(!!user.consent_purposes?.updates);
   }, [isUpdateMode, user]);
   const canContinue = age === '18+' && termsTicked && dataTicked;
+  // 30 Dec 2026: the notice shows four main points and five rows that open to
+  // the full text, so nothing is left out but the page stays short.
+  const noticeRows: NoticeRow[] = [
+    { id: 'collect', heading: strings.collect_heading, sub: strings.collect_sub,
+      items: strings.collect_items.map((text, i) => ({ id: `consent-collect-item-${i}`, text })) },
+    { id: 'who', heading: strings.who_heading, sub: strings.who_sub,
+      items: strings.who_items.map((text, i) => ({ id: `consent-who-item-${i}`, text })) },
+    { id: 'never', heading: strings.not_do_heading, sub: strings.not_do_sub,
+      items: strings.not_do_items.map((text, i) => ({ id: `consent-never-item-${i}`, text })) },
+    { id: 'storage', heading: strings.storage_heading, sub: strings.storage_sub,
+      items: [
+        { id: 'consent-storage-notice', text: fillPlaceholders(strings.storage) },
+        { id: 'consent-delete-notice', text: strings.delete_text },
+      ] },
+    { id: 'rights', heading: strings.rights_heading, sub: strings.rights_sub,
+      items: [
+        { id: 'consent-rights-notice', text: strings.rights_body },
+        ...(showGrievanceLine && !!strings.grievance
+          ? [{ id: 'consent-grievance-notice', text: fillPlaceholders(strings.grievance) }] : []),
+      ] },
+  ];
   const guidance = age === 'under18' ? copy.under18
     : !age ? copy.ageRequired : !termsTicked ? copy.termsRequired
       : !dataTicked ? copy.dataRequired : copy.ready;
@@ -203,8 +225,8 @@ export default function ConsentScreen() {
       <ScrollView testID="consent-scroll" style={styles.scroll} contentContainerStyle={styles.content}>
         {isUpdateMode ? (
           // ── B-81: update mode — an already-consented user revisiting their
-          // optional choices. No age/terms/required-data re-confirmation;
-          // just show the CURRENT state of the two optional toggles. ──────
+          // optional choice. No age/terms/required-data re-confirmation;
+          // just show the CURRENT state of the optional toggle. ──────
           <View style={styles.titleRow}>
             <Image source={require('../assets/images/dhara_logo_badge.png')} style={styles.logoBox} accessibilityLabel="DHARA" resizeMode="contain" />
             <Text testID="consent-title" style={[styles.title, { flex: 1 }]}>{copy.updateHeading}</Text>
@@ -219,54 +241,30 @@ export default function ConsentScreen() {
             <SosPill112 testID="consent-sos" />
             </View>
             <Text testID="consent-intro" style={styles.intro}>{strings.intro}</Text>
-            <Pressable testID="consent-open-terms-top" accessibilityRole="button" onPress={() => setShowTerms(true)} style={(s) => [styles.termsLink, focusRingStyle(s)]}>
-              <Ionicons name="document-text-outline" size={20} color={colors.primary} />
-              <Text style={styles.linkText}>{copy.termsLink}</Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-            </Pressable>
-            <Text testID="consent-notice-version" style={styles.note}>Privacy notice · {CONSENT_NOTICE_VERSION}</Text>
-            <Pressable
-              testID="consent-read-full-privacy"
-              accessibilityRole="link"
-              accessibilityLabel={strings.read_full}
-              onPress={() => openStaticPage(privacyPolicyUrl)}
-              style={(s) => [styles.termsLink, focusRingStyle(s)]}>
-              <Ionicons name="open-outline" size={20} color={colors.primary} />
-              <Text style={styles.linkText}>{strings.read_full}</Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-            </Pressable>
-            <Text testID="consent-collect-heading" style={styles.sectionHeading}>{strings.collect_heading}</Text>
-            {strings.collect_items.map((item, i) => (
-              <View key={item} style={styles.bulletRow}>
-                <Ionicons name="checkmark-circle-outline" size={18} color={colors.success} />
-                <Text testID={`consent-collect-item-${i}`} style={styles.bulletText}>{item}</Text>
-              </View>
-            ))}
-            <Text testID="consent-never-heading" style={styles.sectionHeading}>{strings.not_do_heading}</Text>
-            {strings.not_do_items.map((item, i) => (
-              <View key={item} style={styles.bulletRow}>
-                <Ionicons name="close-circle-outline" size={18} color={colors.error} />
-                <Text testID={`consent-never-item-${i}`} style={styles.bulletText}>{item}</Text>
-              </View>
-            ))}
-            <View style={styles.infoBox}><Text testID="consent-storage-notice" style={styles.infoText}>{fillPlaceholders(strings.storage)}</Text></View>
-            <Text testID="consent-rights-heading" style={styles.sectionHeading}>{strings.rights_heading}</Text>
-            <Text testID="consent-rights-notice" style={styles.bodyText}>{strings.rights_body}</Text>
-            {showGrievanceLine && (
-              <View style={styles.infoBox}><Text testID="consent-grievance-notice" style={styles.infoText}>{fillPlaceholders(strings.grievance)}</Text></View>
-            )}
+            <ConsentPoints points={strings.points} />
+            <ConsentNoticeRows rows={noticeRows} />
+            <View style={styles.noticeLinks}>
+              <Pressable testID="consent-read-full-privacy" accessibilityRole="link" accessibilityLabel={strings.read_full}
+                onPress={() => openStaticPage(privacyPolicyUrl)} style={(s) => [styles.noticeLink, focusRingStyle(s)]}>
+                <Text style={styles.linkText}>{strings.read_full}</Text>
+              </Pressable>
+              <Pressable testID="consent-open-terms" accessibilityRole="button" accessibilityLabel={copy.termsLink}
+                onPress={() => setShowTerms(true)} style={(s) => [styles.noticeLink, focusRingStyle(s)]}>
+                <Text style={styles.linkText}>{copy.termsTitle}</Text>
+              </Pressable>
+            </View>
 
             <View style={styles.divider} />
             <Text style={styles.sectionLabel}>REQUIRED TO USE DHARA</Text>
             <Text testID="consent-age-heading" style={styles.sectionHeading}>{copy.ageHeading}</Text>
-            <View style={styles.radioGroup}
+            <View style={[styles.radioGroup, styles.radioPair]}
               {...(UI_V22_P4 ? { accessibilityRole: 'radiogroup' as const, accessibilityLabel: copy.ageHeading, role: 'radiogroup' as const } : {})}>
               {(['18+', 'under18'] as const).map(value => (
                 <Pressable key={value} testID={value === '18+' ? 'consent-age-adult' : 'consent-age-under18'}
                   {...(UI_V22_P4 ? { accessibilityLabel: value === '18+' ? strings.age_label : strings.age_under_label } : {})}
                   aria-checked={age === value} aria-disabled={saving}
                   accessibilityRole="radio" accessibilityState={{ checked: age === value, disabled: saving }} disabled={saving}
-                  style={(state) => [styles.radioBtn, age === value && styles.radioSelected, state.pressed && styles.pressed, focusRingStyle(state)]}
+                  style={(state) => [styles.radioBtn, styles.radioHalf, age === value && styles.radioSelected, state.pressed && styles.pressed, focusRingStyle(state)]}
                   onPress={() => setAge(value)}>
                   <Ionicons name={age === value ? 'radio-button-on' : 'radio-button-off'} size={22} color={age === value ? colors.primary : colors.onSurfaceTertiary} />
                   <Text style={styles.radioLabel}>{value === '18+' ? strings.age_label : strings.age_under_label}</Text>
@@ -285,12 +283,6 @@ export default function ConsentScreen() {
               </Pressable>
             </View>}
 
-            <View style={styles.divider} />
-            <Pressable testID="consent-open-terms" accessibilityRole="button" onPress={() => setShowTerms(true)} style={(s) => [styles.termsLink, focusRingStyle(s)]}>
-              <Ionicons name="document-text-outline" size={20} color={colors.primary} />
-              <Text style={styles.linkText}>{copy.termsLink}</Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.primary} />
-            </Pressable>
             <Pressable testID="consent-terms-checkbox" accessibilityRole="checkbox" aria-checked={termsTicked} aria-disabled={saving} accessibilityState={{ checked: termsTicked, disabled: saving }}
               {...(UI_V22_P4 ? { accessibilityLabel: strings.terms_checkbox } : {})}
               disabled={saving} style={(s) => [styles.checkRow, focusRingStyle(s)]} onPress={() => setTerms(v => !v)}>
@@ -317,19 +309,13 @@ export default function ConsentScreen() {
             {...(UI_V22_P4 ? (SWITCH_A11Y_PROPS ? { accessibilityRole: 'switch' as const, accessibilityState: { checked: analytics, disabled: saving } } : {}) : {})}
             trackColor={{ false: colors.border, true: colors.primary }} thumbColor={colors.onBrandPrimary} />
         </View>
-        <View style={styles.toggleRow}>
-          <Text testID="consent-updates-label" style={styles.toggleLabel}>{strings.optional_updates}</Text>
-          <Switch testID="consent-updates-switch" accessibilityLabel={strings.optional_updates} disabled={saving} value={updates} onValueChange={setUpdates}
-            {...(UI_V22_P4 ? (SWITCH_A11Y_PROPS ? { accessibilityRole: 'switch' as const, accessibilityState: { checked: updates, disabled: saving } } : {}) : {})}
-            trackColor={{ false: colors.border, true: colors.primary }} thumbColor={colors.onBrandPrimary} />
-        </View>
-        {!isUpdateMode && <Text testID="consent-disclaimer" style={styles.note}>{strings.disclaimer}</Text>}
-        {/* ── Design v2.2: "You get a record" card ── */}
         {!isUpdateMode && (
-          <View style={styles.recordCard}>
-            <Text testID="consent-record-note" style={styles.recordCardText}>
+          <View style={styles.smallPrint}>
+            <Text testID="consent-disclaimer" style={styles.smallPrintText}>{strings.disclaimer}</Text>
+            <Text testID="consent-record-note" style={styles.smallPrintText}>
               We save the choices you make here, with the date. If you have an account, you can change them any time in Settings.
             </Text>
+            <Text testID="consent-notice-version" style={styles.smallPrintText}>Privacy notice · {CONSENT_NOTICE_VERSION}</Text>
           </View>
         )}
       </ScrollView>
