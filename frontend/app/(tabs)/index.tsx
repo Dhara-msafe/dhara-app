@@ -150,6 +150,10 @@ export default function ChatScreen() {
   const [inputFocused, setInputFocused] = useState(false);
   const [askTopic, setAskTopic] = useState<string | null>(null);
   const hideKeyboard = useCallback(() => { inputRef.current?.blur(); Keyboard.dismiss(); }, []);
+  // Web: pressing Send or the mic took focus from the box, the typing bar moved
+  // down before the finger or mouse was up, and the first tap was lost. Keep the
+  // focus until the tap is done; the button then closes the keyboard itself.
+  const keepTypingBarStill: any = Platform.OS === 'web' ? { onMouseDown: (e: any) => e.preventDefault() } : {};
   // Opening the keyboard must not hide the newest message behind it.
   useEffect(() => {
     if (!inputFocused) return;
@@ -3402,7 +3406,8 @@ export default function ChatScreen() {
             ) : (!recording && input.trim().length > 0) ? (
               <Pressable
                 testID="send-button"
-                onPress={() => send(input)}
+                {...keepTypingBarStill}
+                onPress={() => { if (Platform.OS === 'web') hideKeyboard(); send(input); }}
                 disabled={streaming}
                 style={(s) => [styles.send, focusRingStyle(s)]}
                 accessibilityRole="button"
@@ -3416,7 +3421,8 @@ export default function ChatScreen() {
               // the web: one tap opens the pop-up, Done or Cancel closes it.
               <Pressable
                 testID="mic-button"
-                onPress={onWebMicPress}
+                {...keepTypingBarStill}
+                onPress={() => { hideKeyboard(); onWebMicPress(); }}
                 style={(s) => [recording ? styles.micRecording : styles.mic, focusRingStyle(s)]}
                 accessibilityRole="button"
                 accessibilityLabel={recording ? 'Stop recording and send' : 'Record a voice message'}

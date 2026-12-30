@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { UI_V22_P6 } from '@/src/uiV22Flags';
@@ -19,6 +19,8 @@ const HELPLINES: Helpline[] = [
   { label: 'Child Helpline', number: '1098', icon: 'happy' },
   { label: 'Legal Aid (NALSA)', number: '15100', icon: 'briefcase' },
   { label: 'Ambulance', number: '108', icon: 'medkit' },
+  { label: 'Cyber Fraud (report fast)', number: '1930', icon: 'laptop' },
+  { label: 'Human Rights Commission', number: '14433', icon: 'people' },
 ];
 
 /** Small round SOS on Me and Settings. Opens the list of helplines. */
@@ -43,6 +45,8 @@ export function SOSButton({ testID = 'sos-button' }: { testID?: string }) {
                 <Ionicons name="close" size={24} color={theme.colors.onSurfaceSecondary} />
               </Pressable>
             </View>
+            {/* Scrolls on small phones, so Close and 112 stay in view. */}
+            <ScrollView testID="sos-list" style={{ flexShrink: 1 }} bounces={false}>
             {HELPLINES.map((h) => (UI_V22_P6 ? (
               /* v2.2 phase 6: same control as the Emergency 112 button —
                  openPhone() via the Outbound Guard; number stays selectable. */
@@ -83,6 +87,7 @@ export function SOSButton({ testID = 'sos-button' }: { testID?: string }) {
               <Text testID="sos-dial-status" style={styles.note} accessibilityLiveRegion="polite" accessibilityRole="alert" selectable>{dialStatus}</Text>
             )}
             <Text style={styles.note}>{UI_V22_P6 ? `${DIAL_LIST_NOTE} Dhara is not an emergency service.` : 'Calling will be enabled in a future update. Dhara is not an emergency service.'}</Text>
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -97,6 +102,7 @@ const styles = StyleSheet.create({
   dotText: { color: '#FFFFFF', fontFamily: theme.fonts.displayBold, fontSize: 11.5, letterSpacing: 0.4 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
   sheet: {
+    maxHeight: '92%',
     backgroundColor: theme.colors.surface,
     borderTopLeftRadius: theme.radius.lg,
     borderTopRightRadius: theme.radius.lg,

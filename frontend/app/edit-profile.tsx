@@ -59,6 +59,18 @@ export default function EditProfileScreen() {
   const [gender, setGender] = useState<Gender | null>((user as any)?.gender ?? null);
   const [dob,    setDob]    = useState<string>((user as any)?.dob ?? '');
 
+  // After a page refresh the account loads later than this screen: fill the
+  // boxes once when it arrives, never over something being typed.
+  const filledFor = React.useRef<string | undefined>(user?.id);
+  React.useEffect(() => {
+    if (!user || filledFor.current === user.id) return;
+    filledFor.current = user.id;
+    setName(user.name || '');
+    setPhone(user.phone || '');
+    setGender((user as any).gender ?? null);
+    setDob((user as any).dob ?? '');
+  }, [user]);
+
   const [saving,     setSaving]     = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [viewToken,  setViewToken]  = useState<string | null>(null);

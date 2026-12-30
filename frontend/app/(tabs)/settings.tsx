@@ -4,6 +4,7 @@ import { View, Text, StyleSheet, ScrollView, Pressable, Modal, Platform, Switch,
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { crossAlert } from '@/src/utils/crossAlert';
 import Slider from '@react-native-community/slider';
+import { volumeForKey } from '@/src/volumeKeys';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -367,8 +368,6 @@ export default function Settings() {
             <Switch
               testID="voice-read-aloud-switch"
               accessibilityLabel="Voice: read answers aloud"
-              accessibilityRole="switch"
-              accessibilityState={{ checked: voiceOn }}
               value={voiceOn}
               onValueChange={(v) => { setVoiceOn(v); void setVoiceReadAloud(v); }}
               trackColor={{ true: theme.colors.brandSecondary, false: theme.colors.borderStrong }}
@@ -407,8 +406,6 @@ export default function Settings() {
             <Switch
               testID="light-mode-switch"
               accessibilityLabel="Light mode"
-              accessibilityRole="switch"
-              accessibilityState={{ checked: GLASS_LITE }}
               value={GLASS_LITE}
               onValueChange={(v) => switchGlassLevel(v ? 'lite' : 'full')}
               trackColor={{ true: theme.colors.brandSecondary, false: theme.colors.borderStrong }}
@@ -427,8 +424,6 @@ export default function Settings() {
           <Switch
             testID="guide-speak-switch"
             accessibilityLabel={guideWords.speakSetting}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: guideSpeak }}
             value={guideSpeak}
             onValueChange={(v) => { setGuideSpeakState(v); void setGuideSpeak(v); }}
             trackColor={{ true: theme.colors.brandSecondary, false: theme.colors.borderStrong }}
@@ -492,6 +487,21 @@ export default function Settings() {
           </View>
           <Slider
             testID="tts-volume-slider"
+            accessibilityLabel="Speaker volume"
+            {...(Platform.OS === 'web' ? ({
+              // The web slider gives a screen reader no value and takes no keys.
+              'aria-valuemin': 0,
+              'aria-valuemax': 100,
+              'aria-valuenow': Math.round(ttsVolume * 100),
+              'aria-valuetext': `${Math.round(ttsVolume * 100)}%`,
+              tabIndex: 0,
+              onKeyDown: (e: any) => {
+                const next = volumeForKey(e.nativeEvent?.key ?? e.key, ttsVolume);
+                if (next === null) return;
+                e.preventDefault?.();
+                setTtsVolume(next);
+              },
+            } as any) : {})}
             style={{ alignSelf: 'stretch', height: 36, marginTop: theme.spacing.sm, marginHorizontal: 4 }}
             minimumValue={0}
             maximumValue={1}

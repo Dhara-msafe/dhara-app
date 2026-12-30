@@ -2448,6 +2448,7 @@
  "Select a State first": "पहले राज्य चुनें",
  "Select State / UT": "राज्य चुनें",
  "Select District": "ज़िला चुनें",
+ "You can pick up to 3. Tap one to remove it first.": "आप 3 तक ही चुन सकते हैं। पहले एक पर टैप करके उसे हटाएँ।",
  "Select up to 3 topics — home, suggestions & rights adapt": "3 तक विषय चुनें: होम, सुझाव और अधिकार उसी हिसाब से बदलेंगे",
  "{0} · {1} {2} of {3} · {4}": "{0} · {1} {2}/{3} · {4}",
  "{0} · {1} {2} of {3}": "{0} · {1} {2}/{3}",
