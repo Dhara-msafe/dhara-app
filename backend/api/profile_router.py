@@ -38,8 +38,7 @@ from dependencies import db, current_user, current_user_optional, logger
 from config.settings import JWT_SECRET, JWT_ALG
 from services.object_storage import put_object, get_object, APP_NAME
 from services.invite_linker import link_pending_invites
-
-_GENDER_VALUES = frozenset({"female", "male", "other", "prefer_not_to_say"})
+from services.profile_fields import GENDER_VALUES as _GENDER_VALUES
 
 _PHOTO_TOKEN_PURPOSE = "photo_view"
 _PHOTO_TOKEN_MINUTES = 30
@@ -85,7 +84,7 @@ class EditProfileIn(BaseModel):
     # Phone is editable; same 6-20-character rule as the register form.
     phone: Optional[str] = None
     # Optional demographic fields — absent keeps the existing stored value.
-    gender: Optional[str] = None   # female | male | other | prefer_not_to_say
+    gender: Optional[str] = None   # female | male | transgender | other | prefer_not_to_say
     dob: Optional[str] = None      # YYYY-MM-DD; server validates 18+
 
 
@@ -205,7 +204,7 @@ async def edit_profile(body: EditProfileIn, user: dict = Depends(current_user)):
         if body.gender not in _GENDER_VALUES:
             raise HTTPException(
                 400,
-                "gender must be one of: female, male, other, prefer_not_to_say",
+                "gender must be one of: female, male, transgender, other, prefer_not_to_say",
             )
         updates["gender"] = body.gender
 

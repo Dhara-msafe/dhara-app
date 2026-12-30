@@ -12,6 +12,8 @@ export type ProfileField = 'phone' | 'dob' | 'gender';
 export const GENDER_OPTIONS = [
   { value: 'female', label: 'Female' },
   { value: 'male', label: 'Male' },
+  // 30 Dec 2026: the third choice on India's own forms (Census, Aadhaar).
+  { value: 'transgender', label: 'Transgender' },
   { value: 'other', label: 'Other' },
   { value: 'prefer_not_to_say', label: 'Prefer not to say' },
 ] as const;
