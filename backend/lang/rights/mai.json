@@ -22,7 +22,7 @@
  "Sec 173, 175 BNSS; Sec 199 BNS; Lalita Kumari vs Govt of UP (2013)": "BNSS धारा 173, 175; BNS धारा 199; Lalita Kumari vs Govt of UP (2013)",
  "Go to the police station of jurisdiction, or any station for a Zero FIR.": "अपन इलाकाक थाना जाउ, या Zero FIR क लेल कोनो थाना।",
  "Right to a free copy of the FIR, given immediately (Sec 173(2) BNSS).": "FIR क कॉपी तुरंत आ फ्री लेबाक अधिकार (धारा 173(2) BNSS)।",
- "If refused, send a written complaint to the SP (Sec 173(4) BNSS); the Magistrate can then order the FIR to be registered (Sec 175(3) BNSS).": "मना करय तँ SP केँ लिखि कऽ शिकायत दियौ (धारा 173(4) BNSS); तखन मजिस्ट्रेट FIR दर्ज करबाक आदेश दऽ सकै छथि (धारा 175(3) BNSS)।",
+ "If refused, send a written complaint to the SP (Sec 173(4) BNSS). If that fails, apply to the Magistrate with a sworn affidavit; the Magistrate can order an investigation (Sec 175(3) BNSS).": "मना करय तँ SP केँ लिखि कऽ शिकायत दियौ (धारा 173(4) BNSS)। ओहूसँ काज नहि हो तँ शपथ-पत्रक संग मजिस्ट्रेटकेँ आवेदन दियौ; मजिस्ट्रेट जाँचक आदेश दऽ सकै छथि (धारा 175(3) BNSS)।",
  "A Zero FIR can be filed at ANY police station, regardless of where the offence happened.": "अपराध कतहु भेल हो, Zero FIR कोनो थानामे देल जा सकैत अछि।",
  "Women's Safety Rights": "महिला सुरक्षाक अधिकार",
  "Key legal protections for women in India.": "भारतमे महिलाक लेल मुख्य कानूनी सुरक्षा।",
@@ -68,5 +68,6 @@
  "Protection, Residence, Monetary, Custody and Compensation Orders available.": "सुरक्षा, घर, पाइ, बच्चाक देखभाल आ मुआवजाक आदेश भेटि सकैत अछि।",
  "Free legal aid, medical treatment and shelter home access.": "फ्री कानूनी मदति, इलाज आ रहबाक लेल शेल्टर होम।",
  "A Protection Officer is appointed in every district.": "हर जिलामे एक Protection Officer होइत छथि।",
- "Helplines: 181 (Women); 1091 (Police Women).": "हेल्पलाइन: 181 (महिला); 1091 (महिला पुलिस)।"
+ "Helplines: 181 (Women); 1091 (Police Women).": "हेल्पलाइन: 181 (महिला); 1091 (महिला पुलिस)।",
+ "For some crimes with 3 to under 7 years of jail, police may first check the facts for up to 14 days (Sec 173(3) BNSS). For smaller, non-cognizable matters they make a diary entry and send you to the Magistrate (Sec 174 BNSS).": "3 सालसँ लऽ कऽ 7 सालसँ कम सजा बला किछु अपराधमे पुलिस पहिने 14 दिन धरि तथ्य जाँचि सकैत अछि (धारा 173(3) BNSS)। छोट, असंज्ञेय मामलामे पुलिस डायरीमे लिखैत अछि आ अहाँकेँ मजिस्ट्रेट लग पठबैत अछि (धारा 174 BNSS)।"
 }

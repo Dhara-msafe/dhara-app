@@ -305,7 +305,7 @@ export default function DraftForm() {
               </View>
             ))}
             <Text style={styles.hint}>
-              If you leave another box empty, a blank line appears in the letter for you to fill by hand.
+              Leave a field blank and a blank line appears in the letter for you to fill by hand.
             </Text>
           </KeyboardAwareScrollView>
           {showMissing && missing.length > 0 && (
