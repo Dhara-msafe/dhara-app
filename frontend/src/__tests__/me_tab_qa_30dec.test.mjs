@@ -42,3 +42,22 @@ test('Edit profile checks the birth date with the same rules as sign-up', () => 
   assert.match(s, /dobIsoProblem\(dob\) === null\s*\? <Text[^>]*>✓ Age confirmed 18\+/);
   assert.doesNotMatch(s, /new Date\(dob\)/);
 });
+
+test('the saved mark in Ask follows the Saved answers list', async () => {
+  const { withSavedMarks } = await import('../chat/savedMarks.ts');
+  const chat = [
+    { id: 'u1', role: 'user', content: 'Q1' }, { id: 'a1', role: 'assistant', content: 'Same answer', saved: true },
+    { id: 'u2', role: 'user', content: 'Q2' }, { id: 'a2', role: 'assistant', content: 'Same answer' },
+  ];
+  // deleted from the list: the mark goes, so it can be saved again
+  assert.deepEqual(withSavedMarks(chat, []).map((m) => !!m.saved), [false, false, false, false]);
+  // saved earlier, chat opened again: only that answer is marked
+  assert.deepEqual(withSavedMarks(chat, [{ question: 'Q2', answer: 'Same answer' }]).map((m) => !!m.saved), [false, false, false, true]);
+  // nothing changed: the same list, so the screen is not drawn again
+  assert.equal(withSavedMarks(chat, [{ question: 'Q1', answer: 'Same answer' }]), chat);
+  assert.match(read('app', '(tabs)', 'index.tsx'), /\[focused, chatIsActive, streaming, sessionId\]/);
+});
+
+test('sign-up confirms a correct birth date like Edit profile', () => {
+  assert.match(read('app', 'signup.tsx'), /length === 8 && !liveDobMsg && \(\s*<Text testID="signup-dob-ok"[^>]*>✓ Age confirmed 18\+/);
+});

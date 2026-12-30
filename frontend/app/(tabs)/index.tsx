@@ -53,7 +53,8 @@ import { canSpeakNow, noteAudioInterruption, noteSpeakIntent, noteAutoReadQuesti
 import { VoiceStateMachine } from '@/src/voice/core/voiceStateMachine';
 import { needsConfirmation } from '@/src/voice/core/voicePolicy';
 import { classifyFact } from '@/src/voice/factClassifier';
-import { addBookmark } from '@/src/bookmarks';
+import { addBookmark, loadLocal } from '@/src/bookmarks';
+import { questionFor, withSavedMarks } from '@/src/chat/savedMarks';
 import { ReportAnswer } from '@/src/chat/ReportAnswer';
 import { comingSoonFor } from '@/src/preview/comingSoon';
 import { t } from '@/src/i18n';
@@ -2504,18 +2505,22 @@ export default function ChatScreen() {
 
   /** Minimum pixel height the chat zone must occupy (40% of screen) */
 
+  // The bookmark follows the Saved answers list: checked when Ask comes back on
+  // screen (an answer may have been deleted there) and when an old chat opens.
+  useEffect(() => {
+    if (!focused || !chatIsActive || streaming) return;
+    let live = true;
+    loadLocal().then((items) => { if (live) setMessages((prev) => withSavedMarks(prev, items)); }).catch(() => {});
+    return () => { live = false; };
+  }, [focused, chatIsActive, streaming, sessionId]);
+
   /** Keep an answer on this phone so it opens with no network at all. */
   const saveAnswer = useCallback(
     async (m: Msg) => {
       if (!m.content.trim()) return;
-      const idx = messages.findIndex((x) => x.id === m.id);
-      const question =
-        idx > 0
-          ? [...messages.slice(0, idx)].reverse().find((x) => x.role === 'user')?.content || ''
-          : '';
       try {
         await addBookmark(API_BASE as string, token, {
-          question,
+          question: questionFor(messages, m.id),
           answer: m.content,
           language: language.code,
           citations: (m.citations || []) as any,
