@@ -45,7 +45,7 @@ export const COMING_SOON_FEATURES: readonly ComingSoonFeature[] = [
 /** Which features are live. A feature with no switch yet is never live. */
 export type LiveSwitches = {
   familySend: boolean;   // EXPO_PUBLIC_FAMILY_JOURNEY_SEND_V1
-  voice: boolean;        // EXPO_PUBLIC_VOICE_COMPANION_ENABLED
+  voice: boolean;        // EXPO_PUBLIC_VOICE_COMPANION_ENABLED (extras inside Ask, not the tile)
   lawyer: boolean;       // EXPO_PUBLIC_ADVOCATE_MODE_V2
   pro: boolean;          // EXPO_PUBLIC_PRO_UPGRADE_ENABLED
   liveMap: boolean;      // EXPO_PUBLIC_UI_V22_JOURNEY
@@ -57,7 +57,7 @@ const LIVE: Record<ComingSoonKey, (s: LiveSwitches) => boolean> = {
   // and sits with the working features on Home. (familySend still only
   // controls the old SMS sending, which stays off.)
   family:    () => true,
-  voice:     (s) => s.voice,
+  voice:     () => true,           // 30 Dec 2026: taken off Home while the voice research is done
   lawyer:    (s) => s.lawyer,
   pro:       () => true,           // 28 Dec 2026: no paid plan for now, so nothing is promised
   campus:    () => true,           // 30 Dec 2026: open, on Home and in Women's Shield
