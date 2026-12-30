@@ -427,7 +427,9 @@ describe('consent.tsx — openStaticPage refactor audit', () => {
   });
 
   test('privacy policy link targets the correct live URL', () => {
-    assert.match(consentSrc, /https:\/\/dhara\.msafesolutions\.com\/privacy\.html/);
+    assert.match(consentSrc, /openStaticPage\(privacyPolicyUrl\)/);
+    const identity = readFileSync(join(ROOT, 'src', 'operatorIdentity.ts'), 'utf8');
+    assert.match(identity, /privacyPolicyUrl = 'https:\/\/api\.askdhara\.in\/privacy-policy'/);
   });
 
   test('privacy policy link uses read_full localised string as accessibilityLabel', () => {
