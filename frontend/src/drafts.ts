@@ -10,6 +10,7 @@
  * and these strings come from the verified corpus, not from a model.
  */
 
+import { CAMPUS_LETTERS } from './campus/letters';
 import { CYBER_LETTERS } from './cyber/letters';
 import {
   attached, detail, given, longDate, money, numbered, signed, today, val, type LetterSpec,
@@ -719,6 +720,6 @@ ${val(v, 'sender_name')}`,
   },
 ];
 
-/** Also finds the Cyber fraud letters, which are not in the Draft notices list. */
+/** Also finds the Cyber fraud and Campus safety letters, which are not in the Draft notices list. */
 export const draftByType = (t: string): LetterSpec | undefined =>
-  DRAFTS.find((d) => d.type === t) ?? CYBER_LETTERS.find((d) => d.type === t);
+  [...DRAFTS, ...CYBER_LETTERS, ...CAMPUS_LETTERS].find((d) => d.type === t);

@@ -6,6 +6,7 @@
  *   - draft notice history  (src/draftHistory.ts, encrypted per B-93)
  *   - fraud checklist       (app/fraud-checklist.tsx)
  *   - "For you" interests   (src/userProfile.ts)
+ *   - college state         (src/campus/collegeState.ts)
  *
  * Same pattern as Women's Shield's per-account stores (src/women/api.ts):
  *  - accountKey(base) namespaces the key by the account id captured
@@ -30,6 +31,7 @@ export const PER_ACCOUNT_STORES = [
   'dhara_draft_history_v1',
   'dhara_fraud_checklist_v1',
   'dhara_user_interests_v1',
+  'dhara_campus_state_v1',
 ] as const;
 export type PerAccountStore = (typeof PER_ACCOUNT_STORES)[number];
 

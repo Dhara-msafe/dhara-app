@@ -43,7 +43,7 @@ import { guideExtra } from '@/src/guide/guideExtra';
 const PRIVACY_COVER_ENABLED = process.env.EXPO_PUBLIC_PRIVACY_COVER_V1 === 'true';
 
 const HEAD_OUT_ENABLED = process.env.EXPO_PUBLIC_SAFETY_SESSION_V1 === 'true';
-const CAMPUS_ENABLED   = process.env.EXPO_PUBLIC_CAMPUS_LAYER === 'true';
+const CAMPUS_SECURITY_ENABLED = process.env.EXPO_PUBLIC_CAMPUS_LAYER === 'true';
 
 const c = theme.colors;
 const PANIC_LESSON_SEEN_KEY = 'ws_panic_lesson_seen';
@@ -104,7 +104,6 @@ export default function WomenShield() {
   const [helplines, setHelplines] = useState<Helpline[]>([]);
   // v2.2 phase 6: status from openPhone() (same line as on Emergency).
   const [dialStatus, setDialStatus] = useState('');
-  const [campusDialStatus, setCampusDialStatus] = useState('');
   const [circleCount, setCircleCount] = useState(0);
   const [lockerCount, setLockerCount] = useState(0);
   const [lockerEnabled, setLockerEnabled] = useState(true); // EL-055: default true; set from flags on mount
@@ -392,32 +391,18 @@ export default function WomenShield() {
         </View>
 
         </>}
-        {/* Campus safety — S4 Campus Pilot Layer */}
-        {CAMPUS_ENABLED && (
-          <View style={styles.section}>
-            <Text style={styles.h2}>Campus safety</Text>
-            <Text style={styles.h2sub}>Resources for students and campus communities</Text>
-            <ToolGrid>
-              {UI_V22_P6 ? (
-                <ToolRow icon="school-outline" title="Anti-Ragging helpline" sub="National helpline: 1800-180-5522" action="Open dialler"
-                  onPress={async () => setCampusDialStatus(await openPhone('18001805522'))} />
-              ) : (
-                <ToolRow icon="school-outline" title="Anti-Ragging helpline" sub="National helpline: 1800-180-5522 (calling not yet active)" />
-              )}
-              <Divider />
-              <ToolRow icon="briefcase-outline" title="POSH / Internal Complaints" sub="Your institution's Internal Complaints Committee (ICC)" action="How to find" onPress={() => router.push({ pathname: '/all-help', params: { q: 'POSH committee' } })} />
-              <Divider />
+        {/* Campus safety. Campus security stays off (owner, 30 Dec 2026):
+            there is no list of campus security offices to show. */}
+        <View style={styles.section}>
+          <Text style={styles.h2}>Campus safety</Text>
+          <Text style={styles.h2sub}>For students and campus communities</Text>
+          <ToolGrid>
+            <ToolRow icon="school-outline" title="Campus safety" sub="Ragging and harassment at college" action={tr('ws.open', lang)} onPress={() => router.push('/campus-safety')} />
+            {CAMPUS_SECURITY_ENABLED && (
               <ToolRow icon="shield-checkmark-outline" title="Campus security" sub="Contact your campus security office directly" action="Ask DHARA" onPress={() => router.push({ pathname: '/(tabs)', params: { draft: 'How do I contact campus security or file a complaint?', entry: Date.now().toString() } } as any)} />
-            </ToolGrid>
-            {UI_V22_P6 && !!campusDialStatus && (
-              <Text testID="ws-campus-dial-status" style={styles.hlNote} accessibilityLiveRegion="polite" accessibilityRole="alert" selectable>{campusDialStatus}</Text>
             )}
-            <View style={styles.lessonRow}>
-              <Ionicons name="information-circle-outline" size={18} color={UI_V22_S4 ? shieldColors.gold : c.darkGold} />
-              <Text style={styles.lessonTxt}>Campus security numbers vary by institution — check your campus app or notice boards</Text>
-            </View>
-          </View>
-        )}
+          </ToolGrid>
+        </View>
 
         {/* Talk to someone */}
         <View style={styles.section}>
