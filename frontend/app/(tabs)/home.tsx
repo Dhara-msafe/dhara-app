@@ -168,6 +168,7 @@ export default function Home() {
     ...(UI_V22_HOME_SIMPLE && familyJourneyEnabled && !FAMILY_SOON
       ? [{ key: 'j.family', sub: 'Plan a trip. Family hear if you arrive, miss a check-in or need help', icon: 'people-circle-outline', route: '/family-journey' }]
       : []),
+    { key: 'j.campus', sub: 'Ragging and harassment at college', icon: 'school-outline', route: '/campus-safety' },
   ];
 
   const shownJourneys = shieldHidden ? journeys.filter((j) => !SHIELD_ROUTES.includes(j.route)) : journeys;

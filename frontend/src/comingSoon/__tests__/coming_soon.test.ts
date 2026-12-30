@@ -12,16 +12,16 @@ import {
   COMING_SOON_FEATURES, comingSoonFeatures, isComingSoon, findComingSoon, type LiveSwitches,
 } from '../catalog';
 
-const ALL_OFF: LiveSwitches = { familySend: false, voice: false, lawyer: false, pro: false, campus: false, liveMap: false };
-const ALL_ON: LiveSwitches = { familySend: true, voice: true, lawyer: true, pro: true, campus: true, liveMap: true };
+const ALL_OFF: LiveSwitches = { familySend: false, voice: false, lawyer: false, pro: false, liveMap: false };
+const ALL_ON: LiveSwitches = { familySend: true, voice: true, lawyer: true, pro: true, liveMap: true };
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 
-test('with every switch off, six features are listed (Family Journey, RTI and saving files are open, no paid plan is promised), Consumer first', () => {
+test('with every switch off, five features are listed (Family Journey, Campus safety, RTI and saving files are open, no paid plan is promised), Consumer first', () => {
   const keys = comingSoonFeatures(ALL_OFF).map((f) => f.key);
-  assert.equal(keys.length, 6);
+  assert.equal(keys.length, 5);
   assert.ok(!keys.includes('pro'));
   assert.equal(keys[0], 'consumer');
-  assert.ok(!keys.includes('family'));
+  assert.ok(!keys.includes('family') && !keys.includes('campus'));
 });
 
 test('a feature leaves Coming soon by itself when its switch turns on', () => {
@@ -50,7 +50,7 @@ test('switches are read by their literal names (Expo inlining)', () => {
   const src = read('src/comingSoon/catalog.ts');
   for (const name of [
     'EXPO_PUBLIC_COMING_SOON_V1', 'EXPO_PUBLIC_FAMILY_JOURNEY_SEND_V1', 'EXPO_PUBLIC_VOICE_COMPANION_ENABLED',
-    'EXPO_PUBLIC_ADVOCATE_MODE_V2', 'EXPO_PUBLIC_PRO_UPGRADE_ENABLED', 'EXPO_PUBLIC_CAMPUS_LAYER', 'EXPO_PUBLIC_UI_V22_JOURNEY',
+    'EXPO_PUBLIC_ADVOCATE_MODE_V2', 'EXPO_PUBLIC_PRO_UPGRADE_ENABLED', 'EXPO_PUBLIC_UI_V22_JOURNEY',
   ]) assert.match(src, new RegExp(`process\\.env\\.${name} === 'true'`), name);
 });
 
