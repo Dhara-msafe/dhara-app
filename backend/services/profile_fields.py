@@ -9,7 +9,7 @@ from typing import Optional
 
 from fastapi import HTTPException
 
-GENDER_VALUES = frozenset({"female", "male", "other", "prefer_not_to_say"})
+GENDER_VALUES = frozenset({"female", "male", "transgender", "other", "prefer_not_to_say"})
 
 UNDER_18_MSG = (
     "This date of birth shows you're under 18, so an account can't be created yet. "
@@ -21,7 +21,7 @@ def clean_gender(value: Optional[str]) -> Optional[str]:
     if value is None or value == "":
         return None
     if value not in GENDER_VALUES:
-        raise HTTPException(400, "gender must be one of: female, male, other, prefer_not_to_say")
+        raise HTTPException(400, "gender must be one of: female, male, transgender, other, prefer_not_to_say")
     return value
 
 

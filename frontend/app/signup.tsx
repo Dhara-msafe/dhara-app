@@ -57,6 +57,7 @@ export default function Signup() {
     if (submitting.current) return;
     setError(null);
     if (!name.trim()) { setError('Please enter your name'); return; }
+    if (!gender) { setError('Please choose your gender'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter a valid email address'); return; }
     // 17 Dec 2026: +91 is filled in; the country code can be changed.
     const phoneMsg = fullPhoneProblem(phone);
@@ -66,7 +67,6 @@ export default function Signup() {
     const dobMsg = dobProblem(dob);
     if (dobMsg) { setError(dobMsg); return; }
     const dobIso = dobToIso(dob) as string;
-    if (!gender) { setError('Please choose your gender'); return; }
     if (!passwordMeetsRule(password)) { setError(PASSWORD_RULE_MSG); return; }
     if (!terms) { setError('You must accept the Terms & Conditions to continue'); return; }
     const refCode = referral.trim() ? normalizeReferral(referral) : null;
@@ -119,6 +119,26 @@ export default function Signup() {
             <Text style={styles.label}>Full name</Text>
             <TextInput testID="signup-name-input" style={styles.input} value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={theme.colors.onSurfaceTertiary} />
 
+            {/* 30 Dec 2026 (Callistus): near the top, so it is seen at once. */}
+            <Text style={styles.label}>Gender</Text>
+            <View style={styles.chips}>
+              {GENDER_OPTIONS.map((o) => {
+                const on = gender === o.value;
+                return (
+                  <Pressable
+                    key={o.value}
+                    testID={`signup-gender-${o.value}`}
+                    style={[styles.chip, on && styles.chipOn]}
+                    onPress={() => setGender(o.value)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: on }}
+                  >
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{o.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
             <Text style={styles.label}>Email</Text>
             <TextInput testID="signup-email-input" style={styles.input} value={email} onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={theme.colors.onSurfaceTertiary} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" />
 
@@ -154,25 +174,6 @@ export default function Signup() {
                 <Text style={styles.under18BtnSub}>See what you can use without an account</Text>
               </Pressable>
             )}
-
-            <Text style={styles.label}>Gender</Text>
-            <View style={styles.chips}>
-              {GENDER_OPTIONS.map((o) => {
-                const on = gender === o.value;
-                return (
-                  <Pressable
-                    key={o.value}
-                    testID={`signup-gender-${o.value}`}
-                    style={[styles.chip, on && styles.chipOn]}
-                    onPress={() => setGender(o.value)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: on }}
-                  >
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{o.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
 
             <Text style={styles.label}>Invited by someone? <Text style={styles.optional}>(optional)</Text></Text>
             <TextInput
