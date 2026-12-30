@@ -142,7 +142,7 @@ def public_user(u: dict) -> dict:
         "consent_purposes": u.get("consent_purposes") or {"core": True, "analytics": False, "updates": False},
         # Optional demographic fields — absent for pre-existing accounts until
         # the user explicitly sets them in Edit Profile.
-        "gender": u.get("gender"),          # female | male | other | prefer_not_to_say | None
+        "gender": u.get("gender"),          # female | male | transgender | other | prefer_not_to_say | None
         "dob": u.get("dob"),                # YYYY-MM-DD string or None
         # Age verification stub result (see api/age_verification_router.py).
         # Only the boolean outcome is ever stored; Aadhaar numbers are never kept.
