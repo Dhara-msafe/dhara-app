@@ -53,6 +53,8 @@ export default function UnderEighteen() {
           sub="Call 112, women's and child helplines in one tap" onPress={() => router.push('/emergency' as any)} />
         <Row testID="under18-helplines" icon="call-outline" title="Helplines"
           sub="Police, women, children, cyber crime and more" onPress={() => setHelp('emergency')} />
+        <Row testID="under18-children" icon="heart-outline" title="Is someone hurting you?"
+          sub="What you can do, and who to call" onPress={() => router.push('/children/under-18' as any)} />
         <Row testID="under18-rights" icon="book-outline" title="Know your rights"
           sub="Simple guides to the law, in your language" onPress={() => setHelp('rights')} />
 

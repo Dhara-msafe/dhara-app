@@ -1,0 +1,60 @@
+/** One page of Children: a topic, "Are you under 18?" or the list of states. */
+import { ScrollView, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { SafeAreaView } from '@/src/ui/SafeAreaView';
+import { PageTitleRow } from '@/src/ui/PageTitleRow';
+import { useAuth } from '@/src/auth';
+import { INDIAN_STATES } from '@/src/indianStates';
+import { pickChildState, useChildState } from '@/src/children/childState';
+import { CHILD_PAGES, forState } from '@/src/children/pages';
+import { BlockView, GoButton, List, Row, StateBar, s } from '@/src/campus/ui';
+
+/** Two states treat a child marriage as no marriage. The rest let the person ask a court. */
+function AlreadyMarried({ name, differs }: { name: string; differs?: string }) {
+  return (
+    <>
+      <StateBar name={name} label="The child is in" to="/children/state" />
+      <View style={s.box} testID="children-married">
+        <Text style={s.title}>{differs ? 'The marriage does not count' : 'The marriage can be cancelled'}</Text>
+        <Text style={s.body}>
+          {differs ?? 'The person who was a child can ask the District Court to cancel it. A girl can ask until she is 20. A boy should ask free legal aid soon, because there is a time limit.'}
+        </Text>
+        {!name && <Text style={s.body}>Karnataka and Haryana have a different rule. Choose the state to see it.</Text>}
+      </View>
+    </>
+  );
+}
+
+export default function ChildrenPage() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const key = String(useLocalSearchParams<{ page: string }>().page);
+  const { code, name, info } = useChildState();
+  const page = CHILD_PAGES[key];
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/children'));
+
+  return (
+    <SafeAreaView style={s.safe} edges={[]} testID={`children-page-${key}`}>
+      <PageTitleRow title={page?.title ?? (key === 'state' ? 'Where is the child?' : 'Children')} onBack={back} backTestID="children-page-back" />
+      <ScrollView contentContainerStyle={s.scroll}>
+        {key === 'state' ? (
+          <List>
+            {INDIAN_STATES.map((x, i) => (
+              <Row
+                key={x.code} title={x.name} detail={x.code === code ? 'Chosen' : undefined} first={i === 0} testID={`children-state-${x.code}`}
+                onPick={() => { pickChildState(user?.id, x.code); back(); }}
+              />
+            ))}
+          </List>
+        ) : page ? (
+          <>
+            {page.blocks.map((b, i) => (
+              <BlockView key={i} block={forState(b, code)} notice={<AlreadyMarried name={name} differs={info.marriage} />} />
+            ))}
+            {key !== 'under-18' && <Text style={s.small}>This is general information, not legal advice.</Text>}
+          </>
+        ) : <GoButton label="Open Children" onPress={() => router.replace('/children')} />}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

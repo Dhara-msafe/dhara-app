@@ -3,7 +3,12 @@
  * the state is in states.json. Every rule here was read twice, from two
  * separate sources, on 30 December 2026. Keep the source line with the page.
  */
-export type Item = { title: string; detail: string; to?: string; call?: string };
+export type Item = {
+  title: string; detail: string; to?: string; call?: string;
+  /** Opens a website. */ url?: string;
+  icon?: 'heart-outline' | 'chatbubble-outline' | 'home-outline' | 'people-outline' | 'lock-closed-outline' | 'hand-left-outline' | 'phone-portrait-outline' | 'calendar-outline' | 'briefcase-outline' | 'location-outline' | 'globe-outline' | 'medkit-outline' | 'call-outline';
+  /** State codes where this line is left out. */ notIn?: string[];
+};
 export type Block =
   | { t: 'p' | 'h' | 'src'; text: string }
   | { t: 'box'; title?: string; text?: string; list?: string[] }
@@ -11,7 +16,8 @@ export type Block =
   | { t: 'times'; items: { big: string; small: string }[] }
   | { t: 'go'; label: string; to: string; main?: boolean }
   | { t: 'link'; label: string; url: string }
-  | { t: 'notice' | 'emergency' };
+  | { t: 'notice' }
+  | { t: 'emergency'; label?: string };
 
 export type Page = { title: string; blocks: Block[] };
 
