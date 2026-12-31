@@ -33,6 +33,14 @@ export function shownPoints(topic: { id: string; points: string[] }): string[] {
   return topic.points.filter((_, i) => !held.includes(i));
 }
 
+/**
+ * The points for the Officer card. It is held up to the officer, so the line on
+ * when police may first check the facts (fir 6) stays in the Rights tab only.
+ */
+export function officerPoints(topic: { id: string; points: string[] }): string[] {
+  return shownPoints(topic).filter((p) => topic.id !== 'fir' || p !== topic.points[6]);
+}
+
 export type GuideTopic = { id: string; title: string; law: string; points: string[] };
 
 /** The Rights tab topic that covers a Women's Shield situation. No entry = ask DHARA. */

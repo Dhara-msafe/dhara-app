@@ -22,7 +22,7 @@
  "Sec 173, 175 BNSS; Sec 199 BNS; Lalita Kumari vs Govt of UP (2013)": "BNSS धारा 173, 175; BNS धारा 199; Lalita Kumari vs Govt of UP (2013)",
  "Go to the police station of jurisdiction, or any station for a Zero FIR.": "त्यस इलाकाको थाना जानुहोस्, वा जिरो FIR का लागि जुनसुकै थाना।",
  "Right to a free copy of the FIR, given immediately (Sec 173(2) BNSS).": "FIR को निःशुल्क कपी तुरुन्तै पाउने अधिकार (धारा 173(2) BNSS)।",
- "If refused, send a written complaint to the SP (Sec 173(4) BNSS); the Magistrate can then order the FIR to be registered (Sec 175(3) BNSS).": "नमाने SP लाई लिखित उजुरी पठाउनुहोस् (धारा 173(4) BNSS)। त्यसपछि मजिस्ट्रेटले FIR दर्ता गर्न आदेश दिन सक्छन् (धारा 175(3) BNSS)।",
+ "If refused, send a written complaint to the SP (Sec 173(4) BNSS). If that fails, apply to the Magistrate with a sworn affidavit; the Magistrate can order an investigation (Sec 175(3) BNSS).": "नमाने SP लाई लिखित उजुरी पठाउनुहोस् (धारा 173(4) BNSS)। त्यसले पनि काम नभए शपथपत्रसहित मजिस्ट्रेटलाई निवेदन दिनुहोस्; मजिस्ट्रेटले अनुसन्धानको आदेश दिन सक्छन् (धारा 175(3) BNSS)।",
  "A Zero FIR can be filed at ANY police station, regardless of where the offence happened.": "अपराध जहाँ भए पनि, जिरो FIR जुनसुकै थानामा गर्न मिल्छ।",
  "Women's Safety Rights": "महिला सुरक्षाका अधिकार",
  "Key legal protections for women in India.": "भारतमा महिलाका लागि महत्त्वपूर्ण कानुनी सुरक्षा।",
@@ -68,5 +68,6 @@
  "Protection, Residence, Monetary, Custody and Compensation Orders available.": "सुरक्षा, बसोबास, पैसा, बच्चाको जिम्मा र क्षतिपूर्तिका आदेश पाउन सकिन्छ।",
  "Free legal aid, medical treatment and shelter home access.": "निःशुल्क कानुनी मद्दत, उपचार र आश्रय घर पाइन्छ।",
  "A Protection Officer is appointed in every district.": "हरेक जिल्लामा एक जना सुरक्षा अधिकारी (Protection Officer) हुन्छन्।",
- "Helplines: 181 (Women); 1091 (Police Women).": "हेल्पलाइन: 181 (महिला); 1091 (महिला प्रहरी)।"
+ "Helplines: 181 (Women); 1091 (Police Women).": "हेल्पलाइन: 181 (महिला); 1091 (महिला प्रहरी)।",
+ "For some crimes with 3 to under 7 years of jail, police may first check the facts for up to 14 days (Sec 173(3) BNSS). For smaller, non-cognizable matters they make a diary entry and send you to the Magistrate (Sec 174 BNSS).": "3 वर्षदेखि 7 वर्षभन्दा कम सजाय भएका केही अपराधमा प्रहरीले पहिले 14 दिनसम्म तथ्य जाँच्न सक्छ (धारा 173(3) BNSS)। साना, असंज्ञेय मामिलामा प्रहरीले डायरीमा लेख्छ र तपाईंलाई मजिस्ट्रेटकहाँ पठाउँछ (धारा 174 BNSS)।"
 }

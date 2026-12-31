@@ -94,12 +94,13 @@ function chequeDeadline(v: Record<string, string>): { late: boolean; text: strin
 export const DRAFTS: DraftSpec[] = [
   {
     type: 'cheque_bounce',
+    required: ['sender_name', 'receiver_name', 'cheque_no', 'amount', 'return_date'],
     group: 'notice',
     title: 'Cheque bounce demand notice',
     subtitle: 'Statutory notice to the person who gave you the bounced cheque',
     icon: 'card-outline',
     deadline:
-      'Send it within 30 DAYS of getting the bank return memo. The other person then has 15 days from receiving it to pay, before you can file the complaint.',
+      'Send it within 30 DAYS of getting the bank return memo. The other person then has 15 days from receiving it to pay. If they do not, the court complaint must be filed within one month after that.',
     fields: [
       { key: 'sender_name', label: 'Your full name', placeholder: 'Ramesh Kumar' },
       { key: 'sender_address', label: 'Your address', placeholder: 'House no, street, city, PIN', multiline: true },
@@ -154,12 +155,13 @@ ${val(v, 'sender_name')}`,
   },
   {
     type: 'deposit_refund',
+    required: ['sender_name', 'landlord_name', 'premises', 'deposit'],
     group: 'notice',
     title: 'Security deposit refund notice',
     subtitle: 'Notice to a landlord who has not returned your deposit',
     icon: 'home-outline',
     deadline:
-      'Send it as soon as the deposit is overdue. Keep proof of handing over vacant possession — that is the date the refund becomes due.',
+      'Check your rent agreement for the date the deposit must come back. If it is late, send this notice. Keep proof of the day you handed over the empty house.',
     fields: [
       { key: 'sender_name', label: 'Your full name', placeholder: 'Anita Sharma' },
       { key: 'sender_address', label: 'Your current address', placeholder: 'New address, city, PIN', multiline: true },
@@ -193,7 +195,7 @@ Sir / Madam,
 
 3. My dues towards rent and utilities as on the date of handover are: ${val(v, 'dues', 'NIL')}.
 
-4. Under the tenancy agreement and the state tenancy law applicable to these premises, the security deposit is refundable on handover of vacant possession after deducting only lawful dues. The deposit has not been refunded to me so far.
+4. Under the tenancy agreement and the state tenancy law applicable to these premises, the security deposit is now due for refund, after deducting only lawful dues. The deposit has not been refunded to me so far.
 
 5. I therefore call upon you to refund ₹${money(v, 'deposit')}, less only the dues stated in paragraph 3, WITHIN FIFTEEN DAYS of receipt of this notice, by bank transfer or cheque in my name. If you claim any other deduction, please give me a written account of it with the bills within the same period.
 
@@ -211,12 +213,13 @@ ${val(v, 'sender_name')}`,
   },
   {
     type: 'unpaid_salary',
+    required: ['sender_name', 'employer_name', 'period', 'amount'],
     group: 'notice',
     title: 'Unpaid salary demand notice',
     subtitle: 'Notice to an employer who has withheld your wages',
     icon: 'briefcase-outline',
     deadline:
-      'Monthly wages are due by the 7th of the next month; on exit, full settlement is due within 2 working days. A claim can be filed for up to 3 years.',
+      'Monthly wages are due by the 7th of the next month; if you left or lost the job, your unpaid wages are due within 2 working days. Other dues can have other dates. A claim is normally filed within 3 years.',
     fields: [
       { key: 'sender_name', label: 'Your full name', placeholder: 'Mohammed Iqbal' },
       { key: 'sender_address', label: 'Your address', placeholder: 'Address, city, PIN', multiline: true },
@@ -268,6 +271,7 @@ ${val(v, 'sender_name')}`,
   },
   {
     type: 'sp_complaint',
+    required: ['sender_name', 'station_name', 'offence_desc'],
     group: 'police',
     title: 'Complaint to the Superintendent of Police',
     subtitle: 'When a police station refuses to register your FIR / Zero FIR',
@@ -329,6 +333,7 @@ ${val(v, 'sender_name')}`,
   },
   {
     type: 'consumer_notice',
+    required: ['sender_name', 'seller_name', 'product', 'problem', 'relief'],
     group: 'notice',
     title: 'Notice for a bad product or service',
     subtitle: 'Notice to a shop, company or website that will not put it right',
@@ -386,6 +391,7 @@ ${signed(v)}`,
   },
   {
     type: 'money_recovery',
+    required: ['sender_name', 'receiver_name', 'amount'],
     group: 'notice',
     title: 'Notice to return money',
     subtitle: 'Notice to someone who borrowed money and has not paid it back',
@@ -439,11 +445,12 @@ ${signed(v)}`,
   },
   {
     type: 'rti_application',
+    required: ['sender_name', 'office', 'info'],
     group: 'notice',
     title: 'RTI application',
     subtitle: 'Ask a government office for information',
     icon: 'document-text-outline',
-    deadline: 'The office should normally reply within 30 days.',
+    deadline: 'The office should normally reply within 30 days. If someone\'s life or liberty is at risk, it must reply within 48 hours: write that clearly in your application.',
     fields: [
       { key: 'sender_name', label: 'Your full name', placeholder: 'Mohammed Iqbal' },
       { key: 'sender_address', label: 'Address for the reply', placeholder: 'House no, street, city, PIN', multiline: true },
@@ -484,6 +491,7 @@ ${signed(v)}`,
   },
   {
     type: 'bank_fraud',
+    required: ['sender_name', 'bank_name', 'txn_date', 'amount'],
     group: 'police',
     title: 'Letter to your bank about fraud',
     subtitle: 'When money left your account, card or UPI because of a fraud',
@@ -552,6 +560,7 @@ ${signed(v)}`,
   },
   {
     type: 'lost_item',
+    required: ['sender_name', 'item', 'lost_where'],
     group: 'police',
     title: 'Lost phone or document report',
     subtitle: 'For something you lost, so you can block it or get a duplicate',
@@ -599,6 +608,7 @@ ${signed(v)}`,
   },
   {
     type: 'workplace_harassment',
+    required: ['sender_name', 'employer', 'respondent', 'incidents'],
     group: 'police',
     title: 'Workplace sexual harassment complaint',
     subtitle: 'To the committee at your workplace. For women, under the 2013 law',
@@ -658,6 +668,7 @@ ${val(v, 'sender_name')}`,
   },
   {
     type: 'domestic_violence',
+    required: ['sender_name', 'respondent', 'incidents'],
     group: 'police',
     title: 'Application for protection at home',
     subtitle: 'For a woman facing violence at home: safety, a place to stay and money',

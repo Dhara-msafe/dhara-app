@@ -3653,7 +3653,6 @@
  "What the money was for": "শেন করিগীদমকনো",
  "Security deposit refund notice": "সেক্যুরিতি দিপোজিৎ হনবগী নোতিস",
  "Notice to a landlord who has not returned your deposit": "অদোমগী দিপোজিৎ হন্দ্রবা য়ুমবুদা নোতিস",
- "Send it as soon as the deposit is overdue. Keep proof of handing over vacant possession — that is the date the refund becomes due.": "দিপোজিৎকী মতম হেনখ্রবদি থুনা থাবিয়ু। য়ুম থাদোক্তুনা শিনবা প্রমান থম্বিয়ু — মতম অদুদগী শেন হনবা তাই।",
  "Anita Sharma": "Anita Sharma",
  "Your current address": "অদোমগী হৌজিক্কী এদ্রেস",
  "New address, city, PIN": "অনৌবা এদ্রেস, সহর, PIN",
@@ -3669,7 +3668,6 @@
  "Any dues you accept (write NIL if none)": "অদোম্না য়াবা পীদবা শেন (লৈত্রবদি NIL ইবিয়ু)",
  "Unpaid salary demand notice": "ফংদ্রিবা তলব তকশিনবগী নোতিস",
  "Notice to an employer who has withheld your wages": "অদোমগী তলব থিংলিবা মপুদা নোতিস",
- "Monthly wages are due by the 7th of the next month; on exit, full settlement is due within 2 working days. A claim can be filed for up to 3 years.": "থাগী তলব মথংগী থাগী তারিখ 7 গী মনুংদা পীবা তাই; থবক থাদোক্লবদি, শেন পুম্নমক থবক তৌবা নুমিৎ 2 দা পীবা তাই। দাবি চহি 3 ফাওবা তৌবা য়াই।",
  "Mohammed Iqbal": "Mohammed Iqbal",
  "Employer / company name": "মপু / কম্পনিগী মমিং",
  "Employer address": "মপুগী এদ্রেস",
@@ -3698,7 +3696,6 @@
  "Sub-Inspector Rao (if known)": "Sub-Inspector Rao (খঙলবদি)",
  "The 30 days ended on {0}. A cheque bounce case may not be possible with this notice. Speak to a lawyer before you send it. Free legal aid: 15100.": "নুমিৎ 30 অদু {0} দা লোইখ্রে। নোতিস অসিনা চেক বাউন্স কেস তৌবা ঙমদবা য়াই। থাদ্রিঙৈদা ওকিল অমগা ঙাংনবিয়ু। লেমনা ফংবা আইনগী মতেং: 15100।",
  "Send this notice by {0}.": "{0} ফাওবদা নোতিস অসি থাবিয়ু।",
- "Send it within 30 DAYS of getting the bank return memo. The other person then has 15 days from receiving it to pay, before you can file the complaint.": "বেঙ্ক রিটর্ন মেমো ফংবদগী নুমিৎ 30 দা থাবিয়ু। মীওই অদুনা ফংবদগী শেন পীনবা নুমিৎ 15 ফংই, মদুগী মতুংদা খক্তা অদোম্না ৱাকৎ তৌবা য়াই।",
  "Sign it and send it by registered post with acknowledgement due. Send a copy by email or WhatsApp too.": "সাইন তৌবিয়ু অমসুং রসিদ ফংবা রেজিস্তর পোস্তনা (registered post with acknowledgement due) থাবিয়ু। ইমেল নত্ত্রগা WhatsApp তসু কোপি অমা থাবিয়ু।",
  "Keep the postal receipt, the acknowledgement card and the bank return memo. They prove you sent it in time.": "পোস্তকী রসিদ, acknowledgement কার্দ অমসুং বেঙ্ক রিটর্ন মেমো থম্বিয়ু। মসিনা অদোম্না মতম চানা থাখি হায়বা উৎলি।",
  "If they do not pay within 15 days of receiving it, the complaint must be filed within one month after that. Speak to a lawyer early.": "মহাক্না ফংবদগী নুমিৎ 15 দা শেন পীদ্রবদি, মদুগী মতুংগী থা অমগী মনুংদা ৱাকৎ তৌবা তাই। ওকিলগা থুনা তান্নবিয়ু।",
@@ -5969,5 +5966,13 @@
  "Until you delete your account": "অদোম্না একাউন্ত দিলিত তৌদ্রিফাওবা",
  "A guided, private interview.": "লায়বা, অরোনবা ৱাহংশিং।",
  "Transgender": "ত্রান্সজেন্দর",
- "Continue this chat": "চেৎ অসি মখা চত্থবিয়ু"
+ "Continue this chat": "চেৎ অসি মখা চত্থবিয়ু",
+ "Monthly wages are due by the 7th of the next month; if you left or lost the job, your unpaid wages are due within 2 working days. Other dues can have other dates. A claim is normally filed within 3 years.": "থাগী তলব মথংগী থাগী তারিখ 7 গী মনুংদা পীবা তাই। থবক থাদোক্লবদি নত্রগা থবক মাংলবদি, লেম্লিবা তলব থবক তৌবা নুমিৎ 2 দা পীবা তাই। অতোপ্পা শেনগী তারিখ তোঙানবা য়াই। দাবি চাওরাক্না চহি 3 গী মনুংদা তৌবা তাই।",
+ "Check your rent agreement for the date the deposit must come back. If it is late, send this notice. Keep proof of the day you handed over the empty house.": "দিপোজিৎ করম্বা মতমদা হনবা তাবগে হায়বা অদোমগী য়ুম শেনদোকপগী এগ্রিমেন্ততা য়েংবিয়ু। তারিখ অদু হেনখ্রবদি নোতিস অসি থাবিয়ু। হাংবা য়ুম শিনখিবা নুমিৎকী প্রমান থম্বিয়ু।",
+ "Send it within 30 DAYS of getting the bank return memo. The other person then has 15 days from receiving it to pay. If they do not, the court complaint must be filed within one month after that.": "বেঙ্ক রিটর্ন মেমো ফংবদগী নুমিৎ 30 দা থাবিয়ু। নোতিস ফংবা মতুংদা মীওই অদুনা শেন পীনবা নুমিৎ 15 ফংই। শেন পীদ্রবদি, মদুগী মতুংগী থা অমগী মনুংদা কোর্ততা ৱাকৎ তৌবা তাই।",
+ "Fill in the boxes marked in red first. The letter needs them.": "অহানবদা অঙাংবা খুদম পীবা মফমশিং মেনশিনবিয়ু। চিঠিগীদমক মখোয়শি মথৌ তাই।",
+ "Please fill this in": "চানবীদুনা মসি মেনশিনবিয়ু",
+ "Not finished yet. Fill these in before you send it:": "হৌজিকফাওবা লোইদ্রি। থাদ্রিঙৈদা মখোয়শি মেনশিনবিয়ু:",
+ "Go back and fill them in": "হন্দুনা মেনশিনবিয়ু",
+ "The office should normally reply within 30 days. If someone's life or liberty is at risk, it must reply within 48 hours: write that clearly in your application.": "ওফিসনা চাওরাক্না নুমিৎ 30 গী মনুংদা পাউখুম পীগদবনি। কনাগুম্বা অমগী পুন্সি নত্রগা নীংতম্বা খুদোংথিবদা লৈরবদি, পুং 48 গী মনুংদা পাউখুম পীবা তাই: মসি আপ্লিকেসনদা ময়েক শেংনা ইবিয়ু।"
 }
