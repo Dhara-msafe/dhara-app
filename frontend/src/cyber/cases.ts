@@ -67,7 +67,7 @@ const portal: Step = {
 const bankWriting: Step = {
   id: 'bank-writing',
   title: 'Tell the bank in writing today',
-  detail: 'The date you report it helps decide how much of the loss is yours. For fraud on or after 1 January 2027, report within 5 days. For fraud before that, within 3 working days. If you shared an OTP or PIN, the loss until you report it can be yours. Reporting in time does not mean the money comes back. The bank checks each case and decides.',
+  detail: 'The date you report it helps decide how much of the loss is yours. These time limits are for money that left through no fault of yours. For fraud on or after 1 January 2027, report within 5 days. For fraud before that, within 3 working days. If you are later than that, still report it. The bank then decides by its own policy. If you shared an OTP or PIN, the loss until you report it can be yours. Reporting in time does not mean the money comes back. The bank checks each case and decides.',
 };
 const bankWritingPaid: Step = {
   id: 'bank-writing',
@@ -82,7 +82,7 @@ const bankWritingThreat: Step = {
 const followUp: Step = {
   id: 'follow-up',
   title: 'Follow up',
-  detail: 'Check your complaint on cybercrime.gov.in. If the bank does not answer in 30 days, or you do not agree with its answer, you can complain free to the RBI Ombudsman within the next 90 days. It can also turn a complaint down.',
+  detail: 'Check your complaint on cybercrime.gov.in. If the bank does not answer in 30 days, or you do not agree with its answer, you can complain free to the RBI Ombudsman within the next 90 days. The 90 days count from the end of those 30 days or from the last reply, whichever is later. It can also turn a complaint down.',
   action: { kind: 'link', label: 'Open RBI Ombudsman', url: 'https://cms.rbi.org.in/' },
 };
 const stopPaying: Step = {
@@ -557,7 +557,7 @@ export const CASES: FraudCase[] = [
         detail: 'Lock them on the UIDAI website or app, so your fingerprint cannot be used for Aadhaar checks until you unlock it.',
         action: { kind: 'link', label: 'Open UIDAI', url: 'https://uidai.gov.in/' },
       },
-      { ...followUp, detail: 'If a bank or RBI-registered company does not answer in 30 days, or you do not agree with its answer, you can complain free to the RBI Ombudsman within the next 90 days. It can also turn a complaint down.' },
+      { ...followUp, detail: 'If a bank or RBI-registered company does not answer in 30 days, or you do not agree with its answer, you can complain free to the RBI Ombudsman within the next 90 days. The 90 days count from the end of those 30 days or from the last reply, whichever is later. It can also turn a complaint down.' },
     ],
     donts: ['Do not pay any part of the loan. It can look like you accept it.', 'Do not ignore a court or legal notice about it. Get legal help on 15100.', 'Do not share clear copies of your ID. Write the purpose and date across them.'],
     proof: ['Credit report showing the loan', 'Recovery calls, SMS and letters', 'Proof of where you were or worked on that date', 'Where you last shared your papers'],

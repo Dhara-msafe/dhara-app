@@ -3653,7 +3653,6 @@
  "What the money was for": "ᱴᱟᱠᱟ ᱪᱮᱫ ᱞᱟᱹᱜᱤᱫ ᱛᱟᱦᱮᱸᱱᱟ",
  "Security deposit refund notice": "ᱡᱚᱢᱟ ᱴᱟᱠᱟ ᱨᱩᱣᱟᱹᱲ ᱱᱳᱴᱤᱥ",
  "Notice to a landlord who has not returned your deposit": "ᱟᱢᱟᱜ ᱡᱚᱢᱟ ᱴᱟᱠᱟ ᱵᱟᱝ ᱨᱩᱣᱟᱹᱲ ᱟᱠᱟᱫ ᱚᱲᱟᱜ ᱠᱤᱥᱟᱹᱲ ᱴᱷᱮᱱ ᱱᱳᱴᱤᱥ",
- "Send it as soon as the deposit is overdue. Keep proof of handing over vacant possession — that is the date the refund becomes due.": "ᱡᱚᱢᱟ ᱴᱟᱠᱟ ᱨᱮᱱᱟᱜ ᱚᱠᱛᱚ ᱯᱟᱨᱚᱢ ᱞᱮᱱ ᱠᱷᱟᱱ ᱞᱚᱜᱚᱱ ᱠᱩᱞ ᱢᱮ᱾ ᱚᱲᱟᱜ ᱵᱟᱹᱜᱤ ᱮᱢ ᱯᱨᱚᱢᱟᱱ ᱫᱚᱦᱚᱭ ᱢᱮ — ᱚᱱᱟ ᱢᱟᱹᱦᱤᱛ ᱠᱷᱚᱱ ᱴᱟᱠᱟ ᱨᱩᱣᱟᱹᱲ ᱞᱟᱹᱠᱛᱤ᱾",
  "Anita Sharma": "Anita Sharma",
  "Your current address": "ᱟᱢᱟᱜ ᱱᱤᱛᱚᱜ ᱴᱷᱤᱠᱟᱹᱱᱟᱹ",
  "New address, city, PIN": "ᱱᱟᱶᱟ ᱴᱷᱤᱠᱟᱹᱱᱟᱹ, ᱱᱟᱜᱟᱨ, PIN",
@@ -3669,7 +3668,6 @@
  "Any dues you accept (write NIL if none)": "ᱟᱢ ᱢᱟᱱᱟᱣ ᱵᱟᱹᱠᱤ ᱴᱟᱠᱟ (ᱵᱟᱹᱱᱩᱜ ᱠᱷᱟᱱ NIL ᱚᱞ ᱢᱮ)",
  "Unpaid salary demand notice": "ᱵᱟᱹᱠᱤ ᱛᱟᱞᱚᱵᱽ ᱠᱚᱭ ᱱᱳᱴᱤᱥ",
  "Notice to an employer who has withheld your wages": "ᱟᱢᱟᱜ ᱛᱟᱞᱚᱵᱽ ᱟᱴᱠᱟᱣ ᱟᱠᱟᱫ ᱢᱟᱹᱞᱤᱠ ᱴᱷᱮᱱ ᱱᱳᱴᱤᱥ",
- "Monthly wages are due by the 7th of the next month; on exit, full settlement is due within 2 working days. A claim can be filed for up to 3 years.": "ᱪᱟᱸᱫᱚ ᱛᱟᱞᱚᱵᱽ ᱫᱟᱨᱟᱭ ᱪᱟᱸᱫᱚ 7 ᱢᱟᱹᱦᱤᱛ ᱦᱟᱹᱵᱤᱡ ᱮᱢ ᱞᱟᱹᱠᱛᱤ; ᱠᱟᱹᱢᱤ ᱵᱟᱹᱜᱤ ᱨᱮ ᱡᱚᱛᱚ ᱴᱟᱠᱟ 2 ᱠᱟᱹᱢᱤ ᱫᱤᱱ ᱵᱷᱤᱛᱨᱤ ᱮᱢ ᱞᱟᱹᱠᱛᱤ᱾ ᱫᱟᱵᱤ 3 ᱥᱮᱨᱢᱟ ᱦᱟᱹᱵᱤᱡ ᱮᱢ ᱫᱟᱲᱮᱭᱟᱜᱼᱟ᱾",
  "Mohammed Iqbal": "Mohammed Iqbal",
  "Employer / company name": "ᱢᱟᱹᱞᱤᱠ / ᱠᱚᱢᱯᱟᱱᱤ ᱧᱩᱛᱩᱢ",
  "Employer address": "ᱢᱟᱹᱞᱤᱠ ᱴᱷᱤᱠᱟᱹᱱᱟᱹ",
@@ -3698,7 +3696,6 @@
  "Sub-Inspector Rao (if known)": "Sub-Inspector Rao (ᱵᱟᱰᱟᱭ ᱠᱷᱟᱱ)",
  "The 30 days ended on {0}. A cheque bounce case may not be possible with this notice. Speak to a lawyer before you send it. Free legal aid: 15100.": "30 ᱢᱟᱦᱟᱸ {0} ᱨᱮ ᱪᱟᱵᱟ ᱮᱱᱟ᱾ ᱱᱚᱶᱟ ᱱᱳᱴᱤᱥ ᱛᱮ ᱪᱮᱠ ᱵᱟᱩᱱᱥ ᱠᱮᱥ ᱵᱟᱝ ᱦᱩᱭ ᱫᱟᱲᱮᱭᱟᱜᱼᱟ᱾ ᱠᱩᱞ ᱢᱟᱲᱟᱝ ᱩᱠᱤᱞ ᱥᱟᱶ ᱨᱚᱲ ᱢᱮ᱾ ᱯᱷᱨᱤ ᱟᱹᱱ ᱜᱚᱲᱚ: 15100᱾",
  "Send this notice by {0}.": "{0} ᱦᱟᱹᱵᱤᱡ ᱱᱚᱶᱟ ᱱᱳᱴᱤᱥ ᱠᱩᱞ ᱢᱮ᱾",
- "Send it within 30 DAYS of getting the bank return memo. The other person then has 15 days from receiving it to pay, before you can file the complaint.": "ᱵᱮᱸᱠ ᱨᱤᱴᱟᱨᱱ ᱢᱮᱢᱳ ᱧᱟᱢ ᱠᱷᱚᱱ 30 ᱫᱤᱱ ᱵᱷᱤᱛᱨᱤ ᱠᱩᱞ ᱢᱮ᱾ ᱮᱴᱟᱜ ᱦᱚᱲ ᱧᱟᱢ ᱠᱷᱚᱱ ᱴᱟᱠᱟ ᱮᱢ ᱞᱟᱹᱜᱤᱫ 15 ᱫᱤᱱ ᱮ ᱧᱟᱢᱟ, ᱚᱱᱟ ᱛᱟᱭᱚᱢ ᱮᱥᱠᱟᱨ ᱟᱢ ᱱᱟᱹᱞᱤᱥ ᱮᱢ ᱫᱟᱲᱮᱭᱟᱜᱼᱟᱢ᱾",
  "Sign it and send it by registered post with acknowledgement due. Send a copy by email or WhatsApp too.": "ᱥᱩᱦᱤ ᱢᱮ ᱟᱨ ᱨᱚᱥᱤᱫᱽ ᱧᱟᱢᱚᱜ ᱨᱮᱡᱤᱥᱴᱟᱨ ᱰᱟᱠ ᱛᱮ (registered post with acknowledgement due) ᱠᱩᱞ ᱢᱮ᱾ ᱤᱢᱮᱞ ᱥᱮ WhatsApp ᱛᱮ ᱦᱚᱸ ᱢᱤᱫ ᱠᱚᱯᱤ ᱠᱩᱞ ᱢᱮ᱾",
  "Keep the postal receipt, the acknowledgement card and the bank return memo. They prove you sent it in time.": "ᱰᱟᱠ ᱨᱚᱥᱤᱫᱽ, acknowledgement ᱠᱟᱨᱰ ᱟᱨ ᱵᱮᱸᱠ ᱨᱤᱴᱟᱨᱱ ᱢᱮᱢᱳ ᱫᱚᱦᱚᱭ ᱢᱮ᱾ ᱱᱚᱶᱟ ᱠᱚ ᱟᱢ ᱚᱠᱛᱚ ᱨᱮ ᱠᱩᱞ ᱟᱠᱟᱫ ᱯᱨᱚᱢᱟᱱ ᱠᱚ ᱮᱢᱟ᱾",
  "If they do not pay within 15 days of receiving it, the complaint must be filed within one month after that. Speak to a lawyer early.": "ᱩᱱᱤ ᱧᱟᱢ ᱠᱷᱚᱱ 15 ᱫᱤᱱ ᱵᱷᱤᱛᱨᱤ ᱴᱟᱠᱟ ᱵᱟᱭ ᱮᱢ ᱠᱷᱟᱱ, ᱚᱱᱟ ᱛᱟᱭᱚᱢ ᱢᱤᱫ ᱪᱟᱸᱫᱚ ᱵᱷᱤᱛᱨᱤ ᱱᱟᱹᱞᱤᱥ ᱮᱢ ᱞᱟᱹᱠᱛᱤ᱾ ᱩᱠᱤᱞ ᱥᱟᱶ ᱞᱚᱜᱚᱱ ᱨᱚᱲ ᱢᱮ᱾",
@@ -5969,5 +5966,13 @@
  "Until you delete your account": "ᱟᱢ ᱮᱠᱟᱣᱩᱱᱴ ᱰᱤᱞᱤᱴ ᱫᱷᱟᱹᱵᱤᱡ",
  "A guided, private interview.": "ᱟᱞᱜᱟ, ᱫᱟᱱᱟᱝ ᱠᱩᱠᱞᱤ᱾",
  "Transgender": "ᱴᱨᱟᱱᱥᱡᱮᱱᱰᱚᱨ",
- "Continue this chat": "ᱱᱚᱶᱟ ᱪᱮᱴ ᱞᱟᱦᱟᱜ ᱢᱮ"
+ "Continue this chat": "ᱱᱚᱶᱟ ᱪᱮᱴ ᱞᱟᱦᱟᱜ ᱢᱮ",
+ "Monthly wages are due by the 7th of the next month; if you left or lost the job, your unpaid wages are due within 2 working days. Other dues can have other dates. A claim is normally filed within 3 years.": "ᱪᱟᱸᱫᱚ ᱛᱟᱞᱚᱵᱽ ᱫᱟᱨᱟᱭ ᱪᱟᱸᱫᱚ 7 ᱢᱟᱹᱦᱤᱛ ᱦᱟᱹᱵᱤᱡ ᱮᱢ ᱞᱟᱹᱠᱛᱤ᱾ ᱠᱟᱹᱢᱤ ᱵᱟᱹᱜᱤ ᱨᱮ ᱥᱮ ᱠᱟᱹᱢᱤ ᱪᱟᱞᱟᱣ ᱨᱮ ᱥᱟᱨᱮᱡ ᱛᱟᱞᱚᱵᱽ 2 ᱠᱟᱹᱢᱤ ᱫᱤᱱ ᱵᱷᱤᱛᱨᱤ ᱮᱢ ᱞᱟᱹᱠᱛᱤ᱾ ᱮᱴᱟᱜ ᱴᱟᱠᱟ ᱨᱮᱱᱟᱜ ᱢᱟᱹᱦᱤᱛ ᱮᱴᱟᱜ ᱦᱩᱭ ᱫᱟᱲᱮᱭᱟᱜᱼᱟ᱾ ᱫᱟᱵᱤ ᱥᱟᱫᱷᱟᱨᱚᱬ ᱛᱮ 3 ᱥᱮᱨᱢᱟ ᱵᱷᱤᱛᱨᱤ ᱮᱢ ᱞᱟᱹᱠᱛᱤ᱾",
+ "Check your rent agreement for the date the deposit must come back. If it is late, send this notice. Keep proof of the day you handed over the empty house.": "ᱡᱚᱢᱟ ᱴᱟᱠᱟ ᱛᱤᱥ ᱨᱩᱣᱟᱹᱲ ᱞᱟᱹᱠᱛᱤ, ᱟᱢᱟᱜ ᱵᱷᱟᱲᱟ ᱪᱩᱠᱛᱤ ᱨᱮ ᱧᱮᱞ ᱢᱮ᱾ ᱚᱱᱟ ᱢᱟᱹᱦᱤᱛ ᱯᱟᱨᱚᱢ ᱟᱠᱟᱱ ᱠᱷᱟᱱ ᱱᱚᱣᱟ ᱱᱳᱴᱤᱥ ᱠᱩᱞ ᱢᱮ᱾ ᱠᱷᱟᱹᱞᱤ ᱚᱲᱟᱜ ᱮᱢ ᱢᱟᱦᱟᱸ ᱨᱮᱱᱟᱜ ᱯᱨᱚᱢᱟᱱ ᱫᱚᱦᱚᱭ ᱢᱮ᱾",
+ "Send it within 30 DAYS of getting the bank return memo. The other person then has 15 days from receiving it to pay. If they do not, the court complaint must be filed within one month after that.": "ᱵᱮᱸᱠ ᱨᱤᱴᱟᱨᱱ ᱢᱮᱢᱳ ᱧᱟᱢ ᱠᱷᱚᱱ 30 ᱫᱤᱱ ᱵᱷᱤᱛᱨᱤ ᱠᱩᱞ ᱢᱮ᱾ ᱱᱳᱴᱤᱥ ᱧᱟᱢ ᱛᱟᱭᱚᱢ ᱮᱴᱟᱜ ᱦᱚᱲ ᱴᱟᱠᱟ ᱮᱢ ᱞᱟᱹᱜᱤᱫ 15 ᱫᱤᱱ ᱮ ᱧᱟᱢᱟ᱾ ᱴᱟᱠᱟ ᱵᱟᱭ ᱮᱢ ᱠᱷᱟᱱ, ᱚᱱᱟ ᱛᱟᱭᱚᱢ ᱢᱤᱫ ᱪᱟᱸᱫᱚ ᱵᱷᱤᱛᱨᱤ ᱠᱚᱨᱴ ᱨᱮ ᱱᱟᱹᱞᱤᱥ ᱮᱢ ᱞᱟᱹᱠᱛᱤ᱾",
+ "Fill in the boxes marked in red first. The letter needs them.": "ᱯᱩᱭᱞᱩ ᱟᱨᱟᱜ ᱪᱤᱱᱦᱟᱹ ᱟᱱᱟᱜ ᱡᱟᱭᱜᱟ ᱠᱚ ᱯᱮᱨᱮᱡ ᱢᱮ᱾ ᱪᱤᱴᱷᱤ ᱞᱟᱹᱜᱤᱫ ᱱᱚᱣᱟ ᱠᱚ ᱞᱟᱹᱠᱛᱤ᱾",
+ "Please fill this in": "ᱫᱟᱭᱟᱠᱟᱛᱮ ᱱᱚᱣᱟ ᱯᱮᱨᱮᱡ ᱢᱮ",
+ "Not finished yet. Fill these in before you send it:": "ᱱᱤᱛ ᱦᱟᱹᱵᱤᱡ ᱵᱟᱭ ᱯᱩᱨᱟᱹᱣ ᱟᱠᱟᱱᱟ᱾ ᱠᱩᱞ ᱢᱟᱲᱟᱝ ᱱᱚᱣᱟ ᱠᱚ ᱯᱮᱨᱮᱡ ᱢᱮ:",
+ "Go back and fill them in": "ᱨᱩᱣᱟᱹᱲ ᱠᱟᱛᱮ ᱯᱮᱨᱮᱡ ᱢᱮ",
+ "The office should normally reply within 30 days. If someone's life or liberty is at risk, it must reply within 48 hours: write that clearly in your application.": "ᱚᱯᱷᱤᱥ ᱥᱟᱫᱷᱟᱨᱚᱬ ᱛᱮ 30 ᱢᱟᱦᱟᱸ ᱵᱷᱤᱛᱨᱤ ᱛᱮᱞᱟ ᱮᱢ ᱞᱟᱹᱠᱛᱤ᱾ ᱡᱩᱫᱤ ᱚᱠᱚᱭ ᱨᱮᱱᱟᱜ ᱡᱤᱭᱚᱱ ᱥᱮ ᱯᱷᱩᱨᱜᱟᱹᱞ ᱵᱤᱯᱚᱫᱽ ᱨᱮ ᱢᱮᱱᱟᱜᱼᱟ, 48 ᱴᱟᱲᱟᱝ ᱵᱷᱤᱛᱨᱤ ᱛᱮᱞᱟ ᱮᱢ ᱞᱟᱹᱠᱛᱤ: ᱱᱚᱣᱟ ᱟᱨᱡᱤ ᱨᱮ ᱯᱷᱟᱨᱪᱟ ᱚᱞ ᱢᱮ᱾"
 }
