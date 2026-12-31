@@ -36,3 +36,17 @@ def test_email_log_never_keeps_the_subject():
 
 def test_delete_is_an_action():
     assert "delete" in ACTIONS
+
+
+def test_unraised_http_exception_is_not_a_failure():
+    from services import trace
+    from fastapi import HTTPException
+    trace.install()
+    t = trace.start()
+    HTTPException(400, "built but never raised")
+    assert t["fail"] is not None   # recorded at creation...
+    assert trace.finish(t, 200)["fail"] is None
+    t = trace.start()
+    HTTPException(400, "raised")
+    assert trace.finish(t, 400)["fail"]["status"] == 400
+    trace._TRACE.set(None)

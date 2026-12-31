@@ -299,8 +299,14 @@ def install() -> None:
     _patch_requests()
 
 
-def finish(t: dict) -> dict:
+def finish(t: dict, status_code: int = 0) -> dict:
     t.pop("_pending", None)
+    # An HTTPException is recorded when it is CREATED. Some code builds one
+    # up front and only raises it on a bad path (e.g. email_code.check_code),
+    # so a call that ended fine must not be shown as failed.
+    f = t.get("fail")
+    if f and f.get("kind") == "HTTPException" and 0 < status_code < 400:
+        t["fail"] = None
     return {
         "db_ops": list(t["db"]),
         "db_dropped": t["db_dropped"],
