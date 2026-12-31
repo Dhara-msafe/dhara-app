@@ -30,6 +30,8 @@ input,select{font:inherit}
 .banner{font-size:12.5px;padding:7px 16px;text-align:center}
 .banner.tools{background:#fde4e4;color:#8a1c1c}
 .banner.info{background:#fff4d6;color:#6b4a00}
+.banner.from{background:#e3f0ff;color:#0b3a6b}
+.banner.from button{margin-left:8px;font:inherit;font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid #9cc2ee;background:#fff;color:#0b3a6b;cursor:pointer}
 .tabs{display:flex;gap:2px;padding:0 10px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;z-index:5}
 .tab{padding:12px 12px;color:var(--ink2);border:0;background:none;border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
 .tab.on{color:var(--s1);border-color:var(--s1)}
@@ -111,11 +113,13 @@ pre.detail{white-space:pre-wrap;word-break:break-word;font-size:11.5px;backgroun
     <b>DHARA admin</b><span class="sub" id="envLabel"></span>
     <span class="sp"></span>
     <span class="pill" id="updated">Loading…</span>
+    <button class="pill" id="countFromBtn" type="button" title="Count only activity from now on. Nothing is deleted.">Start fresh from now</button>
     <button class="pill" id="refreshBtn" type="button">Refresh</button>
     <button class="pill" id="signOut" type="button">Sign out</button>
   </div>
   <div class="banner tools hidden" id="toolsBanner">Testing tools are ON: accounts can be deleted from this page. Switch them off before the app goes live (set ADMIN_TEST_TOOLS=false on Railway).</div>
   <div class="banner info hidden" id="logBanner">API call recording is OFF on this server, so API calls and failed calls stay empty. Set DEBUG_LOG_ENABLED=true on Railway to turn it on (records delete themselves after 7 days).</div>
+  <div class="banner from hidden" id="fromBanner"></div>
   <nav class="tabs" id="tabs">
     <button class="tab on" data-tab="overview" type="button">Overview</button>
     <button class="tab" data-tab="accounts" type="button">Accounts</button>
@@ -200,11 +204,24 @@ function card(title, hint, ...body){
   return el("section",{class:"card"}, el("h3",null,title, hint?el("span",{class:"hint",text:" · "+hint}):null), ...body);
 }
 
+// ── Count from (31 Dec 2026): show only activity after a chosen time. Kept in
+// this browser only; nothing in the database is deleted or changed.
+const FROM_STORE = "dhara.dashCountFrom";
+function countFrom(){ return localStorage.getItem(FROM_STORE) || ""; }
+function showFromBanner(){
+  const b = document.getElementById("fromBanner"); const f = countFrom();
+  b.classList.toggle("hidden", !f);
+  document.getElementById("countFromBtn").textContent = f ? "Restart from now" : "Start fresh from now";
+  if (!f) { b.replaceChildren(); return; }
+  b.replaceChildren(
+    document.createTextNode("Showing only activity since " + fmtT(f, true) + " IST. Older records are still saved, just hidden. The Accounts list still shows every account."),
+    el("button",{type:"button",text:"Show everything again",onclick:()=>{ localStorage.removeItem(FROM_STORE); showFromBanner(); render(); }}));
+}
 async function api(path, opts){
   opts = opts||{};
   const r = await fetch("/api/admin/dash/"+path, {
     method: opts.method||"GET",
-    headers: Object.assign({"X-Admin-Key": key}, opts.body?{"Content-Type":"application/json"}:{}),
+    headers: Object.assign({"X-Admin-Key": key}, countFrom()?{"X-Dash-From": countFrom()}:{}, opts.body?{"Content-Type":"application/json"}:{}),
     body: opts.body?JSON.stringify(opts.body):undefined,
     cache: "no-store",
   });
@@ -225,6 +242,10 @@ function signOut(msg){
 }
 document.getElementById("signOut").onclick = ()=>signOut("");
 document.getElementById("refreshBtn").onclick = ()=>render();
+document.getElementById("countFromBtn").onclick = ()=>{
+  if (!confirm("Start the dashboard fresh from now?\n\nEvery tab will count only what happens from this moment. Nothing is deleted: press \"Show everything again\" any time to see older records.")) return;
+  localStorage.setItem(FROM_STORE, new Date().toISOString()); showFromBanner(); render();
+};
 document.getElementById("loginForm").onsubmit = async (e)=>{
   e.preventDefault();
   key = document.getElementById("keyInput").value.trim();
@@ -240,6 +261,7 @@ async function start(){
   document.getElementById("envLabel").textContent = (info.deployment_env||"server") + " · " + location.host;
   document.getElementById("toolsBanner").classList.toggle("hidden", !info.test_tools);
   document.getElementById("logBanner").classList.toggle("hidden", !!info.api_logging);
+  showFromBanner();
   render();
   clearInterval(timer);
   timer = setInterval(()=>{
