@@ -52,6 +52,13 @@ test('states: only confirmed numbers, and the two different marriage laws', () =
   assert.match(main, /<Row \{\.\.\.STATE_HELP\.national\}/);
 });
 
+test('law points that need their limits', () => {
+  assert.match(states.KA.marriage, /on or after 3 March 2018/);
+  assert.match(states.HR.marriage, /2022.*earlier one/);
+  assert.match(JSON.stringify(CHILD_PAGES.marriage), /fined but not jailed, except in Karnataka/);
+  assert.match(JSON.stringify(CHILD_PAGES.school), /aged 6 to 14/);
+});
+
 test('181 is left out for West Bengal only', () => {
   const shown = (code: string | null) => JSON.stringify(CHILD_PAGES.hurt.blocks.map((b) => forState(b, code))).includes('"181"');
   assert.deepEqual([shown('WB'), shown('TG'), shown(null)], [false, true, true]);

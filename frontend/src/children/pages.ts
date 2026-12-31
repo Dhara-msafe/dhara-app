@@ -1,8 +1,8 @@
 /**
  * Children: the words of every page. What depends on the state is in
- * states.json. The law was read on 30 December 2026 and checked in a second
- * place. Keep the source line with the page. Do not add: the PENCIL website,
- * a time promise, anything on religion and child marriage, an officer's own
+ * states.json. The law was read on 30 December 2026 and again on 1 January
+ * 2027. Keep the source line with the page. Do not add: the PENCIL website, a
+ * time promise, anything on religion and child marriage, an officer's own
  * mobile number, or a teacher going to jail.
  */
 import type { Block, Item, Page } from '../campus/pages';
@@ -24,7 +24,7 @@ const WOMEN: Item = {
   icon: 'call-outline', call: '181', notIn: ['WB'],
 };
 const CHILDLINE: Item = {
-  title: 'Child helpline 1098', detail: 'Free, day and night, in every state', icon: 'heart-outline', call: '1098',
+  title: 'Child helpline 1098', detail: 'Free, day and night, in every state. If no one answers, call 112.', icon: 'heart-outline', call: '1098',
 };
 
 const call1098 = (detail: string): Item => ({ title: 'Call 1098', detail, call: '1098' });
@@ -178,7 +178,7 @@ export const CHILD_PAGES: Record<string, Page> = {
       who,
       {
         t: 'facts', items: [
-          { title: 'Cybercrime website', detail: 'You can report without your name. Then you cannot track it, and it is not an FIR.', icon: 'globe-outline', url: 'https://cybercrime.gov.in' },
+          { title: 'Cybercrime website', detail: "You can report a child's sexual pictures or videos without your name. A report here is not an FIR.", icon: 'globe-outline', url: 'https://cybercrime.gov.in' },
           { title: 'Lost money? Call 1930', detail: 'Only for money lost online', icon: 'phone-portrait-outline', call: '1930' },
           LEGAL,
         ],
@@ -200,7 +200,7 @@ export const CHILD_PAGES: Record<string, Page> = {
       law,
       {
         t: 'facts', items: [
-          { title: 'Under 14', detail: "No work. A child may help in the family's own safe work after school, or be an artist, but not in a circus." },
+          { title: 'Under 14', detail: "No work. A child may help in the family's own safe work after school or in holidays, or be an artist (not in a circus) if it does not affect school." },
           { title: '14 to 18', detail: 'No dangerous work' },
           { title: 'The employer', detail: '6 months to 2 years in jail, or a fine of Rs 20,000 to 50,000, or both. The next time, 1 to 3 years.' },
         ],
@@ -224,7 +224,7 @@ export const CHILD_PAGES: Record<string, Page> = {
         ],
       },
       law,
-      { t: 'box', title: 'Arranging or allowing it is a crime', text: 'Up to 2 years in jail and a fine of up to Rs 1 lakh.' },
+      { t: 'box', title: 'Arranging or allowing it is a crime', text: 'Up to 2 years in jail and a fine of up to Rs 1 lakh. A woman in charge of the child who allows it can be fined but not jailed, except in Karnataka.' },
       { t: 'h', text: 'Already married?' },
       { t: 'notice' },
       who,
@@ -254,7 +254,7 @@ export const CHILD_PAGES: Record<string, Page> = {
       law,
       {
         t: 'box', title: 'Hitting and shaming are banned',
-        text: 'A school must not punish a child physically or harass them mentally. Staff who do can face action under their service rules.',
+        text: 'This law is for children aged 6 to 14. A school must not punish them physically or harass them mentally. Staff who do can face action under their service rules.',
       },
       who,
       { t: 'facts', items: [CHILDLINE, NATIONAL, LEGAL] },

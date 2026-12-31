@@ -9,15 +9,15 @@ import { pickChildState, useChildState } from '@/src/children/childState';
 import { CHILD_PAGES, forState } from '@/src/children/pages';
 import { BlockView, GoButton, List, Row, StateBar, s } from '@/src/campus/ui';
 
-/** Two states treat a child marriage as no marriage. The rest let the person ask a court. */
+/** In two states newer child marriages are void. Everywhere else the person asks a court. */
 function AlreadyMarried({ name, differs }: { name: string; differs?: string }) {
   return (
     <>
       <StateBar name={name} label="The child is in" to="/children/state" />
       <View style={s.box} testID="children-married">
-        <Text style={s.title}>{differs ? 'The marriage does not count' : 'The marriage can be cancelled'}</Text>
+        <Text style={s.title}>{differs ? 'The rule in this state' : 'The marriage can be cancelled'}</Text>
         <Text style={s.body}>
-          {differs ?? 'The person who was a child can ask the District Court to cancel it. A girl can ask until she is 20. A boy should ask free legal aid soon, because there is a time limit.'}
+          {differs ?? 'The person who was a child can ask the District Court to cancel it. If they are still under 18, a guardian can ask for them, together with the Child Marriage Prohibition Officer. A girl can ask until she is 20. A boy should ask free legal aid soon, because there is a time limit.'}
         </Text>
         {!name && <Text style={s.body}>Karnataka and Haryana have a different rule. Choose the state to see it.</Text>}
       </View>

@@ -1,12 +1,12 @@
 {
- "checked_on": "2026-12-30",
+ "checked_on": "2027-01-01",
  "states": {
   "GA": { "commission": { "number": "0832-2421870", "source": "Two pages of the Goa government website" } },
-  "HR": { "marriage": "In Haryana a child marriage is void from the start. The law treats it as no marriage." },
+  "HR": { "marriage": "In Haryana a child marriage is void from the start (no marriage in law) if it took place after the state changed its law in 2022. For an earlier one, the person who was a child can ask the District Court to cancel it." },
   "JK": { "form_url": "https://ncpcr.gov.in/index_jnk.php" },
   "KA": {
    "commission": { "number": "080-22115290", "source": "kscpcr.karnataka.gov.in and a national list of 2022" },
-   "marriage": "In Karnataka a child marriage is void from the start. The law treats it as no marriage. Jail for arranging it is at least 1 year, and women can be jailed too."
+   "marriage": "In Karnataka a child marriage is void from the start (no marriage in law) if it took place on or after 3 March 2018. For an earlier one, the person who was a child can ask the District Court to cancel it. Jail for arranging a child marriage is at least 1 year, and women can be jailed too."
   },
   "KL": { "commission": { "number": "0471-2326603", "source": "The commission's website and a national list of 2022" } },
   "LA": { "form_url": "https://ncpcr.gov.in/index_jnk.php" },
