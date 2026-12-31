@@ -36,3 +36,20 @@ def test_email_log_never_keeps_the_subject():
 
 def test_delete_is_an_action():
     assert "delete" in ACTIONS
+
+
+def test_count_from_header_sets_floor_and_ignores_bad_values():
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+    from api import admin_dashboard_router as r
+    now = datetime.now(timezone.utc)
+    old = now - timedelta(days=3)
+    f = now - timedelta(hours=1)
+    r._set_from(SimpleNamespace(headers={"x-dash-from": f.isoformat()}))
+    assert r._floor(old) == f
+    assert r._floor(now) == now
+    assert r._after_from((now - timedelta(minutes=5)).isoformat())
+    assert not r._after_from((now - timedelta(hours=2)).isoformat())
+    for bad in ("", "nonsense", (now + timedelta(days=2)).isoformat()):
+        r._set_from(SimpleNamespace(headers={"x-dash-from": bad}))
+        assert r._floor(old) == old and r._after_from(old.isoformat())
