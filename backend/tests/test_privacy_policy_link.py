@@ -38,6 +38,19 @@ def test_page_is_finished():
     assert not re.search(r"<mark|draft preview|to confirm|\[[a-z0-9]", re.sub(r"<(style|script)>.*?</\1>", "", page, flags=re.S), re.I)
 
 
+def test_page_pictures_are_really_served():
+    """The server answers unknown addresses with the web app's own page, so a
+    wrong picture address still gives 200. Check the files themselves."""
+    page = (ROOT / "backend/privacy_policy.html").read_text(encoding="utf-8")
+    listed = SRC[SRC.index("_WEBAPP_FILES"):SRC.index("def _webapp_file")]
+    pictures = set(re.findall(r'(?:src|href)="(/[^"]+\.png)"', page))
+    assert pictures
+    for url in pictures:
+        name = url.removeprefix("/webapp/")
+        assert url.startswith("/webapp/") and f'"{name}"' in listed
+        assert (ROOT / "backend/webapp" / name).is_file()
+
+
 def test_app_uses_the_server_link():
     ts = (ROOT / "frontend/src/operatorIdentity.ts").read_text(encoding="utf-8")
     assert "privacyPolicyUrl = 'https://api.askdhara.in/privacy-policy'" in ts
