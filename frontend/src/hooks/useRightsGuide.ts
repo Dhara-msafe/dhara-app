@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE } from '@/src/auth';
-import { guideTopicFor, parseTopics, shownPoints, type GuideTopic } from '@/src/rightsTopics';
+import { guideTopicFor, parseTopics, officerPoints, type GuideTopic } from '@/src/rightsTopics';
 
 export type RightsGuide = { title: string; law: string; points: string[] };
 
@@ -18,7 +18,7 @@ async function topic(id: string, lang: string): Promise<RightsGuide | null> {
     try { list = parseTopics<GuideTopic>(JSON.parse((await AsyncStorage.getItem(saved)) || 'null')); } catch { list = null; }
   }
   const found = list?.find((t) => t.id === id);
-  return found ? { title: found.title, law: found.law, points: shownPoints(found) } : null;
+  return found ? { title: found.title, law: found.law, points: officerPoints(found) } : null;
 }
 
 /** What the Rights tab says about a situation, in the person's language and in English for the officer. */

@@ -3653,7 +3653,6 @@
  "What the money was for": "राङा मानि थाखाय जादोंमोन",
  "Security deposit refund notice": "जमा रां फिननाय नोटिस",
  "Notice to a landlord who has not returned your deposit": "नोंथांनि जमा रां फिनि न'गिरिनो नोटिस",
- "Send it as soon as the deposit is overdue. Keep proof of handing over vacant possession — that is the date the refund becomes due.": "जमा रांनि सम बारब्लानो थाबनो दैथायहर। न' नागारना गथायनाय फोरमान लाखि — बे अकट'निफ्राय रां फिननो नांगौ।",
  "Anita Sharma": "Anita Sharma",
  "Your current address": "नोंथांनि दानि थिखना",
  "New address, city, PIN": "गोदान थिखना, नोगोर, PIN",
@@ -3669,7 +3668,6 @@
  "Any dues you accept (write NIL if none)": "नोंथाङा गनायनाय होनांगौ रां (गैयाब्ला NIL लिर)",
  "Unpaid salary demand notice": "मोनि बेतन बिनाय नोटिस",
  "Notice to an employer who has withheld your wages": "नोंथांनि बेतन होथि हाबागिरिनो नोटिस",
- "Monthly wages are due by the 7th of the next month; on exit, full settlement is due within 2 working days. A claim can be filed for up to 3 years.": "दाननि बेतना उननि दाननि 7 अकट'नि सिगां होनांगौ; हाबा नागारब्ला गासै रां मावनाय 2 सानाव होनांगौ। दाबिआ 3 बोसोरसिम होनो हागौ।",
  "Mohammed Iqbal": "Mohammed Iqbal",
  "Employer / company name": "हाबागिरि / कम्पानिनि मुं",
  "Employer address": "हाबागिरिनि थिखना",
@@ -3698,7 +3696,6 @@
  "Sub-Inspector Rao (if known)": "Sub-Inspector Rao (मिथिब्ला)",
  "The 30 days ended on {0}. A cheque bounce case may not be possible with this notice. Speak to a lawyer before you send it. Free legal aid: 15100.": "30 सानआ {0} आव जोबबाय। बे नोटिसजों चेक बाउन्स केस जानो हायाखैबो जानो हागौ। दैथायहरनायनि सिगां उकिलजों रायज्लाय। बेसेन गैयि आयेनारि हेफाजाब: 15100।",
  "Send this notice by {0}.": "{0} सिम बे नोटिसखौ दैथायहर।",
- "Send it within 30 DAYS of getting the bank return memo. The other person then has 15 days from receiving it to pay, before you can file the complaint.": "बेंकनि फिननाय मेमो मोननाय 30 सानाव दैथायहर। गुबुन मानसिआ मोननायनिफ्राय रां होनो 15 सान मोनगोन, बिनि उनावल' नोंथाङा अजद होनो हागोन।",
  "Sign it and send it by registered post with acknowledgement due. Send a copy by email or WhatsApp too.": "सही हो आरो रसिद मोननाय रेजिस्टार डाकजों (registered post with acknowledgement due) दैथायहर। इमेइल एबा WhatsApp जोंबो मोनसे कपि दैथायहर।",
  "Keep the postal receipt, the acknowledgement card and the bank return memo. They prove you sent it in time.": "डाक रसिद, acknowledgement कार्ड आरो बेंकनि फिननाय मेमो लाखि। बेफोरा नोंथाङा समाव दैथायहरनायखौ फोरमान होयो।",
  "If they do not pay within 15 days of receiving it, the complaint must be filed within one month after that. Speak to a lawyer early.": "बिथाङा मोननायनि 15 सानाव रां होआब्ला, बेनि उनाव मोनसे दाननि गेजेराव अजद होनांगोन। उकिलजों गोख्रै राय खालाम।",
@@ -5969,5 +5966,13 @@
  "Until you delete your account": "नोंथाङा एकाउन्ट डिलिट खालामालासिम",
  "A guided, private interview.": "गोरलै, गुप्तै सोंनायफोर।",
  "Transgender": "ट्रान्सजेन्डार",
- "Continue this chat": "बे चेटखौ जारि लाखि"
+ "Continue this chat": "बे चेटखौ जारि लाखि",
+ "Monthly wages are due by the 7th of the next month; if you left or lost the job, your unpaid wages are due within 2 working days. Other dues can have other dates. A claim is normally filed within 3 years.": "दाननि बेतना उननि दाननि 7 अकट'नि सिगां होनांगौ। हाबा नागारब्ला एबा थांब्ला आद्रा बेतनाखौ 2 हाबानि सानाव होनांगौ। गुबुन रांनि अकट'आ गुबुन जानो हागौ। दाबिखौ सरासनस्रायै 3 बोसोरनि गेजेराव खालामनांगौ।",
+ "Check your rent agreement for the date the deposit must come back. If it is late, send this notice. Keep proof of the day you handed over the empty house.": "जमा रांखौ माब्ला फिन होनांगौ, बेखौ नोंथांनि भारा गोरोबथायाव नाय। बे अकट' बारब्ला बे नोटिसखौ दैथायहर। लांदां न' जाय सानाव गथायखो, बेनि फोरमान लाखि।",
+ "Send it within 30 DAYS of getting the bank return memo. The other person then has 15 days from receiving it to pay. If they do not, the court complaint must be filed within one month after that.": "बेंकनि फिननाय मेमो मोननाय 30 सानाव दैथायहर। नोटिस मोननायनि उनाव गुबुन मानसिआ रां होनो 15 सान मोनगोन। रां होआब्ला, बेनि उनाव मोनसे दाननि गेजेराव क'र्टआव अजद होनांगोन।",
+ "Fill in the boxes marked in red first. The letter needs them.": "सिगां गोजा सिनायनाय जायगाफोरखौ आबुं खालाम। लाइजामनि थाखाय बेफोर नांगौ।",
+ "Please fill this in": "अननानै बेखौ आबुं खालाम",
+ "Not finished yet. Fill these in before you send it:": "दासिमबो जोबाखै। दैथायहरनायनि सिगां बेफोरखौ आबुं खालाम:",
+ "Go back and fill them in": "फिन थांनानै आबुं खालाम",
+ "The office should normally reply within 30 days. If someone's life or liberty is at risk, it must reply within 48 hours: write that clearly in your application.": "अफिसा सरासनस्रायै 30 साननि गेजेराव फिननाय होनांगौ। जुदि सोरबानि जिउ एबा उदांस्रिया खैफोदाव दङब्ला, 48 घन्टानि गेजेराव फिननांगौ: बेखौ आरजआव रोखायै लिर।"
 }

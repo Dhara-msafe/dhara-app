@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseTopics, hasOwnRightsTopic, shownPoints } from '../rightsTopics.ts';
+import { parseTopics, hasOwnRightsTopic, officerPoints, shownPoints } from '../rightsTopics.ts';
 import { RIGHTS_QUESTIONS, rightsQuestion } from '../chat/rightsQuestions.ts';
 
 const topic = { id: 'fir', title: 'How to File an FIR', points: ['a'] };
@@ -61,7 +61,9 @@ test('the lines waiting for a lawyer are left out of the pop-up in every languag
   assert.match(fir[1], /199\(c\)/);
   assert.match(fir[2], /mandatory/);
   assert.deepEqual(shownPoints({ id: 'arrest', points: arrest }), arrest.filter((_, i) => i !== 3));
-  assert.deepEqual(shownPoints({ id: 'fir', points: fir }), [fir[0], fir[3], fir[4], fir[5]]);
+  assert.deepEqual(shownPoints({ id: 'fir', points: fir }), [fir[0], fir[3], fir[4], fir[5], fir[6]]);
+  assert.match(fir[6], /173\(3\)/);
+  assert.deepEqual(officerPoints({ id: 'fir', points: fir }), [fir[0], fir[3], fir[4], fir[5]]);
   assert.deepEqual(shownPoints({ id: 'rti', points: ['a', 'b'] }), ['a', 'b']);
 });
 
