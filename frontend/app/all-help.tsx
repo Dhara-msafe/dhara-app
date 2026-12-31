@@ -13,10 +13,11 @@ import { focusRingStyle } from '@/src/a11yFocus';
 import { comingSoonFor } from '@/src/preview/comingSoon';
 import { EXPERT_REVIEWS_ENABLED } from '@/src/expertReview/flag';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
+import { helpWordsMatch, wantsAsk } from '@/src/helpSearch';
 
 const c = theme.colors;
 
-type Card = { icon: any; title: string; sub: string; route: string; isNew?: boolean };
+type Card = { icon: any; title: string; sub: string; route: string; isNew?: boolean; words?: string };
 type Group = { id: string; label: string; cards: Card[] };
 
 export default function AllHelp() {
@@ -43,8 +44,8 @@ export default function AllHelp() {
       // 29 Dec 2026: while the action plan is Coming soon this card opens the
       // helplines, so nobody looking for help for a child loses 1098.
       comingSoonFor('/action-plan')
-        ? { icon: 'heart-outline', title: tr('all.children', lang), sub: 'Call Childline 1098 or 112 immediately if a child is in danger.', route: '/help-support' }
-        : { icon: 'heart-outline', title: tr('all.children', lang), sub: tr('all.children.sub', lang), route: '/action-plan' },
+        ? { icon: 'heart-outline', title: tr('all.children', lang), sub: 'Call Childline 1098 or 112 immediately if a child is in danger.', route: '/help-support', words: 'children' }
+        : { icon: 'heart-outline', title: tr('all.children', lang), sub: tr('all.children.sub', lang), route: '/action-plan', words: 'children' },
     ] },
     { id: 'police', label: tr('all.sec.police', lang), cards: [
       { icon: 'ribbon-outline', title: tr('j.police', lang), sub: tr(UI_V22_P8 ? 'all.police.sub' : 'all.shield.sub', lang), route: '/fir-draft' },
@@ -71,10 +72,24 @@ export default function AllHelp() {
     const q = query.trim().toLowerCase();
     if (!q) return byCategory;
     return byCategory
-      .map(g => ({ ...g, cards: g.cards.filter(c2 => `${c2.title}\n${c2.sub}\n${translate(c2.title, lang)}\n${translate(c2.sub, lang)}`.toLowerCase().includes(q)) }))
+      .map(g => ({ ...g, cards: g.cards.filter(c2 => `${c2.title}\n${c2.sub}\n${translate(c2.title, lang)}\n${translate(c2.sub, lang)}`.toLowerCase().includes(q) || helpWordsMatch(c2.words ?? c2.route, q)) }))
       .filter(g => g.cards.length > 0);
   }, [groups, filter, query, lang]);
   const noResults = query.trim().length > 0 && filtered.length === 0;
+  const askToo = !noResults && query.trim().length > 0 && wantsAsk(query);
+
+  const askButton = (
+    <Pressable
+      style={styles.askDharaBtn}
+      onPress={() => router.push({ pathname: '/(tabs)', params: { draft: query.trim(), entry: Date.now().toString() } } as any)}
+      accessibilityRole="button"
+      accessibilityLabel={`Ask DHARA about ${query.trim()}`}
+      testID="all-help-ask-dhara"
+    >
+      <Ionicons name="chatbubble-ellipses-outline" size={16} color="#fff" />
+      <Text style={styles.askDharaTxt}>Ask DHARA: &quot;{query.trim()}&quot;</Text>
+    </Pressable>
+  );
 
   return (
     <View style={styles.root}>
@@ -138,16 +153,7 @@ export default function AllHelp() {
                 the query to DHARA's chat (same pre-fill-not-autosend pattern
                 used by the Home screen's quick-ask bar) so an exact-section
                 question still reaches the verified legal engine. */}
-            <Pressable
-              style={styles.askDharaBtn}
-              onPress={() => router.push({ pathname: '/(tabs)', params: { draft: query.trim(), entry: Date.now().toString() } } as any)}
-              accessibilityRole="button"
-              accessibilityLabel={`Ask DHARA about ${query.trim()}`}
-              testID="all-help-ask-dhara"
-            >
-              <Ionicons name="chatbubble-ellipses-outline" size={16} color="#fff" />
-              <Text style={styles.askDharaTxt}>Ask DHARA: &quot;{query.trim()}&quot;</Text>
-            </Pressable>
+            {askButton}
           </View>
         )}
 
@@ -173,6 +179,7 @@ export default function AllHelp() {
             </View>
           </View>
         ))}
+        {askToo && <View style={[styles.noResults, { paddingTop: 24 }]}>{askButton}</View>}
 
         {filter === 'all' && !query.trim() && (
           <View style={styles.section}>
@@ -182,7 +189,7 @@ export default function AllHelp() {
                 <View key={title} style={[styles.card, styles.cardSoon]}>
                   <Ionicons name={icon as any} size={24} color={c.muted} />
                   <Text style={[styles.cardTitle, { color: c.muted }]}>{title}</Text>
-                  <Text style={styles.cardSub}>{tr('all.soon', lang)}</Text>
+                  <Text style={styles.cardSub}>Coming soon</Text>
                 </View>
               ))}
             </View>
