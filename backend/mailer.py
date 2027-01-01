@@ -275,6 +275,8 @@ def _email_type(subject: str) -> str:
         ("accepted your", "Invite accepted"),
         ("said ok to your", "Invite accepted"),
         ("missed a check-in", "Family Journey: missed check-in"),
+        (" is missing", "Missing person: circle asked to help"),
+        ("is found", "Missing person: found"),
         (" reached ", "Family Journey: arrived"),
     ):
         if needle in s:
@@ -717,6 +719,50 @@ def guardian_help_email(*, owner_name: str, contact_name: str, asked_at: str,
         f"{_circle_note(owner_name)}"
     )
     return subject, _shell(inner, notice=True)
+
+
+def missing_person_email(*, name: str, age: str, last_seen: str, wearing: str, contact_phone: str,
+                         owner_name: str, contact_name: str, view_url: str) -> tuple[str, str]:
+    """1 Jan 2027: someone in the trusted circle is asked to help look for a
+    missing person. The photo is only on the page, so it goes when they are found."""
+    who = (owner_name or "").strip().split(" ")[0]
+    first = (name or "").strip().split(" ")[0]
+    subject = f"{name} is missing"
+    line = '<tr><td style="font-size:15px;line-height:22px;padding-top:8px">'
+    facts = "".join(f"{line}{label}: {escape(value)}</td></tr>" for label, value in (
+        ("Age", age), ("Last seen", last_seen), ("Wearing", wearing)) if (value or "").strip())
+    contact_phone = (contact_phone or "").strip().replace(" ", "\u00a0")  # one piece, also in Urdu
+    call = (f"If you see {escape(first)}, call 112 first. Then call {escape(who)} on {escape(contact_phone)}."
+            if contact_phone else f"If you see {escape(first)}, call 112 first.")
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
+        '<tr><td style="font-size:18px;line-height:25px;padding-top:12px;font-weight:700">'
+        f"🔎 {escape(name)} is missing</td></tr>"
+        f"{line}{escape(who)} is asking for your help.</td></tr>"
+        f"{facts}"
+        f'<tr><td style="font-size:15px;line-height:22px;padding-top:8px;font-weight:700">{call}</td></tr>'
+        f'<tr><td align="center" style="padding:18px 0 6px"><a href="{escape(view_url)}" '
+        'style="background:#082B4F;color:#FFFFFF;text-decoration:none;font-size:16px;'
+        'font-weight:700;border-radius:10px;padding:14px 28px;display:inline-block">'
+        'See the photo and details</a></td></tr>'
+        f"{_circle_note(owner_name)}"
+    )
+    return subject, _shell(inner, notice=True)
+
+
+def missing_found_email(*, name: str, owner_name: str, contact_name: str) -> tuple[str, str]:
+    """The same people hear that the person is found. Never where they are."""
+    inner = (
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
+        '<tr><td style="font-size:18px;line-height:25px;padding-top:12px;font-weight:700">'
+        f"✅ {escape(name)} is found</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:8px">'
+        "You do not need to look any more. Thank you for your help.</td></tr>"
+        f"{_circle_note(owner_name)}"
+    )
+    return f"{name} is found", _shell(inner, notice=True)
 
 
 def owner_accepted_email(*, owner_name: str, who: str, family: bool) -> tuple[str, str]:

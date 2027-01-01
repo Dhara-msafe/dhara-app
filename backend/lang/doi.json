@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "नमस्ते {0}, <b>{1}</b> ने {2} बजे \"मैं सुरक्षित आं\" दबाया। उंʼदा सफर अजें चला करदा ऐ। अजें बी फिकर ऐ तां उनेंगी कॉल करो।",
  "DHARA sign-in code: {0}": "DHARA साइन इन कोड: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "नमस्ते {0}, साइन इन करने आस्तै एह् कोड DHARA ऐप च लिखो।",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "एह् कोड {0} मिंटें च खतम होंदा ऐ ते इक बारी गै चलदा ऐ। जेकर तुस साइन इन नेईं करा करदे, तां शायद कुसै होर गी तुंʼदा पासवर्ड पता ऐ। पासवर्ड हुनै बदलो ते एह् कोड कुसै गी नेईं देओ।"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "एह् कोड {0} मिंटें च खतम होंदा ऐ ते इक बारी गै चलदा ऐ। जेकर तुस साइन इन नेईं करा करदे, तां शायद कुसै होर गी तुंʼदा पासवर्ड पता ऐ। पासवर्ड हुनै बदलो ते एह् कोड कुसै गी नेईं देओ।",
+ "You do not need to look any more. Thank you for your help.": "हुन तुप्पने दी लोड़ नेईं। तुंʼदी मदद आस्तै धन्नवाद।",
+ "{0} is missing": "{0} गुम न",
+ "{0} is asking for your help.": "{0} तुंʼदे शा मदद मंगा करदे न।",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} लब्भन तां पैह्‌लें 112 पर कॉल करो। फ्ही {1} गी {2} पर कॉल करो।",
+ "If you see {0}, call 112 first.": "{0} लब्भन तां पैह्‌लें 112 पर कॉल करो।",
+ "See the photo and details": "फोटो ते जानकारी दिक्खो",
+ "{0} is found": "{0} मिली गे",
+ "Missing person": "गुम होए दा माह्‌नू",
+ "Age: {0}": "उमर: {0}",
+ "Last seen: {0}": "आखरी बार लब्भे: {0}",
+ "Wearing: {0}": "लाए दे कपड़े: {0}"
 }

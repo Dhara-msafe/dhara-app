@@ -59,6 +59,10 @@ def _emails():
     yield mailer.guardian_journey_ended_email(**g)
     for area in ("Warangal", None):
         yield mailer.guardian_help_email(**g, asked_at=WHEN, last_area=area, view_url=URL)
+    for phone in ("98000 00001", ""):
+        yield mailer.missing_person_email(**g, name="Meena", age="45", last_seen="31/12/2026, Warangal",
+                                          wearing="Warangal", contact_phone=phone, view_url=URL)
+    yield mailer.missing_found_email(**g, name="Meena")
     for family in (True, False):
         yield mailer.owner_accepted_email(owner_name="Asha", who="Ravi", family=family)
     yield mailer.family_invite_email(**g, ok_url=URL)
@@ -83,6 +87,8 @@ def test_every_email_is_fully_translated_and_still_safe(lang):
 def _push_lines():
     for type_ in [*alerts_router._TITLES, "something_new"]:
         yield from alerts_router.circle_push_text(type_, "Asha Rao")
+    for type_ in ("missing_person", "missing_found"):
+        yield from alerts_router.missing_push_text(type_, "Meena", "Asha Rao")
     trip = {"user_display": "Asha", "destination": "Warangal", "expected_checkin_at": "2026-12-24T14:00:00+00:00"}
     for type_ in ("help_requested", "missed_checkin", "arrival_confirmed"):
         yield from journey_router._family_push_text(type_, trip, {})

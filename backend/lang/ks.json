@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "آداب {0}، <b>{1}</b> ہَن دَبوو {2} \"بہٕ چھُس محفوظ\"۔ تِہُنٛد سفر چھُ وُنؠ چَلان۔ وُنؠ تہِ فِکر آسہِ، تِمَن کٔرِو کال۔",
  "DHARA sign-in code: {0}": "DHARA سائن اِن کوڈ: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "آداب {0}، سائن اِن کرنہٕ خٲطرٕ لیٖکھِو یہِ کوڈ DHARA ایپَس منٛز۔",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "یہِ کوڈ چھُ {0} مِنَٹَن منٛز خَتم گژھان تہٕ اَکہِ لَٹہِ چَلان۔ اگر تۄہؠ سائن اِن چھِوٕ نہٕ کران، تیٚلہِ ہیٚکہِ کٲنٛسہِ بیٚیِس تُہنٛد پاسوَرڈ پتاہ ٲسِتھ۔ پاسوَرڈ بَدلٲوِو وُنؠ تہٕ یہِ کوڈ مہٕ دِیِو کٲنٛسہِ۔"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "یہِ کوڈ چھُ {0} مِنَٹَن منٛز خَتم گژھان تہٕ اَکہِ لَٹہِ چَلان۔ اگر تۄہؠ سائن اِن چھِوٕ نہٕ کران، تیٚلہِ ہیٚکہِ کٲنٛسہِ بیٚیِس تُہنٛد پاسوَرڈ پتاہ ٲسِتھ۔ پاسوَرڈ بَدلٲوِو وُنؠ تہٕ یہِ کوڈ مہٕ دِیِو کٲنٛسہِ۔",
+ "You do not need to look any more. Thank you for your help.": "وُنؠ چھُ نہٕ ژھانٛڈنُک ضرورَت۔ تُہنٛدِ مَدتُک شُکریہٕ۔",
+ "{0} is missing": "{0} چھُ روومُت",
+ "{0} is asking for your help.": "{0} چھُ تُہنٛز مَدَتھ مَنگان۔",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} بوزنہٕ یِیہِ تیٚلہِ گوڈٕ 112 پؠٹھ کال کٔرِو۔ پتہٕ {1} {2} پؠٹھ کال کٔرِو۔",
+ "If you see {0}, call 112 first.": "{0} بوزنہٕ یِیہِ تیٚلہِ گوڈٕ 112 پؠٹھ کال کٔرِو۔",
+ "See the photo and details": "فوٹو تہٕ تفصیل وُچھِو",
+ "{0} is found": "{0} میوٗل",
+ "Missing person": "روومُت شخص",
+ "Age: {0}": "وٲنٛس: {0}",
+ "Last seen: {0}": "آخری لَٹہِ وُچھمُت: {0}",
+ "Wearing: {0}": "لٲگِتھ پَلَو: {0}"
 }

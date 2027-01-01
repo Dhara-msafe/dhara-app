@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "نمستي {0}، <b>{1}</b> {2} تي \"مان محفوظ آهيان\" دٻايو۔ انهن جو سفر اڃا جاري آهي۔ اڃا به فڪر هجي ته انهن کي ڪال ڪريو۔",
  "DHARA sign-in code: {0}": "DHARA سائن ان ڪوڊ: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "نمستي {0}، سائن ان ڪرڻ لاءِ هي ڪوڊ DHARA ايپ ۾ لکو۔",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "هي ڪوڊ {0} منٽ هلي ٿو ۽ هڪ ئي ڀيرو استعمال ٿئي ٿو۔ جيڪڏهن توهان سائن ان نٿا ڪريو، ته شايد ڪنهن ٻئي کي توهان جو پاسورڊ خبر آهي۔ پاسورڊ هاڻي ئي بدلايو ۽ هي ڪوڊ ڪنهن کي نه ڏيو۔"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "هي ڪوڊ {0} منٽ هلي ٿو ۽ هڪ ئي ڀيرو استعمال ٿئي ٿو۔ جيڪڏهن توهان سائن ان نٿا ڪريو، ته شايد ڪنهن ٻئي کي توهان جو پاسورڊ خبر آهي۔ پاسورڊ هاڻي ئي بدلايو ۽ هي ڪوڊ ڪنهن کي نه ڏيو۔",
+ "You do not need to look any more. Thank you for your help.": "هاڻي ڳولڻ جي ضرورت ناهي۔ توهان جي مدد لاءِ مهرباني۔",
+ "{0} is missing": "{0} گم آهن",
+ "{0} is asking for your help.": "{0} توهان کان مدد گهري رهيا آهن۔",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} نظر اچن ته پهرين 112 تي ڪال ڪريو۔ پوءِ {1} کي {2} تي ڪال ڪريو۔",
+ "If you see {0}, call 112 first.": "{0} نظر اچن ته پهرين 112 تي ڪال ڪريو۔",
+ "See the photo and details": "فوٽو ۽ تفصيل ڏسو",
+ "{0} is found": "{0} ملي ويا",
+ "Missing person": "گم ٿيل ماڻهو",
+ "Age: {0}": "عمر: {0}",
+ "Last seen: {0}": "آخري ڀيرو ڏٺو ويو: {0}",
+ "Wearing: {0}": "پاتل ڪپڙا: {0}"
 }

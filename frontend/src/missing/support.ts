@@ -2,6 +2,7 @@ import { noteSaved } from '../restore/changed';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { API_BASE } from '../auth';
+import { closeShare } from './share';
 
 export type MissingLocation = { latitude: number; longitude: number; accuracy?: number; source: 'gps' | 'manual' };
 /** What happened after the letter was handed in. Kept on the device. */
@@ -54,6 +55,8 @@ export async function closeReport(userId: string, token: string): Promise<void> 
     const photos: MissingPhoto[] = await (await photoRequest(bundle, token)).json();
     for (const photo of photos) await photoRequest(bundle, token, photo.file_id, { method: 'DELETE' });
   }
+  // Anyone who was told stops seeing the details, whether or not they heard the news.
+  await closeShare(token, support.draftId, false);
   await clearSupport(userId);
 }
 
@@ -69,15 +72,21 @@ export async function letterPhotos(support: MissingSupport | null | undefined, t
   }
 }
 
-export async function photoForPdf(draftId: string, photo: MissingPhoto, token: string): Promise<string> {
+export const photoForPdf = (draftId: string, photo: MissingPhoto, token: string) =>
+  pictureData(photoUrl(draftId, photo.file_id), { Authorization: `Bearer ${token}` });
+
+/** A stored picture as a data address. */
+export async function pictureData(url: string, headers: Record<string, string> = {}): Promise<string> {
   if (Platform.OS === 'web') {
-    const blob = await (await photoRequest(draftId, token, photo.file_id)).blob();
+    const response = await fetch(url, { headers });
+    if (!response.ok) throw new Error('A photo could not be loaded. Please retry.');
+    const blob = await response.blob();
     return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(blob); });
   }
   const fs = await import('expo-file-system/legacy');
-  const uri = `${fs.cacheDirectory}missing-${photo.file_id}.jpg`;
+  const uri = `${fs.cacheDirectory}missing-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
   try {
-    const result = await fs.downloadAsync(photoUrl(draftId, photo.file_id), uri, { headers: { Authorization: `Bearer ${token}` } });
+    const result = await fs.downloadAsync(url, uri, { headers });
     if (result.status !== 200) throw new Error('A photo could not be loaded. Please retry.');
     return 'data:image/jpeg;base64,' + await fs.readAsStringAsync(uri, { encoding: fs.EncodingType.Base64 });
   } finally { await fs.deleteAsync(uri, { idempotent: true }).catch(() => {}); }

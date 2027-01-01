@@ -132,7 +132,7 @@ ${signature(a, say)}`);
 }
 
 /** A file name the police can read; no app name in it. */
-export function letterFileName(kind: 'Missing_person_complaint' | 'Letter_to_SP', name: string | undefined): string {
+export function letterFileName(kind: 'Missing_person_complaint' | 'Letter_to_SP' | 'Missing_poster', name: string | undefined): string {
   const who = (name ?? '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 30);
   return `${[kind, who].filter(Boolean).join('_')}.pdf`;
 }

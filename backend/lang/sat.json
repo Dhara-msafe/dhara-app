@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "ᱡᱚᱦᱟᱨ {0}, <b>{1}</b> {2} ᱨᱮ \"ᱤᱧ ᱥᱮᱯᱷ ᱢᱮᱱᱟᱧᱟ\" ᱮ ᱚᱛᱟ ᱠᱮᱫᱟ᱾ ᱩᱱᱤᱭᱟᱜ ᱡᱟᱛᱨᱟ ᱱᱤᱛ ᱦᱚᱸ ᱪᱟᱹᱞᱩ ᱢᱮᱱᱟᱜᱼᱟ᱾ ᱱᱤᱛ ᱦᱚᱸ ᱵᱷᱟᱵᱱᱟ ᱢᱮᱱᱟᱜ ᱠᱷᱟᱱ, ᱩᱱᱤ ᱠᱚᱞᱟᱭ ᱢᱮ᱾",
  "DHARA sign-in code: {0}": "DHARA ᱥᱟᱭᱤᱱ ᱤᱱ ᱠᱳᱰ: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "ᱡᱚᱦᱟᱨ {0}, ᱥᱟᱭᱤᱱ ᱤᱱ ᱞᱟᱹᱜᱤᱫ ᱱᱚᱶᱟ ᱠᱳᱰ DHARA ᱮᱯ ᱨᱮ ᱚᱞ ᱢᱮ᱾",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ᱱᱚᱶᱟ ᱠᱳᱰ ᱨᱮᱱᱟᱜ ᱚᱠᱛᱚ {0} ᱢᱤᱱᱤᱴ ᱨᱮ ᱪᱟᱵᱟᱜᱼᱟ ᱟᱨ ᱢᱤᱫ ᱫᱷᱟᱣ ᱜᱮ ᱵᱮᱵᱷᱟᱨᱚᱜᱼᱟ᱾ ᱟᱢ ᱥᱟᱭᱤᱱ ᱤᱱ ᱵᱟᱢ ᱠᱚᱨᱟᱣ ᱠᱟᱱ ᱠᱷᱟᱱ, ᱮᱴᱟᱜ ᱦᱚᱲ ᱟᱢᱟᱜ ᱯᱟᱥᱣᱟᱨᱰ ᱵᱟᱰᱟᱭ ᱫᱟᱲᱮᱭᱟᱜᱼᱟᱭ᱾ ᱱᱤᱛᱚᱜ ᱜᱮ ᱯᱟᱥᱣᱟᱨᱰ ᱵᱚᱫᱚᱞ ᱢᱮ ᱟᱨ ᱱᱚᱶᱟ ᱠᱳᱰ ᱚᱠᱚᱭ ᱦᱚᱸ ᱟᱞᱚᱢ ᱮᱢᱟᱭᱟ᱾"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ᱱᱚᱶᱟ ᱠᱳᱰ ᱨᱮᱱᱟᱜ ᱚᱠᱛᱚ {0} ᱢᱤᱱᱤᱴ ᱨᱮ ᱪᱟᱵᱟᱜᱼᱟ ᱟᱨ ᱢᱤᱫ ᱫᱷᱟᱣ ᱜᱮ ᱵᱮᱵᱷᱟᱨᱚᱜᱼᱟ᱾ ᱟᱢ ᱥᱟᱭᱤᱱ ᱤᱱ ᱵᱟᱢ ᱠᱚᱨᱟᱣ ᱠᱟᱱ ᱠᱷᱟᱱ, ᱮᱴᱟᱜ ᱦᱚᱲ ᱟᱢᱟᱜ ᱯᱟᱥᱣᱟᱨᱰ ᱵᱟᱰᱟᱭ ᱫᱟᱲᱮᱭᱟᱜᱼᱟᱭ᱾ ᱱᱤᱛᱚᱜ ᱜᱮ ᱯᱟᱥᱣᱟᱨᱰ ᱵᱚᱫᱚᱞ ᱢᱮ ᱟᱨ ᱱᱚᱶᱟ ᱠᱳᱰ ᱚᱠᱚᱭ ᱦᱚᱸ ᱟᱞᱚᱢ ᱮᱢᱟᱭᱟ᱾",
+ "You do not need to look any more. Thank you for your help.": "ᱱᱤᱛᱚᱜ ᱯᱟᱱᱛᱮ ᱵᱟᱝ ᱞᱟᱹᱠᱛᱤᱭᱟ᱾ ᱟᱢᱟᱜ ᱜᱚᱲᱚ ᱞᱟᱹᱜᱤᱫ ᱥᱟᱨᱦᱟᱣ᱾",
+ "{0} is missing": "{0} ᱟᱫ ᱟᱠᱟᱱᱟᱭ",
+ "{0} is asking for your help.": "{0} ᱟᱢᱟᱜ ᱜᱚᱲᱚᱭ ᱱᱟᱢ ᱮᱫᱟ᱾",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} ᱧᱮᱞ ᱠᱷᱟᱱ ᱯᱟᱹᱦᱤᱞ 112 ᱨᱮ ᱠᱚᱞ ᱢᱮ᱾ ᱛᱟᱭᱚᱢ {1} ᱴᱷᱮᱱ {2} ᱨᱮ ᱠᱚᱞ ᱢᱮ᱾",
+ "If you see {0}, call 112 first.": "{0} ᱧᱮᱞ ᱠᱷᱟᱱ ᱯᱟᱹᱦᱤᱞ 112 ᱨᱮ ᱠᱚᱞ ᱢᱮ᱾",
+ "See the photo and details": "ᱯᱷᱚᱴᱚ ᱟᱨ ᱠᱷᱚᱵᱚᱨ ᱧᱮᱞ ᱢᱮ",
+ "{0} is found": "{0} ᱧᱟᱢ ᱮᱱᱟᱭ",
+ "Missing person": "ᱟᱫ ᱦᱚᱲ",
+ "Age: {0}": "ᱩᱢᱮᱨ: {0}",
+ "Last seen: {0}": "ᱢᱩᱪᱟᱹᱫ ᱧᱮᱞ: {0}",
+ "Wearing: {0}": "ᱦᱚᱨᱚᱜ ᱟᱠᱟᱫ ᱠᱤᱪᱨᱤᱡ: {0}"
 }

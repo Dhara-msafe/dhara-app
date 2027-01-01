@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "నమస్తే {0}, <b>{1}</b> {2}కి \"నేను సేఫ్‌గా ఉన్నాను\" నొక్కారు. వారి ప్రయాణం ఇంకా నడుస్తోంది. ఇంకా కంగారుగా ఉంటే వారికి కాల్ చేయండి.",
  "DHARA sign-in code: {0}": "DHARA సైన్ ఇన్ కోడ్: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "నమస్తే {0}, సైన్ ఇన్ చేయడానికి ఈ కోడ్‌ను DHARA యాప్‌లో టైప్ చేయండి.",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ఈ కోడ్ {0} నిమిషాలు మాత్రమే పనిచేస్తుంది, ఒక్కసారే వాడవచ్చు. మీరు సైన్ ఇన్ చేయకపోతే, మీ పాస్‌వర్డ్ వేరేవాళ్లకు తెలిసి ఉండవచ్చు. వెంటనే పాస్‌వర్డ్ మార్చండి, ఈ కోడ్ ఎవరికీ చెప్పకండి."
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ఈ కోడ్ {0} నిమిషాలు మాత్రమే పనిచేస్తుంది, ఒక్కసారే వాడవచ్చు. మీరు సైన్ ఇన్ చేయకపోతే, మీ పాస్‌వర్డ్ వేరేవాళ్లకు తెలిసి ఉండవచ్చు. వెంటనే పాస్‌వర్డ్ మార్చండి, ఈ కోడ్ ఎవరికీ చెప్పకండి.",
+ "You do not need to look any more. Thank you for your help.": "ఇక వెతకాల్సిన అవసరం లేదు. మీ సహాయానికి ధన్యవాదాలు.",
+ "{0} is missing": "{0} కనిపించడం లేదు",
+ "{0} is asking for your help.": "{0} మీ సహాయం అడుగుతున్నారు.",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} కనిపిస్తే ముందు 112కు కాల్ చేయండి. తర్వాత {1}కు {2} నంబర్‌లో కాల్ చేయండి.",
+ "If you see {0}, call 112 first.": "{0} కనిపిస్తే ముందు 112కు కాల్ చేయండి.",
+ "See the photo and details": "ఫోటో, వివరాలు చూడండి",
+ "{0} is found": "{0} దొరికారు",
+ "Missing person": "మనిషి తప్పిపోయారా",
+ "Age: {0}": "వయసు: {0}",
+ "Last seen: {0}": "చివరిగా కనిపించింది: {0}",
+ "Wearing: {0}": "వేసుకున్న బట్టలు: {0}"
 }

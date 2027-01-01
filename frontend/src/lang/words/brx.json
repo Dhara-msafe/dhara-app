@@ -5978,5 +5978,13 @@
  "One last step": "जोबथा मोनसे आगान",
  "A small box will open. Tap \"{0}\".": "मोनसे फिसा बक्स खुलिगोन। \"{0}\" थु।",
  "This helps your live location keep working when your phone is locked.": "नोंथांनि फन लक थाब्लाबो लाइभ जायगाखौ सोलिनायाव बेयो मदद खालामो।",
- "OK, open the box": "गाहाम, बक्सखौ खेव"
+ "OK, open the box": "गाहाम, बक्सखौ खेव",
+ "You do not need to look any more. Thank you for your help.": "दा नागिरनांगौ नङा। नोंथांनि हेफाजाबनि थाखाय साबायखर।",
+ "{0} is missing": "{0} गोमाबाय",
+ "{0} is asking for your help.": "{0} आ नोंथांनि हेफाजाब बिगासिनो दं।",
+ "Last seen": "जोबथा नुनाय",
+ "Wearing": "गाननाय जोम",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} खौ नुयोब्ला सिगां 112 आव कल खालाम। बेनि उनाव {1} खौ {2} आव कल खालाम।",
+ "If you see {0}, call 112 first.": "{0} खौ नुयोब्ला सिगां 112 आव कल खालाम।",
+ "See the photo and details": "फट आरो खौरां नाय"
 }

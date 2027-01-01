@@ -5978,5 +5978,13 @@
  "One last step": "ᱢᱩᱪᱟᱹᱫ ᱢᱤᱫᱴᱟᱝ ᱠᱟᱹᱢᱤ",
  "A small box will open. Tap \"{0}\".": "ᱢᱤᱫᱴᱟᱝ ᱦᱩᱰᱤᱧ ᱵᱚᱠᱥ ᱡᱷᱤᱡᱚᱜᱼᱟ᱾ \"{0}\" ᱚᱛᱟᱭ ᱢᱮ᱾",
  "This helps your live location keep working when your phone is locked.": "ᱯᱷᱳᱱ ᱞᱚᱠ ᱨᱮᱦᱚᱸ ᱟᱢᱟᱜ ᱞᱟᱭᱤᱵᱷ ᱴᱷᱟᱶ ᱪᱟᱹᱞᱩ ᱫᱚᱦᱚ ᱨᱮ ᱱᱚᱣᱟ ᱜᱚᱲᱚᱭᱟ᱾",
- "OK, open the box": "ᱴᱷᱤᱠ ᱜᱮᱭᱟ, ᱵᱚᱠᱥ ᱡᱷᱤᱡ ᱢᱮ"
+ "OK, open the box": "ᱴᱷᱤᱠ ᱜᱮᱭᱟ, ᱵᱚᱠᱥ ᱡᱷᱤᱡ ᱢᱮ",
+ "You do not need to look any more. Thank you for your help.": "ᱱᱤᱛᱚᱜ ᱯᱟᱱᱛᱮ ᱵᱟᱝ ᱞᱟᱹᱠᱛᱤᱭᱟ᱾ ᱟᱢᱟᱜ ᱜᱚᱲᱚ ᱞᱟᱹᱜᱤᱫ ᱥᱟᱨᱦᱟᱣ᱾",
+ "{0} is missing": "{0} ᱟᱫ ᱟᱠᱟᱱᱟᱭ",
+ "{0} is asking for your help.": "{0} ᱟᱢᱟᱜ ᱜᱚᱲᱚᱭ ᱱᱟᱢ ᱮᱫᱟ᱾",
+ "Last seen": "ᱢᱩᱪᱟᱹᱫ ᱧᱮᱞ",
+ "Wearing": "ᱦᱚᱨᱚᱜ ᱟᱠᱟᱫ ᱠᱤᱪᱨᱤᱡ",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} ᱧᱮᱞ ᱠᱷᱟᱱ ᱯᱟᱹᱦᱤᱞ 112 ᱨᱮ ᱠᱚᱞ ᱢᱮ᱾ ᱛᱟᱭᱚᱢ {1} ᱴᱷᱮᱱ {2} ᱨᱮ ᱠᱚᱞ ᱢᱮ᱾",
+ "If you see {0}, call 112 first.": "{0} ᱧᱮᱞ ᱠᱷᱟᱱ ᱯᱟᱹᱦᱤᱞ 112 ᱨᱮ ᱠᱚᱞ ᱢᱮ᱾",
+ "See the photo and details": "ᱯᱷᱚᱴᱚ ᱟᱨ ᱠᱷᱚᱵᱚᱨ ᱧᱮᱞ ᱢᱮ"
 }
