@@ -31,6 +31,16 @@ export type ComingSoonEntry = {
 
 export const COMING_SOON: ComingSoonEntry[] = [
   {
+    // 1 Jan 2027 (Callistus): the pages are ready and wait for a lawyer to read
+    // the wording. Open them by removing this entry.
+    routes: ['/children'],
+    title: 'Children',
+    reason: 'Help when a child is hurt, missing or in danger. Child helpline: 1098, free, day and night.',
+    everywhere: true,
+    danger: true,
+    icon: 'heart-outline',
+  },
+  {
     routes: ['/action-plan'],
     title: 'Action plan',
     reason: '',

@@ -16,6 +16,7 @@ import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { ConsentPublicHelp } from '@/src/components/ConsentPublicHelp';
 import { consentCopy } from '@/src/consentCopy';
 import { useAuth } from '@/src/auth';
+import { comingSoonFor } from '@/src/preview/comingSoon';
 import { theme } from '@/src/theme';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { setUnder18, useUnder18 } from '@/src/under18';
@@ -68,8 +69,8 @@ export default function UnderEighteen() {
           sub="Call 112, child and women's helplines in one tap" onPress={() => router.push('/emergency' as any)} />
         <Row testID="under18-helplines" icon="call-outline" title="Helplines"
           sub="Police, women, children, cyber crime and more" onPress={() => setHelp('emergency')} />
-        <Row testID="under18-children" icon="heart-outline" title="Is someone hurting you?"
-          sub="What you can do, and who to call" onPress={() => router.push('/children/under-18' as any)} />
+        {!comingSoonFor('/children') && <Row testID="under18-children" icon="heart-outline" title="Is someone hurting you?"
+          sub="What you can do, and who to call" onPress={() => router.push('/children/under-18' as any)} />}
         <Row testID="under18-rights" icon="book-outline" title="Know your rights"
           sub="Simple guides to the law, in your language" onPress={() => setHelp('rights')} />
 

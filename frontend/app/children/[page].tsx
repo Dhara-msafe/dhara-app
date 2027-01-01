@@ -7,6 +7,7 @@ import { useAuth } from '@/src/auth';
 import { INDIAN_STATES } from '@/src/indianStates';
 import { pickChildState, useChildState } from '@/src/children/childState';
 import { CHILD_PAGES, forChild, forState } from '@/src/children/pages';
+import { comingSoonFor } from '@/src/preview/comingSoon';
 import { useUnder18 } from '@/src/under18';
 import { BlockView, GoButton, List, Row, StateBar, s } from '@/src/campus/ui';
 
@@ -38,6 +39,7 @@ export default function ChildrenPage() {
   const child = !!params.me || said;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/children'));
 
+  if (comingSoonFor('/children')) return null; // the Coming soon screen is shown instead
   return (
     <SafeAreaView style={s.safe} edges={[]} testID={`children-page-${key}`}>
       <PageTitleRow title={page?.title ?? (key === 'state' ? 'Where is the child?' : 'Children')} onBack={back} backTestID="children-page-back" />

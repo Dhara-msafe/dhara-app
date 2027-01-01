@@ -10,6 +10,7 @@ import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { theme } from '@/src/theme';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { comingSoonFor } from '@/src/preview/comingSoon';
 import { useChildState } from '@/src/children/childState';
 import { FIRST_CALL, FREE_LEGAL, STATE_HELP } from '@/src/children/pages';
 import { Emergency, List, Row, StateBar, s } from '@/src/campus/ui';
@@ -28,6 +29,7 @@ const HAPPENED: { page: string; title: string; sub: string; icon: keyof typeof I
 export default function Children() {
   const router = useRouter();
   const { name, info } = useChildState();
+  if (comingSoonFor('/children')) return null; // the Coming soon screen is shown instead
   return (
     <SafeAreaView style={s.safe} edges={[]} testID="children-screen">
       <PageTitleRow title="Children" onBack={() => (router.canGoBack() ? router.back() : router.replace('/all-help'))} backTestID="children-back" />

@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { comingSoonFor } from '../preview/comingSoon';
 import { CHILD_PAGES, FIRST_CALL, FREE_LEGAL, STATE_HELP, forChild, forState } from '../children/pages';
 import { INDIAN_STATES } from '../indianStates';
 
@@ -78,4 +79,12 @@ test('nothing we could not confirm, no promise, nothing on religion', () => {
   assert.doesNotMatch(all, /pencil|8448440632|4,000|religio|personal law|within \d+ minutes|will (?:arrive|reach|be saved|go to jail)|guarantee|until he is/i);
   assert.match(JSON.stringify(CHILD_PAGES['sexual-abuse']), /1098 alone is not enough/);
   assert.doesNotMatch(JSON.stringify(CHILD_PAGES.school), /jail|teacher/i);
+});
+
+test('until a lawyer has read the wording, every Children page says Coming soon and keeps 112 and 1098', () => {
+  for (const r of ['/children', '/children/hurt', '/children/under-18']) {
+    const e = comingSoonFor(r, false);
+    assert.ok(e?.danger && e.reason.includes('1098'), r);
+  }
+  assert.match(read('app/under-18.tsx'), /!comingSoonFor\('\/children'\) && <Row testID="under18-children"/);
 });

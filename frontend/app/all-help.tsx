@@ -61,7 +61,7 @@ export default function AllHelp() {
     { id: 'safety', label: tr('all.sec.visitor', lang), cards: [
       { icon: 'globe-outline', title: tr('all.intlvisitor', lang), sub: tr('all.intlvisitor.sub', lang), route: '/visitor' },
     ] },
-  ].map((g) => ({ ...g, cards: g.cards.map((x) => (comingSoonFor(x.route) ? { ...x, sub: 'Coming soon' } : x)) })), [lang, familyJourneyOn]);
+  ].map((g) => ({ ...g, cards: g.cards.map((x) => (comingSoonFor(x.route) ? { ...x, sub: 'Coming soon', isNew: false } : x)) })), [lang, familyJourneyOn]);
 
   const filtered = useMemo(() => {
     const byCategory = filter === 'all' ? groups : groups.filter(g => g.id === filter);
