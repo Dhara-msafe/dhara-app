@@ -101,10 +101,12 @@ export async function readReadiness(askAllTheTime = true): Promise<ReadinessSnap
   };
 }
 
-export function LocationReadinessCard({ testID = 'headout-readiness', askAllTheTime = true }: {
+export function LocationReadinessCard({ testID = 'headout-readiness', askAllTheTime = true, askNow = false }: {
   testID?: string;
   /** false = they chose "only while the app is open" on the notice. */
   askAllTheTime?: boolean;
+  /** true = the full notice was just agreed to here (set-up was skipped). */
+  askNow?: boolean;
 }) {
   const lang = useAppLang();
   // Web preview/demo only: a fake phone state can be injected to show the pop-up.
@@ -127,12 +129,19 @@ export function LocationReadinessCard({ testID = 'headout-readiness', askAllTheT
     return () => sub.remove();
   }, [refresh]);
 
-  // Open the pop-up by itself the first time something is missing.
+  // Permissions are asked on the first set-up screen, so this opens by itself
+  // only when that was skipped, or when the phone's location is switched off.
+  // Anything else missing stays a quiet line with a Fix button.
   useEffect(() => {
     if (!snap || autoOpened.current) return;
     autoOpened.current = true;
-    if (!allReady(readinessItems(snap))) setPopupOpen(true);
-  }, [snap]);
+    const open = readinessItems(snap).filter((i) => !i.ok);
+    if (askNow && open.length) { setPopupOpen(true); return; }
+    if (open.some((i) => i.key === 'location_on')) {
+      setSkipped(new Set(open.map((i) => i.key).filter((k) => k !== 'location_on')));
+      setPopupOpen(true);
+    }
+  }, [snap, askNow]);
 
   const items = snap ? readinessItems(snap) : [];
   const current = popupOpen ? nextToAsk(items, skipped) : null;
