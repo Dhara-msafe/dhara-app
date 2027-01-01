@@ -120,8 +120,9 @@ def test_other_languages_stay_english(link, monkeypatch):
     assert [c[0] for c in send(monkeypatch, None, [{"status": "sent"}], link=link)] == ["en"]
 
 
-def test_a_message_meta_calls_marketing_stays_english(monkeypatch):
-    calls = send(monkeypatch, None, [{"status": "sent"}], template="dhara_sharing_ended")
+@pytest.mark.parametrize("template", ["dhara_sharing_ended", "dhara_family_invite"])
+def test_a_message_meta_calls_marketing_stays_english(template, monkeypatch):
+    calls = send(monkeypatch, None, [{"status": "sent"}], template=template)
     assert [c[0] for c in calls] == ["en"]
 
 
