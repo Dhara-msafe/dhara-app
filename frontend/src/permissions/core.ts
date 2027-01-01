@@ -5,11 +5,12 @@
  * Asked once, right after the consent page on first launch, in this order:
  * microphone, camera, location (while the app is open), location all the
  * time (Android builds with Head Out locked-phone tracking only; it must come
- * after the while-open ask) and notifications. Each card's text is the
+ * after the while-open ask), notifications and battery "Unrestricted" (same
+ * builds). Each card's text is the
  * explanation shown before the phone's own prompt. Every feature still asks
  * again in context if one was skipped or denied.
  */
-export type PermissionKey = 'microphone' | 'camera' | 'location' | 'background_location' | 'notifications';
+export type PermissionKey = 'microphone' | 'camera' | 'location' | 'background_location' | 'notifications' | 'battery';
 export type PermissionOutcome = 'granted' | 'denied' | 'blocked' | 'unavailable';
 
 /** Where onboarding continues after the setup screen (same values consent.tsx used). */
@@ -27,7 +28,7 @@ export function toOutcome(res: { granted?: boolean; status?: string; canAskAgain
   return res.canAskAgain === false ? 'blocked' : 'denied';
 }
 
-export type PermissionItem = { key: PermissionKey; icon: string; title: string; why: string; backgroundTracking?: true };
+export type PermissionItem = { key: PermissionKey; icon: string; title: string; why: string; backgroundTracking?: true; batteryCard?: true };
 
 export const PERMISSION_ITEMS: ReadonlyArray<PermissionItem> = [
   { key: 'microphone', icon: 'mic-outline', title: 'Microphone', why: 'Ask questions by voice and record evidence when you choose to.' },
@@ -39,11 +40,16 @@ export const PERMISSION_ITEMS: ReadonlyArray<PermissionItem> = [
     backgroundTracking: true,
   },
   { key: 'notifications', icon: 'notifications-outline', title: 'Notifications', why: 'Get alerts from your trusted circle and updates on your requests.' },
+  {
+    key: 'battery', icon: 'battery-half-outline', title: 'Battery: Unrestricted',
+    why: 'Some phones stop apps in the background to save battery, which would freeze your live location during a journey. Set DHARA\'s battery use to "Unrestricted".',
+    batteryCard: true,
+  },
 ];
 
-/** The cards to show: the "all the time" card only where locked-phone tracking exists. */
-export function setupItems(backgroundTrackingAvailable: boolean): ReadonlyArray<PermissionItem> {
-  return PERMISSION_ITEMS.filter((p) => !p.backgroundTracking || backgroundTrackingAvailable);
+/** The cards to show: "all the time" and battery only where locked-phone tracking exists. */
+export function setupItems(backgroundTrackingAvailable: boolean, batteryAvailable = false): ReadonlyArray<PermissionItem> {
+  return PERMISSION_ITEMS.filter((p) => (!p.backgroundTracking || backgroundTrackingAvailable) && (!p.batteryCard || batteryAvailable));
 }
 
 export const SETUP_COPY = {

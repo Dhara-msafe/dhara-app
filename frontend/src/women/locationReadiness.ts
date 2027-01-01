@@ -22,7 +22,8 @@ export interface ReadinessSnapshot {
   /** "Allow all the time" matters only where background tracking runs. */
   wantsBackground: boolean;
   /** 17 Dec 2026: true = the phone may pause DHARA in the background to save
-   * battery (Android). null/undefined = unknown or not asked. */
+   * battery (Android). null/undefined = unknown or not asked. Asked on the
+   * first-run permissions screen, never here; only shortens the brand steps. */
   batteryOptimized?: boolean | null;
   /** 19 Dec 2026: her phone brand's own battery manager (vivo, Xiaomi...).
    * null/undefined = stock Android, nothing extra to set. */
@@ -31,7 +32,7 @@ export interface ReadinessSnapshot {
   brandDone?: boolean;
 }
 
-export type ReadinessKey = 'location_on' | 'location_allowed' | 'precise' | 'always' | 'battery' | 'brand' | 'notifications';
+export type ReadinessKey = 'location_on' | 'location_allowed' | 'precise' | 'always' | 'brand' | 'notifications';
 
 export interface ReadinessItem {
   key: ReadinessKey;
@@ -83,14 +84,6 @@ export function readinessItems(s: ReadinessSnapshot): ReadinessItem[] {
         : 'Now "Only this time" or "While using the app". Tracking stops when your phone locks.',
       fixLabel: 'Fix',
     });
-    if (s.batteryOptimized === true) {
-      items.push({
-        key: 'battery', ok: false, required: false,
-        title: 'Battery: Unrestricted',
-        detail: 'Your phone may pause DHARA in the background, which freezes your live location',
-        fixLabel: 'Fix',
-      });
-    }
     if (s.brandGuide && !s.brandDone) {
       items.push({
         key: 'brand', ok: false, required: false,
@@ -169,18 +162,11 @@ export function popupCopy(item: ReadinessItem, s: ReadinessSnapshot, os: string)
         primary: 'Open settings',
         hint: 'On the next screen, tap "Allow all the time".',
       };
-    case 'battery':
-      return {
-        title: "Don't let your phone pause DHARA",
-        body: 'Some phones stop apps in the background to save battery, which would freeze your live location during a journey. Set DHARA\'s battery use to "Unrestricted".',
-        primary: 'Open settings',
-        hint: 'On the next screen, tap Battery (or App battery usage) and choose "Unrestricted" (or "Don\'t optimise").',
-      };
     case 'brand': {
       const g = s.brandGuide;
       const n = g ? g.steps.length : 0;
       return {
-        title: g ? `Your ${g.name} phone needs ${n} more settings` : 'Phone settings',
+        title: !g ? 'Phone settings' : n === 1 ? `${g.name} phone settings` : `Your ${g.name} phone needs ${n} more settings`,
         body: 'Your phone can stop DHARA in your pocket to save battery, even with "Allow all the time" on. That freezes your live location. Do these once:',
         primary: "Open DHARA's settings",
         hint: g ? `Can't find it? Open Settings, tap the search bar and type: ${g.searchWord}` : undefined,

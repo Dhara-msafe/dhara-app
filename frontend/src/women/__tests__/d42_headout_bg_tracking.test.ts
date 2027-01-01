@@ -147,7 +147,7 @@ test('29 Dec 2026: the location notice comes before the first journey, and "not 
   assert.ok(gate.indexOf("if (answer === 'ask')") < gate.indexOf('<LocationReadinessCard'));
   assert.match(gate, /askAllTheTime=\{answer === 'agreed'\}/);
   // The set-up screen shows the notice right before the "all the time" question.
-  assert.match(read('src/permissions/setup.ts'), /return setupItems\(BG_NOTICE_NEEDED\);/);
+  assert.match(read('src/permissions/setup.ts'), /return setupItems\(BG_NOTICE_NEEDED, /);
   const setup = read('app/permissions-setup.tsx');
   assert.ok(setup.indexOf("'background_location' && !(await agreesToBackground())") < setup.indexOf('await requestPermission(p.key)'));
   assert.match(circle, /onDecline=\{\(\) => \{ setShowBgNotice\(false\); void startJourney\(true\); \}\}/);
