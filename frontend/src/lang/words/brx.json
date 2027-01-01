@@ -5351,7 +5351,6 @@
  "Pick the one they read easily.": "बिसोर गोरलैयै फरायनो हानाय रावखौ सायख।",
  "Their choice": "बिसोरनि सायखनाय",
  "DHARA writes to them in this language. WhatsApp messages are in English for now.": "DHARA या बिसोरनो बे रावजों लिरो। दानो WhatsApp मेसेजआ इंराजियाव थायो।",
- "DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.": "बिसोर एपआव सायखनाय रावजों DHARA या बिसोरनो लिरो। दानो WhatsApp मेसेजआ इंराजियाव थायो।",
  "Message language: {0}": "मेसेजनि राव: {0}",
  "Message language {0}": "मेसेजनि राव {0}",
  "Message language: {0}. Change": "मेसेजनि राव: {0}। सोलाय",
@@ -5974,5 +5973,7 @@
  "Please fill this in": "अननानै बेखौ आबुं खालाम",
  "Not finished yet. Fill these in before you send it:": "दासिमबो जोबाखै। दैथायहरनायनि सिगां बेफोरखौ आबुं खालाम:",
  "Go back and fill them in": "फिन थांनानै आबुं खालाम",
- "The office should normally reply within 30 days. If someone's life or liberty is at risk, it must reply within 48 hours: write that clearly in your application.": "अफिसा सरासनस्रायै 30 साननि गेजेराव फिननाय होनांगौ। जुदि सोरबानि जिउ एबा उदांस्रिया खैफोदाव दङब्ला, 48 घन्टानि गेजेराव फिननांगौ: बेखौ आरजआव रोखायै लिर।"
+ "The office should normally reply within 30 days. If someone's life or liberty is at risk, it must reply within 48 hours: write that clearly in your application.": "अफिसा सरासनस्रायै 30 साननि गेजेराव फिननाय होनांगौ। जुदि सोरबानि जिउ एबा उदांस्रिया खैफोदाव दङब्ला, 48 घन्टानि गेजेराव फिननांगौ: बेखौ आरजआव रोखायै लिर।",
+ "DHARA writes to them in this language. Some WhatsApp messages are still in English.": "DHARA या बिसोरनो बे रावजों लिरो। माखासे WhatsApp मेसेजआ दासिमबो इंराजियाव थायो।",
+ "DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.": "बिसोर एपआव सायखनाय रावजों DHARA या बिसोरनो लिरो। माखासे WhatsApp मेसेजआ दासिमबो इंराजियाव थायो।"
 }

@@ -18,10 +18,10 @@ export const MESSAGE_LANGUAGES: { code: MessageLanguage; native: string }[] = [
   { code: 'bn', native: 'বাংলা' },
   { code: 'gu', native: 'ગુજરાતી' },
   { code: 'pa', native: 'ਪੰਜਾਬੀ' },
+  { code: 'ur', native: 'اردو' },
   { code: 'or', native: 'ଓଡ଼ିଆ' },
   { code: 'as', native: 'অসমীয়া' },
   { code: 'ne', native: 'नेपाली' },
-  { code: 'ur', native: 'اردو' },
   { code: 'sd', native: 'سنڌي' },
   { code: 'mai', native: 'मैथिली' },
   { code: 'kok', native: 'कोंकणी' },
@@ -32,6 +32,9 @@ export const MESSAGE_LANGUAGES: { code: MessageLanguage; native: string }[] = [
   { code: 'mni', native: 'মৈতৈলোন্' },
   { code: 'sat', native: 'ᱥᱟᱱᱛᱟᱲᱤ' },
 ];
+
+/** The ones Meta lets us use for WhatsApp, besides English. Same as TEMPLATE_LANGS in backend/services/whatsapp.py. */
+export const WHATSAPP_LANGUAGES: readonly string[] = ['hi', 'te', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'ur'];
 
 export function isMessageLanguage(code: unknown): code is MessageLanguage {
   return MESSAGE_LANGUAGES.some((l) => l.code === code);
