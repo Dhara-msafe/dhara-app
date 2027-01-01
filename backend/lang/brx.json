@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "खुलुमबाय {0}, <b>{1}</b> आ {2} आव \"आं रैखाथियाव दं\" थुदोंमोन। बिथांनि दावबायनाया दासिमबो सोलिगासिनो दं। दासिमबो जिंगासिनो थाब्ला, बिथांनो कल खालाम।",
  "DHARA sign-in code: {0}": "DHARA साइन इन कड: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "खुलुमबाय {0}, साइन इन खालामनो बे कडखौ DHARA एपआव लिर।",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "बे कडनि समा {0} मिनिटआव जोबगोन आरो खेबसेल' बाहायनो हागोन। नोंथाङा साइन इन खालामा गैयाब्ला, गुबुन सोरबाबो नोंथांनि पासवर्डखौ मिथिगौ जानो हागौ। दानो पासवर्ड सोलाय आरो बे कडखौ सोरनोबो दाहर।"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "बे कडनि समा {0} मिनिटआव जोबगोन आरो खेबसेल' बाहायनो हागोन। नोंथाङा साइन इन खालामा गैयाब्ला, गुबुन सोरबाबो नोंथांनि पासवर्डखौ मिथिगौ जानो हागौ। दानो पासवर्ड सोलाय आरो बे कडखौ सोरनोबो दाहर।",
+ "You do not need to look any more. Thank you for your help.": "दा नागिरनांगौ नङा। नोंथांनि हेफाजाबनि थाखाय साबायखर।",
+ "{0} is missing": "{0} गोमाबाय",
+ "{0} is asking for your help.": "{0} आ नोंथांनि हेफाजाब बिगासिनो दं।",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} खौ नुयोब्ला सिगां 112 आव कल खालाम। बेनि उनाव {1} खौ {2} आव कल खालाम।",
+ "If you see {0}, call 112 first.": "{0} खौ नुयोब्ला सिगां 112 आव कल खालाम।",
+ "See the photo and details": "फट आरो खौरां नाय",
+ "{0} is found": "{0} खौ मोनबाय",
+ "Missing person": "गोमानाय मानसि",
+ "Age: {0}": "बैसो: {0}",
+ "Last seen: {0}": "जोबथा नुनाय: {0}",
+ "Wearing: {0}": "गाननाय जोम: {0}"
 }

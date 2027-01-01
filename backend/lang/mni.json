@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "খুরুমজরি {0}, <b>{1}</b> না {2} দা \"ঐ সেফ ওইরে\" নমখ্রে। মহাক্কী খোঙচৎ হৌজিক্সু চত্থরি। হৌজিক্সু ৱাখল ৱারবদি, মহাকপু কোল তৌবিয়ু।",
  "DHARA sign-in code: {0}": "DHARA সাইন ইন কোদ: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "খুরুমজরি {0}, সাইন ইন তৌনবা কোদ অসি DHARA এপতা ইবিয়ু।",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "কোদ অসিগী মতম মিনিৎ {0} দা লোইগনি অমসুং অমুক্তা খক্তা শীজিন্নবা য়াই। অদোমনা সাইন ইন তৌদ্রিবদি, অতোপ্পা মী অমনা অদোমগী পাসৱার্দ খঙবা য়াই। হৌজিক পাসৱার্দ হোংবিয়ু অমসুং কোদ অসি কনাদসু পীবিগনু।"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "কোদ অসিগী মতম মিনিৎ {0} দা লোইগনি অমসুং অমুক্তা খক্তা শীজিন্নবা য়াই। অদোমনা সাইন ইন তৌদ্রিবদি, অতোপ্পা মী অমনা অদোমগী পাসৱার্দ খঙবা য়াই। হৌজিক পাসৱার্দ হোংবিয়ু অমসুং কোদ অসি কনাদসু পীবিগনু।",
+ "You do not need to look any more. Thank you for your help.": "হৌজিক থিবা মথৌ তাদ্রে। অদোমগী মতেংগীদমক থাগৎচরি।",
+ "{0} is missing": "{0} মাংখ্রে",
+ "{0} is asking for your help.": "{0} না অদোমগী মতেং নীরি।",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} উরবদি হান্না 112 দা কোল তৌবিয়ু। মতুংদা {1} দা {2} দা কোল তৌবিয়ু।",
+ "If you see {0}, call 112 first.": "{0} উরবদি হান্না 112 দা কোল তৌবিয়ু।",
+ "See the photo and details": "ফোতো অমসুং অকুপ্পা ৱারোল য়েংবিয়ু",
+ "{0} is found": "{0} ফংলে",
+ "Missing person": "মাংখ্রবা মীওই",
+ "Age: {0}": "চহি: {0}",
+ "Last seen: {0}": "অরোইবদা উবা: {0}",
+ "Wearing: {0}": "শেৎলিবা ফি: {0}"
 }

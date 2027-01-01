@@ -41,6 +41,7 @@ export const CALM_ROUTES = [
   '/women', // /women/head-out, /women/evidence-locker, /women/silent-alert, …
   '/family-journey',
   '/guardian',
+  '/missing-alert',
   '/advocate-studio', // an advocate's desk: documents need the room the promo rail takes
   '/expert-reviews', // the 13-week table needs the same room
 ] as const;

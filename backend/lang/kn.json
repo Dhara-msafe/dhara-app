@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "ನಮಸ್ಕಾರ {0}, <b>{1}</b> \"ನಾನು ಸುರಕ್ಷಿತ\" ಒತ್ತಿದ್ದಾರೆ. ಸಮಯ: {2}. ಅವರ ಪ್ರಯಾಣ ಇನ್ನೂ ನಡೆಯುತ್ತಿದೆ. ಇನ್ನೂ ಚಿಂತೆಯಿದ್ದರೆ ಅವರಿಗೆ ಕರೆ ಮಾಡಿ.",
  "DHARA sign-in code: {0}": "DHARA ಸೈನ್ ಇನ್ ಕೋಡ್: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "ನಮಸ್ಕಾರ {0}, ಸೈನ್ ಇನ್ ಮಾಡಲು ಈ ಕೋಡ್ ಅನ್ನು DHARA ಆ್ಯಪ್‌ನಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ.",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ಈ ಕೋಡ್ {0} ನಿಮಿಷದಲ್ಲಿ ಮುಗಿಯುತ್ತದೆ, ಒಂದು ಸಲ ಮಾತ್ರ ಬಳಸಬಹುದು. ನೀವು ಸೈನ್ ಇನ್ ಮಾಡುತ್ತಿಲ್ಲವಾದರೆ, ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಬೇರೆಯವರಿಗೆ ಗೊತ್ತಿರಬಹುದು. ಈಗಲೇ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಿಸಿ, ಈ ಕೋಡ್ ಯಾರಿಗೂ ಹೇಳಬೇಡಿ."
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ಈ ಕೋಡ್ {0} ನಿಮಿಷದಲ್ಲಿ ಮುಗಿಯುತ್ತದೆ, ಒಂದು ಸಲ ಮಾತ್ರ ಬಳಸಬಹುದು. ನೀವು ಸೈನ್ ಇನ್ ಮಾಡುತ್ತಿಲ್ಲವಾದರೆ, ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಬೇರೆಯವರಿಗೆ ಗೊತ್ತಿರಬಹುದು. ಈಗಲೇ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಿಸಿ, ಈ ಕೋಡ್ ಯಾರಿಗೂ ಹೇಳಬೇಡಿ.",
+ "You do not need to look any more. Thank you for your help.": "ಇನ್ನು ಹುಡುಕುವ ಅಗತ್ಯವಿಲ್ಲ. ನಿಮ್ಮ ಸಹಾಯಕ್ಕೆ ಧನ್ಯವಾದ.",
+ "{0} is missing": "{0} ಕಾಣೆಯಾಗಿದ್ದಾರೆ",
+ "{0} is asking for your help.": "{0} ನಿಮ್ಮ ಸಹಾಯ ಕೇಳುತ್ತಿದ್ದಾರೆ.",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} ಕಂಡರೆ ಮೊದಲು 112ಕ್ಕೆ ಕರೆ ಮಾಡಿ. ನಂತರ {1} ಅವರಿಗೆ {2} ನಂಬರ್‌ಗೆ ಕರೆ ಮಾಡಿ.",
+ "If you see {0}, call 112 first.": "{0} ಕಂಡರೆ ಮೊದಲು 112ಕ್ಕೆ ಕರೆ ಮಾಡಿ.",
+ "See the photo and details": "ಫೋಟೋ ಮತ್ತು ವಿವರ ನೋಡಿ",
+ "{0} is found": "{0} ಸಿಕ್ಕಿದ್ದಾರೆ",
+ "Missing person": "ಕಾಣೆಯಾದ ವ್ಯಕ್ತಿ",
+ "Age: {0}": "ವಯಸ್ಸು: {0}",
+ "Last seen: {0}": "ಕೊನೆಯದಾಗಿ ಕಂಡಿದ್ದು: {0}",
+ "Wearing: {0}": "ಧರಿಸಿದ್ದ ಬಟ್ಟೆ: {0}"
 }

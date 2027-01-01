@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "नमस्ते {0}, <b>{1}</b> ले {2} मा ‘म सुरक्षित छु’ थिच्नुभयो। उहाँको यात्रा अझै जारी छ। अझै चिन्ता लागे उहाँलाई कल गर्नुहोस्।",
  "DHARA sign-in code: {0}": "DHARA साइन इन कोड: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "नमस्ते {0}, साइन इन गर्न यो कोड DHARA एपमा लेख्नुहोस्।",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "कोड {0} मिनेट चल्छ र एक पटक मात्र चलाउन मिल्छ। तपाईं साइन इन गर्दै हुनुहुन्न भने, अरू कसैलाई तपाईंको पासवर्ड थाहा हुन सक्छ। अहिले नै पासवर्ड बदल्नुहोस् र यो कोड कसैलाई नदिनुहोस्।"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "कोड {0} मिनेट चल्छ र एक पटक मात्र चलाउन मिल्छ। तपाईं साइन इन गर्दै हुनुहुन्न भने, अरू कसैलाई तपाईंको पासवर्ड थाहा हुन सक्छ। अहिले नै पासवर्ड बदल्नुहोस् र यो कोड कसैलाई नदिनुहोस्।",
+ "You do not need to look any more. Thank you for your help.": "अब खोज्नु पर्दैन। तपाईंको मद्दतका लागि धन्यवाद।",
+ "{0} is missing": "{0} हराउनुभएको छ",
+ "{0} is asking for your help.": "{0} तपाईंको मद्दत माग्दै हुनुहुन्छ।",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} देखिए पहिले 112 मा कल गर्नुहोस्। त्यसपछि {1} लाई {2} मा कल गर्नुहोस्।",
+ "If you see {0}, call 112 first.": "{0} देखिए पहिले 112 मा कल गर्नुहोस्।",
+ "See the photo and details": "फोटो र विवरण हेर्नुहोस्",
+ "{0} is found": "{0} भेटिए",
+ "Missing person": "हराएको व्यक्ति",
+ "Age: {0}": "उमेर: {0}",
+ "Last seen: {0}": "अन्तिम पटक देखिएको: {0}",
+ "Wearing: {0}": "लगाएको लुगा: {0}"
 }

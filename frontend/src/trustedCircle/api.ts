@@ -176,6 +176,8 @@ export type SafetyAlert = {
   read_at: string | null; acknowledged_at: string | null; access_revoked?: boolean; permissions?: Permissions;
   /** 18 Dec 2026: set when she said she is safe after a silent alert. */
   cancelled_at?: string | null;
+  /** 1 Jan 2027: opens /missing-alert, for a missing person alert. */
+  missing_key?: string | null;
 };
 
 /** "7:44 PM" for a cancelled alert's note (the phone's own time zone). */

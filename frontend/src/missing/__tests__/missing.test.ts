@@ -115,8 +115,8 @@ test('the photo is on the first page of both letters, and only when there is one
 });
 
 test('every line on the screens and letters is in Hindi and Marathi', () => {
-  const files = [...readdirSync(resolve(ROOT, 'app/missing')).map((f) => `app/missing/${f}`),
-    ...['ui.tsx', 'PlaceBox.tsx', 'model.ts', 'letter.ts', 'useVoiceTyping.ts'].map((f) => `src/missing/${f}`)];
+  const files = [...readdirSync(resolve(ROOT, 'app/missing')).map((f) => `app/missing/${f}`), 'app/missing-alert.tsx',
+    ...['share.ts', 'message.ts', 'poster.ts', 'posterFile.web.ts', 'ui.tsx', 'PlaceBox.tsx', 'model.ts', 'letter.ts', 'useVoiceTyping.ts'].map((f) => `src/missing/${f}`)];
   const lines = new Set<string>();
   for (const f of files) {
     const src = read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
@@ -154,4 +154,41 @@ test('the shared map does not talk about an arrival area here', () => {
 test('the web opens the feature, and calls go through the outbound guard', () => {
   assert.doesNotMatch(read('src/preview/comingSoon.ts'), /'\/missing'/);
   assert.match(read('src/missing/ui.tsx'), /openExternal\(`tel:/);
+});
+
+const poster = await here('../poster.ts');
+const share = await here('../message.ts');
+const adult = { ...basic, age: '45', last_seen_time: '6 PM', clothes_top: 'White shirt', height: '5 ft 6', wears: 'Glasses, Hearing aid', beard: 'None',
+  reporter_mobile: '98000 00001', home_address: '12 Secret Lane', school_work: 'City College', illness: 'Asthma', health: 'Memory loss', threat_who: 'A neighbour', self_harm: 'Yes' };
+const filed = { draftId: 'd', followUp: { firNumber: '12/2027' }, station: { name: 'Lake View', phone: '040 123' } };
+const makeIt = (phone: boolean, photo?: string) =>
+  poster.posterHtml(poster.makePoster(share.shareDetails(adult, en), poster.posterFields(adult, filed, en, 'en', phone), en, photo));
+
+test('the poster opens only for an adult, and only with an FIR number', () => {
+  assert.equal(poster.posterState(adult, filed.followUp), 'ready');
+  assert.equal(poster.posterState(adult, { firNumber: ' ' }), 'no-fir');
+  assert.equal(poster.posterState(adult, undefined), 'no-fir');
+  assert.equal(poster.posterState({ ...adult, age: '15' }, filed.followUp), 'child');
+  assert.equal(poster.posterState({ ...adult, age: '', is_minor: 'YES' }, filed.followUp), 'child');
+});
+
+test('the poster and the message never hold the address, illness, school or suspicion', () => {
+  const said = [makeIt(true), share.circleMessage(share.shareDetails(adult, en), 'Asha', en).join('\n'), JSON.stringify(share.shareDetails(adult, en))];
+  for (const s of said) assert.doesNotMatch(s, /Secret Lane|City College|Asthma|Memory loss|neighbour|Hearing aid|dhara|undefined|null/i);
+  for (const s of ['MISSING', 'Ravi Kumar', 'Age: 45', '23/12/2026, 6 PM, Station Road', 'White shirt', 'Height: 5 ft 6, Glasses', 'Seen this person? Call 112', 'Lake View · 040 123', 'FIR number: 12/2027'])
+    assert.ok(said[0].includes(s), s);
+});
+
+test('the family number is on the poster only when it is ticked, and typed words cannot break it', () => {
+  assert.ok(makeIt(true).includes('98000 00001'));
+  assert.ok(!makeIt(false).includes('98000 00001'));
+  const p = poster.makePoster({ name: '<img src=x>', age: '', last_seen: '', wearing: '', contact_phone: '' }, poster.posterFields({}, filed, en, 'en', false), en);
+  assert.ok(!poster.posterHtml(p).includes('<img src=x>'));
+});
+
+test('the message says what the person will see, and who to call first', () => {
+  const lines = share.circleMessage(share.shareDetails(adult, en), 'Asha', en);
+  assert.deepEqual(lines, ['Asha is asking for your help.', 'Ravi Kumar is missing', 'Age: 45', 'Last seen: 23/12/2026, 6 PM, Station Road', 'Wearing: White shirt',
+    'If you see Ravi, call 112 first. Then call Asha on 98000 00001.']);
+  assert.equal(share.circleMessage(share.shareDetails({ ...adult, reporter_mobile: '' }, en), 'Asha', en).at(-1), 'If you see Ravi, call 112 first.');
 });

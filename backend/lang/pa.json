@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ {0}, <b>{1}</b> ਨੇ {2} ਵਜੇ ‘ਮੈਂ ਸੁਰੱਖਿਅਤ ਹਾਂ’ ਦਬਾਇਆ। ਉਨ੍ਹਾਂ ਦਾ ਸਫ਼ਰ ਹਾਲੇ ਜਾਰੀ ਹੈ। ਫਿਰ ਵੀ ਚਿੰਤਾ ਹੋਵੇ ਤਾਂ ਉਨ੍ਹਾਂ ਨੂੰ ਕਾਲ ਕਰੋ।",
  "DHARA sign-in code: {0}": "DHARA ਸਾਈਨ ਇਨ ਕੋਡ: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ {0}, ਸਾਈਨ ਇਨ ਕਰਨ ਲਈ ਇਹ ਕੋਡ DHARA ਐਪ ਵਿੱਚ ਲਿਖੋ।",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ਕੋਡ {0} ਮਿੰਟ ਚੱਲਦਾ ਹੈ ਅਤੇ ਇੱਕ ਵਾਰ ਵਰਤਿਆ ਜਾ ਸਕਦਾ ਹੈ। ਜੇ ਤੁਸੀਂ ਸਾਈਨ ਇਨ ਨਹੀਂ ਕਰ ਰਹੇ, ਤਾਂ ਸ਼ਾਇਦ ਕਿਸੇ ਹੋਰ ਨੂੰ ਤੁਹਾਡਾ ਪਾਸਵਰਡ ਪਤਾ ਹੈ। ਪਾਸਵਰਡ ਹੁਣੇ ਬਦਲੋ ਅਤੇ ਇਹ ਕੋਡ ਕਿਸੇ ਨੂੰ ਨਾ ਦਿਓ।"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ਕੋਡ {0} ਮਿੰਟ ਚੱਲਦਾ ਹੈ ਅਤੇ ਇੱਕ ਵਾਰ ਵਰਤਿਆ ਜਾ ਸਕਦਾ ਹੈ। ਜੇ ਤੁਸੀਂ ਸਾਈਨ ਇਨ ਨਹੀਂ ਕਰ ਰਹੇ, ਤਾਂ ਸ਼ਾਇਦ ਕਿਸੇ ਹੋਰ ਨੂੰ ਤੁਹਾਡਾ ਪਾਸਵਰਡ ਪਤਾ ਹੈ। ਪਾਸਵਰਡ ਹੁਣੇ ਬਦਲੋ ਅਤੇ ਇਹ ਕੋਡ ਕਿਸੇ ਨੂੰ ਨਾ ਦਿਓ।",
+ "You do not need to look any more. Thank you for your help.": "ਹੁਣ ਲੱਭਣ ਦੀ ਲੋੜ ਨਹੀਂ। ਤੁਹਾਡੀ ਮਦਦ ਲਈ ਧੰਨਵਾਦ।",
+ "{0} is missing": "{0} ਲਾਪਤਾ ਹਨ",
+ "{0} is asking for your help.": "{0} ਤੁਹਾਡੀ ਮਦਦ ਮੰਗ ਰਹੇ ਹਨ।",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} ਦਿਸਣ ਤਾਂ ਪਹਿਲਾਂ 112 'ਤੇ ਕਾਲ ਕਰੋ। ਫਿਰ {1} ਨੂੰ {2} 'ਤੇ ਕਾਲ ਕਰੋ।",
+ "If you see {0}, call 112 first.": "{0} ਦਿਸਣ ਤਾਂ ਪਹਿਲਾਂ 112 'ਤੇ ਕਾਲ ਕਰੋ।",
+ "See the photo and details": "ਫ਼ੋਟੋ ਅਤੇ ਜਾਣਕਾਰੀ ਵੇਖੋ",
+ "{0} is found": "{0} ਮਿਲ ਗਏ",
+ "Missing person": "ਲਾਪਤਾ ਵਿਅਕਤੀ",
+ "Age: {0}": "ਉਮਰ: {0}",
+ "Last seen: {0}": "ਆਖਰੀ ਵਾਰ ਦਿਸੇ: {0}",
+ "Wearing: {0}": "ਪਾਏ ਹੋਏ ਕੱਪੜੇ: {0}"
 }

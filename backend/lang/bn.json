@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "নমস্কার {0}, <b>{1}</b> \"আমি নিরাপদ\" ট্যাপ করেছেন। সময়: {2}। তাঁর যাত্রা এখনও চলছে। তবুও চিন্তা হলে তাঁকে কল করুন।",
  "DHARA sign-in code: {0}": "DHARA সাইন ইন কোড: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "নমস্কার {0}, সাইন ইন করতে এই কোড DHARA অ্যাপে টাইপ করুন।",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "এই কোড {0} মিনিট চলবে আর একবারই ব্যবহার করা যাবে। আপনি সাইন ইন না করে থাকলে, অন্য কেউ হয়তো আপনার পাসওয়ার্ড জানে। এখনই পাসওয়ার্ড বদলান, আর এই কোড কাউকে দেবেন না।"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "এই কোড {0} মিনিট চলবে আর একবারই ব্যবহার করা যাবে। আপনি সাইন ইন না করে থাকলে, অন্য কেউ হয়তো আপনার পাসওয়ার্ড জানে। এখনই পাসওয়ার্ড বদলান, আর এই কোড কাউকে দেবেন না।",
+ "You do not need to look any more. Thank you for your help.": "আর খুঁজতে হবে না। সাহায্যের জন্য ধন্যবাদ।",
+ "{0} is missing": "{0} নিখোঁজ",
+ "{0} is asking for your help.": "{0} আপনার সাহায্য চাইছেন।",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0}-কে দেখলে আগে 112 নম্বরে কল করুন। তারপর {1}-কে {2} নম্বরে কল করুন।",
+ "If you see {0}, call 112 first.": "{0}-কে দেখলে আগে 112 নম্বরে কল করুন।",
+ "See the photo and details": "ছবি আর তথ্য দেখুন",
+ "{0} is found": "{0}-কে পাওয়া গেছে",
+ "Missing person": "নিখোঁজ ব্যক্তি",
+ "Age: {0}": "বয়স: {0}",
+ "Last seen: {0}": "শেষ দেখা গেছে: {0}",
+ "Wearing: {0}": "পরনে ছিল: {0}"
 }

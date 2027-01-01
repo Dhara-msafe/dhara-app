@@ -74,6 +74,7 @@ async def hard_delete_user(db, user_id: str, keep_fir_grace: bool = True) -> dic
         ("locker_pin_codes",      {"user_id": user_id}),
         ("safety_alerts",         {"$or": [{"owner_id": user_id}, {"recipient_user_id": user_id}]}),
         ("trusted_circle_links",  {"owner_id": user_id}),
+        ("missing_shares",        {"owner_id": user_id}),   # 1 Jan 2027
         ("safety_saved_places",   {"owner_id": user_id}),
         ("scan_history",          {"user_id": user_id}),
         ("data_export_requests",  {"user_id": user_id}),
