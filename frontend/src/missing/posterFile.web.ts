@@ -75,12 +75,14 @@ function draw(g: CanvasRenderingContext2D, p: Poster, photo: HTMLImageElement | 
   }
   say(p.name, 76, true, '#111111');
   say(p.sub, 46, false, '#111111');
+  say(p.also, 38, false, '#111111');
   y += 14 * k;
   for (const r of p.rows) { say(`${r.label}: ${r.value}`, 36, false, '#111111'); y += 6 * k; }
   y += 24 * k;
   const top = y;
   y += 22 * k;
   say(p.call, 62, true, RED, wide - 60);
+  if (p.phone) { say(p.who, 44, true, '#111111', wide - 60); say(p.phone, 86, true, '#111111', wide - 60); }
   y += 22 * k;
   g.strokeStyle = RED; g.lineWidth = 8; g.strokeRect(EDGE + 4, top, wide - 8, y - top);
   y += 20 * k;
@@ -93,7 +95,7 @@ export async function makePosterFile(poster: Poster, fileName: string): Promise<
   canvas.width = W; canvas.height = H;
   const g = canvas.getContext('2d')!;
   const photo = poster.photo ? await loadPicture(poster.photo) : null;
-  const all = [poster.head, poster.name, poster.sub, poster.call, ...poster.rows.map((r) => r.label + r.value), ...poster.foot].join(' ');
+  const all = [poster.head, poster.name, poster.sub, poster.also, poster.call, poster.who, ...poster.rows.map((r) => r.label + r.value), ...poster.foot].join(' ');
   await Promise.all([true, false].map((bold) => document.fonts?.load(fontFor(all, 40, bold), all)));
   for (let k = 1.08; k >= 0.5 && draw(g, poster, photo, k) > H - EDGE; k -= 0.04);
   const data = canvas.toDataURL('image/jpeg', 0.9);

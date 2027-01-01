@@ -21,7 +21,7 @@ import { ActivityIndicator, View } from 'react-native';
 export default function MissingPosterScreen() {
   const router = useRouter();
   const { token, voiceLang, answers, support, say, loading } = useMissing();
-  const [phone, setPhone] = useState(false);
+  const [phone, setPhone] = useState(true);
   const [file, setFile] = useState<PosterFile | null>(null);
   const [busy, setBusy] = useState<'share' | 'print' | null>(null);
   const [saved, setSaved] = useState(false);
