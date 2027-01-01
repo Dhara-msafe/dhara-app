@@ -348,10 +348,11 @@ class TestAlertEmails:
         with patch.object(mailer, "send_email", new=sent), \
              patch.object(mailer, "email_configured", lambda: True):
             await jr._email_linked_recipient(
-                link, _journey(last_location={"area": "Gachibowli", "updated_at": _iso(-60)}),
+                link, _journey(last_location={"area": "Kondapur", "updated_at": _iso(-60)}),
                 "Priya Sharma", "missed_checkin")
         html = sent[0]["html"]
-        assert "Gachibowli" not in html
+        assert "Kondapur" not in html
+        assert "has not shared their location with you" in html
         assert "guardian/email/" not in html, "no view link for someone she did not share with"
 
     @pytest.mark.asyncio

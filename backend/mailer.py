@@ -259,7 +259,10 @@ def _email_type(subject: str) -> str:
     s = (subject or "").lower()
     for needle, label in (
         ("verification code", "Sign-up code"),
+        ("sign-in code", "Sign-in code"),
         ("password reset", "Password reset code"),
+        ("your dhara code", "PIN reset code"),
+        ("pin was changed", "PIN changed"),
         ("will be deleted on", "Delete account: 30-day notice"),
         ("is active again", "Delete account: cancelled by sign-in"),
         ("has been deleted", "Delete account: done"),
@@ -460,8 +463,8 @@ def account_deletion_scheduled_email(*, name: str, delete_on: str, days: int = 3
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
         "we received your request to delete your DHARA account.</td></tr>"
         '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
-        f"Your account and its data will be <b>permanently deleted on {escape(delete_on)}</b>, "
-        f"{days} days from today. Until then you are signed out on every device.</td></tr>"
+        f"Your account and its data will be <b>permanently deleted on {escape(delete_on)}</b>. "
+        "Until then you are signed out on every device.</td></tr>"
         '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
         "We keep only the record of your consent, and of any payment you made or complaint "
         "you sent us.</td></tr>"
@@ -549,11 +552,12 @@ def guardian_invite_email(
     """
     subject = f"{owner_name} has invited you to be their safety contact on DHARA"
     shared = (
-        f"where {escape(owner_name)} is on a live map, and the expected arrival time"
+        f"where {escape(owner_name)} is on a live map and the expected arrival time, only while a journey is on"
         if shares_location else
-        "when a journey starts and how it ends, but not the location"
+        "when a journey starts and how it ends, but not a live map"
     )
     o = escape(owner_name)
+    silent = f" If {o} sends a silent alert for help, it can include a location." if shares_location else ""
     inner = (
         '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
@@ -561,8 +565,8 @@ def guardian_invite_email(
         f"{o} has asked you to be a safety contact.</td></tr>"
         '<tr><td style="font-size:15px;line-height:22px;padding-top:14px">'
         f"If you agree, we will tell you by email or WhatsApp when {o} starts a journey, does not "
-        f"check in on time, asks for help, or ends the journey. You would see {shared}, "
-        "only while a journey is on.</td></tr>"
+        f"check in on time, asks for help, or ends the journey. You would see {shared}."
+        f"{silent}</td></tr>"
         '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
         "You do not need the DHARA app or an account to accept. If you do join DHARA "
         "later, please register with the same phone number and email address so your "
@@ -620,7 +624,7 @@ def _last_seen(owner_name: str, last_area: str | None, last_seen_mins: int | Non
     o = escape(owner_name)
     if not shares_location:
         return f"{o} has not shared their location with you."
-    if not last_area:
+    if last_seen_mins is None and not last_area:
         return f"DHARA has no recent location for {o}."
     if last_seen_mins is None:
         ago = ""
@@ -630,6 +634,8 @@ def _last_seen(owner_name: str, last_area: str | None, last_seen_mins: int | Non
         ago = f", about {last_seen_mins} minutes ago"
     else:
         ago = f", about {last_seen_mins // 60} hours ago"
+    if not last_area or last_area == "Unknown area":      # a position without a place name
+        return f"DHARA last had a location for {o}{ago.replace(', about', ' about').replace(', just', ' just')}."
     return f"{o} was last seen in <b>{escape(last_area)}</b>{ago}."
 
 
@@ -858,7 +864,7 @@ def family_alert_email(*, kind: str, owner_name: str, contact_name: str,
     else:
         subject = f"{owner_name} reached {place}"
         head = f"✅ {o} reached {p}"
-        body = f"{o} arrived at {escape(when)}."
+        body = f"{o} tapped \"I've arrived\" at {escape(when)}."
     inner = (
         '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'

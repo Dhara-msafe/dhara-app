@@ -317,8 +317,7 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
                 shares_location=bool(perms.get("temp_location")),
                 expected_time=_local_clock(rec.get("expected_checkin_at")),
                 last_area=(last or {}).get("area"),
-                last_seen_mins=_age_seconds((last or {}).get("updated_at"), datetime.now(timezone.utc)) // 60
-                if last and (last or {}).get("updated_at") else None,
+                last_seen_mins=_minutes_ago((last or {}).get("updated_at")),
                 view_url=view_url,
             )
         elif type_ == "help_requested":
@@ -328,8 +327,7 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
                 destination=rec.get("destination") or "the destination",
                 asked_at=_local_clock(datetime.now(timezone.utc).isoformat()),
                 last_area=(last or {}).get("area"),
-                last_seen_mins=_age_seconds((last or {}).get("updated_at"), datetime.now(timezone.utc)) // 60
-                if last and (last or {}).get("updated_at") else None,
+                last_seen_mins=_minutes_ago((last or {}).get("updated_at")),
                 shares_location=bool(perms.get("temp_location")),
                 view_url=view_url,
             )
@@ -2006,6 +2004,12 @@ async def backfill_journey_purge_at(database) -> int:
     except Exception as e:
         logger.warning(f"[startup] safety_journeys purge_at backfill warning: {e}")
         return 0
+
+
+def _minutes_ago(iso: str | None) -> int | None:
+    """None when unknown: an unreadable time must never stop an alert email."""
+    age = _age_seconds(iso, datetime.now(timezone.utc))
+    return None if age is None else age // 60
 
 
 def _age_seconds(iso: str | None, now: datetime) -> int | None:
