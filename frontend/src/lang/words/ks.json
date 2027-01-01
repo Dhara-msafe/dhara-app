@@ -5351,7 +5351,6 @@
  "Pick the one they read easily.": "سۄ ژٲرِو یۄسہٕ تِم آسٲنی سان پَران چھِ۔",
  "Their choice": "تِہٕنٛز پَسَنٛد",
  "DHARA writes to them in this language. WhatsApp messages are in English for now.": "DHARA چھِ تِمَن یَتھ زبانہِ منٛز لیٖکھان۔ WhatsApp میسیج چھِ وُنؠ انگریٖزی منٛز۔",
- "DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.": "DHARA چھِ تِمَن تَتھ زبانہِ منٛز لیٖکھان یۄسہٕ تِمَو ایپَس منٛز ژٲر۔ WhatsApp میسیج چھِ وُنؠ انگریٖزی منٛز۔",
  "Message language: {0}": "میسیجٕچ زبان: {0}",
  "Message language {0}": "میسیجٕچ زبان {0}",
  "Message language: {0}. Change": "میسیجٕچ زبان: {0}۔ بَدلٲوِو",
@@ -6709,5 +6708,7 @@
  "One last step": "بَس اَکھ آخری قَدَم",
  "A small box will open. Tap \"{0}\".": "اَکھ لۄکُٹ باکس کھُلہِ۔ \"{0}\" دَبٲوِو۔",
  "This helps your live location keep working when your phone is locked.": "فون لاک آسنَس پؠٹھ تہِ چھِ یَمہِ سۭتۍ تُہُنٛز لایِو لوکیشَن چَلان روزنَس مَنٛز مَدَد میلان۔",
- "OK, open the box": "ٹھیک چھُ، باکس کھولِو"
+ "OK, open the box": "ٹھیک چھُ، باکس کھولِو",
+ "DHARA writes to them in this language. Some WhatsApp messages are still in English.": "DHARA چھِ تِمَن یَتھ زبانہِ منٛز لیٖکھان۔ کینٛہہ WhatsApp میسیج چھِ وُنہِ تہِ انگریٖزی منٛز۔",
+ "DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.": "DHARA چھِ تِمَن تَتھ زبانہِ منٛز لیٖکھان یۄسہٕ تِمَو ایپَس منٛز ژٲر۔ کینٛہہ WhatsApp میسیج چھِ وُنہِ تہِ انگریٖزی منٛز۔"
 }
