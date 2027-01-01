@@ -324,6 +324,7 @@ from api.family_router import router as family_router  # 16 Dec 2026 — Family 
 from api.age_verification_router import router as age_verification_router  # age-verification stub
 from api.debug_log_router import router as debug_log_router      # Debug log dashboard
 from api.admin_dashboard_router import router as admin_dashboard_router  # Admin dashboard (12 Dec 2026)
+from api.missing_share_router import router as missing_share_router
 from api.alerts_router   import router as alerts_router           # P3/P4 — safety alerts inbox
 from api.notifications_router import router as notifications_router  # 21 Dec 2026: bell -> Notifications (New / Invitations / Completed)
 from api.upi_billing_router import router as upi_billing_router   # UPI payment page (outside the app)
@@ -362,6 +363,7 @@ api.include_router(age_verification_router)
 api.include_router(debug_log_router)
 api.include_router(admin_dashboard_router)
 api.include_router(alerts_router)
+api.include_router(missing_share_router)   # missing person: circle message + poster
 api.include_router(notifications_router)
 api.include_router(whatsapp_webhook_router)   # Dec 2026: WhatsApp delivery reports
 api.include_router(shield_pin_router)   # 16 Dec 2026: Women's Shield PIN

@@ -38,7 +38,3 @@ test('searching still finds the Coming soon cards, and landlord is not land', ()
   assert.ok(helpWordsMatch('/(tabs)/lookup', 'court case'));
   assert.ok(!helpWordsMatch('land', 'landlord'));
 });
-
-test('the Missing person card does not promise a poster, which is not built', () => {
-  assert.doesNotMatch(readFileSync('src/ui18n.ts', 'utf8').match(/'all\.missing\.sub':.*/)[0], /poster/i);
-});

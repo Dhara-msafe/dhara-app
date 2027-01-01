@@ -78,6 +78,8 @@ export default function MissingFollowUpScreen() {
           <H2>{say('Ask the police for news')}</H2>
           <Body>{say('Call or visit every day or two. Give the FIR number and tell them anything new you have learned.')}</Body>
         </Card>
+        <LinkRow testID="missing-follow-poster" icon="image-outline" title={say('Missing poster')} onPress={() => router.push('/missing/poster')} />
+        <LinkRow testID="missing-follow-circle" icon="people-outline" title={say('Tell my circle')} sub={say('Ask people you trust to look for {name}')} onPress={() => router.push('/missing/circle')} />
         <LinkRow testID="missing-follow-letter" icon="document-text-outline" title={say('Open my complaint again')} onPress={() => router.push('/missing/result')} />
         <Btn testID="missing-found" kind="green" icon="heart" label={say('{name} is found')} onPress={() => router.push('/missing/found')} />
       </Gate>

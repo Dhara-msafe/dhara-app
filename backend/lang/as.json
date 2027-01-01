@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "নমস্কাৰ {0}, <b>{1}</b> এ {2} ত ‘মই সুৰক্ষিত’ টিপিলে। তেওঁৰ যাত্ৰা এতিয়াও চলি আছে। তথাপি চিন্তা হ'লে তেওঁলৈ কল কৰক।",
  "DHARA sign-in code: {0}": "DHARA ছাইন ইন ক’ড: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "নমস্কাৰ {0}, ছাইন ইন কৰিবলৈ এই ক’ড DHARA এপত লিখক।",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ক’ড {0} মিনিট চলে আৰু এবাৰ ব্যৱহাৰ কৰিব পাৰি। আপুনি ছাইন ইন কৰা নাই যদি, আন কোনোবাই হয়তো আপোনাৰ পাছৱৰ্ড জানে। এতিয়াই পাছৱৰ্ড সলাওক, এই ক’ড কাকো নিদিব।"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ক’ড {0} মিনিট চলে আৰু এবাৰ ব্যৱহাৰ কৰিব পাৰি। আপুনি ছাইন ইন কৰা নাই যদি, আন কোনোবাই হয়তো আপোনাৰ পাছৱৰ্ড জানে। এতিয়াই পাছৱৰ্ড সলাওক, এই ক’ড কাকো নিদিব।",
+ "You do not need to look any more. Thank you for your help.": "আৰু বিচাৰিব নালাগে। আপোনাৰ সহায়ৰ বাবে ধন্যবাদ।",
+ "{0} is missing": "{0} নিৰুদ্দেশ",
+ "{0} is asking for your help.": "{0} এ আপোনাৰ সহায় বিচাৰিছে।",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} ক দেখিলে প্ৰথমে 112 লৈ কল কৰক। তাৰ পিছত {1} ক {2} ত কল কৰক।",
+ "If you see {0}, call 112 first.": "{0} ক দেখিলে প্ৰথমে 112 লৈ কল কৰক।",
+ "See the photo and details": "ফটো আৰু তথ্য চাওক",
+ "{0} is found": "{0} ক পোৱা গ'ল",
+ "Missing person": "নিৰুদ্দেশ ব্যক্তি",
+ "Age: {0}": "বয়স: {0}",
+ "Last seen: {0}": "শেষবাৰ দেখা গৈছিল: {0}",
+ "Wearing: {0}": "পিন্ধা কাপোৰ: {0}"
 }

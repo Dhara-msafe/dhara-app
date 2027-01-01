@@ -51,18 +51,29 @@ _TITLES = {
     "location_back":         "Back online",
     "not_moving":            "Not moving",
     "sharing_ended":         "Location sharing has ended",
+    "missing_person":        "Missing person",
+    "missing_found":         "Missing person",
 }
 
 # 18 Dec 2026 (Callistus): app alerts must be loud and clear. Who, what,
 # what to do, in plain words. Never a place or a location on a lock screen.
 URGENT_ALERT_TYPES = frozenset({"help_requested", "missed_checkin", "silent_alert", "route_deviation",
-                                "not_moving", "location_unavailable"})
+                                "not_moving", "location_unavailable", "missing_person"})
 _ALERT_COLOURS = {
     "help_requested": "#C62828", "silent_alert": "#C62828", "missed_checkin": "#E08A00",
     "route_deviation": "#E08A00", "location_unavailable": "#C62828", "not_moving": "#E08A00",
     "arrival_confirmed": "#1E8E4A", "journey_completed": "#1E8E4A", "says_safe": "#1E8E4A", "silent_alert_clear": "#1E8E4A",
-    "location_back": "#1E8E4A",
+    "location_back": "#1E8E4A", "missing_person": "#C62828", "missing_found": "#1E8E4A",
 }
+
+
+def missing_push_text(type_: str, name: str, owner_name: str) -> tuple[str, str]:
+    """1 Jan 2027: a missing person. Never the place or what they look like:
+    this shows on a locked screen."""
+    who = (owner_name or "").strip().split(" ")[0] or "Someone in your circle"
+    if type_ == "missing_found":
+        return f"✅ {name} is found", "You do not need to look any more. Thank you for your help."
+    return f"🔎 {name} is missing", f"{who} is asking for your help."
 
 
 def circle_push_text(type_: str, owner_name: str) -> tuple[str, str]:
@@ -131,6 +142,9 @@ _TYPE_PERMISSION_KEY = {
     # may be told about either is told this too (see _type_permission_granted).
     "says_safe":            "expected_arrival",
 }
+# 1 Jan 2027: about someone else, not the owner's trips or location. The owner
+# ticks each person by hand, so being accepted in the circle is enough.
+_CIRCLE_ONLY_TYPES = frozenset({"missing_person", "missing_found"})
 _ANY_OF_PERMISSIONS = {"says_safe": ("expected_arrival", "emergency_requests", "missed_checkin")}
 
 
@@ -146,6 +160,8 @@ def _type_permission_granted(alert_type: str, link: Optional[dict]) -> bool:
     currently allow, it only ever narrows."""
     if not link or link.get("status") != "accepted":
         return False
+    if alert_type in _CIRCLE_ONLY_TYPES:
+        return True
     perms = link.get("permissions") or {}
     if alert_type in _ANY_OF_PERMISSIONS:
         return any(perms.get(k) is True for k in _ANY_OF_PERMISSIONS[alert_type])
@@ -246,7 +262,7 @@ def _public_alert(a: dict, link: Optional[dict] = None, journey: Optional[dict] 
 # updates" on the invite screen; it must never silence the alerts that mean
 # the traveller may need help.
 _ALWAYS_PUSH_TYPES = frozenset({"missed_checkin", "help_requested", "silent_alert", "silent_alert_clear",
-                                "says_safe"})
+                                "says_safe", "missing_person", "missing_found"})
 
 
 _alert_key_index_ready = False
@@ -379,10 +395,11 @@ async def unread_count(user: dict = Depends(current_user)):
 async def list_alerts(filter: str = "all", user: dict = Depends(current_user)):
     q: dict = {"recipient_user_id": user["id"]}
     if filter == "active":
-        q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "silent_alert", "silent_alert_clear", "location_unavailable", "not_moving"]}
+        q["type"] = {"$in": ["journey_started", "journey_status", "missed_checkin", "route_deviation", "help_requested", "silent_alert", "silent_alert_clear", "location_unavailable", "not_moving", "missing_person"]}
+        q["closed_at"] = {"$exists": False}      # found: no longer active
         q["cancelled_at"] = {"$exists": False}   # a cancelled silent alert is history, not active
     elif filter == "completed":
-        q["type"] = {"$in": ["arrival_confirmed", "journey_completed", "says_safe", "sharing_ended", "location_back"]}
+        q["type"] = {"$in": ["arrival_confirmed", "journey_completed", "says_safe", "sharing_ended", "location_back", "missing_found"]}
     alerts = [a async for a in db.safety_alerts.find(q).sort("created_at", -1).limit(200)]
 
     # Server-side enforcement: fetch the LIVE link/permission record for
@@ -426,6 +443,9 @@ async def get_alert(alert_id: str, user: dict = Depends(current_user)):
     journey = await db.safety_journeys.find_one({"token": a.get("journey_token")}) if a.get("journey_token") else None
     out = _public_alert(a, link, journey)
     if not out["access_revoked"]:
+        if a["type"] in _CIRCLE_ONLY_TYPES:
+            from api.missing_share_router import alert_key
+            out["missing_key"] = alert_key(a)
         out["permissions"] = (link.get("permissions") if link else {}) or {}
         owner = await db.users.find_one({"id": a["owner_id"]}, {"_id": 0, "phone": 1})
         out["owner_phone"] = (owner or {}).get("phone")

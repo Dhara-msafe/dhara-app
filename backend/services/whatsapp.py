@@ -24,7 +24,7 @@ Settings (all on the server; the owner types the secret ones in Railway):
   WHATSAPP_ACCESS_TOKEN      permanent System User token (secret)
   WHATSAPP_PHONE_NUMBER_ID   the sending number's id in WhatsApp Manager
   WHATSAPP_TEMPLATE_LANG     template language code, default "en"
-  WHATSAPP_TEMPLATE_LANGS    "hi,te" once Meta has approved those wordings
+  WHATSAPP_TEMPLATE_LANGS    optional: replaces TEMPLATE_LANGS below; "en" = English only
   WHATSAPP_GRAPH_VERSION     Graph API version, default "v24.0"
   PILOT_WHATSAPP_NUMBERS     optional allow-list: only these numbers get real
                              messages while testing (comma separated)
@@ -39,6 +39,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
@@ -98,6 +99,9 @@ TEMPLATES: dict[str, int] = {
     "dhara_invite_accepted": 2,        # owner first name, the person who accepted
     # 18 Dec 2026: went a different way, no answer to "Are you okay?" in 5 min.
     "dhara_off_route": 4,              # contact, owner, since (time), area + live link + 112
+    # These two were named in ALERT_TEMPLATES but not here, so they never went out.
+    "dhara_not_moving": 4,             # contact, owner, since (time), area + live link + 112
+    "dhara_location_lost": 4,          # contact, owner, since (time), area + live link + 112
 }
 
 # Templates that end with one URL button whose address takes a variable
@@ -127,7 +131,15 @@ JOURNEY_LIVE_TEMPLATES: tuple[str, ...] = ("dhara_journey_live_v2", "dhara_journ
 # each). v3 is skipped unless WHATSAPP_TRY_V3=true, and any template Meta says
 # does not exist is skipped for the rest of this server run.
 _MISSING_TEMPLATES: set[str] = set()
-_MISSING_IN_LANGUAGE: set[tuple[str, str]] = set()
+# When Meta last said a template is not there in a language. Asked again after
+# an hour: a language still in review is used soon after Meta approves it.
+_MISSING_IN_LANGUAGE: dict[tuple[str, str], float] = {}
+_ASK_AGAIN_SECONDS = 3600
+# Meta's ten Indian languages, added to our templates on 1 Jan 2027.
+TEMPLATE_LANGS = "hi,te,ta,kn,ml,mr,bn,gu,pa,ur"
+# Meta filed this one under Marketing, which may be held back or blocked by the
+# reader, so it goes out in English until Meta moves it back to Utility.
+_ENGLISH_INSTEAD = {("dhara_sharing_ended", "te")}
 _TEMPLATE_MISSING_CODES = {132001}
 
 
@@ -137,6 +149,13 @@ def _worth_trying(template: str) -> bool:
     if template.endswith("_v3") and os.environ.get("WHATSAPP_TRY_V3", "").strip().lower() not in ("1", "true", "yes", "on"):
         return False
     return True
+
+
+def _has_language(template: str, lang: str) -> bool:
+    if (template, lang) in _ENGLISH_INSTEAD:
+        return False
+    refused = _MISSING_IN_LANGUAGE.get((template, lang))
+    return refused is None or time.monotonic() - refused > _ASK_AGAIN_SECONDS
 
 
 def _template_missing(res: dict) -> bool:
@@ -309,8 +328,9 @@ def _lang() -> str:
 
 
 def template_languages() -> tuple[str, ...]:
-    """Languages besides English whose templates Meta has approved."""
-    named = re.split(r"[,\s]+", os.environ.get("WHATSAPP_TEMPLATE_LANGS", "").lower())
+    """Languages besides English our templates have on Meta. The setting
+    WHATSAPP_TEMPLATE_LANGS replaces the list; "en" means English only."""
+    named = re.split(r"[,\s]+", (os.environ.get("WHATSAPP_TEMPLATE_LANGS") or "").strip().lower() or TEMPLATE_LANGS)
     return tuple(code for code in ("hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "or", "as", "ne", "ur", "sd", "mai", "kok", "sa", "doi", "ks", "brx", "mni", "sat") if code in named)
 
 
@@ -403,8 +423,8 @@ async def send_template(
 ) -> dict:
     """Send one approved template in the reader's language, else in English.
 
-    Another language is tried only when WHATSAPP_TEMPLATE_LANGS names it,
-    because Meta must approve each template in each language first. `lang` is
+    Another language is tried only when template_languages() has it, because
+    Meta must approve each template in each language first. `lang` is
     given when the reader is not the person on the link (the owner). A refusal
     by Meta falls back to English, so a safety message still goes out."""
     base = dict(to_phone=to_phone, template=template, link_id=link_id,
@@ -414,12 +434,12 @@ async def send_template(
         from dependencies import db
         from services.lang_text import language_of_link
         own = lang or await language_of_link(db, link_id)   # never raises
-    if own in template_languages() and (template, own) not in _MISSING_IN_LANGUAGE:
+    if own in template_languages() and _has_language(template, own):
         res = await _send_template(**base, params=_said_in(own, params), lang=own)
         if not res.get("http"):      # sent, simulated, skipped, or no clear answer
             return res
         if _template_missing(res):
-            _MISSING_IN_LANGUAGE.add((template, own))
+            _MISSING_IN_LANGUAGE[(template, own)] = time.monotonic()
     return await _send_template(**base, params=params)
 
 

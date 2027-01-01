@@ -79,6 +79,7 @@ export default function MissingResultScreen() {
             ]} />
             <Text style={s.not}>{say('This is a draft, not a government document. It has not been sent to the police. Check it, sign it and hand it in yourself.')}</Text>
           </Card>
+          <LinkRow testID="missing-result-circle" icon="people-outline" title={say('Tell my circle')} sub={say('Ask people you trust to look for {name}')} onPress={() => router.push('/missing/circle')} />
           <LinkRow testID="missing-gave" icon="checkmark-done-outline" title={say('The police took it')} sub={say('Save the FIR number and follow up')} onPress={() => router.push('/missing/follow-up')} />
           <LinkRow testID="missing-refused" icon="alert-circle-outline" title={say('The police refused')} sub={say('What you can do next')} onPress={() => router.push('/missing/refused')} />
           <LinkRow testID="missing-result-rights" icon="call-outline" title={say('Your rights and who to call')} onPress={() => router.push('/missing/rights')} />
