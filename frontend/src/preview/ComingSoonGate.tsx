@@ -14,6 +14,7 @@ import { AppHeader, Screen, Button } from '@/src/ui/kit';
 import { theme } from '@/src/theme';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { BuildingAnimation } from '@/src/comingSoon/BuildingAnimation';
+import { CallBtn } from '@/src/missing/ui';
 import { comingSoonFor, type ComingSoonEntry } from './comingSoon';
 
 const c = theme.colors;
@@ -54,6 +55,11 @@ export function ComingSoonScreen({ entry }: { entry: ComingSoonEntry }) {
           <BuildingAnimation />
           <Text style={styles.feat} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{entry.title}</Text>
           {!!entry.reason && <Text style={styles.what} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{entry.reason}</Text>}
+          {!!entry.calls && (
+            <View style={styles.calls} testID="coming-soon-calls">
+              {entry.calls.map((n) => <CallBtn key={n.number} number={n.number} label={n.label} red={n.red} />)}
+            </View>
+          )}
           {entry.danger && (
             <View style={styles.danger} testID="coming-soon-danger">
               <Button label="In danger now? Call 112" full testID="coming-soon-emergency" onPress={() => router.replace('/emergency' as any)} />
@@ -76,6 +82,7 @@ const styles = StyleSheet.create({
   feat: { marginTop: 10, fontSize: 22, fontWeight: '700', color: c.ink, textAlign: 'center' },
   what: { marginTop: 10, fontSize: 15, lineHeight: 22, color: c.muted, textAlign: 'center', maxWidth: 340 },
   danger: { alignSelf: 'stretch', marginTop: 16 },
+  calls: { alignSelf: 'stretch', flexDirection: 'row', marginTop: 16, gap: 10 },
   sheet: { paddingTop: 16 },
   stripes: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', marginBottom: 14 },
   stripe: { flex: 1 },
