@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { getLocales } from 'expo-localization';
 import { TextAsWritten } from '@/src/lang/components';
+import { isRtlLanguage } from '@/src/lang/rtl';
 import { useAppLang } from '@/src/lang/store';
 import { translate } from '@/src/lang/translate';
 import { theme } from '@/src/theme';
@@ -24,8 +25,8 @@ import { systemWords } from './batteryWords';
 const c = theme.colors;
 const cap = FONT_SCALE_CAP.body;
 
-function phoneLanguage(): string | null {
-  try { return getLocales()[0]?.languageCode ?? null; } catch { return null; }
+function phoneLanguage(): string {
+  try { return getLocales()[0]?.languageCode ?? 'en'; } catch { return 'en'; }
 }
 
 export function BatteryHelper({ busy, onOpen, onNotNow }: {
@@ -35,7 +36,8 @@ export function BatteryHelper({ busy, onOpen, onNotNow }: {
   onNotNow: () => void;
 }) {
   const lang = useAppLang();
-  const sys = systemWords(phoneLanguage());
+  const phone = phoneLanguage();
+  const sys = systemWords(phone);
   // The button's word is filled in after translating, so it stays the phone's word.
   const line = translate('A small box will open. Tap "{0}".', lang).replace('{0}', () => sys.allow);
 
@@ -71,11 +73,11 @@ export function BatteryHelper({ busy, onOpen, onNotNow }: {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content}>
         <View style={s.top}><SosPill112 testID="battery-helper-sos" /></View>
         <Text maxFontSizeMultiplier={cap} style={s.title} accessibilityRole="header">One last step</Text>
-        <TextAsWritten maxFontSizeMultiplier={cap} style={s.line} testID="battery-helper-line">{line}</TextAsWritten>
+        <Text maxFontSizeMultiplier={cap} style={s.line} testID="battery-helper-line">{line}</Text>
 
-        {/* The phone's pop-up, drawn. Its words are in the phone's language. */}
+        {/* The phone's pop-up, drawn. Its words and sides follow the phone's language. */}
         <View style={s.picture} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <View style={s.box}>
+          <View style={[s.box, { direction: isRtlLanguage(phone) ? 'rtl' : 'ltr' }]}>
             <View style={[s.bar, { width: '85%' }]} />
             <View style={[s.bar, { width: '60%' }]} />
             <View style={s.boxBtns}>
@@ -85,8 +87,6 @@ export function BatteryHelper({ busy, onOpen, onNotNow }: {
           </View>
         </View>
 
-        <Text maxFontSizeMultiplier={cap} style={s.why}>This helps your live location keep working when your phone is locked.</Text>
-
         {!!clip && (
           <Pressable testID="battery-helper-listen" accessibilityRole="button" onPress={() => { void listen(); }}
             style={(st) => [s.listen, focusRingStyle(st)]}>
@@ -94,6 +94,8 @@ export function BatteryHelper({ busy, onOpen, onNotNow }: {
             <Text maxFontSizeMultiplier={cap} style={s.listenText}>{speaking ? 'Stop' : 'Listen'}</Text>
           </Pressable>
         )}
+
+        <Text maxFontSizeMultiplier={cap} style={s.why}>This helps your live location keep working when your phone is locked.</Text>
       </ScrollView>
 
       <View style={s.footer}>
@@ -113,17 +115,17 @@ export function BatteryHelper({ busy, onOpen, onNotNow }: {
 
 const s = StyleSheet.create({
   content: { padding: 16, paddingBottom: 24, width: '100%', maxWidth: 680, alignSelf: 'center', alignItems: 'center' },
-  top: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'flex-end', minHeight: 48, marginBottom: 8 },
+  top: { alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'flex-end', minHeight: 48 },
   title: { fontFamily: theme.fonts.display, fontSize: 28, lineHeight: 38, color: c.navy, textAlign: 'center' },
   line: { fontFamily: theme.fonts.bodyBold, fontSize: 21, lineHeight: 31, color: c.ink, textAlign: 'center', marginTop: 8 },
-  picture: { alignSelf: 'stretch', backgroundColor: c.navy, borderRadius: 20, padding: 20, marginTop: 18, marginBottom: 18 },
-  box: { backgroundColor: '#F1F3F9', borderRadius: 18, padding: 18 },
+  picture: { alignSelf: 'stretch', backgroundColor: c.navy, borderRadius: 20, padding: 16, marginTop: 16 },
+  box: { backgroundColor: '#F1F3F9', borderRadius: 18, padding: 16 },
   bar: { height: 9, borderRadius: 5, backgroundColor: '#C9CFDB', marginBottom: 9 },
   boxBtns: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 14, marginTop: 14 },
   deny: { fontSize: 16, lineHeight: 24, color: '#6F7A8C' },
   allow: { backgroundColor: '#FFFFFF', borderWidth: 4, borderColor: c.gold, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 14 },
   allowText: { fontSize: 18, lineHeight: 27, fontWeight: '700', color: c.navy },
-  why: { fontFamily: theme.fonts.body, fontSize: 16, lineHeight: 25, color: c.ink, textAlign: 'center' },
+  why: { fontFamily: theme.fonts.body, fontSize: 16, lineHeight: 25, color: c.ink, textAlign: 'center', marginTop: 16 },
   listen: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, borderRadius: 25, borderWidth: 1.5, borderColor: c.navy, backgroundColor: c.surface, paddingHorizontal: 24, marginTop: 16 },
   listenText: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: c.navy },
   footer: { padding: 16, paddingTop: 8, width: '100%', maxWidth: 680, alignSelf: 'center' },
