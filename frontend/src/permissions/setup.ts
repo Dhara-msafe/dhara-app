@@ -9,14 +9,16 @@ import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
 import { HEADOUT_BG_TRACKING } from '@/src/women/headOutBgTracking';
 import { checkBattery, requestBattery } from './battery';
+import { BG_NOTICE_NEEDED } from '@/src/women/bgNotice';
 import { setupItems, toOutcome, type PermissionItem, type PermissionKey, type PermissionOutcome } from './core';
 
 /** Permission cards for the first opening. */
 export function setupPermissionItems(): ReadonlyArray<PermissionItem> {
-  // 29 Dec 2026: "all the time" is asked in Head Out, right after its location
-  // notice (Google Play wants the notice first), not on first opening.
-  // Battery "Unrestricted" is asked here and only here.
-  return setupItems(false, Platform.OS === 'android' && HEADOUT_BG_TRACKING);
+  // Every location question is asked here, so Head Out does not ask again.
+  // "All the time" comes right after its own notice (Google Play's rule): the
+  // set-up screen shows BgTrackingDisclosure just before that question.
+  // Battery "Unrestricted" is asked here and only here, last.
+  return setupItems(BG_NOTICE_NEEDED, Platform.OS === 'android' && HEADOUT_BG_TRACKING);
 }
 
 /** Device-level (not per-account): permissions belong to the phone. */

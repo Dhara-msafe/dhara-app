@@ -2,7 +2,7 @@
 // Keep the type aligned with the content keys: undefined labels block onboarding.
 import { indiaEntity } from './operatorIdentity';
 
-export const CONSENT_NOTICE_VERSION = "2026-12-30";
+export const CONSENT_NOTICE_VERSION = "2027-01-01";
 
 export type ConsentLang = {
   lang_code?: string;
@@ -21,7 +21,7 @@ export type ConsentLang = {
   continue_button: string; read_full: string; disclaimer: string;
 };
 
-export const CONSENT_META = {"notice_version": "2026-12-30", "owner_india": indiaEntity, "status": "DRAFT - English reviewed for content; Hindi, Marathi, Telugu, Tamil, Kannada, Malayalam, Bengali, Gujarati, Punjabi, Odia, Assamese, Nepali, Urdu, Sindhi, Maithili, Konkani, Sanskrit, Dogri and Kashmiri need native-speaker check; all versions need privacy counsel review before launch", "placeholders": ["{{GRIEVANCE_OFFICER_NAME}}", "{{GRIEVANCE_EMAIL}}"]} as const;
+export const CONSENT_META = {"notice_version": "2027-01-01", "owner_india": indiaEntity, "status": "DRAFT - English reviewed for content; Hindi, Marathi, Telugu, Tamil, Kannada, Malayalam, Bengali, Gujarati, Punjabi, Odia, Assamese, Nepali, Urdu, Sindhi, Maithili, Konkani, Sanskrit, Dogri and Kashmiri need native-speaker check; all versions need privacy counsel review before launch", "placeholders": ["{{GRIEVANCE_OFFICER_NAME}}", "{{GRIEVANCE_EMAIL}}"]} as const;
 
 // Items use " - " between the bold label and the reason; keep it in every language.
 // Bodo, Manipuri and Santali are not offered in the app, so they read English here.
@@ -42,10 +42,10 @@ export const consentStrings: Record<string, ConsentLang> = {
       "Your date of birth - to check that you are 18 or older.",
       "Your state, if you choose one - to show the law for your state.",
       "Your gender - kept on your profile. You can choose “Prefer not to say”. It never decides which features you can use.",
-      "Your questions and voice - to answer you. Voice is turned into text, and the recording of your question is not kept. If you use DHARA as a guest, your questions are kept under a random number, not your name.",
-      "Complaint and letter details, including what you tell us about other people - to write the draft you ask for.",
-      "Your location, only if you allow it - to find help near you and to share a Head Out journey with the people you choose. During a journey this continues even when the app is closed. It stops when the journey ends.",
-      "Names, phone numbers and emails of people you add to your trusted circle - to invite them and alert them by app, WhatsApp or email.",
+      "Your questions and voice - to answer you. Voice is turned into text, and the recording of your question is not kept. The safety phrase is off until you turn it on, and its own notice explains it first. If you use DHARA as a guest, your questions are kept under a random number, not your name.",
+      "Complaint and letter details, including what you tell us about other people - to write the draft you ask for. A missing person report can include health details, and a letter can include money details.",
+      "Your precise or approximate location, only if you allow it - to find help near you and to share a Head Out journey with the people you choose. During a journey this continues even when the app is closed. It stops when the journey ends.",
+      "Names, phone numbers and emails of people you add to your trusted circle - to invite them and alert them by app, WhatsApp or email. We get only the person you pick, not your whole contact list.",
       "Photos, papers and recordings you choose to save - for your profile photo, complaints, missing person reports and Evidence Locker.",
       "A copy of your app settings - to bring them back when you sign in on another phone. Private items, such as your safety plan, are copied only if you say yes later.",
       "Phone details, network address and error reports - to send alerts, fix faults and keep DHARA safe."
@@ -56,7 +56,7 @@ export const consentStrings: Record<string, ConsentLang> = {
       "People you choose - your journey, your location and your safety alerts.",
       "AI services - what you ask or tell us, to prepare your answer or draft. In police complaints, we first take out your own name, address and phone number where we can recognise them. Details about other people may still be sent.",
       "Companies that run parts of DHARA for us, such as hosting, speech, maps, sign-in and messages - only what they need for that work.",
-      "Our team - may read questions and answers to check quality. Phone numbers and emails are hidden, but a name you type may still be seen.",
+      "Our team - reads your questions and answers only if you turn this on, or for an answer you report to us. Phone numbers and emails are hidden, but a name you type may still be seen.",
       "The authorities - only when the law requires it."
     ],
     "not_do_heading": "What we never do",
@@ -69,10 +69,10 @@ export const consentStrings: Record<string, ConsentLang> = {
     "storage_heading": "Where it is kept and deleting it",
     "storage_sub": "Stored in India, some services work outside",
     "storage": "Your information is stored in India and encrypted. Some services we use, such as speech, maps, sign-in and WhatsApp, may handle or keep some of it outside India. The full privacy policy says how long we keep each thing.",
-    "delete_text": "You can delete your account at any time. We close it at once and erase your information after 30 days. Signing in during those 30 days cancels the deletion. As proof, we keep your consent record, any privacy complaint, and for up to a year a log of when your saved copy was opened.",
+    "delete_text": "You can delete your account at any time in Settings > Delete my account. We close it at once and erase your information after 30 days. Signing in during those 30 days cancels the deletion. If you use DHARA as a guest, Settings > Delete my questions erases your questions at once. As proof, we keep your consent record, any privacy complaint, and for up to a year a log of when your saved copy was opened.",
     "rights_heading": "Your rights and complaints",
     "rights_sub": "See, correct or download it, or contact us",
-    "rights_body": "You can see, download or delete your information in Settings > My Data, and correct it in Me > Edit profile. You can change your optional choice in Settings at any time. To stop the rest, turn off location or the microphone in your phone’s settings, or delete your account.",
+    "rights_body": "You can see, download or delete your information in Settings > My Data, and correct it in Me > Edit profile. You can change each optional choice in Settings at any time without deleting your account. To stop the rest, turn off location or the microphone in your phone’s settings, or delete your account.",
     "grievance": "Questions or complaints: {{GRIEVANCE_OFFICER_NAME}}, Grievance Officer, {{GRIEVANCE_EMAIL}}. We reply within 48 hours and aim to resolve it within 30 days. If you are not satisfied, you can complain to the Data Protection Board of India.",
     "age_label": "I am 18 or older",
     "age_under_label": "I am under 18",
@@ -1207,3 +1207,13 @@ export const consentStrings: Record<string, ConsentLang> = {
     "disclaimer": "Dhara چھِ قونوٗنی جانکٲری دِوان، قونوٗنی صلاح نہٕ۔"
   }
 };
+
+/**
+ * Staff reading chats is its own choice, off at the start. New wording, English
+ * only until it is approved and translated; the older line in the other
+ * languages said the team may always read, so it is replaced there too.
+ */
+export const STAFF_REVIEW_CHOICE =
+  "Let the DHARA team read my questions and answers to check and improve quality. You can turn this off at any time in Settings.";
+const WHO_TEAM = 3;
+for (const s of Object.values(consentStrings)) s.who_items[WHO_TEAM] = consentStrings.en.who_items[WHO_TEAM];

@@ -13,6 +13,7 @@ import { EMAIL_CODE_REQUIRED } from '@/src/emailCodePending';
 import { normalizeReferral, getSavedReferral, clearSavedReferral } from '@/src/referral';
 import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
 import { fullPhoneProblem, toE164 } from '@/src/phoneCountry';
+import { setUnder18 } from '@/src/under18';
 import { GENDER_OPTIONS, Gender, formatDobInput, dobToIso, dobProblem, UNDER_18_DOB_MSG } from '@/src/profileCompletion';
 
 export default function Signup() {
@@ -168,7 +169,7 @@ export default function Signup() {
             {liveDobMsg === UNDER_18_DOB_MSG && (
               <Pressable
                 testID="signup-under18-button"
-                onPress={() => router.push('/under-18' as any)}
+                onPress={() => { void setUnder18(true); router.replace('/under-18' as any); }}
                 style={styles.under18Btn}
                 accessibilityRole="button"
                 accessibilityLabel="I'm under 18. See what you can use"

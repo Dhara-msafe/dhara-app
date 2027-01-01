@@ -25,7 +25,7 @@ test('1. no screen uses the native SafeAreaView (it added the status bar twice)'
 
 test('2. Head Out: starting the journey turns live sharing on, no Allow card needed', () => {
   const circle = read('app/women/head-out/circle.tsx');
-  assert.match(circle, /locationConsent: true,/);
+  assert.match(circle, /locationConsent: true\b/);
   assert.match(circle, /testID="headout-recap-sharing"/);
   const index = read('app/women/head-out/index.tsx');
   assert.match(index, /autoConsentTried/);

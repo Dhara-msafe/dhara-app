@@ -33,7 +33,7 @@ test('flag defaults OFF: only the exact string "true" enables phase 4', () => {
   assert.match(src, /const UI_V22_P4 = process\.env\.EXPO_PUBLIC_UI_V22_P4 === 'true';/);
   // Every addition is spread-gated, so flag OFF renders today's props exactly.
   const gated = src.match(/\{\.\.\.\(UI_V22_P4 \?/g) || [];
-  assert.equal(gated.length, 5, 'all five additions must be UI_V22_P4-gated spreads');
+  assert.equal(gated.length, 6, 'all six additions must be UI_V22_P4-gated spreads');
 });
 
 test('age pair: radiogroup with a name; each radio gets an explicit name', () => {
@@ -52,9 +52,9 @@ test('required checkboxes: explicit accessible names; role and state unchanged',
 });
 
 test('optional choices stay switches (owner decision) with role and state', () => {
-  assert.equal((src.match(/<Switch /g) || []).length, 1, 'exactly one Switch control (updates switch removed 30 Dec 2026)');
-  const switchRole = src.match(/accessibilityRole: 'switch' as const, accessibilityState: \{ checked: (analytics|updates), disabled: saving \}/g) || [];
-  assert.equal(switchRole.length, 1, 'the switch announces switch role + checked state when ON');
+  assert.equal((src.match(/<Switch /g) || []).length, 2, 'usage analytics, and staff reading chats');
+  const switchRole = src.match(/accessibilityRole: 'switch' as const, accessibilityState: \{ checked: (analytics|review), disabled: saving \}/g) || [];
+  assert.equal(switchRole.length, 2, 'each switch announces switch role + checked state when ON');
   // Their existing labels remain the visible strings.
   assert.match(src, /accessibilityLabel=\{strings\.optional_analytics\}/);
 });
@@ -67,6 +67,7 @@ test('behaviour unchanged: defaults and consent storage', () => {
   assert.match(src, /const \[termsTicked, setTerms\] = useState\(false\)/);
   assert.match(src, /const \[analytics, setAnalytics\] = useState\(false\)/);
   assert.match(src, /const \[updates, setUpdates\] = useState\(false\)/);
+  assert.match(src, /const \[review, setReview\] = useState\(false\)/);
   // Phase 4 is long merged, so its "this branch must not touch consentStrings.ts" git check
   // is gone. The wording itself is checked by b62_* and consent_short_notice.test.mjs.
 });

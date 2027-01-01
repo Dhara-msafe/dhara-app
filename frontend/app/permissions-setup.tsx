@@ -18,6 +18,8 @@ import { focusRingStyle } from '@/src/a11yFocus';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
 import { SETUP_COPY, parseSetupNext, type PermissionKey, type PermissionOutcome } from '@/src/permissions/core';
 import { BatteryHelper } from '@/src/permissions/BatteryHelper';
+import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
+import { answerBgNoticeAtSetup } from '@/src/women/bgNotice';
 import { checkPermission, requestPermission, markPermissionSetupDone, setupPermissionItems } from '@/src/permissions/setup';
 
 const PERMISSION_ITEMS = setupPermissionItems();
@@ -34,6 +36,8 @@ export default function PermissionsSetupScreen() {
   const [asked, setAsked] = useState(false);
   const [batteryHelp, setBatteryHelp] = useState(false);
   const leaving = useRef(false);
+  const [showNotice, setShowNotice] = useState(false);
+  const noticeAnswer = useRef<(yes: boolean) => void>(() => {});
 
   useEffect(() => {
     let alive = true;
@@ -58,19 +62,31 @@ export default function PermissionsSetupScreen() {
     router.replace('/login');
   }, [next, router, continueAsGuest]);
 
+  /** The full notice, right before the phone's "all the time" question. */
+  const agreesToBackground = useCallback(async () => {
+    if ((await checkPermission('location')) !== 'granted') return false;
+    const yes = await new Promise<boolean>((resolve) => { noticeAnswer.current = resolve; setShowNotice(true); });
+    setShowNotice(false);
+    await answerBgNoticeAtSetup(yes);
+    return yes;
+  }, []);
+
   const allowAll = useCallback(async () => {
     if (asking) return;
     setAsking(true);
+    let trackWhenLocked = true;
     // One Android prompt at a time, in order. A failure on one never stops the rest.
     for (const p of PERMISSION_ITEMS) {
       if (p.key === 'battery') continue; // last, from its own simple screen
+      if (p.key === 'background_location' && !(await agreesToBackground())) { trackWhenLocked = false; continue; }
       const outcome = await requestPermission(p.key);
       setState((s) => ({ ...s, [p.key]: outcome }));
     }
     setAsking(false);
     setAsked(true);
-    if (PERMISSION_ITEMS.some((p) => p.key === 'battery') && (await checkPermission('battery')) === 'denied') setBatteryHelp(true);
-  }, [asking]);
+    // Battery only matters for sharing with the phone locked: no location, or "no" to the notice = not asked.
+    if (trackWhenLocked && PERMISSION_ITEMS.some((p) => p.key === 'battery') && (await checkPermission('battery')) === 'denied') setBatteryHelp(true);
+  }, [asking, agreesToBackground]);
 
   const openBattery = useCallback(async () => {
     setAsking(true);
@@ -151,6 +167,12 @@ export default function PermissionsSetupScreen() {
           </>
         )}
       </View>
+      <BgTrackingDisclosure
+        atSetup
+        visible={showNotice}
+        onAgree={() => noticeAnswer.current(true)}
+        onDecline={() => noticeAnswer.current(false)}
+      />
     </SafeAreaView>
   );
 }

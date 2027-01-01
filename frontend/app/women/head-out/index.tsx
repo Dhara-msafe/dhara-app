@@ -27,6 +27,7 @@ import {
 import { thinRoute } from '@/src/women/journeyAlertRules';
 import { PENDING_TEXT } from '@/src/women/pendingAnswer';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
+import { EmergencyWarning } from '@/src/components/EmergencyWarning';
 import { getCircle, type Contact } from '@/src/women/api';
 import { useAuth } from '@/src/auth';
 import type { ServerRoute } from '@/src/women/serverRoute';
@@ -192,6 +193,9 @@ interface HeadOutSession {
    * reopening the app mid-journey keeps sharing instead of silently stopping
    * until she taps Allow again. Cleared with the session when it ends. */
   locationConsent?: boolean;
+  /** She chose "Not now" on the location reminder: nothing is shared until
+   * she taps Allow on the trip screen. */
+  locationOff?: boolean;
   /** 29 Dec 2026: she said no to sharing with the app closed, so this journey
    * shares only while DHARA is open. */
   bgDeclined?: boolean;
@@ -1136,7 +1140,7 @@ export default function HeadOut() {
   const autoConsentTried = useRef(false);
   useEffect(() => {
     if (!GO1B_GPS_ENABLED || !session || expired || session.pendingSafe) return;
-    if (locationConsentGiven || autoConsentTried.current) return;
+    if (locationConsentGiven || session.locationOff || autoConsentTried.current) return;
     if (bgTrackingOffered && !journeyToken) return;   // wait for the server journey
     autoConsentTried.current = true;
     (async () => {
@@ -1818,6 +1822,7 @@ export default function HeadOut() {
       testID="head-out-screen"
     >
 
+        <EmergencyWarning />
       {/* ── Demo controller banner — QA only, never shown in production ──── */}
       {HEADOUT_DEMO_ENABLED && (
         <View style={styles.demoBanner} testID="headout-demo-banner">
