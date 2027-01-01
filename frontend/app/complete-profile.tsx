@@ -11,6 +11,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { setUnder18 } from '@/src/under18';
 import { SosPill112, useLightStatusBar } from '@/src/ui/kit';
 import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
 import { fullPhoneProblem, splitPhone, toE164 } from '@/src/phoneCountry';
@@ -30,6 +31,7 @@ export default function CompleteProfile() {
   const [gender, setGender] = useState<Gender | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [askClose, setAskClose] = useState(false); // "I'm under 18" was pressed: say what happens first
 
   const askPhone = missing.includes('phone');
   const askDob = missing.includes('dob');
@@ -37,9 +39,8 @@ export default function CompleteProfile() {
 
   const dobIso = dobToIso(dob);
   const dobProb = dob.replace(/\D/g, '').length >= 8 ? dobProblem(dob) : null;
-  // No "I'm under 18" button on this screen, so the hint stops at "check the date".
   const dobHint = dobProb === UNDER_18_DOB_MSG
-    ? "The date you entered shows you're under 18. Please check the date and correct it. Accounts need you to be 18 or older."
+    ? "The date you entered shows you're under 18. If it is wrong, please correct it. If it is right, press \"I'm under 18\" below."
     : dobProb;
 
   const phoneMsg = askPhone ? fullPhoneProblem(phone) : null;
@@ -160,6 +161,25 @@ export default function CompleteProfile() {
               </Pressable>
               <Text style={styles.privacy}>You can change these later in Me &gt; Edit profile.</Text>
 
+              {askDob && (!askClose ? (
+                <Pressable testID="complete-profile-under18" onPress={() => setAskClose(true)} style={styles.under18Btn} accessibilityRole="button">
+                  <Text style={styles.under18Text}>I'm under 18</Text>
+                  <Text style={styles.under18Sub}>See what you can use without an account</Text>
+                </Pressable>
+              ) : (
+                <View testID="complete-profile-under18-confirm" style={styles.under18Box}>
+                  <Text style={styles.under18Body}>Accounts are for people aged 18 or older. We will close this account and erase its details. Emergency numbers and rights information stay open to you.</Text>
+                  {/* app/_layout.tsx then opens the under-18 page, which closes the account on the server (and tries
+                      again if the phone is offline). No second navigation here, or that page would open twice. */}
+                  <Pressable testID="complete-profile-under18-yes" onPress={() => { void setUnder18(true); }} style={styles.btn} accessibilityRole="button">
+                    <Text style={styles.btnText}>Close my account</Text>
+                  </Pressable>
+                  <Pressable testID="complete-profile-under18-no" onPress={() => setAskClose(false)} style={styles.signOut} hitSlop={8} accessibilityRole="button">
+                    <Text style={styles.signOutText}>Go back, I'm 18 or older</Text>
+                  </Pressable>
+                </View>
+              ))}
+
               <Pressable testID="complete-profile-sign-out" onPress={() => { void logout().then(() => router.replace('/login')); }} style={styles.signOut} hitSlop={8}>
                 <Text style={styles.signOutText}>Not you? Sign out</Text>
               </Pressable>
@@ -195,6 +215,11 @@ const styles = StyleSheet.create({
   btnOff: { opacity: 0.45 },
   btnText: { color: theme.colors.onBrandPrimary, fontFamily: 'InterBold', fontSize: 14 },
   privacy: { color: theme.colors.onSurfaceTertiary, fontSize: 11.5, textAlign: 'center', marginTop: 8, lineHeight: 16 },
+  under18Btn: { marginTop: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.brand, borderRadius: theme.radius.md, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center' },
+  under18Text: { color: theme.colors.brand, fontSize: 14, fontFamily: 'InterSemiBold' },
+  under18Sub: { color: theme.colors.onSurfaceSecondary, fontSize: 11.5, marginTop: 2, textAlign: 'center', fontFamily: 'Inter' },
+  under18Box: { marginTop: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, padding: 12 },
+  under18Body: { color: theme.colors.onSurface, fontSize: 13, lineHeight: 19, fontFamily: 'Inter' },
   signOut: { alignSelf: 'center', marginTop: theme.spacing.md },
   signOutText: { color: theme.colors.onSurfaceSecondary, fontSize: 12.5, textDecorationLine: 'underline', fontFamily: 'Inter' },
 });
