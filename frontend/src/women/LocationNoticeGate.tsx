@@ -1,51 +1,67 @@
 /**
- * Step 1 of Head Out: the location notice first, then the phone's own
- * questions (LocationReadinessCard). Nothing asks for location until the
- * person has answered the notice. Android only; elsewhere it is just the card.
+ * Step 1 of Head Out: a location reminder every time Head Out is opened, then
+ * the phone's own checks (LocationReadinessCard). Nothing uses location until
+ * the person has answered. On Android the first one is the full notice; once
+ * agreed, the short "Share your location?" card shows, as on iPhone and web.
  */
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/src/auth';
 import { guideBlocked, useGuideBlocker } from '@/src/guide/guideRegistry';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
 import { LocationReadinessCard } from '@/src/women/LocationReadinessCard';
-import { agreeBgNotice, BG_NOTICE_NEEDED, bgNoticeAgreed, bgNoticeDeclined, declineBgNotice } from '@/src/women/bgNotice';
+import { agreeBgNotice, BG_NOTICE_NEEDED, bgNoticeAgreed, declineBgNotice, setTripLocationOff, tripLocationOff } from '@/src/women/bgNotice';
+import { askWithWhy } from '@/src/permissions/PermissionWhy';
 
-type Answer = 'checking' | 'ask' | 'agreed' | 'declined';
+type Answer = 'checking' | 'ask' | 'agreed' | 'declined' | 'off';
+/** 'before' = answered earlier on this trip, 'now' = just answered yes, 'no' = location stays off. */
+export type NoticeAnswer = 'before' | 'now' | 'no';
 
-export function LocationNoticeGate({ onAnswered }: {
-  /** 'before' = answered earlier, 'now' = just answered. Location may be asked for from here on. */
-  onAnswered: (when: 'before' | 'now') => void;
+export function LocationNoticeGate({ editing, onAnswered }: {
+  /** Back to change the place of the same trip: keep the earlier answer. */
+  editing: boolean;
+  onAnswered: (when: NoticeAnswer) => void;
 }) {
   const { user } = useAuth();
   const userId = user?.id;
-  const [answer, setAnswer] = useState<Answer>(BG_NOTICE_NEEDED ? 'checking' : 'agreed');
+  const [answer, setAnswer] = useState<Answer>('checking');
 
   useEffect(() => {
-    if (!BG_NOTICE_NEEDED) return;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Wait for the first-open card (or the Shield PIN) to close: one at a time.
-    const showWhenFree = () => {
+    const showWhenFree = (agreed: boolean) => {
       if (!alive) return;
-      if (guideBlocked()) { timer = setTimeout(showWhenFree, 300); return; }
-      setAnswer('ask');
+      if (guideBlocked()) { timer = setTimeout(() => showWhenFree(agreed), 300); return; }
+      if (!agreed) { setAnswer('ask'); return; }
+      // Turned off in the phone's settings: the page itself explains that.
+      void askWithWhy('location', { everyTime: true, blockedCard: false }).then((yes) => {
+        if (!alive) return;
+        setTripLocationOff(!yes);
+        setAnswer(yes ? 'agreed' : 'off');
+        onAnswered(yes ? 'now' : 'no');
+      });
     };
-    void bgNoticeAgreed(userId).then((ok) => {
+    void (BG_NOTICE_NEEDED ? bgNoticeAgreed(userId) : Promise.resolve(true)).then((ok) => {
       if (!alive) return;
-      if (ok || bgNoticeDeclined()) { setAnswer(ok ? 'agreed' : 'declined'); onAnswered('before'); }
-      else showWhenFree();
+      if (editing) {
+        const off = tripLocationOff();
+        setAnswer(off ? 'off' : ok ? 'agreed' : 'declined');
+        onAnswered(off ? 'no' : 'before');
+        return;
+      }
+      showWhenFree(ok);
     });
     return () => { alive = false; if (timer) clearTimeout(timer); };
-  }, [userId, onAnswered]);
+  }, [userId, editing, onAnswered]);
   useGuideBlocker('ho-notice', answer === 'ask');
 
-  if (answer === 'checking') return null;
+  if (answer === 'checking' || answer === 'off') return null;
   if (answer === 'ask') {
     return (
       <BgTrackingDisclosure
         visible
-        onAgree={() => { void agreeBgNotice(userId); setAnswer('agreed'); onAnswered('now'); }}
-        onDecline={() => { declineBgNotice(); setAnswer('declined'); onAnswered('now'); }}
+        onAgree={() => { setTripLocationOff(false); void agreeBgNotice(userId); setAnswer('agreed'); onAnswered('now'); }}
+        onDecline={() => { setTripLocationOff(false); declineBgNotice(); setAnswer('declined'); onAnswered('now'); }}
       />
     );
   }

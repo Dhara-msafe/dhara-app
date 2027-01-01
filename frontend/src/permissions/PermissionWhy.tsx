@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { focusRingStyle } from '@/src/a11yFocus';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { guideExtra } from '@/src/guide/guideExtra';
 import { guideLang } from '@/src/guide/guideStrings';
@@ -71,9 +72,10 @@ export async function permissionState(kind: WhyKind): Promise<State> {
  * phone's own pop-up). false = stop (Not now, or turned off in settings and
  * `blockedCard` explained it).
  */
-export async function askWithWhy(kind: WhyKind, opts: { blockedCard?: boolean } = {}): Promise<boolean> {
+export async function askWithWhy(kind: WhyKind, opts: { blockedCard?: boolean; everyTime?: boolean } = {}): Promise<boolean> {
   const st = await permissionState(kind);
-  if (st === 'granted') return true;
+  // everyTime: the card is a reminder too, so it shows even when already allowed.
+  if (st === 'granted') return opts.everyTime ? show(kind, 'why') : true;
   if (st === 'blocked') {
     if (opts.blockedCard === false) return true; // the caller has its own "turned off" screen
     await show(kind, 'blocked');
@@ -132,7 +134,16 @@ export function PermissionWhyHost() {
             <View style={[st.icon, blocked && { backgroundColor: '#FDECEC' }]}>
               <Ionicons name={blocked ? (`${ICON[card.kind]}-off-outline` as any) : (`${ICON[card.kind]}-outline` as any)} size={22} color={blocked ? '#B42318' : c.darkGold} />
             </View>
-            <View style={st.mark}><Text style={st.markText} maxFontSizeMultiplier={1}>D</Text></View>
+            <Pressable
+              onPress={() => close(false)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={X.close}
+              testID="perm-why-close"
+              style={(s) => [st.cross, focusRingStyle(s)]}
+            >
+              <Ionicons name="close" size={24} color={c.navy} />
+            </Pressable>
           </View>
           <Text style={[st.title, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body} accessibilityRole="header">{title}</Text>
           <Text style={[st.body, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{body}</Text>
@@ -172,8 +183,7 @@ const st = StyleSheet.create({
   },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFF4D6', alignItems: 'center', justifyContent: 'center' },
-  mark: { width: 20, height: 20, borderRadius: 6, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
-  markText: { color: c.gold, fontSize: 11, fontWeight: '900' },
+  cross: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 18, fontWeight: '800', color: c.navy, marginBottom: 6 },
   body: { fontSize: 15, lineHeight: 22, color: '#33475B' },
   hint: { fontSize: 13.5, lineHeight: 20, color: '#5C6B7A', marginTop: 10 },

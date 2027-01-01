@@ -16,6 +16,7 @@ import { getAppLang } from '@/src/lang/store';
 import { translate } from '@/src/lang/translate';
 import { API_BASE, useAuth } from '@/src/auth';
 import { SosPill112 } from '@/src/ui/kit';
+import { isPermissionSetupDone } from '@/src/permissions/setup';
 import { theme } from '@/src/theme';
 import { updateConsentCache } from '@/src/analytics';
 import { openStaticPage } from '@/src/outbound';
@@ -206,6 +207,13 @@ export default function ConsentScreen() {
         } catch { /* storage unavailable; will redirect to login */ }
       }
       // No permission is asked here: each feature asks when it is used.
+      // First-run permission setup: the first time this phone finishes the
+      // notice, show "Set up DHARA" once, then carry on as below.
+      if (!(await isPermissionSetupDone())) {
+        const dest = resolvedToken ? 'home' : next === 'signup' ? 'signup' : next === 'guest' ? 'guest' : 'login';
+        router.replace({ pathname: '/permissions-setup', params: { next: dest } } as any);
+        return;
+      }
       if (resolvedToken) { router.replace('/(tabs)/home'); return; }
       // 22 Nov (Vivek): the notice was opened by "Create an account" or
       // "Continue as guest" on a device that is already set up: carry on there.

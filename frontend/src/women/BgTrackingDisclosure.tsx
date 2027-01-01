@@ -21,13 +21,23 @@ export function BgTrackingDisclosure({ visible, onAgree, onDecline, onDismiss }:
   onAgree: () => void;
   /** User declined — journey continues with in-app-only sharing. */
   onDecline: () => void;
-  /** Phone's Back button. Default: same as declining. */
+  /** The cross and the phone's Back button. Default: same as declining. */
   onDismiss?: () => void;
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss ?? onDecline}>
       <View style={styles.backdrop}>
         <View style={styles.sheet} testID="headout-bg-disclosure" accessibilityViewIsModal>
+          <Pressable
+            testID="headout-bg-disclosure-close"
+            style={(s) => [styles.cross, focusRingStyle(s)]}
+            onPress={onDismiss ?? onDecline}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+          >
+            <Ionicons name="close" size={24} color={c.navy} />
+          </Pressable>
           <Ionicons name="navigate-circle-outline" size={34} color={c.navy} />
           <Text style={styles.title}>Share your live journey?</Text>
           {/* Play prominent-disclosure wording: data type, purpose, and the
@@ -68,6 +78,7 @@ export function BgTrackingDisclosure({ visible, onAgree, onDecline, onDismiss }:
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(16,24,40,0.5)', justifyContent: 'center', padding: 24 },
   sheet: { backgroundColor: c.surface, borderRadius: 16, padding: 22, gap: 10, alignItems: 'center' },
+  cross: { position: 'absolute', top: 6, right: 6, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   title: { fontFamily: theme.fonts.bodyBold, fontSize: 18, color: c.ink, textAlign: 'center' },
   body: { fontFamily: theme.fonts.body, fontSize: 14.5, color: c.ink, lineHeight: 21, textAlign: 'center' },
   bodyMuted: { fontFamily: theme.fonts.body, fontSize: 13, color: c.muted, lineHeight: 19, textAlign: 'center' },

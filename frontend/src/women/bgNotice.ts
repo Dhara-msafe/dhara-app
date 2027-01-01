@@ -27,3 +27,9 @@ export function declineBgNotice(): void { declined = true; }
 export function bgNoticeDeclined(): boolean { return declined; }
 /** The trip has started: the next one asks again. */
 export function clearBgNoticeDecline(): void { declined = false; }
+
+/** The reminder on Step 1 was answered "Not now" (or closed): the trip being
+ * planned does not share location unless the person turns it on. */
+let locationOff = false;
+export function setTripLocationOff(off: boolean): void { locationOff = off; }
+export function tripLocationOff(): boolean { return locationOff; }
