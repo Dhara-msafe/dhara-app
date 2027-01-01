@@ -178,5 +178,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "வணக்கம் {0}, <b>{1}</b> \"பாதுகாப்பாக இருக்கிறேன்\" என்று அழுத்தினார். நேரம்: {2}. அவரின் பயணம் இன்னும் நடக்கிறது. இன்னும் கவலையாக இருந்தால் அவரை அழையுங்கள்.",
  "DHARA sign-in code: {0}": "DHARA சைன் இன் கோட்: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "வணக்கம் {0}, சைன் இன் செய்ய இந்தக் கோடை DHARA ஆப்பில் டைப் செய்யுங்கள்.",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "இந்தக் கோட் {0} நிமிடத்தில் காலாவதியாகும், ஒரு முறை மட்டுமே பயன்படுத்தலாம். நீங்கள் சைன் இன் செய்யவில்லை என்றால், உங்கள் பாஸ்வேர்டு வேறு யாருக்காவது தெரிந்திருக்கலாம். பாஸ்வேர்டை உடனே மாற்றுங்கள், இந்தக் கோடை யாரிடமும் சொல்லாதீர்கள்."
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "இந்தக் கோட் {0} நிமிடத்தில் காலாவதியாகும், ஒரு முறை மட்டுமே பயன்படுத்தலாம். நீங்கள் சைன் இன் செய்யவில்லை என்றால், உங்கள் பாஸ்வேர்டு வேறு யாருக்காவது தெரிந்திருக்கலாம். பாஸ்வேர்டை உடனே மாற்றுங்கள், இந்தக் கோடை யாரிடமும் சொல்லாதீர்கள்.",
+ "You do not need to look any more. Thank you for your help.": "இனி தேட வேண்டியதில்லை. உங்கள் உதவிக்கு நன்றி.",
+ "{0} is missing": "{0} காணவில்லை",
+ "{0} is asking for your help.": "{0} உங்கள் உதவியைக் கேட்கிறார்.",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} அவரைப் பார்த்தால் முதலில் 112-ஐ அழையுங்கள். பிறகு {1} அவரை {2} எண்ணில் அழையுங்கள்.",
+ "If you see {0}, call 112 first.": "{0} அவரைப் பார்த்தால் முதலில் 112-ஐ அழையுங்கள்.",
+ "See the photo and details": "ஃபோட்டோவையும் விவரங்களையும் பார்",
+ "{0} is found": "{0} கிடைத்துவிட்டார்",
+ "Missing person": "காணாமல் போனவர்",
+ "Age: {0}": "வயது: {0}",
+ "Last seen: {0}": "கடைசியாகப் பார்த்தது: {0}",
+ "Wearing: {0}": "அணிந்திருந்த உடை: {0}"
 }

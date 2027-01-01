@@ -37,18 +37,18 @@ function printOnWeb(html: string): Promise<void> {
 }
 
 /** Opens the print window, on a phone or in the browser. */
-export async function printHtml(html: string): Promise<void> {
+export async function printHtml(html: string, paper: Partial<typeof A4_PAPER> = {}): Promise<void> {
   if (Platform.OS === 'web') return printOnWeb(html);
   const Print = await import('expo-print');
-  await Print.printAsync({ html, ...A4_PAPER });
+  await Print.printAsync({ html, ...A4_PAPER, ...paper });
 }
 
-export async function saveHtmlAsPdf(html: string, fileName: string): Promise<void> {
+export async function saveHtmlAsPdf(html: string, fileName: string, paper: Partial<typeof A4_PAPER> = {}): Promise<void> {
   if (Platform.OS === 'web') return printOnWeb(html);
   const [Print, Sharing, fs] = await Promise.all([
     import('expo-print'), import('expo-sharing'), import('expo-file-system/legacy'),
   ]);
-  const { uri } = await Print.printToFileAsync({ html, ...A4_PAPER });
+  const { uri } = await Print.printToFileAsync({ html, ...A4_PAPER, ...paper });
   // The print module picks a random name; the person should see a clear one.
   const named = `${fs.cacheDirectory}${fileName}`;
   await fs.deleteAsync(named, { idempotent: true });

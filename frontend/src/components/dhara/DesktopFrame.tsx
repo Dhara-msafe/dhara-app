@@ -41,6 +41,7 @@ export const CALM_ROUTES = [
   '/women', // /women/head-out, /women/evidence-locker, /women/silent-alert, …
   '/family-journey',
   '/guardian',
+  '/missing-alert',
 ] as const;
 
 export function isCalmRoute(pathname: string | null | undefined): boolean {

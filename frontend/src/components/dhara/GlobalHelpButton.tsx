@@ -41,7 +41,7 @@ export function isGlobalHelpHidden(pathname: string | null | undefined): boolean
   // on step 3 it covered the "Notify my circle" dropdown (owner finding 10,
   // 21 Nov). The active journey screen (/women/head-out) keeps the button.
   const isHeadOutWizardStep = !!pathname?.startsWith('/women/head-out/');
-  return !!(pathname === '/emergency' || pathname?.startsWith('/oauth') || (pathname?.startsWith('/women') && !pathname?.startsWith('/women/head-out')) || isHeadOutWizardStep || pathname?.startsWith('/family-journey') || pathname?.startsWith('/guardian') || pathname?.startsWith('/admin-') || isHome || hideScan || isAuthOnboarding);
+  return !!(pathname === '/emergency' || pathname?.startsWith('/oauth') || (pathname?.startsWith('/women') && !pathname?.startsWith('/women/head-out')) || isHeadOutWizardStep || pathname?.startsWith('/family-journey') || pathname?.startsWith('/guardian') || pathname?.startsWith('/missing-alert') || pathname?.startsWith('/admin-') || isHome || hideScan || isAuthOnboarding);
 }
 
 const TAB_GROUP_PATHS = new Set([
