@@ -17,6 +17,7 @@ import { SosPill112 } from '@/src/ui/kit';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
 import { SETUP_COPY, parseSetupNext, type PermissionKey, type PermissionOutcome } from '@/src/permissions/core';
+import { BatteryHelper } from '@/src/permissions/BatteryHelper';
 import { checkPermission, requestPermission, markPermissionSetupDone, setupPermissionItems } from '@/src/permissions/setup';
 
 const PERMISSION_ITEMS = setupPermissionItems();
@@ -31,6 +32,7 @@ export default function PermissionsSetupScreen() {
   const [state, setState] = useState<Partial<Record<PermissionKey, PermissionOutcome | null>>>({});
   const [asking, setAsking] = useState(false);
   const [asked, setAsked] = useState(false);
+  const [batteryHelp, setBatteryHelp] = useState(false);
   const leaving = useRef(false);
 
   useEffect(() => {
@@ -61,15 +63,34 @@ export default function PermissionsSetupScreen() {
     setAsking(true);
     // One Android prompt at a time, in order. A failure on one never stops the rest.
     for (const p of PERMISSION_ITEMS) {
+      if (p.key === 'battery') continue; // last, from its own simple screen
       const outcome = await requestPermission(p.key);
       setState((s) => ({ ...s, [p.key]: outcome }));
     }
     setAsking(false);
     setAsked(true);
+    if (PERMISSION_ITEMS.some((p) => p.key === 'battery') && (await checkPermission('battery')) === 'denied') setBatteryHelp(true);
   }, [asking]);
+
+  const openBattery = useCallback(async () => {
+    setAsking(true);
+    const outcome = await requestPermission('battery');
+    setState((s) => ({ ...s, battery: outcome }));
+    setAsking(false);
+    setBatteryHelp(false);
+  }, []);
+  const skipBattery = useCallback(() => setBatteryHelp(false), []);
 
   const allGranted = PERMISSION_ITEMS.every((p) => state[p.key] === 'granted');
   const anyBlocked = PERMISSION_ITEMS.some((p) => state[p.key] === 'blocked');
+
+  if (batteryHelp) {
+    return (
+      <SafeAreaView style={s.safe} testID="permissions-setup-battery">
+        <BatteryHelper busy={asking} onOpen={openBattery} onNotNow={skipBattery} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={s.safe} testID="permissions-setup">
