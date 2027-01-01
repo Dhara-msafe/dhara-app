@@ -1,4 +1,5 @@
 """Terms & disclaimers for DHARA.
+Version 2.3 (1 Jan 2027): deletion path and optional consents (10.6, 10.8, 16.1).
 Version 2.2 (30 Dec 2026): the app is free for now (clauses 9.1 to 9.3, 10.5).
 Version 2.1 (29 Dec 2026): Calviltech Digital Solutions Private Limited, Pune,
 is the only operator. Version 2.0 (Sept 2026) aligned the Terms with the DPDP
@@ -21,7 +22,7 @@ def accepted_terms_version(user: dict):
     return value if dot and major.isdigit() and minor.isdigit() else None
 
 TERMS_AND_CONDITIONS = """TERMS AND CONDITIONS OF USE — DHARA
-Version 2.2 · Effective: 30 December 2026 · Last Updated: 30 December 2026
+Version 2.3 · Effective: 1 January 2027 · Last Updated: 1 January 2027
 
 Calviltech Digital Solutions Private Limited, Pune, Maharashtra, India
 
