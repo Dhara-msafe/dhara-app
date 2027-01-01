@@ -6,6 +6,7 @@ import { API_BASE } from '../auth';
 import { theme } from '../theme';
 import type { ConsentCopy } from '../consentCopy';
 
+import { HELPLINES } from '../helplines';
 import { openExternal } from '@/src/outbound';
 import { v22SectionLabel } from '../v22SectionLabel';
 type Citation = { label: string; url: string };
@@ -16,8 +17,10 @@ type Topic = {
 const colors = { ...theme.colors, onSurfaceSecondary: theme.colors.disabledFg }; // 4.5:1 for small text
 
 /** Read-only public help, outside authenticated tabs; no personal information. */
-export function ConsentPublicHelp({ mode, onClose, copy, lang }: {
+export function ConsentPublicHelp({ mode, onClose, copy, lang, backLabel }: {
   mode: 'emergency' | 'rights' | null; onClose: () => void; copy: ConsentCopy; lang?: string;
+  /** What the close button says when this was not opened from the consent page. */
+  backLabel?: string;
 }) {
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +50,12 @@ export function ConsentPublicHelp({ mode, onClose, copy, lang }: {
           {error && <Text testID="consent-help-error" accessibilityRole="alert" style={styles.error}>{error}</Text>}
           {mode === 'emergency' ? <>
             <Text testID="consent-helpline-info" style={styles.body}>In immediate danger, call 112. For help for a child, call 1098. No account is needed.</Text>
-            {['112', '1098'].map(number => <Pressable key={number} testID={`consent-call-${number}`} accessibilityRole="button" style={styles.button} onPress={() => call(number)}><Text style={styles.buttonText}>Call {number}</Text></Pressable>)}
+            {[{ num: '112', title: 'Emergency: police, fire, ambulance' }, ...HELPLINES].map(({ num, title }) => (
+              <Pressable key={num} testID={`consent-call-${num}`} accessibilityRole="button" accessibilityLabel={`Call ${num}, ${title}`} style={styles.button} onPress={() => call(num)}>
+                <Text style={styles.buttonText}>Call {num}</Text>
+                <Text style={styles.buttonSub}>{title}</Text>
+              </Pressable>
+            ))}
           </> : topics ? topics.map(topic => (
             <View key={topic.id} testID={`consent-rights-topic-${topic.id}`} style={styles.topicBlock}>
               <Text selectable style={styles.body}>
@@ -75,7 +83,7 @@ export function ConsentPublicHelp({ mode, onClose, copy, lang }: {
           )) : error ? <Pressable testID="consent-help-retry" accessibilityRole="button" style={styles.button} onPress={() => setAttempt(v => v + 1)}><Text style={styles.buttonText}>{copy.retry}</Text></Pressable>
             : <ActivityIndicator testID="consent-help-loading" color={colors.primary} />}
         </ScrollView>
-        <Pressable testID="consent-help-back" accessibilityRole="button" style={[styles.button, styles.back]} onPress={onClose}><Text style={styles.buttonText}>{copy.back}</Text></Pressable>
+        <Pressable testID="consent-help-back" accessibilityRole="button" style={[styles.button, styles.back]} onPress={onClose}><Text style={styles.buttonText}>{backLabel ?? copy.back}</Text></Pressable>
       </SafeAreaView>
     </Modal>
   );
@@ -89,6 +97,7 @@ const styles = StyleSheet.create({
   error: { color: colors.error, fontFamily: 'Inter', fontSize: 14, lineHeight: 21 },
   button: { padding: 16, minHeight: 48, alignItems: 'center', backgroundColor: colors.primary, borderRadius: 12 },
   buttonText: { color: colors.onBrandPrimary, fontSize: 14, fontFamily: 'InterBold'},
+  buttonSub: { color: colors.onBrandPrimary, fontSize: 12.5, lineHeight: 18, fontFamily: 'Inter', textAlign: 'center' },
   back: { margin: 16 },
   topicBlock: { marginBottom: 8 },
   noticeBox: { flexDirection: 'row', gap: 8, backgroundColor: colors.surfaceSecondary, borderRadius: 10, padding: 12, marginTop: 8 },
