@@ -436,12 +436,12 @@ function reportsCard(d){
       try { await api("answer-reports/"+encodeURIComponent(r.id)+"/checked",{method:"POST"}); toast("Marked as checked"); render(); }
       catch(err){ if (String(err.message)!=="401") toast("Failed: "+err.message); } };
     return el("tr",{class:"click",onclick:(e)=>{ if(!det.contains(e.target)) det.classList.toggle("hidden"); }},
-      el("td",{text:fmtT(r.ts,true)}), el("td",{text:r.reason}), el("td",{text:r.language||"–"}),
+      el("td",{text:fmtT(r.ts,true)}), el("td",{text:r.kind||"Ask answer"}), el("td",{text:r.reason}), el("td",{text:r.language||"–"}),
       el("td",{class:"wrapcell"}, el("div",{text:r.question||"–"}), r.note?el("div",{class:"muted",text:"Note: "+r.note}):null, det),
       el("td",null, r.status==="new"?el("button",{class:"btn",type:"button",text:"Mark checked",onclick:done}):badge("Checked","ok")));
   });
-  return card(`Reported answers (${fmtN(d.new||0)} new)`, "sent with Report under an answer · tap a row to read it",
-    table(["When","Reason","Language","Question","Status"], rows, {empty:"Nobody has reported an answer."}));
+  return card(`Reported answers (${fmtN(d.new||0)} new)`, "sent with Report in the app, by accounts and guests · tap a row to read it",
+    table(["When","What","Reason","Language","Question","Status"], rows, {empty:"Nobody has reported an answer."}));
 }
 VIEWS.ask = async ()=>{
   const p = new URLSearchParams({q:askQ.q, days:String(askQ.days), limit:"300"});
@@ -465,7 +465,7 @@ VIEWS.ask = async ()=>{
   const rows = (d.rows||[]).map(r=>{
     const det = el("div",{class:"hidden",style:"margin-top:6px"},
       el("div",{class:"muted",style:"font-size:12px;margin-bottom:3px",text:"DHARA's answer"+(r.answer.length>=700?" (first 700 letters)":"")}),
-      el("pre",{class:"detail",style:"font-family:inherit;font-size:13px",text:r.answer||"No answer was saved."}));
+      el("pre",{class:"detail",style:"font-family:inherit;font-size:13px",text:r.answer||(r.shared===false?"Hidden.":"No answer was saved.")}));
     return el("tr",{class:"click",onclick:(e)=>{ if(!det.contains(e.target)) det.classList.toggle("hidden"); }},
       el("td",{text:fmtT(r.ts,true)}),
       el("td",null, badge(r.who, r.who==="Guest"?"w":"gr"), r.dhara_id?el("div",{class:"mono muted",text:r.dhara_id}):null),
@@ -476,7 +476,7 @@ VIEWS.ask = async ()=>{
       el("td",{text:String(r.sources)}),
       el("td",null, r.rag?badge(r.rag+(r.rag_score!=null?" "+Number(r.rag_score).toFixed(2):""), r.rag==="ok"?"ok":"w"):el("span",{class:"muted",text:"–"})));
   });
-  return [tiles, reportsCard(rep), chart, card(`Ask DHARA chats (${fmtN(d.total||0)})`, "newest first · tap a row to read DHARA's answer · emails and long numbers are masked",
+  return [tiles, reportsCard(rep), chart, card(`Ask DHARA chats (${fmtN(d.total||0)})`, "newest first · tap a row to read DHARA's answer · emails and long numbers are masked · text shows only for people who agreed to staff reading their chats, and for QA testers",
     bar, d.note?el("div",{class:"empty",text:d.note}):table(["When","Who","Language","Question","Result","Time","Sources","RAG"], rows, {empty:"No questions in this period."}))].filter(Boolean);
 };
 

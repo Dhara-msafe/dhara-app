@@ -6,7 +6,7 @@ import { API_BASE } from '../auth';
 import { theme } from '../theme';
 import type { ConsentCopy } from '../consentCopy';
 
-const colors = theme.colors;
+const colors = { ...theme.colors, onSurfaceSecondary: theme.colors.disabledFg }; // 4.5:1 for small text
 
 export function ConsentTermsModal({ visible, onClose, copy }: {
   visible: boolean; onClose: () => void; copy: ConsentCopy;

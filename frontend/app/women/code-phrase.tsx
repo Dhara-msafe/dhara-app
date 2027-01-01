@@ -22,6 +22,8 @@ import { useAuth } from '@/src/auth';
 import { VOICE_SAFETY_ENABLED, VOICE_SAFETY_CALL_112 } from '@/src/safety/handsFreeState';
 import { getListenPref, setListenPref, notifyPhraseChanged } from '@/src/safety/prefs';
 import { requestListenPermission } from '@/src/safety/handsFreeListener';
+import { PhraseNotice } from '@/src/safety/PhraseNotice';
+import { EmergencyWarning } from '@/src/components/EmergencyWarning';
 import { phraseWordCount, MIN_WORDS_FOR_IN_SENTENCE } from '@/src/women/codePhraseMatcher';
 // NF-UI-REV-09 (Group H, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels. No
@@ -57,7 +59,17 @@ export default function CodePhrase() {
   // Voice safety: "Listen for my phrase while DHARA is open" (off by default).
   const [listenOn, setListenOn] = useState(false);
   const [listenNote, setListenNote] = useState<string | null>(null);
+  const [showNotice, setShowNotice] = useState(false);
   const listenScope = user?.id || 'device';
+  const turnOnListening = async () => {
+    setShowNotice(false);
+    if (!(await requestListenPermission())) {
+      setListenNote('DHARA needs microphone and speech recognition permission for this. You can allow it in your phone settings.');
+      return;
+    }
+    setListenOn(true);
+    await setListenPref(listenScope, true);
+  };
   useEffect(() => {
     if (!VOICE_SAFETY_ENABLED) return;
     let alive = true;
@@ -272,6 +284,7 @@ export default function CodePhrase() {
       <ScreenHeader title="Safety phrases" subtitle={copy.on ? 'A locked copy is in your account.' : 'Hidden trigger phrases — stored only on this device'} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
 
+        <EmergencyWarning />
         {Platform.OS !== 'web' && <AccountCopyCard />}
 
         {/* ── SECTION A: SOS phrase ────────────────────────────────────── */}
@@ -291,7 +304,7 @@ export default function CodePhrase() {
         )}
 
         <Text style={styles.note}>
-          Choose a normal-sounding sentence. When you type it in Ask DHARA, a recording starts on this phone and your Silent Alert gets ready, without anyone noticing.
+          Choose a normal-sounding sentence. When you type it in Ask DHARA, a recording starts on this phone{user && !user.is_guest ? ' and an alert goes to your trusted circle at once, with your location if you allowed it.' : '. As a guest nobody is alerted, because you have no trusted circle yet.'}
         </Text>
         <Text style={styles.note}>
           {copy.on ? 'A locked copy is in your account.' : 'Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.'}
@@ -466,8 +479,8 @@ export default function CodePhrase() {
         ))}
 
         <View style={[styles.tip, styles.tipPrivacy]}>
-          <Ionicons name="lock-closed-outline" size={18} color={c.onBrandPrimary} />
-          <Text style={[styles.tipTxt, { color: c.onBrandPrimary }]}>
+          <Ionicons name="lock-closed-outline" size={18} color={c.navy} />
+          <Text style={[styles.tipTxt, { color: c.navy }]}>
             {copy.on ? 'A locked copy is in your account.' : 'Your phrase stays on this phone and is never sent to our servers. Without an account, it is forgotten when you close the app.'}
           </Text>
         </View>
@@ -481,11 +494,10 @@ export default function CodePhrase() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.shakeLabel}>Listen for my phrase while DHARA is open</Text>
                   <Text style={styles.shakeSub}>
-                    When DHARA hears your SOS phrase on any screen, it starts a recording and alerts your
-                    trusted circle. A small bar then lets you say "I'm safe" if it was a mistake{VOICE_SAFETY_CALL_112 ? ', or call 112' : ''}.
+                    When DHARA hears your SOS phrase on any screen, it starts a recording{user && !user.is_guest ? ' and alerts your trusted circle at once' : '. As a guest nobody is alerted'}. A small bar then lets you say "I'm safe" if it was a mistake{VOICE_SAFETY_CALL_112 ? ', or call 112' : ''}.
                     {'\n'}Works only while DHARA is open on the screen, not when it is closed or the phone is
-                    locked. Uses your phone's speech recognition; nothing is kept or sent unless your phrase
-                    is heard. Off by default.
+                    locked. Your phone's speech service turns the sound into words and may use the internet for it.
+                    Off unless you turn it on here. Turn it off here at any time.
                   </Text>
                   {!longEnough && (
                     <Text style={styles.shakeSub} testID="voice-safety-needs-phrase">
@@ -499,15 +511,10 @@ export default function CodePhrase() {
                   disabled={!longEnough}
                   onValueChange={async (v) => {
                     setListenNote(null);
-                    if (v) {
-                      const ok = await requestListenPermission();
-                      if (!ok) {
-                        setListenNote('DHARA needs microphone and speech recognition permission for this. You can allow it in your phone settings.');
-                        return;
-                      }
-                    }
-                    setListenOn(v);
-                    await setListenPref(listenScope, v);
+                    // Turning it on: the full notice first, then the phone's own question.
+                    if (v) { setShowNotice(true); return; }
+                    setListenOn(false);
+                    await setListenPref(listenScope, false);
                   }}
                   testID="voice-safety-listen-switch"
                   accessibilityLabel="Listen for my phrase while DHARA is open"
@@ -539,6 +546,8 @@ export default function CodePhrase() {
         )}
 
       </ScrollView>
+      <PhraseNotice visible={showNotice} isGuest={!user || !!user.is_guest}
+        onAgree={() => { void turnOnListening(); }} onDecline={() => setShowNotice(false)} />
     </View>
   );
 }
@@ -571,7 +580,7 @@ const styles = StyleSheet.create({
   inputConflict: { borderColor: '#E8B956', backgroundColor: '#FFF4E6' },
   // Buttons
   saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: c.navy, borderRadius: 12, paddingVertical: 15, marginTop: 14 },
-  hideSaveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: c.onBrandPrimary, borderRadius: 12, paddingVertical: 15, marginTop: 14 },
+  hideSaveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: c.navy, borderRadius: 12, paddingVertical: 15, marginTop: 14 },
   btnDisabled: { opacity: 0.4 },
   saveTxt: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 14 },
   clearBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 12, marginTop: 8, borderWidth: 1, borderColor: '#EFC7C7', minHeight: UI_REVISION_V1 ? 48 : undefined },

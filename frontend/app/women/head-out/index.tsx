@@ -27,6 +27,7 @@ import {
 import { thinRoute } from '@/src/women/journeyAlertRules';
 import { PENDING_TEXT } from '@/src/women/pendingAnswer';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
+import { EmergencyWarning } from '@/src/components/EmergencyWarning';
 import { getCircle, type Contact } from '@/src/women/api';
 import { useAuth } from '@/src/auth';
 import type { ServerRoute } from '@/src/women/serverRoute';
@@ -1818,6 +1819,7 @@ export default function HeadOut() {
       testID="head-out-screen"
     >
 
+        <EmergencyWarning />
       {/* ── Demo controller banner — QA only, never shown in production ──── */}
       {HEADOUT_DEMO_ENABLED && (
         <View style={styles.demoBanner} testID="headout-demo-banner">

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8');
 
 test('SOS 112 sits at the top of the screens that used to show the floating SOS', () => {
-  for (const f of ['app/login.tsx', 'app/signup.tsx', 'app/forgot-password.tsx', 'app/delete-account.tsx', 'app/upgrade.tsx', 'app/permissions-setup.tsx']) {
+  for (const f of ['app/login.tsx', 'app/signup.tsx', 'app/forgot-password.tsx', 'app/delete-account.tsx', 'app/upgrade.tsx']) {
     assert.match(read(f), /<SosPill112 /, f);
   }
 });

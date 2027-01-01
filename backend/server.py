@@ -2640,11 +2640,13 @@ if _WEB_DIR.is_dir():
 # ── P0-Fix4: Consent Gate endpoints ──────────────────────────────────────────
 
 class ConsentPurposesIn(BaseModel):
-    # B-66 (12 Nov 2026): only the three known purposes, nothing else stored.
+    # B-66 (12 Nov 2026): only the known purposes, nothing else stored.
     model_config = {"extra": "forbid"}
     core: bool = True
     analytics: bool = False
     updates: bool = False
+    # May the team read this person's questions and answers (admin dashboard)?
+    review: bool = False
 
 
 class ConsentLogIn(BaseModel):
@@ -2767,6 +2769,7 @@ async def link_anonymous_consent(body: ConsentLinkIn, user: dict = Depends(curre
 class PrivacyChoicesIn(BaseModel):
     analytics: bool
     updates: bool
+    review: Optional[bool] = None   # not sent by older apps: keep what is saved
 
 
 @app.patch("/api/user/privacy-choices")
@@ -2775,7 +2778,9 @@ async def update_privacy_choices(
     user: dict = Depends(current_user),
 ):
     """Let the user flip optional consent purposes (DPDP right to withdraw)."""
-    new_purposes = {"core": True, "analytics": body.analytics, "updates": body.updates}
+    saved = (user.get("consent_purposes") or {}).get("review") is True
+    new_purposes = {"core": True, "analytics": body.analytics, "updates": body.updates,
+                    "review": saved if body.review is None else body.review}
     now = datetime.now(timezone.utc).isoformat()
     await db.users.update_one(
         {"id": user["id"]},

@@ -36,6 +36,7 @@ import { UI_V22_P9, headOutBottomGutter } from '@/src/uiV22Flags';
 // keyboard-focus ring only. No destination/search/map logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
+import { EmergencyWarning } from '@/src/components/EmergencyWarning';
 import { StepStrip } from '@/src/ui/kit';
 import { DestinationMapPicker } from '@/src/women/DestinationMapPicker';
 import { useAuth } from '@/src/auth';
@@ -752,6 +753,7 @@ export function DestinationChooser({
       {/* Redesign v3, stage 6: gold step bar, as in the prototype. */}
       {step && <StepStrip step={step.step} total={step.total} />}
       <ScrollView scrollEnabled={!mapActive} ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]} keyboardShouldPersistTaps="handled">
+        <EmergencyWarning />
 
         {/* The location notice, then the location / "all the time" / notifications check. */}
         {showReadinessCard && <LocationNoticeGate onAnswered={setNotice} />}
