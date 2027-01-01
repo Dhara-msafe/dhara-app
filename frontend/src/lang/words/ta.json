@@ -5351,7 +5351,6 @@
  "Pick the one they read easily.": "அவர் எளிதாகப் படிக்கும் மொழியைத் தேர்ந்தெடுங்கள்.",
  "Their choice": "அவர் விருப்பம்",
  "DHARA writes to them in this language. WhatsApp messages are in English for now.": "DHARA இந்த மொழியில் அவருக்கு எழுதும். WhatsApp மெசேஜ்கள் இப்போதைக்கு ஆங்கிலத்தில் இருக்கும்.",
- "DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.": "ஆப்பில் அவர் தேர்ந்தெடுத்த மொழியில் DHARA அவருக்கு எழுதும். WhatsApp மெசேஜ்கள் இப்போதைக்கு ஆங்கிலத்தில் இருக்கும்.",
  "Message language: {0}": "மெசேஜ் மொழி: {0}",
  "Message language {0}": "மெசேஜ் மொழி {0}",
  "Message language: {0}. Change": "மெசேஜ் மொழி: {0}. மாற்று",
@@ -6722,5 +6721,7 @@
  "One last step": "கடைசியாக ஒரு படி",
  "A small box will open. Tap \"{0}\".": "ஒரு சிறிய பெட்டி திறக்கும். \"{0}\" தட்டுங்கள்.",
  "This helps your live location keep working when your phone is locked.": "ஃபோன் லாக்கில் இருந்தாலும் உங்கள் லைவ் லொகேஷன் தொடர இது உதவும்.",
- "OK, open the box": "சரி, பெட்டியைத் திறக்கவும்"
+ "OK, open the box": "சரி, பெட்டியைத் திறக்கவும்",
+ "DHARA writes to them in this language. Some WhatsApp messages are still in English.": "DHARA இந்த மொழியில் அவருக்கு எழுதும். சில WhatsApp மெசேஜ்கள் இன்னும் ஆங்கிலத்தில் இருக்கும்.",
+ "DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.": "ஆப்பில் அவர் தேர்ந்தெடுத்த மொழியில் DHARA அவருக்கு எழுதும். சில WhatsApp மெசேஜ்கள் இன்னும் ஆங்கிலத்தில் இருக்கும்."
 }

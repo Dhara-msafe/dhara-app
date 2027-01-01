@@ -5351,7 +5351,6 @@
  "Pick the one they read easily.": "ते सोंपेपणान वाचतात ती भास वेंचात.",
  "Their choice": "तांची आवड",
  "DHARA writes to them in this language. WhatsApp messages are in English for now.": "DHARA तांकां हे भाशेंत बरयता. WhatsApp मॅसेज सद्या इंग्लिशींत आसात.",
- "DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.": "DHARA तांकां ॲपांत तांणी वेंचिल्ले भाशेंत बरयता. WhatsApp मॅसेज सद्या इंग्लिशींत आसात.",
  "Message language: {0}": "मॅसेजाची भास: {0}",
  "Message language {0}": "मॅसेजाची भास {0}",
  "Message language: {0}. Change": "मॅसेजाची भास: {0}. बदलात",
@@ -6709,5 +6708,7 @@
  "One last step": "फकत एक निमाणें पावल",
  "A small box will open. Tap \"{0}\".": "एक ल्हान बॉक्स उगडटलो. \"{0}\" दामात.",
  "This helps your live location keep working when your phone is locked.": "फोन लॉक आसतना लेगीत तुमचें लायव लोकेशन चालू उरपाक हाची मदत जाता.",
- "OK, open the box": "बरें, बॉक्स उगडात"
+ "OK, open the box": "बरें, बॉक्स उगडात",
+ "DHARA writes to them in this language. Some WhatsApp messages are still in English.": "DHARA तांकां हे भाशेंत बरयता. कांय WhatsApp मॅसेज अजूनय इंग्लिशींत आसात.",
+ "DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.": "DHARA तांकां ॲपांत तांणी वेंचिल्ले भाशेंत बरयता. कांय WhatsApp मॅसेज अजूनय इंग्लिशींत आसात."
 }
