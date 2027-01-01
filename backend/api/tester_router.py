@@ -164,7 +164,7 @@ def tester_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
     from mailer import _shell
     subject = f"DHARA tester checklist sign-in code: {code}"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
         "enter this code on the DHARA tester checklist page to sign in and save your test "
         "results.</td></tr>"

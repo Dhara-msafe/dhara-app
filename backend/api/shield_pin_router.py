@@ -115,9 +115,9 @@ def _changed_email(name: str) -> tuple[str, str]:
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
         "your PIN in the DHARA app was just changed.</td></tr>"
         '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
-        "If this wasn't you, open DHARA and reset your PIN with a code.</td></tr>"
+        "If this wasn't you, open DHARA now and reset your PIN with a code.</td></tr>"
     )
-    return subject, _shell(inner)
+    return subject, _shell(inner, notice=True)
 
 
 async def _send_changed_email(user: dict) -> None:

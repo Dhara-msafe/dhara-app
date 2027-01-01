@@ -352,14 +352,13 @@ def _shell(inner: str, notice: bool = False) -> str:
     """notice=True for invites and trip alerts: they carry no code and must not
     say "you can ignore this message" (16 Dec 2026, a missed check-in alert
     should never be ignored)."""
-    sender = escape(EMAIL_FROM_NAME or "Dhara")
+    sender = escape(EMAIL_FROM_NAME or "DHARA")
     if notice:
         foot = (f"Sent by {sender} from a no-reply address, so replies are not read. "
                 "We never ask for your password or card details by email, phone or WhatsApp.")
     else:
         foot = (f"Sent by {sender}. We never ask for your password, card details or this "
-                "code by email, phone or WhatsApp. If you did not request this, you can "
-                "ignore this message.")
+                "code by email, phone or WhatsApp.")
     return (
         '<table role="presentation" width="100%" style="background:#FDFBF7;padding:24px 0">'
         '<tr><td align="center">'
@@ -376,18 +375,19 @@ def _shell(inner: str, notice: bool = False) -> str:
 
 def password_reset_otp_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
     """Returns (subject, html) for the password-reset OTP. Fixed template."""
-    subject = "Your Dhara password reset code"
+    subject = "Your DHARA password reset code"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
-        "here is the code to reset your Dhara password.</td></tr>"
+        "here is the code to reset your DHARA password.</td></tr>"
         '<tr><td align="center" style="padding:24px 0">'
         '<div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#12203A;'
         'background:#F3EFE7;border-radius:10px;padding:16px 8px">'
         f"{escape(code)}</div></td></tr>"
             f'<tr><td style="font-size:14px;line-height:21px;color:#4A5568">This code expires in '
         f"{minutes} minutes and can be used once. Type it into the app to choose a new "
-        "password.</td></tr>"
+        "password. If you did not ask for it, ignore this email. Your password stays the same."
+        "</td></tr>"
     )
     return subject, _shell(inner)
 
@@ -398,7 +398,7 @@ def signup_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
     # subject must say plainly what it is and which app it is for.
     subject = f"DHARA account verification code: {code}"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
         "welcome to DHARA. Enter this code in the DHARA app to confirm your email address "
         "and finish creating your account.</td></tr>"
@@ -409,8 +409,6 @@ def signup_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
         f'<tr><td style="font-size:14px;line-height:21px;color:#4A5568">This code expires in '
         f"{minutes} minutes and can be used once. If you did not create a DHARA account, "
         "ignore this email.</td></tr>"
-        '<tr><td style="font-size:12px;line-height:18px;color:#8A93A6;padding-top:12px">'
-        "DHARA is a product of Calviltech Digital Solutions.</td></tr>"
     )
     return subject, _shell(inner)
 
@@ -419,7 +417,7 @@ def login_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
     """Returns (subject, html) for the code asked when signing in again."""
     subject = f"DHARA sign-in code: {code}"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
         "enter this code in the DHARA app to sign in.</td></tr>"
         '<tr><td align="center" style="padding:24px 0">'
@@ -428,18 +426,19 @@ def login_code_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
         f"{escape(code)}</div></td></tr>"
         f'<tr><td style="font-size:14px;line-height:21px;color:#4A5568">This code expires in '
         f"{minutes} minutes and can be used once. If you are not signing in, someone else may "
-        "know your password. Change it now, and do not share this code.</td></tr>"
+        "know your password. Change it now with Forgot password in the app, and do not share "
+        "this code.</td></tr>"
     )
     return subject, _shell(inner)
 
 
 def account_deletion_otp_email(*, name: str, code: str, minutes: int) -> tuple[str, str]:
     """Returns (subject, html) for the account-deletion OTP. Fixed template."""
-    subject = "Confirm deletion of your Dhara account"
+    subject = "Confirm deletion of your DHARA account"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
-        "use this code to confirm deleting your Dhara account. Your account and all its data "
+        "use this code to confirm deleting your DHARA account. Your account and its data "
         "will be permanently deleted 30 days after you confirm. Signing in before then "
         "cancels the deletion.</td></tr>"
         '<tr><td align="center" style="padding:24px 0">'
@@ -447,24 +446,27 @@ def account_deletion_otp_email(*, name: str, code: str, minutes: int) -> tuple[s
         'background:#F3EFE7;border-radius:10px;padding:16px 8px">'
         f"{escape(code)}</div></td></tr>"
         f'<tr><td style="font-size:14px;line-height:21px;color:#4A5568">This code expires in '
-        f"{minutes} minutes and can be used once. If you did not request this, ignore this "
-        "email — your account will not be deleted without it.</td></tr>"
+        f"{minutes} minutes and can be used once. If you did not ask for it, ignore this "
+        "email. Your account will not be deleted without the code.</td></tr>"
     )
     return subject, _shell(inner)
 
 
 def account_deletion_scheduled_email(*, name: str, delete_on: str, days: int = 30) -> tuple[str, str]:
     """17 Dec 2026: sent when Delete account starts the 30-day cool-off."""
-    subject = f"Your Dhara account will be deleted on {delete_on}"
+    subject = f"Your DHARA account will be deleted on {delete_on}"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
-        "we received your request to delete your Dhara account.</td></tr>"
+        "we received your request to delete your DHARA account.</td></tr>"
         '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
-        f"Your account and all its data will be <b>permanently deleted on {escape(delete_on)}</b>, "
+        f"Your account and its data will be <b>permanently deleted on {escape(delete_on)}</b>, "
         f"{days} days from today. Until then you are signed out on every device.</td></tr>"
+        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
+        "We keep only the record of your consent, and of any payment you made or complaint "
+        "you sent us.</td></tr>"
         '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
-        "<b>Changed your mind?</b> Just sign in to the Dhara app before that date. "
+        "<b>Changed your mind?</b> Just sign in to the DHARA app before that date. "
         "The deletion will be cancelled and your account will be active again.</td></tr>"
         '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
         "If you did not ask for this, sign in now to keep your account, then change your password.</td></tr>"
@@ -474,13 +476,13 @@ def account_deletion_scheduled_email(*, name: str, delete_on: str, days: int = 3
 
 def account_deletion_cancelled_email(*, name: str) -> tuple[str, str]:
     """17 Dec 2026: a sign-in during the cool-off cancelled the deletion."""
-    subject = "Welcome back: your Dhara account is active again"
+    subject = "Welcome back: your DHARA account is active again"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
-        "you signed in to Dhara, so we have cancelled the deletion of your account.</td></tr>"
+        "you signed in to DHARA, so we have cancelled the deletion of your account.</td></tr>"
         '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
-        "Your account and your data are safe and active again. Nothing was deleted.</td></tr>"
+        "Your account is active again and nothing was deleted.</td></tr>"
         '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
         "If this was not you, change your password in the app now.</td></tr>"
     )
@@ -489,14 +491,17 @@ def account_deletion_cancelled_email(*, name: str) -> tuple[str, str]:
 
 def account_deleted_email(*, name: str) -> tuple[str, str]:
     """17 Dec 2026: the 30 days are over and everything has been erased."""
-    subject = "Your Dhara account has been deleted"
+    subject = "Your DHARA account has been deleted"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")}, '
-        "the 30 days have passed, so your Dhara account and all its data have now been "
-        "permanently deleted, including your sign-in.</td></tr>"
+        "the 30 days have passed, so your DHARA account, its data and your sign-in have "
+        "now been permanently deleted.</td></tr>"
         '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
-        "You are welcome to create a new account at any time. Thank you for using Dhara.</td></tr>"
+        "We keep only the record of your consent, and of any payment you made or complaint "
+        "you sent us.</td></tr>"
+        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
+        "You are welcome to create a new account at any time. Thank you for using DHARA.</td></tr>"
     )
     return subject, _shell(inner, notice=True)
 
@@ -505,15 +510,15 @@ def upi_status_email(*, name: str, status: str, message: str) -> tuple[str, str]
     """B-124: (subject, html) telling the person the result of their UPI
     payment check. Fixed template; `message` is fixed server text."""
     subject = {
-        "confirmed": "Your Dhara Pro payment is confirmed",
-        "rejected": "We could not confirm your Dhara Pro payment",
-    }.get(status, "Update on your Dhara Pro payment")
+        "confirmed": "Your DHARA Pro payment is confirmed",
+        "rejected": "We could not confirm your DHARA Pro payment",
+    }.get(status, "Update on your DHARA Pro payment")
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(name or "there")},</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px;padding-top:12px">{escape(message)}</td></tr>'
         '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
-        "Open the Dhara app to see your account.</td></tr>"
+        "Open the DHARA app to see your account.</td></tr>"
     )
     return subject, _shell(inner, notice=True)
 
@@ -542,24 +547,24 @@ def guardian_invite_email(
       • expiry — the link expires after expire_days days.
       • register CTA — tells them to use the exact phone/email to link.
     """
-    subject = f"{owner_name} has invited you to be their safety contact on Dhara"
+    subject = f"{owner_name} has invited you to be their safety contact on DHARA"
     shared = (
-        f"the area {escape(owner_name)} is in while a journey is running, and the expected arrival time"
+        f"where {escape(owner_name)} is on a live map, and the expected arrival time"
         if shares_location else
-        "when a journey starts and whether it ends safely"
+        "when a journey starts and how it ends, but not the location"
     )
     o = escape(owner_name)
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
-        f"<b>{o}</b> uses Dhara, an app that helps people stay safe when they travel. "
-        f"{o} has asked you specifically to be told if a trip does not end safely.</td></tr>"
+        f"<b>{o}</b> uses DHARA, an app that helps people stay safe when they travel. "
+        f"{o} has asked you to be a safety contact.</td></tr>"
         '<tr><td style="font-size:15px;line-height:22px;padding-top:14px">'
-        f"If you agree, you will receive an email when {o} starts a journey and again if "
-        f"a check-in is missed. You would see {escape(shared)}. "
-        "Nothing else, and only while a journey is active.</td></tr>"
+        f"If you agree, we will tell you by email or WhatsApp when {o} starts a journey, does not "
+        f"check in on time, asks for help, or ends the journey. You would see {shared}, "
+        "only while a journey is on.</td></tr>"
         '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
-        "You do not need the Dhara app or an account to accept. If you do join Dhara "
+        "You do not need the DHARA app or an account to accept. If you do join DHARA "
         "later, please register with the same phone number and email address so your "
         "safety contacts are linked automatically.</td></tr>"
         '<tr><td align="center" style="padding:22px 0 6px">'
@@ -571,8 +576,7 @@ def guardian_invite_email(
         "No, do not contact me</a></td></tr>"
         '<tr><td style="font-size:13px;line-height:20px;color:#8A93A6">'
         f"This link expires in {escape(str(expire_days))} days. After that, ask "
-        f"{escape(owner_name)} to send a fresh invitation. If you do nothing, you will "
-        "not be contacted again.</td></tr>"
+        f"{escape(owner_name)} to send a new one. If you do nothing, you will get no alerts.</td></tr>"
     )
     return subject, _shell(inner, notice=True)
 
@@ -580,7 +584,7 @@ def guardian_invite_email(
 def _circle_note(owner_name: str) -> str:
     """Why the reader gets this alert (17 Dec 2026: names the person, no she/her)."""
     return ('<tr><td style="font-size:13px;line-height:20px;color:#8A93A6;padding-top:16px">'
-            f"You get this because {escape(owner_name)} added you to their trusted circle on Dhara.</td></tr>")
+            f"You get this because {escape(owner_name)} added you to their trusted circle on DHARA.</td></tr>")
 
 
 def guardian_journey_started_email(*, owner_name: str, contact_name: str,
@@ -594,10 +598,10 @@ def guardian_journey_started_email(*, owner_name: str, contact_name: str,
         'padding:12px 24px;display:inline-block">Watch live journey</a></td></tr>'
     ) if view_url else ""
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
         f"<b>{escape(owner_name)}</b> has started a journey to {escape(destination)} and "
-        f"expects to arrive by {escape(expected_time)}.</td></tr>"
+        f"expects to arrive by <b>{escape(expected_time)}</b>.</td></tr>"
         f"{link}"
         '<tr><td style="font-size:14px;line-height:21px;color:#4A5568">'
         f"You do not need to do anything now. If {escape(owner_name)} does not check in on time, "
@@ -607,54 +611,80 @@ def guardian_journey_started_email(*, owner_name: str, contact_name: str,
     return subject, _shell(inner, notice=True)
 
 
-def guardian_missed_checkin_email(*, owner_name: str, contact_name: str,
-                                  expected_time: str, last_area: str | None,
-                                  last_seen_mins: int | None,
-                                  view_url: str | None) -> tuple[str, str]:
-    """The one that matters. Plain words, no jargon, what to do first."""
-    subject = f"{owner_name} has not checked in on Dhara"
-    if last_area:
-        ago = f"about {last_seen_mins} minutes ago" if last_seen_mins is not None else "earlier"
-        where = (
-            '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
-            f"{escape(owner_name)} was last in <b>{escape(last_area)}</b>, {escape(ago)}.</td></tr>"
-        )
+_NOT_POLICE = ('<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
+               "DHARA has not called the police.</td></tr>")
+
+
+def _last_seen(owner_name: str, last_area: str | None, last_seen_mins: int | None,
+               shares_location: bool) -> str:
+    o = escape(owner_name)
+    if not shares_location:
+        return f"{o} has not shared their location with you."
+    if not last_area:
+        return f"DHARA has no recent location for {o}."
+    if last_seen_mins is None:
+        ago = ""
+    elif last_seen_mins < 2:
+        ago = ", just now"
+    elif last_seen_mins < 120:
+        ago = f", about {last_seen_mins} minutes ago"
     else:
-        where = (
-            '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
-            f"Dhara has no recent location for {escape(owner_name)}.</td></tr>"
-        )
-    link = (
-        '<tr><td align="center" style="padding:18px 0">'
+        ago = f", about {last_seen_mins // 60} hours ago"
+    return f"{o} was last seen in <b>{escape(last_area)}</b>{ago}."
+
+
+def _call_now(owner_name: str) -> str:
+    o = escape(owner_name)
+    return ('<tr><td style="font-size:16px;line-height:23px;padding-top:12px">'
+            f"<b>Please call {o} now.</b> If you cannot get through and you are worried, "
+            "call the police on <b>112</b>.</td></tr>")
+
+
+def _live_button(view_url: str | None) -> str:
+    return (
+        '<tr><td align="center" style="padding:18px 0 6px">'
         f'<a href="{escape(view_url)}" style="background:#B3261E;color:#FFFFFF;'
         'text-decoration:none;font-size:16px;font-weight:700;border-radius:10px;'
         'padding:14px 28px;display:inline-block">Watch live journey</a></td></tr>'
     ) if view_url else ""
+
+
+def guardian_missed_checkin_email(*, owner_name: str, contact_name: str, destination: str,
+                                  expected_time: str, last_area: str | None,
+                                  last_seen_mins: int | None, view_url: str | None,
+                                  shares_location: bool = True) -> tuple[str, str]:
+    """The one that matters. Who, what, where, then what to do."""
+    o = escape(owner_name)
+    subject = f"{owner_name} has not checked in. Please call them"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
-        f'<tr><td style="font-size:16px;line-height:23px"><b>{escape(owner_name)}</b> set a '
-        f"check-in time of {escape(expected_time)} and has not confirmed arriving."
-        "</td></tr>"
-        f"{where}"
-        '<tr><td style="font-size:15px;line-height:22px;padding-top:12px">'
-        f"Please try to contact {escape(owner_name)} now. If you cannot get through and you are worried, "
-        "call the police on 112.</td></tr>"
-        f"{link}"
-        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568">'
-        "This may be nothing — people forget to check in. Dhara cannot tell whether "
-        f"{escape(owner_name)} is safe, only that no check-in came.</td></tr>"
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
+        f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
+        '<tr><td style="font-size:18px;line-height:25px;padding-top:12px;font-weight:700">'
+        f"⏰ {o} has not checked in</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:8px">'
+        f"{o} was going to {escape(destination)} and was due to check in by {escape(expected_time)}.</td></tr>"
+        '<tr><td style="font-size:15px;line-height:22px;padding-top:8px">'
+        f"{_last_seen(owner_name, last_area, last_seen_mins, shares_location)}</td></tr>"
+        f"{_call_now(owner_name)}"
+        f"{_live_button(view_url)}"
+        '<tr><td style="font-size:14px;line-height:21px;color:#4A5568;padding-top:12px">'
+        f"People sometimes forget to check in. DHARA cannot tell whether {o} is safe, only "
+        "that no check-in came.</td></tr>"
+        f"{_NOT_POLICE}"
         f"{_circle_note(owner_name)}"
     )
     return subject, _shell(inner, notice=True)
 
 
-def guardian_journey_safe_email(*, owner_name: str, contact_name: str) -> tuple[str, str]:
+def guardian_journey_safe_email(*, owner_name: str, contact_name: str,
+                                destination: str, arrived_at: str) -> tuple[str, str]:
     subject = f"{owner_name} has arrived safely"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
-        f"<b>{escape(owner_name)}</b> has marked the trip as safe. The journey is over and the "
-        "location is no longer being shared.</td></tr>"
+        f"<b>{escape(owner_name)}</b> arrived safely at {escape(destination)} at {escape(arrived_at)}. "
+        "The journey is over and the live location is no longer shared. You do not need to do "
+        "anything.</td></tr>"
         f"{_circle_note(owner_name)}"
     )
     return subject, _shell(inner, notice=True)
@@ -664,7 +694,7 @@ def guardian_journey_ended_email(*, owner_name: str, contact_name: str) -> tuple
     """She says she is safe and ended the journey; nothing shows she arrived."""
     subject = f"{owner_name} says they are safe and ended their journey"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
         f"<b>{escape(owner_name)}</b> says they are safe and has ended their journey. "
         "Live location is no longer shared. DHARA has not confirmed that they reached the destination.</td></tr>"
@@ -685,7 +715,7 @@ def guardian_says_safe_email(*, owner_name: str, contact_name: str, said_at: str
         if view_url else ""
     )
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")}, '
         f"<b>{escape(owner_name)}</b> tapped \"I'm safe\" at {escape(said_at)}. Their journey is still on. "
         "If you are still worried, call them.</td></tr>"
@@ -694,28 +724,25 @@ def guardian_says_safe_email(*, owner_name: str, contact_name: str, said_at: str
     return subject, _shell(inner, notice=True)
 
 
-def guardian_help_email(*, owner_name: str, contact_name: str, asked_at: str,
-                        last_area: str | None, view_url: str | None) -> tuple[str, str]:
+def guardian_help_email(*, owner_name: str, contact_name: str, destination: str, asked_at: str,
+                        last_area: str | None, view_url: str | None,
+                        last_seen_mins: int | None = None,
+                        shares_location: bool = True) -> tuple[str, str]:
     """16 Dec 2026: Head Out Help button, by email too."""
-    subject = f"{owner_name} asked for help on Dhara"
-    where = (f"{escape(owner_name)} was last in <b>{escape(last_area)}</b>." if last_area
-             else "No recent location is shared with you.")
-    link = (
-        f'<tr><td align="center" style="padding:18px 0 6px"><a href="{escape(view_url)}" '
-        'style="background:#B3261E;color:#FFFFFF;text-decoration:none;font-size:16px;'
-        'font-weight:700;border-radius:10px;padding:14px 28px;display:inline-block">'
-        'Watch live journey</a></td></tr>'
-    ) if view_url else ""
+    o = escape(owner_name)
+    subject = f"{owner_name} asked for help. Please call them now"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
         '<tr><td style="font-size:18px;line-height:25px;padding-top:12px;font-weight:700">'
-        f"🆘 {escape(owner_name)} asked for help</td></tr>"
+        f"🆘 {o} asked for help</td></tr>"
         '<tr><td style="font-size:15px;line-height:22px;padding-top:8px">'
-        f"{escape(owner_name)} pressed Help at {escape(asked_at)} during the journey. {where}</td></tr>"
+        f"{o} pressed Help at {escape(asked_at)}, on the way to {escape(destination)}.</td></tr>"
         '<tr><td style="font-size:15px;line-height:22px;padding-top:8px">'
-        f"Please call {escape(owner_name)} now. If you cannot get through and you are worried, call the police on 112.</td></tr>"
-        f"{link}"
+        f"{_last_seen(owner_name, last_area, last_seen_mins, shares_location)}</td></tr>"
+        f"{_call_now(owner_name)}"
+        f"{_live_button(view_url)}"
+        f"{_NOT_POLICE}"
         f"{_circle_note(owner_name)}"
     )
     return subject, _shell(inner, notice=True)
@@ -770,16 +797,16 @@ def owner_accepted_email(*, owner_name: str, who: str, family: bool) -> tuple[st
     first = (who or "").split()[0] if (who or "").strip() else "Your contact"
     if family:
         subject = f"{first} said OK to your Family Journey invite"
-        body = f"{escape(first)} will now get your trip updates on Dhara."
+        body = f"{escape(first)} will now get your trip updates on DHARA."
     else:
-        subject = f"{first} accepted your Dhara invitation"
+        subject = f"{first} accepted your DHARA invitation"
         body = f"{escape(who or first)} is now in your trusted circle and will get your Head Out alerts."
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(owner_name or "there")},</td></tr>'
         f'<tr><td style="font-size:17px;line-height:24px;padding-top:12px;font-weight:700">✅ {body}</td></tr>'
         '<tr><td style="font-size:15px;line-height:22px;padding-top:8px">'
-        "You can see everyone you have added in the Dhara app.</td></tr>"
+        "You can see everyone you have added in the DHARA app.</td></tr>"
     )
     return subject, _shell(inner, notice=True)
 
@@ -791,22 +818,23 @@ def owner_accepted_email(*, owner_name: str, who: str, family: bool) -> tuple[st
 
 def family_invite_email(*, owner_name: str, contact_name: str, ok_url: str,
                         expire_days: int = 30) -> tuple[str, str]:
-    subject = f"{owner_name} added you as family for trips on Dhara"
+    subject = f"{owner_name} added you as family for trips on DHARA"
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
         '<tr><td style="font-size:17px;line-height:24px;padding-top:12px;font-weight:700">'
         f"{escape(owner_name)} added you as family for trips.</td></tr>"
         '<tr><td style="font-size:15px;line-height:22px;padding-top:10px">'
         f"Tap OK and you will get a message when {escape(owner_name)} reaches the place, "
-        "misses a check-in, or asks for help. You do not need the Dhara app.</td></tr>"
+        "misses a check-in, or asks for help. The messages do not show a location. You do not need "
+        "the DHARA app.</td></tr>"
         '<tr><td align="center" style="padding:22px 0 6px">'
         f'<a href="{escape(ok_url)}" style="background:#12203A;color:#FFFFFF;'
         'text-decoration:none;font-size:17px;font-weight:700;border-radius:12px;'
         'padding:14px 44px;display:inline-block">OK</a></td></tr>'
         '<tr><td style="font-size:13px;line-height:20px;color:#8A93A6;padding-top:12px">'
         f"The button works for {escape(str(expire_days))} days. If you do nothing, you will "
-        "not be contacted.</td></tr>"
+        "get no trip messages.</td></tr>"
     )
     return subject, _shell(inner, notice=True)
 
@@ -814,26 +842,30 @@ def family_invite_email(*, owner_name: str, contact_name: str, ok_url: str,
 def family_alert_email(*, kind: str, owner_name: str, contact_name: str,
                        place: str, when: str) -> tuple[str, str]:
     """kind: arrived | missed_checkin | help_requested."""
+    o, p = escape(owner_name), escape(place)
+    do = ""
     if kind == "help_requested":
-        subject = f"{owner_name} asked for help"
-        head = f"🆘 {escape(owner_name)} asked for help"
-        body = (f"{escape(owner_name)} asked at {escape(when)} on the trip to {escape(place)}. "
-                f"Please call {escape(owner_name)} now. If you cannot get through and you are worried, call 112.")
+        subject = f"{owner_name} asked for help. Please call them now"
+        head = f"🆘 {o} asked for help"
+        body = f"{o} asked for help at {escape(when)}, on the trip to {p}."
+        do = _call_now(owner_name) + _NOT_POLICE
     elif kind == "missed_checkin":
-        subject = f"{owner_name} missed a check-in"
-        head = f"⏰ {escape(owner_name)} missed a check-in"
-        body = (f"{escape(owner_name)} was due to check in by {escape(when)} on the trip to {escape(place)}. "
-                f"This does not mean something is wrong. Please try to call {escape(owner_name)}.")
+        subject = f"{owner_name} missed a check-in. Please call them"
+        head = f"⏰ {o} missed a check-in"
+        body = (f"{o} was due to check in by {escape(when)} on the trip to {p}. "
+                "This does not always mean something is wrong.")
+        do = _call_now(owner_name) + _NOT_POLICE
     else:
         subject = f"{owner_name} reached {place}"
-        head = f"✅ {escape(owner_name)} reached {escape(place)}"
-        body = f"{escape(owner_name)} arrived at {escape(when)}."
+        head = f"✅ {o} reached {p}"
+        body = f"{o} arrived at {escape(when)}."
     inner = (
-        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">Dhara</td></tr>'
+        '<tr><td style="font-size:22px;font-weight:700;padding-bottom:8px">DHARA</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px">Hi {escape(contact_name or "there")},</td></tr>'
         f'<tr><td style="font-size:18px;line-height:25px;padding-top:12px;font-weight:700">{head}</td></tr>'
         f'<tr><td style="font-size:15px;line-height:22px;padding-top:8px">{body}</td></tr>'
+        f"{do}"
         '<tr><td style="font-size:13px;line-height:20px;color:#8A93A6;padding-top:16px">'
-        f"You get this because {escape(owner_name)} added you as family for trips on Dhara.</td></tr>"
+        f"You get this because {escape(owner_name)} added you as family for trips on DHARA.</td></tr>"
     )
     return subject, _shell(inner, notice=True)

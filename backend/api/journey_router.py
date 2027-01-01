@@ -313,6 +313,8 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
             last = rec.get("last_location") if perms.get("temp_location") else None
             subject, html = guardian_missed_checkin_email(
                 owner_name=owner_name, contact_name=contact_name,
+                destination=rec.get("destination") or "the destination",
+                shares_location=bool(perms.get("temp_location")),
                 expected_time=_local_clock(rec.get("expected_checkin_at")),
                 last_area=(last or {}).get("area"),
                 last_seen_mins=_age_seconds((last or {}).get("updated_at"), datetime.now(timezone.utc)) // 60
@@ -323,8 +325,12 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
             last = rec.get("last_location") if perms.get("temp_location") else None
             subject, html = guardian_help_email(
                 owner_name=owner_name, contact_name=contact_name,
+                destination=rec.get("destination") or "the destination",
                 asked_at=_local_clock(datetime.now(timezone.utc).isoformat()),
                 last_area=(last or {}).get("area"),
+                last_seen_mins=_age_seconds((last or {}).get("updated_at"), datetime.now(timezone.utc)) // 60
+                if last and (last or {}).get("updated_at") else None,
+                shares_location=bool(perms.get("temp_location")),
                 view_url=view_url,
             )
         elif type_ == "says_safe":
@@ -339,6 +345,8 @@ async def _email_linked_recipient(link: dict, rec: dict, owner_name: str, type_:
         else:
             subject, html = guardian_journey_safe_email(
                 owner_name=owner_name, contact_name=contact_name,
+                destination=rec.get("destination") or "the destination",
+                arrived_at=_local_clock(rec.get("safe_at") or datetime.now(timezone.utc).isoformat()),
             )
         await send_email(to=address, subject=subject, html=html, channel=EMAIL,
                              **for_link(link))
