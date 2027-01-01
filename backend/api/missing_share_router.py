@@ -39,9 +39,15 @@ class PosterIn(BaseModel):
     fir_number: str = Field(min_length=1, max_length=80)
     station_name: str = Field("", max_length=200)
     station_phone: str = Field("", max_length=40)
-    looks: str = Field("", max_length=600)
+    looks: str = Field("", max_length=1500)
     lang: str = Field("en", pattern=r"^[a-z]{2,3}$")   # the language the owner made it in
     contact_phone: str = Field("", max_length=20)
+    contact_name: str = Field("", max_length=80)
+    gender: str = Field("", max_length=100)
+    also_called: str = Field("", max_length=100)
+    travel: str = Field("", max_length=100)
+    languages: str = Field("", max_length=100)
+    vehicle: str = Field("", max_length=100)
 
 
 class ShareIn(BaseModel):
