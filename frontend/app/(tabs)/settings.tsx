@@ -14,6 +14,7 @@ import { useAuth, API_BASE, Language, TtsVoiceMode } from '@/src/auth';
 import { clearAccountLocalData } from '@/src/accountStorage';
 import { firebaseEnabled, fbSignIn, isBadCredentials, fbMessage } from '@/src/firebaseAuth';
 import { theme } from '@/src/theme';
+import { GuestAccountButton, GUEST_EMAIL_TEXT, GUEST_SIGN_OUT_TEXT } from '@/src/components/GuestAccountButton';
 import { SOSButton } from '@/src/components/SOSButton';
 import { getPushPermissionState, enablePushNotifications, PushPermissionState } from '@/src/push';
 import { t } from '@/src/i18n';
@@ -254,7 +255,7 @@ export default function Settings() {
 
   const confirmLogout = () => {
     crossAlert('Sign out?', user?.is_guest
-      ? 'You cannot come back to these guest questions after this. To erase them from DHARA too, use "Delete my questions" first.'
+      ? GUEST_SIGN_OUT_TEXT
       : 'You will need to sign in again to continue.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => logout() },
@@ -312,7 +313,8 @@ export default function Settings() {
                 </View>
               )}
             </View>
-            <Text style={styles.email}>{user?.email}</Text>
+            <Text style={styles.email} testID="settings-email">{user?.is_guest ? GUEST_EMAIL_TEXT : user?.email}</Text>
+            {!!user?.is_guest && <GuestAccountButton gold testID="settings-guest-signup" />}
             {!!user?.phone && <Text style={styles.email} testID="profile-phone">{user.phone}</Text>}
           </View>
         </View>

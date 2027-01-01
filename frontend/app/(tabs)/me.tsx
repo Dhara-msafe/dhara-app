@@ -6,8 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
+import { GuestAccountButton, GUEST_EMAIL_TEXT, GUEST_SIGN_OUT_TEXT } from '@/src/components/GuestAccountButton';
 import { VOICE_SAFETY_ENABLED } from '@/src/safety/handsFreeState';
 import { useAuth } from '@/src/auth';
+import { crossAlert } from '@/src/utils/crossAlert';
 import { tr } from '@/src/ui18n';
 import { SOSButton } from '@/src/components/SOSButton';
 import { INTERESTS, useUserProfile, type ProfileInterest } from '@/src/userProfile';
@@ -80,6 +82,15 @@ export default function Me() {
       try { await Clipboard.setStringAsync(message); setInviteNote('Invite copied'); setTimeout(() => setInviteNote(null), 2500); } catch {}
     }
   };
+  // A guest's questions cannot be brought back, so ask first (same words as Settings).
+  const signOut = async () => {
+    const go = async () => { await logout(); router.replace('/login'); };
+    if (!user?.is_guest) return go();
+    crossAlert('Sign out?', GUEST_SIGN_OUT_TEXT, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => { void go(); } },
+    ]);
+  };
   const photoSrc = user?.photo_url && viewToken ? `${API_BASE}${user.photo_url}&token=${viewToken}` : null;
 
   const rows: { icon: any; key: string; label?: string; value?: string; route?: string; action?: () => void }[] = [
@@ -139,7 +150,8 @@ export default function Me() {
                 {idCopied && <Text style={styles.idCopied}>Copied</Text>}
               </Pressable>
             ) : null}
-            <Text style={styles.email}>{user?.email || tr('me.guest', lang)}</Text>
+            <Text style={styles.email} testID="me-email">{user?.is_guest ? GUEST_EMAIL_TEXT : user?.email || tr('me.guest', lang)}</Text>
+            {!!user?.is_guest && <GuestAccountButton gold testID="me-guest-signup" />}
           </View>
           {PRO_UPGRADE_ENABLED && user?.is_pro && <View style={styles.proPill}><Ionicons name="star" size={13} color={c.navy} /><Text style={styles.proTxt}>PRO</Text></View>}
         </View>
@@ -256,7 +268,7 @@ export default function Me() {
           )}
         </View>
 
-        <Pressable style={(s) => [styles.signout, focusRingStyle(s)]} onPress={async () => { await logout(); router.replace('/login'); }} testID="me-signout" accessibilityRole="button" accessibilityLabel={tr('me.signout', lang)}>
+        <Pressable style={(s) => [styles.signout, focusRingStyle(s)]} onPress={signOut} testID="me-signout" accessibilityRole="button" accessibilityLabel={tr('me.signout', lang)}>
           <Ionicons name="log-out-outline" size={20} color={c.error} />
           <Text style={styles.signoutTxt}>{tr('me.signout', lang)}</Text>
         </Pressable>

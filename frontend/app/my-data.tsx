@@ -23,6 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { GUEST_EMAIL_TEXT } from '@/src/components/GuestAccountButton';
 import { goBackOr } from '@/src/goBackOr';
 import { File, Paths } from 'expo-file-system';
 // 26 Nov (Vivek): expo-file-system 58 made write/writeBytes run in the background
@@ -196,7 +197,7 @@ export default function MyDataScreen() {
         {/* ── Profile ── */}
         <SectionCard title="Your Profile" icon="person-outline">
           <DataRow label="Name"       value={profile.name    || '—'} />
-          <DataRow label="Email"      value={profile.email   || '—'} />
+          <DataRow label="Email"      value={user?.is_guest ? GUEST_EMAIL_TEXT : profile.email || '—'} />
           <DataRow label="Phone"      value={profile.phone ? profile.phone.replace(/\d(?=\d{4})/g, '•') : '—'} />
           <DataRow label="Language"   value={LANGUAGES.find((l) => l.code === profile.language)?.native || 'English'} />
           <DataRow label="Joined"     value={profile.created_at ? new Date(profile.created_at).toLocaleDateString('en-IN') : '—'} last={!PRO_UPGRADE_ENABLED} />

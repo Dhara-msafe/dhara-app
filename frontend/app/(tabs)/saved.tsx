@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter, useLocalSearchParams } from 'expo-router';
 import { useAuth, API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { GuestAccountButton } from '@/src/components/GuestAccountButton';
 import { tabBackTarget } from '@/src/tabBackTarget';
 import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { useAndroidBack } from '@/src/useAndroidBack';
@@ -61,6 +62,7 @@ export default function SavedScreen() {
           <Text style={styles.emptySub}>
             Saving answers is available for registered users. Create a free account to bookmark and keep answers.
           </Text>
+          <View style={{ marginTop: theme.spacing.xl }}><GuestAccountButton testID="guest-saved-signup-btn" /></View>
         </View>
       </SafeAreaView>
     );
