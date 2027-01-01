@@ -18,8 +18,6 @@ export type KeepSharingInput = {
   batteryOptimized: boolean | null;
   /** The background service is running now. */
   running: boolean;
-  /** She tapped "Not now" on the battery card during this journey. */
-  batteryDismissed: boolean;
   /** 21 Dec 2026: the last try to start the service failed. */
   startFailed?: boolean;
 };
@@ -28,7 +26,7 @@ export type KeepSharingState =
   | 'hidden'        // no journey
   | 'ask_always'    // ask for "Allow all the time"
   | 'start'         // allowed but not running: start it now, no question
-  | 'ask_battery'   // running, but the phone may pause it
+  | 'may_pause'     // running, but the phone may pause it: one small line, no question
   | 'on';           // all good
 
 export function keepSharingState(i: KeepSharingInput): KeepSharingState {
@@ -39,7 +37,9 @@ export function keepSharingState(i: KeepSharingInput): KeepSharingState {
   // whatever "Allow all the time" says. "Allow all the time" is asked only
   // if the service could not start.
   if (!i.running) return i.startFailed && i.background !== 'granted' ? 'ask_always' : 'start';
-  if (i.batteryOptimized === true && !i.batteryDismissed) return 'ask_battery';
+  // Battery is asked on the first-run permissions screen only. Here we just
+  // don't claim sharing stays on when the phone may pause it.
+  if (i.batteryOptimized === true) return 'may_pause';
   return 'on';
 }
 
@@ -52,12 +52,8 @@ export const KEEP_SHARING_COPY = {
   alwaysHint: 'On the next screen, tap "Allow all the time".',
   alwaysButton: 'Allow all the time',
   alwaysBlockedHint: 'In Settings, tap Permissions > Location > "Allow all the time".',
-  batteryTitle: "Don't let your phone pause DHARA",
-  batteryBody:
-    'Some phones stop apps in the background to save battery, which would freeze your live location. ' +
-    'Set DHARA\'s battery use to "Unrestricted" so sharing keeps going.',
-  batteryHint: 'In Settings, tap Battery (or App battery usage) and choose "Unrestricted" (or "Don\'t optimise").',
-  batteryButton: 'Open settings',
+  mayPause: 'Your phone may pause DHARA in the background, which freezes your live location',
+  mayPauseFix: 'Fix',
   on: 'Live sharing stays on even if you close the app or lock your phone. A notification shows the whole time.',
   onlyOpen: 'Sharing works only while DHARA is open on your screen.',
 } as const;

@@ -6,8 +6,8 @@
  *   a button to the phone's own setting.
  * - Allowed but the background service is not running (allowed later, app
  *   was killed, phone restarted) -> starts it by itself, no question.
- * - Phone may pause DHARA to save battery -> one card with a button to the
- *   app's settings ("Unrestricted"); "Not now" hides it for this journey.
+ * - Phone may pause DHARA to save battery -> one small line with "Fix". The
+ *   question itself is asked on the first-run permissions screen.
  * Re-checks every time she comes back to the app (e.g. from Settings).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,6 +19,7 @@ import { theme } from '@/src/theme';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { HEADOUT_BG_TRACKING, isBgTrackingRunning, startJourneyBgTracking } from '@/src/women/headOutBgTracking';
+import { requestBattery } from '@/src/permissions/battery';
 import { FadeIn } from '@/src/ui/FadeIn';
 import { keepSharingState, KEEP_SHARING_COPY as T, type KeepSharingInput } from '@/src/women/keepSharing';
 
@@ -32,7 +33,6 @@ export function KeepSharingCard({ journeyActive, journeyToken, expectedCheckinAt
 }) {
   const supported = HEADOUT_BG_TRACKING && Platform.OS === 'android';
   const [input, setInput] = useState<KeepSharingInput | null>(null);
-  const [batteryDismissed, setBatteryDismissed] = useState(false);
   const [startFailed, setStartFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const starting = useRef(false);
@@ -48,8 +48,8 @@ export function KeepSharingCard({ journeyActive, journeyToken, expectedCheckinAt
     let batteryOptimized: boolean | null = null;
     try { batteryOptimized = await Battery.isBatteryOptimizationEnabledAsync(); } catch { /* unknown */ }
     const running = await isBgTrackingRunning();
-    setInput({ journeyActive, background, batteryOptimized, running, batteryDismissed });
-  }, [supported, journeyActive, batteryDismissed]);
+    setInput({ journeyActive, background, batteryOptimized, running });
+  }, [supported, journeyActive]);
 
   useEffect(() => {
     void refresh();
@@ -57,7 +57,7 @@ export function KeepSharingCard({ journeyActive, journeyToken, expectedCheckinAt
     return () => sub.remove();
   }, [refresh]);
 
-  const state = input ? keepSharingState({ ...input, journeyActive, batteryDismissed, startFailed }) : 'hidden';
+  const state = input ? keepSharingState({ ...input, journeyActive, startFailed }) : 'hidden';
 
   // Allowed but not running: start it by itself (no question).
   useEffect(() => {
@@ -88,9 +88,12 @@ export function KeepSharingCard({ journeyActive, journeyToken, expectedCheckinAt
     }
   }, [refresh]);
 
-  const openBattery = useCallback(async () => {
-    try { await Linking.openSettings(); } catch { /* ignore */ }
-  }, []);
+  const fixBattery = useCallback(async () => {
+    if ((await requestBattery()) === 'unavailable') {
+      try { await Linking.openSettings(); } catch { /* ignore */ }
+    }
+    void refresh();
+  }, [refresh]);
 
   if (!supported || state === 'hidden') return null;
 
@@ -146,35 +149,19 @@ export function KeepSharingCard({ journeyActive, journeyToken, expectedCheckinAt
     );
   }
 
-  // ask_battery
+  // may_pause: one small line, not a question. Battery is asked at first opening.
   return (
-    <FadeIn animKey="battery"><View style={[styles.card, styles.cardWarn]} testID={`${testID}-battery`}>
-      <View style={styles.head}>
-        <Ionicons name="battery-half" size={18} color="#8A6A1E" />
-        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.title}>{T.batteryTitle}</Text>
-      </View>
-      <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.body}>{T.batteryBody}</Text>
-      <View style={styles.hint}>
-        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.hintText}>{T.batteryHint}</Text>
-      </View>
-      <Pressable
-        testID={`${testID}-battery-btn`}
-        onPress={() => { void openBattery(); }}
-        style={(s) => [styles.btn, focusRingStyle(s)]}
-        accessibilityRole="button"
-        accessibilityLabel={T.batteryButton}
-      >
-        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.btnText}>{T.batteryButton}</Text>
-      </Pressable>
-      <Pressable
-        testID={`${testID}-battery-not-now`}
-        onPress={() => setBatteryDismissed(true)}
-        style={(s) => [styles.notNow, focusRingStyle(s)]}
-        accessibilityRole="button"
-      >
-        <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.notNowText}>Not now</Text>
-      </Pressable>
-    </View></FadeIn>
+    <FadeIn animKey="battery"><Pressable
+      testID={`${testID}-battery`}
+      onPress={() => { void fixBattery(); }}
+      style={(s) => [styles.pauseLine, focusRingStyle(s)]}
+      accessibilityRole="button"
+      accessibilityLabel={`${T.mayPause}. ${T.mayPauseFix}`}
+    >
+      <Ionicons name="battery-half" size={14} color="#8A6A1E" />
+      <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.pauseText}>{T.mayPause}</Text>
+      <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.pauseFix}>{T.mayPauseFix}</Text>
+    </Pressable></FadeIn>
   );
 }
 
@@ -191,6 +178,7 @@ const styles = StyleSheet.create({
   hintText: { fontFamily: theme.fonts.body, fontSize: 12.5, color: '#6B4F10' },
   btn: { backgroundColor: c.navy, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
   btnText: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff' },
-  notNow: { alignItems: 'center', paddingVertical: 6 },
-  notNowText: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy },
+  pauseLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, minHeight: 44 },
+  pauseText: { flex: 1, fontFamily: theme.fonts.body, fontSize: 12.5, lineHeight: 17, color: '#6B4F10' },
+  pauseFix: { fontFamily: theme.fonts.bodyBold, fontSize: 13, color: c.navy, paddingHorizontal: 8 },
 });

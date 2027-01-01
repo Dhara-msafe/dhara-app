@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { keepSharingState, KEEP_SHARING_COPY } from '../women/keepSharing.ts';
-import { readinessItems, popupCopy } from '../women/locationReadiness.ts';
+import { readinessItems } from '../women/locationReadiness.ts';
 
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
-const base = { journeyActive: true, background: 'granted', batteryOptimized: false, running: true, batteryDismissed: false };
+const base = { journeyActive: true, background: 'granted', batteryOptimized: false, running: true };
 
 test('no journey: nothing shows', () => {
   assert.equal(keepSharingState({ ...base, journeyActive: false }), 'hidden');
@@ -22,9 +22,8 @@ test('"all the time" missing: start anyway ("While using the app" is enough, 21 
 test('allowed but not running (allowed later / app killed): start by itself', () => {
   assert.equal(keepSharingState({ ...base, running: false }), 'start');
 });
-test('battery saver may pause DHARA: ask once, Not now hides it', () => {
-  assert.equal(keepSharingState({ ...base, batteryOptimized: true }), 'ask_battery');
-  assert.equal(keepSharingState({ ...base, batteryOptimized: true, batteryDismissed: true }), 'on');
+test('battery saver may pause DHARA: a small line, never "stays on"', () => {
+  assert.equal(keepSharingState({ ...base, batteryOptimized: true }), 'may_pause');
   assert.equal(keepSharingState({ ...base, batteryOptimized: null }), 'on');
 });
 test('the ask says what location is used for and when it stops', () => {
@@ -33,12 +32,10 @@ test('the ask says what location is used for and when it stops', () => {
 });
 
 const snap = { servicesOn: true, foreground: 'granted', precise: true, background: 'granted', notifications: 'granted', wantsBackground: true };
-test('Head Out check lists battery only when the phone may pause DHARA', () => {
-  assert.ok(!readinessItems(snap).some((i) => i.key === 'battery'));
-  const items = readinessItems({ ...snap, batteryOptimized: true });
-  const b = items.find((i) => i.key === 'battery');
-  assert.ok(b && !b.ok && !b.required);
-  assert.match(popupCopy(b, snap, 'android').hint, /Unrestricted/);
+test('battery is asked on the first-run permissions screen, never by the Head Out pop-up', () => {
+  assert.ok(!readinessItems({ ...snap, batteryOptimized: true }).some((i) => /battery/i.test(i.key + i.title)));
+  assert.match(read('src/permissions/setup.ts'), /setupItems\(false, Platform\.OS === 'android' && HEADOUT_BG_TRACKING\)/);
+  assert.match(read('app.json'), /REQUEST_IGNORE_BATTERY_OPTIMIZATIONS/);
 });
 
 test('journey screen uses the keep-sharing card; guardian page never shows an old dot as LIVE', () => {
