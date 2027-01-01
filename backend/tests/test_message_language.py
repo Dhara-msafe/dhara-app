@@ -81,7 +81,7 @@ def test_the_invitation_email_is_in_the_chosen_language(kind, monkeypatch):
 
 # ── WhatsApp ────────────────────────────────────────────────────────────────
 
-def send(monkeypatch, langs, answers, link=None, **kw):
+def send(monkeypatch, langs, answers, link=None, template="dhara_missed_checkin_v2", **kw):
     """The (language, params) of every call to Meta."""
     calls = []
 
@@ -89,21 +89,53 @@ def send(monkeypatch, langs, answers, link=None, **kw):
         calls.append((lang or "en", params))
         return answers.pop(0)
 
-    monkeypatch.setenv("WHATSAPP_TEMPLATE_LANGS", langs)
+    if langs is None:
+        monkeypatch.delenv("WHATSAPP_TEMPLATE_LANGS", raising=False)
+    else:
+        monkeypatch.setenv("WHATSAPP_TEMPLATE_LANGS", langs)
     monkeypatch.setattr(wa, "_send_template", one)
-    monkeypatch.setattr(wa, "_MISSING_IN_LANGUAGE", set())
+    monkeypatch.setattr(wa, "_MISSING_IN_LANGUAGE", {})
     monkeypatch.setattr(dependencies, "db", fake_db(link or {"contact_language": "te"}))
     asyncio.run(wa.send_template(
-        to_phone="+919876543210", template="dhara_missed_checkin_v2", link_id="l1",
+        to_phone="+919876543210", template=template, link_id="l1",
         params=["May", "June", "7:30 PM on 24 December",
                 "Last known area: Hanamkonda. If you cannot reach them and are worried, call 112."], **kw))
     return calls
 
 
-def test_whatsapp_stays_english_until_the_setting_names_a_language(monkeypatch):
-    calls = send(monkeypatch, "", [{"status": "sent"}])
+def test_whatsapp_can_be_kept_in_english(monkeypatch):
+    calls = send(monkeypatch, "en", [{"status": "sent"}])
     assert [c[0] for c in calls] == ["en"]
     assert calls[0][1][2] == "7:30 PM on 24 December"
+
+
+@pytest.mark.parametrize("lang", ["hi", "te", "ta", "kn", "ml", "mr", "bn", "gu", "pa", "ur"])
+def test_the_ten_languages_are_on_without_a_setting(lang, monkeypatch):
+    calls = send(monkeypatch, None, [{"status": "sent"}], link={"contact_language": lang})
+    assert [c[0] for c in calls] == [lang]
+
+
+@pytest.mark.parametrize("link", [{"contact_language": "or"}, {"contact_language": "en"}, {"id": "l1"}])
+def test_other_languages_stay_english(link, monkeypatch):
+    assert [c[0] for c in send(monkeypatch, None, [{"status": "sent"}], link=link)] == ["en"]
+
+
+def test_a_message_meta_calls_marketing_stays_english(monkeypatch):
+    calls = send(monkeypatch, None, [{"status": "sent"}], template="dhara_sharing_ended")
+    assert [c[0] for c in calls] == ["en"]
+
+
+def test_a_language_in_review_is_asked_again_after_an_hour(monkeypatch):
+    now = [5000.0]
+    monkeypatch.setattr(wa.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(wa, "_MISSING_IN_LANGUAGE", {("t", "te"): 5000.0})
+    assert not wa._has_language("t", "te") and wa._has_language("t", "hi")
+    now[0] += 3601
+    assert wa._has_language("t", "te")
+
+
+def test_every_alert_names_a_template_the_server_will_send():
+    assert set(wa.ALERT_TEMPLATES.values()) <= set(wa.TEMPLATES)
 
 
 def test_whatsapp_in_the_chosen_language(monkeypatch):

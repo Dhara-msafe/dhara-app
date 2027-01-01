@@ -5351,7 +5351,6 @@
  "Pick the one they read easily.": "তেওঁ সহজে পঢ়িব পৰা ভাষা বাছক।",
  "Their choice": "তেওঁৰ পছন্দ",
  "DHARA writes to them in this language. WhatsApp messages are in English for now.": "DHARAই তেওঁলৈ এই ভাষাত লিখে। WhatsApp মেছেজ এতিয়া ইংৰাজীত যায়।",
- "DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.": "তেওঁ এপত বাছি লোৱা ভাষাত DHARAই তেওঁলৈ লিখে। WhatsApp মেছেজ এতিয়া ইংৰাজীত যায়।",
  "Message language: {0}": "মেছেজৰ ভাষা: {0}",
  "Message language {0}": "মেছেজৰ ভাষা {0}",
  "Message language: {0}. Change": "মেছেজৰ ভাষা: {0}। সলাওক",
@@ -6722,5 +6721,7 @@
  "One last step": "শেষৰ এটা কাম",
  "A small box will open. Tap \"{0}\".": "এটা সৰু বক্স খোল খাব। \"{0}\" টিপক।",
  "This helps your live location keep working when your phone is locked.": "ফোন লক থাকিলেও আপোনাৰ লাইভ ল’কেচন চলি থকাত ই সহায় কৰে।",
- "OK, open the box": "ঠিক আছে, বক্সটো খোলক"
+ "OK, open the box": "ঠিক আছে, বক্সটো খোলক",
+ "DHARA writes to them in this language. Some WhatsApp messages are still in English.": "DHARAই তেওঁলৈ এই ভাষাত লিখে। কিছুমান WhatsApp মেছেজ এতিয়াও ইংৰাজীত যায়।",
+ "DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.": "তেওঁ এপত বাছি লোৱা ভাষাত DHARAই তেওঁলৈ লিখে। কিছুমান WhatsApp মেছেজ এতিয়াও ইংৰাজীত যায়।"
 }

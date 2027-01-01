@@ -5351,7 +5351,6 @@
  "Pick the one they read easily.": "মখোয়না লায়না পাবা ঙম্বা অদু খনবিয়ু।",
  "Their choice": "মখোয়গী অখনবা",
  "DHARA writes to them in this language. WhatsApp messages are in English for now.": "DHARA না মখোয়দা লোন অসিনা ই। হৌজিক WhatsApp মেসেজ ইংলিসতা ওই।",
- "DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.": "মখোয়না এপতা খনখিবা লোন্দা DHARA না মখোয়দা ই। হৌজিক WhatsApp মেসেজ ইংলিসতা ওই।",
  "Message language: {0}": "মেসেজকী লোন: {0}",
  "Message language {0}": "মেসেজকী লোন {0}",
  "Message language: {0}. Change": "মেসেজকী লোন: {0}। হোংদোকপিয়ু",
@@ -5978,5 +5977,7 @@
  "One last step": "অরোইবা খোংথাং অমা",
  "A small box will open. Tap \"{0}\".": "বোক্স মচা অমা হাংদোক্কনি। \"{0}\" নম্বিয়ু।",
  "This helps your live location keep working when your phone is locked.": "ফোন লোক তৌরবসু অদোমগী লাইভ মফম চত্থনবদা মসিনা মতেং পাংই।",
- "OK, open the box": "য়ারে, বোক্স হাংদোকপিয়ু"
+ "OK, open the box": "য়ারে, বোক্স হাংদোকপিয়ু",
+ "DHARA writes to them in this language. Some WhatsApp messages are still in English.": "DHARA না মখোয়দা লোন অসিনা ই। WhatsApp মেসেজ খরা হৌজিকসু ইংলিসতা ওই।",
+ "DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.": "মখোয়না এপতা খনখিবা লোন্দা DHARA না মখোয়দা ই। WhatsApp মেসেজ খরা হৌজিকসু ইংলিসতা ওই।"
 }

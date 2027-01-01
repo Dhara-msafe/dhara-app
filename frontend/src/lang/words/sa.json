@@ -5351,7 +5351,6 @@
  "Pick the one they read easily.": "यां ते सुखेन पठन्ति तां चिनोतु।",
  "Their choice": "तेषां चयनम्",
  "DHARA writes to them in this language. WhatsApp messages are in English for now.": "DHARA तेभ्यः एतस्यां भाषायां लिखति। WhatsApp सन्देशाः इदानीम् आङ्ग्लभाषायां सन्ति।",
- "DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.": "DHARA तेभ्यः ऐप्-मध्ये तैः चितायां भाषायां लिखति। WhatsApp सन्देशाः इदानीम् आङ्ग्लभाषायां सन्ति।",
  "Message language: {0}": "सन्देश-भाषा: {0}",
  "Message language {0}": "सन्देश-भाषा {0}",
  "Message language: {0}. Change": "सन्देश-भाषा: {0}। परिवर्तयतु",
@@ -6709,5 +6708,7 @@
  "One last step": "एकम् अन्तिमं सोपानम्",
  "A small box will open. Tap \"{0}\".": "एका लघ्वी पेटिका उद्घाटिता भविष्यति। \"{0}\" इति स्पृशतु।",
  "This helps your live location keep working when your phone is locked.": "फोने लॉक सति अपि भवतः लाइव-स्थानं प्रचलितुम् एतत् साहाय्यं करोति।",
- "OK, open the box": "अस्तु, पेटिकाम् उद्घाटयतु"
+ "OK, open the box": "अस्तु, पेटिकाम् उद्घाटयतु",
+ "DHARA writes to them in this language. Some WhatsApp messages are still in English.": "DHARA तेभ्यः एतस्यां भाषायां लिखति। केचन WhatsApp सन्देशाः इदानीमपि आङ्ग्लभाषायां सन्ति।",
+ "DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.": "DHARA तेभ्यः ऐप्-मध्ये तैः चितायां भाषायां लिखति। केचन WhatsApp सन्देशाः इदानीमपि आङ्ग्लभाषायां सन्ति।"
 }

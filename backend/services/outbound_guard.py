@@ -232,6 +232,14 @@ def _email_provider():
         return None
 
 
+def _whatsapp_languages() -> list[str]:
+    try:
+        from services.whatsapp import template_languages
+        return list(template_languages())
+    except Exception:
+        return []
+
+
 def policy_snapshot() -> dict:
     """Health/debug snapshot — per-channel effective behaviour. No secrets."""
     return {
@@ -248,6 +256,8 @@ def policy_snapshot() -> dict:
         # 19 Dec 2026: how many numbers are on the WhatsApp test list. Not 0
         # = ONLY those numbers get WhatsApp (count only, no numbers).
         "whatsapp_test_list_count": len([n for n in (os.environ.get("PILOT_WHATSAPP_NUMBERS") or "").split(",") if n.strip()]),
+        # 1 Jan 2027: the languages WhatsApp messages can go out in besides English.
+        "whatsapp_languages": _whatsapp_languages(),
         # Dec 2026: which email service is set up ("gmail", "resend" or null).
         "email_provider": _email_provider(),
         "pilot_allowlist": {
