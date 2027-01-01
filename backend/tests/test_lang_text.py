@@ -271,3 +271,11 @@ def test_emergency_numbers_are_never_dropped(lang):
         for line, said in words.items():
             for number in re.findall(r"\b(?:112|181|1098|1930|15100)\b", line):
                 assert number in said, (lang, line)
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_the_112_line_after_a_live_link_is_translated(lang):
+    shown = lang_text.say_part(
+        "Last known area: Warangal. Follow it live: https://api.askdhara.in/x "
+        "If you cannot reach them and are worried, call 112.", lang)
+    assert "cannot reach" not in shown and "https://api.askdhara.in/x" in shown and "112" in shown
