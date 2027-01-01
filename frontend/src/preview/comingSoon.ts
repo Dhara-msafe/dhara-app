@@ -25,11 +25,23 @@ export type ComingSoonEntry = {
   everywhere?: boolean;
   /** People may arrive here in danger: also show the 112 line. */
   danger?: boolean;
+  /** Helplines that stay one tap away on the Coming soon screen. */
+  calls?: { number: string; label: string; red?: boolean }[];
   /** Ionicons name. */
   icon: string;
 };
 
 export const COMING_SOON: ComingSoonEntry[] = [
+  {
+    // 1 Jan 2027: the children pages wait for a lawyer to read the wording.
+    // Open them by removing this entry. The All help card then moves back to Safety.
+    routes: ['/children'],
+    title: 'Children',
+    reason: 'Call Childline 1098 or 112 immediately if a child is in danger.',
+    everywhere: true,
+    calls: [{ number: '112', label: 'Police and emergency', red: true }, { number: '1098', label: 'Childline' }],
+    icon: 'heart-outline',
+  },
   {
     routes: ['/action-plan'],
     title: 'Action plan',

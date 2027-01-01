@@ -17,7 +17,7 @@ import { helpWordsMatch, wantsAsk } from '@/src/helpSearch';
 
 const c = theme.colors;
 
-type Card = { icon: any; title: string; sub: string; route: string; isNew?: boolean; words?: string };
+type Card = { icon: any; title: string; sub: string; route: string; isNew?: boolean; words?: string; keepSub?: boolean; soon?: boolean };
 type Group = { id: string; label: string; cards: Card[] };
 
 export default function AllHelp() {
@@ -41,11 +41,7 @@ export default function AllHelp() {
       { icon: 'school-outline', title: tr('j.campus', lang), sub: 'Ragging and harassment at college', route: '/campus-safety', isNew: true },
       { icon: 'people-outline', title: tr('j.missing', lang), sub: tr('all.missing.sub', lang), route: '/missing' },
       { icon: 'warning-outline', title: tr('all.emergency', lang), sub: tr('all.emergency.sub', lang), route: '/emergency' },
-      // 29 Dec 2026: while the action plan is Coming soon this card opens the
-      // helplines, so nobody looking for help for a child loses 1098.
-      comingSoonFor('/action-plan')
-        ? { icon: 'heart-outline', title: tr('all.children', lang), sub: 'Call Childline 1098 or 112 immediately if a child is in danger.', route: '/help-support', words: 'children' }
-        : { icon: 'heart-outline', title: tr('all.children', lang), sub: tr('all.children.sub', lang), route: '/action-plan', words: 'children' },
+      { icon: 'heart-outline', title: tr('all.children', lang), sub: 'Call Childline 1098 or 112 immediately if a child is in danger.', route: '/children', words: 'children', keepSub: true },
     ] },
     { id: 'police', label: tr('all.sec.police', lang), cards: [
       { icon: 'ribbon-outline', title: tr('j.police', lang), sub: tr(UI_V22_P8 ? 'all.police.sub' : 'all.shield.sub', lang), route: '/fir-draft' },
@@ -61,21 +57,29 @@ export default function AllHelp() {
       ...(EXPERT_REVIEWS_ENABLED ? [{ icon: 'ribbon-outline', title: 'Expert reviews', sub: 'A named professional checks and signs off your contract, HR handbook or cash flow', route: '/expert-reviews', isNew: true }] : []),
       { icon: 'checkbox-outline', title: tr('j.voter', lang), sub: tr('all.voter.sub', lang), route: '/(tabs)/voter-roll' },
       { icon: 'desktop-outline', title: tr('j.cyber', lang), sub: tr('all.cyber.sub', lang), route: '/fraud-checklist' },
+      { icon: 'map-outline', title: tr('all.land', lang), sub: '', route: '/coming-soon?feature=land', words: 'land', soon: true },
     ] },
     { id: 'safety', label: tr('all.sec.visitor', lang), cards: [
       { icon: 'globe-outline', title: tr('all.intlvisitor', lang), sub: tr('all.intlvisitor.sub', lang), route: '/visitor' },
     ] },
-  ].map((g) => ({ ...g, cards: g.cards.map((x) => (comingSoonFor(x.route) ? { ...x, sub: 'Coming soon' } : x)) })), [lang, familyJourneyOn]);
+  ], [lang, familyJourneyOn]);
 
-  const filtered = useMemo(() => {
+  // A card whose screen is not open yet leaves its group and sits in the
+  // Coming soon section at the end. It moves back by itself once the entry in
+  // src/preview/comingSoon.ts is removed.
+  const { filtered, soonCards } = useMemo(() => {
     const byCategory = filter === 'all' ? groups : groups.filter(g => g.id === filter);
     const q = query.trim().toLowerCase();
-    if (!q) return byCategory;
-    return byCategory
-      .map(g => ({ ...g, cards: g.cards.filter(c2 => `${c2.title}\n${c2.sub}\n${translate(c2.title, lang)}\n${translate(c2.sub, lang)}`.toLowerCase().includes(q) || helpWordsMatch(c2.words ?? c2.route, q)) }))
-      .filter(g => g.cards.length > 0);
+    const fits = (x: Card) => !q
+      || `${x.title}\n${x.sub}\n${translate(x.title, lang)}\n${translate(x.sub, lang)}`.toLowerCase().includes(q)
+      || helpWordsMatch(x.words ?? x.route, q);
+    const isSoon = (x: Card) => !!x.soon || !!comingSoonFor(x.route);
+    return {
+      filtered: byCategory.map(g => ({ ...g, cards: g.cards.filter(x => !isSoon(x) && fits(x)) })).filter(g => g.cards.length > 0),
+      soonCards: byCategory.flatMap(g => g.cards).filter(x => isSoon(x) && fits(x)),
+    };
   }, [groups, filter, query, lang]);
-  const noResults = query.trim().length > 0 && filtered.length === 0;
+  const noResults = query.trim().length > 0 && filtered.length === 0 && soonCards.length === 0;
   const askToo = !noResults && query.trim().length > 0 && wantsAsk(query);
 
   const askButton = (
@@ -179,22 +183,24 @@ export default function AllHelp() {
             </View>
           </View>
         ))}
-        {askToo && <View style={[styles.noResults, { paddingTop: 24 }]}>{askButton}</View>}
-
-        {filter === 'all' && !query.trim() && (
-          <View style={styles.section}>
+        {soonCards.length > 0 && (
+          <View style={styles.section} testID="all-help-soon">
             <Text style={styles.secLabel}>{tr('all.sec.soon', lang)}</Text>
             <View style={styles.grid}>
-              {[['map-outline', tr('all.land', lang)]].map(([icon, title]) => (
-                <View key={title} style={[styles.card, styles.cardSoon]}>
-                  <Ionicons name={icon as any} size={24} color={c.muted} />
-                  <Text style={[styles.cardTitle, { color: c.muted }]}>{title}</Text>
-                  <Text style={styles.cardSub}>Coming soon</Text>
-                </View>
-              ))}
+              {soonCards.map(card => {
+                const sub = card.keepSub ? card.sub : 'Coming soon';
+                return (
+                  <Pressable key={card.title} style={(s) => [styles.card, styles.cardSoon, focusRingStyle(s)]} onPress={() => router.push(card.route as any)} accessibilityRole="button" accessibilityLabel={`${card.title}. ${tr('all.sec.soon', lang)}. ${card.keepSub ? card.sub : ''}`}>
+                    <Ionicons name={card.icon} size={24} color={c.muted} />
+                    <Text style={[styles.cardTitle, { color: c.muted }]} numberOfLines={UI_V22_S6 ? undefined : 2}>{card.title}</Text>
+                    <Text style={[styles.cardSub, card.keepSub && { color: c.ink }]} numberOfLines={UI_V22_S6 ? undefined : 2}>{sub}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
         )}
+        {askToo && <View style={[styles.noResults, { paddingTop: 24 }]}>{askButton}</View>}
       </ScrollView>
     </View>
   );
