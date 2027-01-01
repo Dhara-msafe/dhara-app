@@ -58,6 +58,11 @@ const BADGE_TEXT  = '#087951';   // compliance badge text
 // ── Data collected rows ───────────────────────────────────────────────────────
 const COLLECTED = [
   {
+    icon: 'chatbubbles-outline' as const,
+    label: 'Questions and answers',
+    retention: 'Up to 2 years, or until your account is erased. A guest can delete them at once.',
+  },
+  {
     icon: 'mic-outline',
     label: 'Voice recordings',
     retention: 'Not stored — transcribed and immediately discarded',
@@ -105,6 +110,7 @@ const USES = [
   'DHARA does not use your data to train AI models.',
   'Your FIR drafts are stored on DHARA\'s servers (encrypted at rest). DHARA never sends them to the police or courts. You decide who gets them.',
   'Companies that help run DHARA (AI answers, speech, maps, messages, hosting) get only what they need for that work.',
+  'The DHARA team reads your questions and answers only if you turn that on below, or when you report one to us.',
   'We do not sell your data.',
 ];
 
