@@ -159,7 +159,8 @@ test('the web opens the feature, and calls go through the outbound guard', () =>
 const poster = await here('../poster.ts');
 const share = await here('../message.ts');
 const adult = { ...basic, age: '45', last_seen_time: '6 PM', clothes_top: 'White shirt', height: '5 ft 6', wears: 'Glasses, Hearing aid', beard: 'None',
-  reporter_mobile: '98000 00001', home_address: '12 Secret Lane', school_work: 'City College', illness: 'Asthma', health: 'Memory loss', threat_who: 'A neighbour', self_harm: 'Yes' };
+  reporter_mobile: '98000 00001', reporter_name: 'Asha Rao', also_called: 'Chintu', skin_tone: 'Fair', languages: 'Telugu, Hindi', vehicle: 'Red bike TS09 1234', travel_mode: 'Bus', speech_walk: 'Speaks slowly',
+  mobile_number: '97000 11111', father_name: 'Mahesh', friends: 'Kiran', social: '@ravi', seen_with: 'Suresh', home_address: '12 Secret Lane', school_work: 'City College', illness: 'Asthma', health: 'Memory loss', threat_who: 'A neighbour', self_harm: 'Yes' };
 const filed = { draftId: 'd', followUp: { firNumber: '12/2027' }, station: { name: 'Lake View', phone: '040 123' } };
 const makeIt = (phone: boolean, photo?: string) =>
   poster.posterHtml(poster.makePoster(share.shareDetails(adult, en), poster.posterFields(adult, filed, en, 'en', phone), en, photo));
@@ -174,14 +175,14 @@ test('the poster opens only for an adult, and only with an FIR number', () => {
 
 test('the poster and the message never hold the address, illness, school or suspicion', () => {
   const said = [makeIt(true), share.circleMessage(share.shareDetails(adult, en), 'Asha', en).join('\n'), JSON.stringify(share.shareDetails(adult, en))];
-  for (const s of said) assert.doesNotMatch(s, /Secret Lane|City College|Asthma|Memory loss|neighbour|Hearing aid|dhara|undefined|null/i);
-  for (const s of ['MISSING', 'Ravi Kumar', 'Age: 45', '23/12/2026, 6 PM, Station Road', 'White shirt', 'Height: 5 ft 6, Glasses', 'Seen this person? Call 112', 'Lake View · 040 123', 'FIR number: 12/2027'])
+  for (const s of said) assert.doesNotMatch(s, /Secret Lane|City College|Asthma|Memory loss|neighbour|Hearing aid|97000|Mahesh|Kiran|@ravi|Suresh|dhara|undefined|null/i);
+  for (const s of ['MISSING', 'Ravi Kumar', 'Age: 45', '23/12/2026, 6 PM, Station Road', 'White shirt', 'Height: 5 ft 6, Skin tone: Fair, Glasses', 'Also called: Chintu', 'Speaks slowly', 'Telugu, Hindi', 'Red bike TS09 1234', 'Bus', 'Call Asha Rao', 'Seen this person? Call 112', 'Lake View · 040 123', 'FIR number: 12/2027'])
     assert.ok(said[0].includes(s), s);
 });
 
 test('the family number is on the poster only when it is ticked, and typed words cannot break it', () => {
   assert.ok(makeIt(true).includes('98000 00001'));
-  assert.ok(!makeIt(false).includes('98000 00001'));
+  assert.doesNotMatch(makeIt(false), /98000 00001|Asha/);
   const p = poster.makePoster({ name: '<img src=x>', age: '', last_seen: '', wearing: '', contact_phone: '' }, poster.posterFields({}, filed, en, 'en', false), en);
   assert.ok(!poster.posterHtml(p).includes('<img src=x>'));
 });

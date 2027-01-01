@@ -9,7 +9,8 @@ import type { Say } from './words';
 
 export type ShareDetails = { name: string; age: string; last_seen: string; wearing: string; contact_phone: string };
 export type PosterFields = {
-  fir_number: string; station_name: string; station_phone: string; looks: string; contact_phone: string; lang: string;
+  fir_number: string; station_name: string; station_phone: string; looks: string; lang: string;
+  contact_phone: string; contact_name: string; gender: string; also_called: string; travel: string; languages: string; vehicle: string;
 };
 
 /** Keeps a name, date or number in one piece inside a line written from right to
