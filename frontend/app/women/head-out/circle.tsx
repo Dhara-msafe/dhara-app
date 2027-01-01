@@ -42,7 +42,7 @@ import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { useGuideScroll, ScreenGuide, type GuideStep } from '@/src/guide/ScreenGuide';
 import { guideRef } from '@/src/guide/guideRegistry';
 import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
-import { agreeBgNotice, BG_NOTICE_NEEDED, bgNoticeAgreed, bgNoticeDeclined, clearBgNoticeDecline } from '@/src/women/bgNotice';
+import { agreeBgNotice, BG_NOTICE_NEEDED, bgNoticeAgreed, bgNoticeDeclined, clearBgNoticeDecline, setTripLocationOff, tripLocationOff } from '@/src/women/bgNotice';
 import { DurationWheelSheet, formatDuration } from '@/src/familyJourney/TimeWheelPicker';
 
 const c = theme.colors;
@@ -108,6 +108,7 @@ export default function TrustedCircleAndRules() {
   const router = useRouter();
   const { token: authToken, user } = useAuth();
   const [showBgNotice, setShowBgNotice] = useState(false);
+  const [locOff, setLocOff] = useState(false);
 
   const draft = useHeadOutWizard(s => s.destination);
   const selectedRecipientIds = useHeadOutWizard(s => s.selectedRecipientIds);
@@ -207,6 +208,8 @@ export default function TrustedCircleAndRules() {
     if (!draft.label.trim() || starting) return;
     setStarting(true);
     clearBgNoticeDecline();
+    const shareOff = tripLocationOff();
+    setTripLocationOff(false);
     const session = {
       destination: draft.label.trim(),
       startTime: Date.now(),
@@ -221,7 +224,8 @@ export default function TrustedCircleAndRules() {
       // 14 Dec 2026 (owner): starting the journey IS the go-ahead to share
       // live location (the line above Start says so). No second
       // "Allow for this journey" step on the active screen.
-      locationConsent: true,
+      // "Not now" on Step 1's reminder: this trip starts without sharing.
+      ...(shareOff ? { locationOff: true } : { locationConsent: true }),
       ...(bgDeclined && { bgDeclined: true }),
     };
     await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session)).catch(() => {});
@@ -239,6 +243,7 @@ export default function TrustedCircleAndRules() {
   }, [draft, durationMins, remindBeforeMins, autoNotifyOnNoResponse, selectedRecipientIds, starting, resetWizard, router]);
 
   const handleStartJourney = useCallback(async () => {
+    if (tripLocationOff()) { await startJourney(false); return; }
     if (BG_NOTICE_NEEDED && !(await bgNoticeAgreed(user?.id))) {
       // Answered on Step 1 already: keep that answer for this trip.
       if (bgNoticeDeclined()) { await startJourney(true); return; }
@@ -531,7 +536,7 @@ export default function TrustedCircleAndRules() {
                 label="Destination"
                 value={`${draft.label.trim()}${draft.latitude == null ? ' (no map point — words only)' : ''}`}
                 editLabel="Change destination"
-                onEdit={() => { setShowRecap(false); router.push('/women/head-out/destination'); }}
+                onEdit={() => { setShowRecap(false); router.push('/women/head-out/destination?editing=1' as any); }}
               />
               <RecapRow
                 icon="radio-button-off-outline"
@@ -576,9 +581,26 @@ export default function TrustedCircleAndRules() {
               />
             </ScrollView>
 
+            {locOff ? (
+              <View style={styles.recapOff} testID="headout-recap-location-off">
+                <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapOffTxt}>
+                  Location is off for this trip. Your circle will not see where you are.
+                </Text>
+                <Pressable
+                  testID="headout-recap-location-on"
+                  style={(s) => [styles.recapOffBtn, focusRingStyle(s)]}
+                  onPress={() => { setTripLocationOff(false); setLocOff(false); }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Share my location on this trip"
+                >
+                  <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapOffBtnTxt}>Share my location</Text>
+                </Pressable>
+              </View>
+            ) : (
             <Text testID="headout-recap-sharing" maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.recapSharing}>
               When you start, DHARA shares your live location and route with the people you picked, until you tap "I've arrived". It keeps working with the app in the background.
             </Text>
+            )}
 
             <Pressable
               ref={guideRef('ho.recapStart')}
@@ -622,7 +644,7 @@ export default function TrustedCircleAndRules() {
           testID="headout-start-journey"
           style={(s) => [styles.startBtn, starting && styles.startBtnDisabled, focusRingStyle(s)]}
           disabled={starting}
-          onPress={() => setShowRecap(true)}
+          onPress={() => { setLocOff(tripLocationOff()); setShowRecap(true); }}
           accessibilityRole="button"
           accessibilityLabel="Review and start journey"
         >
@@ -774,6 +796,10 @@ const styles = StyleSheet.create({
     padding: 16, gap: 14, maxHeight: '85%',
   },
   recapTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: c.ink },
+  recapOff: { borderWidth: 1.5, borderColor: c.navy, borderRadius: 12, padding: 12, gap: 8 },
+  recapOffTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, lineHeight: 20, color: c.navy },
+  recapOffBtn: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
+  recapOffBtnTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.navy, textDecorationLine: 'underline' },
   recapSharing: { fontSize: 12, lineHeight: 17, color: theme.colors.onSurfaceSecondary, marginTop: 12 },
   recapRow: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,

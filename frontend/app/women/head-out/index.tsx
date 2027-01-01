@@ -193,6 +193,9 @@ interface HeadOutSession {
    * reopening the app mid-journey keeps sharing instead of silently stopping
    * until she taps Allow again. Cleared with the session when it ends. */
   locationConsent?: boolean;
+  /** She chose "Not now" on the location reminder: nothing is shared until
+   * she taps Allow on the trip screen. */
+  locationOff?: boolean;
   /** 29 Dec 2026: she said no to sharing with the app closed, so this journey
    * shares only while DHARA is open. */
   bgDeclined?: boolean;
@@ -1137,7 +1140,7 @@ export default function HeadOut() {
   const autoConsentTried = useRef(false);
   useEffect(() => {
     if (!GO1B_GPS_ENABLED || !session || expired || session.pendingSafe) return;
-    if (locationConsentGiven || autoConsentTried.current) return;
+    if (locationConsentGiven || session.locationOff || autoConsentTried.current) return;
     if (bgTrackingOffered && !journeyToken) return;   // wait for the server journey
     autoConsentTried.current = true;
     (async () => {
