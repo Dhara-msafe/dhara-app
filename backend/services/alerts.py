@@ -58,7 +58,7 @@ async def send_ops_alert(title: str, detail: str, *, severity: str = "warning") 
             async with httpx.AsyncClient(timeout=10) as client:
                 await client.post(
                     OPS_ALERT_SLACK_WEBHOOK_URL,
-                    json={"text": f"{icon} *Dhara Ops Alert* — {title}\n{detail}\n_{ts}_"},
+                    json={"text": f"{icon} *DHARA Ops Alert* — {title}\n{detail}\n_{ts}_"},
                 )
         except Exception as e:
             logger.warning("[ops_alerts] slack send failed: %s", e)
@@ -72,12 +72,12 @@ async def send_ops_alert(title: str, detail: str, *, severity: str = "warning") 
                     '<tr><td align="center">'
                     '<table role="presentation" width="100%" style="max-width:520px;background:#FFFFFF;'
                     'border-radius:12px;padding:28px;font-family:Arial,Helvetica,sans-serif;color:#12203A">'
-                    f'<tr><td style="font-size:20px;font-weight:700;padding-bottom:10px">{icon} Dhara Ops Alert</td></tr>'
+                    f'<tr><td style="font-size:20px;font-weight:700;padding-bottom:10px">{icon} DHARA Ops Alert</td></tr>'
                     f'<tr><td style="font-size:15px;font-weight:700;padding-bottom:6px">{title}</td></tr>'
                     f'<tr><td style="font-size:14px;line-height:20px;color:#374151;white-space:pre-line">{detail}</td></tr>'
                     f'<tr><td style="font-size:12px;color:#8A93A6;padding-top:16px">{ts}</td></tr>'
                     "</table></td></tr></table>"
                 )
-                await send_email(to=OPS_ALERT_EMAIL, subject=f"[Dhara Ops] {title}", html=html)
+                await send_email(to=OPS_ALERT_EMAIL, subject=f"[DHARA Ops] {title}", html=html)
         except Exception as e:
             logger.warning("[ops_alerts] email send failed: %s", e)
