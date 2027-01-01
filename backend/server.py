@@ -1083,6 +1083,11 @@ async def export_messages_csv(x_admin_key: Optional[str] = Header(None)):
     async for s in db.sessions.find({}, projection={"id": 1, "user_id": 1}):
         session_index[s["id"]] = s.get("user_id", "")
 
+    # Chat text only for people who said yes to staff reading their chats.
+    # Ids only: no name, email or phone is read here.
+    from api.admin_dashboard_router import NOT_SHARED
+    agreed = set(await db.users.distinct("id", {"consent_purposes.review": True}))
+
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow([
@@ -1113,8 +1118,8 @@ async def export_messages_csv(x_admin_key: Optional[str] = Header(None)):
             uid,
             m.get("role", ""),
             status,
-            (m.get("content") or "").replace("\r", " ").replace("\n", " ")[:2000],
-            cit_labels,
+            (m.get("content") or "").replace("\r", " ").replace("\n", " ")[:2000] if uid in agreed else NOT_SHARED,
+            cit_labels if uid in agreed else "",
             sid,
         ])
     buffer.seek(0)

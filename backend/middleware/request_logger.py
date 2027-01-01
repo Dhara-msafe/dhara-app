@@ -214,7 +214,9 @@ async def _write_log(
         # ── Build body fields (only when DEBUG_LOG_BODIES=true) ───────────────
         req_body_obj: object = None
         res_body_obj: object = None
-        if store_bodies:
+        # Never for questions, answers or complaints: staff may read those only
+        # when the person agreed to it.
+        if store_bodies and not path.startswith(("/api/chat", "/api/sessions", "/api/fir", "/api/scan", "/api/visitor")):
             if binary_body:
                 req_body_obj = "<binary body not captured>"
             elif req_raw:

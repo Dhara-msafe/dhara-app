@@ -15,7 +15,7 @@ test('under 18: AI, drafts, accounts and Head Out are closed; help and rights st
 
 test('the emergency warning is word for word and on every safety screen', () => {
   assert.ok(read('src/components/EmergencyWarning.tsx').includes("'In danger? Call 112 now. DHARA is not an emergency service, and nobody at DHARA is watching your journey. Alerts can be delayed or may fail.'"));
-  for (const f of ['app/emergency.tsx', 'app/women/silent-alert.tsx', 'app/women/code-phrase.tsx', ...['index', 'destination', 'radius', 'circle'].map((n) => `app/women/head-out/${n}.tsx`)]) {
+  for (const f of ['app/emergency.tsx', 'app/women/silent-alert.tsx', 'app/women/code-phrase.tsx', ...['index', 'destination', 'radius', 'circle', 'practice'].map((n) => `app/women/head-out/${n}.tsx`)]) {
     assert.match(read(f), /<EmergencyWarning( dark)? \/>/, f);
   }
 });
