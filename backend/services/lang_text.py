@@ -124,7 +124,9 @@ def say_part(text: str, lang: str | None) -> str:
         value = words.value(str(text))
         if value != text:
             return value
-        return " ".join(words.say(s) for s in re.split(r"(?<=[.?!])\s+(?=[A-Z])", str(text)))
+        # A live link has no full stop after it, so the sentence after it is split off too.
+        return " ".join(words.say(s) for s in
+                        re.split(r"(?<=[.?!])\s+(?=[A-Z])|\s+(?=If you cannot reach)", str(text)))
     except Exception as e:
         logger.warning("[lang_text] part left in English: %s", type(e).__name__)
         return text
