@@ -15,8 +15,10 @@ import { focusRingStyle } from '@/src/a11yFocus';
 
 const c = theme.colors;
 
-export function BgTrackingDisclosure({ visible, onAgree, onDecline, onDismiss }: {
+export function BgTrackingDisclosure({ visible, atSetup = false, onAgree, onDecline, onDismiss }: {
   visible: boolean;
+  /** Shown on the first set-up screen, before any journey is planned. */
+  atSetup?: boolean;
   /** User agreed — the OS permission dialogs may now be shown. */
   onAgree: () => void;
   /** User declined — journey continues with in-app-only sharing. */
@@ -43,14 +45,15 @@ export function BgTrackingDisclosure({ visible, onAgree, onDecline, onDismiss }:
           {/* Play prominent-disclosure wording: data type, purpose, and the
               closed/not-in-use clause, in the user's own terms. */}
           <Text style={styles.body}>
-            DHARA collects location data to share your live location with the
-            Trusted Circle members you picked for this journey — even when the
-            app is closed or not in use.
+            {atSetup
+              ? 'DHARA collects location data to share your live location with the Trusted Circle members you pick, only during a Head Out journey you start, even when the app is closed or not in use.'
+              : 'DHARA collects location data to share your live location with the Trusted Circle members you picked for this journey — even when the app is closed or not in use.'}
           </Text>
           <Text style={styles.bodyMuted}>
             A notification stays visible the whole time. Sharing stops
             when you arrive or end the journey.
           </Text>
+          {atSetup && <Text style={styles.body}>{'If you agree, tap "Allow all the time" on the next screen.'}</Text>}
           <Pressable
             testID="headout-bg-disclosure-agree"
             style={(s) => [styles.agreeBtn, focusRingStyle(s)]}

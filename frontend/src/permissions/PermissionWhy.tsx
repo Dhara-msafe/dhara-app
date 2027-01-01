@@ -27,7 +27,7 @@ const c = theme.colors;
 
 export type WhyKind = 'microphone' | 'location' | 'notifications';
 type State = 'granted' | 'ask' | 'blocked';
-type Card = { kind: WhyKind; mode: 'why' | 'blocked'; resolve: (ok: boolean) => void };
+type Card = { kind: WhyKind; mode: 'why' | 'blocked' | 'share' | 'shareWhy'; resolve: (ok: boolean) => void };
 
 let current: Card | null = null;
 const listeners = new Set<(c: Card | null) => void>();
@@ -72,10 +72,9 @@ export async function permissionState(kind: WhyKind): Promise<State> {
  * phone's own pop-up). false = stop (Not now, or turned off in settings and
  * `blockedCard` explained it).
  */
-export async function askWithWhy(kind: WhyKind, opts: { blockedCard?: boolean; everyTime?: boolean } = {}): Promise<boolean> {
+export async function askWithWhy(kind: WhyKind, opts: { blockedCard?: boolean } = {}): Promise<boolean> {
   const st = await permissionState(kind);
-  // everyTime: the card is a reminder too, so it shows even when already allowed.
-  if (st === 'granted') return opts.everyTime ? show(kind, 'why') : true;
+  if (st === 'granted') return true;
   if (st === 'blocked') {
     if (opts.blockedCard === false) return true; // the caller has its own "turned off" screen
     await show(kind, 'blocked');
@@ -83,6 +82,20 @@ export async function askWithWhy(kind: WhyKind, opts: { blockedCard?: boolean; e
   }
   const ok = await show(kind, 'why');
   if (ok && Platform.OS === 'web') AsyncStorage.setItem(WEB_SAID_YES(kind), '1').catch(() => {});
+  return ok;
+}
+
+/**
+ * Head Out, every time it opens: says the live location is shared on this
+ * trip, with OK and Cancel. Cancel (or the cross) explains why it is needed,
+ * with OK again; leaving that one keeps location off. It asks the phone for
+ * nothing: permissions belong to the first set-up screen.
+ */
+export async function confirmShareLocation(): Promise<boolean> {
+  // Turned off in the phone's settings: the page itself explains that.
+  if ((await permissionState('location')) === 'blocked') return true;
+  const ok = (await show('location', 'share')) || (await show('location', 'shareWhy'));
+  if (ok && Platform.OS === 'web') AsyncStorage.setItem(WEB_SAID_YES('location'), '1').catch(() => {});
   return ok;
 }
 
@@ -123,13 +136,19 @@ export function PermissionWhyHost() {
     notifications: { title: X.notifOff, body: X.notifOffBody },
   }[card.kind];
   const blocked = card.mode === 'blocked';
-  const title = blocked ? off.title : why.title;
-  const body = blocked ? off.body : why.body;
+  const share = card.mode === 'share', shareWhy = card.mode === 'shareWhy';
+  const title = blocked ? off.title : share ? 'Your live location is shared on this trip'
+    : shareWhy ? 'Why is location needed?' : why.title;
+  const body = blocked ? off.body
+    : shareWhy ? 'So your circle can see where you are and reach you if you need help. DHARA shares it only during this trip. Without it, they will not know where you are.'
+    : why.body;
+  const no = blocked ? X.close : share ? 'Cancel' : shareWhy ? 'Continue without location' : X.notNow;
+  const yes = blocked ? X.openSettings : share || shareWhy ? 'OK' : why.allow;
 
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={() => close(false)}>
       <View style={st.backdrop}>
-        <View style={st.card} testID={`perm-why-${card.kind}`} accessibilityViewIsModal>
+        <View style={st.card} testID={share || shareWhy ? `headout-${card.mode}` : `perm-why-${card.kind}`} accessibilityViewIsModal>
           <View style={[st.head, rtl && { flexDirection: 'row-reverse' }]}>
             <View style={[st.icon, blocked && { backgroundColor: '#FDECEC' }]}>
               <Ionicons name={blocked ? (`${ICON[card.kind]}-off-outline` as any) : (`${ICON[card.kind]}-outline` as any)} size={22} color={blocked ? '#B42318' : c.darkGold} />
@@ -150,7 +169,7 @@ export function PermissionWhyHost() {
           {blocked && Platform.OS === 'web' && <Text style={[st.hint, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{X.webBlocked}</Text>}
           <View style={[st.btns, rtl && { flexDirection: 'row-reverse' }]}>
             <Pressable onPress={() => close(false)} accessibilityRole="button" testID="perm-why-later" style={[st.btn, st.ghost]}>
-              <Text style={st.ghostText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{blocked ? X.close : X.notNow}</Text>
+              <Text style={st.ghostText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{no}</Text>
             </Pressable>
             {!(blocked && Platform.OS === 'web') && (
               <Pressable
@@ -161,7 +180,7 @@ export function PermissionWhyHost() {
                 testID="perm-why-allow"
                 style={[st.btn, st.main]}
               >
-                <Text style={st.mainText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{blocked ? X.openSettings : why.allow}</Text>
+                <Text style={st.mainText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{yes}</Text>
               </Pressable>
             )}
           </View>
