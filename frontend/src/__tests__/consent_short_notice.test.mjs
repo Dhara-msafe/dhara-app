@@ -9,7 +9,7 @@ import path from 'node:path';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (f) => readFileSync(path.join(root, f), 'utf8');
 const strings = read('src/consentStrings.ts');
-const all = JSON.parse(strings.slice(strings.indexOf('= {\n', strings.indexOf('export const consentStrings:')) + 2).trim().replace(/;$/, ''));
+const all = JSON.parse(strings.slice(strings.indexOf('= {\n', strings.indexOf('export const consentStrings:')) + 2).split('\n};')[0] + '\n}');
 const screen = read('app/consent.tsx');
 const LANGS = ['en', 'hi', 'mr', 'te', 'ta', 'kn', 'ml', 'bn', 'gu', 'pa', 'or', 'as', 'ne', 'ur', 'sd', 'mai', 'kok', 'sa', 'doi', 'ks'];
 
@@ -37,7 +37,7 @@ test('screen: points, five closed rows, one terms link, no updates switch', () =
   assert.equal((screen.match(/onPress=\{\(\) => setShowTerms\(true\)\}/g) || []).length, 1);
   assert.doesNotMatch(screen, /consent-updates-switch/);
   // An earlier updates choice is still sent back unchanged.
-  assert.match(screen, /body: JSON\.stringify\(\{ analytics, updates \}\)/);
+  assert.match(screen, /body: JSON\.stringify\(\{ analytics, updates, review \}\)/);
   const rows = read('src/components/ConsentNoticeRows.tsx');
   assert.match(rows, /useState<Record<string, boolean>>\(\{\}\)/);
   assert.match(rows, /aria-expanded=\{isOpen\} accessibilityState=\{\{ expanded: isOpen \}\}/);

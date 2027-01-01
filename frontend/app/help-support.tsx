@@ -35,7 +35,7 @@ export const FAQS: { q: string; a: string }[] = [
   { q: 'Who is in my trusted circle?', a: 'Up to 3 people you invite from Me > Trusted circle. They get your alerts only after they accept your invitation.' },
   { q: 'What is the Evidence Locker?', a: 'A PIN-locked place on your phone for photos, videos and recordings. Files are encrypted on your phone and nothing is uploaded unless you choose to.' },
   { q: 'How do I change the language?', a: 'Go to Me > Language and pick one. Answers and voice follow your choice.' },
-  { q: 'Is my data safe?', a: 'Your data is encrypted and stored in India. You can see, download or delete it from Me > Privacy & Security > My Data.' },
+  { q: 'Is my data safe?', a: 'Your data is encrypted and stored in India. You can see or download it in Me > Privacy & Security > My Data, and delete your account in Settings > Delete my account.' },
 ];
 
 export default function HelpSupport() {

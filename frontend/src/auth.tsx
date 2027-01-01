@@ -52,7 +52,7 @@ const AUTO_SPEAK_KEY = 'dhara_auto_speak';
 const TTS_VOLUME_KEY = 'dhara_tts_volume';
 const TTS_VOICE_KEY  = 'dhara_tts_voice';
 
-export type User = { id: string; dhara_id?: string | null; email: string; name: string; phone?: string; gender?: string | null; dob?: string | null; language: string; state?: string | null; state_name?: string; is_grandfathered?: boolean; is_pro?: boolean; pro_since?: string | null; pro_samples_used?: number; pro_samples_limit?: number; pro_samples_remaining?: number; drafts_used?: number; drafts_free_limit?: number; drafts_remaining?: number; daily_queries_cap?: number | null; daily_queries_left?: number | null; daily_questions_cap?: number | null; daily_questions_left?: number | null; daily_voice_cap?: number | null; daily_voice_left?: number | null; terms_accepted?: boolean; terms_version?: string; legal_terms_version?: string | null; terms_accepted_at?: string; is_guest?: boolean; guest_question_count?: number; guest_question_limit?: number; guest_expires_at?: string; photo_url?: string | null; has_password?: boolean; has_firebase?: boolean; consent_purposes?: { core?: boolean; analytics?: boolean; updates?: boolean } };
+export type User = { id: string; dhara_id?: string | null; email: string; name: string; phone?: string; gender?: string | null; dob?: string | null; language: string; state?: string | null; state_name?: string; is_grandfathered?: boolean; is_pro?: boolean; pro_since?: string | null; pro_samples_used?: number; pro_samples_limit?: number; pro_samples_remaining?: number; drafts_used?: number; drafts_free_limit?: number; drafts_remaining?: number; daily_queries_cap?: number | null; daily_queries_left?: number | null; daily_questions_cap?: number | null; daily_questions_left?: number | null; daily_voice_cap?: number | null; daily_voice_left?: number | null; terms_accepted?: boolean; terms_version?: string; legal_terms_version?: string | null; terms_accepted_at?: string; is_guest?: boolean; guest_question_count?: number; guest_question_limit?: number; guest_expires_at?: string; photo_url?: string | null; has_password?: boolean; has_firebase?: boolean; consent_purposes?: { core?: boolean; analytics?: boolean; updates?: boolean; review?: boolean } };
 export type Language = { code: string; name: string; native: string; tts: string };
 export type ModelChoice = { label: string; recommended?: boolean };
 
@@ -90,8 +90,9 @@ type AuthCtx = {
   forceLogout: () => Promise<void>;
   // B-91: true right after this phone's signed-in account was deleted, so the
   // login screen says "Your account has been deleted" however it is reached.
-  accountDeletedNotice: boolean;
-  logoutAfterAccountDeletion: () => Promise<void>;
+  // 'guest' = a guest erased their questions (gone at once, no 30 days).
+  accountDeletedNotice: boolean | 'guest';
+  logoutAfterAccountDeletion: (guest?: boolean) => Promise<void>;
 };
 
 export type TtsVoiceMode = 'cloud' | 'device-female' | 'device-male';
@@ -135,7 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ttsVolume, setTtsVolumeState] = useState<number>(1.0);
   const [ttsVoiceMode, setTtsVoiceModeState] = useState<TtsVoiceMode>('cloud');
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
-  const [accountDeletedNotice, setAccountDeletedNotice] = useState<boolean>(false);
+  const [accountDeletedNotice, setAccountDeletedNotice] = useState<boolean | 'guest'>(false);
   // W1-J04: a failed Google sign-in on the web (the page returns from Google)
   // used to fail silently; the login screen now shows why.
   const [googleError, setGoogleError] = useState<{ message: string; minor: boolean } | null>(null);
@@ -592,7 +593,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const r = await _fetchAuth(`${API}/api/auth/guest`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ language: langCode || language.code || 'en' }),
+      // Only reached after "I am 18 or older" on the privacy notice.
+      body: JSON.stringify({ language: langCode || language.code || 'en', age_confirmed_18: true }),
     });
     if (!r.ok) throw new Error(await _extractError(r, 'Could not start guest session'));
     const data = await r.json();
@@ -710,8 +712,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // "no token -> /login" redirect, which can win over the caller's
   // /login?accountDeleted=1, and a late 401 on the deleted token then flags
   // sessionExpired. Keep the reason in auth state instead of only in the URL.
-  const logoutAfterAccountDeletion = useCallback(async () => {
-    setAccountDeletedNotice(true);
+  const logoutAfterAccountDeletion = useCallback(async (guest?: boolean) => {
+    setAccountDeletedNotice(guest ? 'guest' : true);
     setSessionExpired(false);
     await logout();
     setSessionExpired(false);

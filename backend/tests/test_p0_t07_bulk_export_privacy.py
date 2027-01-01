@@ -76,6 +76,7 @@ class TestBulkMessageExportNoLongerCombinesPiiWithConversation:
         # no longer even calls db.users.find for this export.
         monkeypatch.setattr(server, "_check_admin_key", lambda k: None)
         mock_db = MagicMock()
+        mock_db.users.distinct = AsyncMock(return_value=["u-001"])
         mock_db.sessions.find.return_value = _AsyncCursor([_SENSITIVE_SESSION])
         mock_db.messages.find.return_value.sort.return_value = _AsyncCursor([_SENSITIVE_MESSAGE])
         mock_db.users.find = MagicMock(side_effect=AssertionError("users collection must not be queried by this export"))
@@ -92,6 +93,7 @@ class TestBulkMessageExportNoLongerCombinesPiiWithConversation:
     async def test_output_contains_no_pii_columns_even_with_sensitive_content_present(self, monkeypatch):
         monkeypatch.setattr(server, "_check_admin_key", lambda k: None)
         mock_db = MagicMock()
+        mock_db.users.distinct = AsyncMock(return_value=["u-001"])
         mock_db.sessions.find.return_value = _AsyncCursor([_SENSITIVE_SESSION])
         mock_db.messages.find.return_value.sort.return_value = _AsyncCursor([_SENSITIVE_MESSAGE])
         monkeypatch.setattr(server, "db", mock_db)
@@ -106,12 +108,26 @@ class TestBulkMessageExportNoLongerCombinesPiiWithConversation:
         # No email/phone-shaped tokens anywhere in the export.
         assert "@" not in text
 
+    async def test_chat_text_is_hidden_unless_the_person_agreed_to_staff_reading(self, monkeypatch):
+        monkeypatch.setattr(server, "_check_admin_key", lambda k: None)
+        mock_db = MagicMock()
+        mock_db.users.distinct = AsyncMock(return_value=["someone-else"])
+        mock_db.sessions.find.return_value = _AsyncCursor([_SENSITIVE_SESSION])
+        mock_db.messages.find.return_value.sort.return_value = _AsyncCursor([_SENSITIVE_MESSAGE])
+        monkeypatch.setattr(server, "db", mock_db)
+
+        text = await _collect_csv_text(await server.export_messages_csv(x_admin_key="whatever"))
+        assert "PWDVA" not in text
+        assert "Hidden. This person has not agreed" in text
+        assert mock_db.users.distinct.call_args.args == ("id", {"consent_purposes.review": True})
+
     async def test_admin_key_check_is_still_enforced(self, monkeypatch):
         # Confirms the (unchanged, out-of-scope) auth mechanism is still
         # actually called — this fix must not accidentally bypass it.
         calls = []
         monkeypatch.setattr(server, "_check_admin_key", lambda k: calls.append(k))
         mock_db = MagicMock()
+        mock_db.users.distinct = AsyncMock(return_value=["u-001"])
         mock_db.sessions.find.return_value = _AsyncCursor([])
         mock_db.messages.find.return_value.sort.return_value = _AsyncCursor([])
         monkeypatch.setattr(server, "db", mock_db)

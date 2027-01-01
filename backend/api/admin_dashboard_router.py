@@ -87,6 +87,7 @@ def _require(request: Request, key: Optional[str]) -> None:
     if not key or not hmac.compare_digest(key.encode(), secret.encode()):
         _fails[ip].append(now)
         raise HTTPException(401, "Wrong admin key.")
+    _set_from(request)
 
 
 def _require_tools(request: Request, key: Optional[str]) -> None:
@@ -165,6 +166,34 @@ def iso(v: Any) -> Optional[str]:
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# ── "Count from" (31 Dec 2026, Callistus: start the dashboard fresh for new
+# testing WITHOUT deleting anything). The page sends X-Dash-From (ISO time,
+# kept in the browser only); every tab then counts only what happened after
+# it. Nothing is written to the database. Accounts lists are not cut.
+import contextvars as _cv
+_FROM: "_cv.ContextVar[Optional[datetime]]" = _cv.ContextVar("dash_from", default=None)
+
+
+def _set_from(request: Request) -> None:
+    raw = (request.headers.get("x-dash-from") or "").strip()
+    d = to_dt(raw) if raw else None
+    _FROM.set(d if d and d <= _now() + timedelta(minutes=5) else None)
+
+
+def _floor(d: datetime) -> datetime:
+    """The later of `d` and the Count-from time."""
+    f = _FROM.get()
+    return f if f and f > d else d
+
+
+def _after_from(v: Any) -> bool:
+    f = _FROM.get()
+    if not f:
+        return True
+    d = to_dt(v)
+    return bool(d and d >= f)
 
 
 # ── Page ──────────────────────────────────────────────────────────────────────
@@ -249,10 +278,10 @@ async def _all_users(limit: int = 20000) -> list[dict]:
 async def dash_summary(request: Request, x_admin_key: Optional[str] = Header(None)):
     _require(request, x_admin_key)
     now = _now()
-    day_ago = now - timedelta(hours=24)
-    week_ago = now - timedelta(days=7)
+    day_ago = _floor(now - timedelta(hours=24))
+    week_ago = _floor(now - timedelta(days=7))
     today = now.strftime("%Y-%m-%d")
-    month_ago_day = (now - timedelta(days=30)).strftime("%Y-%m-%d")
+    month_ago_day = _floor(now - timedelta(days=30)).strftime("%Y-%m-%d")
 
     users = await _all_users()
     real = [u for u in users if not u.get("is_guest")]
@@ -267,7 +296,7 @@ async def dash_summary(request: Request, x_admin_key: Optional[str] = Header(Non
         "google": sum(1 for u in real if "google" in (u.get("auth_provider") or "").lower()),
     }
     # Sign-ups per day, last 14 days
-    by_day = Counter(d.strftime("%Y-%m-%d") for d in created if d and d >= now - timedelta(days=14))
+    by_day = Counter(d.strftime("%Y-%m-%d") for d in created if d and d >= _floor(now - timedelta(days=14)))
     signups_14d = [
         {"day": (now - timedelta(days=i)).strftime("%Y-%m-%d"),
          "count": by_day.get((now - timedelta(days=i)).strftime("%Y-%m-%d"), 0)}
@@ -294,6 +323,10 @@ async def dash_summary(request: Request, x_admin_key: Optional[str] = Header(Non
 
     # Head Out
     live_trips = await db.safety_journeys.count_documents({"status": "in_progress"})
+    if _FROM.get():
+        live_trips = len([1 async for j in db.safety_journeys.find(
+            {"status": "in_progress"}, {"created_at": 1, "started_at": 1})
+            if _after_from(j.get("created_at") or j.get("started_at"))])
     trips_24h = await db.safety_journeys.count_documents({"created_at": {"$gte": day_ago.isoformat()}})
     alerts_24h = await db.safety_alerts.count_documents({"created_at": {"$gte": day_ago.isoformat()}})
 
@@ -308,9 +341,15 @@ async def dash_summary(request: Request, x_admin_key: Optional[str] = Header(Non
     async for e in db.email_log.find({"at": {"$gte": day_ago}}, {"outcome": 1}):
         emails[(e.get("outcome") or "").split(":")[0] or "unknown"] += 1
     codes_waiting = await db.email_verification_codes.count_documents({})
+    if _FROM.get():
+        # "Ask questions today" comes from a whole-day counter: count the
+        # questions after the Count-from time instead.
+        app_today = {"count": await db.messages.count_documents(
+            {"role": "user", "created_at": {"$gte": _floor(now.replace(hour=0, minute=0, second=0, microsecond=0)).isoformat()}})}
 
     return {
         "generated_at": now.isoformat(),
+        "count_from": iso(_FROM.get()),
         "accounts": acc,
         "signups_14d": signups_14d,
         "active_today": active_today,
@@ -385,7 +424,7 @@ async def dash_api_calls(request: Request, hours: int = 24, x_admin_key: Optiona
     _require(request, x_admin_key)
     hours = max(1, min(hours, 24 * 7))
     now = _now()
-    since = now - timedelta(hours=hours)
+    since = _floor(now - timedelta(hours=hours))
     per_hour: dict[str, list[int]] = {}
     for i in range(hours - 1, -1, -1):
         h = (now - timedelta(hours=i)).replace(minute=0, second=0, microsecond=0)
@@ -449,7 +488,7 @@ async def dash_trace(
     _require(request, x_admin_key)
     hours = max(1, min(hours, 24 * 7))
     limit = max(1, min(limit, 1000))
-    flt: dict = {"ts": {"$gte": _now() - timedelta(hours=hours)}}
+    flt: dict = {"ts": {"$gte": _floor(_now() - timedelta(hours=hours))}}
     q = (q or "").strip()
     if q:
         uid = q
@@ -496,7 +535,7 @@ async def dash_trace(
 @router.get("/admin/dash/errors")
 async def dash_errors(request: Request, x_admin_key: Optional[str] = Header(None)):
     _require(request, x_admin_key)
-    since = _now() - timedelta(days=7)
+    since = _floor(_now() - timedelta(days=7))
     crashes = []
     async for e in db.error_events.find({"created_at": {"$gte": since}}).sort("created_at", -1).limit(100):
         tb = e.get("traceback") or ""
@@ -523,6 +562,8 @@ async def dash_errors(request: Request, x_admin_key: Optional[str] = Header(None
     client = []
     try:
         async for c in db.client_error_logs.find({}).sort("created_at", -1).limit(50):
+            if not _after_from(c.get("created_at") or c.get("ts")):
+                continue
             client.append({
                 "ts": iso(c.get("created_at") or c.get("ts")),
                 "where": scrub_text(c.get("screen") or c.get("route") or c.get("source") or ""),
@@ -547,8 +588,9 @@ async def dash_head_out(request: Request, x_admin_key: Optional[str] = Header(No
         {}, {"_id": 0, "user_id": 1, "started_at": 1, "expected_checkin_at": 1, "status": 1,
              "safe_at": 1, "incident": 1, "recipient_link_ids": 1, "created_at": 1, "kind": 1},
     ).to_list(20000)
-    _floor = datetime.min.replace(tzinfo=timezone.utc)
-    raw.sort(key=lambda j: to_dt(j.get("created_at")) or to_dt(j.get("started_at")) or _floor, reverse=True)
+    _min = datetime.min.replace(tzinfo=timezone.utc)
+    raw = [j for j in raw if _after_from(j.get("created_at") or j.get("started_at"))]
+    raw.sort(key=lambda j: to_dt(j.get("created_at")) or to_dt(j.get("started_at")) or _min, reverse=True)
     per_day = Counter()
     for j in raw:
         d = to_dt(j.get("created_at")) or to_dt(j.get("started_at"))
@@ -574,7 +616,8 @@ async def dash_head_out(request: Request, x_admin_key: Optional[str] = Header(No
     araw = await db.safety_alerts.find(
         {}, {"_id": 0, "type": 1, "state": 1, "created_at": 1, "read_at": 1, "acknowledged_at": 1},
     ).sort("created_at", -1).limit(3000).to_list(3000)
-    araw.sort(key=lambda a: to_dt(a.get("created_at")) or _floor, reverse=True)
+    araw = [a for a in araw if _after_from(a.get("created_at"))]
+    araw.sort(key=lambda a: to_dt(a.get("created_at")) or _min, reverse=True)
     for a in araw[:150]:
         alerts.append({
             "ts": iso(a.get("created_at")), "type": a.get("type"), "state": a.get("state"),
@@ -592,8 +635,18 @@ async def dash_head_out(request: Request, x_admin_key: Optional[str] = Header(No
 # message") ──────────────────────────────────────────────────────────────────
 # Shows each question with DHARA's answer, who asked (Guest / Dhara ID), the
 # language, result and timing. Text is scrubbed (emails and long numbers
-# masked) and cut short. This is the one place the dashboard shows chat text:
-# it must be covered by the privacy policy before real users arrive.
+# masked) and cut short. This is the one place the dashboard shows chat text,
+# and only for people who said yes to staff reading their chats (the optional
+# "review" choice) and for the team's own QA testers.
+
+NOT_SHARED = "Hidden. This person has not agreed to staff reading their chats."
+
+
+def may_read_chats(u: Optional[dict], user_id: Optional[str]) -> bool:
+    import rag_retrieval as rag
+    if ((u or {}).get("consent_purposes") or {}).get("review") is True:
+        return True
+    return bool(user_id) and user_id in (rag.env_qa_users() | rag.dashboard_qa_users())
 
 _STATUS_WORDS = {
     "ok": "Answered", "error": "Error", "refused_no_corpus": "Refused: no law found",
@@ -608,7 +661,7 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
     _require(request, x_admin_key)
     days = max(1, min(days, 30))
     limit = max(1, min(limit, 500))
-    since = (_now() - timedelta(days=days)).isoformat()
+    since = _floor(_now() - timedelta(days=days)).isoformat()
     ist = timezone(timedelta(hours=5, minutes=30))
 
     uflt: dict = {"role": "user", "created_at": {"$gte": since}}
@@ -621,7 +674,7 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
 
     # Per-day counts (questions), last 14 days, from the same collection.
     per_day = Counter()
-    since14 = (_now() - timedelta(days=14)).isoformat()
+    since14 = _floor(_now() - timedelta(days=14)).isoformat()
     async for m in db.messages.find({"role": "user", "created_at": {"$gte": since14}, **({"user_id": uflt["user_id"]} if "user_id" in uflt else {})},
                                     {"_id": 0, "created_at": 1}):
         d = to_dt(m.get("created_at"))
@@ -647,7 +700,7 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
     for lst in answers.values():
         lst.sort(key=lambda a: a.get("created_at") or "")
     uids = list({m.get("user_id") for m in qs if m.get("user_id")})
-    users = {u["id"]: u async for u in db.users.find({"id": {"$in": uids}}, _USER_FIELDS)}
+    users = {u["id"]: u async for u in db.users.find({"id": {"$in": uids}}, {**_USER_FIELDS, "consent_purposes": 1})}
 
     rows = []
     guests = refused = errors = 0
@@ -658,6 +711,7 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
         u = users.get(m.get("user_id")) or {}
         is_guest = bool(u.get("is_guest"))
         guests += is_guest
+        shared = may_read_chats(u, m.get("user_id"))
         st = (ans or {}).get("status") or m.get("status") or ""
         if st.startswith("refused") or st == "blocked_paywall":
             refused += 1
@@ -676,8 +730,9 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
             "dhara_id": u.get("dhara_id") or "",
             "language": m.get("language") or "",
             "mode": m.get("mode") or "",
-            "question": scrub_text(m.get("content"), 500),
-            "answer": scrub_text((ans or {}).get("content"), 700) if ans else "",
+            "shared": shared,
+            "question": scrub_text(m.get("content"), 500) if shared else NOT_SHARED,
+            "answer": scrub_text((ans or {}).get("content"), 700) if ans and shared else "",
             "result": _STATUS_WORDS.get(st, st or "No answer saved"),
             "result_kind": "ok" if st == "ok" else ("er" if st == "error" or not ans else "w"),
             "seconds": secs,
@@ -698,13 +753,14 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
 
 @router.get("/admin/dash/answer-reports")
 async def dash_answer_reports(request: Request, x_admin_key: Optional[str] = Header(None)):
-    from api.answer_reports_router import REASONS
+    from api.answer_reports_router import KINDS, REASONS
     _require(request, x_admin_key)
     rows = await db.answer_reports.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
     return {
         "new": await db.answer_reports.count_documents({"status": "new"}),
         "rows": [{
             "id": r["id"], "ts": r.get("created_at"), "status": r.get("status") or "new",
+            "kind": KINDS.get(r.get("kind") or "answer", "Ask answer"),
             "reason": REASONS.get(r.get("reason"), r.get("reason") or ""),
             "language": r.get("language") or "",
             "question": scrub_text(r.get("question"), 500),
@@ -728,8 +784,9 @@ async def dash_answer_report_checked(report_id: str, request: Request, x_admin_k
 async def dash_messages(request: Request, x_admin_key: Optional[str] = Header(None)):
     _require(request, x_admin_key)
     wa = []
+    _f = _FROM.get()
     async for m in db.whatsapp_messages.find(
-        {}, {"_id": 0, "created_at": 1, "template": 1, "alert_type": 1, "to": 1, "status": 1,
+        {"created_at": {"$gte": _f.isoformat()}} if _f else {}, {"_id": 0, "created_at": 1, "template": 1, "alert_type": 1, "to": 1, "status": 1,
              "meta_status": 1, "reason": 1, "http": 1, "error_code": 1, "error": 1},
     ).sort("created_at", -1).limit(200):
         wa.append({
@@ -741,7 +798,7 @@ async def dash_messages(request: Request, x_admin_key: Optional[str] = Header(No
             "why": scrub_text(m.get("reason") or m.get("error") or m.get("error_code") or m.get("http") or ""),
         })
     emails = []
-    async for e in db.email_log.find({}, {"_id": 0}).sort("at", -1).limit(200):
+    async for e in db.email_log.find({"at": {"$gte": _f}} if _f else {}, {"_id": 0}).sort("at", -1).limit(200):
         emails.append({"ts": iso(e.get("at")), "type": e.get("type") or "", "to": e.get("to") or "",
                        "status": e.get("outcome") or ""})
     pending = []
@@ -904,7 +961,7 @@ async def dash_qa_testers(request: Request, x_admin_key: Optional[str] = Header(
             "added_at": iso((added.get(uid) or {}).get("added_at")),
             "source": "dashboard" if uid in added else "server setting",
         })
-    since = (_now() - timedelta(days=7)).isoformat()
+    since = _floor(_now() - timedelta(days=7)).isoformat()
     everyone = rag.record_all()
     recs = []
     if all_ids or everyone:
@@ -916,7 +973,7 @@ async def dash_qa_testers(request: Request, x_admin_key: Optional[str] = Header(
         ).sort("created_at", -1).limit(200).to_list(200)
         extra = {m.get("user_id") for m in msgs} - set(users)
         if extra:
-            async for u in db.users.find({"id": {"$in": list(extra)}}, _USER_FIELDS):
+            async for u in db.users.find({"id": {"$in": list(extra)}}, {**_USER_FIELDS, "consent_purposes": 1}):
                 users[u["id"]] = u
         for m in msgs:
             rm = m.get("retrieval_meta") or {}
@@ -933,7 +990,7 @@ async def dash_qa_testers(request: Request, x_admin_key: Optional[str] = Header(
                 "sections": [
                     (f"{x.get('act','')} s.{x.get('section','')}".strip() + (f" ({x.get('source')})" if x.get("source") else ""))
                     for x in (rm.get("sections_used") or [])
-                ][:6],
+                ][:6] if may_read_chats(mu, m.get("user_id")) else [],
             })
     st = rag.status()
     return {

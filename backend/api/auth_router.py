@@ -63,6 +63,8 @@ class LoginIn(BaseModel):
 
 class GuestStartIn(BaseModel):
     language: str = "en"
+    # The app's age choice. Older app versions do not send it.
+    age_confirmed_18: Optional[bool] = None
 
 class ForgotPasswordIn(BaseModel):
     email: EmailStr
@@ -246,6 +248,8 @@ GUEST_IP_DAILY_LIMIT = 15
 
 @router.post("/auth/guest", response_model=AuthOut)
 async def start_guest(body: GuestStartIn, request: Request):
+    if body.age_confirmed_18 is False:
+        raise HTTPException(403, {"code": "minor_blocked", "message": "Asking questions is only for people aged 18 or older."})
     # B-32: request.client.host is the SHARED in-cluster ingress address, so the
     # old counter was one bucket for every user of the app. Use the same real
     # client address as login protection; if it cannot be established, skip the
@@ -442,6 +446,17 @@ async def delete_account_in_app(body: DeleteAccountIn, user: dict = Depends(curr
     Firebase accounts have no DHARA password: the app re-checks the password
     with Firebase and sends the fresh ID token instead, so deletion needs no
     email at all."""
+    if user.get("is_guest"):
+        # A guest has no password or email to prove anything with and cannot
+        # sign in again to undo it, so everything goes now, not after 30 days.
+        await hard_delete_user(db, user["id"], keep_fir_grace=False)
+        await db.consent_log.insert_one({
+            "user_id": user["id"], "anon_id": None, "event": "withdrawal",
+            "notice_version": user.get("terms_version", ""),
+            "purposes": {"core": False, "analytics": False, "updates": False, "review": False},
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+        return {"deleted": True}
     if body.id_token:
         from api.firebase_auth_router import verify_recent_reauth
         if not await verify_recent_reauth(body.id_token, user):
