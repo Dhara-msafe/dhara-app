@@ -7,7 +7,7 @@
  * what they can use right now without an account, and that an account with a
  * parent or guardian is coming. Open to everyone: no sign-in, no consent gate.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,19 +15,19 @@ import { SafeAreaView } from '@/src/ui/SafeAreaView';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { ConsentPublicHelp } from '@/src/components/ConsentPublicHelp';
 import { consentCopy } from '@/src/consentCopy';
-import { useAuth } from '@/src/auth';
+import { API_BASE, useAuth } from '@/src/auth';
 import { comingSoonFor } from '@/src/preview/comingSoon';
 import { theme } from '@/src/theme';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { setUnder18, useUnder18 } from '@/src/under18';
-import { dobProblem, formatDobInput, UNDER_18_DOB_MSG } from '@/src/profileCompletion';
+import { dobProblem, formatDobInput, missingProfileFields, UNDER_18_DOB_MSG } from '@/src/profileCompletion';
 
 // Darker grey than the theme's: small text here must reach 4.5:1 on cream.
 const c = { ...theme.colors, muted: theme.colors.disabledFg };
 
 export default function UnderEighteen() {
   const router = useRouter();
-  const { language } = useAuth();
+  const { language, loading, token, user, logout } = useAuth();
   const lang = consentCopy[language?.code] ? language.code : 'en';
   const copy = consentCopy[lang];
   const [help, setHelp] = useState<'emergency' | 'rights' | null>(null);
@@ -37,6 +37,21 @@ export default function UnderEighteen() {
   const [fixing, setFixing] = useState(false);
   const [dob, setDob] = useState('');
   const [dobMsg, setDobMsg] = useState<string | null>(null);
+  // Google sign-in makes the account before the age is asked. If this phone is
+  // signed in to an account with no date of birth, close it on the server and
+  // sign out. Offline: it is tried again the next time this page opens.
+  const [accountClosed, setAccountClosed] = useState(false);
+  const closing = useRef(false);
+  const mustClose = !!closed && !loading && !!token && !!user && !user.is_guest && missingProfileFields(user).includes('dob');
+  useEffect(() => {
+    if (!mustClose || closing.current) return;
+    closing.current = true;
+    void fetch(`${API_BASE}/api/account/under-18`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+      .then(async (r) => { if (r.ok) { setAccountClosed(true); await logout(); } })
+      .catch(() => { /* offline */ })
+      .finally(() => { closing.current = false; });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mustClose]);
   const correctAge = () => {
     const problem = dobProblem(dob);
     if (problem) { setDobMsg(problem === UNDER_18_DOB_MSG ? 'This date shows you are under 18, so the rest of DHARA stays closed.' : problem); return; }
@@ -63,6 +78,13 @@ export default function UnderEighteen() {
         <Text style={styles.lead}>
           You don't need an account to stay safe or to learn your rights. These are open to everyone, of any age.
         </Text>
+
+        {accountClosed && (
+          <View style={styles.soon} testID="under18-account-closed">
+            <Text accessibilityLiveRegion="polite" style={styles.soonTitle}>Your account is closed</Text>
+            <Text style={styles.soonBody}>You are signed out, and the account and its details are being erased.</Text>
+          </View>
+        )}
 
         <Text style={styles.section}>USE NOW, NO ACCOUNT NEEDED</Text>
         <Row testID="under18-sos" icon="alert-circle-outline" title="SOS and emergency numbers"
@@ -120,7 +142,7 @@ export default function UnderEighteen() {
           </>
         )}
       </ScrollView>
-      <ConsentPublicHelp mode={help} onClose={() => setHelp(null)} copy={copy} lang={lang} />
+      <ConsentPublicHelp mode={help} onClose={() => setHelp(null)} copy={copy} lang={lang} backLabel="Back" />
     </SafeAreaView>
   );
 }

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { openToUnder18 } from '../under18Routes.ts';
+import { HELPLINES } from '../helplines.ts';
 import { phraseNotice } from '../safety/phraseNoticeText.ts';
 
 const read = (f: string) => readFileSync(f, 'utf8');
@@ -36,4 +37,15 @@ test('small text on the consent and under-18 pages reaches 4.5:1', () => {
   const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
   for (const bg of ['cream', 'surface', 'background', 'divider']) assert.ok(ratio(hex('disabledFg'), hex(bg)) >= 4.5, `${bg} ${ratio(hex('disabledFg'), hex(bg))}`);
   for (const f of ['src/consentStyles.ts', 'app/under-18.tsx', 'src/components/ConsentPublicHelp.tsx', 'src/components/ConsentTermsModal.tsx']) assert.match(read(f), /theme\.colors\.disabledFg/, f);
+});
+
+test('under 18: every helpline is listed, every way in locks the app, and a just-made account is closed', () => {
+  assert.deepEqual(HELPLINES.map((h) => h.num), ['1098', '181', '1930', '14416']);
+  assert.match(read('src/components/ConsentPublicHelp.tsx'), /num: '112'.*\.\.\.HELPLINES/);
+  assert.match(read('app/emergency.tsx'), /const calls = HELPLINES;/);
+  const page = read('app/under-18.tsx');
+  assert.match(page, /<ConsentPublicHelp .*backLabel="Back"/, 'not "Back to consent": it opens from the under-18 page');
+  assert.match(page, /api\/account\/under-18/);
+  for (const f of ['signup', 'login', 'complete-profile']) assert.match(read(`app/${f}.tsx`), /void setUnder18\(true\);/, f);
+  assert.equal(openToUnder18('complete-profile'), false, 'the layout moves on to the under-18 page');
 });

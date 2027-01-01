@@ -194,6 +194,8 @@ function ConsentGuard() {
   prevUserId.current = user?.id;
 
   useEffect(() => {
+    // Under 18: their account was just closed, so the under-18 rule below decides.
+    if (under18) justSignedOut.current = false;
     if (justSignedOut.current && !user) {
       // Once Sign in is showing, the normal rules apply again (e.g. "Create an
       // account" from there still asks for the notice first).

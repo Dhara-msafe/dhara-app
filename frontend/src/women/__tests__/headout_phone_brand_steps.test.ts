@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { brandFor, brandStepsDone, boldParts } from '../phoneBrandSteps';
+import { brandFor, brandStepsDone, boldParts, withoutBatteryStep } from '../phoneBrandSteps';
 import { readinessItems, popupCopy, type ReadinessSnapshot } from '../locationReadiness';
 
 test('brand from the phone: names she knows', () => {
@@ -68,4 +68,11 @@ test('readiness: brand line only for brands that need it, until ticked', () => {
   assert.equal(readinessItems({ ...vivo, brandDone: true }).some((i) => i.key === 'brand'), false);
   // No background tracking (e.g. iPhone): never asked.
   assert.equal(readinessItems({ ...vivo, wantsBackground: false }).some((i) => i.key === 'brand'), false);
+});
+
+test('battery already allowed at first opening: that step is not asked again', () => {
+  const left = (m: string) => withoutBatteryStep(brandFor(m, m)!).steps.length;
+  assert.deepEqual([left('vivo'), left('samsung'), left('TECNO'), left('OPPO')], [2, 2, 1, 3]);
+  const tecno = { ...base, brandGuide: withoutBatteryStep(brandFor('TECNO', 'TECNO')!), brandDone: false };
+  assert.equal(popupCopy(readinessItems(tecno).find((i) => i.key === 'brand')!, tecno, 'android').title, 'Tecno phone settings');
 });

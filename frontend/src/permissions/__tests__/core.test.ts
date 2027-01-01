@@ -28,12 +28,16 @@ test('parseSetupNext keeps known destinations and falls back to login', () => {
 });
 
 test('setup asks every permission up front, "all the time" right after while-open location', () => {
-  assert.deepEqual(PERMISSION_ITEMS.map((p) => p.key), ['microphone', 'camera', 'location', 'background_location', 'notifications']);
+  assert.deepEqual(PERMISSION_ITEMS.map((p) => p.key), ['microphone', 'camera', 'location', 'background_location', 'notifications', 'battery']);
   assert.deepEqual(setupItems(true).map((p) => p.key), ['microphone', 'camera', 'location', 'background_location', 'notifications']);
 });
 
 test('no "all the time" card where locked-phone tracking does not exist', () => {
   assert.deepEqual(setupItems(false).map((p) => p.key), ['microphone', 'camera', 'location', 'notifications']);
+});
+
+test('battery "Unrestricted" is the last card, only where locked-phone tracking exists', () => {
+  assert.deepEqual(setupItems(false, true).map((p) => p.key), ['microphone', 'camera', 'location', 'notifications', 'battery']);
 });
 
 test('"all the time" card is a prominent disclosure: what, when, who, and that it works when closed', () => {
@@ -60,4 +64,27 @@ test('emergency fix: an old last-known position is not shared', () => {
 
 test('emergency fix: nothing at all gives null', () => {
   assert.equal(pickEmergencyFix(null, null, 5), null);
+});
+
+import { systemWords } from '../batteryWords.ts';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+
+test('battery helper names the button in the PHONE language, English when unknown', () => {
+  assert.equal(systemWords('te').allow, 'అనుమతించండి');
+  assert.equal(systemWords('en-IN').allow, 'Allow');
+  for (const x of ['sat', '', null, undefined]) assert.equal(systemWords(x).allow, 'Allow');
+});
+
+test('battery helper: its lines are in every app language, and every clip exists', () => {
+  const at = (p: string) => new URL(`../../../${p}`, import.meta.url);
+  const lists = readdirSync(at('src/lang/words/')).filter((f) => f !== 'districts.json');
+  assert.equal(lists.length, 22);
+  for (const f of lists) {
+    const w = JSON.parse(readFileSync(at(`src/lang/words/${f}`), 'utf8'));
+    for (const k of ['One last step', 'A small box will open. Tap "{0}".', 'This helps your live location keep working when your phone is locked.', 'OK, open the box', 'Listen', 'Stop', 'Not now']) assert.ok(w[k], `${f}: ${k}`);
+    assert.match(w['A small box will open. Tap "{0}".'], /\{0\}/, f);
+  }
+  const clips = [...readFileSync(at('src/permissions/batteryClips.ts'), 'utf8').matchAll(/assets\/audio\/battery\/\w+\.mp3/g)].map((m) => m[0]);
+  assert.equal(clips.length, 11);
+  for (const p of clips) assert.ok(existsSync(at(p)), p);
 });
