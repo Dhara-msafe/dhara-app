@@ -6,7 +6,7 @@ import { PageTitleRow } from '@/src/ui/PageTitleRow';
 import { useAuth } from '@/src/auth';
 import { INDIAN_STATES } from '@/src/indianStates';
 import { pickChildState, useChildState } from '@/src/children/childState';
-import { CHILD_PAGES, forState } from '@/src/children/pages';
+import { CHILD_PAGES, forChild, forState } from '@/src/children/pages';
 import { BlockView, GoButton, List, Row, StateBar, s } from '@/src/campus/ui';
 
 /** In two states newer child marriages are void. Everywhere else the person asks a court. */
@@ -28,7 +28,8 @@ function AlreadyMarried({ name, differs }: { name: string; differs?: string }) {
 export default function ChildrenPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const key = String(useLocalSearchParams<{ page: string }>().page);
+  const params = useLocalSearchParams<{ page: string; me?: string }>();
+  const key = String(params.page);
   const { code, name, info } = useChildState();
   const page = CHILD_PAGES[key];
   const back = () => (router.canGoBack() ? router.back() : router.replace('/children'));
@@ -48,7 +49,7 @@ export default function ChildrenPage() {
           </List>
         ) : page ? (
           <>
-            {page.blocks.map((b, i) => (
+            {(params.me ? forChild(page.blocks) : page.blocks).map((b, i) => (
               <BlockView key={i} block={forState(b, code)} notice={<AlreadyMarried name={name} differs={info.marriage} />} />
             ))}
             {key !== 'under-18' && <Text style={s.small}>This is general information, not legal advice.</Text>}

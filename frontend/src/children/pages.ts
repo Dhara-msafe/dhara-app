@@ -279,17 +279,21 @@ export const CHILD_PAGES: Record<string, Page> = {
       { t: 'h', text: 'What is happening?' },
       {
         t: 'facts', items: [
-          { title: 'Someone touches me', detail: 'In a way I do not want, or shows me sexual things', icon: 'hand-left-outline', to: '/children/sexual-abuse' },
-          { title: 'Someone hurts me', detail: 'Or nobody looks after me', icon: 'home-outline', to: '/children/hurt' },
-          { title: 'Someone has my pictures', detail: 'Or scares me online', icon: 'phone-portrait-outline', to: '/children/online' },
-          { title: 'They want me to marry', detail: 'Or I am already married', icon: 'calendar-outline', to: '/children/marriage' },
-          { title: 'I am made to work', detail: 'What the law says', icon: 'briefcase-outline', to: '/children/work' },
-          { title: 'I am hurt at school', detail: 'Hit or shamed by staff', icon: 'people-outline', to: '/children/school' },
+          { title: 'Someone touches me', detail: 'In a way I do not want, or shows me sexual things', icon: 'hand-left-outline', to: '/children/sexual-abuse?me=1' },
+          { title: 'Someone hurts me', detail: 'Or nobody looks after me', icon: 'home-outline', to: '/children/hurt?me=1' },
+          { title: 'Someone has my pictures', detail: 'Or scares me online', icon: 'phone-portrait-outline', to: '/children/online?me=1' },
+          { title: 'They want me to marry', detail: 'Or I am already married', icon: 'calendar-outline', to: '/children/marriage?me=1' },
+          { title: 'I am made to work', detail: 'What the law says', icon: 'briefcase-outline', to: '/children/work?me=1' },
+          { title: 'I am hurt at school', detail: 'Hit or shamed by staff', icon: 'people-outline', to: '/children/school?me=1' },
         ],
       },
     ],
   },
 };
+
+/** What a child sees on a page opened from "Are you under 18?": help and rights
+ *  only, no way into the drafting tools. */
+export const forChild = (blocks: Block[]) => blocks.filter((b) => b.t !== 'go');
 
 /** Lines that do not hold in this state are left out. */
 export function forState(block: Block, code: string | null): Block {

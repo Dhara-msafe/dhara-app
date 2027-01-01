@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { CHILD_PAGES, FIRST_CALL, FREE_LEGAL, STATE_HELP, forState } from '../children/pages';
+import { CHILD_PAGES, FIRST_CALL, FREE_LEGAL, STATE_HELP, forChild, forState } from '../children/pages';
 import { INDIAN_STATES } from '../indianStates';
 
 const read = (p: string) => readFileSync(p, 'utf8');
@@ -27,7 +27,7 @@ test('every button opens a page that exists', () => {
   ].filter(Boolean) as string[];
   assert.ok(to.length > 15);
   for (const t of to) {
-    const [, root, last] = t.split('/');
+    const [, root, last] = t.split('?')[0].split('/');
     assert.ok(root === 'children' ? CHILD_PAGES[last] : existsSync(`app/${root}`) || existsSync(`app/${root}.tsx`), t);
   }
   for (const i of items) if (i.url) assert.match(i.url, /^https:\/\/([\w-]+\.)*gov\.in(\/|$)/, i.title);
@@ -57,6 +57,16 @@ test('law points that need their limits', () => {
   assert.match(states.HR.marriage, /2022.*earlier one/);
   assert.match(JSON.stringify(CHILD_PAGES.marriage), /fined but not jailed, except in Karnataka/);
   assert.match(JSON.stringify(CHILD_PAGES.school), /aged 6 to 14/);
+});
+
+test('a child coming from "Are you under 18?" is never led to drafting, Ask or an account', () => {
+  const links = CHILD_PAGES['under-18'].blocks.flatMap((b) => (b.t === 'facts' ? b.items : [])).map((i) => i.to).filter(Boolean) as string[];
+  assert.ok(links.length >= 5);
+  for (const t of links) {
+    assert.match(t, /^\/children\/[\w-]+\?me=1$/);
+    const seen = forChild(CHILD_PAGES[t.split('?')[0].split('/')[2]].blocks);
+    assert.doesNotMatch(JSON.stringify(seen), /"to":/, t);
+  }
 });
 
 test('181 is left out for West Bengal only', () => {
