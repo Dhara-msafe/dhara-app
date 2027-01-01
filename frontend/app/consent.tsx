@@ -6,7 +6,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
-import { consentStrings, CONSENT_NOTICE_VERSION } from '@/src/consentStrings';
+import { consentStrings, CONSENT_NOTICE_VERSION, STAFF_REVIEW_CHOICE } from '@/src/consentStrings';
 import { consentCopy } from '@/src/consentCopy';
 import { CONSENT_ANON_KEY, saveConsentLocally } from '@/src/consentStorage';
 import { ConsentTermsModal } from '@/src/components/ConsentTermsModal';
@@ -26,7 +26,7 @@ import { grievanceOfficerName, grievanceContactEmail, isGrievanceContactPlacehol
 import { focusRingStyle } from '@/src/a11yFocus';
 import { goBackOr } from '@/src/goBackOr';
 import { isRtlLayout } from '@/src/lang/direction';
-import { isPermissionSetupDone } from '@/src/permissions/setup';
+import { loadUnder18, setUnder18 } from '@/src/under18';
 
 const colors = theme.colors;
 
@@ -79,6 +79,8 @@ export default function ConsentScreen() {
   const [analytics, setAnalytics] = useState(false);
   // No switch on screen: DHARA sends no updates today. An earlier choice is kept as it was.
   const [updates, setUpdates] = useState(false);
+  // May the DHARA team read this person's questions and answers? Off unless they turn it on.
+  const [review, setReview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
@@ -94,7 +96,15 @@ export default function ConsentScreen() {
     hydratedFromUser.current = true;
     setAnalytics(!!user.consent_purposes?.analytics);
     setUpdates(!!user.consent_purposes?.updates);
+    setReview(!!user.consent_purposes?.review);
   }, [isUpdateMode, user]);
+  // "Under 18" was chosen on this device before: back to the under-18 page.
+  useEffect(() => {
+    void loadUnder18().then((on) => { if (on) router.replace('/under-18' as any); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const under18 = !isUpdateMode && age === 'under18';
+  const pickAge = (value: '18+' | 'under18') => { setAge(value); void setUnder18(value === 'under18'); };
   const canContinue = age === '18+' && termsTicked && dataTicked;
   // 30 Dec 2026: the notice shows four main points and five rows that open to
   // the full text, so nothing is left out but the page stays short.
@@ -117,8 +127,7 @@ export default function ConsentScreen() {
           ? [{ id: 'consent-grievance-notice', text: fillPlaceholders(strings.grievance) }] : []),
       ] },
   ];
-  const guidance = age === 'under18' ? copy.under18
-    : !age ? copy.ageRequired : !termsTicked ? copy.termsRequired
+  const guidance = !age ? copy.ageRequired : !termsTicked ? copy.termsRequired
       : !dataTicked ? copy.dataRequired : copy.ready;
 
   // B-81: update-mode save — PATCH the two optional purposes via the
@@ -139,7 +148,7 @@ export default function ConsentScreen() {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ analytics, updates }),
+        body: JSON.stringify({ analytics, updates, review }),
       });
       if (!res.ok) throw new Error('Request failed');
       updateConsentCache(analytics);
@@ -165,7 +174,7 @@ export default function ConsentScreen() {
         anonId = `anon-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
         await AsyncStorage.setItem(CONSENT_ANON_KEY, anonId);
       }
-      const purposes = { core: true, analytics, updates };
+      const purposes = { core: true, analytics, updates, review };
       await saveConsentLocally(purposes, user?.id);
       // Sync the in-memory analytics consent cache immediately so trackEvent
       // honours the user's choice without waiting for an async re-read.
@@ -196,14 +205,7 @@ export default function ConsentScreen() {
           if (raw) resolvedToken = JSON.parse(raw) as string;
         } catch { /* storage unavailable; will redirect to login */ }
       }
-      // First-run permission setup (25 Nov): the first time this phone
-      // finishes the notice, show "Set up DHARA" (microphone, location,
-      // notifications) once, then carry on to the same destination as below.
-      if (!(await isPermissionSetupDone())) {
-        const dest = resolvedToken ? 'home' : next === 'signup' ? 'signup' : next === 'guest' ? 'guest' : 'login';
-        router.replace({ pathname: '/permissions-setup', params: { next: dest } } as any);
-        return;
-      }
+      // No permission is asked here: each feature asks when it is used.
       if (resolvedToken) { router.replace('/(tabs)/home'); return; }
       // 22 Nov (Vivek): the notice was opened by "Create an account" or
       // "Continue as guest" on a device that is already set up: carry on there.
@@ -270,7 +272,7 @@ export default function ConsentScreen() {
                   aria-checked={age === value} aria-disabled={saving}
                   accessibilityRole="radio" accessibilityState={{ checked: age === value, disabled: saving }} disabled={saving}
                   style={(state) => [styles.radioBtn, styles.radioHalf, age === value && styles.radioSelected, state.pressed && styles.pressed, focusRingStyle(state)]}
-                  onPress={() => setAge(value)}>
+                  onPress={() => pickAge(value)}>
                   <Ionicons name={age === value ? 'radio-button-on' : 'radio-button-off'} size={22} color={age === value ? colors.primary : colors.onSurfaceTertiary} />
                   <Text style={styles.radioLabel}>{value === '18+' ? strings.age_label : strings.age_under_label}</Text>
                 </Pressable>
@@ -283,12 +285,9 @@ export default function ConsentScreen() {
                 <Pressable testID="consent-public-rights" accessibilityRole="button" onPress={() => setHelp('rights')} style={(s) => [styles.helpButton, focusRingStyle(s)]}><Text style={styles.linkText}>{copy.rights}</Text></Pressable>
               </View>
               {/* 14 Dec 2026 (Callistus): a page for under-18s to check out. */}
-              <Pressable testID="consent-under18-page" accessibilityRole="link" onPress={() => router.push('/under-18' as any)} style={(s) => [styles.helpButton, focusRingStyle(s)]}>
-                <Text style={styles.linkText}>See everything you can use under 18 →</Text>
-              </Pressable>
             </View>}
 
-            <Pressable testID="consent-terms-checkbox" accessibilityRole="checkbox" aria-checked={termsTicked} aria-disabled={saving} accessibilityState={{ checked: termsTicked, disabled: saving }}
+            {!under18 && <><Pressable testID="consent-terms-checkbox" accessibilityRole="checkbox" aria-checked={termsTicked} aria-disabled={saving} accessibilityState={{ checked: termsTicked, disabled: saving }}
               {...(UI_V22_P4 ? { accessibilityLabel: strings.terms_checkbox } : {})}
               disabled={saving} style={(s) => [styles.checkRow, focusRingStyle(s)]} onPress={() => setTerms(v => !v)}>
               <Ionicons name={termsTicked ? 'checkbox' : 'square-outline'} size={24} color={colors.primary} />
@@ -299,14 +298,14 @@ export default function ConsentScreen() {
               disabled={saving} style={(s) => [styles.checkRow, focusRingStyle(s)]} onPress={() => setData(v => !v)}>
               <Ionicons name={dataTicked ? 'checkbox' : 'square-outline'} size={24} color={colors.primary} />
               <Text style={styles.checkLabel}>{strings.data_checkbox}</Text>
-            </Pressable>
+            </Pressable></>}
           </>
         )}
 
         {isUpdateMode && (
           <Text testID="consent-update-intro" style={styles.intro}>{copy.updateIntro}</Text>
         )}
-        <View style={styles.divider} />
+        {!under18 && <><View style={styles.divider} />
         <Text testID="consent-optional-heading" style={styles.optionalHeading}>{strings.optional_heading}</Text>
         <View style={styles.toggleRow}>
           <Text testID="consent-analytics-label" style={styles.toggleLabel}>{strings.optional_analytics}</Text>
@@ -314,7 +313,13 @@ export default function ConsentScreen() {
             {...(UI_V22_P4 ? (SWITCH_A11Y_PROPS ? { accessibilityRole: 'switch' as const, accessibilityState: { checked: analytics, disabled: saving } } : {}) : {})}
             trackColor={{ false: colors.border, true: colors.primary }} thumbColor={colors.onBrandPrimary} />
         </View>
-        {!isUpdateMode && (
+        <View style={styles.toggleRow}>
+          <Text testID="consent-review-label" style={styles.toggleLabel}>{STAFF_REVIEW_CHOICE}</Text>
+          <Switch testID="consent-review-switch" accessibilityLabel={STAFF_REVIEW_CHOICE} disabled={saving} value={review} onValueChange={setReview}
+            {...(UI_V22_P4 ? (SWITCH_A11Y_PROPS ? { accessibilityRole: 'switch' as const, accessibilityState: { checked: review, disabled: saving } } : {}) : {})}
+            trackColor={{ false: colors.border, true: colors.primary }} thumbColor={colors.onBrandPrimary} />
+        </View></>}
+        {!isUpdateMode && !under18 && (
           <View style={styles.smallPrint}>
             <Text testID="consent-disclaimer" style={styles.smallPrintText}>{strings.disclaimer}</Text>
             <Text testID="consent-record-note" style={styles.smallPrintText}>
@@ -335,6 +340,13 @@ export default function ConsentScreen() {
             style={(state) => [styles.continueBtn, state.pressed && styles.pressed, focusRingStyle(state)]} onPress={handleSavePrivacyChoices}>
             {saving ? <ActivityIndicator testID="consent-saving" color={colors.onBrandPrimary} />
               : <Text testID="consent-update-save-label" style={styles.continueText}>{copy.updateSaveButton}</Text>}
+          </Pressable>
+        </View>
+      ) : under18 ? (
+        <View testID="consent-under18-footer" style={styles.footer}>
+          <Pressable testID="consent-under18-page" accessibilityRole="button"
+            style={(state) => [styles.continueBtn, state.pressed && styles.pressed, focusRingStyle(state)]} onPress={() => router.replace('/under-18' as any)}>
+            <Text style={styles.continueText}>See what you can use</Text>
           </Pressable>
         </View>
       ) : (

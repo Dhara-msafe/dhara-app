@@ -57,5 +57,5 @@ test('the 112 handler (already wired by an earlier, separate fix) is untouched â
 test('tiles, QuickExit and the "I\'m safe" exit are untouched', () => {
   assert.match(screen, /onPress=\{\(\) => \{ t\.beforeNav\?\.\(\); router\.push\(t\.route as any\); \}\}/);
   assert.match(screen, /<QuickExit \/>/);
-  assert.match(screen, /onPress=\{\(\) => router\.replace\('\/\(tabs\)\/home'\)\} testID="im-safe"/);
+  assert.match(screen, /onPress=\{\(\) => router\.replace\(under18 \? '\/under-18' as any : '\/\(tabs\)\/home'\)\} testID="im-safe"/);
 });

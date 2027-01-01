@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
 import { UI_V22_P9, headOutBottomGutter } from '@/src/uiV22Flags';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
+import { EmergencyWarning } from '@/src/components/EmergencyWarning';
 import { StepStrip } from '@/src/ui/kit';
 import { useHeadOutWizard } from '@/src/women/headOutWizardStore';
 import { RADIUS_PRESETS, isPreset, CustomRadiusModal } from '@/src/women/DestinationPicker';
@@ -77,6 +78,7 @@ export default function ArrivalRadius() {
       {/* Redesign v3, stage 6: gold step bar, as in the prototype. */}
       <StepStrip step={2} total={3} />
       <ScrollView scrollEnabled={!mapActive} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]}>
+        <EmergencyWarning />
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.destTxt} numberOfLines={2}>{draft.label}</Text>
 
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>Planned arrival area</Text>

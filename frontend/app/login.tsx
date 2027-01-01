@@ -150,7 +150,7 @@ export default function Login() {
               <View style={styles.accountDeletedBanner} testID="account-deleted-banner">
                 <Ionicons name="checkmark-circle-outline" size={18} color={theme.colors.brand} />
                 <Text style={styles.accountDeletedText}>
-                  {`Your account will be deleted on ${typeof deleteOn === 'string' && deleteOn ? deleteOn : 'the 30th day from today'}. Changed your mind? Sign in before then to keep it.`}
+                  {accountDeletedNotice === 'guest' ? 'Your questions have been deleted.' : `Your account will be deleted on ${typeof deleteOn === 'string' && deleteOn ? deleteOn : 'the 30th day from today'}. Changed your mind? Sign in before then to keep it.`}
                 </Text>
               </View>
             ) : sessionExpired && (

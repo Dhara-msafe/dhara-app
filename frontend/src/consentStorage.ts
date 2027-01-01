@@ -17,7 +17,7 @@ export function isCurrentConsent(local: string | null, server?: string) {
 }
 
 export async function saveConsentLocally(
-  purposes: { core: boolean; analytics: boolean; updates: boolean }, userId?: string,
+  purposes: { core: boolean; analytics: boolean; updates: boolean; review: boolean }, userId?: string,
 ) {
   const prefsKey = userId ? `${CONSENT_PREFS_KEY}:${userId}` : CONSENT_PREFS_KEY;
   // Write the version last: it is the completion marker read by the guard.

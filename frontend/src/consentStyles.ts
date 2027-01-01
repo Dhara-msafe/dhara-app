@@ -6,7 +6,10 @@ import { createScaledStyles } from './fontScaling';
 import { UI_REVISION_V1 } from './designRevision';
 import { v22SectionLabel } from './v22SectionLabel';
 
-const colors = theme.colors;
+// Small grey text on this page needs 4.5:1 on cream, on the soft boxes and on
+// the grey button. The theme's grey (#64788A) gives 4.40 or less there; this one 5.1 or more.
+const GREY = theme.colors.disabledFg;
+const colors = { ...theme.colors, muted: GREY, onSurfaceSecondary: GREY, onSurfaceTertiary: GREY };
 const baseConsentStyles = {
   // ── Layout ─────────────────────────────────────────────────────────────────
   safe: { flex: 1, backgroundColor: colors.cream },

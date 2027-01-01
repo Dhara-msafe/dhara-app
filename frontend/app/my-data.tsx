@@ -57,7 +57,7 @@ const PRO_UPGRADE_ENABLED = process.env.EXPO_PUBLIC_PRO_UPGRADE_ENABLED === 'tru
 
 export default function MyDataScreen() {
   const router = useRouter();
-  const { token, loading: authLoading, forceLogout } = useAuth();
+  const { token, user, loading: authLoading, forceLogout } = useAuth();
   const [summary, setSummary] = useState<MyDataSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -208,6 +208,7 @@ export default function MyDataScreen() {
           <DataRow label="Terms version"  value={`v${consent.version || '1.0'}`} />
           <DataRow label="Agreed on"      value={consent.accepted_at ? new Date(consent.accepted_at).toLocaleDateString('en-IN') : '—'} />
           <DataRow label="Analytics"      value={consent.purposes?.analytics ? 'Yes' : 'No'} />
+          <DataRow label="Staff reading chats" value={consent.purposes?.review ? 'Yes' : 'No'} />
           <DataRow label="Updates"        value={consent.purposes?.updates   ? 'Yes' : 'No'} />
           {/* v2.2: withdraw UI requires backend consent-history endpoint — not yet implemented */}
           <DataRow label="Retained"     value="Indefinitely (legal proof)"  last />
@@ -288,10 +289,10 @@ export default function MyDataScreen() {
             style={(s) => [styles.deleteLink, s.pressed && { opacity: 0.7 }, focusRingStyle(s)]}
             onPress={() => router.push('/settings' as any)}
             accessibilityRole="button"
-            accessibilityLabel="Delete my account"
+            accessibilityLabel={user?.is_guest ? 'Delete my questions' : 'Delete my account'}
           >
             <Ionicons name="trash-outline" size={16} color={theme.colors.error} />
-            <Text style={styles.deleteLinkText}>Delete my account</Text>
+            <Text style={styles.deleteLinkText}>{user?.is_guest ? 'Delete my questions' : 'Delete my account'}</Text>
           </Pressable>
         </View>
 

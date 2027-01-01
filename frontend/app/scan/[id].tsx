@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/src/theme';
 import { useAuth, API_BASE } from '@/src/auth';
+import { ReportAnswer } from '@/src/chat/ReportAnswer';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { draftByType } from '@/src/drafts';
 
@@ -65,7 +66,7 @@ export default function ScanDetail() {
 function ScanDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { token, loading: authLoading } = useAuth();
+  const { token, language, loading: authLoading } = useAuth();
   const insets = useSafeAreaInsets();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -169,6 +170,9 @@ function ScanDetailScreen() {
                 <Text style={styles.extracted} selectable>{detail.reply}</Text>
               </View>
             ) : null}
+
+            <ReportAnswer kind={detail.reply || detail.mode === 'draft' ? 'draft' : 'scan'} messageId="scan-detail"
+              answer={[detail.summary, detail.action, detail.reply].filter(Boolean).join('\n\n')} token={token} language={language.code} />
 
             {detail.suggested_template && draftByType(detail.suggested_template) ? (
               <Pressable

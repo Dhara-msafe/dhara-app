@@ -10,6 +10,7 @@ import { pickEmergencyFix, EMERGENCY_FIX_TIMEOUT_MS } from '@/src/permissions/co
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
+import { EmergencyWarning } from '@/src/components/EmergencyWarning';
 import { getCircle, type Contact, getSilentAlertEvidencePref, setSilentAlertEvidencePref } from '@/src/women/api';
 import { listAcceptedRecipients, sendSilentAlert, type InviteLink } from '@/src/trustedCircle/api';
 import { crossAlert } from '@/src/utils/crossAlert';
@@ -141,6 +142,7 @@ export default function SilentAlert() {
     <View style={styles.root} testID="silent-alert-screen">
       <ScreenHeader title="Silent alert" subtitle="One tap tells your trusted circle you need help" />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+        <EmergencyWarning />
         <View style={styles.infoBox}>
           <Ionicons name="logo-whatsapp" size={20} color="#1E6B3A" />
           <Text testID="silent-alert-disclosure" style={styles.infoTxt}>Sends an alert to everyone in your trusted circle who accepted: in the DHARA app and on WhatsApp. Nothing is sent until you tap Send. Their phone may make a sound.</Text>

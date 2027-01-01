@@ -13,7 +13,7 @@ type Topic = {
   id: string; title: string; summary: string; law: string; points: string[];
   citations?: Citation[]; verified_at?: string | null; localized?: boolean; fallback_notice?: string | null;
 };
-const colors = theme.colors;
+const colors = { ...theme.colors, onSurfaceSecondary: theme.colors.disabledFg }; // 4.5:1 for small text
 
 /** Read-only public help, outside authenticated tabs; no personal information. */
 export function ConsentPublicHelp({ mode, onClose, copy, lang }: {

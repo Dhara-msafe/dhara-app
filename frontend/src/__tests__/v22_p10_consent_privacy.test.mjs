@@ -31,7 +31,7 @@ test('flag defaults OFF, declared above P8 (clean merges with flags appended at 
 });
 
 test('optional choices: badge + state chip only with the flag on, from existing state', () => {
-  assert.equal((dp.match(/\{UI_V22_P10 && <View style=\{styles\.p10OptionalBadge\}>/g) || []).length, 2);
+  assert.equal((dp.match(/\{UI_V22_P10 && <View style=\{styles\.p10OptionalBadge\}>/g) || []).length, 3);
   assert.match(dp, /\{UI_V22_P10 && <P10OptionalStatus on=\{analytics\} testID="consent-analytics-state" \/>\}/);
   assert.match(dp, /\{UI_V22_P10 && <P10OptionalStatus on=\{updates\} testID="consent-updates-state" \/>\}/);
   assert.match(dp, /\{on \? 'Agreed' : 'Not given'\}/);
@@ -46,7 +46,7 @@ test('uses the P1 consentState tokens; off never shown as withdrawn', () => {
 
 test('history chips say the state in words under the flag; old chips kept for flag off', () => {
   assert.match(dp, /\{name\}: \{on \? 'agreed' : 'not given'\}/);
-  assert.match(dp, /Analytics \{entry\.purposes\?\.analytics \? '✓' : '✗'\}/); // flag-off branch intact
+  assert.match(dp, /\{name\} \{on \? '✓' : '✗'\}/); // flag-off branch intact
   assert.match(dp, /\{UI_V22_P10 \? 'Core: agreed' : 'Core ✓'\}/);
 });
 

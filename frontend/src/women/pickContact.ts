@@ -1,11 +1,13 @@
 /**
  * "Pick from contacts" (15 Dec 2026, Callistus): opens the phone's own
  * contact picker; the person picks ONE contact and only that contact's
- * name, number and email are read. Nothing else from the phone book is
- * read or uploaded. Phone app only (the web has no contact picker).
+ * name and number are read (plus the email on the web and iPhone). Nothing
+ * else from the phone book is read or uploaded. Android needs no contacts
+ * permission for this (modules/phone-contact).
  */
 import { Platform } from 'react-native';
-import { choosePhone } from './contactPhone';
+import { requireOptionalNativeModule } from 'expo';
+import { choosePhone, cleanPickedPhone } from './contactPhone';
 export { cleanPickedPhone, choosePhone } from './contactPhone';
 
 export type PickedContact = { name: string; phone: string; email: string };
@@ -36,6 +38,17 @@ export async function pickContact(): Promise<PickResult> {
         phone: choosePhone((r.tel || []).map((n: string) => ({ number: n }))),
         email: String(r.email?.[0] || '').trim(),
       } };
+    } catch {
+      return { ok: false, reason: 'error' };
+    }
+  }
+  if (Platform.OS === 'android') {
+    try {
+      const M = requireOptionalNativeModule<{ pickPhone(): Promise<{ name: string; phone: string } | null> }>('DharaPhoneContact');
+      if (!M) return { ok: false, reason: 'unavailable' };
+      const r = await M.pickPhone();
+      if (!r) return { ok: false, reason: 'cancelled' };
+      return { ok: true, contact: { name: r.name.trim(), phone: cleanPickedPhone(r.phone), email: '' } };
     } catch {
       return { ok: false, reason: 'error' };
     }

@@ -26,6 +26,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { theme } from '@/src/theme';
 import { UI_V22_P9, headOutBottomGutter } from '@/src/uiV22Flags';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
+import { EmergencyWarning } from '@/src/components/EmergencyWarning';
 import { StepStrip } from '@/src/ui/kit';
 import { useAuth } from '@/src/auth';
 import { useHeadOutWizard } from '@/src/women/headOutWizardStore';
@@ -260,6 +261,7 @@ export default function TrustedCircleAndRules() {
       {/* Redesign v3, stage 6: gold step bar, as in the prototype. */}
       <StepStrip step={3} total={3} />
       <ScrollView ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]}>
+        <EmergencyWarning />
 
         {RECIPIENTS_ENABLED && (
           <View ref={guideRef('ho.people')} collapsable={false} style={{ gap: 4 }}>

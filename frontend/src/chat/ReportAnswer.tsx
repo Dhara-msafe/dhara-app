@@ -1,5 +1,6 @@
 /**
- * "Report" under an Ask answer (29 Dec 2026).
+ * "Report" under anything the AI wrote: Ask answers, complaint drafts, scan
+ * results and reply letters, translations.
  *
  * Google Play's AI-generated content policy asks for a way to report a bad AI
  * answer without leaving the app. Reports go to POST /api/chat/report-answer
@@ -13,7 +14,7 @@ import { API_BASE } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { fetchWithTimeout } from '@/src/utils/fetchTimeout';
-import { REPORT_REASONS, type ReportReason } from './reportReasons';
+import { REPORT_REASONS, REPORT_WORDS, type ReportKind, type ReportReason } from './reportReasons';
 
 const c = theme.colors;
 
@@ -24,9 +25,12 @@ type Props = {
   sessionId?: string | null;
   token: string | null;
   language: string;
+  /** What the AI wrote: an answer in Ask unless said otherwise. */
+  kind?: ReportKind;
 };
 
-export function ReportAnswer({ messageId, answer, question, sessionId, token, language }: Props) {
+export function ReportAnswer({ messageId, answer, question, sessionId, token, language, kind = 'answer' }: Props) {
+  const words = REPORT_WORDS[kind];
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
@@ -41,7 +45,7 @@ export function ReportAnswer({ messageId, answer, question, sessionId, token, la
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          reason, answer, question: question || '', note, session_id: sessionId || null, language, platform: Platform.OS,
+          kind, reason, answer, question: question || '', note, session_id: sessionId || null, language, platform: Platform.OS,
         }),
       });
       setState(res.ok ? 'sent' : 'failed');
@@ -60,11 +64,11 @@ export function ReportAnswer({ messageId, answer, question, sessionId, token, la
         onPress={() => setOpen(true)}
         disabled={sent && !open}
         accessibilityRole="button"
-        accessibilityLabel={sent ? 'Reported' : 'Report this answer'}
+        accessibilityLabel={sent ? 'Reported' : words.link}
         accessibilityState={{ disabled: sent }}
       >
         <Ionicons name={sent ? 'checkmark-circle-outline' : 'flag-outline'} size={16} color={c.muted} />
-        <Text style={styles.linkText}>{sent ? 'Reported' : 'Report'}</Text>
+        <Text style={styles.linkText}>{sent ? 'Reported' : kind === 'answer' ? 'Report' : words.link}</Text>
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -74,14 +78,14 @@ export function ReportAnswer({ messageId, answer, question, sessionId, token, la
               {sent ? (
                 <>
                   <Ionicons name="checkmark-circle" size={36} color={c.verifiedGreen} style={{ alignSelf: 'center' }} />
-                  <Text style={styles.title} testID="report-answer-thanks">Thank you. Our team will check this answer.</Text>
+                  <Text style={styles.title} testID="report-answer-thanks">{words.thanks}</Text>
                   <Pressable testID="report-answer-close" style={(s) => [styles.send, focusRingStyle(s)]} onPress={() => setOpen(false)} accessibilityRole="button">
                     <Text style={styles.sendText}>Close</Text>
                   </Pressable>
                 </>
               ) : (
                 <>
-                  <Text style={styles.title} accessibilityRole="header">What is wrong with this answer?</Text>
+                  <Text style={styles.title} accessibilityRole="header">{words.title}</Text>
                   {REPORT_REASONS.map((r) => (
                     <Pressable
                       key={r.key}
@@ -106,7 +110,7 @@ export function ReportAnswer({ messageId, answer, question, sessionId, token, la
                     multiline
                     maxLength={1000}
                   />
-                  <Text style={styles.small}>The DHARA team will see your question, this answer and your note.</Text>
+                  <Text style={styles.small}>{words.sees}</Text>
                   {state === 'failed' && (
                     <Text style={styles.error} testID="report-answer-error" accessibilityLiveRegion="polite">Could not send the report. Please try again.</Text>
                   )}

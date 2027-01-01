@@ -108,6 +108,10 @@ const USES = [
   'We do not sell your data.',
 ];
 
+/** Each optional use of data is its own choice, off at the start. */
+type Purpose = 'analytics' | 'updates' | 'review';
+const OPTIONAL_PURPOSES: [Purpose, string][] = [['analytics', 'Analytics'], ['review', 'Staff reading chats'], ['updates', 'Updates']];
+
 /** P10: consent state chip colours from theme.consentState (P1 tokens). */
 const CS = theme.consentState;
 function P10OptionalStatus({ on, testID }: { on: boolean; testID: string }) {
@@ -132,7 +136,7 @@ function p10ChipTone(on: boolean) {
 export default function DataPrivacyScreen() {
   const router = useRouter();
   const { from } = useLocalSearchParams<{ from?: string }>();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
 
   const [sec1Open, setSec1Open] = useState(false);
   const [sec2Open, setSec2Open] = useState(false);
@@ -146,6 +150,7 @@ export default function DataPrivacyScreen() {
   const [purposesSaving,  setPurposesSaving]  = useState(false);
   const [analytics, setAnalyticsState] = useState(false);
   const [updates,   setUpdatesState]   = useState(false);
+  const [review,    setReviewState]    = useState(false);
   // Current consent record (Screen 54)
   const [consentRecord, setConsentRecord] = useState<{
     version: string; accepted_at: string; purposes: Record<string, boolean>;
@@ -161,6 +166,7 @@ export default function DataPrivacyScreen() {
         const p = data.consent_purposes || {};
         setAnalyticsState(!!p.analytics);
         setUpdatesState(!!p.updates);
+        setReviewState(!!p.review);
         // Build consent record from user object
         setConsentRecord({
           version:     data.terms_version   || '',
@@ -175,7 +181,7 @@ export default function DataPrivacyScreen() {
   // ── Screen 55: Consent history ledger ────────────────────────────────────
   type HistoryEntry = {
     timestamp: string; event?: string;
-    purposes: { core?: boolean; analytics?: boolean; updates?: boolean };
+    purposes: { core?: boolean } & Partial<Record<Purpose, boolean>>;
     notice_version?: string; language?: string;
   };
   const [historyEntries,  setHistoryEntries]  = useState<HistoryEntry[]>([]);
@@ -210,13 +216,11 @@ export default function DataPrivacyScreen() {
   }, [historyOpen]);
 
   const handlePurposeToggle = useCallback(
-    async (field: 'analytics' | 'updates', value: boolean) => {
+    async (field: Purpose, value: boolean) => {
       if (!token || purposesSaving) return;
-      const next = field === 'analytics'
-        ? { analytics: value, updates }
-        : { analytics, updates: value };
-      if (field === 'analytics') setAnalyticsState(value);
-      else setUpdatesState(value);
+      const next = { analytics, updates, review, [field]: value };
+      const show = { analytics: setAnalyticsState, updates: setUpdatesState, review: setReviewState }[field];
+      show(value);
       setPurposesSaving(true);
       try {
         const res = await fetch(`${API_BASE}/api/user/privacy-choices`, {
@@ -237,14 +241,13 @@ export default function DataPrivacyScreen() {
         }
       } catch {
         // Revert on failure
-        if (field === 'analytics') setAnalyticsState(!value);
-        else setUpdatesState(!value);
+        show(!value);
         Alert.alert('Could not save', 'Please try again.');
       } finally {
         setPurposesSaving(false);
       }
     },
-    [token, purposesSaving, analytics, updates, historyEntries.length, historyShowAll, loadHistory],
+    [token, purposesSaving, analytics, updates, review, historyEntries.length, historyShowAll, loadHistory],
   );
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -460,14 +463,14 @@ export default function DataPrivacyScreen() {
           style={(s) => [styles.actionCard, styles.actionCardDestructive, s.pressed && { opacity: 0.8 }, focusRingStyle(s)]}
           onPress={handleDeleteAccount}
           accessibilityRole="button"
-          accessibilityLabel="Delete my account. Delete account and all data"
+          accessibilityLabel={user?.is_guest ? 'Delete my questions. Erases them at once' : 'Delete my account. Delete account and all data'}
         >
           <View style={[styles.actionIconWrap, { backgroundColor: '#FFF0F0' }]}>
             <Ionicons name="trash-outline" size={20} color={DESTRUCTIVE} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.actionTitle, { color: DESTRUCTIVE }]}>Delete my account</Text>
-            <Text style={styles.actionSub}>Delete account and all data</Text>
+            <Text style={[styles.actionTitle, { color: DESTRUCTIVE }]}>{user?.is_guest ? 'Delete my questions' : 'Delete my account'}</Text>
+            <Text style={styles.actionSub}>{user?.is_guest ? 'Erases them at once and takes back your consent' : 'Delete account and all data'}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={DESTRUCTIVE} />
         </Pressable>
@@ -551,6 +554,34 @@ export default function DataPrivacyScreen() {
               }
             </View>
 
+            {/* Staff reading chats toggle */}
+            <View style={styles.actionCard} testID="consent-review-card">
+              <View style={styles.actionIconWrap}>
+                <Ionicons name="eye-outline" size={20} color={PRIMARY} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={styles.p10TitleRow}>
+                  <Text style={styles.actionTitle}>Staff reading chats</Text>
+                  {UI_V22_P10 && <View style={styles.p10OptionalBadge}><Text style={styles.p10OptionalBadgeText}>Optional</Text></View>}
+                </View>
+                <Text style={styles.actionSub}>Let the DHARA team read your questions and answers to check quality</Text>
+                {UI_V22_P10 && <P10OptionalStatus on={review} testID="consent-review-state" />}
+              </View>
+              {purposesSaving
+                ? <ActivityIndicator size="small" color={PRIMARY} />
+                : (
+                  <Switch
+                    testID="consent-review-toggle"
+                    accessibilityLabel="Let the DHARA team read my questions and answers"
+                    value={review}
+                    onValueChange={v => handlePurposeToggle('review', v)}
+                    trackColor={{ true: PRIMARY, false: theme.colors.borderStrong }}
+                    thumbColor="#fff"
+                  />
+                )
+              }
+            </View>
+
             {/* Updates toggle */}
             <View style={styles.actionCard} testID="consent-updates-card">
               <View style={styles.actionIconWrap}>
@@ -611,32 +642,14 @@ export default function DataPrivacyScreen() {
                 <View style={[styles.chip, { backgroundColor: '#EEF5FF' }]}>
                   <Text style={[styles.chipText, { color: '#0D436B' }]}>Core ✓</Text>
                 </View>
-                <View style={[styles.chip,
-                  consentRecord?.purposes?.analytics
-                    ? { backgroundColor: '#EDFAF2' }
-                    : { backgroundColor: '#FFF0F0' }
-                ]}>
-                  <Text style={[styles.chipText,
-                    consentRecord?.purposes?.analytics
-                      ? { color: '#087951' }
-                      : { color: '#C73236' }
-                  ]}>
-                    Analytics {consentRecord?.purposes?.analytics ? '✓' : '✗'}
-                  </Text>
-                </View>
-                <View style={[styles.chip,
-                  consentRecord?.purposes?.updates
-                    ? { backgroundColor: '#EDFAF2' }
-                    : { backgroundColor: '#FFF0F0' }
-                ]}>
-                  <Text style={[styles.chipText,
-                    consentRecord?.purposes?.updates
-                      ? { color: '#087951' }
-                      : { color: '#C73236' }
-                  ]}>
-                    Updates {consentRecord?.purposes?.updates ? '✓' : '✗'}
-                  </Text>
-                </View>
+                {OPTIONAL_PURPOSES.map(([key, name]) => {
+                  const on = !!consentRecord?.purposes?.[key];
+                  return (
+                    <View key={key} style={[styles.chip, { backgroundColor: on ? '#EDFAF2' : '#FFF0F0' }]}>
+                      <Text style={[styles.chipText, { color: on ? '#087951' : '#C73236' }]}>{name} {on ? '✓' : '✗'}</Text>
+                    </View>
+                  );
+                })}
               </View>
             </View>
           </View>
@@ -693,44 +706,18 @@ export default function DataPrivacyScreen() {
                             <Text style={[styles.chipText, { color: UI_V22_P10 ? CS.agreed.fg : '#0D436B' }]}>{UI_V22_P10 ? 'Core: agreed' : 'Core ✓'}</Text>
                           </View>
                         )}
-                        {UI_V22_P10 ? (
-                          <>
-                            {([['Analytics', !!entry.purposes?.analytics], ['Updates', !!entry.purposes?.updates]] as const).map(([name, on]) => (
-                              <View key={name} style={[styles.chip, { backgroundColor: p10ChipTone(on).bg }]}>
-                                <Text style={[styles.chipText, { color: p10ChipTone(on).fg }]}>
-                                  {name}: {on ? 'agreed' : 'not given'}
-                                </Text>
-                              </View>
-                            ))}
-                          </>
-                        ) : (<>
-                        <View style={[styles.chip,
-                          entry.purposes?.analytics
-                            ? { backgroundColor: '#EDFAF2' }
-                            : { backgroundColor: '#EEF3FC' }
-                        ]}>
-                          <Text style={[styles.chipText,
-                            entry.purposes?.analytics
-                              ? { color: '#087951' }
-                              : { color: '#64788A' }
-                          ]}>
-                            Analytics {entry.purposes?.analytics ? '✓' : '✗'}
-                          </Text>
-                        </View>
-                        <View style={[styles.chip,
-                          entry.purposes?.updates
-                            ? { backgroundColor: '#EDFAF2' }
-                            : { backgroundColor: '#EEF3FC' }
-                        ]}>
-                          <Text style={[styles.chipText,
-                            entry.purposes?.updates
-                              ? { color: '#087951' }
-                              : { color: '#64788A' }
-                          ]}>
-                            Updates {entry.purposes?.updates ? '✓' : '✗'}
-                          </Text>
-                        </View>
-                        </>)}
+                        {OPTIONAL_PURPOSES.map(([key, name]) => {
+                          const on = !!entry.purposes?.[key];
+                          return UI_V22_P10 ? (
+                            <View key={key} style={[styles.chip, { backgroundColor: p10ChipTone(on).bg }]}>
+                              <Text style={[styles.chipText, { color: p10ChipTone(on).fg }]}>{name}: {on ? 'agreed' : 'not given'}</Text>
+                            </View>
+                          ) : (
+                            <View key={key} style={[styles.chip, { backgroundColor: on ? '#EDFAF2' : '#EEF3FC' }]}>
+                              <Text style={[styles.chipText, { color: on ? '#087951' : '#505B68' }]}>{name} {on ? '✓' : '✗'}</Text>
+                            </View>
+                          );
+                        })}
                       </View>
                       {entry.notice_version ? (
                         <Text style={styles.historyVersion}>Notice v{entry.notice_version}</Text>

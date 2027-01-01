@@ -13,6 +13,7 @@ import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE, useAuth } from '@/src/auth';
+import { ReportAnswer } from '@/src/chat/ReportAnswer';
 import { theme } from '@/src/theme';
 import { letterHtml } from '@/src/letterHtml';
 import { printHtml } from '@/src/letterPdf';
@@ -51,7 +52,7 @@ const HELPLINES = [
 export default function FIRResult() {
   const params = useLocalSearchParams<{ sessionId?: string }>();
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, language } = useAuth();
 
   // P0-Fix1: draft is fetched from the server, never from URL params
   const [draftText, setDraftText] = useState('');
@@ -337,6 +338,8 @@ export default function FIRResult() {
             <Text style={styles.letterNote}>The BNS sections named above are suggestions only. They are indicative and have not been separately verified. The investigating officer decides the final sections.</Text>
           )}
         </View>
+
+        <ReportAnswer kind="draft" messageId="fir-draft" answer={letterText} sessionId={sessionId} token={token} language={language.code} />
 
         {/* Action buttons */}
         <View style={styles.actions}>
