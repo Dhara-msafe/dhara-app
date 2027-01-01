@@ -36,7 +36,7 @@ import {
   type Perm, type ReadinessItem, type ReadinessKey, type ReadinessSnapshot,
 } from '@/src/women/locationReadiness';
 import {
-  brandFor, brandStepsDone, boldParts, BRAND_STEPS_DONE_KEY,
+  brandFor, brandStepsDone, withoutBatteryStep, boldParts, BRAND_STEPS_DONE_KEY,
   type BrandGuide, type BrandStepsDone,
 } from '@/src/women/phoneBrandSteps';
 
@@ -85,7 +85,8 @@ export async function readReadiness(askAllTheTime = true): Promise<ReadinessSnap
     Notifications.getPermissionsAsync().catch(() => null),
     wantsBackground ? Battery.isBatteryOptimizationEnabledAsync().catch(() => null) : Promise.resolve(null),
   ]);
-  const brandGuide = wantsBackground ? brandFor(Device.manufacturer, Device.brand) : null;
+  const brand = wantsBackground ? brandFor(Device.manufacturer, Device.brand) : null;
+  const brandGuide = brand && batteryOptimized === false ? withoutBatteryStep(brand) : brand;
   const brandDone = await readBrandDone(brandGuide);
   const acc = (fg as any)?.android?.accuracy as string | undefined;
   return {
@@ -160,7 +161,6 @@ export function LocationReadinessCard({ testID = 'headout-readiness', askAllTheT
           if (!bg.granted && bg.canAskAgain === false) await Linking.openSettings();
           break;
         }
-        case 'battery':
         case 'brand':
           await Linking.openSettings();
           break;
@@ -251,7 +251,7 @@ export function LocationReadinessCard({ testID = 'headout-readiness', askAllTheT
               )}
               <View style={[styles.popIcon, current.required ? styles.iconBad : styles.iconWarn]}>
                 <Ionicons
-                  name={current.key === 'notifications' ? 'notifications' : current.key === 'battery' ? 'battery-half' : current.key === 'brand' ? 'phone-portrait' : 'location'}
+                  name={current.key === 'notifications' ? 'notifications' : current.key === 'brand' ? 'phone-portrait' : 'location'}
                   size={26}
                   color={current.required ? c.emergencyRed : '#8A6A1E'}
                 />

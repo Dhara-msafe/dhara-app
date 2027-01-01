@@ -2465,7 +2465,7 @@ export default function HeadOut() {
                   )}
                   {/* 17 Dec 2026 (Callistus): live sharing must keep going with the
                       app closed or the phone locked. Asks for "Allow all the
-                      time" (and battery "Unrestricted") with plain reasons,
+                      time" with plain reasons (battery is asked at first opening),
                       and starts background sharing by itself once allowed. */}
                   {bgTrackingOffered && locationConsentGiven && !session?.bgDeclined && (
                     <KeepSharingCard

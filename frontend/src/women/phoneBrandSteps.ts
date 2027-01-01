@@ -140,6 +140,11 @@ export function brandFor(manufacturer: string | null | undefined, brand?: string
   return null;
 }
 
+/** Leaves out "Battery → Unrestricted" when the phone already has it (allowed on the first-run screen). */
+export function withoutBatteryStep(guide: BrandGuide): BrandGuide {
+  return { ...guide, steps: guide.steps.filter((s) => !s.includes('choose **"Unrestricted"**')) };
+}
+
 /** What she ticked, saved on the phone. */
 export interface BrandStepsDone { brand: BrandKey; build: string }
 export const BRAND_STEPS_DONE_KEY = 'dhara_headout_brand_steps_v1';

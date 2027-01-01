@@ -28,12 +28,16 @@ test('parseSetupNext keeps known destinations and falls back to login', () => {
 });
 
 test('setup asks every permission up front, "all the time" right after while-open location', () => {
-  assert.deepEqual(PERMISSION_ITEMS.map((p) => p.key), ['microphone', 'camera', 'location', 'background_location', 'notifications']);
+  assert.deepEqual(PERMISSION_ITEMS.map((p) => p.key), ['microphone', 'camera', 'location', 'background_location', 'notifications', 'battery']);
   assert.deepEqual(setupItems(true).map((p) => p.key), ['microphone', 'camera', 'location', 'background_location', 'notifications']);
 });
 
 test('no "all the time" card where locked-phone tracking does not exist', () => {
   assert.deepEqual(setupItems(false).map((p) => p.key), ['microphone', 'camera', 'location', 'notifications']);
+});
+
+test('battery "Unrestricted" is the last card, only where locked-phone tracking exists', () => {
+  assert.deepEqual(setupItems(false, true).map((p) => p.key), ['microphone', 'camera', 'location', 'notifications', 'battery']);
 });
 
 test('"all the time" card is a prominent disclosure: what, when, who, and that it works when closed', () => {

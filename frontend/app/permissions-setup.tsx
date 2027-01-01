@@ -2,7 +2,7 @@
  * First-run permission setup — shown once on a phone, right after the consent
  * page on first launch. Asks for microphone, camera, location (while the app
  * is open), location all the time (Android with Head Out locked-phone
- * tracking) and notifications with one "Allow" tap, explaining each first.
+ * tracking), notifications and battery "Unrestricted" with one "Allow" tap, explaining each first.
  * "Skip for now" is always available; every feature still asks again in
  * context if it was skipped or denied. See src/permissions/core.ts.
  */

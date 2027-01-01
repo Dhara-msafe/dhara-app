@@ -147,7 +147,7 @@ test('29 Dec 2026: the location notice comes before the first journey, and "not 
   assert.ok(gate.indexOf("if (answer === 'ask')") < gate.indexOf('return <LocationReadinessCard'));
   assert.match(gate, /askAllTheTime=\{answer === 'agreed'\}/);
   // First opening never asks for "all the time".
-  assert.match(read('src/permissions/setup.ts'), /return setupItems\(false\);/);
+  assert.match(read('src/permissions/setup.ts'), /return setupItems\(false, /);
   assert.match(circle, /onDecline=\{\(\) => \{ setShowBgNotice\(false\); void startJourney\(true\); \}\}/);
   // Declined: no auto-start, and no card that starts it by itself.
   const idx = read('app/women/head-out/index.tsx');

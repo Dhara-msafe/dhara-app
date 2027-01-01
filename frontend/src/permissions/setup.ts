@@ -7,13 +7,16 @@ import { AudioModule } from 'expo-audio';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
+import { HEADOUT_BG_TRACKING } from '@/src/women/headOutBgTracking';
+import { checkBattery, requestBattery } from './battery';
 import { setupItems, toOutcome, type PermissionItem, type PermissionKey, type PermissionOutcome } from './core';
 
 /** Permission cards for the first opening. */
 export function setupPermissionItems(): ReadonlyArray<PermissionItem> {
   // 29 Dec 2026: "all the time" is asked in Head Out, right after its location
   // notice (Google Play wants the notice first), not on first opening.
-  return setupItems(false);
+  // Battery "Unrestricted" is asked here and only here.
+  return setupItems(false, Platform.OS === 'android' && HEADOUT_BG_TRACKING);
 }
 
 /** Device-level (not per-account): permissions belong to the phone. */
@@ -38,6 +41,7 @@ export async function checkPermission(key: PermissionKey): Promise<PermissionOut
   if (key === 'camera') return toOutcome(await safe(() => ImagePicker.getCameraPermissionsAsync()));
   if (key === 'location') return toOutcome(await safe(() => Location.getForegroundPermissionsAsync()));
   if (key === 'background_location') return toOutcome(await safe(() => Location.getBackgroundPermissionsAsync()));
+  if (key === 'battery') return checkBattery();
   return toOutcome(await safe(() => Notifications.getPermissionsAsync()));
 }
 
@@ -53,6 +57,7 @@ export async function requestPermission(key: PermissionKey): Promise<PermissionO
     if ((await checkPermission('location')) !== 'granted') return now;
     return toOutcome(await safe(() => Location.requestBackgroundPermissionsAsync()));
   }
+  if (key === 'battery') return requestBattery();
   return toOutcome(await safe(() => Notifications.requestPermissionsAsync()));
 }
 
