@@ -5975,5 +5975,13 @@
  "Go back and fill them in": "फिन थांनानै आबुं खालाम",
  "The office should normally reply within 30 days. If someone's life or liberty is at risk, it must reply within 48 hours: write that clearly in your application.": "अफिसा सरासनस्रायै 30 साननि गेजेराव फिननाय होनांगौ। जुदि सोरबानि जिउ एबा उदांस्रिया खैफोदाव दङब्ला, 48 घन्टानि गेजेराव फिननांगौ: बेखौ आरजआव रोखायै लिर।",
  "DHARA writes to them in this language. Some WhatsApp messages are still in English.": "DHARA या बिसोरनो बे रावजों लिरो। माखासे WhatsApp मेसेजआ दासिमबो इंराजियाव थायो।",
- "DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.": "बिसोर एपआव सायखनाय रावजों DHARA या बिसोरनो लिरो। माखासे WhatsApp मेसेजआ दासिमबो इंराजियाव थायो।"
+ "DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.": "बिसोर एपआव सायखनाय रावजों DHARA या बिसोरनो लिरो। माखासे WhatsApp मेसेजआ दासिमबो इंराजियाव थायो।",
+ "You do not need to look any more. Thank you for your help.": "दा नागिरनांगौ नङा। नोंथांनि हेफाजाबनि थाखाय साबायखर।",
+ "{0} is missing": "{0} गोमाबाय",
+ "{0} is asking for your help.": "{0} आ नोंथांनि हेफाजाब बिगासिनो दं।",
+ "Last seen": "जोबथा नुनाय",
+ "Wearing": "गाननाय जोम",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} खौ नुयोब्ला सिगां 112 आव कल खालाम। बेनि उनाव {1} खौ {2} आव कल खालाम।",
+ "If you see {0}, call 112 first.": "{0} खौ नुयोब्ला सिगां 112 आव कल खालाम।",
+ "See the photo and details": "फट आरो खौरां नाय"
 }

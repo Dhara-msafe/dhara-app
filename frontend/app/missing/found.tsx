@@ -1,10 +1,11 @@
 /** Missing Person: the person is found. Last steps, then delete the report. */
 import { useAccountCopy } from '@/src/restore/useAccountCopy';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/src/theme';
+import { closeShare, readShare, type ShareState } from '@/src/missing/share';
 import { closeReport } from '@/src/missing/support';
 import { Body, Btn, CallBtn, Card, Gate, H1, H2, Notice, Page, Tick, ui } from '@/src/missing/ui';
 import { useMissing } from '@/src/missing/useMissing';
@@ -12,12 +13,30 @@ import { useMissing } from '@/src/missing/useMissing';
 export default function MissingFoundScreen() {
   const copy = useAccountCopy();
   const router = useRouter();
-  const { say, token, userId, loading } = useMissing();
+  const { say, support, token, userId, loading } = useMissing();
   const [told, setTold] = useState(false);
   const [posts, setPosts] = useState(false);
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [share, setShare] = useState<ShareState | null>(null);
+  const [telling, setTelling] = useState(false);
+  const [tellError, setTellError] = useState(false);
+  const draftId = support?.draftId;
+  useEffect(() => {
+    if (token && draftId) readShare(token, draftId).then(setShare, () => {});
+  }, [token, draftId]);
+  const waiting = (share?.people ?? []).filter((p) => p.told_at && !p.found_told);
+  const tell = async () => {
+    if (!token || !draftId) return;
+    setTelling(true); setTellError(false);
+    try {
+      const after = await closeShare(token, draftId, true);
+      setShare(after);
+      if (after?.people.some((p) => p.told_at && !p.found_told)) setTellError(true);
+    } catch { setTellError(true); }
+    finally { setTelling(false); }
+  };
   const close = async () => {
     if (!userId || !token) return;
     if (!sure) { setSure(true); return; }
@@ -33,6 +52,15 @@ export default function MissingFoundScreen() {
           <Tick testID="missing-found-police" on={told} onPress={() => setTold((v) => !v)} label={say('Tell the police station, so they can close the search')} />
           <Tick testID="missing-found-posts" on={posts} onPress={() => setPosts((v) => !v)} label={say('Take down any posters and shared posts')} />
         </Card>
+        {!!share?.people.length && (
+          <Card testID="missing-found-circle">
+            {waiting.length ? <>
+              <Body>{say('They hear that {name} is found, and no longer see the photo and details.')}</Body>
+              <Btn testID="missing-tell-found" icon="people" label={say('Tell them {name} is found')} onPress={tell} busy={telling} />
+            </> : <Body testID="missing-found-told">{say('They have been told that {name} is found.')}</Body>}
+            {tellError && <Notice testID="missing-tell-error">{say('Not everyone could be told. Please try again or call them.')}</Notice>}
+          </Card>
+        )}
         <Card>
           <H2>{say('Does {name} need help?')}</H2>
           <Body>{say('If they were hurt, taken or threatened, tell the police. Do not post about it.')}</Body>

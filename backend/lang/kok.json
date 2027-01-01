@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "नमस्कार {0}, <b>{1}</b> हांणी {2} हांगा \"हांव सुरक्षीत आसां\" दामलें. तांचो प्रवास अजून चालू आसा. तरीय काळजी जाल्यार तांकां कॉल करात.",
  "DHARA sign-in code: {0}": "DHARA साइन इन कोड: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "नमस्कार {0}, साइन इन करपाक हो कोड DHARA ॲपांत घालात.",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "हो कोड {0} मिनटां चलता आनी एकूच फावट वापरूंक मेळटा. तुमी साइन इन करिनात जाल्यार, दुसऱ्या कोणाक तरी तुमचो पासवर्ड खबर आसूं येता. पासवर्ड आतांच बदलात आनी हो कोड कोणाकूच दिवंक नाकात."
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "हो कोड {0} मिनटां चलता आनी एकूच फावट वापरूंक मेळटा. तुमी साइन इन करिनात जाल्यार, दुसऱ्या कोणाक तरी तुमचो पासवर्ड खबर आसूं येता. पासवर्ड आतांच बदलात आनी हो कोड कोणाकूच दिवंक नाकात.",
+ "You do not need to look any more. Thank you for your help.": "आतां सोदपाची गरज ना. तुमच्या मजती खातीर देव बरें करूं.",
+ "{0} is missing": "{0} ना जाल्यांत",
+ "{0} is asking for your help.": "{0} तुमची मजत मागतात.",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} दिसल्यार पयलीं 112 चेर कॉल करात. मागीर {1} हांकां {2} चेर कॉल करात.",
+ "If you see {0}, call 112 first.": "{0} दिसल्यार पयलीं 112 चेर कॉल करात.",
+ "See the photo and details": "फोटो आनी म्हायती पळयात",
+ "{0} is found": "{0} मेळ्ळीं",
+ "Missing person": "ना जाल्लो मनीस",
+ "Age: {0}": "पिराय: {0}",
+ "Last seen: {0}": "निमाणें दिसलें: {0}",
+ "Wearing: {0}": "घाल्ले कपडे: {0}"
 }

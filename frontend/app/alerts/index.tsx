@@ -19,8 +19,8 @@ type Row = { kind: 'alert'; data: SafetyAlert } | { kind: 'invite'; data: Invite
 const TABS = ['all', 'active', 'completed', 'invitations'] as const;
 const TAB_LABEL: Record<string, string> = { all: 'All', active: 'Active', completed: 'Completed', invitations: 'Invitations' };
 
-const URGENT_TYPES = ['missed_checkin', 'route_deviation', 'help_requested', 'silent_alert', 'location_unavailable'];
-const DONE_TYPES = ['arrival_confirmed', 'journey_completed', 'says_safe', 'sharing_ended', 'silent_alert_clear', 'location_back'];
+const URGENT_TYPES = ['missed_checkin', 'route_deviation', 'help_requested', 'silent_alert', 'location_unavailable', 'missing_person'];
+const DONE_TYPES = ['arrival_confirmed', 'journey_completed', 'says_safe', 'sharing_ended', 'silent_alert_clear', 'location_back', 'missing_found'];
 
 function iconFor(type: string): any {
   switch (type) {
@@ -35,6 +35,8 @@ function iconFor(type: string): any {
     case 'arrival_confirmed': return 'checkmark-circle';
     case 'location_unavailable': return 'cloud-offline';
     case 'location_back': return 'cloud-done';
+    case 'missing_person': return 'search';
+    case 'missing_found': return 'heart';
     case 'sharing_ended': return 'stop-circle';
     default: return 'notifications';
   }

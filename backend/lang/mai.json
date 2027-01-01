@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "प्रणाम {0}, <b>{1}</b> {2} पर \"हम सुरक्षित छी\" दबौलनि। हुनकर यात्रा एखनो जारी अछि। तैयो चिंता हो तँ हुनका कॉल करू।",
  "DHARA sign-in code: {0}": "DHARA साइन इन कोड: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "प्रणाम {0}, साइन इन करबाक लेल ई कोड DHARA ऐपमे लिखू।",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ई कोड {0} मिनट चलैत अछि आ एके बेर लागैत अछि। जँ अहाँ साइन इन नहि कऽ रहल छी, तँ भऽ सकैत अछि जे ककरो आनकेँ अहाँक पासवर्ड बुझल होइ। पासवर्ड एखने बदलू आ ई कोड ककरो नहि दिअ।"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "ई कोड {0} मिनट चलैत अछि आ एके बेर लागैत अछि। जँ अहाँ साइन इन नहि कऽ रहल छी, तँ भऽ सकैत अछि जे ककरो आनकेँ अहाँक पासवर्ड बुझल होइ। पासवर्ड एखने बदलू आ ई कोड ककरो नहि दिअ।",
+ "You do not need to look any more. Thank you for your help.": "आब खोजबाक जरूरत नहि अछि। अहाँक मदति लेल धन्यवाद।",
+ "{0} is missing": "{0} हेरा गेल छथि",
+ "{0} is asking for your help.": "{0} अहाँसँ मदति माँगि रहल छथि।",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} देखाथि तँ पहिने 112 पर कॉल करू। फेर {1} केँ {2} पर कॉल करू।",
+ "If you see {0}, call 112 first.": "{0} देखाथि तँ पहिने 112 पर कॉल करू।",
+ "See the photo and details": "फोटो आ जानकारी देखू",
+ "{0} is found": "{0} भेटि गेलाह",
+ "Missing person": "हेरायल लोक",
+ "Age: {0}": "उमेर: {0}",
+ "Last seen: {0}": "अंतिम बेर देखल गेल: {0}",
+ "Wearing: {0}": "पहिरल कपड़ा: {0}"
 }

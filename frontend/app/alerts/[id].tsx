@@ -31,6 +31,7 @@ const PRIMARY_MSG: Record<string, (owner: string) => string> = {
   location_unavailable:  (n) => `No signal from ${n}'s phone. It may be a weak-signal area.`,
   location_back:         (n) => `${n}'s phone is back online and the live location is updating again.`,
   sharing_ended:         (n) => `${n} has stopped sharing this journey with you.`,
+  missing_person:        (n) => `${n} is asking for your help.`,
   journey_status:        (n) => `Update on ${n}'s journey.`,
 };
 
@@ -80,10 +81,12 @@ export default function AlertDetail() {
       setAlert(a);
       setLoading(false);
       if (a) await markAlertRead(token, id);
+      // A missing person has a page of its own, the same one the email opens.
+      if (a?.missing_key) router.replace(`/missing-alert?k=${a.missing_key}`);
     })();
-  }, [token, id]);
+  }, [token, id, router]);
 
-  if (loading) {
+  if (loading || alert?.missing_key) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: c.background }} edges={['bottom']}>
         <ScreenHeader title="Journey safety alert" />

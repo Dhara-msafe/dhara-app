@@ -257,5 +257,16 @@
  "Hi {0}, <b>{1}</b> tapped \"I'm safe\" at {2}. Their journey is still on. If you are still worried, call them.": "नमस्ते {0}, <b>{1}</b> {2} समये ‘अहं सुरक्षितः’ इति स्पृष्टवान्/स्पृष्टवती। तस्य यात्रा अधुनापि चलति। तथापि चिन्ता अस्ति चेत् तं कॉल करोतु।",
  "DHARA sign-in code: {0}": "DHARA साइन्-इन्-कोडः: {0}",
  "Hi {0}, enter this code in the DHARA app to sign in.": "नमस्ते {0}, साइन् इन् कर्तुम् एतं कोडं DHARA ऐप्-मध्ये लिखतु।",
- "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "एषः कोडः {0} निमेषेषु समाप्यते, एकवारम् एव उपयोज्यः। यदि भवान् साइन् इन् न करोति, तर्हि अन्यः कश्चित् भवतः पासवर्डं जानीयात्। इदानीम् एव पासवर्डं परिवर्तयतु, एतं कोडं कस्मै अपि मा ददातु।"
+ "This code expires in {0} minutes and can be used once. If you are not signing in, someone else may know your password. Change it now, and do not share this code.": "एषः कोडः {0} निमेषेषु समाप्यते, एकवारम् एव उपयोज्यः। यदि भवान् साइन् इन् न करोति, तर्हि अन्यः कश्चित् भवतः पासवर्डं जानीयात्। इदानीम् एव पासवर्डं परिवर्तयतु, एतं कोडं कस्मै अपि मा ददातु।",
+ "You do not need to look any more. Thank you for your help.": "इतः परम् अन्वेषणस्य आवश्यकता नास्ति। भवतः साहाय्याय धन्यवादः।",
+ "{0} is missing": "{0} लुप्तः अस्ति",
+ "{0} is asking for your help.": "{0} भवतः साहाय्यं याचते।",
+ "If you see {0}, call 112 first. Then call {1} on {2}.": "{0} दृश्यते चेत् प्रथमं 112 कॉल करोतु। ततः {1} इत्यस्मै {2} सङ्ख्यायां कॉल करोतु।",
+ "If you see {0}, call 112 first.": "{0} दृश्यते चेत् प्रथमं 112 कॉल करोतु।",
+ "See the photo and details": "चित्रं विवरणं च पश्यतु",
+ "{0} is found": "{0} लब्धः",
+ "Missing person": "लुप्तः जनः",
+ "Age: {0}": "वयः: {0}",
+ "Last seen: {0}": "अन्तिमवारं दृष्टः: {0}",
+ "Wearing: {0}": "धृतानि वस्त्राणि: {0}"
 }

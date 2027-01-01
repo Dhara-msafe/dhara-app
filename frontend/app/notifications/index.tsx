@@ -46,6 +46,8 @@ function look(type: string): { icon: keyof typeof Ionicons.glyphMap; tone: Tone 
   switch (type) {
     case 'help_requested':
     case 'silent_alert': return { icon: 'warning-outline', tone: RED };
+    case 'missing_person': return { icon: 'search-outline', tone: RED };
+    case 'missing_found': return { icon: 'heart-outline', tone: GREEN };
     case 'missed_checkin': return { icon: 'alarm-outline', tone: RED };
     case 'location_unavailable': return { icon: 'cloud-offline-outline', tone: AMBER };
     case 'not_moving': return { icon: 'pause-circle-outline', tone: AMBER };
