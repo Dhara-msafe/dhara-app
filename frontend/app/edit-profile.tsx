@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
 import { PhotoPicker } from '@/src/components/PhotoPicker';
 import { theme } from '@/src/theme';
+import { GuestAccountButton, GUEST_EMAIL_TEXT } from '@/src/components/GuestAccountButton';
 import { PhoneNumberInput } from '@/src/ui/PhoneNumberInput';
 import { fullPhoneProblem, toE164 } from '@/src/phoneCountry';
 import { useAuth } from '@/src/auth';
@@ -178,8 +179,10 @@ export default function EditProfileScreen() {
         {/* ── Email (read-only) ─────────────────────────────────────────── */}
         <View style={styles.field}>
           <Text style={styles.label}>Email</Text>
-          <Text style={styles.readOnly}>{user?.email || '—'}</Text>
-          <Text style={styles.hint}>Email cannot be changed here.</Text>
+          <Text style={styles.readOnly} testID="edit-profile-email">{user?.is_guest ? GUEST_EMAIL_TEXT : user?.email || '—'}</Text>
+          {user?.is_guest
+            ? <GuestAccountButton testID="edit-profile-guest-signup" />
+            : <Text style={styles.hint}>Email cannot be changed here.</Text>}
         </View>
 
         {/* ── Phone (editable, 6-20 chars) ─────────────────────────────── */}

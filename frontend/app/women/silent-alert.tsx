@@ -18,6 +18,8 @@ import { useEvidenceRecorder } from '@/src/women/EvidenceRecorderProvider';
 import { triggerFromSilentAlert, describeEvidenceFailure } from '@/src/women/safetyTriggerCoordinator';
 import { useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
+import { GuestAccountButton } from '@/src/components/GuestAccountButton';
+import { openPhone } from '@/src/women/helpActions';
 // NF-UI-REV-09 (Group H, DHARA UI Revision v2.2.1): presentation-only
 // rollback flag + visible keyboard-focus ring + missing a11y labels. No
 // alert/evidence/outbound logic changes.
@@ -55,12 +57,12 @@ export default function SilentAlert() {
     void readCircle();
     const offCircle = onCircle(() => { void readCircle(); });
     const offRestored = onRestored(() => { if (SILENT_EVIDENCE_ENABLED) getSilentAlertEvidencePref().then(v => { if (active) setEvidenceEnabled(v); }); });
-    if (token) listAcceptedRecipients(token).then(list => { if (active) setPeople(list); }).catch(() => {});
+    if (token && !user?.is_guest) listAcceptedRecipients(token).then(list => { if (active) setPeople(list); }).catch(() => {});
     if (SILENT_EVIDENCE_ENABLED) {
       getSilentAlertEvidencePref().then(v => { if (active) setEvidenceEnabled(v); });
     }
     return () => { active = false; offCircle(); offRestored(); request.current++; setBusy(false); };
-  }, [token]));
+  }, [token, user?.is_guest]));
 
   const toggleEvidence = async (val: boolean) => {
     setEvidenceEnabled(val);
@@ -136,24 +138,43 @@ export default function SilentAlert() {
   };
 
   const body = `${message}${location ? `\n${location}` : ''}`;
+  // The server refuses alerts from guests, so say it here, before they need it.
+  const guest = !!user?.is_guest;
   const isRecordingActive = recorderState.isRecording && recordingOwner === 'trigger';
 
   return (
     <View style={styles.root} testID="silent-alert-screen">
-      <ScreenHeader title="Silent alert" subtitle="One tap tells your trusted circle you need help" />
+      <ScreenHeader title="Silent alert" subtitle={guest ? undefined : 'One tap tells your trusted circle you need help'} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <EmergencyWarning />
+        {guest ? (
+          <>
+            <View style={styles.guestCard} testID="alert-guest-card">
+              <Text style={styles.guestTitle}>Silent alerts need a free account</Text>
+              <Text style={styles.guestTxt}>You are using DHARA as a guest, so an alert cannot be sent from here. Create a free account, then add the people you trust.</Text>
+              <GuestAccountButton testID="alert-guest-signup" />
+            </View>
+            <Pressable testID="alert-guest-call-112" style={(s) => [styles.sendBtn, focusRingStyle(s)]} onPress={async () => setStatus(await openPhone('112'))} accessibilityRole="button" accessibilityLabel="Call 112">
+              <Ionicons name="call" size={20} color="#fff" /><Text style={styles.sendTxt}>Call 112</Text>
+            </Pressable>
+            <Text style={styles.small}>Or send this message yourself</Text>
+            <Text testID="silent-alert-message" selectable style={styles.message}>{body}</Text>
+          </>
+        ) : (
+          <>
         <View style={styles.infoBox}>
           <Ionicons name="logo-whatsapp" size={20} color="#1E6B3A" />
           <Text testID="silent-alert-disclosure" style={styles.infoTxt}>Sends an alert to everyone in your trusted circle who accepted: in the DHARA app and on WhatsApp. Nothing is sent until you tap Send. Their phone may make a sound.</Text>
         </View>
         <Text style={styles.small}>What they get</Text>
         <Text testID="silent-alert-message" selectable style={styles.message}>{`${user?.name || 'You'} has sent you a silent alert from DHARA and may need help.${coords ? '\nLocation: shared with people allowed to see it.' : ''}\nPlease try to reach them now. If you cannot reach them and are worried, call 112.`}</Text>
+          </>
+        )}
         <Pressable testID="alert-add-location" style={(s) => [styles.secondary, styles.rowBtn, focusRingStyle(s)]} disabled={busy} onPress={addLocation} accessibilityRole="button" accessibilityLabel={location ? 'Update location, optional' : 'Add my location, optional'} accessibilityState={{ disabled: busy, busy }}>{busy ? <ActivityIndicator color={c.navy} /> : <><Ionicons name={coords ? 'location' : 'location-outline'} size={18} color={c.navy} /><Text style={styles.label}>{coords ? 'Location added · Update' : 'Add my location (optional)'}</Text></>}</Pressable>
         {(!!location || busy) && <Pressable testID="alert-remove-location" style={(s) => [styles.linkBtn, focusRingStyle(s)]} onPress={() => { request.current++; setBusy(false); setLocation(''); setCoords(null); }} accessibilityRole="button" accessibilityLabel={busy ? 'Continue without location' : 'Remove location'}><Text style={styles.linkTxt}>{busy ? 'Continue without location' : 'Remove location'}</Text></Pressable>}
 
         {/* Evidence toggle — only shown when EXPO_PUBLIC_SILENT_ALERT_EVIDENCE_V1=true */}
-        {SILENT_EVIDENCE_ENABLED && (
+        {SILENT_EVIDENCE_ENABLED && !guest && (
           <View style={styles.toggleCard}>
             <View style={styles.toggleRow}>
               <View style={{ flex: 1 }}>
@@ -184,7 +205,7 @@ export default function SilentAlert() {
           </View>
         )}
 
-        {people.length === 0 ? (
+        {guest ? null : people.length === 0 ? (
           <View style={styles.emptyCard} testID="alert-no-contacts">
             <Text style={styles.note}>Nobody has accepted your trusted circle invitation yet, so an alert can't reach anyone. Add people in your trusted circle, or copy the message and send it yourself. In danger now? Call 112.</Text>
             <Pressable testID="alert-empty-manage-circle" style={(s) => [styles.button, focusRingStyle(s)]} onPress={() => router.push('/women/trusted-circle')} accessibilityRole="button" accessibilityLabel="Manage circle">
@@ -203,9 +224,9 @@ export default function SilentAlert() {
             ))}
           </View>
         )}
-        <Pressable testID="alert-send" disabled={sending || people.length === 0 || !token} style={(s) => [styles.sendBtn, (sending || people.length === 0) && { opacity: 0.5 }, focusRingStyle(s)]} onPress={confirmSend} accessibilityRole="button" accessibilityLabel="Send silent alert" accessibilityState={{ disabled: sending || people.length === 0, busy: sending }}>
+        {!guest && <Pressable testID="alert-send" disabled={sending || people.length === 0 || !token} style={(s) => [styles.sendBtn, (sending || people.length === 0) && { opacity: 0.5 }, focusRingStyle(s)]} onPress={confirmSend} accessibilityRole="button" accessibilityLabel="Send silent alert" accessibilityState={{ disabled: sending || people.length === 0, busy: sending }}>
           {sending ? <ActivityIndicator color="#fff" /> : <><Ionicons name="paper-plane" size={20} color="#fff" /><Text style={styles.sendTxt}>Send silent alert</Text></>}
-        </Pressable>
+        </Pressable>}
         {!!sentNote && (
           <View testID="alert-sent-note" style={styles.sentNote} accessibilityLiveRegion="polite">
             <Ionicons name="checkmark-circle" size={18} color="#fff" />
@@ -213,7 +234,7 @@ export default function SilentAlert() {
           </View>
         )}
         <Pressable testID="alert-copy-message" style={(s) => [styles.secondary, focusRingStyle(s)]} onPress={async () => { try { await Clipboard.setStringAsync(body); setStatus('Message copied. No alert has been sent.'); } catch { setStatus('Copy unavailable. Select the message text to copy it.'); } }} accessibilityRole="button" accessibilityLabel="Copy message"><Text style={styles.label}>Copy message</Text></Pressable>
-        <Pressable testID="alert-manage-circle" style={(s) => [styles.secondary, focusRingStyle(s)]} onPress={() => router.push('/women/trusted-circle')} accessibilityRole="button" accessibilityLabel="Manage trusted circle"><Text style={styles.label}>Manage trusted circle</Text></Pressable>
+        {!guest && <Pressable testID="alert-manage-circle" style={(s) => [styles.secondary, focusRingStyle(s)]} onPress={() => router.push('/women/trusted-circle')} accessibilityRole="button" accessibilityLabel="Manage trusted circle"><Text style={styles.label}>Manage trusted circle</Text></Pressable>}
         {!!status && <Text testID="silent-alert-status" accessibilityLiveRegion="polite" style={styles.note}>{status}</Text>}
       </ScrollView>
     </View>
@@ -224,6 +245,9 @@ const styles = StyleSheet.create({
   root:    { flex: 1, backgroundColor: c.background },
   content: { padding: 16, gap: 14 },
   infoBox: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 14, backgroundColor: '#EEF7F0', borderWidth: 1, borderColor: '#CFE6D6' },
+  guestCard: { gap: 10, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: c.lines, backgroundColor: c.surface },
+  guestTitle: { fontFamily: theme.fonts.bodyBold, fontSize: 16, color: c.ink },
+  guestTxt: { fontFamily: theme.fonts.body, fontSize: 14, lineHeight: 20, color: c.ink },
   infoTxt: { flex: 1, fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 19, color: c.ink },
   small: { fontFamily: theme.fonts.bodyBold, fontSize: 12, color: c.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: -6 },
   rowBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },

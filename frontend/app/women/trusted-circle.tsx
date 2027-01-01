@@ -45,7 +45,7 @@ const DEFAULT_PERMS: Permissions = {
 };
 
 export default function TrustedCircle() {
-  const { token: authToken, language: appLanguage } = useAuth();
+  const { token: authToken, user, language: appLanguage } = useAuth();
   const [list, setList] = useState<Contact[]>([]);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -571,6 +571,7 @@ export default function TrustedCircle() {
         })}
 
         {list.length >= 3 && <Text style={styles.full}>Up to 3 people for now. Remove someone to add another.</Text>}
+        {!!user?.is_guest && <Text testID="circle-guest-alert-note" style={styles.full}>Silent alerts need a free account. As a guest, nobody gets one.</Text>}
         <Pressable
           testID="circle-prepare-alert"
           style={(s) => [styles.secondaryBtn, focusRingStyle(s)]}
