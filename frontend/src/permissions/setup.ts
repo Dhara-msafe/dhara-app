@@ -7,13 +7,15 @@ import { AudioModule } from 'expo-audio';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as ImagePicker from 'expo-image-picker';
+import { BG_NOTICE_NEEDED } from '@/src/women/bgNotice';
 import { setupItems, toOutcome, type PermissionItem, type PermissionKey, type PermissionOutcome } from './core';
 
 /** Permission cards for the first opening. */
 export function setupPermissionItems(): ReadonlyArray<PermissionItem> {
-  // 29 Dec 2026: "all the time" is asked in Head Out, right after its location
-  // notice (Google Play wants the notice first), not on first opening.
-  return setupItems(false);
+  // Every location question is asked here, so Head Out does not ask again.
+  // "All the time" comes right after its own notice (Google Play's rule): the
+  // set-up screen shows BgTrackingDisclosure just before that question.
+  return setupItems(BG_NOTICE_NEEDED);
 }
 
 /** Device-level (not per-account): permissions belong to the phone. */

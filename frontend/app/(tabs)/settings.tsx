@@ -166,7 +166,7 @@ export default function Settings() {
       router.push({ pathname: '/delete-account', params: { email: user.email } } as any);
       return;
     }
-    if (!deletePassword) {
+    if (!deletePassword && !user?.is_guest) {
       setDeleteError('Enter your password to confirm.');
       return;
     }
@@ -177,7 +177,7 @@ export default function Settings() {
     try {
       // Firebase accounts: re-check the password with Firebase and send the
       // fresh proof (ID token) instead of the password itself.
-      let confirm: { password?: string; id_token?: string } = { password: deletePassword };
+      let confirm: { password?: string; id_token?: string } = user?.is_guest ? {} : { password: deletePassword };
       if (useFirebase && user?.email) {
         const fb = await fbSignIn(user.email, deletePassword);
         if (fb.ok) {
@@ -232,7 +232,7 @@ export default function Settings() {
       // D-09 / B-17: the account is gone, so remove its copies on this phone
       // too (saved answers, draft history, fraud checklist, interests).
       await clearAccountLocalData(user?.id);
-      await logoutAfterAccountDeletion();
+      await logoutAfterAccountDeletion(!!user?.is_guest);
       // B-91: deleting the account invalidates this session's token, and any
       // other screen's in-flight call with that same token can race in with
       // a 401 right around now and flag sessionExpired — which then shows
@@ -253,7 +253,9 @@ export default function Settings() {
   };
 
   const confirmLogout = () => {
-    crossAlert('Sign out?', 'You will need to sign in again to continue.', [
+    crossAlert('Sign out?', user?.is_guest
+      ? 'You cannot come back to these guest questions after this. To erase them from DHARA too, use "Delete my questions" first.'
+      : 'You will need to sign in again to continue.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => logout() },
     ]);
@@ -732,10 +734,12 @@ export default function Settings() {
         <Text style={styles.section}>Danger Zone</Text>
         <Pressable testID="delete-account-button" style={styles.deleteBtn} onPress={openDeleteModal}>
           <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
-          <Text style={styles.logoutText}>Delete my account</Text>
+          <Text style={styles.logoutText}>{user?.is_guest ? 'Delete my questions' : 'Delete my account'}</Text>
         </Pressable>
         <Text style={styles.deleteHint}>
-          Your account and all its data are deleted after 30 days. Sign in again within 30 days to cancel.
+          {user?.is_guest
+            ? 'Deletes everything you asked as a guest at once, and takes back your consent. No account or password needed.'
+            : 'Your account and all its data are deleted after 30 days. Sign in again within 30 days to cancel.'}
         </Text>
       </ScrollView>
 
@@ -790,9 +794,13 @@ export default function Settings() {
             <View style={styles.sheetHandle} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Ionicons name="warning" size={20} color={theme.colors.error} />
-              <Text style={[styles.sheetTitle, { color: theme.colors.error, marginBottom: 0 }]}>Delete account</Text>
+              <Text style={[styles.sheetTitle, { color: theme.colors.error, marginBottom: 0 }]}>{user?.is_guest ? 'Delete my questions' : 'Delete account'}</Text>
             </View>
-            <Text style={styles.deleteModalBody}>
+            {user?.is_guest ? (
+              <Text style={styles.deleteModalBody} testID="guest-delete-body">
+                Your questions, answers and drafts from this guest visit are deleted now and cannot be brought back. Your consent is taken back too. DHARA will ask again before anyone uses it on this phone.
+              </Text>
+            ) : <><Text style={styles.deleteModalBody}>
               You will be signed out now. Your account, chat history, bookmarks, drafts and usage
               data will be permanently deleted after 30 days. Changed your mind? Just sign in
               again within 30 days and your account comes back. Enter your password to confirm.
@@ -806,7 +814,7 @@ export default function Settings() {
               placeholderTextColor={theme.colors.onSurfaceTertiary}
               secureTextEntry
               editable={!deleteLoading}
-            />
+            /></>}
             {!!deleteError && (
               <Text style={styles.error} testID="delete-account-error">{deleteError}</Text>
             )}
@@ -819,7 +827,7 @@ export default function Settings() {
               {deleteLoading ? (
                 <ActivityIndicator color={theme.colors.onBrandPrimary} />
               ) : (
-                <Text style={styles.btnText}>Delete my account in 30 days</Text>
+                <Text style={styles.btnText}>{user?.is_guest ? 'Delete now' : 'Delete my account in 30 days'}</Text>
               )}
             </Pressable>
             <Pressable

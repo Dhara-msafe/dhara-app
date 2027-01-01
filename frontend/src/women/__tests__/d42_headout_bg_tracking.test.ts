@@ -141,13 +141,15 @@ test('29 Dec 2026: the location notice comes before the first journey, and "not 
   assert.match(circle, /if \(BG_NOTICE_NEEDED && !\(await bgNoticeAgreed\(user\?\.id\)\)\)/);
   assert.match(circle, /if \(bgNoticeDeclined\(\)\) \{ await startJourney\(true\); return; \}/);
   // Step 1: the notice, and only then the card that asks the phone.
-  assert.match(read('app/women/head-out/destination.tsx'), /showReadinessCard && <LocationNoticeGate onAnswered=\{setNotice\} \/>/);
-  assert.match(read('app/women/head-out/destination.tsx'), /if \(notice === 'waiting'\) return;/);
+  assert.match(read('app/women/head-out/destination.tsx'), /showReadinessCard && <LocationNoticeGate editing=\{editing\} onAnswered=\{setNotice\} \/>/);
+  assert.match(read('app/women/head-out/destination.tsx'), /if \(notice === 'waiting' \|\| notice === 'no'\) return;/);
   const gate = read('src/women/LocationNoticeGate.tsx');
-  assert.ok(gate.indexOf("if (answer === 'ask')") < gate.indexOf('return <LocationReadinessCard'));
+  assert.ok(gate.indexOf("if (answer === 'ask')") < gate.indexOf('<LocationReadinessCard'));
   assert.match(gate, /askAllTheTime=\{answer === 'agreed'\}/);
-  // First opening never asks for "all the time".
-  assert.match(read('src/permissions/setup.ts'), /return setupItems\(false\);/);
+  // The set-up screen shows the notice right before the "all the time" question.
+  assert.match(read('src/permissions/setup.ts'), /return setupItems\(BG_NOTICE_NEEDED\);/);
+  const setup = read('app/permissions-setup.tsx');
+  assert.ok(setup.indexOf("'background_location' && !(await agreesToBackground())") < setup.indexOf('await requestPermission(p.key)'));
   assert.match(circle, /onDecline=\{\(\) => \{ setShowBgNotice\(false\); void startJourney\(true\); \}\}/);
   // Declined: no auto-start, and no card that starts it by itself.
   const idx = read('app/women/head-out/index.tsx');
@@ -159,4 +161,16 @@ test('29 Dec 2026: no background media service in the Android app', () => {
   const app = JSON.parse(read('app.json'));
   const audio = app.expo.plugins.find((x: any) => Array.isArray(x) && x[0] === 'expo-audio');
   assert.equal(audio[1].enableBackgroundPlayback, false);
+});
+
+test('the location reminder shows every time Head Out opens, and "Not now" keeps the trip private', () => {
+  const gate = read('src/women/LocationNoticeGate.tsx');
+  assert.match(gate, /confirmShareLocation\(\)/);
+  assert.match(gate, /setTripLocationOff\(!yes\)/);
+  const why = read('src/permissions/PermissionWhy.tsx');
+  assert.match(why, /show\('location', 'share'\)\) \|\| \(await show\('location', 'shareWhy'\)\)/);
+  assert.match(why, /testID="perm-why-close"/);
+  assert.match(read('src/women/BgTrackingDisclosure.tsx'), /testID="headout-bg-disclosure-close"/);
+  assert.match(read('app/women/head-out/circle.tsx'), /shareOff \? \{ locationOff: true \} : \{ locationConsent: true \}/);
+  assert.match(read('app/women/head-out/index.tsx'), /locationConsentGiven \|\| session\.locationOff \|\| autoConsentTried\.current/);
 });

@@ -27,7 +27,7 @@ import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, ActivityIndic
 import * as Location from 'expo-location';
 import { haversineMeters } from '@/src/utils/mapValidation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Crypto from 'expo-crypto';
 import { theme } from '@/src/theme';
@@ -36,6 +36,7 @@ import { UI_V22_P9, headOutBottomGutter } from '@/src/uiV22Flags';
 // keyboard-focus ring only. No destination/search/map logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
+import { EmergencyWarning } from '@/src/components/EmergencyWarning';
 import { StepStrip } from '@/src/ui/kit';
 import { DestinationMapPicker } from '@/src/women/DestinationMapPicker';
 import { useAuth } from '@/src/auth';
@@ -43,8 +44,7 @@ import { useHeadOutWizard } from '@/src/women/headOutWizardStore';
 import { getRecentDestinations, recordRecentDestination, type RecentDestination } from '@/src/women/headOutRecents';
 import type { DestinationValue } from '@/src/women/DestinationPicker';
 import { useLivePosition } from '@/src/women/useLivePosition';
-import { LocationNoticeGate } from '@/src/women/LocationNoticeGate';
-import { BG_NOTICE_NEEDED } from '@/src/women/bgNotice';
+import { LocationNoticeGate, type NoticeAnswer } from '@/src/women/LocationNoticeGate';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { useGuideScroll, ScreenGuide } from '@/src/guide/ScreenGuide';
 import { guideRef } from '@/src/guide/guideRegistry';
@@ -278,6 +278,7 @@ function matches(label: string, query: string): boolean {
  * search (15 Dec 2026, Callistus: same map pick + search as Head Out). */
 export default function ChooseDestination() {
   const router = useRouter();
+  const { editing } = useLocalSearchParams<{ editing?: string }>();
   const draft = useHeadOutWizard(s => s.destination);
   const setDraft = useHeadOutWizard(s => s.setDestination);
   const onProceed = useCallback(async (final: DestinationValue) => {
@@ -293,6 +294,7 @@ export default function ChooseDestination() {
       step={{ step: 1, total: 3 }}
       nextA11yLabel="Next — set arrival radius"
       guideScreen="headout.destination"
+      editing={editing === '1'}
     />
   );
 }
@@ -312,13 +314,15 @@ export type DestinationChooserProps = {
   showReadinessCard?: boolean;
   /** Screen guide on first open (Head Out only, not Family Journey). */
   guideScreen?: string;
+  /** Back from the review to change this trip's place: no second reminder. */
+  editing?: boolean;
   nextLabel?: string;
   nextA11yLabel?: string;
 };
 
 export function DestinationChooser({
   initial, onProceed, title, subtitle, step, showReadinessCard = true,
-  nextLabel = 'Next', nextA11yLabel = 'Next', guideScreen,
+  nextLabel = 'Next', nextA11yLabel = 'Next', guideScreen, editing = false,
 }: DestinationChooserProps) {
   const insets = useSafeAreaInsets();
   const gs = useGuideScroll();
@@ -403,12 +407,12 @@ export function DestinationChooser({
   // Auto-request on mount: shows the permission prompt the first time; resumes
   // silently if already granted. A 10-second deadline hides the spinner and
   // shows a "tap to retry" hint if no GPS fix arrives in that window.
-  // 29 Dec 2026: on Android the location notice is answered first; only then
-  // does the phone ask ('now' = just answered, so no second explanation).
-  const [notice, setNotice] = useState<'waiting' | 'before' | 'now'>(showReadinessCard && BG_NOTICE_NEEDED ? 'waiting' : 'before');
+  // Head Out: the location reminder is answered first, every time; only then
+  // is location used ('now' = just answered, so no second explanation).
+  const [notice, setNotice] = useState<'waiting' | NoticeAnswer>(showReadinessCard ? 'waiting' : 'before');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (notice === 'waiting') return;
+    if (notice === 'waiting' || notice === 'no') return;
     setLocationTimedOut(false);
     locationTimeoutRef.current = setTimeout(() => setLocationTimedOut(true), 10_000);
     void live.request({ skipWhy: notice === 'now' });
@@ -752,9 +756,10 @@ export function DestinationChooser({
       {/* Redesign v3, stage 6: gold step bar, as in the prototype. */}
       {step && <StepStrip step={step.step} total={step.total} />}
       <ScrollView scrollEnabled={!mapActive} ref={gs.ref} onScroll={gs.onScroll} scrollEventThrottle={64} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + headOutBottomGutter(110) }]} keyboardShouldPersistTaps="handled">
+        <EmergencyWarning />
 
         {/* The location notice, then the location / "all the time" / notifications check. */}
-        {showReadinessCard && <LocationNoticeGate onAnswered={setNotice} />}
+        {showReadinessCard && <LocationNoticeGate editing={editing} onAnswered={setNotice} />}
 
         <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.fieldLabel}>Where are you going?</Text>
         <View ref={guideRef('ho.search')} collapsable={false} style={styles.searchRow}>
@@ -1040,7 +1045,7 @@ export function DestinationChooser({
           userLocation={live.point}
           followUserKey={followUserKey}
           onLocateMe={locateMe}
-          waitingForLocation={!live.point && !locationTimedOut && (live.status === 'idle' || live.status === 'asking')}
+          waitingForLocation={!live.point && !locationTimedOut && notice !== 'no' && (live.status === 'idle' || live.status === 'asking')}
         />
       </ScrollView>
 

@@ -221,7 +221,7 @@ async def parse_query(
             return lq
 
         except asyncio.TimeoutError:
-            logger.warning("[qparser] timeout(10s) | q=%r", query[:60])
+            logger.warning("[qparser] timeout(10s)")
         except json.JSONDecodeError as e:
             logger.warning("[qparser] JSON parse error: %s", e)
         except Exception as e:
@@ -239,7 +239,7 @@ async def parse_query(
         return result
 
     # Minimal fallback — do not raise
-    logger.warning("[qparser] using minimal fallback for q=%r", query[:60])
+    logger.warning("[qparser] using minimal fallback")
     return LegalQuery(
         original_query=query,
         normalized_query=clean_query,   # stripped version for corpus retrieval

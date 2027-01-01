@@ -17,6 +17,7 @@ import { useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
 import { ScreenHeader } from '@/src/components/dhara/ScreenHeader';
+import { EmergencyWarning } from '@/src/components/EmergencyWarning';
 import { guideExtra } from '@/src/guide/guideExtra';
 import { guideLang } from '@/src/guide/guideStrings';
 
@@ -62,6 +63,7 @@ export default function HeadOutPractice() {
     <View style={st.root} testID="headout-practice">
       <ScreenHeader title={X.pTitle} />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}>
+        <EmergencyWarning />
         <View style={[st.badgeRow, rtl && { flexDirection: 'row-reverse' }]}>
           <View style={st.badge}><Text style={st.badgeText} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome}>{X.pBadge}</Text></View>
           <Text style={[st.nobody, dir]} maxFontSizeMultiplier={FONT_SCALE_CAP.body}>{X.pNobody}</Text>

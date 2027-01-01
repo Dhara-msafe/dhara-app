@@ -296,7 +296,7 @@ async def test_middleware_stores_bodies_when_flag_on(monkeypatch):
     with patch("dependencies.db", mock_db), \
          patch("middleware.request_logger._LOG_BODIES", True):
         await ml._write_log(
-            scope={"method": "POST", "path": "/api/chat", "query_string": b""},
+            scope={"method": "POST", "path": "/api/feedback", "query_string": b""},
             headers={},
             status_code=200,
             start_ms=0.0,
@@ -312,6 +312,28 @@ async def test_middleware_stores_bodies_when_flag_on(monkeypatch):
     assert call_doc["req_body"]["query"] == "[redacted]"
     # response body stored (answer key is not banned)
     assert call_doc["res_body"] is not None
+
+
+@pytest.mark.asyncio
+async def test_middleware_never_stores_questions_or_answers(monkeypatch):
+    """Even with DEBUG_LOG_BODIES=true, chat text is not written to the log."""
+    import middleware.request_logger as ml
+    mock_db = _mock_db()
+    with patch("dependencies.db", mock_db), \
+         patch("middleware.request_logger._LOG_BODIES", True):
+        await ml._write_log(
+            scope={"method": "POST", "path": "/api/chat/stream", "query_string": b""},
+            headers={},
+            status_code=200,
+            start_ms=0.0,
+            req_raw=b'{"query":"what is my right","password":"secret"}',
+            res_raw=b'{"answer":"you have the right to remain silent"}',
+            exc_text=None,
+            binary_body=False,
+            store_bodies=True,
+        )
+    call_doc = mock_db.debug_logs.insert_one.call_args[0][0]
+    assert call_doc["req_body"] is None and call_doc["res_body"] is None
 
 
 # ── E: CSV export ─────────────────────────────────────────────────────────────

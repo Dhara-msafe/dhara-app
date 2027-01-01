@@ -23,5 +23,5 @@ for (const [key, file, decl] of [
 }
 
 test('account deletion goes through the same logout', () => {
-  assert.match(auth, /const logoutAfterAccountDeletion = useCallback\(async \(\) => \{[\s\S]{0,200}await logout\(\);/);
+  assert.match(auth, /const logoutAfterAccountDeletion = useCallback\(async \(guest\?: boolean\) => \{[\s\S]{0,200}await logout\(\);/);
 });

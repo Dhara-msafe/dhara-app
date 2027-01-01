@@ -11,6 +11,8 @@ import { QuickExit } from '@/src/components/dhara/SosPill';
 import { openPhone } from '@/src/women/helpActions';
 import { setEvidenceAutoRecord } from '@/src/women/evidenceAutoRecord';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { EmergencyWarning } from '@/src/components/EmergencyWarning';
+import { useUnder18 } from '@/src/under18';
 // Step S3 (Safety core, v2.2 design, 23 Nov handover): visual-only — the
 // background used the legacy `emergencyDeep` (#7A160F) constant, which
 // predates the v2.2 design package; Emergency.dc.html's authoritative
@@ -32,6 +34,15 @@ export default function Emergency() {
   const { language } = useAuth();
   const lang = language.code;
   const [callStatus, setCallStatus] = useState<string | null>(null);
+
+  // Under 18: only numbers to call, because the tools below need an adult account.
+  const under18 = useUnder18();
+  const calls = [
+    { num: '1098', title: 'Child helpline' },
+    { num: '181', title: "Women's helpline" },
+    { num: '1930', title: 'Cyber crime helpline' },
+    { num: '14416', title: 'Tele-MANAS, mental health' },
+  ];
 
   const tiles = [
     { id: 'silent-alert', icon: 'people-outline', title: tr('em.silent', lang), sub: tr('em.silent.sub', lang), route: '/women/silent-alert', beforeNav: undefined as (() => void) | undefined },
@@ -60,6 +71,7 @@ export default function Emergency() {
         </View>
         {/* v2.2 design spec: "Pick one. Each button does one thing." */}
         <Text style={styles.emergencySubtitle}>{tr('em.subtitle', lang)}</Text>
+        <EmergencyWarning dark />
 
         {/* v2.2.1 Stage 2 (screen 25): this used to be a plain <View> with no
             onPress at all — accessibilityLabel literally said "Calling not
@@ -104,7 +116,13 @@ export default function Emergency() {
         <Text style={styles.oneNumber}>{tr('em.oneNumber', lang)}</Text>
 
         <View style={styles.grid}>
-          {tiles.map(t => (
+          {under18 ? calls.map(h => (
+            <Pressable key={h.num} testID={`call-${h.num}`} accessibilityRole="button" accessibilityLabel={`${h.title}, ${h.num}`} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.7 }]} onPress={async () => setCallStatus(await openPhone(h.num))}>
+              <Ionicons name="call-outline" size={24} color="#fff" />
+              <Text style={styles.tileTitle} selectable>{h.num}</Text>
+              <Text style={styles.tileSub}>{h.title}</Text>
+            </Pressable>
+          )) : tiles.map(t => (
             <Pressable key={t.id} testID={`help-${t.id}`} accessibilityRole="button" accessibilityLabel={`${t.title} — ${t.sub}`} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.7 }]} onPress={() => { t.beforeNav?.(); router.push(t.route as any); }}>
               <Ionicons name={t.icon as any} size={24} color="#fff" />
               <Text testID={`help-${t.id}-title`} style={styles.tileTitle}>{t.title}</Text>
@@ -118,7 +136,7 @@ export default function Emergency() {
         </View>
       </ScrollView>
 
-      <Pressable style={styles.safeBtn} onPress={() => router.replace('/(tabs)/home')} testID="im-safe" accessibilityRole="button" accessibilityLabel={tr('em.safe', lang)}>
+      <Pressable style={styles.safeBtn} onPress={() => router.replace(under18 ? '/under-18' as any : '/(tabs)/home')} testID="im-safe" accessibilityRole="button" accessibilityLabel={tr('em.safe', lang)}>
         <Text style={styles.safeTxt}>{tr('em.safe', lang)}</Text>
       </Pressable>
     </View>
@@ -130,7 +148,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   dangerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
   danger: { color: '#fff', fontFamily: theme.fonts.bodyBold, fontSize: 14, letterSpacing: 0.4, flexShrink: 1 },
-  callCircle: { alignSelf: 'center', width: 230, height: 230, borderRadius: 115, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginTop: 22 },
+  callCircle: { alignSelf: 'center', width: 230, height: 230, borderRadius: 115, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', marginTop: 14 },
   callNum: { color: c.emergencyRed, fontFamily: theme.fonts.displayBlack, fontSize: 58, lineHeight: 65 },
   callTap: { color: c.emergencyRed, fontFamily: theme.fonts.bodyBold, fontSize: 15 },
   callStatus: {

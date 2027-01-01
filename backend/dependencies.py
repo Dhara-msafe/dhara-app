@@ -141,7 +141,7 @@ def public_user(u: dict) -> dict:
         # regardless of what the user actually chose. "core" is always true
         # (it's required, not optional); analytics/updates default to false
         # for a user who never explicitly set them (e.g. pre-dates this field).
-        "consent_purposes": u.get("consent_purposes") or {"core": True, "analytics": False, "updates": False},
+        "consent_purposes": u.get("consent_purposes") or {"core": True, "analytics": False, "updates": False, "review": False},
         # Optional demographic fields — absent for pre-existing accounts until
         # the user explicitly sets them in Edit Profile.
         "gender": u.get("gender"),          # female | male | transgender | other | prefer_not_to_say | None
