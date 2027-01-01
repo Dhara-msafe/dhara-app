@@ -17,6 +17,8 @@ import { SosPill112 } from '@/src/ui/kit';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { v22SectionLabel } from '@/src/v22SectionLabel';
 import { SETUP_COPY, parseSetupNext, type PermissionKey, type PermissionOutcome } from '@/src/permissions/core';
+import { BgTrackingDisclosure } from '@/src/women/BgTrackingDisclosure';
+import { answerBgNoticeAtSetup } from '@/src/women/bgNotice';
 import { checkPermission, requestPermission, markPermissionSetupDone, setupPermissionItems } from '@/src/permissions/setup';
 
 const PERMISSION_ITEMS = setupPermissionItems();
@@ -32,6 +34,8 @@ export default function PermissionsSetupScreen() {
   const [asking, setAsking] = useState(false);
   const [asked, setAsked] = useState(false);
   const leaving = useRef(false);
+  const [showNotice, setShowNotice] = useState(false);
+  const noticeAnswer = useRef<(yes: boolean) => void>(() => {});
 
   useEffect(() => {
     let alive = true;
@@ -56,17 +60,27 @@ export default function PermissionsSetupScreen() {
     router.replace('/login');
   }, [next, router, continueAsGuest]);
 
+  /** The full notice, right before the phone's "all the time" question. */
+  const agreesToBackground = useCallback(async () => {
+    if ((await checkPermission('location')) !== 'granted') return false;
+    const yes = await new Promise<boolean>((resolve) => { noticeAnswer.current = resolve; setShowNotice(true); });
+    setShowNotice(false);
+    await answerBgNoticeAtSetup(yes);
+    return yes;
+  }, []);
+
   const allowAll = useCallback(async () => {
     if (asking) return;
     setAsking(true);
     // One Android prompt at a time, in order. A failure on one never stops the rest.
     for (const p of PERMISSION_ITEMS) {
+      if (p.key === 'background_location' && !(await agreesToBackground())) continue;
       const outcome = await requestPermission(p.key);
       setState((s) => ({ ...s, [p.key]: outcome }));
     }
     setAsking(false);
     setAsked(true);
-  }, [asking]);
+  }, [asking, agreesToBackground]);
 
   const allGranted = PERMISSION_ITEMS.every((p) => state[p.key] === 'granted');
   const anyBlocked = PERMISSION_ITEMS.some((p) => state[p.key] === 'blocked');
@@ -130,6 +144,12 @@ export default function PermissionsSetupScreen() {
           </>
         )}
       </View>
+      <BgTrackingDisclosure
+        atSetup
+        visible={showNotice}
+        onAgree={() => noticeAnswer.current(true)}
+        onDecline={() => noticeAnswer.current(false)}
+      />
     </SafeAreaView>
   );
 }

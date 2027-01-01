@@ -8,7 +8,7 @@
  * parent or guardian is coming. Open to everyone: no sign-in, no consent gate.
  */
 import { useState } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from '@/src/ui/SafeAreaView';
@@ -18,8 +18,11 @@ import { consentCopy } from '@/src/consentCopy';
 import { useAuth } from '@/src/auth';
 import { theme } from '@/src/theme';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { setUnder18, useUnder18 } from '@/src/under18';
+import { dobProblem, formatDobInput, UNDER_18_DOB_MSG } from '@/src/profileCompletion';
 
-const c = theme.colors;
+// Darker grey than the theme's: small text here must reach 4.5:1 on cream.
+const c = { ...theme.colors, muted: theme.colors.disabledFg };
 
 export default function UnderEighteen() {
   const router = useRouter();
@@ -27,6 +30,18 @@ export default function UnderEighteen() {
   const lang = consentCopy[language?.code] ? language.code : 'en';
   const copy = consentCopy[lang];
   const [help, setHelp] = useState<'emergency' | 'rights' | null>(null);
+  // Set once the person said they are under 18: the rest of the app is closed
+  // until a date of birth of 18 or more is typed here. The date is not kept.
+  const closed = useUnder18();
+  const [fixing, setFixing] = useState(false);
+  const [dob, setDob] = useState('');
+  const [dobMsg, setDobMsg] = useState<string | null>(null);
+  const correctAge = () => {
+    const problem = dobProblem(dob);
+    if (problem) { setDobMsg(problem === UNDER_18_DOB_MSG ? 'This date shows you are under 18, so the rest of DHARA stays closed.' : problem); return; }
+    void setUnder18(false);
+    router.replace('/consent' as any);
+  };
 
   const Row = ({ icon, title, sub, onPress, testID }: { icon: any; title: string; sub: string; onPress: () => void; testID: string }) => (
     <Pressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={title}
@@ -50,7 +65,7 @@ export default function UnderEighteen() {
 
         <Text style={styles.section}>USE NOW, NO ACCOUNT NEEDED</Text>
         <Row testID="under18-sos" icon="alert-circle-outline" title="SOS and emergency numbers"
-          sub="Call 112, women's and child helplines in one tap" onPress={() => router.push('/emergency' as any)} />
+          sub="Call 112, child and women's helplines in one tap" onPress={() => router.push('/emergency' as any)} />
         <Row testID="under18-helplines" icon="call-outline" title="Helplines"
           sub="Police, women, children, cyber crime and more" onPress={() => setHelp('emergency')} />
         <Row testID="under18-children" icon="heart-outline" title="Is someone hurting you?"
@@ -70,13 +85,39 @@ export default function UnderEighteen() {
           </Text>
         </View>
 
-        <Text style={styles.note}>
-          If you're 18 or older and typed the wrong date of birth, go back and correct it.
-        </Text>
-        <Pressable testID="under18-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/login' as any))}
-          style={(s) => [styles.backBtn, focusRingStyle(s)]} accessibilityRole="button" accessibilityLabel="Go back">
-          <Text style={styles.backText}>Go back</Text>
-        </Pressable>
+        {closed ? (
+          <View style={styles.soon} testID="under18-closed">
+            <Text style={styles.soonBody}>
+              Asking DHARA questions, writing drafts, Head Out and accounts are for people aged 18 or older.
+            </Text>
+            {!fixing ? (
+              <Pressable testID="under18-correct" onPress={() => setFixing(true)} style={(s) => [styles.backBtn, focusRingStyle(s)]} accessibilityRole="button">
+                <Text style={styles.backText}>I am 18 or older</Text>
+              </Pressable>
+            ) : (
+              <>
+                <Text style={styles.soonTitle}>Your date of birth</Text>
+                <TextInput testID="under18-dob" value={dob} onChangeText={(v) => { setDob(formatDobInput(v)); setDobMsg(null); }} style={styles.input}
+                  placeholder="DD/MM/YYYY" placeholderTextColor={c.muted} keyboardType="number-pad" maxLength={10} accessibilityLabel="Your date of birth" />
+                <Text style={styles.soonBody}>We only check it. We do not save it.</Text>
+                {!!dobMsg && <Text testID="under18-dob-error" accessibilityRole="alert" style={styles.error}>{dobMsg}</Text>}
+                <Pressable testID="under18-dob-check" onPress={correctAge} style={(s) => [styles.check, focusRingStyle(s)]} accessibilityRole="button">
+                  <Text style={styles.checkText}>Check my age</Text>
+                </Pressable>
+              </>
+            )}
+          </View>
+        ) : (
+          <>
+            <Text style={styles.note}>
+              If you're 18 or older and typed the wrong date of birth, go back and correct it.
+            </Text>
+            <Pressable testID="under18-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/login' as any))}
+              style={(s) => [styles.backBtn, focusRingStyle(s)]} accessibilityRole="button" accessibilityLabel="Go back">
+              <Text style={styles.backText}>Go back</Text>
+            </Pressable>
+          </>
+        )}
       </ScrollView>
       <ConsentPublicHelp mode={help} onClose={() => setHelp(null)} copy={copy} lang={lang} />
     </SafeAreaView>
@@ -100,5 +141,9 @@ const styles = StyleSheet.create({
   soonBody: { fontFamily: theme.fonts.body, fontSize: 12.5, color: c.muted, lineHeight: 18 },
   note: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted, textAlign: 'center', marginTop: 10 },
   backBtn: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 20 },
+  input: { minHeight: 48, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 12, paddingHorizontal: 12, fontFamily: theme.fonts.body, fontSize: 15, color: c.ink, backgroundColor: c.surface },
+  error: { fontFamily: theme.fonts.body, fontSize: 13, lineHeight: 18, color: c.emergencyRed },
+  check: { minHeight: 48, borderRadius: 12, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
+  checkText: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: '#fff' },
   backText: { fontFamily: theme.fonts.bodyBold, fontSize: 14, color: c.navy },
 });

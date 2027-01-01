@@ -16,6 +16,7 @@ import { hasVoice, playVoice, primeVoice, stopVoice } from '@/src/visitor/speakF
 import { Btn, readingDirection, VisitorLoading } from '@/src/visitor/ui';
 import { langName, wordsFor, type WordKey } from '@/src/visitor/words';
 import { API_BASE, useAuth } from '@/src/auth';
+import { ReportAnswer } from '@/src/chat/ReportAnswer';
 import { whisperTranscribeFile } from '@/src/voice/stt';
 import { claimMic, withMicLease, isMicHeldByEvidenceLocker, type MicLease } from '@/src/voice/micArbiterGuard';
 
@@ -317,6 +318,7 @@ export default function InterpreterScreen() {
                 <Text style={s.againText}>{t(playing === i ? 'playing' : 'again')}</Text>
               </Pressable>
             )}
+            <ReportAnswer kind="translation" messageId={`turn-${i}`} question={turn.original} answer={turn.translated} token={token} language={turn.to} />
           </View>
         ))}
         {phase === 'working' && (

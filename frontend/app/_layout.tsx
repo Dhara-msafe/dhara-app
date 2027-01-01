@@ -37,6 +37,8 @@ import { DirectionRoot } from "@/src/lang/DirectionRoot";
 import { needsProfileCompletion, PROFILE_GUARD_SKIP } from "@/src/profileCompletion";
 import { needsStateStep, STATE_ASKED_KEY } from "@/src/stateStep";
 import { consentVersionKey, isCurrentConsent } from "@/src/consentStorage";
+import { useUnder18 } from "@/src/under18";
+import { openToUnder18 } from "@/src/under18Routes";
 // GC DISABLED (user instruction, Jun 2026): import removed — runDeferredGuestGC
 // must NOT be called automatically. Guest evidence persists until an explicit
 // user-initiated deletion action is implemented and reviewed.
@@ -184,6 +186,7 @@ function ConsentGuard() {
   // showing; this guard then saw "nobody signed in, no consent on this phone"
   // and sent the app to /consent before Me could go to /login. A sign-out is
   // not a new person: go straight to Sign in.
+  const under18 = useUnder18();
   const prevUserId = useRef<string | undefined>(undefined);
   const justSignedOut = useRef(false);
   if (prevUserId.current && !user?.id && !loading) justSignedOut.current = true;
@@ -205,6 +208,8 @@ function ConsentGuard() {
     // they must open immediately for any visitor, with or without an account.
     // 'how-it-helps' added v2.2.1 Stage 4 Group D: new pre-login onboarding
     // screen shown right after /language, same exemption reason as 'language'.
+    // Under 18: emergency help and rights information only (src/under18.ts).
+    if (!loading && under18 && !openToUnder18(segments[0])) { router.replace('/under-18' as any); return; }
     if (loading || !segments.length || segments[0] === 'language' || segments[0] === 'how-it-helps' || segments[0] === 'consent' || segments[0] === 'ui-kit' /* redesign v3 parts gallery: static, test builds only */ || segments[0] === 'emergency' || segments[0] === 'under-18' || segments[0] === 'children' /* help for a child: open to everyone */ || segments[0] === 'family-ok' /* 16 Dec: one-tap family OK, opened from WhatsApp/push */ || segments[0] === 'guardian' || segments[0] === 'pay-upi' || segments[0] === 'admin-upi-review' || segments[0] === 'admin-issues') return;
     // 22 Nov (Vivek): signing in to an existing account, or resetting its
     // password, needs no new notice. Whoever creates something new on this
@@ -230,7 +235,7 @@ function ConsentGuard() {
       }
     })();
     return () => { active = false; };
-  }, [loading, user?.id, user?.terms_version, segments, router]);
+  }, [loading, user?.id, user?.terms_version, segments, router, under18]);
 
   return null;
 }
