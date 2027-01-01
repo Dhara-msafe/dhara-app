@@ -137,9 +137,9 @@ _MISSING_IN_LANGUAGE: dict[tuple[str, str], float] = {}
 _ASK_AGAIN_SECONDS = 3600
 # Meta's ten Indian languages, added to our templates on 1 Jan 2027.
 TEMPLATE_LANGS = "hi,te,ta,kn,ml,mr,bn,gu,pa,ur"
-# Meta filed this one under Marketing, which may be held back or blocked by the
-# reader, so it goes out in English until Meta moves it back to Utility.
-_ENGLISH_INSTEAD = {("dhara_sharing_ended", "te")}
+# Meta filed these under Marketing, which may be held back or blocked by the
+# reader, so they go out in English until Meta moves them back to Utility.
+_ENGLISH_INSTEAD = {("dhara_sharing_ended", "te"), ("dhara_family_invite", "te")}
 _TEMPLATE_MISSING_CODES = {132001}
 
 
