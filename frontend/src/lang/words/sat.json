@@ -5351,7 +5351,6 @@
  "Pick the one they read easily.": "ᱚᱠᱟ ᱩᱱᱠᱩ ᱟᱞᱜᱟ ᱛᱮ ᱠᱚ ᱯᱟᱲᱷᱟᱣ ᱫᱟᱲᱮᱭᱟᱜᱼᱟ ᱚᱱᱟ ᱵᱟᱪᱷᱟᱣ ᱢᱮ᱾",
  "Their choice": "ᱩᱱᱠᱩᱣᱟᱜ ᱵᱟᱪᱷᱟᱣ",
  "DHARA writes to them in this language. WhatsApp messages are in English for now.": "DHARA ᱱᱚᱶᱟ ᱯᱟᱹᱨᱥᱤ ᱛᱮ ᱮ ᱚᱞᱟᱠᱚᱣᱟ᱾ ᱱᱤᱛᱚᱜ WhatsApp ᱢᱮᱥᱮᱡᱽ ᱤᱝᱞᱤᱥ ᱛᱮ ᱛᱟᱦᱮᱱᱟ᱾",
- "DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.": "ᱩᱱᱠᱩ ᱮᱯ ᱨᱮ ᱚᱠᱟ ᱯᱟᱹᱨᱥᱤ ᱠᱚ ᱵᱟᱪᱷᱟᱣ ᱟᱠᱟᱫᱟ ᱚᱱᱟ ᱛᱮ DHARA ᱮ ᱚᱞᱟᱠᱚᱣᱟ᱾ ᱱᱤᱛᱚᱜ WhatsApp ᱢᱮᱥᱮᱡᱽ ᱤᱝᱞᱤᱥ ᱛᱮ ᱛᱟᱦᱮᱱᱟ᱾",
  "Message language: {0}": "ᱢᱮᱥᱮᱡᱽ ᱯᱟᱹᱨᱥᱤ: {0}",
  "Message language {0}": "ᱢᱮᱥᱮᱡᱽ ᱯᱟᱹᱨᱥᱤ {0}",
  "Message language: {0}. Change": "ᱢᱮᱥᱮᱡᱽ ᱯᱟᱹᱨᱥᱤ: {0}᱾ ᱵᱚᱫᱚᱞ ᱢᱮ",
@@ -5974,5 +5973,7 @@
  "Please fill this in": "ᱫᱟᱭᱟᱠᱟᱛᱮ ᱱᱚᱣᱟ ᱯᱮᱨᱮᱡ ᱢᱮ",
  "Not finished yet. Fill these in before you send it:": "ᱱᱤᱛ ᱦᱟᱹᱵᱤᱡ ᱵᱟᱭ ᱯᱩᱨᱟᱹᱣ ᱟᱠᱟᱱᱟ᱾ ᱠᱩᱞ ᱢᱟᱲᱟᱝ ᱱᱚᱣᱟ ᱠᱚ ᱯᱮᱨᱮᱡ ᱢᱮ:",
  "Go back and fill them in": "ᱨᱩᱣᱟᱹᱲ ᱠᱟᱛᱮ ᱯᱮᱨᱮᱡ ᱢᱮ",
- "The office should normally reply within 30 days. If someone's life or liberty is at risk, it must reply within 48 hours: write that clearly in your application.": "ᱚᱯᱷᱤᱥ ᱥᱟᱫᱷᱟᱨᱚᱬ ᱛᱮ 30 ᱢᱟᱦᱟᱸ ᱵᱷᱤᱛᱨᱤ ᱛᱮᱞᱟ ᱮᱢ ᱞᱟᱹᱠᱛᱤ᱾ ᱡᱩᱫᱤ ᱚᱠᱚᱭ ᱨᱮᱱᱟᱜ ᱡᱤᱭᱚᱱ ᱥᱮ ᱯᱷᱩᱨᱜᱟᱹᱞ ᱵᱤᱯᱚᱫᱽ ᱨᱮ ᱢᱮᱱᱟᱜᱼᱟ, 48 ᱴᱟᱲᱟᱝ ᱵᱷᱤᱛᱨᱤ ᱛᱮᱞᱟ ᱮᱢ ᱞᱟᱹᱠᱛᱤ: ᱱᱚᱣᱟ ᱟᱨᱡᱤ ᱨᱮ ᱯᱷᱟᱨᱪᱟ ᱚᱞ ᱢᱮ᱾"
+ "The office should normally reply within 30 days. If someone's life or liberty is at risk, it must reply within 48 hours: write that clearly in your application.": "ᱚᱯᱷᱤᱥ ᱥᱟᱫᱷᱟᱨᱚᱬ ᱛᱮ 30 ᱢᱟᱦᱟᱸ ᱵᱷᱤᱛᱨᱤ ᱛᱮᱞᱟ ᱮᱢ ᱞᱟᱹᱠᱛᱤ᱾ ᱡᱩᱫᱤ ᱚᱠᱚᱭ ᱨᱮᱱᱟᱜ ᱡᱤᱭᱚᱱ ᱥᱮ ᱯᱷᱩᱨᱜᱟᱹᱞ ᱵᱤᱯᱚᱫᱽ ᱨᱮ ᱢᱮᱱᱟᱜᱼᱟ, 48 ᱴᱟᱲᱟᱝ ᱵᱷᱤᱛᱨᱤ ᱛᱮᱞᱟ ᱮᱢ ᱞᱟᱹᱠᱛᱤ: ᱱᱚᱣᱟ ᱟᱨᱡᱤ ᱨᱮ ᱯᱷᱟᱨᱪᱟ ᱚᱞ ᱢᱮ᱾",
+ "DHARA writes to them in this language. Some WhatsApp messages are still in English.": "DHARA ᱱᱚᱶᱟ ᱯᱟᱹᱨᱥᱤ ᱛᱮ ᱮ ᱚᱞᱟᱠᱚᱣᱟ᱾ ᱛᱤᱱᱟᱹᱜ WhatsApp ᱢᱮᱥᱮᱡᱽ ᱱᱤᱛ ᱦᱚᱸ ᱤᱝᱞᱤᱥ ᱛᱮ ᱛᱟᱦᱮᱱᱟ᱾",
+ "DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.": "ᱩᱱᱠᱩ ᱮᱯ ᱨᱮ ᱚᱠᱟ ᱯᱟᱹᱨᱥᱤ ᱠᱚ ᱵᱟᱪᱷᱟᱣ ᱟᱠᱟᱫᱟ ᱚᱱᱟ ᱛᱮ DHARA ᱮ ᱚᱞᱟᱠᱚᱣᱟ᱾ ᱛᱤᱱᱟᱹᱜ WhatsApp ᱢᱮᱥᱮᱡᱽ ᱱᱤᱛ ᱦᱚᱸ ᱤᱝᱞᱤᱥ ᱛᱮ ᱛᱟᱦᱮᱱᱟ᱾"
 }

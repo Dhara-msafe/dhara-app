@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { focusRingStyle } from '../a11yFocus';
 import { BAND_SIZE, Wheel, wheelStyles } from '../familyJourney/TimeWheelPicker';
-import { MESSAGE_LANGUAGES, isMessageLanguage, type MessageLanguage } from '../messageLanguage';
+import { MESSAGE_LANGUAGES, WHATSAPP_LANGUAGES, isMessageLanguage, type MessageLanguage } from '../messageLanguage';
 import { isOffered } from '../languages';
 import { theme } from '../theme';
 import { updateLinkLanguage, type InviteLink } from '../trustedCircle/api';
@@ -114,12 +114,13 @@ function LanguageWheel({ visible, title = 'Message language', action = 'Save', i
   );
 }
 
-/** WhatsApp has only English wording approved so far; say so instead of promising more. */
+/** WhatsApp has approved wording in ten languages, and not for every message; don't promise more. */
 function noteFor(code: MessageLanguage | null): string {
   if (code === 'en') return 'Pick the one they read easily.';
-  return code
-    ? 'DHARA writes to them in this language. WhatsApp messages are in English for now.'
-    : 'DHARA writes to them in the language they chose in the app. WhatsApp messages are in English for now.';
+  if (!code) return 'DHARA writes to them in the language they chose in the app. Some WhatsApp messages are still in English.';
+  return WHATSAPP_LANGUAGES.includes(code)
+    ? 'DHARA writes to them in this language. Some WhatsApp messages are still in English.'
+    : 'DHARA writes to them in this language. WhatsApp messages are in English for now.';
 }
 
 /** The glass button that shows the language and opens the wheel. */
