@@ -1,9 +1,11 @@
 /**
  * Children: the words of every page. What depends on the state is in
  * states.json. The law was read on 30 December 2026 and again on 1 January
- * 2027. Keep the source line with the page. Do not add: the PENCIL website, a
- * time promise, anything on religion and child marriage, an officer's own
- * mobile number, or a teacher going to jail.
+ * 2027, when every line was compared with the text on indiacode.gov.in. The
+ * missing-child order does not say "presumption of kidnapping": do not add it.
+ * Keep the source line with the page. Do not add: the PENCIL website, a time
+ * promise, anything on religion and child marriage, an officer's own mobile
+ * number, or a teacher going to jail.
  */
 import type { Block, Item, Page } from '../campus/pages';
 
@@ -16,7 +18,7 @@ const NATIONAL: Item = {
   icon: 'globe-outline', url: 'https://ncpcr.gov.in/public/lodge-complaints',
 };
 const LEGAL: Item = {
-  title: 'Free legal aid 15100', detail: 'Every child under 18 can get a free lawyer. A parent or guardian can ask.',
+  title: 'Free legal aid 15100', detail: 'A child under 18 can get a free lawyer for a case. A parent or guardian can ask.',
   icon: 'briefcase-outline', call: '15100',
 };
 const WOMEN: Item = {
@@ -95,7 +97,7 @@ export const CHILD_PAGES: Record<string, Page> = {
       law,
       {
         t: 'box', title: 'Cruelty to a child is a crime',
-        text: 'It covers a person in charge of a child who beats, abandons or neglects the child. Up to 3 years in jail, a fine of Rs 1 lakh, or both. It can be more for serious harm.',
+        text: 'It covers a person in charge of a child who beats, abandons or knowingly neglects the child in a way that is likely to make the child suffer. Up to 3 years in jail, a fine of Rs 1 lakh, or both. It can be more for serious harm.',
       },
       who,
       { t: 'facts', items: [DISTRICT, NATIONAL, WOMEN, LEGAL] },
@@ -118,7 +120,7 @@ export const CHILD_PAGES: Record<string, Page> = {
       law,
       {
         t: 'box', title: 'No waiting time',
-        text: 'In 2026 the Supreme Court said police must register an FIR at once for a missing child, and treat it as kidnapping from the start.',
+        text: 'In 2026 the Supreme Court told every police station to register an FIR as soon as it hears that a person is missing, child or adult. The FIR must include the law on kidnapping, abduction or trafficking.',
       },
       who,
       {
@@ -128,7 +130,7 @@ export const CHILD_PAGES: Record<string, Page> = {
           LEGAL,
         ],
       },
-      { t: 'src', text: 'Source: Supreme Court, G. Ganesh v. State of Tamil Nadu, 22 May 2026 and 5 August 2026' },
+      { t: 'src', text: 'Source: Supreme Court, G. Ganesh v. State of Tamil Nadu, 22 May 2026 and 5 August 2026; Bharatiya Nagarik Suraksha Sanhita, 2023, section 173' },
     ],
   },
   found: {
@@ -147,7 +149,7 @@ export const CHILD_PAGES: Record<string, Page> = {
       law,
       {
         t: 'box', title: 'Tell someone within 24 hours',
-        text: 'Tell 1098, the police, the Child Welfare Committee or the District Child Protection Unit. Not telling can mean up to 6 months in jail, a fine of Rs 10,000, or both.',
+        text: 'If a lost or abandoned child is with you, tell 1098, the police, the Child Welfare Committee or the District Child Protection Unit. Not telling can mean up to 6 months in jail, a fine of Rs 10,000, or both.',
       },
       who,
       {
@@ -183,7 +185,7 @@ export const CHILD_PAGES: Record<string, Page> = {
           LEGAL,
         ],
       },
-      { t: 'src', text: 'Source: POCSO Act, 2012; Information Technology Act, 2000, section 67B; Home Ministry guide to the cybercrime website' },
+      { t: 'src', text: 'Source: POCSO Act, 2012, section 15; Information Technology Act, 2000, section 67B; Home Ministry guide to the cybercrime website' },
     ],
   },
   work: {
@@ -202,7 +204,7 @@ export const CHILD_PAGES: Record<string, Page> = {
         t: 'facts', items: [
           { title: 'Under 14', detail: "No work. A child may help in the family's own safe work after school or in holidays, or be an artist (not in a circus) if it does not affect school." },
           { title: '14 to 18', detail: 'No dangerous work' },
-          { title: 'The employer', detail: '6 months to 2 years in jail, or a fine of Rs 20,000 to 50,000, or both. The next time, 1 to 3 years.' },
+          { title: 'The employer', detail: '6 months to 2 years in jail, or a fine of Rs 20,000 to 50,000 (up to 1 lakh in Gujarat), or both. The next time, 1 to 3 years in jail.' },
         ],
       },
       who,
@@ -220,7 +222,7 @@ export const CHILD_PAGES: Record<string, Page> = {
         t: 'steps', items: [
           call1098('Say where and when the wedding is'),
           { title: 'Tell the police', detail: 'They can arrest without a warrant', call: '112' },
-          { title: 'Ask a magistrate to stop it', detail: 'Anyone can ask. Free legal aid: 15100.', call: '15100' },
+          { title: 'Ask a magistrate to stop it', detail: 'Anyone who knows about it can ask. Free legal aid: 15100.', call: '15100' },
         ],
       },
       law,
@@ -246,7 +248,7 @@ export const CHILD_PAGES: Record<string, Page> = {
         t: 'steps', items: [
           { title: 'See a doctor first if the child is hurt', detail: 'Keep the papers and take photos of the injury' },
           { title: 'Write to the school', detail: 'To the head. Say what happened and when. Keep a copy.' },
-          { title: 'Tell the local education office', detail: 'If the school does not act' },
+          { title: 'Tell the local education office', detail: 'In writing, if the school does not act' },
           { title: 'Go to the police', detail: 'If the injury is serious' },
         ],
       },
@@ -258,7 +260,7 @@ export const CHILD_PAGES: Record<string, Page> = {
       },
       who,
       { t: 'facts', items: [CHILDLINE, NATIONAL, LEGAL] },
-      { t: 'src', text: 'Source: Right to Education Act, 2009, section 17' },
+      { t: 'src', text: 'Source: Right to Education Act, 2009, sections 2, 17 and 32' },
     ],
   },
   'under-18': {
