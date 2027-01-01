@@ -8,6 +8,7 @@ import { useAuth } from '@/src/auth';
 import { EMAIL_CODE_REQUIRED, getPendingEmailCode } from '@/src/emailCodePending';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { consentVersionKey, isCurrentConsent } from '@/src/consentStorage';
+import { setUnder18 } from '@/src/under18';
 import { theme } from '@/src/theme';
 import { SosPill112 } from '@/src/ui/kit';
 import { trackEvent } from '@/src/analytics';
@@ -295,7 +296,7 @@ export default function Login() {
             </Pressable>
             <Text style={styles.guestBody}>Ask legal questions free, no account needed.</Text>
             {/* 14 Dec 2026 (Callistus): a clear way in for under-18s. */}
-            <Pressable testID="login-under18-link" onPress={() => router.push('/under-18' as any)} accessibilityRole="link" accessibilityLabel="Under 18? See what you can use" style={(s) => [{ paddingVertical: 8, alignItems: 'center' }, focusRingStyle(s)]}>
+            <Pressable testID="login-under18-link" onPress={() => { void setUnder18(true); router.replace('/under-18' as any); }} accessibilityRole="link" accessibilityLabel="Under 18? See what you can use" style={(s) => [{ paddingVertical: 8, alignItems: 'center' }, focusRingStyle(s)]}>
               <Text style={styles.guestBody}>Under 18? <Text style={{ textDecorationLine: 'underline' }}>See what you can use</Text></Text>
             </Pressable>
           </View>

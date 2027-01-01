@@ -473,6 +473,29 @@ async def delete_account_in_app(body: DeleteAccountIn, user: dict = Depends(curr
     return await schedule_deletion(db, user, source="app")
 
 
+@router.post("/account/under-18")
+async def close_under_18_account(user: dict = Depends(current_user)):
+    """The person said they are under 18 right after signing in (Google makes
+    the account before the age is asked). Only an account with no date of birth
+    can be closed here, so this is never a way round the password check of
+    /account/delete. A new one (under a day old) is erased at once; an older one
+    may hold real work, so it gets the normal 30 days."""
+    if user.get("is_guest") or user.get("dob"):
+        raise HTTPException(409, "This account can't be closed here.")
+    try:
+        new = datetime.now(timezone.utc) - datetime.fromisoformat(user["created_at"]) < timedelta(days=1)
+    except (KeyError, TypeError, ValueError):
+        new = False
+    if not new:
+        return await schedule_deletion(db, user, source="under_18")
+    await hard_delete_user(db, user["id"], keep_fir_grace=False)
+    try:
+        await unregister_device(user["id"])
+    except Exception:
+        pass
+    return {"deleted": True}
+
+
 @router.post("/account-deletion/request-otp")
 async def request_deletion_otp(body: RequestDeletionOTPIn):
     """Public web page, step 1 — email a 6-digit one-time code. Always

@@ -12,6 +12,7 @@ import { openPhone } from '@/src/women/helpActions';
 import { setEvidenceAutoRecord } from '@/src/women/evidenceAutoRecord';
 import { focusRingStyle } from '@/src/a11yFocus';
 import { EmergencyWarning } from '@/src/components/EmergencyWarning';
+import { HELPLINES } from '@/src/helplines';
 import { useUnder18 } from '@/src/under18';
 // Step S3 (Safety core, v2.2 design, 23 Nov handover): visual-only — the
 // background used the legacy `emergencyDeep` (#7A160F) constant, which
@@ -37,12 +38,7 @@ export default function Emergency() {
 
   // Under 18: only numbers to call, because the tools below need an adult account.
   const under18 = useUnder18();
-  const calls = [
-    { num: '1098', title: 'Child helpline' },
-    { num: '181', title: "Women's helpline" },
-    { num: '1930', title: 'Cyber crime helpline' },
-    { num: '14416', title: 'Tele-MANAS, mental health' },
-  ];
+  const calls = HELPLINES;
 
   const tiles = [
     { id: 'silent-alert', icon: 'people-outline', title: tr('em.silent', lang), sub: tr('em.silent.sub', lang), route: '/women/silent-alert', beforeNav: undefined as (() => void) | undefined },
