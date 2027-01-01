@@ -14,7 +14,7 @@ const CAN_CALL = shouldDispatch('dialler');
 type Icon = keyof typeof Ionicons.glyphMap;
 
 /** One line of a list: opens a page, opens the dialler, or is only text. */
-export function Row({ title, detail, to, call, whatsapp, number, icon, first, testID, onPick }: Omit<Item, 'detail'> & {
+export function Row({ title, detail, to, call, url, whatsapp, number, icon, first, testID, onPick }: Omit<Item, 'detail' | 'icon' | 'notIn'> & {
   detail?: string; whatsapp?: string; number?: number; icon?: Icon; first?: boolean; testID?: string; onPick?: () => void;
 }) {
   const router = useRouter();
@@ -22,6 +22,7 @@ export function Row({ title, detail, to, call, whatsapp, number, icon, first, te
   const dials = !!call && CAN_CALL;
   const onPress = onPick ? onPick : to ? () => router.push(to as never)
     : dials ? async () => setStatus(await openPhone(call!))
+      : url ? () => { void openStaticPage(url); }
       : whatsapp ? () => { void openStaticPage(`https://wa.me/91${whatsapp}`); }
         : undefined;
   const body = (
@@ -33,6 +34,7 @@ export function Row({ title, detail, to, call, whatsapp, number, icon, first, te
         {!!detail && <Text style={s.detail} selectable={!onPress}>{detail}</Text>}
       </View>
       {dials || whatsapp ? <View style={s.call}><Ionicons name={dials ? 'call' : 'logo-whatsapp'} size={18} color="#FFFFFF" /></View>
+        : url ? <Ionicons name="open-outline" size={20} color={c.navy} />
         : to ? <Ionicons name="chevron-forward" size={20} color={c.navy} /> : null}
     </>
   );
@@ -48,16 +50,16 @@ export function Row({ title, detail, to, call, whatsapp, number, icon, first, te
 
 export const List = ({ children }: { children: React.ReactNode }) => <View style={s.list}>{children}</View>;
 
-export function Emergency() {
+export function Emergency({ label = 'In danger now? Call 112' }: { label?: string }) {
   const [status, setStatus] = useState('');
   return (
     <>
       <Pressable
-        testID="campus-112" accessibilityRole="button" accessibilityLabel="In danger now? Call 112"
+        testID="campus-112" accessibilityRole="button" accessibilityLabel={label}
         onPress={async () => setStatus(await openPhone('112'))}
         style={(st) => [s.red, st.pressed && s.pressed, focusRingStyle(st)]}
       >
-        <Text style={s.redText}>In danger now? Call 112</Text>
+        <Text style={s.redText}>{label}</Text>
         <Ionicons name="call" size={20} color="#FFFFFF" />
       </Pressable>
       {!!status && <Text style={s.detail} accessibilityLiveRegion="polite" selectable>{status}</Text>}
@@ -77,16 +79,16 @@ export function GoButton({ label, onPress, main, icon = 'chevron-forward', testI
 }
 
 /** "My college is in: Telangana. Change" */
-export function StateBar({ name }: { name: string }) {
+export function StateBar({ name, label = 'My college is in', to = '/campus-safety/state' }: { name: string; label?: string; to?: string }) {
   const router = useRouter();
   return (
     <Pressable
-      testID="campus-state" accessibilityRole="button" onPress={() => router.push('/campus-safety/state')}
+      testID="campus-state" accessibilityRole="button" onPress={() => router.push(to as never)}
       style={(st) => [s.state, st.pressed && s.pressed, focusRingStyle(st)]}
     >
       <Ionicons name="location-outline" size={22} color={c.navy} />
       <View style={s.flex}>
-        <Text style={s.detail}>My college is in</Text>
+        <Text style={s.detail}>{label}</Text>
         <Text style={s.title}>{name || 'Choose the state'}</Text>
       </View>
       <Text style={s.change}>{name ? 'Change' : 'Choose'}</Text>
@@ -132,7 +134,7 @@ export function BlockView({ block, notice }: { block: Block; notice: React.React
     case 'h': return <Text style={s.h2} accessibilityRole="header">{block.text}</Text>;
     case 'src': return <Text style={s.small}>{block.text}</Text>;
     case 'notice': return <>{notice}</>;
-    case 'emergency': return <Emergency />;
+    case 'emergency': return <Emergency label={block.label} />;
     case 'box': return (
       <View style={s.box}>
         {!!block.title && <Text style={s.title}>{block.title}</Text>}

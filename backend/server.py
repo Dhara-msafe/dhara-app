@@ -304,6 +304,7 @@ from api.evidence_vault_router import router as evidence_vault_router, cleanup_s
 from api.scan_router     import router as scan_router
 from api.cyber_router    import router as cyber_router, seed_cyber_contacts
 from api.campus_router    import router as campus_router
+from api.children_router  import router as children_router
 from api.voter_router    import router as voter_router
 from api.issues_router   import router as issues_router, ensure_indexes as _ensure_issue_indexes
 from api.safety_router   import router as safety_router   # GO1A — saved places
@@ -349,6 +350,7 @@ api.include_router(evidence_vault_router)
 api.include_router(scan_router)
 api.include_router(cyber_router)    # Cyber fraud: state officer contacts
 api.include_router(campus_router)   # Campus safety: one state's law and numbers
+api.include_router(children_router)  # Children: state commission numbers
 api.include_router(voter_router)    # Voter help: voter list dates of one state
 api.include_router(issues_router)   # In-app issue reporter (testers + users)
 api.include_router(profile_router)

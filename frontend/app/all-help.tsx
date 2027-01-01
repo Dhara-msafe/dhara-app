@@ -41,11 +41,7 @@ export default function AllHelp() {
       { icon: 'school-outline', title: tr('j.campus', lang), sub: 'Ragging and harassment at college', route: '/campus-safety', isNew: true },
       { icon: 'people-outline', title: tr('j.missing', lang), sub: tr('all.missing.sub', lang), route: '/missing' },
       { icon: 'warning-outline', title: tr('all.emergency', lang), sub: tr('all.emergency.sub', lang), route: '/emergency' },
-      // 29 Dec 2026: while the action plan is Coming soon this card opens the
-      // helplines, so nobody looking for help for a child loses 1098.
-      comingSoonFor('/action-plan')
-        ? { icon: 'heart-outline', title: tr('all.children', lang), sub: 'Call Childline 1098 or 112 immediately if a child is in danger.', route: '/help-support', words: 'children' }
-        : { icon: 'heart-outline', title: tr('all.children', lang), sub: tr('all.children.sub', lang), route: '/action-plan', words: 'children' },
+      { icon: 'heart-outline', title: tr('all.children', lang), sub: 'Call Childline 1098 or 112 immediately if a child is in danger.', route: '/children', isNew: true, words: 'children' },
     ] },
     { id: 'police', label: tr('all.sec.police', lang), cards: [
       { icon: 'ribbon-outline', title: tr('j.police', lang), sub: tr(UI_V22_P8 ? 'all.police.sub' : 'all.shield.sub', lang), route: '/fir-draft' },
@@ -65,7 +61,7 @@ export default function AllHelp() {
     { id: 'safety', label: tr('all.sec.visitor', lang), cards: [
       { icon: 'globe-outline', title: tr('all.intlvisitor', lang), sub: tr('all.intlvisitor.sub', lang), route: '/visitor' },
     ] },
-  ].map((g) => ({ ...g, cards: g.cards.map((x) => (comingSoonFor(x.route) ? { ...x, sub: 'Coming soon' } : x)) })), [lang, familyJourneyOn]);
+  ].map((g) => ({ ...g, cards: g.cards.map((x) => (comingSoonFor(x.route) ? { ...x, sub: 'Coming soon', isNew: false } : x)) })), [lang, familyJourneyOn]);
 
   const filtered = useMemo(() => {
     const byCategory = filter === 'all' ? groups : groups.filter(g => g.id === filter);

@@ -9,7 +9,7 @@ const read = (f: string) => readFileSync(f, 'utf8');
 
 test('under 18: AI, drafts, accounts and Head Out are closed; help and rights stay open', () => {
   for (const s of ['(tabs)', 'login', 'signup', 'fir-draft', 'drafts', 'scan', 'women', 'visitor', 'my-data', 'session']) assert.equal(openToUnder18(s), false, s);
-  for (const s of ['under-18', 'emergency', 'consent', 'language', 'delete-account', undefined]) assert.equal(openToUnder18(s), true, String(s));
+  for (const s of ['under-18', 'emergency', 'consent', 'language', 'delete-account', 'children', undefined]) assert.equal(openToUnder18(s), true, String(s));
   const layout = read('app/_layout.tsx');
   assert.match(layout, /if \(!loading && under18 && !openToUnder18\(segments\[0\]\)\) \{ router\.replace\('\/under-18'/);
 });

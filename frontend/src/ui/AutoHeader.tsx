@@ -25,7 +25,7 @@ export const AUTO_HEADER_ROUTES: readonly string[] = [
   '/advocate-register', '/complaints', '/fir-draft', '/intakes',
   '/ipc-bns-lookup', '/lawyer-home', '/lookup-results', '/lookup-webview', '/missing',
   '/settings/data-privacy', '/state', '/voter-roll/form', '/voter-roll/help', '/women/officer-card',
-  '/action-plan', '/all-help', '/drafts', '/fraud-checklist', '/campus-safety', '/grievance', '/my-data', '/session',
+  '/action-plan', '/all-help', '/drafts', '/fraud-checklist', '/campus-safety', '/children', '/grievance', '/my-data', '/session',
   // 26 Nov (Vivek): screens opened from Me that only had their own navy
   // title bar. Their title bar turns into a light title row under the shared
   // header (useAutoHeaderShown in ScreenHeader / JourneyHeader).
