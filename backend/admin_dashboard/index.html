@@ -131,6 +131,7 @@ pre.detail{white-space:pre-wrap;word-break:break-word;font-size:11.5px;backgroun
     <button class="tab" data-tab="errors" type="button">Errors</button>
     <button class="tab" data-tab="headout" type="button">Head Out</button>
     <button class="tab" data-tab="messages" type="button">Messages sent</button>
+    <button class="tab" data-tab="experts" type="button">Experts</button>
     <button class="tab" data-tab="audit" type="button">Admin actions</button>
   </nav>
   <main class="wrap" id="view"></main>
@@ -757,10 +758,61 @@ VIEWS.messages = async ()=>{
   ];
 };
 
+// ── Experts (31 Dec 2026): people who sign off reviews. MSafe checks each one's credentials ──
+const EXPERT_KIND = {legal:"Advocate", hr:"HR", finance:"Finance"};
+const EXPERT_STATUS = {pending:["Waiting","w"], verified:["Accepted","ok"], rejected:["Not accepted","er"]};
+VIEWS.experts = async ()=>{
+  const d = await api("experts");
+  const row = e=>el("tr",{class:"click",onclick:()=>openExpert(e)},
+    el("td",{text:fmtT(e.saved_at,true)}), el("td",{text:e.name}), el("td",{text:EXPERT_KIND[e.kind]||e.kind}),
+    el("td",{class:"wrapcell",text:e.registration||"none given"}), el("td",null,badge(...EXPERT_STATUS[e.status])));
+  const heads = ["Sent","Name","Reviews","Registration","Status"];
+  const wait = d.experts.filter(e=>e.status==="pending"), rest = d.experts.filter(e=>e.status!=="pending");
+  return [
+    d.on?null:el("div",{class:"card",text:"Expert reviews are switched off on this server. Nobody can apply or send a review until FEATURE_EXPERT_REVIEWS=true is set."}),
+    card(`Waiting to be checked (${wait.length})`, "tap a row to check the person", table(heads, wait.map(row), {empty:"Nobody is waiting."})),
+    card(`Already checked (${rest.length})`, "tap a row to see how, or to stop someone", table(heads, rest.map(row), {empty:"Nobody yet."})),
+  ].filter(Boolean);
+};
+
+function openExpert(e){
+  const close = ()=>bg.remove();
+  const bg = el("div",{class:"sheet-bg",onclick:(ev)=>{ if (ev.target===bg) close(); }});
+  const legal = e.kind==="legal", pending = e.status==="pending";
+  const pairs = [["Reviews", EXPERT_KIND[e.kind]||e.kind], ["Title", e.title], ["Practising since", `${e.since} (${e.years} years)`],
+    ["Registration", e.registration||"none given"], ["Email", e.email||"–"], ["Status", EXPERT_STATUS[e.status][0]], ["Reviews in hand", fmtN(e.in_hand)]];
+  if (legal) pairs.push(["Bar Council number", e.bar_verified?"Confirmed":"Not confirmed yet"]);
+  if (!pending) pairs.push(["Checked", fmtT(e.checked_at,true)], ["Note", e.note||"–"]);
+  const note = el("input",{type:"text",id:"expertNote",maxlength:"500",style:"width:100%;border:1px solid #cfd4da;border-radius:10px;padding:10px;font-size:16px;margin-top:4px"});
+  const found = el("input",{type:"checkbox",id:"expertBar",style:"width:18px;height:18px;flex:none"});
+  const err = el("div",{class:"err",role:"alert"});
+  const act = (decision)=>async ()=>{
+    err.textContent = "";
+    if (decision==="stop" && !confirm(`Stop ${e.name}? They can no longer be sent reviews or sign any. Reviews already signed stay signed.`)) return;
+    const buttons = [...bg.querySelectorAll(".acts .btn")]; buttons.forEach(b=>b.disabled=true);
+    try {
+      await api(`experts/${encodeURIComponent(e.user_id)}/check`, {method:"POST", body:{decision, note:note.value, seen:e.seen, bar_found:found.checked}});
+      toast("Saved"); close(); render(true);
+    } catch(x){ if (String(x.message)!=="401") err.textContent = x.message; else close(); buttons.forEach(b=>b.disabled=false); }
+  };
+  const form = e.status==="rejected" ? el("div",{class:"muted",text:"They can change their details and send them again."}) : el("div",null,
+    el("label",{for:"expertNote",text:pending?"How did you check, or why not?":"Why are you stopping them?"}), note,
+    el("div",{class:"hint",text:"Example: found in the State Bar Council's roll today. If you do not accept or you stop them, they see this note."}),
+    legal&&pending?el("label",{style:"display:flex;gap:8px;align-items:center;margin-top:10px"}, found, "I found this number, under this name, in the State Bar Council's roll"):null,
+    legal&&pending?el("div",{class:"hint",text:"Accepting also confirms their Bar Council number for all of DHARA's advocate tools."}):null,
+    err,
+    el("div",{class:"acts"}, pending
+      ? [el("button",{class:"btn primary",type:"button",text:"Credentials are right",onclick:act("accept")}), el("button",{class:"btn danger",type:"button",text:"Do not accept",onclick:act("reject")})]
+      : el("button",{class:"btn danger",type:"button",text:"Stop this expert",onclick:act("stop")})));
+  bg.append(el("div",{class:"sheet",role:"dialog","aria-label":e.name}, el("h2",{text:e.name}), el("div",{class:"kv"}, pairs.map(([k,v])=>[el("span",{text:k}), el("span",{text:v,style:"overflow-wrap:anywhere"})])), form,
+    el("div",{style:"margin-top:12px"}, el("button",{class:"btn",type:"button",text:"Close",onclick:close}))));
+  document.body.append(bg);
+}
+
 VIEWS.audit = async ()=>{
   const d = await api("audit");
-  const label = a => (info.actions[a] || (a==="delete_all_guests"?"Delete all guest accounts":a));
-  return card("Testing-tool actions taken from this dashboard", "kept 180 days",
+  const label = a => (info.actions[a] || ({delete_all_guests:"Delete all guest accounts",expert_accept:"Accept an expert",expert_reject:"Do not accept an expert",expert_stop:"Stop an expert"}[a]||a));
+  return card("Actions taken from this dashboard", "kept 180 days",
     table(["When","Action","Account id","Result"], d.actions.map(x=>el("tr",null,
       el("td",{text:fmtT(x.at,true)}), el("td",{text:label(x.action)}), el("td",{class:"mono",text:x.account_id||"–"}),
       el("td",{class:"wrapcell mono",text:Object.entries(x.result||{}).map(([k,v])=>`${k}: ${v}`).join(", ")||"–"}))), {empty:"No actions yet."}));

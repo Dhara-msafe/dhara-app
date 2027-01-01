@@ -65,6 +65,7 @@ class World:
 
 @pytest.fixture()
 def run(monkeypatch):
+    import api.admin_dashboard_router as dash
     import api.advocate_studio_router as studio
     import api.expert_reviews_router as x
     import dependencies
@@ -80,11 +81,14 @@ def run(monkeypatch):
 
     async def erase(path):
         stored.pop(path, None)
-    for target, name, value in ((x, "db", db), (studio, "db", db), (x, "FEATURE_ON", True), (x, "put_raw_bytes", put), (x, "get_raw_bytes", get),
+    for target, name, value in ((x, "db", db), (studio, "db", db), (dash, "db", db), (x, "FEATURE_ON", True), (x, "put_raw_bytes", put), (x, "get_raw_bytes", get),
                                 (studio, "delete_raw_object_strict", erase), (dependencies, "ADMIN_KEY", KEY["X-Admin-Key"])):
         monkeypatch.setattr(target, name, value)
+    monkeypatch.setenv("ADMIN_KEY", KEY["X-Admin-Key"])
+    dash._fails.clear()
     app = FastAPI()
     app.include_router(x.router, prefix="/api")
+    app.include_router(dash.router, prefix="/api")
 
     async def signed_in(x_user: str = Header(...)):
         return {"id": x_user, "name": x_user.title(), "email": f"{x_user}@example.in"}
@@ -149,6 +153,37 @@ def test_only_msafe_checks_experts(run):
         await w.expert("consultant", "hr")
         # Changing the details sends them back to be checked.
         assert (await w("consultant", "PUT", "/experts/me", json={"name": "New Name", "kind": "finance", "title": "CFO", "since": 2010}))["expert"]["status"] == "pending"
+    run(scenario)
+
+
+def test_staff_check_experts_on_the_dashboard(run):
+    async def scenario(w):
+        async def check(who, decision, status=200, key=KEY, seen=None, **kw):
+            row = next(e for e in (await w("x", "GET", "/admin/dash/experts", headers=KEY))["experts"] if e["user_id"] == who)
+            await w("x", "POST", f"/admin/dash/experts/{who}/check", status, headers=key, json={"decision": decision, "note": "Found in the roll", "seen": seen or row["seen"]} | kw)
+            return row
+        await w("x", "GET", "/admin/dash/experts", 401)
+        # An advocate needs the number found in the roll; accepting confirms it.
+        await w("newcomer", "PUT", "/experts/me", json={"name": "Test Newcomer", "kind": "legal", "title": "Advocate", "since": 2020})
+        await check("newcomer", "accept", 401, key={"X-Admin-Key": "wrong"}, bar_found=True)
+        await check("newcomer", "accept", 400)
+        await check("newcomer", "accept", 400, bar_found=True, note=" ")
+        row = await check("newcomer", "accept", bar_found=True)
+        assert (row["name"], row["registration"], row["bar_verified"]) == ("Test Newcomer", "TEST/002/2026", False)
+        me = (await w("newcomer", "GET", "/experts/me"))["expert"]
+        assert me["status"] == "verified"
+        # Details changed after the checker opened them: nothing is accepted.
+        old = row["seen"]
+        await w("newcomer", "PUT", "/experts/me", json={"name": "Another Name", "kind": "legal", "title": "Advocate", "since": 2020})
+        await check("newcomer", "accept", 409, seen=old, bar_found=True)
+        assert (await w("newcomer", "GET", "/experts/me"))["expert"]["status"] == "pending"
+        # Stopped while holding a review: no signature, and no new work.
+        code = await w.expert()
+        r = await w.ready(await w.accepted(await w.with_file(), code))
+        assert (await check("advocate", "stop"))["in_hand"] == 1
+        await w("advocate", "POST", f"/expert-reviews/{r['id']}/sign", 400, rev=r["rev"], json={"yes": True})
+        await w("client", "GET", f"/experts/code/{code}", 404)
+        assert [a["action"] async for a in w.db.admin_audit.find({})] == ["expert_accept", "expert_stop"]
     run(scenario)
 
 
