@@ -1,0 +1,4 @@
+{
+  "platforms": ["android"],
+  "android": { "modules": ["in.askdhara.phonecontact.PhoneContactModule"] }
+}

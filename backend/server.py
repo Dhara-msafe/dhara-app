@@ -1079,6 +1079,11 @@ async def export_messages_csv(x_admin_key: Optional[str] = Header(None)):
     async for s in db.sessions.find({}, projection={"id": 1, "user_id": 1}):
         session_index[s["id"]] = s.get("user_id", "")
 
+    # Chat text only for people who said yes to staff reading their chats.
+    # Ids only: no name, email or phone is read here.
+    from api.admin_dashboard_router import NOT_SHARED
+    agreed = set(await db.users.distinct("id", {"consent_purposes.review": True}))
+
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow([
@@ -1109,8 +1114,8 @@ async def export_messages_csv(x_admin_key: Optional[str] = Header(None)):
             uid,
             m.get("role", ""),
             status,
-            (m.get("content") or "").replace("\r", " ").replace("\n", " ")[:2000],
-            cit_labels,
+            (m.get("content") or "").replace("\r", " ").replace("\n", " ")[:2000] if uid in agreed else NOT_SHARED,
+            cit_labels if uid in agreed else "",
             sid,
         ])
     buffer.seek(0)
@@ -2640,11 +2645,13 @@ if _WEB_DIR.is_dir():
 # ── P0-Fix4: Consent Gate endpoints ──────────────────────────────────────────
 
 class ConsentPurposesIn(BaseModel):
-    # B-66 (12 Nov 2026): only the three known purposes, nothing else stored.
+    # B-66 (12 Nov 2026): only the known purposes, nothing else stored.
     model_config = {"extra": "forbid"}
     core: bool = True
     analytics: bool = False
     updates: bool = False
+    # May the team read this person's questions and answers (admin dashboard)?
+    review: bool = False
 
 
 class ConsentLogIn(BaseModel):
@@ -2767,6 +2774,7 @@ async def link_anonymous_consent(body: ConsentLinkIn, user: dict = Depends(curre
 class PrivacyChoicesIn(BaseModel):
     analytics: bool
     updates: bool
+    review: Optional[bool] = None   # not sent by older apps: keep what is saved
 
 
 @app.patch("/api/user/privacy-choices")
@@ -2775,7 +2783,9 @@ async def update_privacy_choices(
     user: dict = Depends(current_user),
 ):
     """Let the user flip optional consent purposes (DPDP right to withdraw)."""
-    new_purposes = {"core": True, "analytics": body.analytics, "updates": body.updates}
+    saved = (user.get("consent_purposes") or {}).get("review") is True
+    new_purposes = {"core": True, "analytics": body.analytics, "updates": body.updates,
+                    "review": saved if body.review is None else body.review}
     now = datetime.now(timezone.utc).isoformat()
     await db.users.update_one(
         {"id": user["id"]},

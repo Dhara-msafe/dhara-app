@@ -21,6 +21,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@/src/theme';
 import { useAuth } from '@/src/auth';
+import { ReportAnswer } from '@/src/chat/ReportAnswer';
 import { API_BASE } from '@/src/apiBase';
 import { draftByType } from '@/src/drafts';
 import * as Clipboard from 'expo-clipboard';
@@ -840,6 +841,8 @@ function ScanScreen() {
 
       {renderTemplate(r)}
 
+      <ReportAnswer kind="scan" messageId="scan" answer={[r.summary, r.action].filter(Boolean).join('\n\n')} token={token} language={language.code} />
+
       {/* Primary CTA */}
       <Pressable
         style={[styles.primaryBtn, { marginTop: 20 }]}
@@ -926,6 +929,7 @@ function ScanScreen() {
               <Text style={styles.secTxt}>Save as PDF</Text>
             </Pressable>
           </View>
+          <ReportAnswer kind="draft" messageId="scan-reply" answer={reply} token={token} language={language.code} />
         </View>
       )}
 

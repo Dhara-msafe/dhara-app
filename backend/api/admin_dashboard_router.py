@@ -635,8 +635,18 @@ async def dash_head_out(request: Request, x_admin_key: Optional[str] = Header(No
 # message") ──────────────────────────────────────────────────────────────────
 # Shows each question with DHARA's answer, who asked (Guest / Dhara ID), the
 # language, result and timing. Text is scrubbed (emails and long numbers
-# masked) and cut short. This is the one place the dashboard shows chat text:
-# it must be covered by the privacy policy before real users arrive.
+# masked) and cut short. This is the one place the dashboard shows chat text,
+# and only for people who said yes to staff reading their chats (the optional
+# "review" choice) and for the team's own QA testers.
+
+NOT_SHARED = "Hidden. This person has not agreed to staff reading their chats."
+
+
+def may_read_chats(u: Optional[dict], user_id: Optional[str]) -> bool:
+    import rag_retrieval as rag
+    if ((u or {}).get("consent_purposes") or {}).get("review") is True:
+        return True
+    return bool(user_id) and user_id in (rag.env_qa_users() | rag.dashboard_qa_users())
 
 _STATUS_WORDS = {
     "ok": "Answered", "error": "Error", "refused_no_corpus": "Refused: no law found",
@@ -690,7 +700,7 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
     for lst in answers.values():
         lst.sort(key=lambda a: a.get("created_at") or "")
     uids = list({m.get("user_id") for m in qs if m.get("user_id")})
-    users = {u["id"]: u async for u in db.users.find({"id": {"$in": uids}}, _USER_FIELDS)}
+    users = {u["id"]: u async for u in db.users.find({"id": {"$in": uids}}, {**_USER_FIELDS, "consent_purposes": 1})}
 
     rows = []
     guests = refused = errors = 0
@@ -701,6 +711,7 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
         u = users.get(m.get("user_id")) or {}
         is_guest = bool(u.get("is_guest"))
         guests += is_guest
+        shared = may_read_chats(u, m.get("user_id"))
         st = (ans or {}).get("status") or m.get("status") or ""
         if st.startswith("refused") or st == "blocked_paywall":
             refused += 1
@@ -719,8 +730,9 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
             "dhara_id": u.get("dhara_id") or "",
             "language": m.get("language") or "",
             "mode": m.get("mode") or "",
-            "question": scrub_text(m.get("content"), 500),
-            "answer": scrub_text((ans or {}).get("content"), 700) if ans else "",
+            "shared": shared,
+            "question": scrub_text(m.get("content"), 500) if shared else NOT_SHARED,
+            "answer": scrub_text((ans or {}).get("content"), 700) if ans and shared else "",
             "result": _STATUS_WORDS.get(st, st or "No answer saved"),
             "result_kind": "ok" if st == "ok" else ("er" if st == "error" or not ans else "w"),
             "seconds": secs,
@@ -741,13 +753,14 @@ async def dash_ask(request: Request, days: int = 7, q: str = "", limit: int = 20
 
 @router.get("/admin/dash/answer-reports")
 async def dash_answer_reports(request: Request, x_admin_key: Optional[str] = Header(None)):
-    from api.answer_reports_router import REASONS
+    from api.answer_reports_router import KINDS, REASONS
     _require(request, x_admin_key)
     rows = await db.answer_reports.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
     return {
         "new": await db.answer_reports.count_documents({"status": "new"}),
         "rows": [{
             "id": r["id"], "ts": r.get("created_at"), "status": r.get("status") or "new",
+            "kind": KINDS.get(r.get("kind") or "answer", "Ask answer"),
             "reason": REASONS.get(r.get("reason"), r.get("reason") or ""),
             "language": r.get("language") or "",
             "question": scrub_text(r.get("question"), 500),
@@ -960,7 +973,7 @@ async def dash_qa_testers(request: Request, x_admin_key: Optional[str] = Header(
         ).sort("created_at", -1).limit(200).to_list(200)
         extra = {m.get("user_id") for m in msgs} - set(users)
         if extra:
-            async for u in db.users.find({"id": {"$in": list(extra)}}, _USER_FIELDS):
+            async for u in db.users.find({"id": {"$in": list(extra)}}, {**_USER_FIELDS, "consent_purposes": 1}):
                 users[u["id"]] = u
         for m in msgs:
             rm = m.get("retrieval_meta") or {}
@@ -977,7 +990,7 @@ async def dash_qa_testers(request: Request, x_admin_key: Optional[str] = Header(
                 "sections": [
                     (f"{x.get('act','')} s.{x.get('section','')}".strip() + (f" ({x.get('source')})" if x.get("source") else ""))
                     for x in (rm.get("sections_used") or [])
-                ][:6],
+                ][:6] if may_read_chats(mu, m.get("user_id")) else [],
             })
     st = rag.status()
     return {

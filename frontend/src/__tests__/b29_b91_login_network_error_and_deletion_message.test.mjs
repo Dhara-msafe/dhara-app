@@ -69,8 +69,8 @@ test('B-91: login.tsx shows an accurate "account deleted" notice instead of "ses
 // lives in auth state, set by logoutAfterAccountDeletion().
 test('B-91: deletion signs out through logoutAfterAccountDeletion (auth-state notice)', () => {
   const authSrc = readFileSync(path.join(root, 'src', 'auth.tsx'), 'utf8');
-  assert.match(authSrc, /const logoutAfterAccountDeletion = useCallback\(async \(\) => \{\s*setAccountDeletedNotice\(true\);/);
+  assert.match(authSrc, /const logoutAfterAccountDeletion = useCallback\(async \(guest\?: boolean\) => \{\s*setAccountDeletedNotice\(guest \? 'guest' : true\);/);
   assert.match(authSrc, /setAccountDeletedNotice\(false\);/); // cleared on the next sign-in
-  assert.match(settingsSrc, /await logoutAfterAccountDeletion\(\);/);
+  assert.match(settingsSrc, /await logoutAfterAccountDeletion\(!!user\?\.is_guest\);/);
   assert.match(deleteAccountSrc, /await logoutAfterAccountDeletion\(\)/);
 });

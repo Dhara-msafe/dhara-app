@@ -51,6 +51,6 @@ test('Evidence Locker is left alone (needs a decision)', () => {
 });
 
 test('both deletion screens call the clean-up before signing out', () => {
-  assert.match(read('app/(tabs)/settings.tsx'), /await clearAccountLocalData\(user\?\.id\);\s*await logoutAfterAccountDeletion\(\);/);
+  assert.match(read('app/(tabs)/settings.tsx'), /await clearAccountLocalData\(user\?\.id\);\s*await logoutAfterAccountDeletion\(!!user\?\.is_guest\);/);
   assert.match(read('app/delete-account.tsx'), /await clearAccountLocalData\(user\.id\);/);
 });

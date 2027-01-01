@@ -6,7 +6,7 @@ Act 2023 (India) and removed the personal name from the liability and
 indemnity clauses.
 """
 
-TERMS_VERSION = "2.2"
+TERMS_VERSION = "2.3"
 
 
 def accepted_terms_version(user: dict):
@@ -127,9 +127,9 @@ Calviltech Digital Solutions Private Limited, Pune, Maharashtra, India
         • Payment records (none while the Application is free): retained as required by applicable tax law (typically 7 years)
         • Consent records: retained indefinitely as evidence of lawful processing
         • OTP and authentication logs: retained for 90 days
-    10.6 Account deletion: You may delete your account at any time through Settings > My Data > Delete Account. Deletion is immediate and permanent within 30 days. After deletion, only the consent log entry and the minimum data required for legal obligations are retained, in anonymised form.
+    10.6 Account deletion: You may delete your account at any time in the Application, in Settings > Delete my account, or on the web at https://api.askdhara.in/delete-account. Your account is closed at once and erased after 30 days. Signing in during those 30 days cancels the deletion. If you use the Application as a guest, Settings > Delete my questions erases your questions at once. After deletion, only the consent log entry and the minimum data required for legal obligations are retained, in anonymised form.
     10.7 Inactive accounts: If your account has been inactive for an extended period, we will send you advance notice before deleting your personal data.
-    10.8 Withdrawal of consent: You may withdraw your consent to optional data processing (analytics, marketing) at any time through Settings > Privacy Choices. Withdrawal of optional consent does not affect the core functionality of the Application. Withdrawing consent is as easy as giving it.
+    10.8 Withdrawal of consent: You may withdraw your consent to optional data processing (usage analytics, and our team reading your questions and answers) at any time in Settings > Data & Privacy, without deleting your account. Withdrawal of optional consent does not affect the core functionality of the Application. Withdrawing consent is as easy as giving it.
 
 11. INTELLECTUAL PROPERTY
     11.1 The Application, including its software, design, branding, structure, and compiled content, is owned by Calviltech Digital Solutions Private Limited and is protected by copyright and other intellectual property laws.
@@ -171,7 +171,7 @@ Calviltech Digital Solutions Private Limited, Pune, Maharashtra, India
     15.2 We do not control and are not responsible for third-party services, their availability, or their content. Your use of them may be subject to their own terms.
 
 16. SUSPENSION AND TERMINATION
-    16.1 You may stop using the Application and delete your account at any time through Settings > My Data > Delete Account.
+    16.1 You may stop using the Application and delete your account at any time in Settings > Delete my account, or at https://api.askdhara.in/delete-account.
     16.2 We may suspend, restrict, or terminate your access at any time, with or without notice, including where we reasonably suspect breach of these Terms, unlawful use, or risk to other users or to us.
     16.3 We may modify, suspend, or discontinue the Application, in whole or in part, at any time.
     16.4 Clauses 3, 4, 7, 8, 11, 12, 13, 14, 17, and 18 survive termination.

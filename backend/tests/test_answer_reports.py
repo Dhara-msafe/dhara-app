@@ -74,3 +74,15 @@ def test_reports_go_with_the_account_and_the_route_is_live(env):
     assert "/api/chat/report-answer" in {getattr(r, "path", "") for r in server.app.routes}
     # App links open the copy installed from the Play Store too.
     assert len(server._DHARA_ANDROID_CERT_SHA256) == 2
+
+
+def test_a_draft_scan_or_translation_can_be_reported_too(env):
+    from api.admin_dashboard_router import dash_answer_reports
+    from api.answer_reports_router import report_answer
+
+    async def run():
+        for kind in ("draft", "scan", "translation"):
+            await report_answer(_body(kind=kind), ME)
+        rows = (await dash_answer_reports(None, None))["rows"]
+        assert {r["kind"] for r in rows} == {"Draft", "Scan result", "Translation"}
+    asyncio.run(run())
