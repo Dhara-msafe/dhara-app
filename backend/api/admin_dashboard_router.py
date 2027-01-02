@@ -25,6 +25,7 @@ Security rules for this file:
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
 import os
 import re
@@ -33,7 +34,7 @@ import uuid
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse
@@ -1171,3 +1172,67 @@ call("/api/admin/dash/whatsapp/register",{method:"POST",body:JSON.stringify({pho
 async def admin_whatsapp_number_page():
     return HTMLResponse(_WA_PAGE, headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex",
                                            "Referrer-Policy": "no-referrer"})
+
+
+# ── Expert reviews: checking experts' credentials (31 Dec 2026) ───────────────
+# A person at MSafe looks each expert up in the register they name. The name and registration are shown in
+# full because that is what is being checked, and clients see them too. The email stays masked.
+# Not a testing tool: it works with ADMIN_TEST_TOOLS=false.
+
+class ExpertCheckIn(BaseModel):
+    decision: Literal["accept", "reject", "stop"]
+    note: str
+    seen: str                # fingerprint of the details the checker was looking at
+    bar_found: bool = False  # legal only: the Bar Council number was found in the State Bar Council's roll
+
+
+_EXPERT_DETAILS = ("name", "kind", "title", "since", "registration")
+
+
+def _expert_seen(e: dict) -> str:
+    return hashlib.sha256(repr([e.get(k) for k in _EXPERT_DETAILS]).encode()).hexdigest()
+
+
+@router.get("/admin/dash/experts")
+async def dash_experts(request: Request, x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    from api import expert_reviews_router as reviews
+    from expert_review import logic
+    out = []
+    async for e in db.er_experts.find({}, {"_id": 0}).sort("created_at", -1).limit(500):
+        person = await db.users.find_one({"id": e["user_id"]}, {"_id": 0, "email": 1}) or {}
+        bar = await db.advocate_profiles.find_one({"user_id": e["user_id"]}, {"_id": 0, "verified": 1}) if e["kind"] == "legal" else None
+        out.append(logic.card(e) | {
+            "user_id": e["user_id"], "email": mask_email(person.get("email")), "status": e["status"], "saved_at": e["created_at"], "seen": _expert_seen(e),
+            "checked_at": iso(e.get("checked_at")), "note": e.get("checked_note") or "",
+            "bar_verified": bool((bar or {}).get("verified")),
+            "in_hand": await db.er_reviews.count_documents({"expert_id": e["user_id"], "state": {"$in": ["sent", "accepted"]}}),
+        })
+    return {"on": reviews.FEATURE_ON, "experts": out}
+
+
+@router.post("/admin/dash/experts/{user_id}/check")
+async def dash_expert_check(user_id: str, body: ExpertCheckIn, request: Request, x_admin_key: Optional[str] = Header(None)):
+    _require(request, x_admin_key)
+    note = body.note.strip()[:500]
+    if not note:
+        raise HTTPException(400, "Write how the credentials were checked, or why not.")
+    e = await db.er_experts.find_one({"user_id": user_id}, {"_id": 0})
+    if not e:
+        raise HTTPException(404, "Expert not found.")
+    legal = body.decision == "accept" and e["kind"] == "legal"
+    if legal and not body.bar_found:
+        raise HTTPException(400, "Confirm that you found the Bar Council number in the State Bar Council's roll.")
+    now = _now().isoformat()
+    # Only if nothing moved since the checker opened it: the expert may have changed their details meanwhile.
+    done = body.seen == _expert_seen(e) and (await db.er_experts.update_one(
+        {"user_id": user_id, **{k: e.get(k) for k in _EXPERT_DETAILS}, "status": "verified" if body.decision == "stop" else "pending"},
+        {"$set": {"status": "verified" if body.decision == "accept" else "rejected", "checked_at": now, "checked_by": "admin", "checked_note": note}})).matched_count
+    if not done:
+        raise HTTPException(409, "This expert's details or status changed. Open them again and check what is there now.")
+    if legal:
+        await db.advocate_profiles.update_one({"user_id": user_id}, {"$set": {"verified": True, "verified_at": now, "updated_at": now}})
+        await db.verification_log.insert_one({"id": str(uuid.uuid4()), "advocate_id": user_id, "bar_council_number": e["registration"],
+                                              "action": "verified", "note": note, "created_at": now})
+    await _audit("expert_" + body.decision, user_id, {"kind": e["kind"]})
+    return {"ok": True}
